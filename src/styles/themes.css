@@ -1,0 +1,704 @@
+/* ── Agaric light theme ────────────────────────────────────────────── */
+/* `.theme-light` is for a theme card in Settings, light inside a dark app;
+ * `<html>` never wears it. */
+.theme-light,
+:root {
+  /* Neutrals are warm stone (hue 70, low chroma), not Tailwind slate: the
+   * blue cast fought the ink-and-red brand (#5332). */
+  --background: oklch(0.99 0.004 70);
+  --foreground: oklch(0.2 0.008 70);
+  --card: oklch(0.99 0.004 70);
+  --popover: oklch(0.99 0.004 70);
+  /* Ink, not red: a red control fill made every default button read as a
+   * destructive one. The red lives in --brand (#5332). 16.6:1. */
+  --primary: oklch(0.22 0.01 70);
+  --primary-foreground: oklch(0.985 0.004 70);
+  --secondary-foreground: oklch(0.3 0.01 70);
+  --muted: oklch(0.965 0.006 70);
+  /* 5.2:1 on --muted, 4.7:1 on --accent, 5.6:1 on --background. */
+  --muted-foreground: oklch(0.51 0.02 70);
+  /* Hover and active surfaces are neutral: a red tint made every hovered row
+   * and selected toggle read as an error (#5332). */
+  --accent: oklch(0.93 0.008 70);
+  --accent-foreground: oklch(0.2 0.01 70);
+  /* Crimson, a lightness step darker than the brand red so the capture button
+   * never reads as a delete (#7040): 8.6:1 as text on --background, 8.5:1
+   * under --destructive-foreground. */
+  --destructive: oklch(0.43 0.17 22);
+  --destructive-foreground: oklch(0.985 0.004 70);
+  --brand: oklch(0.52 0.19 28.7);
+  --brand-foreground: oklch(0.985 0.004 70);
+  --border: oklch(0.91 0.008 70);
+  --input: oklch(0.91 0.008 70);
+  /* Ink, like every theme's ring: its primary. 16.8:1 on --background. */
+  --ring: var(--primary);
+  /* Ink, the parent's own color: red is the capture button (#5332), so only
+   * the alternate themes give icons a palette color. */
+  --icon: currentColor;
+  /* Graph view, inherited by every theme (#5428, #5429). Nodes are a mid tone
+   * apart from the text, 3.5:1 or more on each theme's --background; edges are
+   * that tone drawn at 0.6–0.75 opacity, so they recede; the current page is
+   * red like the capture button. */
+  --graph-node: oklch(0.6 0.01 70);
+  --graph-accent: var(--brand);
+  /* Journal pages, a kind of their own (#7040): a hue apart from the accent
+   * red and the focus ring, 3:1 or more on --background; each theme sets it. */
+  --graph-journal: oklch(0.5 0.16 305);
+  /* The selected tab's 2 px bar, shared by every tab strip: ink, not the
+   * brand red, and 3:1 or more on each theme's --background. */
+  --tab-indicator: var(--primary);
+  --radius: 0.5rem;
+  /* Page and day titles (`text-title`). */
+  --title-size: var(--text-3xl);
+  --title-weight: 600;
+  --title-tracking: -0.025em;
+  --sidebar: oklch(0.975 0.005 70);
+  /* Active nav fill; hover uses half of it, so the two stay apart. */
+  --sidebar-accent: oklch(0.93 0.008 70);
+  --sidebar-border: oklch(0.91 0.008 70);
+  /* Semantic badge colors */
+  --status-done: oklch(0.94 0.06 155);
+  --status-done-foreground: oklch(0.33 0.1 155);
+  --status-active: oklch(0.93 0.05 250);
+  --status-active-foreground: oklch(0.33 0.1 250);
+  --status-pending: oklch(0.96 0.05 90);
+  --status-pending-foreground: oklch(0.47 0.12 88);
+  /* Priority is an ink scale (#7040): solid P1, tinted P2, neutral P3, so no
+   * level shares a hue with overdue and destructive (red), due today (amber),
+   * in progress (blue). Each theme sets its own P2 tint. */
+  --priority-urgent: var(--foreground);
+  --priority-urgent-foreground: var(--background);
+  --priority-high: oklch(0.88 0.01 70);
+  --priority-high-foreground: var(--foreground);
+  /* #929 — paired foreground for the DONE checkbox glyph (was a hardcoded
+     text-white). White reads on the light themes' darker green; the dark
+     themes lift --task-done, so `.dark` gives them a dark glyph (#6528). */
+  --task-done-foreground: oklch(1 0 0);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.5 0.17 303);
+  /* GitHub's colours for code. A theme of its own brings its own palette, each
+   * colour at 4.5:1 or more on --muted. */
+  --syntax-keyword: var(--alert-error-foreground);
+  --syntax-string: oklch(0.31 0.1 256);
+  --syntax-number: oklch(0.49 0.18 258);
+  --syntax-title: oklch(0.5 0.19 295);
+  --syntax-type: var(--alert-warning-foreground);
+  /* Date source colors. The due amber is also what `dueDateColor` gives a date
+   * due today, apart from the overdue red and the yellow search match (#7040). */
+  --date-due: oklch(0.95 0.04 75);
+  --date-due-foreground: oklch(0.47 0.1 62);
+  --date-scheduled: oklch(0.96 0.04 157);
+  --date-scheduled-foreground: oklch(0.39 0.12 153);
+  --date-property: oklch(0.95 0.03 307);
+  --date-property-foreground: oklch(0.44 0.15 304);
+  /* Notification/alert colors */
+  --alert-info: oklch(0.97 0.01 255);
+  --alert-info-foreground: oklch(0.42 0.2 266);
+  --alert-info-border: oklch(0.88 0.06 254);
+  --alert-warning: oklch(0.99 0.03 102);
+  --alert-warning-foreground: oklch(0.55 0.14 66);
+  --alert-warning-border: oklch(0.95 0.13 102);
+  --alert-tip: oklch(0.97 0.02 142);
+  --alert-tip-foreground: oklch(0.42 0.17 152);
+  --alert-tip-border: oklch(0.88 0.08 142);
+  --alert-error: oklch(0.97 0.02 25);
+  --alert-error-foreground: oklch(0.45 0.2 25);
+  --alert-error-border: oklch(0.88 0.08 25);
+  /* A note is tinted like the other callouts, in a violet none of them takes,
+   * so it never reads as a quote's grey bar (#7040). */
+  --alert-note: oklch(0.97 0.02 305);
+  --alert-note-foreground: oklch(0.47 0.13 305);
+  --alert-note-border: oklch(0.86 0.07 305);
+  /* Task checkbox state colors */
+  --task-done: oklch(0.55 0.18 149);
+  --task-doing: oklch(0.62 0.21 260);
+  --task-cancelled: oklch(0.6 0.012 70);
+  --task-custom: oklch(0.67 0.18 53);
+  /* Highlight/search */
+  --highlight: oklch(0.95 0.13 102);
+  /* Black, the colour `<mark>` took from the browser before it had a token. The
+   * dark themes draw a dark wash under light text instead (#7040). */
+  --highlight-foreground: oklch(0 0 0);
+  /* Highlight colours (#6759), Obsidian's six; each on black, as --highlight is. */
+  --highlight-red: oklch(0.89 0.08 25);
+  --highlight-orange: oklch(0.9 0.09 60);
+  --highlight-yellow: oklch(0.95 0.12 102);
+  --highlight-green: oklch(0.9 0.09 145);
+  --highlight-blue: oklch(0.89 0.07 245);
+  --highlight-purple: oklch(0.88 0.08 305);
+  /* Block reference chip */
+  --block-ref: oklch(0.925 0.028 215);
+  --block-ref-foreground: oklch(0.43 0.075 222);
+  /* Star/favourite */
+  --star: oklch(0.655 0.184 86.047);
+  /* Sync status */
+  --sync-idle: oklch(0.62 0.17 162);
+  --sync-active: oklch(0.65 0.19 70);
+  /* Per-space accent palette tokens.
+   * Each space stores a free-form palette token (e.g. `accent-emerald`)
+   * in `block_properties(key='accent_color', …)`. The active space's
+   * token is bridged to `--accent-current` by the App-level effect on
+   * every space change; downstream consumers (SpaceSwitcher trigger,
+   * status-bar chip, accent badge) read `var(--accent-current, …)`.
+   * Default fallback is the ink `--primary` so an unscoped boot
+   * still shows something sensible. */
+  --accent-emerald: oklch(0.7 0.16 162);
+  --accent-blue: oklch(0.62 0.17 252);
+  --accent-violet: oklch(0.62 0.2 295);
+  --accent-amber: oklch(0.78 0.16 80);
+  --accent-rose: oklch(0.65 0.21 12);
+  --accent-slate: oklch(0.55 0.04 257);
+  --accent-orange: oklch(0.7 0.18 50);
+  --accent-current: var(--primary);
+  /* What a tag's text mixes its colour towards (`tagColorStyle`): the pole, not
+   * the theme's text, which in the Solarized themes is too soft to carry it. */
+  --tag-ink: black;
+  /* Elevation tier values (#1098) — light theme. Each tier pairs a tight
+   * contact shadow with a wider ambient one, tinted toward the warm
+   * foreground rather than pure black, so surfaces lift softly instead of
+   * sitting on a grey smudge. */
+  --elevation-resting:
+    0 1px 2px -1px oklch(0.25 0.015 70 / 0.08), 0 1px 3px 0 oklch(0.25 0.015 70 / 0.06);
+  --elevation-floating:
+    0 2px 4px -2px oklch(0.25 0.015 70 / 0.08), 0 8px 20px -4px oklch(0.25 0.015 70 / 0.12);
+  --elevation-overlay:
+    0 4px 8px -4px oklch(0.25 0.015 70 / 0.1), 0 24px 48px -12px oklch(0.25 0.015 70 / 0.25);
+  /* Animation/transition tokens.
+   *
+   * `--motion-scale` is the single global speed knob (Settings → Appearance →
+   * Animations, `src/hooks/useMotionPreference.ts`). Every duration token below
+   * is `base * scale`, so ONE value re-times all token-driven motion:
+   *   1    → normal (default)     0.5  → "Fast" (snappy)     0 → "Off" (instant)
+   * The `useMotionPreference` hook writes an inline `--motion-scale` on
+   * `documentElement` for explicit choices; leaving it on "System" writes no
+   * inline value, so the `prefers-reduced-motion` block below (which sets the
+   * scale to 0) governs. `var(--motion-scale, 1)` keeps a missing value safe. */
+  --motion-scale: 1;
+  --duration-fast: calc(100ms * var(--motion-scale, 1));
+  --duration-normal: calc(150ms * var(--motion-scale, 1));
+  --duration-moderate: calc(200ms * var(--motion-scale, 1));
+  /* Times a button icon's move (Icon micro-animations); the moderate step alone read as a twitch. */
+  --duration-icon: calc(2 * var(--duration-moderate));
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ── Tokens that follow another in every theme ─────────────────────── */
+/* On each theme's own element, so a theme card in Settings resolves them too;
+ * every dark theme wears `.dark`. */
+:root,
+.dark,
+.theme-solarized-light,
+.theme-light {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  /* A wash, not a fill: it shows on a hovered row as on the page. */
+  --chip: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --chip-foreground: var(--foreground);
+  --priority-normal: var(--chip);
+  --priority-normal-foreground: var(--chip-foreground);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent-foreground: var(--accent-foreground);
+}
+
+/* ── Agaric dark theme ─────────────────────────────────────────────── */
+.dark {
+  /* Graphite (hue 70, low chroma), not navy, so dark mode is the same
+   * neutral ground as light (#5332). */
+  --background: oklch(0.19 0.005 70);
+  --foreground: oklch(0.955 0.004 70);
+  /* #1097: lift card/popover tonal steps above --background so floating
+   * surfaces read as elevated on a dark ground (where shadow alone is weak).
+   * The popover sits a step above the card it opens over (#7040); both stay
+   * below --muted (L 0.3). */
+  --card: oklch(0.235 0.006 70);
+  --popover: oklch(0.27 0.006 70);
+  /* Ink inverts: light controls with near-black labels, held below the text's
+   * near-white so a filled button is not the brightest thing on screen. 11.8:1. */
+  --primary: oklch(0.86 0.008 70);
+  --primary-foreground: oklch(0.2 0.006 70);
+  --secondary-foreground: oklch(0.955 0.004 70);
+  --muted: oklch(0.3 0.007 70);
+  /* 5.5:1 on --muted, 5.1:1 on --accent, 7.4:1 on --background. */
+  --muted-foreground: oklch(0.72 0.012 70);
+  --accent: oklch(0.32 0.008 70);
+  --accent-foreground: oklch(0.955 0.004 70);
+  /* Crimson lifted a lightness step above the brand red (#7040), 8.1:1 as
+   * text on --background, so its label is dark too. */
+  --destructive: oklch(0.76 0.14 22);
+  --destructive-foreground: oklch(0.17 0.03 22);
+  --brand: oklch(0.68 0.18 28.7);
+  --brand-foreground: oklch(0.17 0.02 28.7);
+  /* Hairlines sit ~0.1 L above --background, the step the other dark themes
+   * use; at the --muted fill's L every divider read as a solid rule.
+   * --input keeps the stronger value so field outlines stay findable. */
+  --border: oklch(0.28 0.007 70);
+  --input: oklch(0.3 0.007 70);
+  /* 12.1:1 on --background. */
+  --ring: var(--primary);
+  --graph-journal: oklch(0.72 0.12 305);
+  /* One step below --background, as in the other dark themes, so the
+   * sidebar reads as its own pane rather than a bordered strip of canvas. */
+  --sidebar: oklch(0.16 0.005 70);
+  --sidebar-accent: oklch(0.28 0.008 70);
+  --sidebar-border: oklch(0.28 0.007 70);
+  /* Semantic badge colors */
+  --status-done: oklch(0.25 0.05 155);
+  --status-done-foreground: oklch(0.8 0.08 160);
+  --status-active: oklch(0.25 0.04 250);
+  --status-active-foreground: oklch(0.8 0.06 250);
+  --status-pending: oklch(0.28 0.04 90);
+  --status-pending-foreground: oklch(0.85 0.08 95);
+  --priority-high: oklch(0.4 0.008 70);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.71 0.17 302);
+  /* Code */
+  --syntax-string: oklch(0.83 0.09 244);
+  --syntax-number: oklch(0.76 0.12 250);
+  --syntax-title: oklch(0.85 0.09 307);
+  /* Date source colors */
+  --date-due: oklch(0.31 0.055 55);
+  --date-due-foreground: oklch(0.84 0.13 66);
+  --date-scheduled: oklch(0.22 0.03 157);
+  --date-scheduled-foreground: oklch(0.82 0.15 156);
+  --date-property: oklch(0.22 0.04 305);
+  --date-property-foreground: oklch(0.8 0.11 304);
+  /* Notification/alert colors: every border at one lightness and chroma, in
+   * gamut, and quiet fills, so a success toast is no louder than an error (#7040). */
+  --alert-info: oklch(0.28 0.04 268);
+  --alert-info-foreground: oklch(0.88 0.06 254);
+  --alert-info-border: oklch(0.5 0.11 266);
+  --alert-warning: oklch(0.32 0.04 58);
+  --alert-warning-foreground: oklch(0.95 0.13 102);
+  --alert-warning-border: oklch(0.5 0.11 66);
+  --alert-tip: oklch(0.28 0.04 152);
+  --alert-tip-foreground: oklch(0.88 0.08 142);
+  --alert-tip-border: oklch(0.5 0.11 152);
+  --alert-error: oklch(0.28 0.04 25);
+  --alert-error-foreground: oklch(0.88 0.08 25);
+  --alert-error-border: oklch(0.5 0.11 25);
+  --alert-note: oklch(0.27 0.04 305);
+  --alert-note-foreground: oklch(0.85 0.07 305);
+  --alert-note-border: oklch(0.5 0.11 305);
+  /* Task checkbox state colors */
+  --task-done: oklch(0.74 0.17 149);
+  /* White fell under 3:1 on the lifted greens of Dark, Dracula and One Dark Pro (#6528). */
+  --task-done-foreground: oklch(0.2 0.006 70);
+  --task-doing: oklch(0.7 0.18 260);
+  --task-cancelled: oklch(0.55 0.012 70);
+  --task-custom: oklch(0.7 0.18 53);
+  /* Highlight/search: a dark wash under light text, not a bright sticker under
+   * black (#7040). Inherited by every dark theme, text included. */
+  --highlight: oklch(0.42 0.08 95);
+  --highlight-foreground: oklch(0.955 0.004 70);
+  --highlight-red: oklch(0.42 0.08 25);
+  --highlight-orange: oklch(0.42 0.08 60);
+  --highlight-yellow: oklch(0.42 0.08 95);
+  --highlight-green: oklch(0.42 0.08 145);
+  --highlight-blue: oklch(0.42 0.08 245);
+  --highlight-purple: oklch(0.42 0.08 305);
+  /* Block reference chip */
+  --block-ref: oklch(0.32 0.04 215);
+  --block-ref-foreground: oklch(0.81 0.085 212);
+  /* Star/favourite */
+  --star: oklch(0.85 0.2 86.047);
+  /* Sync status */
+  --sync-idle: oklch(0.7 0.17 162);
+  --sync-active: oklch(0.77 0.19 70);
+  /* Per-space accent palette tokens (dark theme).
+   * Same palette as light, slightly lifted lightness so swatches keep
+   * adequate contrast against the dark surface backgrounds. */
+  --accent-emerald: oklch(0.74 0.17 162);
+  --accent-blue: oklch(0.7 0.18 252);
+  --accent-violet: oklch(0.7 0.21 295);
+  --accent-amber: oklch(0.82 0.17 80);
+  --accent-rose: oklch(0.72 0.21 12);
+  --accent-slate: oklch(0.7 0.04 257);
+  --accent-orange: oklch(0.76 0.18 50);
+  --accent-current: var(--primary);
+  --tag-ink: white;
+  /* Elevation tier values (#1098) — dark theme. A 10%-black shadow vanishes
+   * on a near-black ground, so dark tiers run much denser, and the floating
+   * and overlay tiers add a 1px inset top highlight: the lit edge is what
+   * reads as "raised" once the shadow itself has nothing to darken. They also
+   * ring the surface in a light edge, since its --border hairline is no
+   * lighter than the surface (#7040). The other dark themes inherit these
+   * through `.dark`. */
+  --elevation-resting: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --elevation-floating:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 2px 4px -2px rgb(0 0 0 / 0.4), 0 12px 24px -6px rgb(0 0 0 / 0.5);
+  --elevation-overlay:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.1), 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 8px 16px -8px rgb(0 0 0 / 0.5), 0 32px 64px -16px rgb(0 0 0 / 0.7);
+}
+
+/* ── Solarized Light theme ────────────────────────────────── */
+/* Palette reference: https://ethanschoonover.com/solarized/
+   Approximated in OKLch space. Applied via `.theme-solarized-light` on
+   `document.documentElement` (see useTheme hook). Source order: defined
+   AFTER `.dark` so that a future combined class still resolves correctly. */
+.theme-solarized-light {
+  --background: oklch(0.97 0.02 85); /* base3 */
+  --foreground: oklch(0.36 0.02 210); /* base01, darkened to lead the muted text */
+  --card: oklch(0.97 0.02 85);
+  --popover: oklch(0.97 0.02 85);
+  /* Solarized blue, dark enough that its light label and the blue as text on
+   * the page clear 4.5:1 (#6528). */
+  --primary: oklch(0.53 0.13 235);
+  --primary-foreground: oklch(0.97 0.02 85);
+  --secondary-foreground: oklch(0.51 0.02 210); /* base00 */
+  --muted: oklch(0.93 0.03 85);
+  /* 5.9:1 on --background, 4.8:1 on the active nav row (#744). */
+  --muted-foreground: oklch(0.48 0.02 210);
+  --accent: oklch(0.93 0.04 235); /* base2 tinted blue */
+  --accent-foreground: oklch(0.45 0.13 235);
+  /* Red, a lightness step below the inherited brand red (#7040). */
+  --destructive: oklch(0.44 0.17 30);
+  --destructive-foreground: oklch(0.97 0.02 85);
+  --border: oklch(0.9 0.03 85);
+  --input: oklch(0.82 0.04 85);
+  --ring: var(--primary);
+  --graph-journal: oklch(0.56 0.13 279); /* violet */
+  /* Solarized blue darkened from 0.61, which was 2.8:1 on the active nav row;
+   * 0.56 clears 3:1 on --background, --accent, --sidebar and --sidebar-accent. */
+  --icon: oklch(0.56 0.13 235);
+  --sidebar: oklch(0.93 0.03 85);
+  --sidebar-accent: oklch(0.9 0.04 235);
+  --sidebar-border: oklch(0.88 0.03 85);
+  /* Semantic badge colors */
+  --status-done: oklch(0.9 0.08 125);
+  --status-done-foreground: oklch(0.45 0.16 125);
+  --status-active: oklch(0.9 0.06 235);
+  --status-active-foreground: oklch(0.4 0.13 235);
+  --status-pending: oklch(0.92 0.1 85);
+  --status-pending-foreground: oklch(0.5 0.14 80);
+  --priority-high: oklch(0.87 0.035 85);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.44 0.14 285);
+  /* Code */
+  --syntax-keyword: oklch(0.5 0.11 119);
+  --syntax-string: oklch(0.5 0.08 187);
+  --syntax-number: oklch(0.54 0.2 356);
+  --syntax-title: oklch(0.51 0.12 245);
+  --syntax-type: oklch(0.51 0.1 86);
+  /* Date source colors */
+  --date-due: oklch(0.93 0.06 80);
+  --date-due-foreground: oklch(0.5 0.1 75);
+  --date-scheduled: oklch(0.92 0.07 155);
+  --date-scheduled-foreground: oklch(0.48 0.14 135);
+  --date-property: oklch(0.92 0.06 295);
+  --date-property-foreground: oklch(0.44 0.14 285);
+  /* Notification/alert colors */
+  --alert-info: oklch(0.93 0.05 235);
+  --alert-info-foreground: oklch(0.45 0.13 235);
+  --alert-info-border: oklch(0.78 0.1 235);
+  --alert-warning: oklch(0.95 0.08 85);
+  --alert-warning-foreground: oklch(0.52 0.14 80);
+  --alert-warning-border: oklch(0.82 0.12 85);
+  --alert-tip: oklch(0.93 0.07 155);
+  --alert-tip-foreground: oklch(0.48 0.14 135);
+  --alert-tip-border: oklch(0.78 0.12 145);
+  --alert-error: oklch(0.93 0.07 30);
+  --alert-error-foreground: oklch(0.5 0.2 30);
+  --alert-error-border: oklch(0.78 0.13 30);
+  --alert-note: oklch(0.93 0.02 85);
+  --alert-note-foreground: oklch(0.51 0.02 210);
+  --alert-note-border: oklch(0.82 0.02 210);
+  /* Task checkbox state colors */
+  --task-done: oklch(0.63 0.16 125);
+  --task-doing: oklch(0.61 0.13 235);
+  --task-cancelled: oklch(0.62 0.01 200);
+  --task-custom: oklch(0.6 0.19 40);
+  /* Highlight/search */
+  --highlight: oklch(0.9 0.14 85);
+  /* Block reference chip */
+  --block-ref: oklch(0.9 0.06 295);
+  --block-ref-foreground: oklch(0.44 0.14 285);
+  /* Star/favourite */
+  --star: oklch(0.6 0.14 80);
+  /* Sync status */
+  --sync-idle: oklch(0.6 0.16 125);
+  --sync-active: oklch(0.6 0.14 80);
+}
+
+/* ── Solarized Dark theme ─────────────────────────────────── */
+/* Uses the dark base tones from the Solarized palette. Applied via
+   `.dark .theme-solarized-dark` (both classes set together). */
+.theme-solarized-dark {
+  --background: oklch(0.22 0.04 210); /* base03 */
+  --foreground: oklch(0.83 0.01 195); /* base1, lifted to lead the muted text */
+  /* #1097: lift card/popover above --background (L 0.22) for elevation;
+   * sits below --muted (base02, L 0.3). */
+  --card: oklch(0.27 0.04 210);
+  --popover: oklch(0.27 0.04 210);
+  --primary: oklch(0.61 0.13 235); /* blue */
+  --primary-foreground: oklch(0.22 0.04 210);
+  --secondary-foreground: oklch(0.83 0.01 195);
+  --muted: oklch(0.3 0.04 210);
+  /* base0 lifted 0.62 → 0.69: on the lifted --popover (L 0.27) base0 was 4.1:1,
+   * and 0.66 left it 4.3:1 on --muted and 4.1:1 on --accent; 0.69 clears 4.5:1
+   * on every surface it sits on (#6160). */
+  --muted-foreground: oklch(0.69 0.01 200);
+  --accent: oklch(0.32 0.05 235);
+  --accent-foreground: oklch(0.75 0.12 235);
+  /* A lightness step above the inherited brand red (#7040). */
+  --destructive: oklch(0.76 0.14 30);
+  /* Dark label: Button/Badge paint the fill opaque, and a light label on
+     this red was 3.3:1. */
+  --destructive-foreground: oklch(0.18 0.04 210);
+  --border: oklch(0.3 0.04 210);
+  --input: oklch(0.3 0.04 210);
+  --ring: oklch(0.61 0.13 235);
+  --graph-journal: oklch(0.56 0.13 279); /* violet */
+  --icon: oklch(0.61 0.13 235); /* blue */
+  --sidebar: oklch(0.2 0.04 210);
+  --sidebar-accent: oklch(0.3 0.04 210);
+  --sidebar-border: oklch(0.28 0.04 210);
+  /* Semantic badge colors */
+  --status-done: oklch(0.28 0.06 135);
+  --status-done-foreground: oklch(0.78 0.14 125);
+  --status-active: oklch(0.28 0.05 235);
+  --status-active-foreground: oklch(0.78 0.12 235);
+  --status-pending: oklch(0.3 0.06 85);
+  --status-pending-foreground: oklch(0.82 0.14 85);
+  --priority-high: oklch(0.4 0.04 210);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.76 0.14 285);
+  /* Code */
+  --syntax-keyword: oklch(0.67 0.15 119);
+  --syntax-string: oklch(0.67 0.1 187);
+  --syntax-number: oklch(0.71 0.2 356);
+  --syntax-title: oklch(0.68 0.14 245);
+  --syntax-type: oklch(0.68 0.13 86);
+  /* Date source colors */
+  --date-due: oklch(0.32 0.06 72);
+  --date-due-foreground: oklch(0.78 0.13 72);
+  --date-scheduled: oklch(0.28 0.06 135);
+  --date-scheduled-foreground: oklch(0.78 0.14 135);
+  --date-property: oklch(0.28 0.06 295);
+  --date-property-foreground: oklch(0.76 0.14 285);
+  /* Notification/alert colors */
+  --alert-info: oklch(0.3 0.07 235);
+  --alert-info-foreground: oklch(0.82 0.13 235);
+  --alert-info-border: oklch(0.5 0.13 235);
+  --alert-warning: oklch(0.32 0.07 85);
+  --alert-warning-foreground: oklch(0.86 0.14 85);
+  --alert-warning-border: oklch(0.55 0.14 85);
+  --alert-tip: oklch(0.28 0.07 135);
+  --alert-tip-foreground: oklch(0.84 0.14 135);
+  --alert-tip-border: oklch(0.52 0.14 135);
+  --alert-error: oklch(0.3 0.08 30);
+  --alert-error-foreground: oklch(0.84 0.14 30);
+  --alert-error-border: oklch(0.55 0.2 30);
+  --alert-note: oklch(0.3 0.02 210);
+  --alert-note-foreground: oklch(0.82 0.02 195);
+  --alert-note-border: oklch(0.5 0.02 210);
+  /* Task checkbox state colors */
+  --task-done: oklch(0.63 0.16 125);
+  --task-doing: oklch(0.65 0.13 235);
+  --task-cancelled: oklch(0.55 0.02 200);
+  --task-custom: oklch(0.65 0.19 40);
+  /* Block reference chip */
+  --block-ref: oklch(0.32 0.06 295);
+  --block-ref-foreground: oklch(0.76 0.14 285);
+  /* Star/favourite */
+  --star: oklch(0.7 0.15 80);
+  /* Sync status */
+  --sync-idle: oklch(0.7 0.16 125);
+  --sync-active: oklch(0.75 0.16 80);
+  /* Per-space accent palette tokens (Solarized Dark).
+   * Hues approximate the canonical Solarized accent series
+   * (https://ethanschoonover.com/solarized) in OKLch space; chroma
+   * stays in the muted 0.13–0.20 band the rest of this theme uses
+   * (cf. --task-done, --task-custom, --primary). Lightness is lifted
+   * to ~0.62–0.72 so SpaceAccentBadge swatches keep adequate contrast
+   * against the base03 background. */
+  --accent-emerald: oklch(0.68 0.14 145); /* green */
+  --accent-blue: oklch(0.65 0.13 235); /* blue */
+  --accent-violet: oklch(0.6 0.13 285); /* violet */
+  --accent-amber: oklch(0.72 0.14 80); /* yellow */
+  --accent-rose: oklch(0.65 0.2 12); /* red */
+  --accent-slate: oklch(0.62 0.02 200); /* base0 — neutral */
+  --accent-orange: oklch(0.65 0.17 45); /* orange */
+}
+
+/* ── Dracula theme ────────────────────────────────────────── */
+/* Palette reference: https://draculatheme.com/contribute
+   Applied via `.dark .theme-dracula`. */
+.theme-dracula {
+  --background: oklch(0.28 0.03 275);
+  --foreground: oklch(0.96 0.01 90);
+  /* #1097: lift card/popover above --background (L 0.28) for elevation;
+   * sits below --muted (current-line, L 0.37). */
+  --card: oklch(0.32 0.03 275);
+  --popover: oklch(0.32 0.03 275);
+  --primary: oklch(0.72 0.18 295); /* purple */
+  --primary-foreground: oklch(0.28 0.03 275);
+  --secondary-foreground: oklch(0.96 0.01 90);
+  --muted: oklch(0.37 0.03 275);
+  /* 4.5:1 on --muted and --accent, which 0.70 missed at 3.9:1 and 4.0:1 (#6160). */
+  --muted-foreground: oklch(0.75 0.06 275);
+  --accent: oklch(0.37 0.07 335);
+  --accent-foreground: oklch(0.85 0.18 335); /* pink */
+  /* Red, light enough to clear 4.5:1 as text on --muted and --accent too. */
+  --destructive: oklch(0.78 0.14 22);
+  --destructive-foreground: oklch(0.22 0.03 275);
+  --border: oklch(0.37 0.03 275);
+  --input: oklch(0.37 0.03 275);
+  --ring: oklch(0.72 0.18 295);
+  --graph-journal: oklch(0.88 0.09 205); /* cyan: purple is the ring */
+  --icon: oklch(0.72 0.18 295); /* purple */
+  --sidebar: oklch(0.25 0.03 275);
+  --sidebar-accent: oklch(0.37 0.03 275);
+  --sidebar-border: oklch(0.33 0.03 275);
+  /* Semantic badge colors */
+  --status-done: oklch(0.35 0.08 145);
+  --status-done-foreground: oklch(0.87 0.23 145);
+  --status-active: oklch(0.35 0.08 200);
+  --status-active-foreground: oklch(0.87 0.13 200);
+  --status-pending: oklch(0.35 0.08 110);
+  --status-pending-foreground: oklch(0.94 0.16 110);
+  --priority-high: oklch(0.46 0.03 275);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.82 0.18 335);
+  /* Code */
+  --syntax-keyword: oklch(0.77 0.16 347);
+  --syntax-string: oklch(0.96 0.13 113);
+  --syntax-number: oklch(0.76 0.14 302);
+  --syntax-title: oklch(0.87 0.22 148);
+  --syntax-type: oklch(0.88 0.09 213);
+  /* Date source colors */
+  --date-due: oklch(0.38 0.08 70);
+  --date-due-foreground: oklch(0.86 0.13 70);
+  --date-scheduled: oklch(0.32 0.08 145);
+  --date-scheduled-foreground: oklch(0.87 0.23 145);
+  --date-property: oklch(0.32 0.08 335);
+  --date-property-foreground: oklch(0.82 0.18 335);
+  /* Notification/alert colors */
+  --alert-info: oklch(0.33 0.08 275);
+  --alert-info-foreground: oklch(0.87 0.13 200);
+  --alert-info-border: oklch(0.55 0.13 275);
+  --alert-warning: oklch(0.35 0.08 70);
+  --alert-warning-foreground: oklch(0.94 0.16 110);
+  --alert-warning-border: oklch(0.6 0.14 70);
+  --alert-tip: oklch(0.32 0.08 145);
+  --alert-tip-foreground: oklch(0.87 0.23 145);
+  --alert-tip-border: oklch(0.55 0.17 145);
+  --alert-error: oklch(0.33 0.09 25);
+  --alert-error-foreground: oklch(0.86 0.18 25);
+  --alert-error-border: oklch(0.55 0.2 25);
+  --alert-note: oklch(0.33 0.03 275);
+  --alert-note-foreground: oklch(0.85 0.02 275);
+  --alert-note-border: oklch(0.52 0.09 275);
+  /* Task checkbox state colors */
+  --task-done: oklch(0.87 0.23 145);
+  --task-doing: oklch(0.72 0.18 295);
+  --task-cancelled: oklch(0.52 0.09 275);
+  --task-custom: oklch(0.82 0.12 70);
+  /* Block reference chip */
+  --block-ref: oklch(0.37 0.08 335);
+  --block-ref-foreground: oklch(0.82 0.18 335);
+  /* Star/favourite */
+  --star: oklch(0.94 0.16 110);
+  /* Sync status */
+  --sync-idle: oklch(0.78 0.18 145);
+  --sync-active: oklch(0.82 0.12 70);
+}
+
+/* ── One Dark Pro theme ───────────────────────────────────── */
+/* Palette inspired by Atom One Dark / VSCode One Dark Pro.
+   Applied via `.dark .theme-one-dark-pro`. */
+.theme-one-dark-pro {
+  --background: oklch(0.29 0.02 260);
+  --foreground: oklch(0.86 0.02 255);
+  /* #1097: lift card/popover above --background (L 0.29) for elevation;
+   * sits below --muted (selection, L 0.35). */
+  --card: oklch(0.33 0.02 260);
+  --popover: oklch(0.33 0.02 260);
+  --primary: oklch(0.73 0.13 235); /* blue */
+  --primary-foreground: oklch(0.29 0.02 260);
+  --secondary-foreground: oklch(0.86 0.02 255);
+  --muted: oklch(0.35 0.02 260);
+  /* 0.65 → 0.73: on the lifted --popover (L 0.33) 0.65 was 3.8:1, and 0.70
+   * left it 4.2:1 on --muted and 4.2:1 on --accent; 0.73 clears 4.5:1 on every
+   * surface it sits on (#6160). */
+  --muted-foreground: oklch(0.73 0.02 260);
+  --accent: oklch(0.35 0.05 235);
+  --accent-foreground: oklch(0.78 0.12 235);
+  /* Red, a lightness step above the inherited brand red (#7040). */
+  --destructive: oklch(0.76 0.14 22);
+  --destructive-foreground: oklch(0.29 0.02 260);
+  --border: oklch(0.35 0.02 260);
+  --input: oklch(0.35 0.02 260);
+  --ring: oklch(0.73 0.13 235);
+  --graph-journal: oklch(0.71 0.15 318); /* purple */
+  --icon: oklch(0.73 0.13 235); /* blue */
+  --sidebar: oklch(0.25 0.02 260);
+  --sidebar-accent: oklch(0.35 0.02 260);
+  --sidebar-border: oklch(0.32 0.02 260);
+  /* Semantic badge colors */
+  --status-done: oklch(0.33 0.06 135);
+  --status-done-foreground: oklch(0.77 0.13 135);
+  --status-active: oklch(0.33 0.05 235);
+  --status-active-foreground: oklch(0.78 0.12 235);
+  --status-pending: oklch(0.33 0.06 80);
+  --status-pending-foreground: oklch(0.81 0.12 80);
+  --priority-high: oklch(0.45 0.02 260);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.76 0.14 300);
+  /* Code */
+  --syntax-keyword: oklch(0.75 0.16 318);
+  --syntax-string: oklch(0.77 0.11 133);
+  --syntax-number: oklch(0.73 0.09 64);
+  --syntax-title: oklch(0.73 0.12 245);
+  --syntax-type: oklch(0.82 0.1 82);
+  /* Date source colors */
+  --date-due: oklch(0.36 0.06 60);
+  --date-due-foreground: oklch(0.74 0.11 60);
+  --date-scheduled: oklch(0.32 0.06 135);
+  --date-scheduled-foreground: oklch(0.77 0.13 135);
+  --date-property: oklch(0.32 0.07 300);
+  --date-property-foreground: oklch(0.7 0.17 300);
+  /* Notification/alert colors */
+  --alert-info: oklch(0.33 0.07 235);
+  --alert-info-foreground: oklch(0.8 0.12 235);
+  --alert-info-border: oklch(0.55 0.13 235);
+  --alert-warning: oklch(0.33 0.07 80);
+  --alert-warning-foreground: oklch(0.83 0.12 80);
+  --alert-warning-border: oklch(0.58 0.12 80);
+  --alert-tip: oklch(0.32 0.07 135);
+  --alert-tip-foreground: oklch(0.8 0.13 135);
+  --alert-tip-border: oklch(0.55 0.14 135);
+  --alert-error: oklch(0.33 0.08 25);
+  --alert-error-foreground: oklch(0.8 0.16 25);
+  --alert-error-border: oklch(0.55 0.17 25);
+  --alert-note: oklch(0.33 0.02 260);
+  --alert-note-foreground: oklch(0.78 0.02 255);
+  --alert-note-border: oklch(0.5 0.02 260);
+  /* Task checkbox state colors */
+  --task-done: oklch(0.77 0.13 135);
+  --task-doing: oklch(0.73 0.13 235);
+  --task-cancelled: oklch(0.52 0.02 260);
+  --task-custom: oklch(0.72 0.11 60);
+  /* Block reference chip */
+  --block-ref: oklch(0.35 0.07 300);
+  --block-ref-foreground: oklch(0.77 0.17 300);
+  /* Star/favourite */
+  --star: oklch(0.81 0.13 80);
+  /* Sync status */
+  --sync-idle: oklch(0.75 0.13 135);
+  --sync-active: oklch(0.81 0.12 80);
+}
+
+/* The page before the script puts a theme and look on it: the ground of the default
+ * look, or every start would flash white. */
+:root:not([data-look]) {
+  --background: oklch(0.972 0.014 88);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look]) {
+    --background: oklch(0.205 0.012 60);
+  }
+}

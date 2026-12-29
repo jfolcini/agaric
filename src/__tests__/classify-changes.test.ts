@@ -293,39 +293,31 @@ describe('classify-changes.sh', () => {
   })
 
   describe('the bridge lane', () => {
-    const config = (...listed: string[]) => ({
-      'playwright.config.ts': [
-        'const REAL_BACKEND_SPECS = [',
-        ...listed.map((spec) => `  '${spec}',`),
-        ']',
-        '',
-      ].join('\n'),
-    })
+    const onBridge = (...specs: string[]) =>
+      Object.fromEntries(specs.map((spec) => [`e2e/${spec}`, '// @real-backend\n']))
     const specs = ['e2e/listed.spec.ts', 'e2e/unlisted.spec.ts']
 
-    it('skips a change to specs REAL_BACKEND_SPECS does not list', () => {
-      const out = classifyWith(specs, ['e2e/unlisted.spec.ts'], config('listed.spec.ts'))
+    it('skips a change to specs with no @real-backend line', () => {
+      const out = classifyWith(specs, ['e2e/unlisted.spec.ts'], onBridge('listed.spec.ts'))
       expect(out).toMatchObject({ playwright: 'true', bridge: 'false' })
     })
 
-    it('runs on a change to a spec it lists', () => {
-      const out = classifyWith(specs, specs, config('listed.spec.ts'))
+    it('runs on a change to a @real-backend spec', () => {
+      const out = classifyWith(specs, specs, onBridge('listed.spec.ts'))
       expect(out).toMatchObject({ playwright: 'true', bridge: 'true' })
     })
 
     it('deals a pick over its share of the shards the whole lane has', () => {
       const listed = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((name) => `${name}.spec.ts`)
       const picked = listed.slice(0, 4).map((name) => `e2e/${name}`)
-      expect(classifyWith(picked, picked, config(...listed))).toMatchObject({
+      expect(classifyWith(picked, picked, onBridge(...listed))).toMatchObject({
         bridge_specs: picked.join(' '),
         bridge_shards: '[1, 2, 3]',
       })
     })
 
-    it('runs when the list cannot be read (fail-closed)', () => {
-      const out = classifyWith(specs, ['e2e/unlisted.spec.ts'], {
-        'playwright.config.ts': 'const REAL_BACKEND_SPECS = [\n  SPECS,\n]\n',
-      })
+    it('runs when no spec has the line (fail-closed)', () => {
+      const out = classifyWith(specs, ['e2e/unlisted.spec.ts'])
       expect(out['bridge']).toBe('true')
     })
 
@@ -404,13 +396,13 @@ describe('classify-changes.sh', () => {
     })
   })
 
-  it('a Playwright helper runs every shard, and still no vitest', () => {
-    const out = classifyWith(
-      ['e2e/app-chrome.spec.ts'],
-      ['e2e/app-chrome.spec.ts', 'e2e/helpers.ts'],
-    )
-    expect(out).toMatchObject({ vitest: 'false', playwright: 'true', playwright_specs: '' })
-  })
+  it.each(['e2e/helpers.ts', 'e2e/helpers/editor.ts'])(
+    '%s, a Playwright helper, runs every shard, and still no vitest',
+    (helper) => {
+      const out = classifyWith(['e2e/app-chrome.spec.ts'], ['e2e/app-chrome.spec.ts', helper])
+      expect(out).toMatchObject({ vitest: 'false', playwright: 'true', playwright_specs: '' })
+    },
+  )
 
   it('a Playwright spec next to a vitest test file runs vitest whole and that spec', () => {
     const out = classifyWith(
@@ -431,7 +423,7 @@ describe('classify-changes.sh', () => {
 
   // The PR tier of #7340: a UI path runs the specs `e2e-related.sh --pr-tier`
   // picks for it. Each case runs in a scratch repository with its own specs,
-  // coverage map and `REAL_BACKEND_SPECS`, since the pick reads all three.
+  // some of them on the bridge lane, and coverage map, since the pick reads both.
   describe('the e2e pick for a UI path', () => {
     const SPECS = {
       'e2e/alpha.spec.ts': '@graph',
@@ -439,6 +431,7 @@ describe('classify-changes.sh', () => {
       'e2e/gamma.spec.ts': '@graph',
       'e2e/new.spec.ts': '@sync',
     }
+    const BRIDGED = new Set(['e2e/beta.spec.ts', 'e2e/gamma.spec.ts'])
     const MAP = {
       specs: ['e2e/alpha.spec.ts', 'e2e/beta.spec.ts', 'e2e/gamma.spec.ts'],
       files: {
@@ -465,14 +458,11 @@ describe('classify-changes.sh', () => {
           mkdirSync(join(dir, 'e2e'))
           mkdirSync(join(dir, 'e2e-tauri'))
           for (const [file, tag] of Object.entries(specs)) {
-            writeFileSync(join(dir, file), `test('it works ${tag}', () => {})\n`)
+            const lane = BRIDGED.has(file) ? '// @real-backend\n' : ''
+            writeFileSync(join(dir, file), `${lane}test('it works ${tag}', () => {})\n`)
           }
           writeFileSync(join(dir, 'e2e-tauri/editor.e2e.ts'), "it('works @editor', () => {})\n")
           if (map !== null) writeFileSync(join(dir, 'e2e/coverage-map.json'), map)
-          writeFileSync(
-            join(dir, 'playwright.config.ts'),
-            "const REAL_BACKEND_SPECS = [\n  'beta.spec.ts',\n  'gamma.spec.ts',\n]\n",
-          )
           let path = process.env['PATH'] ?? ''
           if (stub.legs !== undefined) {
             writeFileSync(
@@ -513,7 +503,7 @@ describe('classify-changes.sh', () => {
         playwright: 'true',
         playwright_specs: 'e2e/alpha.spec.ts e2e/new.spec.ts',
         playwright_shards: '[1]',
-        // Neither picked spec is on `REAL_BACKEND_SPECS`.
+        // Neither picked spec has a `// @real-backend` line.
         bridge: 'false',
         bridge_specs: '',
       })

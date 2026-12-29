@@ -1,3 +1,4 @@
+// @real-backend
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'

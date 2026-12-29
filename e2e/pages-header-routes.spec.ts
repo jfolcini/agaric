@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Where the page-adjacent views open from. The Pages header's view
  * buttons name their destination in visible text at desktop widths. #7155 R21 —

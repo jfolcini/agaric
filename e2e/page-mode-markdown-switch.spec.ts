@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * The switch between page mode and Edit as Markdown, as GitLab's "Switch to plain text
  * editing" and back: page mode's footer opens the buffer, and the buffer's Page link (or Ctrl+E)

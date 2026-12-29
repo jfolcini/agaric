@@ -1,0 +1,60 @@
+/**
+ * i18n namespace: graph — French (`fr`).
+ *
+ * Mirrors `src/lib/i18n/graph.ts` key for key, in the same order.
+ */
+
+export const graph: Record<string, string> = {
+  'graph.noPages': 'Aucune page à afficher',
+  'graph.noMatches': 'Aucune page ne correspond aux filtres actuels',
+  'graph.loadFailed': 'Échec du chargement des données du graphe',
+  'graph.tagsLoadFailed': 'Échec du chargement des étiquettes pour le filtre',
+  'graph.title': 'Relations entre les pages',
+  'graph.keyboardHint':
+    'Appuyez sur Tab pour entrer dans le graphe, puis utilisez les touches fléchées ou tapez un nom pour passer d’un nœud à l’autre. Space ou un clic sélectionne un nœud\u00A0; Enter ou un second clic ouvre sa page\u00A0; Escape efface la sélection.',
+  'graph.selected': 'Page "{{page}}" sélectionnée',
+  'graph.zoomIn': 'Zoom avant',
+  'graph.zoomOut': 'Zoom arrière',
+  'graph.zoomReset': 'Ajuster à la vue',
+  'graph.filterByTag': 'Filtrer par étiquette',
+  'graph.allPages': 'Toutes les pages',
+  'graph.local.focus': 'Centrer sur cette page',
+  'graph.local.exit': 'Quitter le mode centré',
+  'graph.local.active': 'Affichage des voisins de "{{page}}"',
+  'graph.local.back': 'Retour à "{{page}}"',
+  'graph.local.noPage': 'Ouvrez une page pour y centrer le graphe',
+  'graph.local.noPageInfo': 'Pourquoi le centrage n’est pas disponible',
+  'graph.local.seedHidden': 'La page "{{page}}" est masquée par les filtres actifs',
+  'graph.local.seedIsTag': '"{{page}}" est une étiquette, et le graphe n’affiche que des pages',
+  'graph.local.depthLabel': 'Sauts',
+  'graph.local.depthOption_one': '{{count}} saut',
+  'graph.local.depthOption_other': '{{count}} sauts',
+  'graph.local.depthGroupLabel': 'Profondeur du voisinage',
+  'graph.filter.legend': 'Filtres du graphe',
+  'graph.filter.filtersApplied_one': '{{count}} filtre appliqué',
+  'graph.filter.filtersApplied_other': '{{count}} filtres appliqués',
+  'graph.filter.showingCount': 'Affichage de {{filtered}} sur {{total}} pages',
+  'graph.filter.edgesTruncated':
+    'Affichage de {{shown}} liens sur {{total}} — grand graphe tronqué',
+  'graph.filter.backlinksUnavailableTruncated':
+    'Le nombre de rétroliens n’est pas disponible tant que le graphe est tronqué.',
+  'graph.filter.tag': 'Étiquette',
+  'graph.filter.status': 'État',
+  'graph.filter.priority': 'Priorité',
+  'graph.filter.hasDueDate': 'A une date d’échéance',
+  'graph.filter.hasScheduledDate': 'A une date planifiée',
+  'graph.filter.hasBacklinks': 'A des rétroliens',
+  'graph.filter.excludeTemplates': 'Exclure les modèles',
+  'graph.filter.excludeJournal': 'Exclure les pages du journal',
+  'graph.filter.yes': 'Oui',
+  'graph.filter.no': 'Non',
+  'graph.filter.removeFilter': 'Retirer le filtre {{label}}',
+  'graph.filter.statusValue.TODO': 'TODO',
+  'graph.filter.statusValue.DOING': 'DOING',
+  'graph.filter.statusValue.DONE': 'DONE',
+  'graph.filter.statusValue.CANCELLED': 'CANCELLED',
+  'graph.filter.priorityValue.1': 'Haute (1)',
+  'graph.filter.priorityValue.2': 'Moyenne (2)',
+  'graph.filter.priorityValue.3': 'Basse (3)',
+  'graph.filterBar.errorBoundary': 'Impossible d’afficher la barre de filtres.',
+}

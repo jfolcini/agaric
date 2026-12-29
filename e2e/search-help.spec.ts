@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — search help dialog.
  *

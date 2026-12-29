@@ -99,7 +99,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Every chip shows the new name at once.
   The tag and its notes rename together, so one Undo puts both back.
   When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.
-  It works as for [pages](views.md#pages); a nested tag with a space in its name keeps it.
+  It works as for [pages](pages.md); a nested tag with a space in its name keeps it.
   A name another page or tag already holds is refused.
 - **No spaces in a new name**: creating or renaming a tag to a name with a space is refused with a hint to use `-` (`deep-work`), since `#tag` ends at a space; a picker's *Create* row offers the dashed name instead.
   An imported or pasted `#[[multi word]]` naming no tag becomes `multi-word`, with a warning.
@@ -132,7 +132,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 - **Page chip**: a link renders as a chip with the target's title; click it to open the page in the active tab.
   `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label.
 - **Follow a link from the keyboard or into another tab**: `Alt+Enter` with the cursor on or beside a page link or block reference follows it (rebind it in Settings → Keyboard).
-  On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a background tab, and `Shift+click` opens its page in the [side pane](views.md#side-pane).
+  On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a background tab, and `Shift+click` opens its page in the [side pane](moving-around.md#side-pane).
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
   `[[#` lists the headings of the page you are on.
   It works the same in blocks, in page mode, in a canvas card and in *Edit as Markdown*.
@@ -259,7 +259,7 @@ Incoming links and Outgoing links also carry a **link kind** toggle from six lin
 
 An `{{query …}}` block shows a live, filtered list inside any page.
 `/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
-A saved query of the [Advanced Query](views.md#query-advanced-query) view becomes such a block with *Copy as query block* in its menu.
+A saved query of the [Advanced Query](query.md) view becomes such a block with *Copy as query block* in its menu.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
 Results load more on demand and stay in the active space.
 A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
@@ -279,7 +279,7 @@ A filter the search syntax cannot express (a value that holds a `"`, or two *Sta
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 A filter can also be on another block: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)); the *Advanced* tab has it as *On a page that…*, beside the same for a page the block links to, is linked from or names in a property.
-`this-page` is the page the block is on, so one [template](views.md#templates) can serve every client: `state:TODO prop:client=this-page` ([This page](../SEARCH.md#this-page)).
+`this-page` is the page the block is on, so one [template](templates.md) can serve every client: `state:TODO prop:client=this-page` ([This page](../SEARCH.md#this-page)).
 Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`, `prop:review<=today`) is read when the query runs.
 The dialog opens a query with such a word as text, since its form would save the page or the day it means now.
 A page named in `[[…]]` may show the query block among its incoming links.

@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * The group-by picker offers `GroupKey::Property` and
  * `GroupKey::DateBucket`.

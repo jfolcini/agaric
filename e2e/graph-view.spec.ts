@@ -1,3 +1,4 @@
+// @real-backend
 import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
@@ -6,6 +7,7 @@ import {
   navigateToView,
   openPage,
   pickFilterRow,
+  renderedFrame,
   settleBackend,
   test,
   waitForBoot,
@@ -110,6 +112,32 @@ test.describe('Graph view @graph @pages', () => {
     await expect(nodeGroup).toHaveAttribute('aria-selected', 'false')
   })
 
+  test('a click on empty canvas clears the selection, and a pan keeps it (#8028)', async ({
+    page,
+  }) => {
+    const { nodeGroup, dot } = await gettingStartedNode(page)
+    await fittedTransform(page)
+    await dot.click()
+    await expect(nodeGroup).toHaveAttribute('aria-selected', 'true')
+    const g = page.locator('[data-testid="graph-svg"] > g').first()
+    const before = await g.getAttribute('transform')
+    const svg = await page.getByTestId('graph-svg').boundingBox()
+    if (!svg) throw new Error('graph svg has no bounding box')
+    const empty = { x: svg.x + 20, y: svg.y + svg.height - 20 }
+
+    await page.mouse.move(empty.x, empty.y)
+    await page.mouse.down()
+    await page.mouse.move(empty.x + 60, empty.y - 40, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(() => g.getAttribute('transform')).not.toBe(before)
+    await expect(nodeGroup).toHaveAttribute('aria-selected', 'true')
+
+    // d3 swallows the click that ends a drag until the next task: no hand is that quick.
+    await renderedFrame(page)
+    await page.mouse.click(empty.x, empty.y)
+    await expect(nodeGroup).toHaveAttribute('aria-selected', 'false')
+  })
+
   test('a Ctrl/Cmd-click on a node opens its page in a background tab', async ({ page }) => {
     const { dot } = await gettingStartedNode(page)
 
@@ -173,7 +201,7 @@ test.describe('Graph view @graph @pages', () => {
   // `status` / `priority` / `hasDueDate` / `hasScheduledDate` /
   // `hasBacklinks` / `excludeTemplates` / `excludeJournal`) or in
   // `GraphFilterBar.tsx` to drive.
-  // docs/features/views.md previously advertised a "by content match" filter
+  // docs/features/graph.md previously advertised a "by content match" filter
   // that never existed; that drift was corrected to describe the
   // real filter surface, so there is nothing left for this spec to cover.
   //
@@ -391,6 +419,71 @@ test.describe('Graph view @graph @pages', () => {
     })
   }
 
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`a fitted graph is fitted again when the window changes size (reduced motion: ${reducedMotion}) (#8028)`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion })
+      await page.setViewportSize({ width: 1600, height: 700 })
+      await seedLinkedPages(page)
+      await navigateToView(page, 'Graph')
+      await expect(page.locator('[data-testid="graph-view"] svg g.node')).toHaveCount(93)
+      const wide = parseScale(await fittedTransform(page)) ?? Number.NaN
+
+      // The layout settles for the new size before the fit, so the view holds still until then.
+      const g = page.locator('[data-testid="graph-svg"] > g').first()
+      const scale = async () => parseScale(await g.getAttribute('transform'))
+
+      await page.setViewportSize({ width: 800, height: 700 })
+      await expect.poll(scale).toBeLessThan(wide)
+      const halved = parseScale(await fittedTransform(page)) ?? Number.NaN
+      expect(await nodesOutsideView(page)).toEqual([])
+
+      await page.setViewportSize({ width: 1600, height: 700 })
+      await expect.poll(scale).toBeGreaterThan(halved)
+      await fittedTransform(page)
+      expect(await nodesOutsideView(page)).toEqual([])
+    })
+  }
+
+  test('a zoomed graph keeps its zoom, and what was in the middle, when the window changes size (#8028)', async ({
+    page,
+  }) => {
+    await settleAtOnce(page)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await navigateToView(page, 'Graph')
+    await expect(page.locator('[data-testid="graph-view"] svg g.node').first()).toBeVisible()
+    await fittedTransform(page)
+    const g = page.locator('[data-testid="graph-svg"] > g').first()
+    for (let i = 0; i < 3; i++) {
+      const was = await g.getAttribute('transform')
+      await page.getByRole('button', { name: /^Zoom in/ }).click()
+      await expect.poll(() => g.getAttribute('transform')).not.toBe(was)
+    }
+    // The zoom steps kept the middle of the layout, the nodes' mean, at the middle of the canvas.
+    const offCentre = () =>
+      page.getByTestId('graph-svg').evaluate((svg) => {
+        const view = svg.getBoundingClientRect()
+        const at = [...svg.querySelectorAll('g.node > circle.hit-area')].map((c) =>
+          c.getBoundingClientRect(),
+        )
+        const mean = (of: (r: DOMRect) => number) => at.reduce((a, r) => a + of(r), 0) / at.length
+        return [
+          mean((r) => r.x + r.width / 2) - (view.x + view.width / 2),
+          mean((r) => r.y + r.height / 2) - (view.y + view.height / 2),
+        ]
+      })
+    const zoomed = parseScale(await fittedTransform(page))
+    const [beforeX, beforeY] = await offCentre()
+
+    await page.setViewportSize({ width: 1000, height: 700 })
+
+    expect(parseScale(await fittedTransform(page))).toBe(zoomed)
+    const [afterX, afterY] = await offCentre()
+    expect(Math.abs((afterX ?? Number.NaN) - (beforeX ?? 0))).toBeLessThan(2)
+    expect(Math.abs((afterY ?? Number.NaN) - (beforeY ?? 0))).toBeLessThan(2)
+  })
+
   test('the zoom in/out/fit buttons change the graph transform scale', async ({ page }) => {
     await settleAtOnce(page)
     await navigateToView(page, 'Graph')
@@ -478,6 +571,27 @@ test.describe('Graph view @graph @pages', () => {
     const after = parseScale(await g.getAttribute('transform'))
     expect(after).not.toBeNull()
     expect(after as number).toBeGreaterThan(parseScale(before) ?? Number.NaN)
+  })
+
+  // A trackpad pinch arrives as Ctrl + wheel in small steps; one notch of a mouse wheel is a
+  // single step of 100, which took the zoom from 100 % to its end.
+  test('a wheel notch with Ctrl zooms one step, and a pinch keeps its own (#8028)', async ({
+    page,
+  }) => {
+    await settleAtOnce(page)
+    await navigateToView(page, 'Graph')
+    await expect(page.locator('[data-testid="graph-view"] svg g.node').first()).toBeVisible()
+    const g = page.locator('[data-testid="graph-svg"] > g').first()
+    const from = parseScale(await fittedTransform(page)) ?? Number.NaN
+    const zoomed = async () => (parseScale(await g.getAttribute('transform')) ?? Number.NaN) / from
+
+    await page.getByTestId('graph-svg').hover()
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, 5)
+    await expect.poll(zoomed).toBeCloseTo(2 ** -0.1, 3)
+    await page.mouse.wheel(0, 100)
+    await page.keyboard.up('Control')
+    await expect.poll(zoomed).toBeCloseTo(2 ** -0.35, 3)
   })
 
   test('dragging empty canvas pans the graph transform', async ({ page }) => {

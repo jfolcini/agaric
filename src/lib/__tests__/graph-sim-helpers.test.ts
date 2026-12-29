@@ -5,13 +5,11 @@
  * `<text>` tree directly.
  */
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { select } from 'd3-selection'
 import { zoomIdentity, zoomTransform } from 'd3-zoom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { readAppCss } from '@/__tests__/helpers/app-css'
 import { nodeRadius } from '@/lib/graph-forces'
 import {
   createZoomKeyHandler,
@@ -30,6 +28,7 @@ import {
   ZOOM_BUTTON_DURATION_MS,
   ZOOM_FIT_DURATION_MS,
   ZOOM_STEP,
+  wheelStep,
 } from '@/lib/graph-sim-helpers'
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
 import { resetAllShortcuts } from '@/lib/keyboard-config'
@@ -489,7 +488,7 @@ describe('renderGraphElements — neighbourhood highlight on hover and focus (#5
   // rendered nodes and edges, and its duration is a token that reduced motion
   // scales to zero.
   it('eases opacity with a token duration that reduced motion zeroes', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const css = readAppCss()
     const rule = /([^{}]+)\{([^}]*transition-property:\s*opacity[^}]*)\}/.exec(css)
     if (!rule) throw new Error('no opacity transition rule in index.css')
     const [, rawSelector, body] = rule as unknown as [string, string, string]
@@ -672,6 +671,25 @@ describe('renderGraphElements —  native SVG <title> tooltip', () => {
     const title = svg.querySelector('g.node > title')
     expect(text?.textContent).toBe(`${longLabel.slice(0, 20)}\u2026`)
     expect(title?.textContent).toBe(longLabel)
+  })
+
+  it('labels a page in a namespace by its own name, and in full once selected or in the tooltip (#8028)', () => {
+    const svg = makeSvg()
+    const path = 'Private & Shared/Projects/Kitchen renovation'
+    const long = 'Areas/A very long page title that exceeds twenty characters'
+    const { node } = renderGraphElements(
+      svg,
+      [makeNode('a', path), makeNode('b', long)],
+      [],
+      NO_ACTIONS,
+    )
+    const labels = () => [...svg.querySelectorAll('g.node > text')].map((el) => el.textContent)
+    expect(labels()).toEqual(['Kitchen renovation', 'A very long page tit…'])
+    expect(svg.querySelector('g.node')).toHaveAttribute('aria-label', path)
+    expect(svg.querySelector('g.node > title')).toHaveTextContent(path)
+
+    markNodes(node, { currentPageId: null, selectedId: 'a' })
+    expect(labels()[0]).toBe(path)
   })
 })
 
@@ -873,6 +891,21 @@ describe('renderGraphElements — type a name to move to a node (#5435)', () => 
     expect(focused()).toBe('Charlie')
   })
 
+  it('typing finds a page in a namespace by the name on its label, or by its full path (#8028)', () => {
+    const { group, press, focused } = setup(
+      ['Alpha', 'Work/Kitchen', 'Wood'].map((l) => makeNode(l, l)),
+    )
+    group('Alpha').focus()
+
+    press('k')
+    expect(focused()).toBe('Work/Kitchen')
+
+    group('Alpha').focus()
+    vi.advanceTimersByTime(600)
+    for (const key of 'work') press(key)
+    expect(focused()).toBe('Work/Kitchen')
+  })
+
   it('typing the same letter again cycles through the nodes starting with it', () => {
     const { group, press, focused } = setup(
       ['Bravo', 'Alpha', 'Beta', 'Bob'].map((l) => makeNode(l, l)),
@@ -940,6 +973,25 @@ describe('renderGraphElements — type a name to move to a node (#5435)', () => 
 
     press('b')
     expect(focused()).toBe('Bravo')
+  })
+})
+
+describe('wheelStep — one notch zooms one step (#8028)', () => {
+  // The test DOM's WheelEvent drops `ctrlKey`.
+  const step = (init: WheelEventInit) =>
+    wheelStep({ deltaMode: 0, ctrlKey: false, ...init } as WheelEvent)
+
+  it('leaves a trackpad pinch and a plain notch as d3-zoom has them', () => {
+    expect(step({ deltaY: -4, ctrlKey: true })).toBeCloseTo(0.08)
+    expect(step({ deltaY: 7.5, ctrlKey: true })).toBeCloseTo(-0.15)
+    expect(step({ deltaY: 100 })).toBeCloseTo(-0.2)
+    expect(step({ deltaY: 3, deltaMode: 1 })).toBeCloseTo(-0.15)
+    expect(step({ deltaY: 0.1, deltaMode: 2 })).toBeCloseTo(-0.1)
+  })
+
+  it('holds a notch with Ctrl, in either direction, to a quarter of a doubling', () => {
+    expect(step({ deltaY: -100, ctrlKey: true })).toBe(0.25)
+    expect(step({ deltaY: 120, ctrlKey: true })).toBe(-0.25)
   })
 })
 
