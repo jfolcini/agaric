@@ -7,14 +7,16 @@
  * stays off the startup path.
  */
 
-import { EditorContent, useEditor } from '@tiptap/react'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import type React from 'react'
-import { useEffect, useImperativeHandle, useState } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { PageSourceToolbar } from '@/components/pages/PageSourceToolbar'
 import { pageAnchors } from '@/editor/anchor-block'
+import { type ScrollPlace, scrollRowTo } from '@/editor/page-mode/page-mode-switch'
 import {
   linesContent,
   readLines,
@@ -23,6 +25,15 @@ import {
 } from '@/editor/source-buffer'
 import { pickerOpen, SourceBufferPickers } from '@/editor/source-buffer-pickers'
 import { activeUlidToken } from '@/editor/source-buffer-ulids'
+
+/** Clear of the toolbar, which sticks to the top of the view. */
+const UNDER_TOOLBAR = 96
+
+function lineStart(doc: PMNode, index: number): number {
+  let from = 1
+  for (let i = 0; i < index; i += 1) from += doc.child(i).nodeSize
+  return from
+}
 
 export interface PageSourceBufferHandle {
   /** Focus the buffer with line `index`, counted from 0, selected, when it has that line. */
@@ -34,6 +45,8 @@ export interface PageSourceBufferProps {
   pageId: string
   /** The lines the buffer opens with; a new buffer, by `key`, opens with others. */
   initial: SourceLines
+  /** The block whose line takes the cursor, and how far down the view it goes; null for the start. */
+  openAt: ScrollPlace | null
   /** The page's line ids as loaded: the only ids a paste or a drop brings in. */
   pageIds: ReadonlyArray<string | null>
   readOnly: boolean
@@ -56,6 +69,7 @@ export interface PageSourceBufferProps {
 export function PageSourceBuffer({
   pageId,
   initial,
+  openAt,
   pageIds,
   readOnly,
   hidden,
@@ -85,7 +99,6 @@ export function PageSourceBuffer({
       }),
     ],
     content: linesContent(initial),
-    autofocus: 'start' as const,
     // Built in an effect: a lazily loaded editor built during render can be
     // reclaimed by TipTap's unmount timer before it mounts (use-roving-editor).
     immediatelyRender: false,
@@ -102,6 +115,21 @@ export function PageSourceBuffer({
     },
   }))
   const editor = useEditor(options)
+
+  const open = useEffectEvent((opened: Editor) => {
+    const at = openAt?.blockId ?? null
+    const line = at === null ? -1 : initial.lineIds.indexOf(at)
+    opened.commands.focus(line < 0 ? 'start' : lineStart(opened.state.doc, line), {
+      scrollIntoView: false,
+    })
+    const { dom } = opened.view
+    const box = dom.closest<HTMLElement>('#main-content')
+    const row = dom.children[line]
+    if (box && row) scrollRowTo(box, row, Math.max(openAt?.top ?? 0, UNDER_TOOLBAR))
+  })
+  useEffect(() => {
+    if (editor !== null) open(editor)
+  }, [editor])
 
   useEffect(() => {
     if (editor === null) return
@@ -153,8 +181,7 @@ export function PageSourceBuffer({
         if (editor === null) return
         const { doc } = editor.state
         if (index < 0 || index >= doc.childCount) return
-        let from = 1
-        for (let i = 0; i < index; i += 1) from += doc.child(i).nodeSize
+        const from = lineStart(doc, index)
         const to = from + doc.child(index).content.size
         editor.chain().setTextSelection({ from, to }).scrollIntoView().run()
         // Not TipTap's `focus`: ProseMirror focuses only an editable view, and a

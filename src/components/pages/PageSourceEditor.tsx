@@ -40,6 +40,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { ScrollPlace } from '@/editor/page-mode/page-mode-switch'
 import type { SourceLines } from '@/editor/source-buffer'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -54,6 +55,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
+import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 import { latestUndoEntry } from '@/stores/undo'
 
@@ -174,6 +176,8 @@ function PageModeLink({
 
 export interface PageSourceEditorProps {
   pageId: string
+  /** The block to open at, and how far down the view it stood; null opens at the start. */
+  openAt?: ScrollPlace | null
   onClose: () => void
   /** Page mode in place of the buffer, from its link. */
   onSwitchToPage: () => void
@@ -183,6 +187,7 @@ export interface PageSourceEditorProps {
 
 export function PageSourceEditor({
   pageId,
+  openAt = null,
   onClose,
   onSwitchToPage,
   pageModeBlocked,
@@ -484,6 +489,9 @@ export function PageSourceEditor({
 
   if (opened === null) return loading
 
+  // On touch, Save and Cancel are on the buffer's toolbar pinned above the keyboard (X9).
+  const actionsHere = !isTouch || mode !== 'edit'
+
   return (
     <div className="flex flex-col gap-2">
       {legacyDraft !== null && (
@@ -542,6 +550,7 @@ export function PageSourceEditor({
                 ref={bufferRef}
                 pageId={pageId}
                 initial={opened.initial}
+                openAt={openAt}
                 pageIds={opened.page.lineIds}
                 readOnly={saving}
                 hidden={mode !== 'edit'}
@@ -577,10 +586,14 @@ export function PageSourceEditor({
           {saveError}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <div
+        className={cn(
+          'flex justify-end gap-2',
+          actionsHere && 'sticky bottom-0 z-10 bg-background py-2',
+        )}
+      >
         <PageModeLink blocked={pageModeBlocked} disabled={saving} onClick={handleSwitchToPage} />
-        {/* On touch, Save and Cancel are on the buffer's toolbar pinned above the keyboard (X9). */}
-        {(!isTouch || mode !== 'edit') && (
+        {actionsHere && (
           <>
             <Button variant="outline" onClick={handleCancel} disabled={saving}>
               {t('action.cancel')}

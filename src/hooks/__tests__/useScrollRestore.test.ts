@@ -1,8 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { journalPlaceKey, useScrollRestore } from '@/hooks/useScrollRestore'
 import { LOADING_FRAMES } from '@/lib/while-loading'
+
+const history = vi.hoisted(() => ({ stepped: false }))
+vi.mock('@/stores/navigation-history', async (original) => ({
+  ...(await original<typeof import('@/stores/navigation-history')>()),
+  arrivedByStep: () => history.stepped,
+}))
 
 /**
  * Create a container element with a writable `scrollTop` property.
@@ -416,6 +422,24 @@ describe('useScrollRestore', () => {
     el.remove()
   })
 
+  it.each([
+    { how: 'an arrow or a tab', stepped: false, top: 0 },
+    { how: 'Back', stepped: true, top: 200 },
+  ])('opens a week of the journal reached by $how at $top', ({ stepped, top }) => {
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(container, viewKey), {
+      initialProps: { viewKey: 'journal:weekly:2026-03-02' },
+    })
+    act(() => {
+      container.scrollTop = 200
+      container.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'journal:daily:2026-03-04' })
+    history.stepped = stepped
+    rerender({ viewKey: 'journal:weekly:2026-03-02' })
+    history.stepped = false
+    expect(container.scrollTop).toBe(top)
+  })
+
   it('leaves the view where it scrolls itself above the place it was left at', () => {
     const { el, load } = reopened()
     load()
@@ -485,5 +509,15 @@ describe('useScrollRestore', () => {
     rerender({ viewKey: 'page' })
     expect(el.scrollTop).toBe(880)
     el.remove()
+  })
+})
+
+describe('journalPlaceKey', () => {
+  it('is one for a whole week, another for the week after, and one for the Agenda', () => {
+    const key = (day: number) => journalPlaceKey('weekly', new Date(2026, 2, day))
+    expect(key(3)).toBe(key(5))
+    expect(key(3)).not.toBe(key(12))
+    expect(key(3)).not.toBe(journalPlaceKey('daily', new Date(2026, 2, 3)))
+    expect(journalPlaceKey('agenda', new Date(2026, 2, 3))).toBe('agenda')
   })
 })

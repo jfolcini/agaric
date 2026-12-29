@@ -18,11 +18,12 @@ export interface BlockCaret {
 }
 
 export interface ScrollPlace {
-  blockId: string
-  /** How far below the scroller's top the block starts. */
+  /** Null among journal days without a block. */
+  blockId: string | null
+  /** How far below the scroller's top the block, else the day, starts. */
   top: number
-  /** The section of the journal day the block is in, whose tree mounts only once it is in view. */
-  day?: string | undefined
+  /** The journal day at the top: its tree mounts only once it is in view, and it may have none. */
+  day?: { id: string; top: number }
 }
 
 /** What page mode opens on after a switch: block mode's caret and the block at the top. */
@@ -37,6 +38,8 @@ const ROWS = {
   blocks: '#main-content li[data-block-id]:not([data-slot="below-notes"] *)',
 } as const
 
+const DAYS = '#main-content section[id^="journal-"]'
+
 function rowId(row: Element): string | null {
   return row.getAttribute('data-page-block-id') ?? row.getAttribute('data-block-id')
 }
@@ -48,24 +51,33 @@ function blockTop(row: Element): number {
 
 const scroller = (): HTMLElement | null => document.getElementById('main-content')
 
-/** The first block of the page not scrolled above the scroller's top; none without one. */
+/** The first block of the page not scrolled above the scroller's top, and the journal day there; none without either. */
 export function scrollPlace(): ScrollPlace | null {
   const at = scroller()?.getBoundingClientRect().top
   if (at === undefined) return null
-  for (const row of document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`)) {
-    const blockId = rowId(row)
-    if (row.getBoundingClientRect().bottom > at && blockId !== null)
-      return { blockId, top: blockTop(row) - at, day: row.closest('section[id^="journal-"]')?.id }
-  }
-  return null
+  const shows = (el: Element): boolean => el.getBoundingClientRect().bottom > at
+  const section = [...document.querySelectorAll(DAYS)].find(shows)
+  const day = section && { id: section.id, top: section.getBoundingClientRect().top - at }
+  const row = [...document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`)].find(shows)
+  if (row) return { blockId: rowId(row), top: blockTop(row) - at, ...(day && { day }) }
+  return day ? { blockId: null, top: day.top, day } : null
 }
 
-function findRow(blockId: string, mode?: keyof typeof ROWS): Element | undefined {
+/** Where block `blockId` starts in the view; null when it does not. */
+export function placeOf(blockId: string): ScrollPlace | null {
+  const box = scroller()
+  const row = findRow(blockId)
+  if (box === null || row === undefined) return null
+  const top = blockTop(row) - box.getBoundingClientRect().top
+  return top >= 0 && top < box.clientHeight ? { blockId, top } : null
+}
+
+function findRow(blockId: string | null, mode?: keyof typeof ROWS): Element | undefined {
   const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
   return [...rows].find((el) => rowId(el) === blockId)
 }
 
-function scrollRowTo(box: HTMLElement, row: Element, top: number): void {
+export function scrollRowTo(box: HTMLElement, row: Element, top: number): void {
   box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - top
 }
 
@@ -116,9 +128,10 @@ export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () =>
     () => {
       if (box === null || scrolledAway(box)) return false
       const row = place && findRow(place.blockId)
-      const day = place?.day === undefined ? null : document.getElementById(place.day)
+      const day = place?.day && document.getElementById(place.day.id)
       if (row) scrollRowTo(box, row, place.top)
-      else if (day) scrollRowTo(box, day, 0)
+      // Not yet as tall as it was, it could end above the view, where its tree never mounts.
+      else if (day) scrollRowTo(box, day, Math.max(place.day?.top ?? 0, 1 - day.clientHeight))
       else box.scrollTop = top
       reached = box.scrollTop
       return true

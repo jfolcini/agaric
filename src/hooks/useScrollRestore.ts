@@ -1,9 +1,18 @@
 import { useEffect, useRef } from 'react'
 
 import { holdScroll, type ScrollPlace, scrollPlace } from '@/editor/page-mode/page-mode-switch'
+import type { JournalMode } from '@/stores/journal'
+import { arrivedByStep, periodStart } from '@/stores/navigation-history'
 
 /** How long the scroller rests before its place is read: that takes every row, too much for each frame of a scroll. */
 const REST_MS = 100
+
+/** A journal mode, and its period where it has one. The Agenda is a list apart. */
+export function journalPlaceKey(mode: JournalMode, date: Date): string {
+  return mode === 'agenda' ? mode : `journal:${mode}:${periodStart(mode, date)}`
+}
+
+const isJournal = (viewKey: string): boolean => viewKey.startsWith('journal:')
 
 /** Where a view was left: the block at its top, and the offset for a view that shows none. */
 interface Left {
@@ -27,6 +36,9 @@ interface Left {
  * `landing`: the view opens on a place of its own (a block, a day), so it starts at the top and
  * scrolls there itself. A place already on screen scrolls nothing, so it could not be told apart
  * from a view still loading.
+ *
+ * From one week, day or stream of the journal to another, only Back and Forward go to the place
+ * left there: the arrows and the mode tabs open it at its top.
  *
  * Respects `prefers-reduced-motion` automatically — the global CSS rule
  * in `index.css` sets `scroll-behavior: auto` when reduced motion is
@@ -67,9 +79,10 @@ export function useScrollRestore(
   useEffect(() => {
     if (!container) return undefined
     if (prevViewRef.current === viewKey) return undefined
+    const anew = isJournal(prevViewRef.current) && isJournal(viewKey) && !arrivedByStep()
     prevViewRef.current = viewKey
     // Kept too: a view that then scrolls nothing is left at the top.
-    if (landing) places.current.delete(viewKey)
+    if (landing || anew) places.current.delete(viewKey)
     const left = places.current.get(viewKey)
     if (left === undefined || left.top === 0) {
       // oxlint-disable-next-line react/immutability -- a DOM element, which only this scrolls back
