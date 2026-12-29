@@ -1404,9 +1404,13 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     expect(await texts()).toEqual(lines.map(([, line]) => line))
     await settleBackend(page)
 
-    // The paste left its blocks selected, so no caret comes back.
+    // The caret is in the last block pasted, and a press there is dropped until the undo before
+    // it has reloaded the page and says so. No caret comes back: the undo took its block.
     await page.keyboard.press('Control+z')
     await expect.poll(async () => (await texts()).length, { timeout: 30_000 }).toBe(3)
+    await expect(page.getByLabel('Notifications alt+T').getByText(/^Undid/)).toBeVisible({
+      timeout: 30_000,
+    })
     await page.keyboard.press('Control+z')
     await expect.poll(() => stored(page, seeded.pageId), { timeout: 30_000 }).toEqual(before)
   })
