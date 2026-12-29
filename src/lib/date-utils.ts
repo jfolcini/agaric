@@ -189,6 +189,25 @@ export function formatWeekRange(d: Date): string {
 }
 
 /**
+ * The name of the week that starts on `monday` (YYYY-MM-DD), seen from `today`:
+ * "This week", "Next week", else its days, "Jan 4 – 10", with the year when
+ * one of them is not in this one.
+ */
+export function formatWeekOf(monday: string, today: string): string {
+  const start = parseISO(monday)
+  const end = addDays(start, 6)
+  const now = parseISO(today)
+  const weeks = differenceInCalendarDays(start, startOfWeek(now, { weekStartsOn: 1 })) / 7
+  if (weeks === 0 || weeks === 1) {
+    const words = new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' })
+    return capitalized(words.format(weeks, 'week'))
+  }
+  const thisYear = [start, end].every((day) => day.getFullYear() === now.getFullYear())
+  const year = thisYear ? {} : { year: 'numeric' as const }
+  return dateFormatter({ month: 'short', day: 'numeric', ...year }).formatRange(start, end)
+}
+
+/**
  * A YYYY-MM-DD date in short, as the app's language writes it: "Apr 15",
  * "15. Apr."; with its year when that is not this one. Any other text is
  * returned as it is.

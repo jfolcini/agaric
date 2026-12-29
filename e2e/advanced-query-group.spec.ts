@@ -219,3 +219,24 @@ test(
     await expect(page.getByText('grouped by Page › State · groups sorted by')).toBeVisible()
   },
 )
+
+test(
+  'groups the days around New Year as one week, by name @search',
+  { tag: '@real-only' },
+  async ({ page }) => {
+    // Only the names are seen from today, and the browser writes them.
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00'))
+    await seedSearchBlocks(page, [
+      { content: 'wkword one', due: '2026-12-28' },
+      { content: 'wkword two', due: '2026-12-31' },
+      { content: 'wkword six', due: '2027-01-01' },
+      { content: 'wkword ten', due: '2027-01-03' },
+      { content: 'wkword win', due: '2027-01-04' },
+    ])
+    await scopeTo(page, 'wkword', 5)
+    await chooseSelectOption(page, 'Group by', 'Date')
+    await expect
+      .poll(() => groupHeaders(page))
+      .toEqual(['This week | 4 blocks', 'Next week | 1 block'])
+  },
+)
