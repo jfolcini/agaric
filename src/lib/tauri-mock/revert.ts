@@ -174,6 +174,7 @@ function revertBlockRowField(
 ): boolean {
   switch (opType) {
     case 'edit_block': {
+      if (b['deleted_at'] != null) throw nonReversibleRejection(opType)
       const fromText = editTakenBack(target, b['content']).to_text
       rejectTakenName(blocks, b, fromText)
       const linked = linkedTargets(b)
