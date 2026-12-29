@@ -14,16 +14,19 @@
  * left edge of a chip) is before it, any other after it. A chip label that
  * begins the text run after it, or is a whole later run, is taken for that
  * run; a click on the text it skips then lands after it or at the end. A cell
- * with no text and an equation hold no text run to count from, so a click on one
- * carries which it was (`ClickedNode`).
+ * with no text, an equation and a blank line hold no text run to count from, so a
+ * click on one carries which it was (`ClickedNode`).
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'
 
 import { parse } from '@/editor/markdown-serializer'
 
-/** A table cell with no text, or an equation, by its place among its kind in the block. */
-type ClickedNode = { table: number; row: number; col: number } | { equation: number }
+/** A table cell with no text, an equation, or the break ending a line, by its place among its kind in the block. */
+type ClickedNode =
+  | { table: number; row: number; col: number }
+  | { equation: number }
+  | { lineBreak: number }
 
 export interface TextPoint {
   /** How many characters of the document's text runs come before the point. */
@@ -200,6 +203,16 @@ export function textPointAtClick(
   return pointUnder(root, content, x, line, clickedNode(root, pressed))
 }
 
+/** Which `br` of `root` comes next after `at`, a point in no text: on a blank line, or beside a picture; else -1. */
+function breakAfter(root: Element, at: { node: Node; offset: number }): number {
+  let next = at.node.childNodes[at.offset] ?? null
+  for (let node: Node | null = at.node; next === null && node !== root && node !== null;) {
+    next = node.nextSibling
+    node = node.parentNode
+  }
+  return next instanceof HTMLBRElement ? [...root.querySelectorAll('br')].indexOf(next) : -1
+}
+
 /** The point at `x, y`, which is `on` where that is a node without text. */
 function pointUnder(
   root: Element,
@@ -211,6 +224,8 @@ function pointUnder(
   if (on !== null) return { textOffset: 0, bias: 'after', on }
   const at = caretAt(x, y)
   if (at === null || !root.contains(at.node)) return null
+  const lineBreak = at.node instanceof Text ? -1 : breakAfter(root, at)
+  if (lineBreak >= 0) return { textOffset: 0, bias: 'after', on: { lineBreak } }
   return textPointAt(root, content, pastCollapsedSpace(at))
 }
 
@@ -263,8 +278,9 @@ export function equationAt(doc: PMNode, { on }: TextPoint): number | null {
   return nthNode(doc, on.equation, (name) => name === 'math_block' || name === 'math_inline')
 }
 
-/** The start of the text of the cell of `doc` that `on` is, or null. */
-function cellTextStart(doc: PMNode, on: ClickedNode): number | null {
+/** Where a click on `on` puts the caret in `doc`: before a break, or in a cell's text; else null. */
+function posOfClickedNode(doc: PMNode, on: ClickedNode): number | null {
+  if ('lineBreak' in on) return nthNode(doc, on.lineBreak, (name) => name === 'hardBreak')
   if (!('table' in on)) return null
   const start = nthNode(doc, on.table, (name) => name === 'table')
   const table = start === null ? null : doc.nodeAt(start)
@@ -284,8 +300,8 @@ function cellTextStart(doc: PMNode, on: ClickedNode): number | null {
  */
 export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
   const { textOffset, bias, on } = point
-  const inCell = on === undefined ? null : cellTextStart(doc, on)
-  if (inCell !== null) return inCell
+  const onNode = on === undefined ? null : posOfClickedNode(doc, on)
+  if (onNode !== null) return onNode
   let start = 0
   let found: number | null = null
   let lastEnd: number | null = null

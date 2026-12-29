@@ -18,12 +18,12 @@ import { hasFindText } from '@/lib/in-page-find/block-text'
 export function BlockAttachments({
   blockId,
   content,
-  rovingEditor = null,
+  rovingEditor,
 }: {
   blockId: string
   content: string
   /** The editor the block is being edited in, whose text `content` follows only once it is saved. */
-  rovingEditor?: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'> | null
+  rovingEditor: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'> | null
 }): React.ReactElement | null {
   // Read from the BatchAttachmentsProvider mounted at the BlockTree level, not one
   // `listAttachments` IPC per block. Outside a provider there are none to show.

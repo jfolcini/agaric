@@ -25,6 +25,7 @@ import {
   type TextPoint,
   onLineOfText,
   textPointAt,
+  textPointAtClick,
   textPointAtLine,
 } from '@/editor/click-caret'
 import { heldIn, holdSelection } from '@/editor/held-selection'
@@ -159,6 +160,24 @@ describe('a click on the static render maps into the editor document (#6562)', (
     expect(at(1, 2, 1)).toBeNull()
     expect(clickedNode(root, root)).toBeNull()
     expect(clickedNode(root, document.body)).toBeNull()
+  })
+
+  it('on a blank line, and beside a picture that a break follows', () => {
+    const content = 'one\\\n\\\n![lake](attachment:01J00000000000000000000009)\ntwo'
+    const root = document.createElement('div')
+    root.innerHTML = '<span>one</span><br><br><span><span><img alt=""></span></span><br>two'
+    const at = (node: Node, offset: number) => {
+      Object.assign(document, {
+        elementFromPoint: () => root,
+        caretPositionFromPoint: () => ({ offsetNode: node, offset }),
+      })
+      return markAt(content, textPointAtClick(root, content, 0, 0))
+    }
+    expect(at(root, 2)).toBe('one\nQ\n![lake](attachment:01J00000000000000000000009)\ntwo')
+    editor?.destroy()
+    expect(at(root.querySelector('img')?.parentNode as Node, 1)).toContain('09)Q\ntwo')
+    Reflect.deleteProperty(document, 'elementFromPoint')
+    Reflect.deleteProperty(document, 'caretPositionFromPoint')
   })
 
   it('on an equation, which it names by its place among the block’s', () => {

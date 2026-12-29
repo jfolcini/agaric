@@ -1060,7 +1060,7 @@ describe('StaticBlock', () => {
     it('renders image attachment as <img> from bytes', async () => {
       mockBatchAttachments([makeAttachment()])
 
-      render(<BlockAttachments blockId="B1" content="Hello" />)
+      render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       // Image renders once the bytes resolve and the blob URL is created.
       const img = await screen.findByRole('img')
@@ -1089,7 +1089,7 @@ describe('StaticBlock', () => {
         }),
       ])
 
-      render(<BlockAttachments blockId="B1" content="Hello" />)
+      render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       expect(screen.getByText('document.pdf')).toBeInTheDocument()
       expect(screen.getByText('2.0 KB')).toBeInTheDocument()
@@ -1098,7 +1098,9 @@ describe('StaticBlock', () => {
 
     it('shows nothing when no attachments', () => {
       // Default mock returns empty attachments
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       expect(container.querySelector('[data-testid="attachment-section"]')).not.toBeInTheDocument()
     })
@@ -1106,7 +1108,9 @@ describe('StaticBlock', () => {
     it('shows nothing when attachments are loading', () => {
       mockBatchAttachments([], { loading: true })
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       expect(container.querySelector('[data-testid="attachment-section"]')).not.toBeInTheDocument()
     })
@@ -1115,9 +1119,11 @@ describe('StaticBlock', () => {
       'shows none under the results of %s, and those of an empty block',
       (content) => {
         mockBatchAttachments([makeAttachment({ filename: 'a.zip', mime_type: 'application/zip' })])
-        const { rerender } = render(<BlockAttachments blockId="B1" content={content} />)
+        const { rerender } = render(
+          <BlockAttachments blockId="B1" content={content} rovingEditor={null} />,
+        )
         expect(screen.queryByTestId('attachment-section')).toBeNull()
-        rerender(<BlockAttachments blockId="B1" content="" />)
+        rerender(<BlockAttachments blockId="B1" content="" rovingEditor={null} />)
         expect(screen.getByTestId('attachment-section')).toHaveTextContent('a.zip')
       },
     )
@@ -1129,13 +1135,15 @@ describe('StaticBlock', () => {
         makeAttachment({ id: 'ZIP1', filename: 'a.zip', mime_type: 'application/zip' }),
       ])
       const text = '![a cat](attachment:IMG1) and [a link](attachment:IMG2)'
-      const { rerender } = render(<BlockAttachments blockId="B1" content={text} />)
+      const { rerender } = render(
+        <BlockAttachments blockId="B1" content={text} rovingEditor={null} />,
+      )
 
       const section = screen.getByTestId('attachment-section')
       expect(section).toHaveTextContent('a.zip')
       expect(section.children).toHaveLength(2)
 
-      rerender(<BlockAttachments blockId="B1" content="no picture now" />)
+      rerender(<BlockAttachments blockId="B1" content="no picture now" rovingEditor={null} />)
       expect(section.children).toHaveLength(3)
     })
 
@@ -1148,12 +1156,14 @@ describe('StaticBlock', () => {
         fs_path: '/path/to/document.pdf',
       })
       mockBatchAttachments([pdf])
-      const { rerender } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { rerender } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
       const chip = screen.getByText('document.pdf')
 
       // Any attachment write anywhere refetches the whole batch.
       mockBatchAttachments([pdf], { loading: true })
-      rerender(<BlockAttachments blockId="B1" content="Hello" />)
+      rerender(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       expect(screen.getByText('document.pdf')).toBe(chip)
     })
@@ -1175,7 +1185,7 @@ describe('StaticBlock', () => {
         }),
       ])
 
-      render(<BlockAttachments blockId="B1" content="Hello" />)
+      render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       // Image renders as <img> once its bytes resolve.
       const img = await screen.findByRole('img')
@@ -1192,7 +1202,9 @@ describe('StaticBlock', () => {
       mockedReadAttachment.mockRejectedValueOnce(new Error('read failed'))
       mockBatchAttachments([makeAttachment()])
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       // No <img>; the renderer surfaces an error state instead.
       expect(await screen.findByTestId('attachment-image-error')).toBeInTheDocument()
@@ -1209,7 +1221,7 @@ describe('StaticBlock', () => {
         }),
       ])
 
-      render(<BlockAttachments blockId="B1" content="Hello" />)
+      render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       expect(screen.getByText('readme.txt')).toBeInTheDocument()
       expect(screen.getByText('256 B')).toBeInTheDocument()
@@ -1225,7 +1237,9 @@ describe('StaticBlock', () => {
         }),
       ])
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()
@@ -1235,7 +1249,9 @@ describe('StaticBlock', () => {
       ;(window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {}
       mockBatchAttachments([makeAttachment()])
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()
@@ -1266,7 +1282,7 @@ describe('StaticBlock', () => {
 
     it('does not mount PdfViewerDialog when no PDF is open', () => {
       mockBatchAttachments([makePdfAttachment()])
-      render(<BlockAttachments blockId="B1" content="Hello" />)
+      render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       // The chip is present, but the (lazy) dialog must NOT be in the tree.
       expect(screen.getByRole('button', { name: 'Open file report.pdf' })).toBeInTheDocument()
@@ -1276,7 +1292,7 @@ describe('StaticBlock', () => {
     it('mounts PdfViewerDialog after a PDF attachment is clicked', async () => {
       const user = userEvent.setup()
       mockBatchAttachments([makePdfAttachment()])
-      render(<BlockAttachments blockId="B1" content="Hello" />)
+      render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       // Not mounted before the click.
       expect(screen.queryByTestId('pdf-viewer-dialog')).not.toBeInTheDocument()
@@ -1310,7 +1326,7 @@ describe('StaticBlock', () => {
     function renderWithImage() {
       ;(window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {}
       mockBatchAttachments([makeAttachment()])
-      return render(<BlockAttachments blockId="B1" content="Hello" />)
+      return render(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
     }
 
     it('shows resize toolbar on image hover', async () => {
@@ -1373,7 +1389,9 @@ describe('StaticBlock', () => {
         ],
       })
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       // Wait for the effect to resolve
       await vi.waitFor(() => {
@@ -1440,7 +1458,9 @@ describe('StaticBlock', () => {
       // Provider carries width + caption for this block.
       mockBatchProperties([textProp('image_width', '50'), textProp('image_caption', 'Sunset')])
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       await vi.waitFor(() => {
         const wrapper = container.querySelector('[data-testid="image-resize-wrapper"]')
@@ -1465,7 +1485,9 @@ describe('StaticBlock', () => {
       mockBatchAttachments([makeImageAttachment({ id: 'IMG1' })])
       mockBatchProperties([textProp(key, value)])
 
-      render(<BlockAttachments blockId="B1" content="![a cat](attachment:IMG1)" />)
+      render(
+        <BlockAttachments blockId="B1" content="![a cat](attachment:IMG1)" rovingEditor={null} />,
+      )
 
       expect(screen.getByTestId('attachment-section')).toBeInTheDocument()
     })
@@ -1473,7 +1495,9 @@ describe('StaticBlock', () => {
     it('keeps a file the text names as an image but cannot draw', () => {
       mockBatchAttachments([makeImageAttachment({ id: 'PDF1', mime_type: 'application/pdf' })])
 
-      render(<BlockAttachments blockId="B1" content="![report](attachment:PDF1)" />)
+      render(
+        <BlockAttachments blockId="B1" content="![report](attachment:PDF1)" rovingEditor={null} />,
+      )
 
       expect(screen.getByTestId('attachment-section')).toBeInTheDocument()
     })
@@ -1482,7 +1506,9 @@ describe('StaticBlock', () => {
       mockBatchAttachments([makeImageAttachment({ id: 'IMG1' })])
       mockBatchProperties([textProp('shelf', 'left')])
 
-      render(<BlockAttachments blockId="B1" content="![a cat](attachment:IMG1)" />)
+      render(
+        <BlockAttachments blockId="B1" content="![a cat](attachment:IMG1)" rovingEditor={null} />,
+      )
 
       expect(screen.queryByTestId('attachment-section')).toBeNull()
     })
@@ -1493,7 +1519,9 @@ describe('StaticBlock', () => {
       mockBatchAttachments([makeImageAttachment()])
       mockedGetBatchProperties.mockResolvedValueOnce({ B1: [textProp('image_width', '25')] })
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       await vi.waitFor(() => {
         const wrapper = container.querySelector('[data-testid="image-resize-wrapper"]')
@@ -1511,7 +1539,9 @@ describe('StaticBlock', () => {
       // does NOT fall through to the per-block IPC (a provider IS present).
       mockBatchProperties(undefined, { loading: true })
 
-      const { container } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       await vi.waitFor(() => {
         const wrapper = container.querySelector('[data-testid="image-resize-wrapper"]')
@@ -1527,7 +1557,9 @@ describe('StaticBlock', () => {
       // Initial batch: width 25, no caption.
       mockBatchProperties([textProp('image_width', '25')])
 
-      const { container, rerender } = render(<BlockAttachments blockId="B1" content="Hello" />)
+      const { container, rerender } = render(
+        <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+      )
 
       await vi.waitFor(() => {
         const wrapper = container.querySelector('[data-testid="image-resize-wrapper"]')
@@ -1539,7 +1571,7 @@ describe('StaticBlock', () => {
       // NEW context value (fresh identity) carrying the edited width + a caption
       // that arrived later.
       mockBatchProperties([textProp('image_width', '75'), textProp('image_caption', 'Golden hour')])
-      rerender(<BlockAttachments blockId="B1" content="Hello" />)
+      rerender(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
       await vi.waitFor(() => {
         const wrapper = container.querySelector('[data-testid="image-resize-wrapper"]')
@@ -1560,7 +1592,9 @@ describe('StaticBlock', () => {
           textProp('image_alignment', alignment),
           textProp('image_caption', 'Sunset'),
         ])
-        const { container, rerender } = render(<BlockAttachments blockId="B1" content="Hello" />)
+        const { container, rerender } = render(
+          <BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />,
+        )
         const wrapper = () =>
           container.querySelector<HTMLElement>('[data-testid="image-resize-wrapper"]')
         expect((await screen.findByRole('img')).getAttribute('alt')).toBe('Sunset')
@@ -1569,7 +1603,7 @@ describe('StaticBlock', () => {
         expect(section).toHaveAttribute('data-alignment', alignment)
 
         mockBatchProperties([])
-        rerender(<BlockAttachments blockId="B1" content="Hello" />)
+        rerender(<BlockAttachments blockId="B1" content="Hello" rovingEditor={null} />)
 
         await vi.waitFor(() => {
           expect(wrapper()?.style.maxWidth).toBe('100%')

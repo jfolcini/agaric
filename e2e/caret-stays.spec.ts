@@ -249,7 +249,9 @@ test.describe('The caret stays where it was put @editor @pages', () => {
     await page.keyboard.type('last')
     await press(1)
     await page.keyboard.type('second')
-    await expect(editor(page)).toHaveText('alpha onesecondgammalast')
+    // `innerText`, or the breaks would not show.
+    const lines = { useInnerText: true }
+    await expect(editor(page)).toHaveText('alpha one second gamma last', lines)
     await page.keyboard.press('Control+a')
     await page.keyboard.type('alpha one')
     await page.keyboard.press('Shift+Enter')
@@ -258,7 +260,7 @@ test.describe('The caret stays where it was put @editor @pages', () => {
     await page.keyboard.press('Escape')
     await press(1)
     await page.keyboard.type('closed')
-    await expect(editor(page)).toHaveText('alpha oneclosedgamma')
+    await expect(editor(page)).toHaveText('alpha one closed gamma', lines)
   })
 
   test('a click under the words of a table cell stays in the cell', async ({ page }) => {
@@ -288,17 +290,18 @@ test.describe('The caret stays where it was put @editor @pages', () => {
       toText: `words above\n![lake](attachment:${picture.id})\nwords below`,
     })
     await openPageByTitle(page, TITLE)
-    await focusBlockById(page, id)
-    const image = editor(page).getByRole('img', { name: 'lake' })
-    await expect(image).toBeVisible()
-    const box = await image.boundingBox()
-    if (box === null) throw new Error('the picture is not drawn')
-    await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
-    await caretSettled(page)
-    const before = await editor(page).evaluate(
-      (el) => (el as EditorElement).editor.state.selection.$from.nodeBefore?.type.name,
-    )
-    expect(before).toBe('image')
+    for (const within of [row(page, id), editor(page)]) {
+      const image = within.getByRole('img', { name: 'lake' })
+      await expect(image).toBeVisible()
+      const box = await image.boundingBox()
+      if (box === null) throw new Error('the picture is not drawn')
+      await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
+      await caretSettled(page)
+      const before = await editor(page).evaluate(
+        (el) => (el as EditorElement).editor.state.selection.$from.nodeBefore?.type.name,
+      )
+      expect(before).toBe('image')
+    }
   })
 
   test('the caret keeps clear of the toolbar on the way up and of the foot on the way down', async ({
