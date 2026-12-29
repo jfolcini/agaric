@@ -28,8 +28,9 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { pageIndexQuery } from '@/lib/page-index'
-import { savePropertyList } from '@/lib/property-save-utils'
+import { readNumber, savePropertyList } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
+import { unsavedField } from '@/lib/unsaved-field'
 import { useSpaceStore } from '@/stores/space'
 
 export interface UsePropertyRowEditorArgs {
@@ -41,7 +42,7 @@ export interface UsePropertyRowEditorArgs {
   /** Called once the ref picker has written its page (a list's one more item), with the ops. */
   onRefSaved?: ((refs: OpRef[]) => void) | undefined
   /**
-   * When true, `textLike.handleBlur` always calls `onSave` on blur,
+   * When true, `textLike.onBlur` always calls `onSave` on blur,
    * even when the input value is unchanged from `currentValue`. Used for a
    * not-yet-persisted DRAFT row (see `PagePropertyTable.handleAddFromDef`):
    * such a row has no real "current value" to compare against, so the normal
@@ -52,10 +53,13 @@ export interface UsePropertyRowEditorArgs {
   forceSaveOnBlur?: boolean | undefined
 }
 
+/** A text or number field's props. */
 export interface TextLikeEditorState {
-  localValue: string
-  handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void
-  handleBlur: () => void
+  value: string
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+  onBlur: () => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  'data-unsaved': true | undefined
 }
 
 export interface SelectEditorState {
@@ -113,10 +117,17 @@ export function usePropertyRowEditor({
   }, [currentValue])
 
   const handleBlur = useCallback(() => {
-    if (forceSaveOnBlur || localValue !== currentValue) {
+    if (!forceSaveOnBlur && localValue === currentValue) return
+    if (valueType !== 'number' || localValue.trim() === '') {
       onSave(localValue)
+      return
     }
-  }, [localValue, currentValue, onSave, forceSaveOnBlur])
+    const number = readNumber(localValue)
+    if (number === null) {
+      notify.error(t('property.invalidNumber'))
+      setLocalValue(currentValue)
+    } else onSave(String(number))
+  }, [localValue, currentValue, onSave, forceSaveOnBlur, valueType, t])
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => setLocalValue(e.target.value),
@@ -275,7 +286,12 @@ export function usePropertyRowEditor({
   return {
     valueType,
     currentValue,
-    textLike: { localValue, handleChange, handleBlur },
+    textLike: {
+      value: localValue,
+      onChange: handleChange,
+      onBlur: handleBlur,
+      ...unsavedField(localValue !== currentValue, () => setLocalValue(currentValue)),
+    },
     select: { localValue, options, handleSelectChange },
     selectOptions,
     refPicker: {

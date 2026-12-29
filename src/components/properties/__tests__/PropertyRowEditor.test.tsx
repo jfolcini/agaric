@@ -160,7 +160,7 @@ describe('PropertyRowEditor rendering', () => {
     expect(input.value).toBe('Alice')
   })
 
-  it('renders number input with type="number"', () => {
+  it('renders a number as text with the decimal keypad', () => {
     render(
       <PropertyRowEditor
         blockId="BLOCK_1"
@@ -174,7 +174,7 @@ describe('PropertyRowEditor rendering', () => {
     const input = screen.getByLabelText(
       t('pageProperty.valueLabel', { key: 'priority' }),
     ) as HTMLInputElement
-    expect(input.type).toBe('number')
+    expect(input.inputMode).toBe('decimal')
     expect(input.value).toBe('42')
   })
 

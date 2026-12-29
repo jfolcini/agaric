@@ -27,6 +27,7 @@ import {
   handleSaveProperty,
   NON_DELETABLE_PROPERTIES,
   opensDraftRow,
+  readNumber,
   renameMayDeclareKey,
   savePropertyList,
   withUnfilledRows,
@@ -34,6 +35,21 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+describe('readNumber', () => {
+  it.each([
+    ['1,5', 1.5],
+    [' 1.5 ', 1.5],
+    ['-3', -3],
+    ['0', 0],
+  ])('reads %j as %d', (text, expected) => {
+    expect(readNumber(text)).toBe(expected)
+  })
+
+  it.each(['', '  ', '4e', '1,234.5', '1,2,3', 'Infinity'])('reads no number in %j', (text) => {
+    expect(readNumber(text)).toBeNull()
+  })
 })
 
 describe('buildPropertyParams', () => {

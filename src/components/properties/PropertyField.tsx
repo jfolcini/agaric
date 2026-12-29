@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { unsavedField } from '@/lib/unsaved-field'
 import { cn } from '@/lib/utils'
 
 export interface PropertyFieldProps {
@@ -104,9 +105,7 @@ export function PropertyField({
         setEditing(true)
         setDraft(e.target.value)
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-      }}
+      {...unsavedField(draft !== value, () => setDraft(value))}
     />
   )
   const mark = unfit && propKey !== undefined && <UnfitValueMark propKey={propKey} value={value} />
@@ -172,6 +171,9 @@ export function PropertyField({
   )
 }
 
+/** The width of every property row's name, so that their fields stand in one column. */
+export const PROPERTY_LABEL_WIDTH = 'w-28 shrink-0 coarse:w-22'
+
 /** A property row's name: muted text, with the built-in's icon or, for a raw key, in mono. */
 export function PropertyFieldLabel({
   icon: Icon,
@@ -184,7 +186,8 @@ export function PropertyFieldLabel({
     <span
       data-slot="property-label"
       className={cn(
-        'flex min-w-0 max-w-[120px] shrink-0 items-center gap-1 text-xs text-muted-foreground',
+        'flex items-center gap-1 text-xs text-muted-foreground',
+        PROPERTY_LABEL_WIDTH,
         !Icon && 'font-mono',
       )}
     >

@@ -72,7 +72,8 @@ vi.mock('@/components/properties/PropertyChip', () => ({
 }))
 
 // Mock lucide-react
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   CalendarClock: (props: { size: number; className?: string }) => (
     <svg
       data-testid="calendar-clock-icon"
@@ -3410,16 +3411,9 @@ describe('SortableBlock inline chip typed-column wiring (#3275)', () => {
     )
 
     await user.click(screen.getByTestId('property-chip-deadline'))
-    const input = await screen.findByRole('textbox')
-    await waitFor(() => {
-      expect(mockGetPropertyDef).toHaveBeenCalledWith('SPACE_1', 'deadline')
-    })
-    await act(async () => {})
-
+    const input = await screen.findByRole('textbox', { name: 'Type a date' })
     fireEvent.change(input, { target: { value: '2026-09-15' } })
-    await act(async () => {
-      fireEvent.blur(input)
-    })
+    fireEvent.keyDown(input, { key: 'Enter' })
 
     await waitFor(() => {
       expect(mockSetProperty).toHaveBeenCalledWith('BLOCK_42', 'deadline', {

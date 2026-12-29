@@ -12,18 +12,5 @@ export interface TextEditorProps {
 }
 
 export function TextEditor({ state, ariaLabel }: TextEditorProps) {
-  const { localValue, handleChange, handleBlur } = state
-  return (
-    <Input
-      size="sm"
-      type="text"
-      value={localValue}
-      onChange={handleChange}
-      onBlur={handleBlur}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-      }}
-      aria-label={ariaLabel}
-    />
-  )
+  return <Input size="sm" type="text" {...state} aria-label={ariaLabel} />
 }
