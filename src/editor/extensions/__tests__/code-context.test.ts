@@ -53,6 +53,20 @@ describe('typing inside an open backtick', () => {
   })
 })
 
+describe('a link whose words are code', () => {
+  it('keeps its address when its line is edited', () => {
+    const link = 'Run [`npm ci`](https://docs.npmjs.com/cli) first'
+    typedInto(link, '!')
+    expect(stored()).toEqual([`${link}!`])
+  })
+
+  it('takes no other mark, which would not be stored', () => {
+    typedInto('`npm ci`', '')
+    editor.chain().selectAll().toggleBold().run()
+    expect(editor.getHTML()).not.toContain('<strong>')
+  })
+})
+
 describe('typed math', () => {
   it('waits for the second pair of a $$', () => {
     typedInto('', '$$x^2$$')

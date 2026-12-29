@@ -577,7 +577,8 @@ export function contentExtensions(o: ContentExtensionOptions) {
     Text,
     withFlankingShortcuts(Bold, ['**', '__']),
     withFlankingShortcuts(Italic, ['*', '_']),
-    CodeWithShortcut,
+    // Every mark but a link, whose words can be code: the stock `_` drops its address on an edit.
+    CodeWithShortcut.extend({ excludes: 'code bold italic strike highlight underline' }),
     withFlankingShortcuts(StrikeWithShortcut, ['~~']),
     withFlankingShortcuts(HighlightWithShortcut, ['==']),
     Underline,

@@ -52,6 +52,17 @@ function selectedBlockLink(
   return { pos: range.from, label: (node.attrs['label'] as string | null) ?? '' }
 }
 
+/** Whether one text can take the place of `range`'s: a chip, a line break or a second block in it would be lost. */
+function holdsOneText(editor: Editor, range: { from: number; to: number }): boolean {
+  let textblocks = 0
+  let onlyText = true
+  editor.state.doc.nodesBetween(range.from, range.to, (node) => {
+    if (node.isTextblock) textblocks += 1
+    else if (node.isInline && !node.isText) onlyText = false
+  })
+  return onlyText && textblocks <= 1
+}
+
 export function LinkEditPopover({
   editor,
   isEditing,
@@ -62,6 +73,7 @@ export function LinkEditPopover({
 }: LinkEditPopoverProps): React.ReactElement {
   const { t } = useTranslation()
   const blockLink = selectedBlockLink(editor, savedSelection)
+  const offersLabel = blockLink !== null || !savedSelection || holdsOneText(editor, savedSelection)
   const [url, setUrl] = useState(initialUrl)
   const [label, setLabel] = useState(blockLink?.label ?? initialLabel)
   const [urlError, setUrlError] = useState<UiCopy | null>(null)
@@ -91,8 +103,15 @@ export function LinkEditPopover({
     const linkText = trimmedLabel || normalized
 
     if (savedSelection && savedSelection.from !== savedSelection.to) {
-      if (isEditing && label === initialLabel) {
-        editor.chain().focus().setTextSelection(savedSelection).setLink({ href: normalized }).run()
+      // Words left as they were only take the link: put in anew, they would lose their other marks.
+      if (label === initialLabel) {
+        editor
+          .chain()
+          .focus()
+          .setTextSelection(savedSelection)
+          .setLink({ href: normalized })
+          .setTextSelection(savedSelection.to)
+          .run()
       } else {
         editor
           .chain()
@@ -127,7 +146,7 @@ export function LinkEditPopover({
       logger.warn('LinkEditPopover', 'link metadata prefetch failed', { url: normalized }, err)
     })
     onClose()
-  }, [editor, url, label, initialLabel, isEditing, onClose, fetchMeta, t, savedSelection])
+  }, [editor, url, label, initialLabel, onClose, fetchMeta, t, savedSelection])
 
   const handleRemove = useCallback(() => {
     editor.chain().focus().unsetLink().run()
@@ -182,21 +201,23 @@ export function LinkEditPopover({
 
   return (
     <div className="flex flex-col gap-3" data-testid="link-edit-popover">
-      <div className="flex flex-col gap-1">
-        <Label size="xs" htmlFor="link-label-input">
-          {t('linkEdit.label')}
-        </Label>
-        <Input
-          id="link-label-input"
-          type="text"
-          placeholder={t('linkEdit.labelPlaceholder')}
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          onKeyDown={handleKeyDown}
-          size="sm"
-          data-testid="link-label-input"
-        />
-      </div>
+      {offersLabel && (
+        <div className="flex flex-col gap-1">
+          <Label size="xs" htmlFor="link-label-input">
+            {t('linkEdit.label')}
+          </Label>
+          <Input
+            id="link-label-input"
+            type="text"
+            placeholder={t('linkEdit.labelPlaceholder')}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            onKeyDown={handleKeyDown}
+            size="sm"
+            data-testid="link-label-input"
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <Label size="xs" htmlFor="link-url-input">
           {t('linkEdit.url')}

@@ -386,12 +386,10 @@ for (const mode of MODES) {
       await expect(page.getByTestId('link-label-input')).toHaveCount(0)
       await page.keyboard.press('Enter')
       await page.keyboard.press('Escape')
+      const address = '](https://example.com)'
       await expect
-        .poll(async () => (await backendTexts(page, pageId))[0])
-        .toContain(`[[${other.pageId}]]`)
-      const [stored] = await backendTexts(page, pageId)
-      expect(stored).toContain('**')
-      expect(stored).toContain('(https://example.com)')
+        .poll(() => backendTexts(page, pageId))
+        .toEqual([`Read [**the big** plan and ${address}[[${other.pageId}]][ today${address}`])
     })
   })
 }
