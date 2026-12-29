@@ -4,7 +4,6 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activePopover,
-  childIds,
   chooseSelectOption,
   clearConsoleErrors,
   createTagInView,
@@ -197,28 +196,34 @@ test.describe('Tag deletion @pages', () => {
     await expect(page.getByTestId('tag-item-personal')).toBeVisible()
   })
 
+  /** A tag `design`, made without the view; returns its id. */
+  async function createDesign(page: Page): Promise<string> {
+    const { id } = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'tag',
+      content: 'design',
+      parentId: null,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    return id
+  }
+
   /** A page whose two blocks carry `design`, one as a chip, one in its text; returns the tag's id. */
   async function seedDesign(page: Page): Promise<string> {
-    await createTagInView(page, 'design')
-    await expect(page.getByTestId('tag-item-design')).toBeVisible()
-    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
-    const tags = await ipc<{ tag_id: string; name: string }[]>(page, 'list_all_tags_in_space', {
-      scope,
-    })
-    const tagId = tags.find((tag) => tag.name === 'design')?.tag_id ?? ''
+    const tagId = await createDesign(page)
     const parentId = await ipc<string>(page, 'create_page_in_space', {
       parentId: null,
       content: 'Two notes',
       spaceId: SEED_IDS.SPACE_PERSONAL,
     })
-    await ipc(page, 'create_blocks_batch', {
+    const { blocks } = await ipc<{ blocks: { id: string }[] }>(page, 'create_blocks_batch', {
       specs: [
         { blockType: 'content', content: 'has the chip', parentId, position: null },
         { blockType: 'content', content: `says #[${tagId}] inside`, parentId, position: null },
       ],
     })
-    const [chipped = ''] = await childIds(page, parentId)
-    await ipc(page, 'add_tag', { blockId: chipped, tagId })
+    await ipc(page, 'add_tag', { blockId: blocks[0]?.id, tagId })
     await settleBackend(page)
     await navigateToView(page, 'Journal')
     await navigateToTags(page)
@@ -291,14 +296,7 @@ test.describe('Tag deletion @pages', () => {
     const deleted = await deleteDesign(page)
     // Held, or its message leaves before Undo is pressed.
     await deleted.hover()
-    await ipc(page, 'create_block', {
-      blockType: 'tag',
-      content: 'design',
-      parentId: null,
-      index: null,
-      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-      blockId: null,
-    })
+    await createDesign(page)
 
     await deleted.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect(
