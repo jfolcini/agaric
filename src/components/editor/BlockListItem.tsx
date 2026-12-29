@@ -445,7 +445,8 @@ function BlockListItemInner({
       // Before the row's own controls, whose Enter is theirs; a link's opens the link.
       onKeyDownCapture={(e) => {
         const target = e.target as Element
-        if (!task || !e.currentTarget.contains(target) || target.closest('[role="link"]')) return
+        if (!task?.todo_state || !e.currentTarget.contains(target)) return
+        if (target.closest('[role="link"]')) return
         if (!matchesShortcutBinding(e, 'cycleTaskState')) return
         e.preventDefault()
         e.stopPropagation()

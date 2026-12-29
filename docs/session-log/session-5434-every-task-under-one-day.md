@@ -1,6 +1,6 @@
 # Session 5434 — Every open task, under one day
 
-Issue #8024. The Agenda left out overdue tasks once more than 200 were open, and it, the day's *Tasks*, Week and Month each had their own idea of the day a task is on. The maintainer approved two changed rules with the issue (29 December 2026): an open task without a date counts for the day whose page it is on, from today on, and a task planned for one day and due on another is under the first of the two from today on.
+Issue #8024. The Agenda left out overdue tasks once more than 200 were open, and it, the day's *Tasks*, Week and Month each had their own idea of the day a task is on. The maintainer decided two rules in it (29 December 2026): an open task without a date counts, in every list, for the day whose page it is on, from today on; and in the Agenda a task planned for one day and due on another is under the first of the two from today on. The brief for this work has Week, Month, the counts and a drag follow that second rule too, which the issue does not say.
 
 ## Fix
 
@@ -19,6 +19,10 @@ Issue #8024. The Agenda left out overdue tasks once more than 200 were open, and
 
 ## Tests
 
-`e2e/agenda-every-task.spec.ts`, on the real backend too, has each fault of the issue; run on `main`'s code its tests fail but for the one at 1280 px, where the edge and the address were right. The rule itself is in `task-buckets.test.ts`. Conditions outside the mutation run's modules were each reverted with `just falsify`; four turned no test red and got one.
+`e2e/agenda-every-task.spec.ts`, on the real backend too, has each fault of the issue; run on `main`'s code its tests fail but for the one at 1280 px, whose address had hyphens to break at; without them the address is red at all three widths when the row stops wrapping it. The rule itself is in `task-buckets.test.ts`. Conditions outside the mutation run's modules were each reverted with `just falsify`; four turned no test red and got one.
 
 Specs that pinned the old rules changed with them: the seed's *Ship v2.0 release* and *Design new dashboard* are planned before they are due, so they moved up a group, and a row under *Today* or *Tomorrow* no longer says that date.
+
+## Review
+
+An independent review ran the reds and the gates again and had four points. The long address of the new spec had hyphens, so its half of the test could not fail: fixed. Three comments still said "dated that day": fixed. `Ctrl+Enter` on a row that is no task made it one, a page in a reference section among them: the row needs a state now, with a test. And with one day per task the due day no longer shows a task that is planned earlier, in Week, Month and that day's page, which `main` did and the issue does not mention: kept, as the brief asks for one rule in all of them, and said in the PR.

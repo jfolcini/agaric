@@ -5,7 +5,7 @@
  * Today · This week · Later · No date (`task-buckets.ts`), each with its count;
  * a coming day's own tab is named after it ("Tomorrow"). All shows every tab's
  * rows under its name.
- * A past day lists the open tasks dated that day. Each list runs by date then
+ * A past day lists the open tasks under that day. Each list runs by date then
  * priority, flat or (the Group choice) under one heading per page, and every
  * row keeps its due or scheduled chip and its page. Uses cursor-based pagination for the day's own
  * rows with a `t('duePanel.loadMore')` button.

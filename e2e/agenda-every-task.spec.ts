@@ -240,11 +240,12 @@ for (const width of [412, 800, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 })
+    // Without a hyphen, where any line may break.
     await seedSearchBlocks(page, [
-      { content: `https://example.org/${'long-address'.repeat(20)}`, todo: 'TODO', due: 5 },
+      { content: `https://example.org/${'longaddress'.repeat(20)}`, todo: 'TODO', due: 5 },
     ])
     await navigateToView(page, 'Agenda')
-    const row = agendaRow(page, 'long-address')
+    const row = agendaRow(page, 'longaddress')
     await expect(row).toBeVisible()
     const over = await row.evaluate((el) => {
       const title = el.querySelector('.agenda-results-text') as HTMLElement

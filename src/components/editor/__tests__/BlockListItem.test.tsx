@@ -877,6 +877,15 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(written).toHaveLength(3)
   })
 
+  it('Ctrl+Enter on a row that is no task makes none of it', async () => {
+    const onKeyDown = vi.fn()
+    renderTask({ taskState: null, onKeyDown })
+    screen.getByRole('listitem').focus()
+    await userEvent.setup().keyboard('{Control>}{Enter}{/Control}')
+    expect(onKeyDown).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'Enter' }))
+    expect(mockGetBlock).not.toHaveBeenCalled()
+  })
+
   it('a link in its text that leads nowhere says so', async () => {
     mockGetBlock.mockResolvedValue({
       status: 'error',
