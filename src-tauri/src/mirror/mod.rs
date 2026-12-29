@@ -99,6 +99,20 @@ const BEHIND_ADOPTED: &str = "the vault is older than the folder, as after a res
 /// settings are closed.
 pub const EVENT_MIRROR_HELD: &str = "mirror:held";
 
+/// The event a tick emits when the mirror pauses, resumes or is paused for
+/// another [`Pause`]: the pause, none once it writes again, so the app can say
+/// so while its settings are closed.
+pub const EVENT_MIRROR_PAUSED: &str = "mirror:paused";
+
+/// Why the mirror is paused, as far as the app's notice tells it apart;
+/// [`MirrorStatus::paused`] has the whole reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pause {
+    FolderMissing,
+    Other,
+}
+
 /// A page's file, by its path below the mirror's folder, `/`-separated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct MirrorFile {
@@ -740,6 +754,10 @@ pub struct Mirror {
     seen: Seen,
     /// The held space folders [`Ingest::notify_held`] was last told.
     told_held: Vec<String>,
+    /// The folder mirrored, as of this tick.
+    root: PathBuf,
+    /// The pause [`Ingest::notify_paused`] was last told.
+    told_paused: Option<Pause>,
     #[cfg(test)]
     races: Races,
 }
@@ -908,6 +926,8 @@ impl Mirror {
             unmirrored: HashSet::new(),
             adoption: None,
             told_held: Vec::new(),
+            root: PathBuf::new(),
+            told_paused: None,
             #[cfg(test)]
             races: Races::default(),
         })
@@ -1164,7 +1184,26 @@ impl Mirror {
         self.tell_held();
         let ticked = self.tick_pass().await;
         self.tell_held();
+        self.tell_paused();
         ticked
+    }
+
+    /// Send why the mirror is paused ([`Ingest::notify_paused`]) when it is
+    /// not what was last sent.
+    fn tell_paused(&mut self) {
+        let paused = self.state.lock().paused.is_some().then(|| {
+            if self.root.is_dir() {
+                Pause::Other
+            } else {
+                Pause::FolderMissing
+            }
+        });
+        if paused != self.told_paused
+            && let Some(ingest) = &self.ingest
+        {
+            (ingest.notify_paused)(paused);
+            self.told_paused = paused;
+        }
     }
 
     /// Send the folders holding reading back ([`Ingest::notify_held`]) when
@@ -1189,6 +1228,7 @@ impl Mirror {
             self.full_due = true;
             return Ok(());
         };
+        self.root = PathBuf::from(&folder);
         if settings.restored {
             let why = if self.adoption.is_some() {
                 RESTORED_PAUSE_ADOPTED

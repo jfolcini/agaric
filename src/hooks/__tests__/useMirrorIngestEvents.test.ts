@@ -25,7 +25,9 @@ vi.mock('@/lib/notify', () => ({ notify: { warning: vi.fn(), info: vi.fn(), dism
 import {
   MIRROR_HELD_EVENT,
   MIRROR_INGESTED_EVENT,
+  MIRROR_PAUSED_EVENT,
   type MirrorIngested,
+  type MirrorPause,
   useMirrorIngestEvents,
 } from '@/hooks/useMirrorIngestEvents'
 import type { PageSourceReport } from '@/lib/bindings'
@@ -66,6 +68,12 @@ function fromFolder(kind: MirrorIngested['kind'], page_id: string, path: string)
 async function held(folders: string[]) {
   await waitFor(() => expect(eventListeners.has(MIRROR_HELD_EVENT)).toBe(true))
   eventListeners.get(MIRROR_HELD_EVENT)?.({ payload: folders })
+}
+
+/** Why the mirror is paused as a tick tells it; null once it writes again. */
+async function paused(pause: MirrorPause | null) {
+  await waitFor(() => expect(eventListeners.has(MIRROR_PAUSED_EVENT)).toBe(true))
+  eventListeners.get(MIRROR_PAUSED_EVENT)?.({ payload: pause })
 }
 
 afterEach(() => {
@@ -271,5 +279,37 @@ describe('useMirrorIngestEvents', () => {
 
     expect(notify.warning).toHaveBeenCalledTimes(1)
     expect(notify.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-held')
+  })
+
+  // A pause is said while Settings is closed, in one notice that stays.
+  it('says a pause in one notice that stays and opens Settings › Data', async () => {
+    renderHook(() => useMirrorIngestEvents())
+    await paused('folder_missing')
+    await paused('other')
+
+    const notice = {
+      id: 'mirror-paused',
+      duration: Number.POSITIVE_INFINITY,
+      action: { label: t('action.review'), onClick: expect.any(Function) },
+    }
+    expect(vi.mocked(notify.warning).mock.calls).toEqual([
+      ['The Markdown mirror is paused: its folder is missing', notice],
+      ['The Markdown mirror is paused', notice],
+    ])
+    const opts = vi.mocked(notify.warning).mock.lastCall?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+    opts.action.onClick()
+    expect(useNavigationStore.getState().currentView).toBe('settings')
+    expect(useNavigationStore.getState().pendingSettingsTab).toBe('data')
+    expect(notify.dismiss).not.toHaveBeenCalled()
+  })
+
+  it('closes the notice once the mirror writes again', async () => {
+    renderHook(() => useMirrorIngestEvents())
+    await paused('folder_missing')
+    await paused(null)
+
+    expect(notify.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-paused')
   })
 })

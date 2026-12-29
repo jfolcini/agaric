@@ -215,7 +215,7 @@ Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before r
 
 **Safety.**
 The mirror never empties or rolls back your notes.
-It pauses, writing and reading nothing, with the reason in Settings, when the folder is missing or emptied, its `.agaric-mirror` marker is gone or names another device, or the notes are older than the folder (after a restore from a backup, or a [daily snapshot restore](#daily-snapshot-settings--data)).
+It pauses, writing and reading nothing, with a notice that stays until it resumes and the reason in Settings, when the folder is missing or emptied, its `.agaric-mirror` marker is gone or names another device, or the notes are older than the folder (after a restore from a backup, or a [daily snapshot restore](#daily-snapshot-settings--data)).
 Choosing the folder again resumes it: every page is written, no file is removed, and a file that differs from its page is listed rather than read in.
 A folder opened in place (below) does not resume that way: put its files back if it was emptied; if the notes are older, turn the mirror off and open the folder again, which imports it into another new space.
 A folder whose marker names another device, as when two devices mirror one synced folder, does not resume: give each device an empty folder of its own.

@@ -508,6 +508,8 @@ export const common: Record<string, string> = {
   'data.mirrorAdopted': 'Agaric hält „{{name}}“ mit seinem Bereich auf dem gleichen Stand.',
   'data.mirrorFailed': 'Der Spiegelordner wurde nicht geändert: {{reason}}',
   'data.mirrorPaused': 'Pausiert: {{reason}}',
+  'data.mirrorPausedFolderMissing': 'Der Markdown-Spiegel ist pausiert: Sein Ordner fehlt',
+  'data.mirrorPausedNotice': 'Der Markdown-Spiegel ist pausiert',
   'data.mirrorDivergedHeading': 'Außerhalb von Agaric geändert; noch nicht eingelesen',
   'data.mirrorDivergedNone': 'Keine Datei wurde außerhalb von Agaric geändert.',
   'data.mirrorFailedHeading': 'Konnte nicht geschrieben oder gelesen werden',

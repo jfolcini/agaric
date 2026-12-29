@@ -961,6 +961,8 @@ export const common: Record<string, string> = {
   // {{reason}} = the error message.
   'data.mirrorFailed': 'The mirror folder was not changed: {{reason}}',
   'data.mirrorPaused': 'Paused: {{reason}}',
+  'data.mirrorPausedFolderMissing': 'The Markdown mirror is paused: its folder is missing',
+  'data.mirrorPausedNotice': 'The Markdown mirror is paused',
 
   // Translators: Markdown mirror: lists of files changed outside Agaric or failing (headings,
   // empty message, rows: {{path}} = file path, {{message}} = the error), and a warning toast after

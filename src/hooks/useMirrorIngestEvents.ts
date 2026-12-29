@@ -15,7 +15,8 @@
  * A mirror that stops reading back because many files of a space changed at
  * once says so too, naming the spaces, in a notice that stays until
  * closed and opens Settings › Data, where the files wait to be read in; it
- * closes once the hold ends, however it ended.
+ * closes once the hold ends, however it ended. A mirror that is paused, as when
+ * its folder is missing, is said the same way until it writes again.
  */
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,6 +34,12 @@ export const MIRROR_INGESTED_EVENT = 'mirror:ingested'
 /** Emitted by `mirror::Mirror::tick` when the space folders holding reading back change. */
 export const MIRROR_HELD_EVENT = 'mirror:held'
 
+/** Emitted by `mirror::Mirror::tick` when the mirror pauses or writes again. */
+export const MIRROR_PAUSED_EVENT = 'mirror:paused'
+
+/** `mirror::Pause`: why the mirror is paused, as far as the notice tells it apart. */
+export type MirrorPause = 'folder_missing' | 'other'
+
 /** `mirror::ingest::IngestKind`: what the change in the folder did to its page. */
 export type MirrorIngestKind = 'edited' | 'created' | 'renamed' | 'trashed'
 
@@ -49,6 +56,7 @@ type FolderChange = Exclude<MirrorIngestKind, 'edited'>
 const MIRROR_WARNINGS_TOAST_ID = 'mirror-ingest-warnings'
 const MIRROR_READ_BACK_TOAST_ID = 'mirror-read-back'
 const MIRROR_HELD_TOAST_ID = 'mirror-held'
+const MIRROR_PAUSED_TOAST_ID = 'mirror-paused'
 
 const NAMED_KEY = {
   trashed: 'data.mirrorReadBackTrashed',
@@ -106,28 +114,45 @@ export function useMirrorIngestEvents(): void {
     }
   }
 
+  /** A warning that stays until closed and opens the mirror's card. */
+  const warnUntilClosed = (id: string, message: string): void => {
+    notify.warning(message, {
+      id,
+      duration: Number.POSITIVE_INFINITY,
+      action: {
+        label: t('action.review'),
+        onClick: () => {
+          const navigation = useNavigationStore.getState()
+          navigation.setPendingSettingsTab('data')
+          navigation.setView('settings')
+        },
+      },
+    })
+  }
+
   useTauriEventListener<string[]>(MIRROR_HELD_EVENT, ({ payload: folders }) => {
     if (folders.length === 0) {
       notify.dismiss(MIRROR_HELD_TOAST_ID)
       return
     }
-    notify.warning(
+    warnUntilClosed(
+      MIRROR_HELD_TOAST_ID,
       t('data.mirrorHeld', {
         spaces: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(folders),
       }),
-      {
-        id: MIRROR_HELD_TOAST_ID,
-        duration: Number.POSITIVE_INFINITY,
-        action: {
-          label: t('action.review'),
-          onClick: () => {
-            const navigation = useNavigationStore.getState()
-            navigation.setPendingSettingsTab('data')
-            navigation.setView('settings')
-          },
-        },
-      },
     )
+  })
+
+  useTauriEventListener<MirrorPause | null>(MIRROR_PAUSED_EVENT, ({ payload: pause }) => {
+    if (pause === null) notify.dismiss(MIRROR_PAUSED_TOAST_ID)
+    else {
+      warnUntilClosed(
+        MIRROR_PAUSED_TOAST_ID,
+        t(
+          pause === 'folder_missing' ? 'data.mirrorPausedFolderMissing' : 'data.mirrorPausedNotice',
+        ),
+      )
+    }
   })
 
   useTauriEventListener<MirrorIngested>(MIRROR_INGESTED_EVENT, ({ payload }) => {

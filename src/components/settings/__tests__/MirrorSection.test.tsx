@@ -15,7 +15,11 @@ import { axe } from 'vitest-axe'
 
 import { deferred, stubInvoke } from '@/__tests__/helpers/invoke'
 import { MirrorSection } from '@/components/settings/MirrorSection'
-import { MIRROR_HELD_EVENT, MIRROR_INGESTED_EVENT } from '@/hooks/useMirrorIngestEvents'
+import {
+  MIRROR_HELD_EVENT,
+  MIRROR_INGESTED_EVENT,
+  MIRROR_PAUSED_EVENT,
+} from '@/hooks/useMirrorIngestEvents'
 import type { AppError, MirrorPending, MirrorPendingKind, MirrorStatus } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -918,6 +922,19 @@ describe('MirrorSection', () => {
 
     expect(
       await screen.findByRole('button', { name: t('data.mirrorMassChangeShowSetting') }),
+    ).toBeInTheDocument()
+  })
+
+  it('reads its status again when the mirror pauses', async () => {
+    folder = PICKED
+    await renderLoaded()
+    extra = { paused: 'the folder is missing' }
+
+    await waitFor(() => expect(eventListeners.has(MIRROR_PAUSED_EVENT)).toBe(true))
+    eventListeners.get(MIRROR_PAUSED_EVENT)?.({ payload: 'folder_missing' })
+
+    expect(
+      await screen.findByText(t('data.mirrorPaused', { reason: 'the folder is missing' })),
     ).toBeInTheDocument()
   })
 

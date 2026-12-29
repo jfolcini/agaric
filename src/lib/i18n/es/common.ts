@@ -504,6 +504,8 @@ export const common: Record<string, string> = {
   'data.mirrorAdopted': 'Agaric mantiene «{{name}}» al día con su espacio.',
   'data.mirrorFailed': 'No se ha cambiado la carpeta del espejo: {{reason}}',
   'data.mirrorPaused': 'En pausa: {{reason}}',
+  'data.mirrorPausedFolderMissing': 'El espejo Markdown está en pausa: falta su carpeta',
+  'data.mirrorPausedNotice': 'El espejo Markdown está en pausa',
   'data.mirrorDivergedHeading': 'Cambiado fuera de Agaric; aún no se ha leído',
   'data.mirrorDivergedNone': 'Ningún archivo ha cambiado fuera de Agaric.',
   'data.mirrorFailedHeading': 'No se ha podido escribir o leer',

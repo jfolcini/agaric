@@ -506,6 +506,9 @@ export const common: Record<string, string> = {
   'data.mirrorAdopted': 'Agaric tient « {{name}} » à jour avec son espace.',
   'data.mirrorFailed': 'Le dossier miroir n’a pas été modifié\u00A0: {{reason}}',
   'data.mirrorPaused': 'En pause\u00A0: {{reason}}',
+  'data.mirrorPausedFolderMissing':
+    'Le miroir Markdown est en pause\u00A0: son dossier est introuvable',
+  'data.mirrorPausedNotice': 'Le miroir Markdown est en pause',
   'data.mirrorDivergedHeading': 'Modifiés hors d’Agaric\u00A0; pas encore réintégrés',
   'data.mirrorDivergedNone': 'Aucun fichier n’a été modifié hors d’Agaric.',
   'data.mirrorFailedHeading': 'Écriture ou lecture impossible',

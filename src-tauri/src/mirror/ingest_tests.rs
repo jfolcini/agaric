@@ -36,6 +36,8 @@ struct Fx {
     events: Arc<Mutex<Vec<MirrorIngested>>>,
     /// Each list of held space folders the mirror told, in order.
     told_held: Arc<Mutex<Vec<Vec<String>>>>,
+    /// Each pause the mirror told, in order; none for its end.
+    told_paused: Arc<Mutex<Vec<Option<Pause>>>>,
     /// Run when an ingest's event is sent, before the file is written back.
     on_event: Hook,
     _dirs: [TempDir; 3],
@@ -69,6 +71,8 @@ impl Fx {
         let hook = Arc::clone(&on_event);
         let told_held = Arc::new(Mutex::new(Vec::new()));
         let told = Arc::clone(&told_held);
+        let told_paused = Arc::new(Mutex::new(Vec::new()));
+        let pauses = Arc::clone(&told_paused);
         let ingest = Ingest {
             pool: pool.clone(),
             materializer: mat.clone(),
@@ -79,6 +83,7 @@ impl Fx {
                 }
             }),
             notify_held: Arc::new(move |folders| told.lock().unwrap().push(folders)),
+            notify_paused: Arc::new(move |pause| pauses.lock().unwrap().push(pause)),
         };
         let mirror = Mirror::open(pool.clone(), DEV.to_owned(), state.clone())
             .await
@@ -92,6 +97,7 @@ impl Fx {
             root,
             events,
             told_held,
+            told_paused,
             on_event,
             _dirs: [db, data, folder],
         }
@@ -2949,6 +2955,36 @@ async fn a_hold_ended_by_the_user_and_held_again_by_the_next_tick_is_told_again(
     assert_eq!(fx.told_held(), [held.clone(), Vec::new(), held]);
 }
 
+/// A pause is told as it starts, a missing folder apart from the rest, and not
+/// again each tick it lasts; its end is told too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pause_is_told_once_as_it_starts_and_once_as_it_ends() {
+    let mut fx = Fx::new().await;
+    fx.tick().await;
+    let away = fx.root.with_extension("away");
+    std::fs::rename(&fx.root, &away).unwrap();
+    fx.tick().await;
+    fx.tick().await;
+    assert_eq!(
+        *fx.told_paused.lock().unwrap(),
+        [Some(Pause::FolderMissing)]
+    );
+
+    std::fs::rename(&away, &fx.root).unwrap();
+    fx.tick().await;
+    std::fs::remove_file(fx.root.join(store::MARKER_NAME)).unwrap();
+    fx.tick().await;
+    set_mirror_folder_inner(&fx.pool, DEV, &fx.state, None, false)
+        .await
+        .unwrap();
+    fx.tick().await;
+
+    assert_eq!(
+        *fx.told_paused.lock().unwrap(),
+        [Some(Pause::FolderMissing), None, Some(Pause::Other), None]
+    );
+}
+
 /// The hold is kept in memory only: files deleted while Agaric was closed, or
 /// before a restart, are asked about by the mirror that starts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2966,6 +3002,7 @@ async fn files_deleted_before_a_restart_trash_no_page_until_the_user_says_so() {
         materializer: fx.mat.clone(),
         notify: Arc::new(|_| {}),
         notify_held: Arc::new(|_| {}),
+        notify_paused: Arc::new(|_| {}),
     };
     fx.mirror = Mirror::open(fx.pool.clone(), DEV.to_owned(), fx.state.clone())
         .await
