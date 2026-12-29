@@ -13,12 +13,13 @@ export function focusIsFree(): boolean {
 
 /**
  * Give `element` the focus. The browser's own `focus()` puts an editor's caret at its start, where
- * the next keys go until ProseMirror moves it back 20 ms later.
+ * the next keys go until ProseMirror moves it back 20 ms later. Without a scroll: page mode's box is
+ * its whole text, whose top the browser would go to.
  */
 export function giveFocusTo(element: HTMLElement): void {
   const { editor } = element as TiptapEditorHTMLElement
   if (editor && !editor.isDestroyed) editor.view.focus()
-  else element.focus()
+  else element.focus({ preventScroll: true })
 }
 
 /** So that the next key is the app's, not the closing overlay's. */

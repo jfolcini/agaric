@@ -25,6 +25,7 @@ import {
   renderPageMode,
   SCOPE,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { isCollapsed, toggleFold } from '@/editor/page-mode/page-collapse'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { writeCopy, writeText } from '@/lib/clipboard'
@@ -1079,6 +1080,59 @@ describe('PageBlockMenu: a selection of several blocks', () => {
         null,
       ]),
     )
+  })
+
+  it('sets no task and no priority on what a collapsed block in the selection hides', async () => {
+    const view = await open([
+      [0, 'parent'],
+      [1, 'hidden'],
+      [0, 'last'],
+    ])
+    selectBlocks(view.editor, 2, 2)
+    act(() => {
+      toggleFold(view.ids[0] as string)(view.editor.state, view.editor.view.dispatch)
+    })
+    selectBlocks(view.editor, 0, 2)
+    await rightClick(view, view.ids[2] as string)
+    fireEvent.click(row(t('contextMenu.cycleTodoSelected')))
+    await settled(view)
+    await waitFor(() =>
+      expect(view.ids.map((id) => backendBlock(id).todo_state)).toEqual(['TODO', null, 'TODO']),
+    )
+
+    await rightClick(view, view.ids[2] as string)
+    fireEvent.click(row(t('contextMenu.cyclePrioritySelected')))
+    await settled(view)
+    await waitFor(() =>
+      expect(view.ids.map((id) => backendBlock(id).priority)).toEqual(['1', null, '1']),
+    )
+  })
+
+  it('Collapse on a selection collapses each block in it, and opens none already collapsed', async () => {
+    const view = await open([
+      [0, 'first'],
+      [1, 'one'],
+      [0, 'second'],
+      [1, 'two'],
+      [0, 'last'],
+    ])
+    selectBlocks(view.editor, 4, 4)
+    act(() => {
+      toggleFold(view.ids[2] as string)(view.editor.state, view.editor.view.dispatch)
+    })
+    const collapsed = () =>
+      view.ids.map((id) => isCollapsed(view.editor.state, id)).map((folded) => (folded ? 1 : 0))
+    expect(collapsed()).toEqual([0, 0, 1, 0, 0])
+    selectBlocks(view.editor, 0, 4)
+
+    await rightClick(view, view.ids[0] as string)
+    await choose(view, t('contextMenu.collapse'))
+    expect(collapsed()).toEqual([1, 0, 1, 0, 0])
+
+    selectBlocks(view.editor, 0, 4)
+    await rightClick(view, view.ids[0] as string)
+    await choose(view, t('contextMenu.expand'))
+    expect(collapsed()).toEqual([0, 0, 0, 0, 0])
   })
 
   it('steps each selected block to its next priority in one batch write', async () => {
