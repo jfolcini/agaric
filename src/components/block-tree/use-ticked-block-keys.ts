@@ -123,7 +123,7 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
   /** Delete, then the cursor alone on the block before: the keys go on from there. */
   const remove = async (ids: readonly string[], cursorId: string | null) => {
     const at = visibleIds.findIndex((id) => ids.includes(id))
-    const beside = [...visibleIds.slice(0, at).toReversed(), ...visibleIds.slice(at)]
+    const beside = at < 0 ? [] : [...visibleIds.slice(0, at).toReversed(), ...visibleIds.slice(at)]
     await params.onDelete()
     const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
     if (focusedBlockId !== null || selectedBlockIds.length > 0 || !ids.includes(cursorId ?? ''))

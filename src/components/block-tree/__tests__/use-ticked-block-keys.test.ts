@@ -239,6 +239,19 @@ describe('the selection moves', () => {
     expect(ticked()).toEqual([])
   })
 
+  it('a delete of a block that a fold hides leaves the cursor nowhere', async () => {
+    const { blocksById } = mountTree(['A', 'B', 'C'], {
+      onDelete: async () => {
+        blocksById.delete('HIDDEN')
+        useBlockStore.setState({ selectedBlockIds: [] })
+      },
+    })
+    blocksById.set('HIDDEN', { id: 'HIDDEN' })
+    tick('HIDDEN')
+    press({ key: 'Delete' })
+    await waitFor(() => expect(useBlockStore.getState().selectionFocusId).toBeNull())
+  })
+
   it('a delete that fails leaves the cursor where it was', async () => {
     const answered = vi.fn(async () => {})
     mountTree(['A', 'B'], { onDelete: answered })
