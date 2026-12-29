@@ -34,3 +34,5 @@ Five findings, all fixed: the two above, the caption field (a swipe on it delete
 `e2e/phone-swipes.spec.ts` was written first: on `main` every test in it failed but the one that pins scrolling inside a sheet.
 
 Run: the vitest files of every changed module and their folders; typecheck and oxlint; `run-mutation.mjs use-block-dnd` (no survivor on a changed line); 59 touch, phone, sheet, picture, drag and page-mode specs on the mock. The full Playwright, bridge and WebdriverIO lanes are left to CI, since the sheet is in nearly every view.
+
+CI's real-backend lane went red on a test of #8014, not on this change: *a day both devices made keeps every line* looked its last line up by text, and when the page changed right after an `Enter` that text is `-end` alone, which another day's `…abcdef-end` holds first. It now takes the day's last block.
