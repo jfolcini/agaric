@@ -16,6 +16,9 @@ import { afterFrame } from './navigation'
  * edge, but the text stays put.
  */
 async function clickIntoStaticBlock(block: Locator): Promise<void> {
+  // A query block is edited by its header; its results open.
+  const query = block.getByTestId('query-result')
+  if ((await query.count()) > 0) return query.click({ position: { x: 16, y: 16 } })
   const box = await block.boundingBox()
   if (!box) throw new Error('clickIntoStaticBlock: the block has no layout box')
   const y = await block.evaluate((el) => {

@@ -624,19 +624,15 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     // This undo bypasses the stack: what it took back must not be undone again,
     // and the redo refs under it are stale.
     const taken = newestFirst.slice(0, undone)
-    set((state) => ({
-      pages: setPageState(
-        state.pages,
-        pageId,
-        (current) =>
-          current && {
-            ...current,
-            undoStack: withoutRefs(current.undoStack, taken),
-            redoStack: [],
-            redoGroupSizes: [],
-          },
-      ),
-    }))
+    set((state) => {
+      const current = state.pages.get(pageId)
+      const pages = new Map(state.pages)
+      if (current) pages.set(pageId, { ...current, redoStack: [], redoGroupSizes: [] })
+      // The delete of blocks on several pages is one step in the history of each.
+      for (const [id, page] of pages)
+        pages.set(id, { ...page, undoStack: withoutRefs(page.undoStack, taken) })
+      return { pages }
+    })
     await reloadPage()
   }
 

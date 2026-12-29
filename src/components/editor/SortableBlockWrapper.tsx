@@ -140,8 +140,8 @@ function SortableBlockWrapperInner({
 
   // Drag depth preview. Beyond the drop indicator (which renders at
   // `projected.depth`), reflect the projected depth on the dragged row too so the
-  // indent the block will adopt is legible during the drag (it already rests at
-  // `opacity: 0.4` as a "lifted placeholder"). The over-target row also previews
+  // indent the block will adopt is legible during the drag (it is an
+  // empty place of the block's height). The over-target row also previews
   // projected depth so the row under the cursor shows the incoming indent.
   const projectedDepth = projectedDepthOverride ?? block.depth
   const projectedTasks = projectedTasksOverride ?? tasksAbove

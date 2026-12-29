@@ -13,7 +13,7 @@
  * observe the "first fire" behaviour deliberately don't reset it.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reconcileJournalOnSpaceChange, useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
@@ -263,5 +263,68 @@ describe('useJournalStore — per-space slices', () => {
 
     useSpaceStore.setState({ currentSpaceId: WORK })
     expect(useJournalStore.getState().mode).toBe('monthly')
+  })
+})
+
+describe('useJournalStore — the date follows today', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 50))
+    useJournalStore.setState({ knownToday: '2026-12-31' })
+    useSpaceStore.setState({ currentSpaceId: WORK })
+    useJournalStore.getState().setCurrentDate(new Date())
+    useSpaceStore.setState({ currentSpaceId: PERSONAL })
+    useJournalStore.getState().setCurrentDate(new Date())
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('moves every space that stood on today to the new today', () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 7, 30))
+    useJournalStore.getState().followToday()
+
+    const state = useJournalStore.getState()
+    expect(state.currentDate).toEqual(new Date(2027, 0, 1, 7, 30))
+    expect(state.currentDateBySpace).toMatchObject({
+      [PERSONAL]: '2027-01-01',
+      [WORK]: '2027-01-01',
+    })
+  })
+
+  it('leaves a day somebody stepped to, and moves the other space', () => {
+    useJournalStore.getState().setCurrentDate(new Date(2026, 11, 24))
+    vi.setSystemTime(new Date(2027, 0, 1, 7, 30))
+    useJournalStore.getState().followToday()
+
+    const state = useJournalStore.getState()
+    expect(state.currentDate).toEqual(new Date(2026, 11, 24))
+    expect(state.currentDateBySpace).toMatchObject({
+      [PERSONAL]: '2026-12-24',
+      [WORK]: '2027-01-01',
+    })
+  })
+
+  it('leaves yesterday alone once somebody goes back to it on the new day', () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 7, 30))
+    useJournalStore.getState().followToday()
+    useJournalStore.getState().setCurrentDate(new Date(2026, 11, 31))
+    useJournalStore.getState().followToday()
+
+    expect(useJournalStore.getState().currentDateBySpace[PERSONAL]).toBe('2026-12-31')
+  })
+
+  it('a start on a later day does the same, from what was stored', async () => {
+    useJournalStore.getState().setCurrentDate(new Date(2026, 11, 24))
+    const stored = localStorage.getItem('agaric:journal') as string
+    vi.setSystemTime(new Date(2027, 0, 4, 8))
+    localStorage.setItem('agaric:journal', stored)
+    await useJournalStore.persist.rehydrate()
+
+    expect(useJournalStore.getState().currentDateBySpace).toMatchObject({
+      [PERSONAL]: '2026-12-24',
+      [WORK]: '2027-01-04',
+    })
   })
 })

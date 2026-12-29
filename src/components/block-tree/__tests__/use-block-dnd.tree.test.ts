@@ -174,6 +174,78 @@ describe('the deepest a drop may go', () => {
   })
 })
 
+describe('the row a drag is over', () => {
+  // `A` is one line high, `B` four, and the lifted card one.
+  const rows = new Map([
+    ['A', { top: 100, height: 20 }],
+    ['B', { top: 120, height: 80 }],
+    ['C', { top: 260, height: 20 }],
+  ])
+  const box = ({ top, height }: { top: number; height: number }) => ({
+    top,
+    height,
+    bottom: top + height,
+    left: 200,
+    right: 600,
+    width: 400,
+  })
+  const overAt = (y: number | null, { x = 210, lifted = 'C' } = {}) => {
+    const { hook } = drag()
+    const hits = hook.result.current.collisionDetection({
+      active: { id: lifted },
+      pointerCoordinates: y === null ? null : { x, y },
+      droppableRects: new Map([...rows].map(([id, row]) => [id, box(row)])),
+      droppableContainers: [...rows.keys()].map((id) => ({ id })),
+      // Nowhere near the pointer, as where ticked rows above the lifted one left the list.
+      collisionRect: box({ top: 900, height: 20 }),
+    } as unknown as Parameters<typeof hook.result.current.collisionDetection>[0])
+    return hits[0]?.id
+  }
+
+  it('is the one at the height of the pointer, tall or not', () => {
+    expect(overAt(110)).toBe('A')
+    expect(overAt(125)).toBe('B')
+    expect(overAt(195)).toBe('B')
+    expect(overAt(270)).toBe('C')
+  })
+
+  it('is found from a grip that hangs left of the rows', () => {
+    expect(overAt(125, { x: 150 })).toBe('B')
+    // The lifted row's own place is not known: only a pointer on a row is over it.
+    expect(overAt(125, { x: 210, lifted: 'GONE' })).toBe('B')
+  })
+
+  it('is the nearest to the pointer between rows and past the last', () => {
+    expect(overAt(210)).toBe('B')
+    expect(overAt(220)).toBe('C')
+    expect(overAt(700)).toBe('C')
+    expect(overAt(10)).toBe('A')
+  })
+
+  it('is the nearest to the lifted row in a drag by the keyboard', () => {
+    expect(overAt(null)).toBe('C')
+  })
+})
+
+it('keeps where the lifted row stood, for a pointer’s drag alone', () => {
+  const row = document.createElement('div')
+  row.className = 'sortable-block'
+  row.innerHTML = '<button></button>'
+  row.getBoundingClientRect = () => new DOMRect(0, 340, 100, 20)
+  const { hook } = drag()
+  const start = (type: string) =>
+    act(() =>
+      hook.result.current.handleDragStart({
+        active: { id: 'A' },
+        activatorEvent: { type, target: row.firstElementChild },
+      } as never),
+    )
+  start('pointerdown')
+  expect(hook.result.current.liftedTop).toBe(340)
+  start('keydown')
+  expect(hook.result.current.liftedTop).toBeNull()
+})
+
 describe('Escape', () => {
   /** Whether the view around the tree finds the key taken. */
   const taken = (key: string): boolean => {

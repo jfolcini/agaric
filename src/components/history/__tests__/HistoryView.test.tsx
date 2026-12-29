@@ -445,6 +445,39 @@ describe('HistoryView', () => {
     expect(loadMoreBtn).toHaveAttribute('aria-busy', 'false')
   })
 
+  it('Select all says that older changes are not loaded, until they are', async () => {
+    const user = userEvent.setup()
+    const pageOf = (seq: number, cursor: string | null) => ({
+      items: [
+        makeHistoryEntry(seq, 'edit_block', { to_text: `entry ${seq}` }),
+        makeHistoryEntry(seq + 1, 'edit_block', { to_text: `entry ${seq + 1}` }),
+        // Cannot be reverted, so *Select all* leaves it out.
+        makeHistoryEntry(seq + 2, 'purge_block', { block_id: 'B1' }),
+      ],
+      next_cursor: cursor,
+      has_more: cursor !== null,
+      total_count: null,
+    })
+    stubHistory({
+      list_page_history: (args) => (args['cursor'] == null ? pageOf(11, 'older') : pageOf(1, null)),
+    })
+    render(<HistoryView />)
+    await screen.findByText('entry 11')
+    const older = () => screen.queryByText(t('history.olderNotSelected'))
+
+    await user.keyboard('{Control>}a{/Control}')
+    expect(older()).toBeInTheDocument()
+    await user.click(screen.getAllByRole('checkbox')[0] as HTMLElement)
+    expect(older()).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /Load more/i }))
+    await screen.findByText('entry 1')
+    await user.click(screen.getAllByRole('checkbox')[0] as HTMLElement)
+    for (const i of [3, 4]) await user.click(screen.getAllByRole('checkbox')[i] as HTMLElement)
+    expect(screen.getByText(t('batch.selectedCount', { count: 4 }))).toBeInTheDocument()
+    expect(older()).toBeNull()
+  })
+
   it('loads next page with cursor when Load More is clicked', async () => {
     const user = userEvent.setup()
     const page1 = {

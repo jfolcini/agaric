@@ -195,6 +195,8 @@ export interface UseBlockDnDReturn {
   liftedTasks: PlacedTask[]
   /** False once the tasks went to another day: nothing lands in this tree. */
   dropSettles: boolean
+  /** Where the row a pointer lifted stood on screen; `null` for a drag by the keyboard. */
+  liftedTop: number | null
   sensors: ReturnType<typeof useSensors>
   collisionDetection: CollisionDetection
   handleDragStart: (event: DragStartEvent) => void
@@ -230,6 +232,7 @@ export function useBlockDnD({
   const takesTasks = useRescheduleDragSourceEnabled()
   const [dayDrag, setDayDrag] = useState<HTMLElement | null>(null)
   const [dropSettles, setDropSettles] = useState(true)
+  const [liftedTop, setLiftedTop] = useState<number | null>(null)
 
   // Auto-scroll when dragging near viewport edges
   const fallbackRef = useRef<HTMLElement | null>(null)
@@ -269,10 +272,17 @@ export function useBlockDnD({
       if (dayDrag && args.pointerCoordinates && isOffNotes(args.pointerCoordinates, dayDrag)) {
         return []
       }
-      // The row under the pointer first: the lifted chip is one line high, so in a tall row the
-      // middle of the row before it can be nearer than the middle of its own.
-      const under = pointerWithin(args)
-      return under.length > 0 ? under : closestCenter(args)
+      const at = args.pointerCoordinates
+      if (!at) return closestCenter(args)
+      // The row at the pointer's height: the grip of a ticked row hangs left of the rows, the lifted
+      // card is one line high, so in a tall row the middle of the row before it can be nearer than
+      // the middle of its own, and the card moves when other ticked rows leave the list above it.
+      const row = args.droppableRects.get(args.active.id)
+      const x = row ? row.left + row.width / 2 : at.x
+      const under = pointerWithin({ ...args, pointerCoordinates: { x, y: at.y } })
+      if (under.length > 0) return under
+      const top = at.y - args.collisionRect.height / 2
+      return closestCenter({ ...args, collisionRect: { ...args.collisionRect, top } })
     },
     [dayDrag],
   )
@@ -433,8 +443,11 @@ export function useBlockDnD({
       setIndentWidth(resolveIndentWidth())
       const { activatorEvent } = event
       const byPointer = activatorEvent.type !== 'keydown'
-      const notes = (activatorEvent.target as Element | null)?.closest<HTMLElement>('[data-day]')
+      const pressed = activatorEvent.target as Element | null
+      const notes = pressed?.closest<HTMLElement>('[data-day]')
       setDayDrag((takesTasks && byPointer && notes) || null)
+      const row = byPointer ? pressed?.closest('.sortable-block') : null
+      setLiftedTop(row?.getBoundingClientRect().top ?? null)
       setDropSettles(true)
 
       // Capture the pre-drag focused block so a cancel/no-op can restore it.
@@ -636,6 +649,7 @@ export function useBlockDnD({
     dragRoots,
     liftedTasks,
     dropSettles,
+    liftedTop,
     sensors,
     collisionDetection,
     handleDragStart,

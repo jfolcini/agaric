@@ -159,7 +159,7 @@ test.describe('Keys on a Mac @editor @spaces', () => {
     await expect(tooltip).toHaveCount(0)
     await row.hover()
     await row.getByTestId('drag-handle').hover()
-    await expect(tooltip).toHaveText('Reorder⌘⇧↑/⌘⇧↓')
+    await expect(tooltip).toHaveText('Click for the menu, drag to move⌘⇧↑/⌘⇧↓')
 
     await focusBlock(page)
     await page.keyboard.press('Meta+a')

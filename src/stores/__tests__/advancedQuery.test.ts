@@ -151,6 +151,24 @@ describe('builderTreeToFilterExpr', () => {
     expect(builderTreeToFilterExpr(group({ op: 'Or' }))).toEqual({ type: 'Or', children: [] })
   })
 
+  it('leaves a group with no condition out at every depth, and keeps the root', () => {
+    const empty = (over: Partial<BuilderGroupNode> = {}) => group({ id: 9, ...over })
+    const a: BuilderGroupNode['children'][number] = {
+      kind: 'leaf',
+      id: 1,
+      primitive: TAG('a'),
+      negated: false,
+    }
+    const holdsA = group({ op: 'Or', children: [empty(), a, empty({ negated: true })] })
+    const root = group({ op: 'Or', children: [empty({ op: 'Or' }), holdsA] })
+    const onlyA = { type: 'Or', children: [{ type: 'Leaf', primitive: TAG('a') }] }
+    expect(builderTreeToFilterExpr(root)).toEqual({ type: 'Or', children: [onlyA] })
+    expect(builderTreeToFilterExpr(group({ children: [group({ children: [empty()] })] }))).toEqual({
+      type: 'And',
+      children: [],
+    })
+  })
+
   it('maps a leaf child to {type:Leaf, primitive}', () => {
     const root = group({
       children: [{ kind: 'leaf', id: 1, primitive: TAG('a'), negated: false }],
@@ -296,8 +314,11 @@ describe('advancedQuery store — nested builder', () => {
   it('clearBuilder resets a dirty tree to the default root', () => {
     useAdvancedQueryStore.getState().addLeaf(SPACE, [], TAG('a'))
     useAdvancedQueryStore.getState().setGroupOp(SPACE, [], 'Or')
+    useAdvancedQueryStore.getState().setLoadedView(SPACE, 'VIEW')
     useAdvancedQueryStore.getState().clearBuilder(SPACE)
     expect(builder()).toMatchObject({ op: 'And', negated: false, children: [] })
+    // What is built next is no change to the view that was open.
+    expect(useAdvancedQueryStore.getState().viewBySpace).toEqual({})
   })
 
   it('compiles a built tree to the wire FilterExpr end to end', () => {

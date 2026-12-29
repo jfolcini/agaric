@@ -9,10 +9,13 @@
  *
  * This hook re-evaluates `getTodayString()` whenever local midnight passes by
  * scheduling a timeout to the next local midnight, and re-checks on
- * `visibilitychange` so a backgrounded tab that wakes after midnight corrects
- * immediately (background timers are throttled/coalesced and can fire late).
- * The next-midnight timeout is recomputed after each fire. The timer and
- * listener are cleaned up on unmount.
+ * `visibilitychange` and on the window's `focus` so an app that wakes after
+ * midnight corrects immediately (background timers are throttled/coalesced and
+ * can fire late). A timer does not count the time a machine sleeps, so none
+ * waits longer than a minute, and a click looks at once: a machine can wake
+ * without either event. The click does its own work first, so *Next day* on
+ * yesterday goes to today. The timeout is recomputed after each fire. The
+ * timer and listeners are cleaned up on unmount.
  */
 
 import { useEffect, useState } from 'react'
@@ -24,6 +27,8 @@ function msUntilNextMidnight(now: Date): number {
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0)
   return next.getTime() - now.getTime()
 }
+
+const MAX_WAIT_MS = 60_000
 
 /**
  * Return today's local date as a `YYYY-MM-DD` string, updating when local
@@ -44,31 +49,34 @@ export function useToday(): string {
       })
     }
 
-    // Arm a timeout for the next local midnight. On fire, sync and re-arm so a
+    // Arm a timeout for the next check. On fire, sync and re-arm so a
     // single mount keeps correcting across multiple day boundaries.
-    function scheduleNextMidnight() {
+    function scheduleNextCheck() {
       if (timeoutId !== undefined) clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => {
-        syncToday()
-        scheduleNextMidnight()
-      }, msUntilNextMidnight(new Date()))
+      timeoutId = setTimeout(syncAndRearm, Math.min(msUntilNextMidnight(new Date()), MAX_WAIT_MS))
+    }
+
+    function syncAndRearm() {
+      syncToday()
+      scheduleNextCheck()
     }
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
-        // A wake after a throttled/late background timer may have skipped the
-        // rollover — sync immediately and re-arm relative to now.
-        syncToday()
-        scheduleNextMidnight()
-      }
+      // A wake after a throttled/late background timer may have skipped the
+      // rollover — sync immediately and re-arm relative to now.
+      if (document.visibilityState === 'visible') syncAndRearm()
     }
 
-    scheduleNextMidnight()
+    scheduleNextCheck()
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', syncAndRearm)
+    window.addEventListener('click', syncAndRearm)
 
     return () => {
       if (timeoutId !== undefined) clearTimeout(timeoutId)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', syncAndRearm)
+      window.removeEventListener('click', syncAndRearm)
     }
   }, [])
 

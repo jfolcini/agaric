@@ -43,7 +43,7 @@ vi.mock('@/lib/bindings', async () => {
 
 // Mock Calendar to capture onSelect for simulated date selection
 let mockCalendarOnSelect: ((day: Date | undefined) => void) | undefined
-let mockCalendarProps: { selected?: Date; defaultMonth?: Date; weekStartsOn?: number } | undefined
+let mockCalendarProps: { selected?: Date; month?: Date; weekStartsOn?: number } | undefined
 vi.mock('@/components/ui/calendar', () => ({
   Calendar: (
     props: { onSelect?: (day: Date | undefined) => void } & NonNullable<typeof mockCalendarProps>,
@@ -748,13 +748,13 @@ describe('BlockListItem — what the calendar opens on', () => {
   ])('selects and shows %s', async (_name, dates, day) => {
     const calendar = await calendarOf(dates)
     expect(calendar?.selected).toEqual(day)
-    expect(calendar?.defaultMonth).toEqual(day)
+    expect(calendar?.month).toEqual(day)
   })
 
-  it('selects nothing on an undated row', async () => {
+  it('selects nothing on an undated row, and shows this month', async () => {
     const calendar = await calendarOf({})
     expect(calendar?.selected).toBeUndefined()
-    expect(calendar).not.toHaveProperty('defaultMonth')
+    expect(calendar?.month?.toDateString()).toBe(new Date().toDateString())
   })
 })
 

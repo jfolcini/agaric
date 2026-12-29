@@ -52,12 +52,12 @@ import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRes
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useDeleteSavedView } from '@/hooks/useSavedViews'
+import { useSelectAll } from '@/hooks/useSelectAll'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
@@ -243,22 +243,19 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   )
 
   const handleSaveCurrentView = useCallback(
-    (name: string) => {
-      saveView(name, currentViewTuple)
-        .then((saved) => {
-          if (!saved)
-            notify.error(
-              t(
-                isDateFormattedPage(name)
-                  ? 'pageBrowser.savedViews.nameIsDate'
-                  : 'pageBrowser.savedViews.nameTaken',
-                { name },
-              ),
-            )
-        })
-        .catch((err: unknown) => {
-          reportIpcError('PageBrowser', 'pageBrowser.savedViews.saveFailed', err, t, { name })
-        })
+    async (name: string) => {
+      try {
+        if (await saveView(name, currentViewTuple)) return null
+      } catch (err) {
+        reportIpcError('PageBrowser', 'pageBrowser.savedViews.saveFailed', err, t, { name })
+        return null
+      }
+      return t(
+        isDateFormattedPage(name)
+          ? 'pageBrowser.savedViews.nameIsDate'
+          : 'pageBrowser.savedViews.nameTaken',
+        { name },
+      )
     },
     [saveView, currentViewTuple, t],
   )
@@ -364,12 +361,21 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     selected: multiSelected,
     handleRowClick: handleMultiSelectRowClick,
     toggleSelection,
-    selectAll: selectAllPages,
+    selectAll: selectLoadedPages,
     clearSelection: clearMultiSelection,
   } = useListMultiSelect({
     items: groupedRows.filter((row) => row.kind === 'page'),
     getItemId: (row) => row.page.id,
     getRowKey: pageBrowserRowId,
+  })
+  const { selectAll: selectAllPages, selectingAll } = useSelectAll({
+    basis: `${currentSpaceId ?? ''}|${filterText}|${sortOption}|${wireFiltersKey}`,
+    hasMore,
+    loading,
+    isError,
+    loadMore,
+    selected: multiSelected,
+    selectAll: selectLoadedPages,
   })
 
   const toggleMultiSelect = useCallback(
@@ -586,6 +592,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
       selectedIds={Array.from(multiSelected)}
       currentSpaceId={currentSpaceId}
       onSelectAll={selectAllPages}
+      selectingAll={selectingAll}
       onClearSelection={clearMultiSelection}
       listRef={listRef}
       onMutated={reload}

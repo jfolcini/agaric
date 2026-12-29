@@ -422,6 +422,32 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.notEditingOrAtBlockEdge',
     rebindable: false,
   },
+  // Documentation-only, on selected blocks with none being edited: positional
+  // keys of `use-ticked-block-keys.ts`. The block menu's own keys act there too.
+  {
+    id: 'moveBlockSelection',
+    keys: 'Arrow Up / Arrow Down',
+    category: 'keyboard.category.blockSelection',
+    description: 'keyboard.moveBlockSelection',
+    condition: 'keyboard.condition.withSelection',
+    rebindable: false,
+  },
+  {
+    id: 'deleteSelectedBlocks',
+    keys: 'Delete / Backspace',
+    category: 'keyboard.category.blockSelection',
+    description: 'keyboard.deleteSelectedBlocks',
+    condition: 'keyboard.condition.withSelection',
+    rebindable: false,
+  },
+  {
+    id: 'indentSelectedBlocks',
+    keys: 'Tab / Shift + Tab',
+    category: 'keyboard.category.blockSelection',
+    description: 'keyboard.indentSelectedBlocks',
+    condition: 'keyboard.condition.tabIndents',
+    rebindable: false,
+  },
   {
     // Move the block-select cursor without changing the selection, as
     // Ctrl+Arrow does in a multi-select list (WAI-ARIA APG, Windows list views).

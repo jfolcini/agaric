@@ -23,7 +23,7 @@ function Harness({ listIsTabStop }: { listIsTabStop: boolean }) {
         Change filter
       </button>
       {selectedCount > 0 && (
-        <BatchActionToolbar selectedCount={selectedCount} listRef={listRef}>
+        <BatchActionToolbar onClear={vi.fn()} selectedCount={selectedCount} listRef={listRef}>
           <button type="button" onClick={() => setSelectedCount(0)}>
             Clear selection
           </button>

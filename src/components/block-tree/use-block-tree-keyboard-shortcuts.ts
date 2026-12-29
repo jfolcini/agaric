@@ -232,11 +232,14 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       // `clearSelection` (Escape by default) — clear the selection and its
       // cursor (when not editing and there is a cursor, which a selection
       // always has). A cursor no tree shows is cleared too, but the
-      // Escape stays with the next handler, such as zoom-out.
+      // Escape stays with the next handler, such as zoom-out. In a block's menu
+      // it closes the menu alone.
+      const inMenu = e.target instanceof Element && e.target.closest('[role="menu"]') !== null
       const cursorId = selectCursorBlockId(state)
       if (
         matchesShortcutBinding(e, 'clearSelection') &&
         !e.defaultPrevented &&
+        !inMenu &&
         !state.focusedBlockId &&
         cursorId !== null
       ) {
