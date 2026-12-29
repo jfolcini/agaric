@@ -247,6 +247,50 @@ test.describe('Edit as Markdown keeps the place @editor @pages', () => {
       expect(back?.top).toBe(left?.top)
     })
   }
+
+  test('the line being written stays above Save and Cancel', async ({ page }) => {
+    await waitForBoot(page)
+    await makePage(
+      page,
+      'Garden diary',
+      numbered(60, (n) => `Entry ${n}.`),
+    )
+    await openPage(page, 'Garden diary')
+    const buffer = await openMarkdown(page)
+    for (let line = 0; line < 40; line++) await page.keyboard.press('ArrowDown')
+    await page.keyboard.type('Here: ')
+    const line = await buffer.locator('[data-source-line]', { hasText: 'Here: ' }).boundingBox()
+    const save = await page.getByRole('button', { name: /^Save/ }).boundingBox()
+    expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(save?.y ?? 0)
+  })
+
+  test('from the references under a page it opens at the start, and Cancel returns to them', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const diary = await makePage(
+      page,
+      'Garden diary',
+      numbered(40, (n) => `Entry ${n}.`),
+    )
+    await makePage(
+      page,
+      'Seed orders',
+      numbered(30, (n) => `Order ${n} for [[${diary}]].`),
+    )
+    await openPage(page, 'Garden diary')
+    const orders = page.locator('[data-slot="below-notes"]').getByText(/^Order \d+ for/)
+    await expect(orders.first()).toBeAttached()
+    const main = page.locator('#main-content')
+    await main.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(page.locator(ROWS).last()).not.toBeInViewport()
+    const left = await main.evaluate((el) => el.scrollTop)
+
+    const buffer = await openMarkdown(page)
+    await expect(buffer.locator('[data-source-line]').first()).toBeInViewport()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(left)
+  })
 })
 
 test('Back from a page the switcher opened gives the caret back @editor @pages @search', async ({
@@ -278,6 +322,18 @@ test('Back from a page the switcher opened gives the caret back @editor @pages @
   await expect(editor).toBeFocused()
   await page.keyboard.type('!')
   await expect(editor).toHaveText(text.replace('Water', 'Water!'))
+
+  await page.keyboard.press('Control+o')
+  await expect(field).toBeFocused()
+  await field.fill('tomorrow')
+  await page
+    .getByRole('option', { name: format(addDays(new Date(), 1), 'EEE, MMM d, yyyy') })
+    .click()
+  await expect(page.getByRole('button', { name: 'Add your first block' })).toBeVisible()
+  await goBack(page)
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('?')
+  await expect(editor).toHaveText(text.replace('Water', 'Water!?'))
 })
 
 test('a folder of a page’s path shows in Pages without touching the filters set there @pages', async ({

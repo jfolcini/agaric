@@ -29,6 +29,9 @@ import { activeUlidToken } from '@/editor/source-buffer-ulids'
 /** Clear of the toolbar, which sticks to the top of the view. */
 const UNDER_TOOLBAR = 96
 
+/** Clear of the row with Save and Cancel, which sticks to its foot. */
+const ABOVE_ACTIONS = 56
+
 function lineStart(doc: PMNode, index: number): number {
   let from = 1
   for (let i = 0; i < index; i += 1) from += doc.child(i).nodeSize
@@ -112,6 +115,8 @@ export function PageSourceBuffer({
         'data-testid': 'page-source-editor',
         class: className,
       },
+      scrollThreshold: { top: 0, right: 0, bottom: ABOVE_ACTIONS, left: 0 },
+      scrollMargin: { top: 5, right: 5, bottom: 5 + ABOVE_ACTIONS, left: 5 },
     },
   }))
   const editor = useEditor(options)
@@ -120,7 +125,7 @@ export function PageSourceBuffer({
     const at = openAt?.blockId ?? null
     const line = at === null ? -1 : initial.lineIds.indexOf(at)
     opened.commands.focus(line < 0 ? 'start' : lineStart(opened.state.doc, line), {
-      scrollIntoView: false,
+      scrollIntoView: line < 0,
     })
     const { dom } = opened.view
     const box = dom.closest<HTMLElement>('#main-content')
