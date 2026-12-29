@@ -61,12 +61,5 @@ export function formatClock(seconds: number): string {
 
 /** The index of the last of the ascending `starts` at or before `time`; -1 before the first. */
 export function currentSegmentIndex(starts: readonly number[], time: number): number {
-  let low = 0
-  let high = starts.length
-  while (low < high) {
-    const mid = (low + high) >>> 1
-    if ((starts[mid] as number) <= time) low = mid + 1
-    else high = mid
-  }
-  return low - 1
+  return starts.findLastIndex((start) => start <= time)
 }

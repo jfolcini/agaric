@@ -225,7 +225,7 @@ function md5Hex(input: Uint8Array): string {
   msg.set(input)
   msg[input.length] = 0x80
   const dv = new DataView(msg.buffer)
-  dv.setUint32(totalLen - 8, originalLenBits >>> 0, true)
+  dv.setUint32(totalLen - 8, originalLenBits, true)
 
   let a0 = 0x67452301
   let b0 = 0xefcdab89
@@ -269,7 +269,7 @@ function md5Hex(input: Uint8Array): string {
 
   const toHexLE = (n: number): string => {
     let h = ''
-    for (let i = 0; i < 4; i++) h += (((n >>> (i * 8)) & 0xff) + 0x100).toString(16).slice(1)
+    for (let i = 0; i < 4; i++) h += (((n >> (i * 8)) & 0xff) + 0x100).toString(16).slice(1)
     return h
   }
   return toHexLE(a0) + toHexLE(b0) + toHexLE(c0) + toHexLE(d0)

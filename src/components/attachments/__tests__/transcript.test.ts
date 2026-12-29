@@ -95,20 +95,7 @@ describe('parseTranscript', () => {
 })
 
 describe('currentSegmentIndex', () => {
-  it('is the last start at or before the time, or -1 before the first', async () => {
-    await fc.assert(
-      fc.property(
-        fc.array(fc.integer({ min: 0, max: 10_000 }), { maxLength: 50 }),
-        fc.double({ min: -10, max: 10_100, noNaN: true }),
-        (unsorted, time) => {
-          const starts = unsorted.toSorted((a, b) => a - b)
-          expect(currentSegmentIndex(starts, time)).toBe(starts.findLastIndex((s) => s <= time))
-        },
-      ),
-    )
-  })
-
-  it('lands on a start exactly and on the last of equal starts', () => {
+  it('is the last start at or before the time, or -1 before the first', () => {
     expect(currentSegmentIndex([0, 5, 5, 9], 5)).toBe(2)
     expect(currentSegmentIndex([0, 5, 9], 4.999)).toBe(0)
     expect(currentSegmentIndex([3], 2)).toBe(-1)

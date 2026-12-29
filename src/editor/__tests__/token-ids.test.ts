@@ -90,4 +90,14 @@ describe('pasteKeepingIds', () => {
 
     expect(pasted.doc.children.map((node) => node.attrs['blockId'])).toEqual(['Q', 'A'])
   })
+
+  it('leaves the block that whole blocks are pasted into the middle of its id', () => {
+    const state = stateOf([block('A', 'xy')])
+    const tr = state.tr.setSelection(TextSelection.create(state.doc, 2))
+    const slice = new Slice(Fragment.from(block('Q', 'm')), 0, 0)
+
+    const pasted = pasteKeepingIds(tr, slice, true)
+
+    expect(pasted.doc.children.map((node) => node.attrs['blockId'])).toEqual(['A', 'Q', 'A'])
+  })
 })
