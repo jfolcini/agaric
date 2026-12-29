@@ -1166,6 +1166,13 @@ describe('where a paste in page mode lands in a line (#7964)', () => {
     expect(setStyle).not.toHaveBeenCalled()
   })
 
+  it.each(['words\n', 'words\r\n', '# words\n\n'])(
+    'a line goes in without the line break after it: %j',
+    (text) => {
+      expect(pastedInLine(text, 6)).toEqual([[0, `before${text.trim()}after`]])
+    },
+  )
+
   it('a line break alone splits the line, as Enter does', () => {
     expect(pastedInLine('\n', 6)).toEqual([
       [0, 'before'],

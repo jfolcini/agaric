@@ -1111,6 +1111,19 @@ describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)
     ])
   })
 
+  it.each([
+    ['plain words', 'just text\n', 'just text'],
+    ['an address', 'https://example.com\r\n', 'https://example.com'],
+  ])('puts %s in the line without the line break after them', async (_name, text, words) => {
+    editor = await buildMarkedEditor(HELLO_WORLD)
+    editor.commands.setTextSelection(7)
+
+    editor.view.pasteText(text)
+
+    expect(editor.state.doc.childCount).toBe(1)
+    expect(editor.state.doc.textContent).toBe(`Hello ${words}world`)
+  })
+
   it('keeps a link after a delimiter that never closes', async () => {
     editor = await buildMarkedEditor(EMPTY_PARAGRAPH)
 

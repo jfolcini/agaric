@@ -433,6 +433,13 @@ export function pasteOneLine(view: EditorView, text: string, ours: boolean): boo
   return true
 }
 
+/**
+ * The text ProseMirror's own paste reads, less the line breaks after it, at which it would split the
+ * line pasted into: a line copied from a terminal ends in one. Code takes it as copied.
+ */
+export const pastedLine = (text: string, _plain: boolean, view: EditorView): string =>
+  view.state.selection.$from.parent.type.spec.code ? text : text.replace(/([^\r\n])[\r\n]+$/, '$1')
+
 /** Insert raw text at the caret (plain-text fallback). */
 function insertPlainText(view: EditorView, text: string): void {
   if (text.length === 0) return
@@ -456,6 +463,7 @@ export const HtmlPaste = Extension.create({
             plainPasteChord = isPlainPasteChord(event)
             return false
           },
+          transformPastedText: pastedLine,
           handlePaste: (view, event) => {
             const plain = plainPasteChord
             plainPasteChord = false

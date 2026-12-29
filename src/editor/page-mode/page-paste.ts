@@ -81,6 +81,7 @@ import { inlineSize, posBeforeTail } from '@/components/block-tree/paste-into-bl
 import {
   LIST_LINE_RE,
   onlyBlockPathReads,
+  pastedLine,
   pasteOneLine,
   spliceAround,
 } from '@/editor/extensions/html-paste'
@@ -487,7 +488,7 @@ export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, afte
 }
 
 /** Clipboard `html` from outside our editors, parsed; null for a copy of ours or HTML holding no text. */
-function outsideHtml(html: string): ParentNode | null {
+function outsideHtml(html: string): Element | null {
   return html.includes('data-pm-slice') ? null : parseUsableHtmlBody(html)
 }
 
@@ -533,10 +534,11 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       else if (filledLines(text).length !== 1 || !pasteOneLine(view, line, ours))
         pasteOwn(view, html)
     }
-    const pasteConverted = async (view: EditorView, html: string, body: ParentNode) => {
+    const pasteConverted = async (view: EditorView, html: string, body: Element) => {
       try {
         const text = await htmlToDocument(body)
-        if (!view.isDestroyed) pasteDocument(view, html, text, false)
+        // ProseMirror's own paste reads what the conversion made of another app's HTML too.
+        if (!view.isDestroyed) pasteDocument(view, body.innerHTML, text, false)
       } catch (err) {
         logger.warn('pagePaste', 'HTML conversion failed; pasting it as it is', undefined, err)
         pasteOwn(view, html)
@@ -597,6 +599,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
           },
         },
         props: {
+          transformPastedText: pastedLine,
           // ProseMirror reads the text itself when this returns null (`someProp`), which the type leaves out.
           clipboardTextParser: parser as NonNullable<EditorProps['clipboardTextParser']>,
           handleDOMEvents: {
@@ -638,9 +641,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             if (own !== null) {
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)
-              // Less the line ends after the text, as block mode's literal lines are.
-              if (literal && filledLines(own.text).length > 1)
-                view.pasteText(text.replace(/[\r\n]+$/, ''))
+              if (literal && filledLines(own.text).length > 1) view.pasteText(text)
               else pasteDocument(view, html, own.text, true)
               return true
             }
@@ -662,9 +663,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
             if (inCode || html !== '' || clipboard.files.length > 0) return false
             const lines = filledLines(text).length
-            // Front matter alone: its lines, less the line ends after them.
+            // Front matter alone: its lines.
             if (lines > 1 && !insideListOrTable(view.state.selection.$from)) {
-              view.pasteText(text.replace(/[\r\n]+$/, ''))
+              view.pasteText(text)
               return true
             }
             return lines === 1 && pasteOneLine(view, text, false)
