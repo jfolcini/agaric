@@ -54,6 +54,7 @@
  */
 
 import { Extension, findParentNodeClosestToPos } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
@@ -457,6 +458,8 @@ export const HtmlPaste = Extension.create({
           handlePaste: (view, event) => {
             const plain = plainPasteChord
             plainPasteChord = false
+            // Whoever inserts it, one undo takes back the paste and not the words typed just before.
+            view.dispatch(closeHistory(view.state.tr))
             const { $from } = view.state.selection
             // Inside a code textblock the paste must stay literal: let
             // ProseMirror's default code-context paste insert the text/plain

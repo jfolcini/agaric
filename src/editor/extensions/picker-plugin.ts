@@ -75,7 +75,11 @@ export function createPickerPlugin(cfg: PickerPluginConfig) {
     // Text already being made a token opens no picker, though it still reads as one's query.
     allow: (props) => !isPending(cfg.editor, props.range) && (cfg.allow?.(props) ?? true),
     items: ({ query }) => (fetched = fetchItems(query)),
-    command: cfg.command,
+    command: (props) => {
+      // One undo takes back the pick and not the words typed just before.
+      props.editor.view.dispatch(closeHistory(props.editor.state.tr))
+      cfg.command(props)
+    },
     render:
       cfg.render ??
       (() =>

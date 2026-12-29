@@ -94,7 +94,11 @@ describe('BlockRefPicker suggestion config', () => {
       insertContent: mockInsertContent,
       run: () => true,
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     const range = { from: 10, to: 20 }
     const props = { id: 'BLOCK_1', label: 'Test Block' }
@@ -117,7 +121,11 @@ describe('BlockRefPicker suggestion config', () => {
       insertContent: mockInsertContent,
       run: () => true,
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     const range = { from: 5, to: 15 }
     const props = { id: 'BLOCK_42', label: 'My Block' }
@@ -143,7 +151,11 @@ describe('BlockRefPicker suggestion config', () => {
       run: mockRun,
     }
     const mockChain = vi.fn(() => chainProxy)
-    const mockEditor = { chain: mockChain }
+    const mockEditor = {
+      chain: mockChain,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     const range = { from: 0, to: 10 }
     const props = { id: 'BLOCK_99', label: 'Another Block' }
@@ -182,7 +194,11 @@ describe('BlockRefPicker suggestion config', () => {
         return true
       },
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     const range = { from: 4, to: 8 }
     const props = { id: 'BLK_UX232', label: 'Block UX' }

@@ -173,7 +173,14 @@ describe('EmojiPicker — command chain (deleteRange → insertContent)', () => 
         return true
       },
     }
-    return { calls, editor: { chain: () => chainProxy } }
+    return {
+      calls,
+      editor: {
+        chain: () => chainProxy,
+        state: { tr: { setMeta: () => {} } },
+        view: { dispatch: () => {} },
+      },
+    }
   }
 
   it('replaces :query with the native emoji glyph from item.emoji', async () => {

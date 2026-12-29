@@ -1002,11 +1002,11 @@ describe('HTML pasted in page mode', () => {
     const warn = vi.spyOn(logger, 'warn')
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
-    const dispatch = vi.spyOn(ed.view, 'dispatch')
+    const { doc } = ed.state
 
     await pasteThenClose(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
 
-    expect(dispatch).not.toHaveBeenCalled()
+    expect(ed.state.doc).toBe(doc)
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
   })
