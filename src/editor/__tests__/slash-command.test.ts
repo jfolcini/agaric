@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { PickerItem } from '@/editor/SuggestionList'
 import { i18n } from '@/lib/i18n'
+import { searchSlashCommands } from '@/lib/slash-commands'
 
 // --- Mocks ---
 
@@ -175,5 +176,56 @@ describe('slash-command — explicit selection only (no auto-execute)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('slash-command — a space in what is typed', () => {
+  /** Whether the menu is open on `typed`, the text from the `/` to the caret. */
+  const isOpen = (typed: string) => {
+    const ctx = {
+      editor: { view: { isDestroyed: false } },
+      options: { items: (query: string) => searchSlashCommands(query, []), onCommand: vi.fn() },
+    }
+    ;(SlashCommand as any).addProseMirrorPlugins.call(ctx)
+    const allow = capturedPickerConfig['allow'] as (props: Record<string, unknown>) => boolean
+    return allow({
+      state: { doc: { textBetween: (from: number, to: number) => typed.slice(from - 1, to - 1) } },
+      range: { from: 1, to: 1 + typed.length },
+    })
+  }
+
+  it('is asked for', () => {
+    setup()
+    expect(capturedPickerConfig['allowSpaces']).toBe(true)
+  })
+
+  it.each([
+    '/',
+    '/heading2',
+    '/zzz',
+    '/heading ',
+    '/heading 2',
+    '/Heading\u00A02',
+    '/bullet l',
+    '/priority 1',
+    '/repeat weekly',
+    '/turn into quote',
+  ])('keeps the menu open on "%s", which starts a name or holds none', (typed) => {
+    expect(isOpen(typed)).toBe(true)
+  })
+
+  it.each(['/ or', '/todo ', '/to do', '/date night', '/code review', '/repeat the', '/usr/bin'])(
+    'closes the menu on "%s", which starts no name',
+    (typed) => {
+      expect(isOpen(typed)).toBe(false)
+    },
+  )
+
+  it('searches a no-break space as the space it was typed as', () => {
+    const items = vi.fn(() => [])
+    const ctx = { editor: {}, options: { items, onCommand: vi.fn() } }
+    ;(SlashCommand as any).addProseMirrorPlugins.call(ctx)
+    ;(capturedPickerConfig['items'] as (query: string) => unknown)('heading\u00A02')
+    expect(items).toHaveBeenCalledExactlyOnceWith('heading 2')
   })
 })

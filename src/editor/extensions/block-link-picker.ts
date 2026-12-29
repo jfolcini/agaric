@@ -149,7 +149,9 @@ export async function linkItems(
     return own.length > 0 ? own : itemsWithTypedDay(items, query)
   }
   const pages = await itemsWithTypedDay(items, base)
-  const page = matchBlockLinkItem(pages, base) ?? pages.find((item) => !item.isCreate)
+  // With the create item on top, the pages below it only hold the letters of the name.
+  const found = pages[0]?.id === '__create__' ? undefined : pages.find((item) => !item.isCreate)
+  const page = matchBlockLinkItem(pages, base) ?? found
   if (page === undefined) return pages
   const titled = pages.filter((item) => nameKey(item.title ?? item.label).includes(nameKey(name)))
   const headings = await searchHeadings(page.id, text)

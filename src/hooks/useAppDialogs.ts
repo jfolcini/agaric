@@ -60,6 +60,7 @@ import {
   OPEN_QUICK_CAPTURE_EVENT,
   SHOW_SHORTCUTS_EVENT,
 } from '@/lib/overlay-events'
+import { isPageCovered } from '@/stores/back-handlers'
 
 /** Text an `agaric://capture` link hands the dialog; a new object per link. */
 export interface QuickCapturePrefill {
@@ -135,7 +136,7 @@ export function useAppDialogs(): UseAppDialogsReturn {
   // the sheet's original listener.
   useEffect(() => {
     function handleShowShortcuts(e: KeyboardEvent) {
-      if (!matchesShortcutBinding(e, 'showShortcuts')) return
+      if (!matchesShortcutBinding(e, 'showShortcuts') || isPageCovered()) return
       const target = e.target as HTMLElement | null
       if (!target) return
       const tagName = target.tagName?.toLowerCase()

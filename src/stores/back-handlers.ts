@@ -13,13 +13,14 @@ import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 import { exitViewForTab, useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 /**
  * Open overlays that swallow a back press. Interactive roles only:
  * `data-state="open"` alone also matches collapsibles and tooltips. A dialog or
  * menu counts unless it says it is closing, because the hand-rolled ones (the
- * template picker, the property popup, the block menu) are mounted only while
- * open and carry no `data-state`. A listbox must say it is open: the graph and
+ * property popup, the block menu) are mounted only while open and carry no
+ * `data-state`. A listbox must say it is open: the graph and
  * the search results are listboxes and no overlay.
  */
 const OPEN_OVERLAY_SELECTOR = [
@@ -37,6 +38,16 @@ export function isOverlayOpen(): boolean {
   return [...document.querySelectorAll(OPEN_OVERLAY_SELECTOR)].some(
     (overlay) => overlay.closest('[role="dialog"][data-state="closed"]') === null,
   )
+}
+
+/**
+ * Whether a dialog or a sheet covers the page, so that a shortcut of the app would change what is
+ * under it. The command palette's own does not count: its shortcuts switch it, and it leaves the
+ * page.
+ */
+export function isPageCovered(): boolean {
+  const covers = document.querySelectorAll('[data-slot$="-overlay"][data-state="open"]').length
+  return covers > (useCommandPaletteStore.getState().open ? 1 : 0)
 }
 
 /**
