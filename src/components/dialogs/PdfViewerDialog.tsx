@@ -587,8 +587,7 @@ export function PdfViewerDialog({
     >
       <Content
         className={contentClassName}
-        // No shortcut takes away the page under marks that are not saved.
-        onKeyDown={(e) => hasUnsaved && e.stopPropagation()}
+        data-unsaved={hasUnsaved || undefined}
         onEscapeKeyDown={(e) => {
           if (activeTool === null) return
           e.preventDefault()
@@ -727,17 +726,17 @@ export function PdfViewerDialog({
             </Button>
           </div>
         )}
-        <ConfirmDialog
-          open={askingToSave}
-          onOpenChange={setAskingToSave}
-          titleKey="pdfViewer.unsavedTitle"
-          descriptionKey="pdfViewer.unsavedBody"
-          cancelKey="pdfViewer.keepReading"
-          alternate={{ labelKey: 'pdfViewer.discard', onSelect: () => onOpenChange(false) }}
-          confirmKey="pdfViewer.save"
-          onConfirm={handleSave}
-        />
       </Content>
+      <ConfirmDialog
+        open={askingToSave}
+        onOpenChange={setAskingToSave}
+        titleKey="pdfViewer.unsavedTitle"
+        descriptionKey="pdfViewer.unsavedBody"
+        cancelKey="pdfViewer.keepReading"
+        alternate={{ labelKey: 'pdfViewer.discard', onSelect: () => onOpenChange(false) }}
+        confirmKey="pdfViewer.save"
+        onConfirm={handleSave}
+      />
     </Root>
   )
 }

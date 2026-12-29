@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -180,7 +180,11 @@ describe('RenameDialog', () => {
     for (const name of ['Health/Sleep', 'Health/Meal plan']) {
       rerender(dialog(name))
       expect(screen.getByRole('textbox')).toHaveValue(name)
-      await user.keyboard('Rest{Enter}')
+      await user.keyboard('Re')
+      // Another window, and back.
+      act(() => screen.getByRole('textbox').blur())
+      act(() => screen.getByRole('textbox').focus())
+      await user.keyboard('st{Enter}')
       rerender(dialog(null))
     }
     expect(onConfirm.mock.calls).toEqual([[typed], [typed]])

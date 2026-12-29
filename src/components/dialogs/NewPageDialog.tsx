@@ -154,6 +154,7 @@ export function NewPageDialog({
   // The title a slip closed the dialog on, unless this opening brings its own.
   const [startTitle] = useState(() => initialTitle || readPreference(PREFERENCES.newPageDraft))
   const [title, setTitle] = useState(startTitle)
+  const selectKeptRef = useRef(initialTitle === '')
   const [result, setResult] = useState<SearchResult>(NO_RESULT)
   const { createError, clearCreateError, createPage } = usePageCreation()
   // From Enter until the page opens: a second Enter must not create twice.
@@ -326,8 +327,9 @@ export function NewPageDialog({
                 search.schedule(e.target.value)
               }}
               onFocus={({ target }) => {
-                // Typing replaces the title kept from before.
-                if (initialTitle === '' && title === startTitle) target.select()
+                // As it opens, typing replaces the title kept from before.
+                if (selectKeptRef.current) target.select()
+                selectKeptRef.current = false
               }}
               placeholder={t('newPageDialog.placeholder')}
               aria-invalid={createError ? true : undefined}

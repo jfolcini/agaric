@@ -365,19 +365,12 @@ describe('VoiceNoteDialog', () => {
     await waitFor(() => expect(release).toHaveBeenCalledOnce())
   })
 
-  it('no shortcut reaches the app while it records, so none takes away its page', async () => {
-    const heard = vi.fn()
-    window.addEventListener('keydown', heard)
+  it('is marked as holding unsaved work while it records, so no shortcut takes away its page', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    await user.keyboard('{Control>}k{/Control}')
-    expect(heard).toHaveBeenCalled()
-
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('data-unsaved')
     await startRecording(user)
-    heard.mockClear()
-    await user.keyboard('{Control>}k{/Control}')
-    expect(heard).not.toHaveBeenCalled()
-    window.removeEventListener('keydown', heard)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-unsaved')
   })
 
   it('unmounting while recording releases the microphone and saves nothing', async () => {

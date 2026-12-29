@@ -4,7 +4,7 @@ Issue #8017: sixteen places where text, marks or a recording were lost because a
 
 ## One way for all windows
 
-- **A window that can be opened again as it was keeps its text; one that cannot asks.** Quick capture, New page and a bug report keep what was typed as a device preference (`textDraft` in `src/lib/preferences.ts`), so it outlives a restart too, until it is sent or cancelled. A crash report has its own two, so it leaves the report the user was writing alone. The PDF reader asks through `ConfirmDialog`, since its marks belong to the open file. While it holds marks, or the recorder audio, the app's shortcuts stop at the window, and the mouse's Back does nothing under any dialog: each took the page away with what the window held.
+- **A window that can be opened again as it was keeps its text; one that cannot asks.** Quick capture, New page and a bug report keep what was typed as a device preference (`textDraft` in `src/lib/preferences.ts`), so it outlives a restart too, until it is sent or cancelled. A crash report has its own two, so it leaves the report the user was writing alone. The PDF reader asks through `ConfirmDialog`, since its marks belong to the open file. While it holds marks, or the recorder audio, the window carries `data-unsaved` and the app's shortcuts and the mouse's Back stand down: each took the page away with what the window held.
 - **Cancel means Cancel.** It still drops the text. Only Quick capture's offers Undo, as the issue decided, and its phone buttons lie beside each other.
 - **The X of a running voice recording saves it**; Cancel is the way to drop one. The screen is held awake while it records.
 
@@ -18,6 +18,7 @@ Issue #8017: sixteen places where text, marks or a recording were lost because a
 
 ## Traps
 
+- Do not stop key events in the PDF reader to keep the app from hearing them: its page keys listen on `document` and pdf.js (Delete, undo of a mark) on `window`.
 - On the dev server React mounts twice, so the first load of a page is overtaken by a second. A test that fails one `load_page_subtree` sees the page load; fail it until told otherwise.
 - `user.type` clicks the field first, and a press drops the type-ahead. Its tests use `user.keyboard`.
 - The first key after Escape in the welcome spec came at 0 ms, which nobody does; it holds Escape for 80 ms.

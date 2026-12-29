@@ -384,6 +384,11 @@ describe('NewPageDialog', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Garden')
     await user.keyboard('Shopping')
     expect(screen.getByRole('textbox')).toHaveValue('Shopping')
+    // Another window, and back.
+    act(() => screen.getByRole('textbox').blur())
+    act(() => screen.getByRole('textbox').focus())
+    await user.keyboard(' list')
+    expect(screen.getByRole('textbox')).toHaveValue('Shopping list')
     await settleSearch()
 
     await user.click(screen.getByRole('button', { name: t('newPageDialog.cancel') }))

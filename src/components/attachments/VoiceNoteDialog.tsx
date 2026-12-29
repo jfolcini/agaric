@@ -252,13 +252,12 @@ export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): Rea
     >
       <Content
         data-testid="voice-note-dialog"
+        data-unsaved={holdsAudio || undefined}
         className="sm:max-w-sm"
         onOpenAutoFocus={(e) => {
           e.preventDefault()
           primaryButtonRef.current?.focus()
         }}
-        // Nor may a shortcut take away the page under it.
-        onKeyDown={(e) => holdsAudio && e.stopPropagation()}
         // A stray click outside or an Escape (the key that leaves a block) must
         // not throw away a recording; Cancel is the explicit way out.
         onInteractOutside={(e) => {

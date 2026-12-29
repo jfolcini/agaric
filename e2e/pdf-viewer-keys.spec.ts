@@ -89,10 +89,10 @@ test('PDF viewer: arrow, Page and Home / End keys move between pages @attachment
 test.describe('Closing the PDF reader keeps what was marked in it @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-    await attachFile(page, BLOCK_GS_1, 'report.pdf', 'application/pdf', pdfOfPages(1))
+    await attachFile(page, BLOCK_GS_1, 'report.pdf', 'application/pdf', pdfOfPages(2))
     await openPage(page, 'Getting Started')
     await page.getByRole('button', { name: 'Open file report.pdf' }).click()
-    await expect(page.getByTestId('pdf-page-indicator')).toContainText('1 / 1', { timeout: 15000 })
+    await expect(page.getByTestId('pdf-page-indicator')).toContainText('1 / 2', { timeout: 15000 })
   })
 
   const question = (page: Page) =>
@@ -122,12 +122,30 @@ test.describe('Closing the PDF reader keeps what was marked in it @attachments',
 
     // The saved comment is no change of its own: nothing to ask about.
     await page.getByRole('button', { name: 'Open file report (annotated).pdf' }).click()
-    await expect(page.getByTestId('pdf-page-indicator')).toContainText('1 / 1', { timeout: 15000 })
+    await expect(page.getByTestId('pdf-page-indicator')).toContainText('1 / 2', { timeout: 15000 })
     await page.getByTestId('pdf-tool-comment').click()
     await expect(page.locator('.freeTextEditor')).toHaveText('Ask Ana')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toBeHidden()
+  })
+
+  test('the keys of the reader and of its marks work with a comment that is not saved', async ({
+    page,
+  }) => {
+    await page.getByTestId('pdf-tool-comment').click()
+    await pinPdfComment(page, 1, 'Ask Ana')
+    await page.keyboard.press('Escape')
+    const indicator = page.getByTestId('pdf-page-indicator')
+    await page.keyboard.press('PageDown')
+    await expect(indicator).toHaveText('Page 2 / 2')
+    await page.keyboard.press('PageUp')
+    await expect(indicator).toHaveText('Page 1 / 2')
+
+    await page.getByTestId('pdf-tool-comment').click()
+    await expect(page.locator('.annotationEditorLayer.freetextEditing').first()).toBeVisible()
+    await page.keyboard.press('Control+z')
+    await expect(page.locator('.freeTextEditor')).toHaveCount(0)
   })
 
   test('Back does not take the page away under a comment that is not saved', async ({ page }) => {

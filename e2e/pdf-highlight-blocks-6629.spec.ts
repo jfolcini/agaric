@@ -286,6 +286,7 @@ test.describe('A PDF highlight or comment becomes a block that links back to its
     await expect(remove).toBeVisible()
     expect(await remove.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
     await reader.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
     await expect(reader).toBeHidden()
 
     expectPageTwoHighlight(await highlightBlocksOf(page, await highlightPageTwoAndSave(page)))

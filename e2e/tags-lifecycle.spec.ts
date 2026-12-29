@@ -102,7 +102,7 @@ test.describe('Tags view follows the active space (#5257) @pages @spaces', () =>
     await waitForBoot(page)
   })
 
-  test('switching back lists that space, and a delete purges only its tag', async ({ page }) => {
+  test('switching back lists that space, and a delete takes only its tag', async ({ page }) => {
     await navigateToView(page, 'Tags')
     await expect(page.getByTestId('tag-item-idea')).toBeVisible()
 

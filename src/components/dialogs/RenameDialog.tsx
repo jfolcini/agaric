@@ -150,6 +150,8 @@ export function RenameDialog({
           if (!touched) setTouched(true)
         }}
         onFocus={({ target }) => {
+          // As it opens only: coming back to the field must not select what was typed since.
+          if (touched) return
           // Typing replaces the name, and keeps the folder it is in.
           target.setSelectionRange(isPath ? name.lastIndexOf('/') + 1 : 0, name.length)
         }}
