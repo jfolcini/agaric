@@ -51,7 +51,15 @@ export function rememberFocus(): RememberedFocus {
       editor.commands.focus()
       return true
     }
-    if (element instanceof HTMLElement && element !== document.body && element.isConnected) {
+    // On a control in an editor's text, as an image, the app's shortcuts are the editor's keys, and
+    // the editor takes them for the control's: nobody would hear them.
+    const inText = element?.parentElement?.closest('.ProseMirror') != null
+    if (
+      element instanceof HTMLElement &&
+      element !== document.body &&
+      element.isConnected &&
+      !inText
+    ) {
       giveFocusTo(element)
       if (document.activeElement === element) return true
     }

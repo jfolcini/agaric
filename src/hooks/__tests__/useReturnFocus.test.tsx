@@ -45,6 +45,15 @@ describe('useReturnFocus', () => {
     await waitFor(() => expect(button).toHaveFocus())
   })
 
+  it('leaves the focus free of a control in an editor’s text, which would swallow the shortcuts', async () => {
+    const button = focusedButton('Image')
+    ;(button.parentElement as HTMLElement).className = 'ProseMirror'
+    const { rerender } = render(<Layer open />)
+    rerender(<Layer open={false} />)
+    await anExit()
+    expect(button).not.toHaveFocus()
+  })
+
   it('goes back to what opened the menu once the row that opened the layer is gone', async () => {
     const button = focusedButton('Written here')
     const opener = rememberFocus()
