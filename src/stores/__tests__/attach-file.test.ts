@@ -3,9 +3,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { heldDuring } from '@/__tests__/helpers/undo-holds'
-import { attachFile } from '@/lib/attach-file'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { attachFile } from '@/stores/attach-file'
 import { useUndoStore } from '@/stores/undo'
 import { allUndoHolds } from '@/stores/undo-holds'
 

@@ -23,7 +23,6 @@ import type {
 } from '@/components/block-tree/use-block-slash-commands/types'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
-import { attachFile } from '@/lib/attach-file'
 import { commands } from '@/lib/bindings'
 import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { clearListStyles } from '@/lib/list-style'
@@ -35,6 +34,7 @@ import {
   setTodoState,
   TaskStateKept,
 } from '@/lib/repeat-utils'
+import { attachFile } from '@/stores/attach-file'
 
 /**
  * A task is a list kind: a block the command makes a task loses its

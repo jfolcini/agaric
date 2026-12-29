@@ -23,12 +23,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
-import { attachFile } from '@/lib/attach-file'
 import { MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
+import { attachFile } from '@/stores/attach-file'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 
 /**
