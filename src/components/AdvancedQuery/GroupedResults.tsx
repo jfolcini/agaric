@@ -11,7 +11,7 @@
 
 import type { TFunction } from 'i18next'
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
@@ -111,8 +111,18 @@ function GroupMembers({
   const all = useAdvancedQuery({ filters: [], ...query, inGroups: path, enabled: showAll })
   const members = group.members as unknown as BlockRow[]
   const loaded = showAll && all.results.length > 0
+  // The button goes with its press: the focus goes on to the first row it brought.
+  const list = useRef<HTMLDivElement>(null)
+  const pressed = useRef(false)
+  useEffect(() => {
+    if (!loaded || !pressed.current) return
+    pressed.current = false
+    // Unless it went elsewhere while the rows were read.
+    if (document.activeElement !== document.body) return
+    list.current?.querySelectorAll<HTMLElement>('[data-query-result]')[members.length]?.focus()
+  }, [loaded, members.length])
   return (
-    <>
+    <div ref={list} className="contents">
       <QueryResultList
         results={loaded ? all.results : members}
         pageTitles={loaded ? all.pageTitles : pageTitles}
@@ -136,11 +146,15 @@ function GroupMembers({
         <LoadMoreButton
           hasMore={group.count > members.length}
           loading={all.loading}
-          onLoadMore={() => (showAll ? all.fetchResults() : setShowAll(true))}
+          onLoadMore={() => {
+            pressed.current = true
+            if (showAll) all.fetchResults()
+            else setShowAll(true)
+          }}
           label={t('advancedQuery.group.showAll', { total: group.count })}
         />
       )}
-    </>
+    </div>
   )
 }
 

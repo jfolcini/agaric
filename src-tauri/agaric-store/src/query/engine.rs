@@ -744,17 +744,7 @@ pub async fn compile_and_run(
         Some(s) => Some(QueryCursor::decode(s)?),
         None => None,
     };
-    // A query of only short terms has no MATCH to rank on: every row ties on
-    // relevance, as in the search box's scan, so that key orders nothing.
-    let unranked = request.fulltext.is_some() && !ctx.has_fulltext();
-    let sort: Vec<SortKey> = request
-        .sort
-        .iter()
-        .filter(|key| !(unranked && matches!(key.source, SortSource::Relevance)))
-        .cloned()
-        .collect();
-    let defs = read_sort_definitions(pool, &request.space_id, &sort).await?;
-    let sort = resolve_sort(&sort, ctx.has_fulltext(), &defs, ctx.next_pos)?;
+    let sort = request_sort(pool, &request, &ctx, ctx.next_pos).await?;
     if let Some(c) = cursor.as_ref()
         && c.values.len() != sort.terms.len()
     {
@@ -767,6 +757,26 @@ pub async fn compile_and_run(
         first_page_scalars(pool, &ctx, &request.aggregates, cursor.as_ref()).await?;
     let rows = fetch_flat_page(pool, &ctx, &sort, cursor.as_ref(), limit).await?;
     flat_page_response(rows, limit, total_count, aggregates)
+}
+
+/// The request's sort, its binds numbered from `first`.
+async fn request_sort(
+    pool: &SqlitePool,
+    request: &AdvancedQueryRequest,
+    ctx: &QueryCtx,
+    first: usize,
+) -> Result<ResolvedSort, AppError> {
+    // A query of only short terms has no MATCH to rank on: every row ties on
+    // relevance, as in the search box's scan, so that key orders nothing.
+    let unranked = request.fulltext.is_some() && !ctx.has_fulltext();
+    let sort: Vec<SortKey> = request
+        .sort
+        .iter()
+        .filter(|key| !(unranked && matches!(key.source, SortSource::Relevance)))
+        .cloned()
+        .collect();
+    let defs = read_sort_definitions(pool, &request.space_id, &sort).await?;
+    resolve_sort(&sort, ctx.has_fulltext(), &defs, first)
 }
 
 /// Validate the requested page size, mirroring `PageRequest::new`'s policy:
@@ -1711,7 +1721,7 @@ async fn run_grouped(
     let page_keys: Vec<String> = buckets.iter().map(|b| b.gkey.clone()).collect();
     let groups = match &spec.inner {
         None => {
-            let by_key = fetch_member_preview(pool, ctx, &key_sql, &page_keys).await?;
+            let by_key = fetch_member_preview(pool, ctx, request, &key_sql, &page_keys).await?;
             with_members(&buckets, by_key)
         }
         Some(inner) => {
@@ -1764,7 +1774,7 @@ async fn nested_groups(
         .iter()
         .map(|g| group_path(&g.outer, &g.bucket.gkey))
         .collect();
-    let mut members = fetch_member_preview(pool, ctx, &path, &paths).await?;
+    let mut members = fetch_member_preview(pool, ctx, request, &path, &paths).await?;
     let mut inside: rustc_hash::FxHashMap<String, (i64, Vec<QueryGroup>)> =
         rustc_hash::FxHashMap::default();
     for (group, path) in subgroups.iter().zip(&paths) {
@@ -2067,28 +2077,19 @@ async fn fetch_subgroups(
         .collect()
 }
 
-/// The `ORDER BY` the preview window ranks each bucket's members by:
-/// relevance-first on the full-text path, else the recency keyset (`b.id DESC`).
-///
-/// The empty sort needs no join and no bind.
-fn preview_order_clause(has_fulltext: bool) -> Result<String, AppError> {
-    let sort = resolve_sort(&[], has_fulltext, &HashMap::new(), 0)?;
-    Ok(order_by_clause(&sort.terms))
-}
-
-/// The first `GROUP_MEMBER_PREVIEW` members of each bucket on this page, keyed
-/// by group key.
+/// The first `GROUP_MEMBER_PREVIEW` members of each bucket on this page in the
+/// request's sort, keyed by group key.
 ///
 /// ONE windowed query scoped to the page's keys, capped per group by a
 /// `ROW_NUMBER()` window so a huge bucket cannot blow the payload.
 async fn fetch_member_preview(
     pool: &SqlitePool,
     ctx: &QueryCtx,
+    request: &AdvancedQueryRequest,
     key: &GroupKeySql<'_>,
     page_keys: &[String],
 ) -> Result<rustc_hash::FxHashMap<String, Vec<QueryResultRow>>, AppError> {
     let (gkey_expr, join, key_binds) = (key.expr, key.join, key.binds);
-    let preview_order = preview_order_clause(ctx.has_fulltext())?;
 
     // `IN (?,?,…)` over the page's group keys; binds follow the per-statement
     // prefix (+ key bind).
@@ -2098,6 +2099,7 @@ async fn fetch_member_preview(
         .collect::<Vec<_>>()
         .join(", ");
     let rn_pos = in_start + page_keys.len();
+    let sort = request_sort(pool, request, ctx, rn_pos + 1).await?;
 
     let rank_select = if ctx.has_fulltext() {
         "fts.rank"
@@ -2109,12 +2111,14 @@ async fn fetch_member_preview(
            SELECT {cols}, \
              {rank_select} AS __rank, \
              {gkey_expr} AS gkey, \
-             ROW_NUMBER() OVER (PARTITION BY {gkey_expr} ORDER BY {preview_order}) AS __rn \
-           FROM {from}{join} \
+             ROW_NUMBER() OVER (PARTITION BY {gkey_expr} ORDER BY {order}) AS __rn \
+           FROM {from}{join}{sort_joins} \
            WHERE {pred} AND {gkey_expr} IN ({in_placeholders}) \
          ) WHERE __rn <= ?{rn_pos}",
         cols = crate::pagination::block_row_columns::BLOCK_ROW_RUNTIME_SELECT_WITH_B_ALIAS,
+        order = order_by_clause(&sort.terms),
         from = ctx.from_clause,
+        sort_joins = sort.joins,
         pred = ctx.predicate,
     );
     // dynamic-sql: windowed member preview over the runtime GroupKey + compiled FilterExpr tree + optional FTS5 MATCH (macro form cannot express it); all values are bound params.
@@ -2133,6 +2137,9 @@ async fn fetch_member_preview(
         mq = mq.bind(k.clone());
     }
     mq = mq.bind(GROUP_MEMBER_PREVIEW);
+    for b in &sort.binds {
+        mq = bind_as(mq, b);
+    }
     let member_rows: Vec<GroupMemberRow> = if ctx.has_fulltext() {
         mq.fetch_all(pool).await.map_err(map_fts_error)?
     } else {

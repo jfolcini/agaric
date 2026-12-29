@@ -4494,7 +4494,7 @@ async fn the_rows_of_a_group_are_all_of_it() {
             predicate: crate::filters::primitive::PropertyPredicate::Exists,
         })
     };
-    for (by, inner) in [
+    let keys = [
         (GroupKey::Tag, None),
         (GroupKey::Page, None),
         (GroupKey::State, None),
@@ -4505,11 +4505,47 @@ async fn the_rows_of_a_group_are_all_of_it() {
         (bucket(DateField::Created, DateBucketUnit::Month), None),
         (kind(), Some(GroupKey::Tag)),
         (GroupKey::Priority, Some(kind())),
-    ] {
+    ];
+    let by = |source, desc| SortKey { source, desc };
+    let sorts = [
+        vec![],
+        vec![by(
+            SortSource::Column {
+                name: SortColumn::Created,
+            },
+            false,
+        )],
+        vec![
+            by(SortSource::Property { key: "kind".into() }, true),
+            by(
+                SortSource::Column {
+                    name: SortColumn::TaskState,
+                },
+                false,
+            ),
+            by(
+                SortSource::Column {
+                    name: SortColumn::Title,
+                },
+                false,
+            ),
+            by(
+                SortSource::Column {
+                    name: SortColumn::Priority,
+                },
+                false,
+            ),
+        ],
+    ];
+    for ((by, inner), sorted) in keys
+        .into_iter()
+        .flat_map(|key| sorts.iter().map(move |sorted| (key.clone(), sorted)))
+    {
         let mut request = group_req(filter(), by.clone());
         request.group_by.as_mut().unwrap().inner.clone_from(&inner);
+        request.sort.clone_from(sorted);
         let outer = compile_and_run(&pool, request).await.unwrap();
-        assert!(!outer.groups.is_empty(), "{by:?} has groups");
+        assert!(!outer.groups.is_empty(), "{by:?} › {sorted:?} has groups");
         for group in &outer.groups {
             let at = |by: &GroupKey, key: &str| InGroup {
                 by: by.clone(),
@@ -4526,8 +4562,9 @@ async fn the_rows_of_a_group_are_all_of_it() {
             for (group, path) in [(group, own.to_vec())].into_iter().chain(nested) {
                 let mut rows = req(filter());
                 rows.in_groups = path;
+                rows.sort.clone_from(sorted);
                 let rows = compile_and_run(&pool, rows).await.unwrap();
-                let where_ = format!("{by:?} › {inner:?}: {}", group.key);
+                let where_ = format!("{by:?} › {inner:?} by {sorted:?}: {}", group.key);
                 assert_eq!(rows.total_count, Some(group.count), "{where_}");
                 let ids: Vec<_> = rows.rows.iter().map(|r| r.block.id.as_str()).collect();
                 let preview: Vec<_> = group.members.iter().map(|r| r.block.id.as_str()).collect();
