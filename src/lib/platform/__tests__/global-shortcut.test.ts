@@ -54,7 +54,36 @@ describe('registerGlobalShortcut', () => {
 
   it('propagates errors from the plugin (chord conflict)', async () => {
     const { registerGlobalShortcut } = await importGlobalShortcutWrappers()
-    mockRegister.mockRejectedValueOnce(new Error('shortcut already registered'))
+    mockRegister.mockRejectedValue(new Error('shortcut already registered'))
+
+    await expect(registerGlobalShortcut('Ctrl+Alt+N', () => {})).rejects.toThrow(
+      'shortcut already registered',
+    )
+  })
+
+  it('takes the chord over from the page before a reload', async () => {
+    const { registerGlobalShortcut } = await importGlobalShortcutWrappers()
+    let held = true
+    mockRegister.mockImplementation(async () => {
+      if (held) throw new Error('HotKey already registered')
+      held = true
+    })
+    mockUnregister.mockImplementation(async () => {
+      held = false
+    })
+    const handler = vi.fn()
+
+    await registerGlobalShortcut('Ctrl+Alt+N', handler)
+
+    expect(held).toBe(true)
+    mockRegister.mock.lastCall?.[1]({ shortcut: 'Ctrl+Alt+N', id: 1, state: 'Pressed' })
+    expect(handler).toHaveBeenCalledOnce()
+  })
+
+  it('reports the conflict, not the failed release, when the chord is not the app’s', async () => {
+    const { registerGlobalShortcut } = await importGlobalShortcutWrappers()
+    mockRegister.mockRejectedValue(new Error('shortcut already registered'))
+    mockUnregister.mockRejectedValue(new Error('not registered'))
 
     await expect(registerGlobalShortcut('Ctrl+Alt+N', () => {})).rejects.toThrow(
       'shortcut already registered',

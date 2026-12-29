@@ -1,21 +1,10 @@
 /**
  * A diagram or display equation that fits its column shows no scrollbar, on
- * hover or at rest; one wider than the column still scrolls. The app turns the
- * native bars back on (index.css), so the browser's must stay visible here.
+ * hover or at rest; one wider than the column still scrolls.
  */
 import type { Locator, Page } from '@playwright/test'
 
 import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
-
-// Merged into the config's launch options, which carry a cloud session's Chromium path.
-test.use({
-  launchOptions: [
-    async ({ launchOptions }, use) => {
-      await use({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] })
-    },
-    { scope: 'worker' },
-  ],
-})
 
 const SMALL_FLOW = '```mermaid\ngraph TD\n  A[Capture idea] --> B{Worth doing?}\n```'
 const WIDE_FLOW =

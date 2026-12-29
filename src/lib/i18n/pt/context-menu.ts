@@ -17,6 +17,8 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.moveDown': 'Mover para baixo',
   'contextMenu.moveToPage': 'Mover para uma página…',
   'contextMenu.merge': 'Mesclar com o anterior',
+  'contextMenu.whenEmpty': '(se estiver vazio)',
+  'contextMenu.atStart': '(no início)',
   'contextMenu.moveArrange': 'Mover e organizar',
   'contextMenu.collapse': 'Recolher',
   'contextMenu.expand': 'Expandir',

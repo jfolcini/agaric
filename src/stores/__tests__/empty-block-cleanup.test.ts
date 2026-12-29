@@ -302,6 +302,11 @@ describe('guard — last remaining block of its page', () => {
     expect(remove).not.toHaveBeenCalled()
   })
 
+  it('keeps a blank block that is zoomed into', async () => {
+    const { remove } = await runCleanup(leakedPage(), { zoomedBlockId: 'EMPTY' })
+    expect(remove).not.toHaveBeenCalled()
+  })
+
   it('still deletes a blank pane sibling when the pane keeps another block', async () => {
     const blocks = [
       makeBlock({ id: 'ZOOMROOT', content: 'zoom root', position: 0, depth: 0 }),

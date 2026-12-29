@@ -191,7 +191,7 @@ function StaticBlockInner({
       <div
         id={textId}
         className={cn(
-          'block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-1 leading-normal coarse:min-h-(--touch-target)',
+          'block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal',
           isDragOver && FILE_DROP_RING,
         )}
         data-testid="block-static"

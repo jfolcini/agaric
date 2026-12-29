@@ -26,6 +26,10 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.moveDown': 'Move down',
   'contextMenu.moveToPage': 'Move to page…',
   'contextMenu.merge': 'Merge with previous',
+  // Translators: follow the key in the menu row: Backspace deletes a block "(when empty)", and merges
+  // it with the one above when the caret is "(at start)".
+  'contextMenu.whenEmpty': '(when empty)',
+  'contextMenu.atStart': '(at start)',
   'contextMenu.moveArrange': 'Move & arrange',
   'contextMenu.collapse': 'Collapse',
   'contextMenu.expand': 'Expand',

@@ -91,26 +91,24 @@ test.describe('Keyboard block movement @editor', () => {
     await installIpcRecorder(page)
   })
 
-  test('Ctrl+Shift+ArrowRight indents under the previous sibling', async ({ page }) => {
+  test('Tab indents under the previous sibling', async ({ page }) => {
     await openPage(page, PAGE)
     await focusBlockById(page, GS3)
     await clearInvokeCalls(page)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
 
     await expectStored(page, [GS1, GS2, GS4, GS5], { [GS2]: [GS3] })
     expect(await getInvokeCalls(page, 'move_block')).toHaveLength(1)
   })
 
-  test('Ctrl+Shift+ArrowLeft dedents back to the root level, after its old parent', async ({
-    page,
-  }) => {
+  test('Shift+Tab dedents back to the root level, after its old parent', async ({ page }) => {
     await openPage(page, PAGE)
     await focusBlockById(page, GS3)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     await expectStored(page, [GS1, GS2, GS4, GS5], { [GS2]: [GS3] })
 
     await clearInvokeCalls(page)
-    await page.keyboard.press('Control+Shift+ArrowLeft')
+    await page.keyboard.press('Shift+Tab')
     await expectStored(page, SEED_ORDER, { [GS2]: [] })
     expect(await getInvokeCalls(page, 'move_block')).toHaveLength(1)
   })
@@ -191,8 +189,8 @@ test.describe('Keyboard block movement @editor', () => {
   const EDITED = 'GS_3 edited before the move'
 
   for (const [name, key] of [
-    ['Ctrl+Shift+ArrowRight (indent)', 'Control+Shift+ArrowRight'],
-    ['Ctrl+Shift+ArrowLeft (dedent)', 'Control+Shift+ArrowLeft'],
+    ['Tab (indent)', 'Tab'],
+    ['Shift+Tab (dedent)', 'Shift+Tab'],
     ['Ctrl+Shift+ArrowUp (move up)', 'Control+Shift+ArrowUp'],
     ['Ctrl+Shift+ArrowDown (move down)', 'Control+Shift+ArrowDown'],
   ] as const) {
@@ -217,7 +215,7 @@ test.describe('Keyboard block movement @editor', () => {
   test('moving a parent up carries its indented child with it', async ({ page }) => {
     await openPage(page, PAGE)
     await focusBlockById(page, GS3)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     await expectStored(page, [GS1, GS2, GS4, GS5], { [GS2]: [GS3] })
 
     // Move GS_2 up. GS_3 (its child) must stay its child, directly below it.

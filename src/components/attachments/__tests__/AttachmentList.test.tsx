@@ -19,7 +19,7 @@ import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { deferred, stubInvoke } from '@/__tests__/helpers/invoke'
-import { AttachmentList, formatSize } from '@/components/attachments/AttachmentList'
+import { AttachmentList } from '@/components/attachments/AttachmentList'
 import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import type { AttachmentRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -409,24 +409,5 @@ describe('AttachmentList', () => {
 
     // Attachment should still be in the list (not removed)
     expect(screen.getByText('keep-me.txt')).toBeInTheDocument()
-  })
-})
-
-describe('formatSize', () => {
-  it('formats bytes', () => {
-    expect(formatSize(0)).toBe('0 B')
-    expect(formatSize(512)).toBe('512 B')
-    expect(formatSize(1023)).toBe('1023 B')
-  })
-
-  it('formats kilobytes', () => {
-    expect(formatSize(1024)).toBe('1.0 KB')
-    expect(formatSize(1536)).toBe('1.5 KB')
-    expect(formatSize(1024 * 1023)).toBe('1023.0 KB')
-  })
-
-  it('formats megabytes', () => {
-    expect(formatSize(1024 * 1024)).toBe('1.0 MB')
-    expect(formatSize(1024 * 1024 * 2.5)).toBe('2.5 MB')
   })
 })

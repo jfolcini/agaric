@@ -29,7 +29,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
@@ -44,6 +44,7 @@ import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useScrollPast } from '@/hooks/useScrolledUp'
 import { displayPageTitle } from '@/lib/date-utils'
+import { marksRecents } from '@/lib/mark-above'
 import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
@@ -136,6 +137,14 @@ export function QuickAccessBar(): React.ReactElement | null {
   const rowRef = useRef<HTMLElement>(null)
   const scrollPast = useScrollPast(rowRef)
 
+  // Focus mode takes the row out here, not in CSS: the scroller's layout counts on it.
+  const hidden =
+    visible.length === 0 || isSettings || tabBarShown || focusMode || (isTouch && phoneLayout)
+  useLayoutEffect(
+    () => (hidden ? undefined : marksRecents(scrollPast)(rowRef.current)),
+    [hidden, scrollPast],
+  )
+
   // Right-edge fade when the recents zone overflows.
   const viewportRef = useRef<HTMLDivElement>(null)
   const [hasOverflow, setHasOverflow] = useState(false)
@@ -150,10 +159,7 @@ export function QuickAccessBar(): React.ReactElement | null {
     return () => ro.disconnect()
   }, [])
 
-  // Focus mode takes the row out here, not in CSS: the scroller's layout counts on it.
-  if (visible.length === 0 || isSettings || tabBarShown || focusMode || (isTouch && phoneLayout)) {
-    return null
-  }
+  if (hidden) return null
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- roving-tabindex keyboard navigation: the <nav> intercepts arrow keys delegated up from its focused recent chips to move focus between them. The chips are the interactive controls; the <nav> only routes keys.

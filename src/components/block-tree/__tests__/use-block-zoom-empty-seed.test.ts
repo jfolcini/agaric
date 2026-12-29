@@ -27,8 +27,15 @@ import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useBlockStore } from '@/stores/blocks'
+import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+
+// What it deletes is its own tests' and the spec's (`e2e/keys-in-blocks.spec.ts`).
+vi.mock('@/stores/empty-block-cleanup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/stores/empty-block-cleanup')>()),
+  deleteBlockIfLeakedEmpty: vi.fn(async () => true),
+}))
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -188,6 +195,49 @@ describe('useBlockZoomEmptySeed', () => {
     // The wrapped setState derives blocksById for `{ blocks }` partials.
     expect(pageStore.getState().blocksById.get('CHILD')).toEqual({ ...newChild, depth: 1 })
     expect(useBlockStore.getState().focusedBlockId).toBe('CHILD')
+  })
+
+  it('drops the seed once the zoom ends, and only then', async () => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'OTHER', position: 0, parent_id: null, depth: 0 }),
+        makeBlock({ id: 'LEAF', position: 1, parent_id: null, depth: 0 }),
+      ],
+    })
+    stubInvoke(mockedInvoke, { create_block: () => created('CHILD', 'LEAF') })
+    const drop = vi.mocked(deleteBlockIfLeakedEmpty)
+    drop.mockClear()
+
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams(),
+    })
+    await waitFor(() => expect(pageStore.getState().blocks).toHaveLength(3))
+    rerender(makeParams({ zoomRootHasChildren: true }))
+    expect(drop).not.toHaveBeenCalled()
+
+    rerender(makeParams({ zoomedBlockId: null }))
+    expect(drop).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ blockId: 'CHILD', zoomedBlockId: null, spaceId: 'SPACE_1' }),
+    )
+    // The caret still in it leaves it be.
+    expect(drop.mock.calls[0]?.[0].isStillBlurred()).toBe(false)
+  })
+
+  it('drops a seed whose create answers after the zoom ended', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'LEAF', parent_id: null, depth: 0 })] })
+    const pending = parkCreates()
+    const drop = vi.mocked(deleteBlockIfLeakedEmpty)
+    drop.mockClear()
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams(),
+    })
+    await waitFor(() => expect(pending.has('LEAF')).toBe(true))
+    rerender(makeParams({ zoomedBlockId: null }))
+    expect(drop).not.toHaveBeenCalled()
+
+    await act(async () => pending.get('LEAF')?.resolve(created('CHILD', 'LEAF')))
+
+    expect(drop).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ blockId: 'CHILD' }))
   })
 
   it('is a no-op when the zoom root already has children', async () => {

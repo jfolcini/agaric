@@ -46,6 +46,7 @@ import {
   groupByPage,
   groupByPriority,
   groupByState,
+  type SpecialLabel,
   sortAgendaBlocksBy,
 } from '@/lib/agenda-sort'
 import type { BlockRow } from '@/lib/bindings'
@@ -92,35 +93,15 @@ export interface AgendaResultsProps {
 }
 
 /**
- * Which i18n key (if any) a group header should be translated with.
- *
- * Keyed off the DISCRIMINANT, not the display label. Three states, and the
- * middle one is the whole point:
- *
- *   `SpecialLabel` — a genuine special bucket; translate it.
- *   `null`         — a `groupByDate` DATE bucket; NEVER translate, whatever
- *                    it happens to be labelled. A hand-edited `due_date`
- *                    spelling `'Today'` formats to the label `Today` and
- *                    would otherwise resolve to `agenda.today`.
- *   `undefined`    — the group came from a grouper with no discriminant
- *                    (`groupByPage` / `groupByPriority` / `groupByState`),
- *                    where the label IS the key (e.g. `'No page'`).
- *
- * `special ?? label` alone would collapse `null` into the label path and
- * leave the collision exactly as it was — a discriminant that exists but is
- * not consulted reads as fixed while behaving as before.
- *
- * Exported for tests: under the app's single pinned locale
- * `t('agenda.today')` renders the literal string `Today`, identical to the
- * raw label, so this decision is NOT observable through a rendered header.
- * Testing it directly is what makes it covered rather than merely written.
+ * Which i18n key (if any) a group header should be translated with: a special
+ * group's, by its id. Any other label is a date or the user's own words, and a
+ * page titled "No priority" keeps its title.
  */
 export function groupI18nKey(
   group: AgendaGroup,
-  lookup: ReadonlyMap<string, string>,
+  lookup: ReadonlyMap<SpecialLabel, string>,
 ): string | undefined {
-  if (group.special === null) return undefined
-  return lookup.get(group.special ?? group.label)
+  return group.special == null ? undefined : lookup.get(group.special)
 }
 
 // ── Component ──────────────────────────────────────────────────────────
@@ -226,28 +207,7 @@ export function AgendaResults({
     },
   })
 
-  // ── Virtualization ──────────────────────────────────────────────
-  // Map group labels to i18n keys for known groups; consumed by the
-  // grouped-header render path below (display label is derived from the
-  // raw `group.label` per visible header at render time).
-  //
-  // A `Map`, not a plain object literal: the key is the raw, unsanitized
-  // `group.label`. A `Record<string, string>` indexed by that label
-  // resolves `'constructor'` (or `'__proto__'`) through the prototype
-  // chain to `Object.prototype.constructor` — a function, therefore
-  // truthy — handing `t()` a function instead of a translation key, which
-  // renders as `''` and strips the header's text. `Map#get` has no
-  // prototype chain to leak through.
-  //
-  // Which labels actually reach this lookup is worth being precise about,
-  // because the obvious answer is wrong: NOT `groupByDate`'s. A date
-  // bucket carries `special: null`, so `groupI18nKey` early-returns before
-  // touching the map. The live hazard is the groupers that set no
-  // discriminant — `groupByPage` / `groupByState` / `groupByPriority` —
-  // whose labels are user-controlled, e.g. a page TITLED `constructor`.
-  // That is the case the regression test drives; a date-driven one stays
-  // green with the `Record` restored and proves nothing.
-  const GROUP_I18N: Map<string, string> = useMemo(
+  const GROUP_I18N: Map<SpecialLabel, string> = useMemo(
     () =>
       new Map([
         ['Overdue', 'agenda.overdue'],
@@ -255,6 +215,8 @@ export function AgendaResults({
         ['Tomorrow', 'agenda.tomorrow'],
         ['No date', 'agenda.noDate'],
         ['No page', 'agenda.noPage'],
+        ['No priority', 'agenda.noPriority'],
+        ['No state', 'agenda.noState'],
       ]),
     [],
   )

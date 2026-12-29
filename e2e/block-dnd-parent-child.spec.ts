@@ -75,7 +75,7 @@ test.describe('Block drag-and-drop (parent + child multi-select, #914) @editor',
     // Build the parent-child shape: indent GS_2 under GS_1 via keyboard. After
     // this, GS_2 is a child of GS_1 (its previous sibling).
     await focusBlock(page, 1) // GS_2
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     await expect
       .poll(async () => (await moveCalls(page)).find((c) => c.blockId === gs2)?.newParentId)
       .toBe(gs1)

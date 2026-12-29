@@ -51,5 +51,6 @@
   Each has a `deleted` variant.
 - **Scroll areas.**
   Use the `ScrollArea` primitive for any scroller that needs styled scrollbars on touch (coarse pointers get a thicker thumb).
+  With a mouse the page's own scrollbar is 10 px wide and stands in the pane's margin (`controls.css`), so the text keeps its place under the header, which is outside the scroller.
 - **Overlays go through the Radix primitives** in `src/components/ui/` (`Popover`, `Dialog`, `Tooltip`, …), never a hand-rolled one.
   `@floating-ui/dom` (`computePosition` + `offset() + flip() + shift()`) is for DOM created outside React, such as the editor's suggestion popups (`src/editor/suggestion-renderer.ts`); never hand-roll coordinate math.

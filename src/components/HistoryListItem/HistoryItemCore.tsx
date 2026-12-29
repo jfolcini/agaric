@@ -334,7 +334,7 @@ export function HistoryItemCore({
         {/* Content preview */}
         {propPayload && (
           <span className={PREVIEW_CLASS}>
-            {formatPropertyName(propPayload.key)}
+            {formatPropertyName(propPayload.key, t)}
             {propValue != null && ` → ${propValue}`}
           </span>
         )}

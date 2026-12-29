@@ -33,6 +33,7 @@ const Toaster = ({
         // every theme, like the callouts that use the same tokens.
         style={
           {
+            fontFamily: 'var(--font-sans)',
             '--normal-bg': 'var(--popover)',
             '--normal-text': 'var(--popover-foreground)',
             '--normal-border': 'var(--border)',
@@ -51,11 +52,16 @@ const Toaster = ({
             '--border-radius': 'var(--radius-md)',
           } as React.CSSProperties
         }
-        // Sonner's stylesheet is unlayered, so a layered utility needs `!` to beat
-        // its hardcoded `0 4px 12px` shadow. The close button, laid out inside the
-        // toast by `index.css`, gets a 44 px coarse-pointer hit area.
+        // Sonner's stylesheet is unlayered, so a layered utility needs `!` to beat its
+        // shadow, its type size and its filled button, here the outlined small `Button`.
+        // The close button is laid out inside the toast by `controls.css`.
         toastOptions={{
-          classNames: { toast: 'shadow-(--shadow-floating)!', closeButton: 'touch-hit-area' },
+          classNames: {
+            toast: 'shadow-(--shadow-floating)! text-sm!',
+            actionButton:
+              'h-7! rounded-md! border! border-input! bg-background! px-3! text-xs! text-foreground! hover:bg-accent! coarse:h-9! coarse:text-sm! touch-hit-area',
+            closeButton: 'touch-hit-area',
+          },
         }}
         {...props}
       />

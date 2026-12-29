@@ -52,6 +52,8 @@ export const agenda: Record<string, string> = {
   'agenda.groupPage': 'Página',
   'agenda.sortPage': 'Página',
   'agenda.noPage': 'Sin página',
+  'agenda.noPriority': 'Sin prioridad',
+  'agenda.noState': 'Sin estado',
   'dependency.blockedBy': 'Bloqueada por: {{title}}',
   'dependency.blockedByUnresolved': 'Bloqueada por otra tarea',
   'dependency.dependencyWarning': 'Esta tarea tiene dependencias que podrían no estar completadas',

@@ -484,6 +484,7 @@ describe('groupByPriority', () => {
     ]
     const groups = groupByPriority(blocks)
     expect(groups.map((g) => g.label)).toEqual(['P1', 'P2', 'P3', 'No priority'])
+    expect(groups.map((g) => g.special)).toEqual([undefined, undefined, undefined, 'No priority'])
     expect(groups[0]?.blocks[0]?.id).toBe('p1')
     expect(groups[1]?.blocks[0]?.id).toBe('p2')
     expect(groups[2]?.blocks[0]?.id).toBe('p3')
@@ -528,6 +529,7 @@ describe('groupByState', () => {
     ])
     expect(groups).toHaveLength(1)
     expect(groups[0]?.label).toBe('No state')
+    expect(groups[0]?.special).toBe('No state')
     expect(groups[0]?.blocks.map((block) => block.id)).toEqual(['unknown', 'none'])
   })
 
@@ -736,6 +738,7 @@ describe('groupByPage', () => {
     expect(groups.length).toBe(2)
     expect(groups[0]?.label).toBe('My Page')
     expect(groups[1]?.label).toBe('No page')
+    expect(groups.map((g) => g.special)).toEqual([undefined, 'No page'])
     expect(groups[1]?.className).toBe('text-muted-foreground')
     expect(groups[1]?.blocks[0]?.id).toBe('b1')
   })

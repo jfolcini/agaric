@@ -49,9 +49,12 @@
 
 /* ── Pane gutter (responsive) ──────────────────────────────────────── */
 /* The view pane's padding (`App`'s scroller). The chrome above it and a sheet
- * keep it too, so their text starts where the view's does. */
+ * keep it too, so their text starts where the view's does. `--pane-end` is the
+ * same on the right, less the pane's scrollbar where that has room of its own
+ * (`controls.css`); what reaches over the padding there takes it. */
 :root {
   --pane-gutter: 1rem;
+  --pane-end: var(--pane-gutter);
 }
 @media (width >= 48rem) {
   :root {
@@ -169,7 +172,7 @@
 :root {
   --side-room: 0px;
 }
-[data-slot='sidebar-inset']:has([data-tasks-beside]) {
+[data-slot='sidebar-inset'][data-side-tasks] {
   --side-room: 25.5rem;
 }
 
@@ -177,7 +180,7 @@
  * the pane gives up its own ground, which is the page's, or it would hide it. A spore
  * print is full only where no text can stand; `--under-text` is as strong as it may
  * be under the palest text of any weekday (`journal-day-picture.spec.ts`). */
-[data-slot='sidebar-inset']:has([data-day-picture]) {
+[data-slot='sidebar-inset'][data-picture] {
   background: none;
 }
 [data-day-picture] {
@@ -223,14 +226,14 @@
 /* The strip of the formatting toolbar hides the notes that scroll under it, and the
  * print's faint part with them; past them it lets the print through, or it would cut
  * it in two while a block is edited. */
-[data-slot='sidebar-inset']:has([data-day-picture='notes']) [data-view-toolbar] > div {
+[data-slot='sidebar-inset'][data-picture='notes'] [data-view-toolbar] > div {
   background: linear-gradient(
     to right,
     var(--background) calc(50% + var(--container-reading) / 2),
     transparent 0
   );
 }
-[data-slot='sidebar-inset']:has([data-day-picture='tasks']) [data-view-toolbar] > div {
+[data-slot='sidebar-inset'][data-picture='tasks'] [data-view-toolbar] > div {
   background: linear-gradient(to left, transparent 264px, var(--background) 0);
 }
 /* Fades behind the head of the tasks column (`--tasks-head`, from the picture's top). */

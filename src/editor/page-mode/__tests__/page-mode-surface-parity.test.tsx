@@ -10,7 +10,7 @@
 
 import { fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import type { BlockActions } from '@/components/block-tree/use-block-actions'
@@ -36,7 +36,12 @@ import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import { runsAtOnce, searchPageSlashCommands } from '@/editor/page-mode/page-slash-commands'
 import { PageBlockMenu } from '@/editor/page-mode/PageBlockMenu'
 import { useRovingEditor } from '@/editor/use-roving-editor'
-import { DEFAULT_SHORTCUTS, parseChord } from '@/lib/keyboard-config'
+import {
+  DEFAULT_SHORTCUTS,
+  parseChord,
+  resetAllShortcuts,
+  setCustomShortcut,
+} from '@/lib/keyboard-config'
 import {
   ASSIGNEE_COMMANDS,
   CALLOUT_COMMANDS,
@@ -369,7 +374,13 @@ describe('the block editor’s chords', () => {
 
   it.each(chords.map((shortcut) => [shortcut.id, shortcut.keys]))(
     '%s (%s) is answered in page mode, or names why not',
-    (id, keys) => {
+    (id, defaultKeys) => {
+      // One with no default key is answered on the key a user sets.
+      const keys = defaultKeys || 'Ctrl + Alt + J'
+      if (defaultKeys === '') {
+        setCustomShortcut(id, keys)
+        onTestFinished(resetAllShortcuts)
+      }
       // The caret beside a page link, in a saved block with a block under it: where every chord acts.
       const inTable = TABLE_CHORDS.has(id)
       const rows: Row[] = [

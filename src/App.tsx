@@ -410,7 +410,7 @@ function AppHeader({ children }: { children: ReactNode }): ReactElement {
         // further in; a mouse window has none.
         phone && 'min-h-(--phone-header-h) py-1.5 pr-1',
         // A page's Back stands in the menu button's place.
-        'has-[[data-bar-back]]:[&>:not(:last-child)]:hidden',
+        'data-has-back:[&>:not(:last-child)]:hidden',
       )}
     >
       {children}
@@ -850,7 +850,8 @@ function App() {
               // `scroll-pb-[env(…)]` extends the scroll end so keyboard
               // scroll-into-view stops short of the inset as well.
               // `--phone-nav-h` keeps both clear of the phone's bottom bar.
-              viewportClassName="p-(--pane-gutter) focus-ring-visible pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
+              // No ring: the pane is where the focus lands, not a control.
+              viewportClassName="p-(--pane-gutter) pr-(--pane-end) focus-visible:outline-none pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
               data-slot="main-content"
             >
               <ViewHeaderOutletSlot insideScroller />

@@ -6,8 +6,8 @@
  * at → prev block from the start, next block from the end; in a right-to-left
  * paragraph ArrowRight leaves from the start and ArrowLeft from the end.
  * Shift+ArrowUp/Down at the block's edge → block selection.
- * Backspace on empty → delete block + focus prev. Enter → create new sibling.
- * Ctrl/Cmd+Shift+ArrowRight → indent. Ctrl/Cmd+Shift+ArrowLeft → dedent.
+ * Backspace on empty → delete block + focus prev. Delete at the end → join the
+ * next block. Enter → create new sibling. Tab → indent. Shift+Tab → dedent.
  */
 
 import type { Editor } from '@tiptap/core'
@@ -48,11 +48,28 @@ export function isSuggestionPopupVisible(): boolean {
 }
 
 /**
- * Whether a picker is open. It hides its popup until its first results, but an
- * Enter or Tab pressed before them is still its pick.
+ * Whether an open picker has something to choose, or may yet: it hides its popup
+ * until its first results, but an Enter or Tab pressed before them is still its
+ * pick. One that says "No results" takes neither.
  */
-function isPickerOpen(dom: HTMLElement): boolean {
+export function pickerHasChoice(dom: HTMLElement): boolean {
   return dom.getAttribute('aria-expanded') === 'true'
+}
+
+/**
+ * Whether `event` is the visible popup's: Enter picks an item, if there is one,
+ * Escape closes it, and Backspace deletes a character of the query rather than
+ * merging blocks.
+ */
+function isShownPopupsKey(event: KeyboardEvent, dom: HTMLElement): boolean {
+  return (
+    (event.key === 'Enter' || event.key === 'Escape' || event.key === 'Backspace') &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    isSuggestionPopupVisible() &&
+    (event.key !== 'Enter' || pickerHasChoice(dom))
+  )
 }
 
 function isOpenPickersPick(event: KeyboardEvent, dom: HTMLElement): boolean {
@@ -62,7 +79,7 @@ function isOpenPickersPick(event: KeyboardEvent, dom: HTMLElement): boolean {
     !event.ctrlKey &&
     !event.metaKey &&
     !event.altKey &&
-    isPickerOpen(dom)
+    pickerHasChoice(dom)
   )
 }
 
@@ -95,9 +112,11 @@ export interface DeleteBlockOpts {
    * Where to place the cursor when deletion focuses the PREVIOUS block
    * (forwarded to `RovingEditorHandle.mount`'s `cursorPlacement`).
    * When deletion focuses the next block instead (first block deleted),
-   * the default placement applies.
+   * the caret goes to its start.
    */
-  cursorPlacement: 'end'
+  cursorPlacement?: 'end'
+  /** Focus the next block, not the previous one: Delete on an empty block. */
+  forward?: boolean
 }
 
 /**
@@ -121,6 +140,7 @@ export const INERT_BLOCK_KEYBOARD_CALLBACKS: BlockKeyboardCallbacks = {
   onDedent: () => {},
   onFlush: () => null,
   onMergeWithPrev: () => {},
+  onMergeWithNext: () => {},
   onEnterSave: () => {},
   onEscapeSave: () => {},
 }
@@ -143,14 +163,16 @@ export interface BlockKeyboardCallbacks {
   onSelectWithNeighbour?: ((direction: 'up' | 'down') => void) | undefined
   /** Delete the current block (empty + backspace). Receives cursor placement hint. */
   onDeleteBlock: (opts: DeleteBlockOpts) => void
-  /** Indent the current block (Ctrl/Cmd+Shift+ArrowRight). */
+  /** Indent the current block (Tab). */
   onIndent: () => void
-  /** Dedent the current block (Ctrl/Cmd+Shift+ArrowLeft). */
+  /** Dedent the current block (Shift+Tab). */
   onDedent: () => void
   /** Save the block before Shift+Arrow leaves it for block selection. Returns new markdown or null. */
   onFlush: () => string | null
   /** Merge current block with previous (Backspace at start of non-empty block). */
   onMergeWithPrev: () => void | Promise<void>
+  /** Join the next block to the current one (Delete at its end). */
+  onMergeWithNext?: (() => void | Promise<void>) | undefined
   /** Flush current content and close the editor. Called on Enter. */
   onEnterSave: () => void | Promise<void>
   /** Escape pressed — save, leave editing, select the block (#5160 D17). */
@@ -420,6 +442,8 @@ function horizontalExit(e: KeyEvent, ctx: KeyContext): 'prev' | 'next' | null {
   return ctx.markerAfterCaret ? null : 'next'
 }
 
+const hasCommandKey = (e: KeyEvent): boolean => e.ctrlKey || e.metaKey || e.altKey
+
 interface KeyRule {
   match: (event: KeyEvent, ctx: KeyContext) => boolean
   handle: (event: KeyEvent, callbacks: BlockKeyboardCallbacks, ctx: KeyContext) => void
@@ -498,7 +522,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onMoveDown?.()
     },
   },
-  // `indentBlock` (default Ctrl/Cmd+Shift+ArrowRight): indent block
+  // `indentBlock` (no default key): indent block
   {
     match: (e) => matchesShortcutBinding(e, 'indentBlock'),
     handle: (e, cb) => {
@@ -506,7 +530,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onIndent()
     },
   },
-  // `dedentBlock` (default Ctrl/Cmd+Shift+ArrowLeft): dedent block
+  // `dedentBlock` (no default key): dedent block
   {
     match: (e) => matchesShortcutBinding(e, 'dedentBlock'),
     handle: (e, cb) => {
@@ -516,7 +540,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   },
   // Tab / Shift+Tab: indent / dedent the current block. Tab is the
   // universal outliner restructure key (Logseq, Workflowy, Roam, Notion);
-  // Ctrl/Cmd+Shift+Arrow above is the secondary alias. When a suggestion
+  // the actions above are the same moves for a key of the user's own. When a suggestion
   // popup is open the hook defers Tab to the Suggestion plugin (Tab-to-accept)
   // BEFORE this rule is reached, so this fires only for plain block editing.
   // Suppressed inside code blocks/tables, mirroring the Enter rule
@@ -524,14 +548,16 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   // keymap (@tiptap/extension-table) must run instead of indenting the whole
   // block, and a code block's indents its lines (`CodeBlockWithShortcut`).
   {
-    match: (e, ctx) => isTabKey(e) && !e.shiftKey && !ctx.inCodeBlock && !ctx.inTable,
+    match: (e, ctx) =>
+      isTabKey(e) && !e.shiftKey && !hasCommandKey(e) && !ctx.inCodeBlock && !ctx.inTable,
     handle: (e, cb) => {
       e.preventDefault()
       cb.onIndent()
     },
   },
   {
-    match: (e, ctx) => isTabKey(e) && e.shiftKey && !ctx.inCodeBlock && !ctx.inTable,
+    match: (e, ctx) =>
+      isTabKey(e) && e.shiftKey && !hasCommandKey(e) && !ctx.inCodeBlock && !ctx.inTable,
     handle: (e, cb) => {
       e.preventDefault()
       cb.onDedent()
@@ -728,6 +754,22 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       void cb.onMergeWithPrev()
     },
   },
+  // Delete at the block's end → join the next block, with Backspace's guards:
+  // a code block's or table's Delete is its own. Shift+Delete cuts.
+  {
+    match: (e, ctx) =>
+      e.key === 'Delete' &&
+      !e.shiftKey &&
+      ctx.atEnd &&
+      !ctx.inCodeBlock &&
+      !ctx.inTable &&
+      !ctx.markerAfterCaret &&
+      !isSuggestionPopupVisible(),
+    handle: (e, cb) => {
+      e.preventDefault()
+      void cb.onMergeWithNext?.()
+    },
+  },
 ]
 
 export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboardCallbacks): void {
@@ -740,6 +782,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
     onDedent,
     onFlush,
     onMergeWithPrev,
+    onMergeWithNext,
     onEnterSave,
     onEscapeSave,
     onMoveUp,
@@ -781,40 +824,21 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       // Before the rules below read the caret.
       readDomSelection(editor.view)
 
-      // When a suggestion popup is visible, let Enter, Escape, and
-      // Backspace pass through to ProseMirror so the Suggestion plugin can
-      // handle them: Enter → select item, Escape → dismiss popup,
-      // Backspace → delete query character (not merge blocks).
-      if (
-        (event.key === 'Enter' || event.key === 'Escape' || event.key === 'Backspace') &&
-        !event.shiftKey &&
-        !event.ctrlKey &&
-        !event.metaKey
-      ) {
-        if (isSuggestionPopupVisible()) return // let ProseMirror / Suggestion plugin handle it
-      }
-
+      if (isShownPopupsKey(event, editor.view.dom)) return
       if (isOpenPickersPick(event, editor.view.dom)) return
 
       // Tab now indents/dedents blocks. Two reasons to let Tab pass
       // through to the browser/ProseMirror untouched:
-      //   1. A suggestion popup is open → defer to the Suggestion plugin's
+      //   1. A suggestion popup has a choice → defer to the Suggestion plugin's
       //      Tab-to-accept instead of restructuring the outline.
       //   2. The accessibility opt-out is OFF → restore Tab as the focus-
-      //      navigation key for keyboard/AT users (indent stays on
-      //      Ctrl/Cmd+Shift+Arrow). See `isTabIndentEnabled`.
-      if (
-        isTabKey(event) &&
-        (isSuggestionPopupVisible() || isQueryHintActive() || !isTabIndentEnabled())
-      ) {
+      //      navigation key for keyboard/AT users (indent stays on the
+      //      keys given to it in Settings). See `isTabIndentEnabled`.
+      const picking = isSuggestionPopupVisible() && pickerHasChoice(editor.view.dom)
+      if (isTabKey(event) && (picking || isQueryHintActive() || !isTabIndentEnabled())) {
         // The view's toolbar renders outside the block: Shift+Tab still reaches
         // it first, as it did when it headed the block.
-        if (
-          event.shiftKey &&
-          !isSuggestionPopupVisible() &&
-          !isQueryHintActive() &&
-          focusViewToolbar()
-        )
+        if (event.shiftKey && !picking && !isQueryHintActive() && focusViewToolbar())
           event.preventDefault()
         return
       }
@@ -828,6 +852,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
         onDedent,
         onFlush,
         onMergeWithPrev,
+        onMergeWithNext,
         onEnterSave,
         onEscapeSave,
         onMoveUp,
@@ -861,6 +886,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       onDedent,
       onFlush,
       onMergeWithPrev,
+      onMergeWithNext,
       onEnterSave,
       onEscapeSave,
       onMoveUp,
@@ -903,7 +929,8 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
 
       // Defer to the Suggestion plugin while its popup is open (Enter selects an
       // item, Backspace edits the query) — mirrors the keydown popup guard.
-      if (isSuggestionPopupVisible() || isPickerOpen(editor.view.dom)) return
+      if (pickerHasChoice(editor.view.dom)) return
+      if (it === 'deleteContentBackward' && isSuggestionPopupVisible()) return
 
       // Inside a code block / table, Enter and Backspace belong to ProseMirror
       // (newline in the fence, paragraph/cell edits) — same guard as keydown.

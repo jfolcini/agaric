@@ -56,6 +56,7 @@ import {
   getPriorityLabel,
   getTodoLabel,
   priorityHint,
+  indentHint,
   shortcutHint,
 } from '@/components/editor/block-context-menu/hints'
 import { renderItem as renderMenuItem } from '@/components/editor/block-context-menu/menu-row'
@@ -200,7 +201,9 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       // The key is sourced from the `deleteBlock` catalog entry
       // (positional, documentation-only); the "(when empty)" condition follows
       // it as the row's `shortcutNote`.
-      ...(isBulk ? {} : { shortcut: shortcutHint('deleteBlock'), shortcutNote: '(when empty)' }),
+      ...(isBulk
+        ? {}
+        : { shortcut: shortcutHint('deleteBlock'), shortcutNote: t('contextMenu.whenEmpty') }),
     },
   ]
 }
@@ -232,7 +235,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       label: t('contextMenu.indent'),
       icon: <ArrowRightToLine />,
       action: onIndent ? () => dispatch(onIndent, batchMove('indent')) : undefined,
-      shortcut: shortcutHint('indentBlock'),
+      shortcut: indentHint('indentBlock'),
       indented: true,
       disclosureId: moveArrangeGroupId,
       disclosureLabel,
@@ -242,7 +245,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       label: t('contextMenu.dedent'),
       icon: <ArrowLeftToLine />,
       action: onDedent ? () => dispatch(onDedent, batchMove('dedent')) : undefined,
-      shortcut: shortcutHint('dedentBlock'),
+      shortcut: indentHint('dedentBlock'),
       indented: true,
       disclosureId: moveArrangeGroupId,
       disclosureLabel,
@@ -300,7 +303,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
             icon: <Merge />,
             action: () => handleAction(onMerge),
             shortcut: shortcutHint('mergeWithPrevious'),
-            shortcutNote: '(at start)',
+            shortcutNote: t('contextMenu.atStart'),
             indented: true,
             disclosureId: moveArrangeGroupId,
             disclosureLabel,

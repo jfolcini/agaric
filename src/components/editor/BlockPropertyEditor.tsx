@@ -359,7 +359,7 @@ export function BlockPropertyEditor({
       const rows: PropertyRow[] = unwrap(await commands.getProperties(blockId))
       // The value under that key would be overwritten.
       if (rows.some((r) => r.key === newKey)) {
-        return t('property.lineHasProperty', { key: formatPropertyName(newKey) })
+        return t('property.lineHasProperty', { key: formatPropertyName(newKey, t) })
       }
       const oldRow = rows.find((r) => r.key === editingKey.oldKey)
       if (!oldRow) {
@@ -628,7 +628,7 @@ export function BlockPropertyEditor({
           part="value"
           label={t('block.editProperty')}
           // A short list stays by the chip.
-          sheetTitle={kind === 'select' ? undefined : formatPropertyName(editingProp.key)}
+          sheetTitle={kind === 'select' ? undefined : formatPropertyName(editingProp.key, t)}
           contentKey={`${kind} ${refPages?.length} ${refClasses !== undefined} ${dateLoaded}`}
           className={
             kind === 'select'

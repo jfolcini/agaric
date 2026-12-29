@@ -41,6 +41,12 @@
   --date-property: var(--muted);
   --date-due: oklch(0.925 0.05 78);
   --date-due-foreground: oklch(0.43 0.085 60);
+  --alert-info: oklch(0.93 0.022 240);
+  --alert-info-border: oklch(0.82 0.05 245);
+  --alert-tip: oklch(0.93 0.032 135);
+  --alert-tip-border: oklch(0.81 0.06 140);
+  --alert-warning: oklch(0.935 0.055 88);
+  --alert-warning-border: oklch(0.83 0.1 85);
   --alert-warning-foreground: oklch(0.52 0.14 66);
   --alert-error: oklch(0.925 0.036 34);
   --alert-error-foreground: oklch(0.44 0.145 29);
@@ -136,6 +142,13 @@
   --alert-error: oklch(0.935 0.036 28);
   --alert-error-foreground: oklch(0.47 0.18 28);
   --alert-error-border: oklch(0.86 0.08 28);
+  --alert-info: oklch(0.93 0.022 240);
+  --alert-info-border: oklch(0.82 0.05 245);
+  --alert-tip: oklch(0.93 0.032 135);
+  --alert-tip-border: oklch(0.81 0.06 140);
+  --alert-warning: oklch(0.935 0.055 88);
+  --alert-warning-border: oklch(0.83 0.1 85);
+  --alert-note: oklch(0.935 0.028 305);
   --alert-warning-foreground: oklch(0.52 0.14 66);
   --task-done: oklch(0.5 0.1 145);
   --task-doing: oklch(0.5 0.13 300);
@@ -223,6 +236,13 @@
   --date-due: oklch(0.93 0.05 78);
   --priority-high: oklch(0.865 0.03 160);
   --alert-error: oklch(0.94 0.032 22);
+  --alert-info: oklch(0.93 0.022 240);
+  --alert-info-border: oklch(0.82 0.05 245);
+  --alert-tip: oklch(0.93 0.032 135);
+  --alert-tip-border: oklch(0.81 0.06 140);
+  --alert-warning: oklch(0.935 0.055 88);
+  --alert-warning-border: oklch(0.83 0.1 85);
+  --alert-note: oklch(0.935 0.028 305);
   --alert-warning-foreground: oklch(0.52 0.14 66);
   --task-custom: oklch(0.65 0.17 53);
   --star: oklch(0.63 0.15 80);
@@ -311,11 +331,16 @@
   }
 }
 
-/* ── Edges on a dark popover ───────────────────────────────────────── */
-/* A dark theme's popover is as light as the page's own hairlines, so buttons,
- * fields and dividers on it mix their edge from its text instead.
+/* ── Edges on a dark popover or card ───────────────────────────────── */
+/* A dark theme's popover is as light as the page's own hairlines, and its card
+ * nearly so: buttons, fields and dividers on them mix their edge from the
+ * surface's text instead.
  * `:where`, so the more-contrast rule for every element still wins. */
 :where(.dark .bg-popover) {
   --border: color-mix(in oklab, var(--popover-foreground) 20%, var(--popover));
   --input: color-mix(in oklab, var(--popover-foreground) 20%, var(--popover));
+}
+:where(.dark .bg-card) {
+  --border: color-mix(in oklab, var(--card-foreground) 20%, var(--card));
+  --input: color-mix(in oklab, var(--card-foreground) 20%, var(--card));
 }

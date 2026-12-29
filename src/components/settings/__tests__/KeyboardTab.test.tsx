@@ -181,6 +181,22 @@ describe('KeyboardTab', () => {
     expect(screen.queryByPlaceholderText('Type new key binding...')).not.toBeInTheDocument()
   })
 
+  it('says so where an action has no key, and offers to set one', () => {
+    mockGetCurrentShortcuts.mockReturnValue(
+      MOCK_SHORTCUTS.map((s) =>
+        s.id === 'indentBlock' ? Object.assign({}, s, { keys: '', isCustom: false }) : s,
+      ),
+    )
+    render(<KeyboardTab />)
+
+    expect(screen.getByText(t('keyboard.settings.noKey'))).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.indentBlock') }),
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('reset single shortcut calls resetShortcut and updates UI', async () => {
     const user = userEvent.setup()
 
@@ -735,7 +751,10 @@ describe('KeyboardTab — quick capture shortcut', () => {
   })
 
   it('a chord the OS refuses toasts and is not stored', async () => {
-    mockShortcutRegister.mockRejectedValueOnce(new Error('shortcut conflict'))
+    // Twice: a chord the app itself still holds is released and tried again.
+    mockShortcutRegister
+      .mockRejectedValueOnce(new Error('shortcut conflict'))
+      .mockRejectedValueOnce(new Error('shortcut conflict'))
     const user = userEvent.setup()
     render(<KeyboardTab />)
 

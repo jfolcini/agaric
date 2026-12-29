@@ -491,6 +491,25 @@ export const properties: Record<string, string> = {
   'propertiesView.builtInHeading': 'Built-in properties',
   'propertiesView.definitionsIn': 'Definitions in',
 
+  // Translators: the names of the built-in properties, wherever a property is named: on a block, in
+  // History, in a table's columns, in Settings › Properties. repeatSeq = how often the task has
+  // repeated so far; repeatOrigin = the first task of the series.
+  'propertiesView.builtinName.todoState': 'Todo State',
+  'propertiesView.builtinName.priority': 'Priority',
+  'propertiesView.builtinName.dueDate': 'Due Date',
+  'propertiesView.builtinName.scheduledDate': 'Scheduled Date',
+  'propertiesView.builtinName.createdAt': 'Created At',
+  'propertiesView.builtinName.completedAt': 'Completed At',
+  'propertiesView.builtinName.repeat': 'Repeat',
+  'propertiesView.builtinName.repeatUntil': 'Repeat Until',
+  'propertiesView.builtinName.repeatCount': 'Repeat Count',
+  'propertiesView.builtinName.repeatSeq': 'Repeat Seq',
+  'propertiesView.builtinName.repeatOrigin': 'Repeat Origin',
+  'propertiesView.builtinName.space': 'Space',
+  'propertiesView.builtinName.isSpace': 'Is Space',
+  'propertiesView.builtinName.listStyle': 'List Style',
+  'propertiesView.builtinName.meetingDate': 'Meeting Date',
+
   // Translators: Settings › Properties, the line under each built-in property's name saying what
   // it is for. Leave the values a user types as they are: TODO, DOING, DONE, CANCELLED, 1, 2, 3,
   // +1w, .+1w and daily.

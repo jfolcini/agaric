@@ -42,6 +42,7 @@ import {
 } from '@/editor/table-edit'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { stopContextMenu } from '@/lib/browser-menu'
 import { cn } from '@/lib/utils'
 
 type Axis = 'row' | 'column'
@@ -173,7 +174,7 @@ const STOPPED = {
   onTouchStart: stop,
   onTouchMove: stop,
   onTouchEnd: stop,
-  onContextMenu: stop,
+  onContextMenu: stopContextMenu,
   onKeyDown: stop,
   onClick: stop,
 }

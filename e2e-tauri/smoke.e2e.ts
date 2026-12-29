@@ -21,7 +21,15 @@
 // `browser`, `$`, and `expect` are provided as globals by @wdio/globals at
 // runtime (typed via @wdio/globals/types in tsconfig.wdio.json).
 
-import { dismissWelcomeModalIfPresent, openJournalBlockEditor, typeMarkerVerified } from './helpers'
+import {
+  ACTION_TIMEOUT,
+  dismissWelcomeModalIfPresent,
+  importMarkdownPage,
+  openJournalBlockEditor,
+  openPageTitled,
+  runScopedMarker,
+  typeMarkerVerified,
+} from './helpers'
 
 describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
   it('boots the app, renders the Journal, and round-trips a block through the live backend', async () => {
@@ -94,5 +102,38 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     //    store, not from a re-query, so this is not a persistence check.
     const persisted = $(`[data-testid="block-static"]*=${marker}`)
     await expect(persisted).toBeDisplayed()
+  })
+
+  it('sets an Arabic line at the right, where its bullet is', async () => {
+    const title = runScopedMarker('rtl')
+    await importMarkdownPage(title, '- مرحبا بالعالم\n')
+    await openPageTitled(title)
+    const line = $('[data-testid="block-static"]')
+    await line.waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    const room = await browser.execute(() => {
+      const block = document.querySelector('[data-testid="block-static"]') as Element
+      const text = document.createRange()
+      text.selectNodeContents(block)
+      const { left, right } = block.getBoundingClientRect()
+      const words = text.getBoundingClientRect()
+      return { left: words.left - left, right: right - words.right }
+    })
+    expect(room.right).toBeLessThan(20)
+    expect(room.left).toBeGreaterThan(100)
+  })
+
+  it('draws no frame round the pane when a key scrolls it', async () => {
+    await browser.execute(() => document.getElementById('main-content')?.focus())
+    await browser.keys(['PageDown'])
+    const pane = await browser.execute(() => {
+      const el = document.getElementById('main-content')
+      return {
+        focused: document.activeElement === el,
+        // WebKit counts the key as keyboard focus, so a ring would show.
+        byKeyboard: el?.matches(':focus-visible'),
+        outline: el && getComputedStyle(el).outlineStyle,
+      }
+    })
+    expect(pane).toEqual({ focused: true, byKeyboard: true, outline: 'none' })
   })
 })

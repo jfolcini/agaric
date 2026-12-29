@@ -275,6 +275,11 @@ export function resetAllShortcuts(): void {
   }
 }
 
+/** The chords of a binding: none for an action that has no key. */
+function chordsOf({ keys }: ShortcutBinding): string[] {
+  return keys === '' ? [] : keys.split(' / ')
+}
+
 /**
  * Categories whose bindings are dispatched by document/window-level
  * keydown listeners that coexist on ordinary views
@@ -330,7 +335,7 @@ export function findConflicts(
   for (const s of current) {
     const condition = s.condition ?? '__wildcard__'
     const group = conflictGroup(s)
-    for (const chord of s.keys.split(' / ')) {
+    for (const chord of chordsOf(s)) {
       const triple = byTriple.get(`${chord}|${group}|${condition}`) ?? { chord, bindings: [] }
       triple.bindings.push(s)
       byTriple.set(`${chord}|${group}|${condition}`, triple)
@@ -402,7 +407,7 @@ function findAlwaysOnCrossCategoryConflicts(
     // (suggestion-popup keymap, editor chords) lack the flag and stay out, so
     // they aren't over-reported.
     if (!GLOBAL_LISTENER_CATEGORIES.has(s.category) && !s.documentLevel) continue
-    for (const chord of s.keys.split(' / ')) {
+    for (const chord of chordsOf(s)) {
       const arr = byChord.get(chord) ?? []
       arr.push(s)
       byChord.set(chord, arr)

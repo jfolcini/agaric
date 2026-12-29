@@ -184,7 +184,8 @@ function applyTheme(resolved: ResolvedTheme, look: Look) {
 }
 
 /**
- * Put the stored theme and look on `<html>`, before the first render (`main.tsx`).
+ * Put the stored theme and look on `<html>`, before the first render (`main.tsx`), as
+ * `public/theme.js` did before the first frame, unless no look was stored.
  *
  * A device with no look yet gets one here, once, and keeps it: Plain if its person
  * picked a theme before looks came, or they would find their Light or Dark changed,
