@@ -11,25 +11,24 @@ import { isTabKey, normalizeKey } from '@/lib/keyboard-config/keys'
 import { parseChord } from '@/lib/keyboard-config/parse'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 
+/** What a chord is read from. `code` is absent only in hand-built events. */
+export type ChordEvent = Pick<
+  KeyboardEvent,
+  'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'key'
+> & {
+  code?: string
+}
+
 /**
- * True when the canonical key name is a single Shift-produced punctuation
- * symbol on US-ANSI layout that this app actually binds to: `+`, `?`, `@`,
- * `=`. These are the exact glyphs that `Shift+<key>` produces (`Shift+= →
- * +`, `Shift+/ → ?`, `Shift+2 → @`). For bindings like `graphZoomIn = '+'`,
- * we want the shortcut to fire whether the user types `+` (Shift+= on US)
- * or `=` (the unshifted key) — the matcher treats Shift as don't-care when
- * the binding key is in this set.
+ * True for a symbol the app binds that Shift types on some layout: `+` and `?` on US ANSI, `=` on
+ * a German one, `.` on a French one. The matcher treats Shift as don't-care for these, so
+ * `graphZoomIn = '+'` fires however the layout types a `+`.
  *
- * Deliberately narrow: we do NOT relax Shift for other symbols (`[`, `]`,
- * `;`, `'`, etc.) even though they're technically non-alphanumeric, because
- * (a) none of the app's default bindings use them, (b) a user rebinding to
- * one of those gets the expected strict Shift matching, and (c) the broader
- * `![a-z0-9]` relaxation makes the matcher unpredictable for layouts where
- * Shift+<key> produces a different glyph than the listed symbol.
+ * Deliberately narrow: other symbols (`[`, `;`, `'`, …) keep the strict Shift comparison, as a
+ * user rebinding to one expects.
  */
 function isSymbolKey(canonical: string): boolean {
-  if (canonical.length !== 1) return false
-  return /[+?@=]/.test(canonical)
+  return /^[+?@=.]$/.test(canonical)
 }
 
 /**
@@ -44,10 +43,7 @@ function isSymbolKey(canonical: string): boolean {
  * the event's shiftKey state — users can rebind without knowing the physical
  * modifier combo their layout uses.
  */
-export function matchesShortcutBinding(
-  e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'key'> & { code?: string },
-  shortcutId: string,
-): boolean {
+export function matchesShortcutBinding(e: ChordEvent, shortcutId: string): boolean {
   const binding = getShortcutKeys(shortcutId)
   if (!binding) return false
   const alternatives = binding.split(' / ')
@@ -55,17 +51,14 @@ export function matchesShortcutBinding(
 }
 
 /** The level of the heading chord (`heading1`–`heading6`) `e` matches, or null. */
-export function headingChordLevel(e: Parameters<typeof matchesShortcutBinding>[0]): number | null {
+export function headingChordLevel(e: ChordEvent): number | null {
   for (let level = 1; level <= 6; level += 1) {
     if (matchesShortcutBinding(e, `heading${level}`)) return level
   }
   return null
 }
 
-function matchesSingleBinding(
-  e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'key'> & { code?: string },
-  binding: string,
-): boolean {
+function matchesSingleBinding(e: ChordEvent, binding: string): boolean {
   // Parse with the SAME tokenizer the Settings validator and
   // `setCustomShortcut` normalisation use (`parseChord`), so every format
   // the UI accepts (`Ctrl+E`, `Cmd + K`, `Mod + K`, legacy unspaced
@@ -76,13 +69,16 @@ function matchesSingleBinding(
   const parsed = parseChord(binding)
   if (!parsed) return false
   const normalizedKey = normalizeKey(parsed.key)
-  const normalizedEventKey = normalizeKey(chordKey(e))
+  // The key as typed too: a binding may be set in the layout's own letters (`Ctrl + К`).
+  const matchKey = [chordKey(e), e.key].some((key) => normalizeKey(key) === normalizedKey)
   const symbolKey = isSymbolKey(normalizedKey)
+  // A French keyboard types its digits with Shift.
+  const bareDigit = !parsed.ctrl && !parsed.alt && /^\d$/.test(normalizedKey)
   // Relax shift check for symbol punctuation keys — on many layouts
   // the same physical key produces different glyphs with/without shift
   // (US: `Shift+=` → `+`; `Shift+/` → `?`). Ignoring shift for symbols
   // makes these shortcuts work regardless of how the user types them.
-  const matchShift = parsed.shift ? e.shiftKey : symbolKey ? true : !e.shiftKey
+  const matchShift = parsed.shift ? e.shiftKey : symbolKey || bareDigit || !e.shiftKey
   // AltGr layout shift. On Windows, AltGr presents as Ctrl+Alt
   // pressed together; on several non-US layouts a symbol like `?` is only
   // reachable via AltGr (so the event arrives with `ctrlKey && altKey`).
@@ -95,20 +91,46 @@ function matchesSingleBinding(
   const altGrLayoutShift = symbolKey && !parsed.ctrl && !parsed.alt && e.ctrlKey && e.altKey
   const matchCtrl = altGrLayoutShift ? true : (e.ctrlKey || e.metaKey) === parsed.ctrl
   const matchAlt = altGrLayoutShift ? true : e.altKey === parsed.alt
-  return matchCtrl && matchShift && matchAlt && normalizedEventKey === normalizedKey
+  return matchCtrl && matchShift && matchAlt && matchKey
+}
+
+/** A letter of another script than Latin: Russian `л`, Greek `κ`, Hebrew `ל`. */
+const OTHER_SCRIPT_LETTER = /^(?!\p{Script=Latin})\p{L}$/u
+
+/**
+ * The key a chord names, which is the one typed, but for a layout that cannot type it:
+ *
+ * - A letter of another script is the letter that key has on a US keyboard (`л` is `K`).
+ * - macOS's Option turns `Option+1` into `¡` and `Option+T` into `†`, so with Alt a key that is
+ *   not ASCII is its digit or letter. Not with Ctrl too, which on Windows is AltGr typing a
+ *   character (`²` is AltGr+2 on a German layout).
+ * - A French digit row types `&`, `é`, `"` … without Shift, so with Ctrl alone it is its digit. Its
+ *   `-` stays zoom out, as a Czech `+` stays zoom in.
+ */
+export function chordKey(e: ChordEvent): string {
+  if (isTabKey(e)) return 'Tab'
+  const option = e.altKey && !e.ctrlKey
+  const letter = /^Key([A-Z])$/.exec(e.code ?? '')?.[1]
+  if (letter !== undefined) {
+    const isOther = OTHER_SCRIPT_LETTER.test(e.key) || (option && !/^[ -~]$/.test(e.key))
+    return isOther ? letter : e.key
+  }
+  const digit = /^Digit(\d)$/.exec(e.code ?? '')?.[1]
+  const ctrlAlone = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
+  const isDigit = option || (ctrlAlone && !/^[\d+=-]$/.test(e.key))
+  return digit !== undefined && isDigit ? digit : e.key
 }
 
 /**
- * The key a chord names. With Alt alone, a digit-row key is its digit: macOS's
- * Option turns `Option+1` into `key: '¡'`. Not with Ctrl too, which on Windows
- * is AltGr typing a character (`²` is AltGr+2 on a German layout).
+ * Gives `e` the `keyCode` of the key its chord names where WebKitGTK sends 0, as it does for a
+ * letter of another script. ProseMirror's keymap finds Ctrl+B on a Russian layout by it.
  */
-function chordKey(
-  e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey'> & { code?: string },
-): string {
-  if (isTabKey(e)) return 'Tab'
-  const digit = e.altKey && !e.ctrlKey ? /^Digit(\d)$/.exec(e.code ?? '') : null
-  return digit?.[1] ?? e.key
+export function fillKeyCode(e: KeyboardEvent): void {
+  const key = chordKey(e)
+  // oxlint-disable-next-line typescript/no-deprecated -- the field ProseMirror's keymap reads
+  if (e.keyCode === 0 && key !== e.key) {
+    Object.defineProperty(e, 'keyCode', { value: key.charCodeAt(0) })
+  }
 }
 
 /** True when a keystroke on `target` is typing into an input, textarea or contenteditable. */
