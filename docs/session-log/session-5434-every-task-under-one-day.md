@@ -19,7 +19,7 @@ Issue #8024. The Agenda left out overdue tasks once more than 200 were open, and
 
 ## Tests
 
-`e2e/agenda-every-task.spec.ts`, on the real backend too, has each fault of the issue; run on `main`'s code its tests fail but for the one at 1280 px, whose address had hyphens to break at; without them the address is red at all three widths when the row stops wrapping it. The rule itself is in `task-buckets.test.ts`. Conditions outside the mutation run's modules were each reverted with `just falsify`; four turned no test red and got one.
+`e2e/agenda-every-task.spec.ts`, on the real backend too, has each fault of the issue; run on `main`'s code its tests fail. The one at 1280 px passed there at first: its address had hyphens to break at. The rule itself is in `task-buckets.test.ts`. Conditions outside the mutation run's modules were each reverted with `just falsify`; four turned no test red and got one.
 
 Specs that pinned the old rules changed with them: the seed's *Ship v2.0 release* and *Design new dashboard* are planned before they are due, so they moved up a group, and a row under *Today* or *Tomorrow* no longer says that date.
 
