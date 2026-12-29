@@ -220,10 +220,10 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   return true
 }
 
-/** The text selected in the page, on one line, for a search to start with; `undefined` when there is none. */
+/** The text selected in the page, for a search to start with; `undefined` when there is none. */
 function selectedText(): string | undefined {
   const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
-  return (sel && !sel.isCollapsed && sel.toString().replace(/\s+/g, ' ').trim()) || undefined
+  return (sel && !sel.isCollapsed && sel.toString().trim()) || undefined
 }
 
 /**
@@ -278,7 +278,8 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'focusSearch')) return false
   e.preventDefault()
   const { currentView, setView } = useNavigationStore.getState()
-  const text = selectedText()
+  // One line, as the box is: words of two blocks would run together without their line break.
+  const text = selectedText()?.replace(/\s+/g, ' ')
   if (text !== undefined && currentView !== 'search') retainText('search', text)
   setView('search')
   return true

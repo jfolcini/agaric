@@ -219,6 +219,15 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
     await expect(input).toHaveValue('sidebar')
   })
 
+  test('Ctrl+F finds the selected text with its spaces as they are', async ({ page }) => {
+    await focusBlock(page, 0)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('alpha needle   omega')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+f')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 1')
+  })
+
   test('Escape closes the toolbar and clears highlights', async ({ page }) => {
     await openFind(page)
     const input = page.getByTestId('in-page-find-input')

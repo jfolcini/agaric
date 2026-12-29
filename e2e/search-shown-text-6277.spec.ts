@@ -126,13 +126,22 @@ test.describe('Search matches block text as the editor shows it (#6277) @search'
     })
   })
 
-  test('the found word is in sight in a narrow window', { tag: '@real-only' }, async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 700 })
-    const long = `${'We agreed to paint the hall before the guests arrive. '.repeat(3)}Mind the zirconia`
-    const [id] = await seedSearchBlocks(page, [{ content: long }])
-    await expectSearchListed(page, 'zirconia', [id as string])
-    await expectMarkInSight(page.getByTestId(`search-result-row-${id}`))
-  })
+  test(
+    'the found word is in sight at every width, beside a date too',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const long = `${'We agreed to paint the hall before the guests arrive. '.repeat(3)}Mind the zirconia`
+      const ids = await seedSearchBlocks(page, [
+        { content: long },
+        { content: long, priority: '1', due: 1, scheduled: 0 },
+      ])
+      await expectSearchListed(page, 'zirconia', ids)
+      for (const width of [780, 1000, 1200]) {
+        await page.setViewportSize({ width, height: 700 })
+        for (const id of ids) await expectMarkInSight(page.getByTestId(`search-result-row-${id}`))
+      }
+    },
+  )
 
   test(
     'the palette, whose rows are one line, shows the found word of a long sentence',

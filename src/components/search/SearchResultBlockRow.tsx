@@ -68,6 +68,8 @@ export interface SearchResultBlockRowProps {
 /** The letters before the match that leave it in sight on the two lines of a narrow row. */
 const PHONE_LEAD = 60
 const DESKTOP_LEAD = 110
+/** Where a priority and dates stand beside the text. */
+const MARKED_LEAD = 40
 
 function SearchResultBlockRowImpl({
   row,
@@ -94,6 +96,8 @@ function SearchResultBlockRowImpl({
     onClick()
   }
 
+  const marked = hasTaskMarks(row)
+  const desktopLead = marked ? MARKED_LEAD : DESKTOP_LEAD
   const li = (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- tabIndex={-1} keeps the row out of the focus path; keyboard activation flows through the parent combobox's input via aria-activedescendant per the WAI-ARIA 1.2 combobox pattern
     <li
@@ -112,7 +116,7 @@ function SearchResultBlockRowImpl({
           density: 'compact',
           className: 'list-none gap-2 text-sm cursor-pointer',
         }),
-        hasTaskMarks(row) && 'two-line:items-start',
+        marked && 'two-line:items-start',
         'active:bg-accent/70',
         isFocused && 'list-cursor',
         loading && 'opacity-60 cursor-progress',
@@ -130,8 +134,8 @@ function SearchResultBlockRowImpl({
           {row.snippet ? (
             <SnippetHighlight
               snippet={row.snippet}
-              maxLead={phoneLayout ? PHONE_LEAD : DESKTOP_LEAD}
-              wholeWhenWide
+              maxLead={phoneLayout ? PHONE_LEAD : desktopLead}
+              wholeWhenWide={!marked}
             />
           ) : row.content ? (
             // A filter-only search, which sends no snippet. The
