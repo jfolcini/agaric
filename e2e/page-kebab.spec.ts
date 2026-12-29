@@ -1,3 +1,4 @@
+// @real-backend
 import { readFile } from 'node:fs/promises'
 
 import type { Locator, Page } from '@playwright/test'

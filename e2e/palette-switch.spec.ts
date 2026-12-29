@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — going to a page by the palette, as fast as one types: Enter opens the page of the text
  * typed, and the row it opens is the one that is lit. On the real backend, whose search returns the

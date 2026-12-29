@@ -1,3 +1,4 @@
+// @real-backend
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { blockRow, expectPersisted, pickDate, runSlashCommand, startEditing } from './domain'
 import {

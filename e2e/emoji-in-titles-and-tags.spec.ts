@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Regression guard: emoji must work in page titles and tag names.
  *

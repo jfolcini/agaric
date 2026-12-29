@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — Search filter chips re-run the search: two page-path chips
  * added from *Add filter* OR-combine and scope the results without Enter,

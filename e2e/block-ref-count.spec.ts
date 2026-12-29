@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * A referenced block shows how many blocks reference it, and the count
  * zooms the block, where its linked references list.
