@@ -168,6 +168,7 @@ test('Month on a phone draws gridlines between weeks, marks a written day, puts 
   await expect(page.getByRole('button', { name: /^Journal view mode: Day/ })).toBeVisible()
   await expect(page.getByTestId('date-display')).toHaveText(
     DAY.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    { useInnerText: true },
   )
   await expect(page.getByText(`Due on ${DAY_ISO}`)).toBeVisible()
 })

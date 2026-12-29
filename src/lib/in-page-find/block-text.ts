@@ -170,6 +170,28 @@ function contentTextNodes(root: Element): Text[] {
   return out
 }
 
+/** A place in a block's find text. */
+export interface BlockPoint {
+  blockId: string
+  offset: number
+}
+
+/** The place in a block's text at the DOM point `caret`; `null` when it is in no block's row. */
+export function blockPointAt(caret: Range): BlockPoint | null {
+  const { startContainer: node, startOffset } = caret
+  const element = node instanceof Element ? node : node.parentElement
+  const blockId = element?.closest('[data-block-id]')?.getAttribute('data-block-id')
+  if (!blockId) return null
+  const root = element?.closest('.ProseMirror, [data-testid="block-static"]')
+  let offset = 0
+  for (const text of root ? contentTextNodes(root) : []) {
+    if (text === node) return { blockId, offset: offset + startOffset }
+    if (caret.comparePoint(text, 0) >= 0) break
+    offset += text.length
+  }
+  return { blockId, offset }
+}
+
 /**
  * The matches of `compiled` in a hydrated row's content element, over its
  * text nodes joined, so a match may start in one node and end in another

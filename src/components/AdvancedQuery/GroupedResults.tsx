@@ -17,8 +17,9 @@ import { PageIcon } from '@/components/common/PageIcon'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { listCardVariants } from '@/components/ui/list-item'
 import { groupKeys } from '@/hooks/useAdvancedQuery'
+import { useToday } from '@/hooks/useToday'
 import type { BlockRow, GroupKey, GroupSpec, QueryGroup } from '@/lib/bindings'
-import { displayPageTitle } from '@/lib/date-utils'
+import { displayPageTitle, formatWeekOf } from '@/lib/date-utils'
 
 export interface GroupedResultsProps {
   /** The group buckets to render. */
@@ -27,7 +28,8 @@ export interface GroupedResultsProps {
    * The active grouping dimension (mirrors the request). Used to label the
    * bucket headers: Tag/Page keys are raw block ids resolved via `pageTitles`;
    * BlockType/Priority keys are raw enum codes mapped to display labels;
-   * State/Property/DateBucket keys are rendered verbatim. `null` should
+   * a week's key is its Monday, named by its days; State/Property and the
+   * other DateBucket keys are rendered verbatim. `null` should
    * not occur in grouped mode but is tolerated (keys render verbatim).
    */
   groupBy?: GroupSpec | null
@@ -44,10 +46,12 @@ export interface GroupedResultsProps {
 /** One bucket's raw `QueryGroup.key` as its header label. */
 function headerLabel(
   key: string,
-  keyType: GroupKey['type'] | undefined,
+  groupedBy: GroupKey | undefined,
   pageTitles: Map<string, string>,
+  today: string,
   t: TFunction,
 ): string {
+  const keyType = groupedBy?.type
   // The engine maps the NULL/absent bucket (via COALESCE) to the literal `"none"`.
   if (key === 'none') return t('advancedQuery.group.noneKey')
   // Tag/Page: render the resolved title, falling back to the raw id when it
@@ -67,8 +71,9 @@ function headerLabel(
   // Priority keys are stored as bare levels (`1`/`2`/`3`); the app shows them
   // as `P1`–`P3` badges (see FormattingToolbar MetadataGroup) — match that.
   if (keyType === 'Priority') return `P${key}`
+  if (groupedBy?.type === 'DateBucket' && groupedBy.unit === 'week') return formatWeekOf(key, today)
   // State keys (`TODO`/`DOING`/`DONE`/`CANCELLED`) are the canonical display
-  // tokens used throughout the app; Property/DateBucket keys are likewise
+  // tokens used throughout the app; Property and the other DateBucket keys are likewise
   // already display strings emitted by the engine. Render verbatim.
   return key
 }
@@ -86,7 +91,8 @@ function GroupSection({
   onNavigate?: ((pageId: string) => void) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
-  const label = headerLabel(group.key, key?.type, pageTitles, t)
+  const today = useToday()
+  const label = headerLabel(group.key, key, pageTitles, today, t)
   const members = group.members as unknown as BlockRow[]
   const groups = group.groups ?? []
   const hidden = (group.groupCount ?? 0) - groups.length

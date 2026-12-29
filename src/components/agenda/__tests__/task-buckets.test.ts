@@ -1,18 +1,22 @@
+import { addDays, parseISO } from 'date-fns'
 import { describe, expect, it } from 'vitest'
 
-import { makeBlock } from '@/__tests__/fixtures'
+import { makeBlock, makeProjectedEntry } from '@/__tests__/fixtures'
 import {
   bucketTasks,
+  dailyTasks,
   groupByPage,
   listsOn,
   placedInPanel,
+  projectedByDay,
   taskDate,
   taskOnDay,
   tasksByDay,
   weekTasks,
 } from '@/components/agenda/task-buckets'
 import type { PlacedTask } from '@/hooks/task-dates'
-import type { BlockRow } from '@/lib/bindings'
+import type { ActiveProjectedAgendaEntry, BlockRow } from '@/lib/bindings'
+import { formatDate } from '@/lib/date-utils'
 
 const TODAY = '2026-11-25'
 const WEEK_END = '2026-11-29'
@@ -241,6 +245,70 @@ describe('tasksByDay', () => {
       makeBlock({ id, due_date: TODAY, scheduled_date: null, priority })
     const days = tasksByDay([due('NONE', null), due('P3', '3'), due('P1', '1')], DAYS)
     expect(days.get(TODAY)?.map((row) => row.task.id)).toEqual(['P1', 'P3', 'NONE'])
+  })
+})
+
+describe('projectedByDay', () => {
+  const entry = (
+    block: BlockRow,
+    projected_date: string,
+    source: 'due_date' | 'scheduled_date' = 'due_date',
+  ) => makeProjectedEntry({ projected_date, source, block })
+  const idsByDay = (entries: ActiveProjectedAgendaEntry[], open: BlockRow[]) =>
+    Object.fromEntries(
+      [...projectedByDay(entries, open, DAYS)].map(([day, rows]) => [
+        day,
+        ids(rows.map((row) => row.block)),
+      ]),
+    )
+
+  it('has the open tasks of a day by priority', () => {
+    const low = makeBlock({ id: 'P3', due_date: TODAY, priority: '3' })
+    const high = makeBlock({ id: 'P1', due_date: TODAY, priority: '1' })
+    const day = '2026-12-02'
+    const entries = [entry(low, day), entry(high, day), entry(task('DONE', null, TODAY), day)]
+    expect(idsByDay(entries, [low, high])).toEqual({ [day]: ['P1', 'P3'] })
+  })
+
+  it('has an occurrence with two dates under the first of them only', () => {
+    const plannedFirst = task('PLANNED', '2026-11-26', '2026-11-28')
+    const dueFirst = task('DUE', '2026-11-28', '2026-11-26')
+    const both = task('SAME', '2026-11-27', '2026-11-27')
+    const entries = [plannedFirst, dueFirst, both].flatMap((row) =>
+      (['scheduled_date', 'due_date'] as const).map((source) =>
+        entry(row, formatDate(addDays(parseISO(row[source] ?? ''), 7)), source),
+      ),
+    )
+    expect(idsByDay(entries, [plannedFirst, dueFirst, both])).toEqual({
+      '2026-12-03': ['PLANNED', 'DUE'],
+      '2026-12-04': ['SAME'],
+    })
+  })
+
+  it('leaves out the day the task itself is under, and no other of its dates', () => {
+    // Its plan has passed, so the task is under today.
+    const passed = task('PASSED', '2026-11-20', '2026-12-01')
+    expect(idsByDay([entry(passed, TODAY, 'scheduled_date')], [passed])).toEqual({})
+    // Weekly: planned again for the very day this one is due.
+    const weekly = task('WEEKLY', '2026-11-26', '2026-12-03')
+    expect(idsByDay([entry(weekly, '2026-12-03', 'scheduled_date')], [weekly])).toEqual({
+      '2026-12-03': ['WEEKLY'],
+    })
+  })
+})
+
+describe('dailyTasks', () => {
+  it('knows a daily task by its next day, over a new year and a change of the clocks', () => {
+    const entry = (id: string, projected_date: string) =>
+      makeProjectedEntry({ projected_date, block: { id } })
+    const open = [task('A', null, TODAY), task('B', null, TODAY)]
+    const daily = (...entries: ActiveProjectedAgendaEntry[]) => [
+      ...dailyTasks(projectedByDay(entries, open, DAYS)),
+    ]
+    expect(daily(entry('A', '2026-12-31'), entry('A', '2027-01-01'))).toEqual(['A'])
+    expect(daily(entry('A', '2027-03-28'), entry('A', '2027-03-29'))).toEqual(['A'])
+    expect(daily(entry('A', '2026-12-01'), entry('A', '2026-12-08'))).toEqual([])
+    expect(daily(entry('A', '2026-12-01'), entry('B', '2026-12-02'))).toEqual([])
   })
 })
 

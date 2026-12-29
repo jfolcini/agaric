@@ -9,7 +9,12 @@ Agaric has three search surfaces:
 - **Palette (`Ctrl+K`)**: quick navigation to a page or block ([Quick palette](#quick-palette)).
 
 Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and results appear grouped by page.
-Matches are highlighted in each snippet, and a page header opens that page.
+A result shows its block's text with the matches highlighted, a long text only around its first match, and a page header opens that page.
+Tags whose name matches stand together under *Tags*; one opens the tag's page.
+`Ctrl+click` (`Cmd+click` on macOS) on a result or a page header opens it in a background tab.
+`↓` goes from the box to the first result, and `↑` on the first result goes back to the box.
+Coming to the view again selects the words of the last search, so typing replaces them; text selected in a page when you press `Ctrl+Shift+F` is searched for instead.
+*Back* returns to the search as you left it.
 Case and accents are ignored: `cafe` finds *Café*, and `café` finds *cafe* ([Accents](#accents)).
 A block that is a task shows its checkbox, priority and dates; they change on the page, not here.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
@@ -58,17 +63,19 @@ Unlike the Search view it tells accents apart: `cafe` does not find *café*.
 
 Find searches every block of the page, including rows scrolled away and the children of collapsed blocks, but not buttons or the References sections.
 Moving to a match expands and scrolls to it.
+The first match shown is the next one from your cursor, or from the top of what you see when the cursor is elsewhere; a match you step to is where the next words start from.
+Words that are not found, or deleted again, take the page back to where it was.
 In page mode and the journal's month grid it searches the visible text.
 
 ### Bindings
 
 | Key | Action |
 |---|---|
-| `Ctrl+F` | Open the find bar. The selected text, if any, becomes the query; otherwise the previous query comes back. |
+| `Ctrl+F` | Open the find bar. The selected text, if any, becomes the query; otherwise the previous query comes back. In the open bar it selects the words, to type new ones over. |
 | `Ctrl+Shift+F` | Open the Search view. |
 | `F3` / `Shift+F3` | Next / previous match while the bar is open, even with focus outside it. |
 | `Enter` / `Shift+Enter` | Next / previous match from the bar's input. |
-| `Esc` or the bar's `✕` | Close the bar; focus returns where it was. |
+| `Esc` or the bar's `✕` | Close the bar with the current match selected in its block, to go on typing there; without a match, the cursor goes back where it was. |
 | `Ctrl+H` | Open the bar with its replace row (see [Replace](#replace)). On macOS it is the Control key: `Cmd+H` hides the app. |
 
 ### Toggles
@@ -395,7 +402,7 @@ Search finds such a term by scanning the indexed text for it instead:
 - **Alone**, a query of short terms lists the blocks holding all of them, newest first; there is no relevance order.
 - **Beside longer words**, each short term narrows the full-text matches to the blocks that also hold it, in the usual relevance order.
 - The scan reads the text the editor shows: a link or tag is its name, and markup and the ids behind references are not text.
-- Matches are highlighted in the block's raw text, so a term found only in a link's or tag's name is found but not highlighted.
+- Matches are highlighted in that text, in a link's or tag's name too.
 - A short term in a query whose words hold `OR`, or after `NOT`, is left out: only a required term can be scanned for.
   An `OR` between filters does not count, so `ui (tag:#a OR tag:#b)` still requires *ui*.
   A bare `or` is read as the operator; quote it (`"or"`) to search for the word.
@@ -415,7 +422,9 @@ Search finds such a term by scanning the indexed text for it instead:
 On a touch device one sheet holds both searches, as two segments:
 
 - **This page**: the find bar, with the same matching and highlights.
-- **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query.
+- **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query: above the list while the box is empty, below the results of what you typed.
+
+After you open a result, *Search* in the bottom bar has the same words again the next time, selected, so typing replaces them; closing the sheet yourself empties it.
 
 On a phone *Search* in the bottom bar opens it on All pages, and *Find in page* in the ⋮ menu of a page or a journal day on This page.
 On a tablet with no keyboard the header's search button opens it, on This page while you read a page or the journal and on All pages elsewhere; the button is hidden in the Search view.

@@ -113,6 +113,17 @@ describe('PropertyDefinitionSheet', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.duplicateKey'))
     expect(saveButton(dialog)).toBeDisabled()
 
+    await typeKey(dialog, 'Meeting Date')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.duplicateKey'))
+
+    await typeKey(dialog, 'Context')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    await typeKey(dialog, 'Saved view')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      t('propertiesView.reservedKey', { key: 'Saved-view' }),
+    )
+
     await typeKey(dialog, 'template')
     expect(within(dialog).getByRole('alert')).toHaveTextContent(
       t('propertiesView.reservedKey', { key: 'template' }),
@@ -122,6 +133,38 @@ describe('PropertyDefinitionSheet', () => {
     await typeKey(dialog, 'setting')
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
     expect(saveButton(dialog)).toBeEnabled()
+  })
+
+  it('takes no offence at the name a property has, though the app uses another spelling', async () => {
+    await dispatch('create_property_def', {
+      spaceId: PERSONAL.id,
+      key: 'Icon',
+      valueType: 'text',
+      options: null,
+    })
+    render(<PropertyDefinitionsList />)
+    const dialog = await openRename('Icon')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    await typeKey(dialog, 'journal template')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      t('propertiesView.reservedKey', { key: 'journal-template' }),
+    )
+  })
+
+  it('renames to a name with spaces as a key with hyphens, and refuses other signs', async () => {
+    const user = userEvent.setup()
+    render(<PropertyDefinitionsList />)
+    const dialog = await openRename('context')
+    await typeKey(dialog, 'año')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.keySigns'))
+    expect(saveButton(dialog)).toBeDisabled()
+
+    await typeKey(dialog, 'where it is')
+    await user.click(saveButton(dialog))
+
+    await waitFor(() => expect(properties.get(MTG_1)?.has('context')).toBe(false))
+    expect(properties.get(MTG_1)?.get('where-it-is')?.['value_text']).toBe('@office')
   })
 
   it("shows the backend's reason when it refuses the new key", async () => {

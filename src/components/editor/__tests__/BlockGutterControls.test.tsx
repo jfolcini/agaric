@@ -66,6 +66,7 @@ function resetMaxTouchPoints() {
   setMaxTouchPoints(0)
 }
 
+import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import { BlockGutterControls, GutterButton } from '@/components/editor/BlockGutterControls'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
@@ -192,7 +193,9 @@ describe('BlockGutterControls tooltip visibility', () => {
     await user.hover(screen.getByTestId('drag-handle'))
 
     await waitFor(() => {
-      expect(screen.getByRole('tooltip')).toHaveTextContent('ReorderCtrl+Shift+↑/Ctrl+Shift+↓')
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'Click for the menu, drag to moveCtrl+Shift+↑/Ctrl+Shift+↓',
+      )
     })
     expect(screen.getByTestId('drag-handle')).toHaveAttribute(
       'aria-keyshortcuts',
@@ -215,6 +218,27 @@ describe('BlockGutterControls tooltip visibility', () => {
       mac.mockRestore()
       __resetPlatformCacheForTests()
     }
+  })
+})
+
+describe('BlockGutterControls grip click', () => {
+  it('asks for the block menu below the grip on a pointer click, not on Enter or Space', () => {
+    const asked = vi.fn()
+    renderWithTooltip(
+      <div onContextMenu={(e) => asked(e.nativeEvent)}>
+        <BlockGutterControls blockId="B1" />
+      </div>,
+    )
+    const grip = screen.getByTestId('drag-handle')
+    grip.getBoundingClientRect = () => new DOMRect(30, 40, 16, 20)
+    // A key's click has no press behind it.
+    fireEvent.click(grip, { detail: 0 })
+    expect(asked).not.toHaveBeenCalled()
+    fireEvent.click(grip, { detail: 1 })
+    expect(asked).toHaveBeenCalledOnce()
+    const request = asked.mock.lastCall?.[0]
+    expect(request).toBeInstanceOf(BlockMenuRequest)
+    expect(request).toMatchObject({ clientX: 30, clientY: 60, turnInto: false })
   })
 })
 

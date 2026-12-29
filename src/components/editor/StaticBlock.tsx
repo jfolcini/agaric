@@ -21,6 +21,7 @@ import { EmbedContainer } from '@/components/editor/embed/EmbedContainer'
 import { useHostRowAriaLevel } from '@/components/editor/embed/host-row-aria'
 import { ListMarker } from '@/components/editor/ListMarker'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
+import { pressForRange } from '@/components/editor/range-press'
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
@@ -165,7 +166,10 @@ function StaticBlockInner({
       data-block-id={blockId}
       // The content runs and mirrors in the direction of its first strong letter.
       dir="auto"
-      onMouseDown={onMouseDown}
+      onMouseDown={(e) => {
+        onMouseDown?.(e)
+        if (onSelect) pressForRange(e)
+      }}
       onClick={handleOuterClick}
       onDragOver={onDragOver}
       onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}

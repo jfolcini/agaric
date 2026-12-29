@@ -48,9 +48,10 @@ export const block: Record<string, string> = {
   'readAloud.failed': 'Reading aloud stopped: the speech engine reported an error',
 
   // Translators: Drag handle to the left of each block: its screen-reader label, read before the
-  // block's own text ("Move Buy groceries"), and its tooltip, which its keys follow.
+  // block's own text ("Move Buy groceries"), and its tooltip: a click opens the menu
+  // of the block. The keys that move it follow the text.
   'block.reorder': 'Move',
-  'block.reorderTip': 'Reorder',
+  'block.reorderTip': 'Click for the menu, drag to move',
   // Translators: Small label under a block whose text could not be saved yet. It is still on screen
   // and is saved again later.
   'block.notSaved': 'Not saved',

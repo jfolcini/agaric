@@ -5,6 +5,7 @@
  */
 
 import { format } from 'date-fns'
+import { Repeat } from 'lucide-react'
 import type React from 'react'
 
 import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
@@ -31,6 +32,8 @@ export interface MonthDayDetail {
   firstBlock: { id: string; text: string } | undefined
   /** The open tasks that stand under that day. */
   tasks: MonthTask[]
+  /** The repeating tasks to come that day. */
+  projected: { id: string; text: string }[]
   /** The day's count of each agenda source, without `tasks`. */
   otherCounts: Record<string, number>
 }
@@ -125,12 +128,29 @@ function TaskLine({ placed, text, late }: MonthTask): React.ReactElement {
   )
 }
 
-/** A line for each of `tasks`, its checkbox a picture of its state, and how many `more` there are. */
-function TaskLines({ tasks, more }: { tasks: MonthTask[]; more: number }): React.ReactElement {
+/**
+ * A line for each of `tasks`, its checkbox a picture of its state, then for each
+ * of `projected`, as many as a day has room for, and how many more there are.
+ */
+function TaskLines({
+  tasks,
+  projected,
+}: Pick<MonthDayDetail, 'tasks' | 'projected'>): React.ReactElement {
+  const more = tasks.length + projected.length - MAX_TASKS
   return (
     <>
-      {tasks.map((task) => (
+      {tasks.slice(0, MAX_TASKS).map((task) => (
         <TaskLine key={task.placed.task.id} {...task} />
+      ))}
+      {projected.slice(0, Math.max(0, MAX_TASKS - tasks.length)).map(({ id, text }) => (
+        <div
+          key={id}
+          data-testid="projected-entry"
+          className="flex items-center gap-1 rounded-sm border border-dashed border-muted-foreground/30 px-[calc(0.25rem-1px)] text-xs text-muted-foreground"
+        >
+          <Repeat className="size-3 shrink-0" aria-hidden="true" />
+          <span className="truncate">{text}</span>
+        </div>
       ))}
       {more > 0 && (
         <p className="px-1 text-xs text-muted-foreground">
@@ -159,6 +179,12 @@ function dayLabel(
   return parts.join(', ')
 }
 
+const NO_LINES: Omit<MonthDayDetail, 'otherCounts'> = {
+  firstBlock: undefined,
+  tasks: [],
+  projected: [],
+}
+
 export function MonthlyDayCell({
   entry,
   isToday,
@@ -173,10 +199,9 @@ export function MonthlyDayCell({
   ref,
 }: MonthlyDayCellProps): React.ReactElement {
   const dayNumber = entry.date.getDate()
-  const tasks = detail?.tasks.slice(0, MAX_TASKS) ?? []
-  const firstBlock = detail?.firstBlock
+  const { firstBlock, tasks, projected } = detail ?? NO_LINES
   const words =
-    firstBlock && !tasks.some(({ placed }) => placed.task.id === firstBlock.id)
+    firstBlock && !tasks.slice(0, MAX_TASKS).some(({ placed }) => placed.task.id === firstBlock.id)
       ? firstBlock.text.trim()
       : ''
   const handleClick = () => {
@@ -213,7 +238,7 @@ export function MonthlyDayCell({
       ref={ref}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA grid cell on a CSS-grid div; a real <td> requires <table>/<tr> ancestry that would break the calendar grid layout
       role="gridcell"
-      aria-label={dayLabel(entry, words, agendaCount, backlinkCount)}
+      aria-label={dayLabel(entry, words, agendaCount + projected.length, backlinkCount)}
       tabIndex={resolvedTabIndex}
       data-date={entry.dateStr}
       data-drop-date={entry.dateStr}
@@ -268,13 +293,13 @@ export function MonthlyDayCell({
         <p
           className={cn(
             'px-1 text-xs wrap-anywhere',
-            tasks.length > 0 ? 'line-clamp-1' : 'line-clamp-3',
+            tasks.length + projected.length > 0 ? 'line-clamp-1' : 'line-clamp-3',
           )}
         >
           {words}
         </p>
       )}
-      {detail && <TaskLines tasks={tasks} more={detail.tasks.length - tasks.length} />}
+      {detail && <TaskLines tasks={tasks} projected={projected} />}
     </div>
   )
 }

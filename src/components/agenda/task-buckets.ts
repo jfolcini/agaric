@@ -4,9 +4,12 @@
  * A task is in one place of each.
  */
 
+import { addDays, parseISO } from 'date-fns'
+
 import { type PlacedTask, RESCHEDULE_FIELDS } from '@/hooks/task-dates'
-import type { BlockRow } from '@/lib/bindings'
-import { isDateFormattedPage } from '@/lib/date-utils'
+import { isUnderItsDay } from '@/lib/agenda-projection'
+import type { ActiveProjectedAgendaEntry, BlockRow } from '@/lib/bindings'
+import { formatDate, isDateFormattedPage } from '@/lib/date-utils'
 import { priorityRank } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'
 
@@ -164,6 +167,42 @@ export function tasksByDay(tasks: BlockRow[], days: TaskDays): Map<string, TaskO
   }
   for (const rows of byDay.values()) rows.sort(byPlace)
   return byDay
+}
+
+/**
+ * The occurrences to come of each day that has any, by priority: of the open
+ * tasks, and not on the day the task itself is under.
+ */
+export function projectedByDay(
+  entries: ActiveProjectedAgendaEntry[],
+  openTasks: BlockRow[],
+  days: TaskDays,
+): Map<string, ActiveProjectedAgendaEntry[]> {
+  const ownDay = new Map(openTasks.map((task) => [task.id, taskOnDay(task, days).date]))
+  const byDay = new Map<string, ActiveProjectedAgendaEntry[]>()
+  for (const entry of entries) {
+    const { block, projected_date: day } = entry
+    if (!ownDay.has(block.id) || ownDay.get(block.id) === day || !isUnderItsDay(entry)) continue
+    const listed = byDay.get(day)
+    if (listed) listed.push(entry)
+    else byDay.set(day, [entry])
+  }
+  for (const listed of byDay.values()) {
+    listed.sort((a, b) => priorityRank(a.block.priority) - priorityRank(b.block.priority))
+  }
+  return byDay
+}
+
+/** The tasks of `byDay` that come back the very next day. */
+export function dailyTasks(byDay: Map<string, ActiveProjectedAgendaEntry[]>): Set<string> {
+  const daily = new Set<string>()
+  for (const [day, entries] of byDay) {
+    const next = byDay.get(formatDate(addDays(parseISO(day), 1))) ?? []
+    for (const { block } of entries) {
+      if (next.some((entry) => entry.block.id === block.id)) daily.add(block.id)
+    }
+  }
+  return daily
 }
 
 interface WeekTasks {

@@ -76,6 +76,7 @@ import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block
 import { type HeldZoom, useBlockZoom } from '@/components/block-tree/use-block-zoom'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useFindReveal } from '@/components/block-tree/use-find-reveal'
+import { useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
 import { BlockListRenderer } from '@/components/editor/BlockListRenderer'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { BlockZoomBar } from '@/components/editor/BlockZoomBar'
@@ -113,6 +114,7 @@ import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { announce } from '@/lib/announcer'
+import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -750,6 +752,7 @@ export function BlockTree({
     handleBatchSetDate,
     handleBatchAddTag,
     handleBatchDelete,
+    inTurn,
   } = useBlockMultiSelect({
     selectedBlockIds,
     clearSelected,
@@ -759,6 +762,16 @@ export function BlockTree({
     t,
     foldedSiblings,
   })
+
+  // Android's Back ends the selection before it zooms out or leaves the page.
+  const hasSelection = selectedBlockIds.length > 0
+  useEffect(() => {
+    if (!hasSelection) return
+    return registerBackHandler(() => {
+      clearSelected()
+      return true
+    }, BACK_PRIORITY_ZOOM)
+  }, [hasSelection, clearSelected])
 
   // Reload + reset an own zoom when the page changes (parentId); a held zoom
   // belongs to the page it was held for. `load` and `zoomToRoot` are stable
@@ -839,83 +852,104 @@ export function BlockTree({
     [handleFlush, setFocused, pageStore, openEmojiPicker],
   )
 
-  // "Turn into" from the block context menu: converts the right-clicked block
-  // (which may differ from the focused block) by rewriting its markdown through
-  // the shared `convertBlockContent`, as the `/turn` slash command does.
+  // Converts one block (which may differ from the focused block) by rewriting its
+  // markdown through the shared `convertBlockContent`, as the `/turn` slash command
+  // does. Resolves whether the page has something to load.
+  const convertBlock = useCallback(
+    async (blockId: string, blockType: BlockTypeToken, calloutType?: string): Promise<boolean> => {
+      const editorHere = () => {
+        const editor = rovingEditorRef.current
+        return editor?.activeBlockId === blockId ? editor : null
+      }
+      // The context menu opens without flushing (its data-editor-portal
+      // suppresses the blur persist), so the store content of a focused block can
+      // lag live typing. Flush the mounted editor first so the conversion reads
+      // the live text.
+      const editor = editorHere()
+      const left = editor && {
+        loaded: editor.originalMarkdown,
+        stored: editor.storedMarkdown,
+        typed: null as string | null,
+      }
+      // Last: `unmount()` clears the other two.
+      if (left) left.typed = textToSave(editor.unmount(), left.stored, blockId, pageStore)
+      const flushed =
+        left && left.typed !== null
+          ? runUnmountFlush({
+              blockId,
+              loaded: left.loaded,
+              changed: left.typed,
+              base: left.stored,
+              edit,
+              splitBlock,
+              rootParentId,
+              pageStore,
+            }).outcome
+          : undefined
+      const current = pageStore.getState().blocksById.get(blockId)
+      if (!current) return false
+      const text = current.content ?? ''
+      const newContent = convertBlockContent(text, blockType, calloutType)
+      // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
+      // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
+      // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
+      // save-failed toast and rolls back on failure, so no try/catch is needed.
+      const written = edit(blockId, newContent, { baseText: text, revertOnFailure: true })
+      // Not once the write answers: what is typed meanwhile would be lost, and
+      // the editor may be on another block by then.
+      editor?.mount(blockId, newContent)
+      if (!(await written)) {
+        const unsaved = (await flushed) === false ? left : null
+        const live = editorHere()
+        if (!live) return false
+        // What was typed on top of the converted text stays, the conversion with it.
+        const untouched = live.getMarkdown() === serialize(parse(newContent))
+        if (untouched) live.mount(blockId, unsaved?.typed ?? text)
+        // Against the text the backend holds, so the next leave writes the rest.
+        live.markCommitted(unsaved?.stored ?? text)
+        return false
+      }
+      // Write the `listStyle` property `blockType` implies: 'ordered'/'bullet'
+      // for the two list targets, cleared for every other target, so converting
+      // a styled block away from a list does not leave it flagged as one. See
+      // `useSlashCommandStructural.handleTurnInto`. A block turned into a list
+      // loses its task state once the style is written. Both join the edit's
+      // undo entry.
+      const style = listStyleForBlockType(blockType)
+      try {
+        notifyUndo(pageStore.getState().rootParentId, await setListStyle(blockId, style))
+      } catch (err) {
+        logger.error('BlockTree', 'setListStyle (turn-into) failed', { blockId }, err)
+        notify.error(t('slash.turnIntoFailed'))
+        return true
+      }
+      if (style !== 'none') await clearTaskStates(pageStore, [blockId])
+      return true
+    },
+    [pageStore, edit, splitBlock, rootParentId, t],
+  )
+  /** The writes of one action on this tree's blocks: one undo step, that of the tree undo acts on. */
+  const asOneStep = useCallback(
+    (writes: () => Promise<void>) => {
+      markTreeInteracted(pageStore)
+      return holdUndoWhile(rootParentId, writes)
+    },
+    [pageStore, rootParentId],
+  )
+  /** "Turn into" from the block menu, on its one block or the selection. */
+  const turnBlocksInto = useCallback(
+    (ids: string[], blockType: BlockTypeToken, calloutType?: string) =>
+      asOneStep(async () => {
+        let changed = false
+        for (const id of ids) changed = (await convertBlock(id, blockType, calloutType)) || changed
+        if (changed) await load()
+      }),
+    [asOneStep, convertBlock, load],
+  )
   const handleTurnInto = useCallback(
     (blockId: string, blockType: BlockTypeToken, calloutType?: string) =>
-      holdUndoWhile(rootParentId, async () => {
-        const editorHere = () => {
-          const editor = rovingEditorRef.current
-          return editor?.activeBlockId === blockId ? editor : null
-        }
-        // The context menu opens without flushing (its data-editor-portal
-        // suppresses the blur persist), so the store content of a focused block can
-        // lag live typing. Flush the mounted editor first so the conversion reads
-        // the live text.
-        const editor = editorHere()
-        const left = editor && {
-          loaded: editor.originalMarkdown,
-          stored: editor.storedMarkdown,
-          typed: null as string | null,
-        }
-        // Last: `unmount()` clears the other two.
-        if (left) left.typed = textToSave(editor.unmount(), left.stored, blockId, pageStore)
-        const flushed =
-          left && left.typed !== null
-            ? runUnmountFlush({
-                blockId,
-                loaded: left.loaded,
-                changed: left.typed,
-                base: left.stored,
-                edit,
-                splitBlock,
-                rootParentId,
-                pageStore,
-              }).outcome
-            : undefined
-        const current = pageStore.getState().blocksById.get(blockId)
-        if (!current) return
-        const text = current.content ?? ''
-        const newContent = convertBlockContent(text, blockType, calloutType)
-        // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
-        // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
-        // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
-        // save-failed toast and rolls back on failure, so no try/catch is needed.
-        const written = edit(blockId, newContent, { baseText: text, revertOnFailure: true })
-        // Not once the write answers: what is typed meanwhile would be lost, and
-        // the editor may be on another block by then.
-        editor?.mount(blockId, newContent)
-        if (!(await written)) {
-          const unsaved = (await flushed) === false ? left : null
-          const live = editorHere()
-          if (!live) return
-          // What was typed on top of the converted text stays, the conversion with it.
-          const untouched = live.getMarkdown() === serialize(parse(newContent))
-          if (untouched) live.mount(blockId, unsaved?.typed ?? text)
-          // Against the text the backend holds, so the next leave writes the rest.
-          live.markCommitted(unsaved?.stored ?? text)
-          return
-        }
-        // Write the `listStyle` property `blockType` implies: 'ordered'/'bullet'
-        // for the two list targets, cleared for every other target, so converting
-        // a styled block away from a list does not leave it flagged as one. See
-        // `useSlashCommandStructural.handleTurnInto`. A block turned into a list
-        // loses its task state once the style is written. Both join the edit's
-        // undo entry.
-        const style = listStyleForBlockType(blockType)
-        try {
-          notifyUndo(pageStore.getState().rootParentId, await setListStyle(blockId, style))
-        } catch (err) {
-          logger.error('BlockTree', 'setListStyle (turn-into) failed', { blockId }, err)
-          notify.error(t('slash.turnIntoFailed'))
-          await load()
-          return
-        }
-        if (style !== 'none') await clearTaskStates(pageStore, [blockId])
-        await load()
-      }),
-    [pageStore, load, edit, splitBlock, rootParentId, t],
+      turnBlocksInto([blockId], blockType, calloutType),
+    [turnBlocksInto],
   )
 
   // Duplicate a block and its subtree, inserting the copy right after the
@@ -1093,32 +1127,33 @@ export function BlockTree({
   // selection's roots, one batch per run of adjacent siblings. Outdent and Move
   // down go last run first, and each run is planned on the rows as they then
   // stand, so the runs keep their order. A move steps over a folded heading
-  // and its section, as one block's does (`moveOver`).
+  // and its section, as one block's does (`moveOver`). One undo takes them all back.
   const moveSelection = useCallback(
-    async (ids: string[], kind: SelectionMoveKind) => {
-      handleFlush()
-      // A folded heading takes the siblings its fold hides, as its own move does.
-      const runs = selectionRuns(
-        pageStore.getState().blocks,
-        ids.flatMap((id) => [id, ...foldedSiblings(id)]),
-      )
-      const moveRun = landing(moveBlocks)
-      let moved = false
-      for (const run of kind === 'dedent' || kind === 'down' ? runs.toReversed() : runs) {
-        const rows = pageStore.getState().blocks
-        const move = planRunMove(rows, run, kind, foldedSiblings)
-        if (move === null) continue
-        const parent = rows.find((b) => b.id === move.parentId)
-        if (kind === 'indent' && parent && run.some((id) => indentTooDeep(rows, id, parent))) {
-          notify.error(t('error.maxNestingReached'), { id: 'max-nesting-reached' })
-          break
+    (ids: string[], kind: SelectionMoveKind) =>
+      asOneStep(async () => {
+        handleFlush()
+        // A folded heading takes the siblings its fold hides, as its own move does.
+        const runs = selectionRuns(
+          pageStore.getState().blocks,
+          ids.flatMap((id) => [id, ...foldedSiblings(id)]),
+        )
+        const moveRun = landing(moveBlocks)
+        let moved = false
+        for (const run of kind === 'dedent' || kind === 'down' ? runs.toReversed() : runs) {
+          const rows = pageStore.getState().blocks
+          const move = planRunMove(rows, run, kind, foldedSiblings)
+          if (move === null) continue
+          const parent = rows.find((b) => b.id === move.parentId)
+          if (kind === 'indent' && parent && run.some((id) => indentTooDeep(rows, id, parent))) {
+            notify.error(t('error.maxNestingReached'), { id: 'max-nesting-reached' })
+            break
+          }
+          if (!(await moveRun(move.ids, move.parentId, move.index))) break
+          moved = true
         }
-        if (!(await moveRun(move.ids, move.parentId, move.index))) break
-        moved = true
-      }
-      announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
-    },
-    [handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
+        announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
+      }),
+    [asOneStep, handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
   )
   const { onCreatePage } = resolve
   const moveBlocksToPage = useCallback(
@@ -1146,10 +1181,28 @@ export function BlockTree({
     [onCreatePage, pageStore, foldedSiblings, clearSelected, zoomedVisible, setFocused],
   )
   const cycleSelectionPriority = useCallback(
-    async (ids: string[]) => {
-      await cyclePriorityOnBlocks(pageStore, rootParentId, ids)
+    (ids: string[]) =>
+      asOneStep(async () => {
+        await cyclePriorityOnBlocks(pageStore, rootParentId, ids)
+      }),
+    [asOneStep, pageStore, rootParentId],
+  )
+  // One block at a time: the batch command makes no repeats of a task that gets done.
+  const cycleSelectionTodo = useCallback(
+    (ids: string[]) =>
+      asOneStep(async () => {
+        for (const id of ids) await handleToggleTodo(id)
+      }),
+    [asOneStep, handleToggleTodo],
+  )
+  /** Fold or unfold those of `ids` that can; with no `fold`, unfold them once all are folded. */
+  const foldSelection = useCallback(
+    (ids: string[], fold?: boolean) => {
+      const foldable = visibleIds.filter((id) => ids.includes(id) && foldableSet.has(id))
+      const folding = fold ?? foldable.some((id) => !collapsedIds.has(id))
+      for (const id of foldable) if (collapsedIds.has(id) !== folding) toggleCollapse(id)
     },
-    [pageStore, rootParentId],
+    [visibleIds, foldableSet, collapsedIds, toggleCollapse],
   )
 
   // ── Keyboard handlers hook ─────────────────────────────────────────
@@ -1468,6 +1521,21 @@ export function BlockTree({
     zoomToRoot,
     zoomIn: handleZoomIn,
   })
+  useTickedBlockKeys({
+    pageStore,
+    visibleIds,
+    inTurn,
+    onMove: moveSelection,
+    onCycleTodo: cycleSelectionTodo,
+    onSetPriority: handleBatchSetPriority,
+    onTurnInto: turnBlocksInto,
+    onFold: foldSelection,
+    onDelete: handleBatchDelete,
+    onDuplicate: handleDuplicate,
+    onZoomIn: handleZoomIn,
+    onShowProperties: handleShowProperties,
+    onShowHistory: handleShowHistory,
+  })
   useBlockPaste(pageStore, handleCopy)
 
   // ── Click on whitespace within block tree closes editor ──
@@ -1628,6 +1696,9 @@ export function BlockTree({
     onCopy: handleCopy,
     onPaste: pasteFromClipboard,
     onBatchCyclePriority: cycleSelectionPriority,
+    onBatchCycleTodo: cycleSelectionTodo,
+    onBatchTurnInto: turnBlocksInto,
+    onBatchToggleCollapse: foldSelection,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,
     resolveBlockStatus: resolve.resolveBlockStatus,
@@ -1799,6 +1870,7 @@ export function BlockTree({
                 count={draggingCount}
                 liftedTasks={dnd.liftedTasks}
                 settles={dnd.dropSettles}
+                liftedTop={dnd.liftedTop}
               />
             </DndContext>
             {/* Above the list it would push the held row away from under the finger. */}

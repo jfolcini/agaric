@@ -325,7 +325,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
         onMouseEnter={() => prefetchIntent.schedule(pageId)}
         onMouseLeave={prefetchIntent.cancel}
         className={cn(
-          listRowVariants({ className: 'w-full text-left text-sm' }),
+          listRowVariants({ selected: multiSelected, className: 'w-full text-left text-sm' }),
           touchSelect && 'select-none [-webkit-touch-callout:none]',
           focused && 'list-cursor',
         )}

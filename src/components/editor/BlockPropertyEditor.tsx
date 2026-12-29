@@ -30,11 +30,18 @@ import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatDatetimeForDisplay, isCanonicalDatetime } from '@/lib/datetime-value'
 import type { UiCopy } from '@/lib/i18n'
+import {
+  foldPropertyKey,
+  isInlinePropertyKey,
+  knownSpelling,
+  typedPropertyKey,
+} from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
   buildPropertyParams,
   carriedRenameDefinition,
+  listAllPropertyDefs,
   renameMayDeclareKey,
 } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
@@ -316,9 +323,32 @@ export function BlockPropertyEditor({
   useEffect(() => {
     if (editingKey) renamedRef.current = null
   }, [editingKey])
-  const renameKey = async (newKey: string): Promise<UiCopy | null> => {
-    if (!editingKey || newKey === '') return null
+  /** Why the name typed for a key is none, if it is none. */
+  const refusedName = (text: string): UiCopy | null => {
+    const name = typedPropertyKey(text)
+    return name === '' || isInlinePropertyKey(name) ? null : t('propertiesView.keySigns')
+  }
+
+  /**
+   * The key `typed` names: the space's property it is another spelling of, but
+   * for `oldKey`'s own name spelled anew.
+   */
+  const keyNamed = async (typed: string, oldKey: string): Promise<string> => {
+    if (spaceId === null || foldPropertyKey(typed) === foldPropertyKey(oldKey)) return typed
+    const defs = await listAllPropertyDefs(spaceId)
+    return knownSpelling(
+      typed,
+      defs.map((def) => def.key),
+    )
+  }
+
+  const renameKey = async (text: string): Promise<UiCopy | null> => {
+    const typed = typedPropertyKey(text)
+    if (!editingKey || typed === '') return null
+    const refused = refusedName(typed)
+    if (refused !== null) return refused
     try {
+      const newKey = await keyNamed(typed, editingKey.oldKey)
       // Read the OLD key's raw typed row instead of
       // re-writing `editingKey.value` (the already-flattened
       // display string from `useExtraBlockProperties`'s `extraPropertiesOf`,
@@ -633,6 +663,7 @@ export function BlockPropertyEditor({
             stored={editingKey.oldKey}
             savingRef={saving}
             save={renameKey}
+            check={refusedName}
             onDone={closeSavedKey}
           />
         </ChipPopup>

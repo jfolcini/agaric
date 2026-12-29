@@ -230,7 +230,7 @@ describe('HistoryListItem', () => {
     renderInListbox(defaultProps({ isSelected: true }))
 
     const item = screen.getByTestId('history-item-0')
-    expect(item).toHaveClass('bg-accent/50')
+    expect(item).toHaveClass('bg-accent')
   })
 
   // The row sits inside the list's card, which carries `bg-card`; an
@@ -240,7 +240,7 @@ describe('HistoryListItem', () => {
 
     const item = screen.getByTestId('history-item-0')
     expect(item).not.toHaveClass('bg-card')
-    expect(item).not.toHaveClass('bg-accent/50')
+    expect(item).not.toHaveClass('bg-accent')
   })
 
   // -- Non-reversible ops ----------------------------------------------------

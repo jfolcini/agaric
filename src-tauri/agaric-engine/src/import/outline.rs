@@ -80,10 +80,12 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
     let mut frontmatter: Vec<(String, String)> = Vec::new();
     let mut frontmatter_list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
+    let mut frontmatter_text: Vec<String> = Vec::new();
     let normalized = strip_frontmatter(
         &normalized,
         &mut frontmatter,
         &mut frontmatter_list_items,
+        &mut frontmatter_text,
         &mut frontmatter_warnings,
     );
 
@@ -102,6 +104,7 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
         blocks,
         frontmatter,
         frontmatter_list_items,
+        frontmatter_text,
         frontmatter_lines: std::collections::HashMap::new(),
         frontmatter_refusal: None,
         collapsed,
@@ -306,6 +309,7 @@ fn source_outline(
         blocks: Vec::new(),
         frontmatter: Vec::new(),
         frontmatter_list_items: std::collections::HashMap::new(),
+        frontmatter_text: Vec::new(),
         frontmatter_lines: std::collections::HashMap::new(),
         frontmatter_refusal: None,
         collapsed: Vec::new(),
@@ -396,7 +400,7 @@ pub fn read_pasted_text(text: &str) -> ParseOutput {
     // The front matter fence and its line count are measured on the normalized text,
     // so this runs before `source_outline`, whose own pass then finds nothing to do.
     let normalized = without_bom(text).replace("\r\n", "\n").replace('\r', "\n");
-    let front = foreign_front_matter_fence(&normalized)
+    let front = foreign_front_matter_fence(&normalized, false)
         .and_then(|(_, len)| normalized.split_at_checked(len));
     let pasted_front = front.is_some();
     let body = match front {

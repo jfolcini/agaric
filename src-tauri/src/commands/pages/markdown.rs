@@ -830,7 +830,7 @@ pub async fn import_markdown_in_run(
         folder: vault_notes.is_some(),
         deferred: Vec::new(),
     };
-    write_import(ctx, page.tx, &parse_output, vault_files).await
+    write_import(ctx, page.tx, parse_output, vault_files).await
 }
 
 /// The context [`finish_merged_import`] attaches a merged file's files in.
@@ -896,11 +896,12 @@ async fn finish_merged_import(
 async fn write_import(
     mut ctx: ImportCtx<'_>,
     tx: CommandTx,
-    parse_output: &import::ParseOutput,
+    mut parse_output: import::ParseOutput,
     vault_files: Option<Vec<VaultFile>>,
 ) -> Result<ImportResult, AppError> {
     let mut counters = ImportCounters::default();
-    let (tx, refs) = resolve_document_refs(&mut ctx, tx, parse_output, &mut counters).await?;
+    let (tx, refs) = resolve_document_refs(&mut ctx, tx, &mut parse_output, &mut counters).await?;
+    let parse_output = &parse_output;
 
     // The post-commit ingest (`ingest_attachments`) takes ownership of
     // these files so it can MOVE each single-attempt file's bytes out

@@ -248,7 +248,7 @@ proptest! {
         prop_assert_eq!(&out, &expected.join("\n"));
         let written = Laid::of(&out, &out_ids).expect("one id per line");
         let render = Laid::of(&new_text, &new_ids).expect("one id per line");
-        prop_assert!(written.reads_as(&render, false, &|_| false));
+        prop_assert!(written.reads_as(&render, false, None, &|_| false));
     }
 }
 

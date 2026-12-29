@@ -3339,6 +3339,14 @@ fn remaining_occurrences(repeat_count: Option<f64>, repeat_seq: Option<f64>) -> 
     }
 }
 
+/// The due and the scheduled date of the block `id`, none when it is gone.
+fn dates_of<'a>(blocks: &'a [BaseBlock], id: &str) -> [Option<&'a str>; 2] {
+    let block = blocks.iter().find(|b| b.id == id);
+    block.map_or([None; 2], |b| {
+        [b.due_date.as_deref(), b.scheduled_date.as_deref()]
+    })
+}
+
 fn fold_projected_agenda_from_base(
     blocks: &[BaseBlock],
     properties: &[BaseProperty],
@@ -3387,6 +3395,11 @@ fn fold_projected_agenda_from_base(
 
         let remaining = remaining_occurrences(repeat_count, repeat_seq);
 
+        let first_id = prop(&block.id, "repeat-origin")
+            .and_then(|p| p.value_text.as_deref())
+            .unwrap_or(&block.id);
+        let first_dates = dates_of(blocks, first_id);
+
         let mut insert = |projected: chrono::NaiveDate, source: &'static str| {
             out.insert((
                 block.id.clone(),
@@ -3397,6 +3410,7 @@ fn fold_projected_agenda_from_base(
         agaric_store::recurrence_math::project_block_dates(
             block.due_date.as_deref(),
             block.scheduled_date.as_deref(),
+            first_dates,
             rule,
             repeat_until,
             remaining,
@@ -3409,6 +3423,7 @@ fn fold_projected_agenda_from_base(
         agaric_store::recurrence_math::project_block_dates(
             block.due_date.as_deref(),
             block.scheduled_date.as_deref(),
+            first_dates,
             rule,
             repeat_until,
             remaining,

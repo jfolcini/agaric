@@ -455,13 +455,13 @@ export function simulateProjection(
     }
   }
 
-  // Simulate the array after moving active to over's position
+  // Simulate the array after moving active to over's position. With active taken
+  // out, `overIndex` is past the over item when active comes from above it and
+  // before it otherwise: where `computeDropIndex` and the drop line put it.
   const clonedItems = [...items]
   const [moved] = clonedItems.splice(activeIndex, 1)
-  clonedItems.splice(overIndex > activeIndex ? overIndex - 1 : overIndex, 0, moved as FlatBlock)
-
-  // The item is now at this index in the cloned array
-  const projectedIndex = overIndex > activeIndex ? overIndex - 1 : overIndex
+  clonedItems.splice(overIndex, 0, moved as FlatBlock)
+  const projectedIndex = overIndex
 
   const previousItem: FlatBlock | undefined = clonedItems[projectedIndex - 1]
   const nextItem: FlatBlock | undefined = clonedItems[projectedIndex + 1]

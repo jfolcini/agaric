@@ -107,19 +107,21 @@ pub async fn build_recurrence_sibling_in_tx(
     // Both are `Err(AppError::Validation)` and propagate via `?` here so
     // The IMMEDIATE tx rolls back cleanly — same shape as the
     // `set_property_in_tx` propagation below, no half-formed sibling.
-    // Each completion shifts the block's CURRENT date forward by
-    // one interval and writes it back, so the next recurrence step uses
-    // this freshly-shifted date as its base. For `monthly` rules this
-    // makes the month-end clamp intentionally sticky: once Jan-31 clamps
-    // to Feb-28 it shifts to Mar-28, Apr-28, … and never recovers day-31
-    // (Org-mode in-place-shift semantics). See the clamp site in
-    // `parser.rs::shift_date_once` ("monthly" arm) for the full contract.
+    let origin_id = series_origin(&mut *tx, block_id).await?;
+    let first = sqlx::query!(
+        "SELECT due_date, scheduled_date FROM blocks WHERE id = ?1",
+        origin_id
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+    let first_due = first.as_ref().and_then(|b| b.due_date.as_deref());
+    let first_sched = first.as_ref().and_then(|b| b.scheduled_date.as_deref());
     let shifted_due = match original.due_date.as_ref() {
-        Some(d) => shift_date(d, &rule)?,
+        Some(d) => shift_date(d, &rule, first_due)?,
         None => None,
     };
     let shifted_sched = match original.scheduled_date.as_ref() {
-        Some(d) => shift_date(d, &rule)?,
+        Some(d) => shift_date(d, &rule, first_sched)?,
         None => None,
     };
 
@@ -142,7 +144,6 @@ pub async fn build_recurrence_sibling_in_tx(
     {
         return Ok((RecurrenceOutcome::Skipped, Vec::new()));
     }
-    let origin_id = series_origin(&mut *tx, block_id).await?;
 
     let (next, op_records) = create_recurrence_sibling(
         &mut *tx,

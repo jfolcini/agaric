@@ -21,6 +21,11 @@ export function useRetainedText(
   return [text, setText]
 }
 
+/** The text the view of `key` opens with next. */
+export function retainText(key: string, text: string): void {
+  retained.set(key, text)
+}
+
 export function _resetRetainedTextForTest(): void {
   retained.clear()
 }

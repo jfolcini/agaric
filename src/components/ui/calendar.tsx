@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { getDateLocale } from '@/lib/date-locale'
 import { i18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -117,6 +118,19 @@ const BASE_CLASS_NAMES = {
   week_number_header: 'text-xs text-muted-foreground w-8',
 } as const
 
+// Hoisted to module scope: react-day-picker works its month out again when the
+// identity changes. Each name is read from the catalog as it is asked for.
+const LABELS: NonNullable<DayPickerProps['labels']> = {
+  labelDayButton: (date, { today, selected }) => {
+    const day = format(date, 'PPPP', { locale: getDateLocale() })
+    const named = today ? i18n.t('calendar.dayToday', { day }) : day
+    return selected ? i18n.t('calendar.daySelected', { day: named }) : named
+  },
+  labelPrevious: () => i18n.t('calendar.previousMonth'),
+  labelNext: () => i18n.t('calendar.nextMonth'),
+  labelWeekNumber: (weekNum) => i18n.t('calendar.week', { weekNum }),
+}
+
 // Hoisted to module scope (no closure deps) so its identity is stable across
 // every <Calendar> render — react-day-picker's `components` map otherwise sees
 // a brand-new component each render and remounts the chevrons.
@@ -200,7 +214,7 @@ const CalendarMonthCaption: CustomComponents['MonthCaption'] = ({
   const { t } = useTranslation()
   const { formatters } = useDayPicker()
   const { picker, togglePicker, toggleRefs } = use(CalendarViewContext)
-  const month = formatters.formatMonthDropdown(calendarMonth.date)
+  const month = format(calendarMonth.date, 'LLLL', { locale: getDateLocale() })
   const year = formatters.formatYearDropdown(calendarMonth.date)
   return (
     <div {...divProps}>
@@ -285,7 +299,7 @@ function MonthPicker() {
                 closePicker()
               }}
             >
-              {format(month, 'LLL')}
+              {format(month, 'LLL', { locale: getDateLocale() })}
             </Button>
           )
         })}
@@ -411,6 +425,8 @@ const Calendar = ({
     <div ref={ref} data-slot="calendar" data-editor-portal="">
       <CalendarViewContext value={view}>
         <DayPicker
+          locale={getDateLocale()}
+          labels={LABELS}
           showOutsideDays={showOutsideDays}
           className={cn('p-3', className)}
           classNames={{

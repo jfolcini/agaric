@@ -397,19 +397,17 @@ describe(' Phase 1 — SearchPanel page grouping', () => {
     })
   })
 
-  it('renders the page-name-only label for content-less page hits', async () => {
+  it("renders the page-name-only label for a hit on the page's name alone", async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'search_blocks') {
         return {
           items: [
-            // A page-type hit on the title (no content snippet) —
-            // Recommendation: "1 match (in name)".
             makeSearchRow({
               id: 'PAGE_A',
               block_type: 'page',
               content: 'Project Alpha',
               page_id: null,
-              snippet: null,
+              snippet: 'Project \u{E000}Alpha\u{E001}',
             }),
           ],
           next_cursor: null,

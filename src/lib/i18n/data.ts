@@ -177,6 +177,10 @@ export const data: Record<string, string> = {
   // An export's `.agaric/space.json` restores the space's
   // property definitions and the titles its file names cannot spell.
   'data.importSpaceFileFailed': 'The export’s .agaric/space.json could not be restored: {{reason}}',
+  'data.importTimeDropped': '{{name}}: “{{line}}” was read as a day, without its time.',
+  'data.importOldEncoding':
+    '{{name}} is not UTF-8. It was read as an older Windows text file: check its accented letters.',
+  'data.importBrokenLetters': 'Some letters of {{name}} could not be read, and show as \uFFFD.',
   'data.importPropertyDefFailed': 'The property “{{key}}” could not be restored: {{reason}}',
   'data.importTagFailed': 'The tag “{{name}}” could not be restored: {{reason}}',
 
@@ -341,6 +345,8 @@ export const data: Record<string, string> = {
   // {{reason}} = the error message.
   'data.mirrorFailed': 'The mirror folder was not changed: {{reason}}',
   'data.mirrorPaused': 'Paused: {{reason}}',
+  'data.mirrorPausedFolderMissing': 'The Markdown mirror is paused: its folder is missing',
+  'data.mirrorPausedNotice': 'The Markdown mirror is paused',
 
   // Translators: Markdown mirror: lists of files changed outside Agaric or failing (headings,
   // empty message, rows: {{path}} = file path, {{message}} = the error), and a warning toast after
