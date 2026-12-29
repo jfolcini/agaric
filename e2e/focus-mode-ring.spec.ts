@@ -18,3 +18,17 @@ test('Focus mode started from the sidebar gives the notes the keys, without a ri
   await expect(notes).toBeFocused()
   await expect(notes).toHaveCSS('outline-style', 'none')
 })
+
+test('Focus mode started from the command palette draws no ring round the notes @editor @search', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await page.keyboard.press('Control+k')
+  await page.getByTestId('command-palette-input').fill('focus mode')
+  await page.getByRole('option', { name: /Focus mode/ }).waitFor()
+  await page.keyboard.press('Enter')
+  const notes = page.locator('#main-content')
+  await expect(notes).toBeFocused()
+  await expect(notes).toHaveCSS('outline-style', 'none')
+})

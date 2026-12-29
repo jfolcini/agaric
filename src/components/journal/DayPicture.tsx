@@ -18,6 +18,7 @@ import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTheme } from '@/hooks/useTheme'
 import { type DrawDay, LOOKS } from '@/lib/looks'
+import { marksPicture } from '@/lib/mark-above'
 
 /**
  * The picture's box, and in it the print, with its strength in light and dark, the cap
@@ -103,6 +104,8 @@ export function DayPicture({
 
   const boxRef = useRef<HTMLDivElement>(null)
   const inPlace = place === 'phone' || outlet != null
+  const shown = draw != null && inPlace ? place : null
+  useLayoutEffect(() => (shown === null ? undefined : marksPicture(shown)(boxRef.current)), [shown])
   useLayoutEffect(() => {
     const box = boxRef.current
     if (!inPlace || box == null || draw == null || place == null) return
@@ -145,13 +148,13 @@ export function DayPicture({
     return () => observer.disconnect()
   }, [place, date, outlet])
 
-  if (draw == null || place == null || !inPlace) return null
+  if (shown === null) return null
   const box = (
     <div
       key={date}
       ref={boxRef}
       aria-hidden="true"
-      data-day-picture={place}
+      data-day-picture={shown}
       className="pointer-events-none absolute -z-1 animate-in fade-in-0 duration-slow print:hidden"
     />
   )

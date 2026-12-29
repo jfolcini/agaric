@@ -86,12 +86,10 @@ export interface AgendaGroup {
   /** The day it lists (`groupByDate` only); `null` for *Overdue* and *No date*. */
   date?: string | null | undefined
   /**
-   * Which fixed `SpecialLabel` bucket this group is (`groupByDate` only);
-   * `null`/absent for a raw date bucket and for every group produced by
-   * the other `groupBy*` functions. Exists so callers can derive a render
-   * key that does not collide when a raw date bucket's (possibly
-   * unformatted) label happens to spell a special label verbatim —
-   * see `getAgendaGroupKey`.
+   * Which fixed `SpecialLabel` bucket this group is; `null`/absent for a
+   * raw date bucket, a page, a level and a state. The renderer translates by
+   * it, and `getAgendaGroupKey` keys by it, so neither takes a date's or a
+   * page's own text for a special label.
    */
   special?: SpecialLabel | null | undefined
 }
@@ -111,7 +109,7 @@ export interface AgendaGroup {
  * just a repeated heading.
  *
  * Namespacing by `special` before falling back to `label` keeps the two
- * apart: the four fixed `SpecialLabel` values and an arbitrary `label`
+ * apart: the fixed `SpecialLabel` values and an arbitrary `label`
  * string can never collide here even when their raw text is identical,
  * because they are tagged into different namespaces before being joined.
  */
@@ -163,6 +161,9 @@ export function compareGroupSortKeys(a: GroupSortKey, b: GroupSortKey): number {
   return compareNullableDateStrings(dateA, dateB)
 }
 
+/** The groups that hold no value of their own: their label is the app's, not the user's. */
+export type SpecialLabel = DateLabel | 'No page' | 'No priority' | 'No state'
+
 /**
  * The four fixed non-date buckets `groupByDate` can produce, kept as a
  * distinct type rather than folding into the same `string` space as a raw
@@ -170,7 +171,7 @@ export function compareGroupSortKeys(a: GroupSortKey, b: GroupSortKey): number {
  * rejects a non-ISO string like `'Today'` at every validated write path, so
  * reaching a collision needs a hand-edited database or a sync-protocol bug.
  */
-export type SpecialLabel = 'Overdue' | 'Today' | 'Tomorrow' | 'No date'
+type DateLabel = 'Overdue' | 'Today' | 'Tomorrow' | 'No date'
 
 /**
  * Group blocks by the day `dayOf` lists them under, seen from `today`. Returns
@@ -189,7 +190,7 @@ export function groupByDate(blocks: BlockRow[], dayOf: DayOf, today: string): Ag
   // single `Map<string, BlockRow[]>`, where a `due_date` that happened to
   // spell a label (e.g. the literal string "Today") would merge into that
   // label's group and inherit its semantics.
-  const specialGroups = new Map<SpecialLabel, BlockRow[]>()
+  const specialGroups = new Map<DateLabel, BlockRow[]>()
   const dateGroups = new Map<string, BlockRow[]>()
 
   const pushTo = <K>(map: Map<K, BlockRow[]>, key: K, block: BlockRow): void => {
@@ -233,11 +234,11 @@ export function groupByDate(blocks: BlockRow[], dayOf: DayOf, today: string): Ag
   // `{}['constructor']` / `'constructor' in {}` are truthy through the
   // prototype chain — so a due_date of `'constructor'` would have resolved to
   // `Object.prototype.constructor` and been destructured as `[rank, date]`.
-  // Now it is indexed ONLY by the closed `SpecialLabel` union: raw dates go to
+  // Now it is indexed ONLY by the closed `DateLabel` union: raw dates go to
   // `dateGroups` (a real Map) and build their sort key inline, never through
   // this object. Keep it that way — if a raw date ever reaches this lookup,
   // it needs to be a Map again.
-  const specialSortKey: Record<SpecialLabel, GroupSortKey> = {
+  const specialSortKey: Record<DateLabel, GroupSortKey> = {
     Overdue: [GROUP_RANK.beforeDates, null],
     Today: [GROUP_RANK.dated, today],
     Tomorrow: [GROUP_RANK.dated, tomorrow],
@@ -298,6 +299,7 @@ export function groupByPriority(blocks: BlockRow[]): AgendaGroup[] {
   const buckets = PRIORITY_LEVELS.map((lv): AgendaGroup => ({ label: `P${lv}`, blocks: [] }))
   const noPriority: AgendaGroup = {
     label: 'No priority',
+    special: 'No priority',
     blocks: [],
     className: 'text-muted-foreground',
   }
@@ -325,7 +327,12 @@ export function groupByState(blocks: BlockRow[]): AgendaGroup[] {
     blocks: [],
     className: CLASS_MAP[state],
   }))
-  const noState: AgendaGroup = { label: 'No state', blocks: [], className: 'text-muted-foreground' }
+  const noState: AgendaGroup = {
+    label: 'No state',
+    special: 'No state',
+    blocks: [],
+    className: 'text-muted-foreground',
+  }
   for (const block of blocks) {
     const bucket = buckets[states.indexOf(block.todo_state)] ?? noState
     bucket.blocks.push(block)
@@ -419,6 +426,7 @@ export function groupByPage(blocks: BlockRow[], pageTitles: Map<string, string>)
   if (noPageBlocks) {
     result.push({
       label: 'No page',
+      special: 'No page',
       blocks: noPageBlocks,
       className: 'text-muted-foreground',
     })

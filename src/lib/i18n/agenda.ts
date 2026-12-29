@@ -112,6 +112,10 @@ export const agenda: Record<string, string> = {
   // belong to no page.
   'agenda.noPage': 'No page',
 
+  // Translators: the same tab grouped by priority, or by state: the heading over the tasks without one.
+  'agenda.noPriority': 'No priority',
+  'agenda.noState': 'No state',
+
   // Translators: The name of the small "blocked" icon on a task that waits for another task, and
   // the text a tap on it opens;
   // {{title}} = the text of the task it waits for. The last string is a warning toast (brief

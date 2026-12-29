@@ -1,3 +1,4 @@
+import { formatBytes } from '@/lib/format'
 import { logger } from '@/lib/logger'
 
 /** Simple extension-based MIME type guesser for attachment uploads. */
@@ -132,11 +133,10 @@ export function isAttachmentAllowed(
     }
   }
   if (sizeBytes > MAX_ATTACHMENT_BYTES) {
-    const mb = (sizeBytes / 1_048_576).toFixed(1)
     return {
       ok: false,
       reason: 'blockTree.attachmentTooLarge',
-      i18nContext: { size: `${mb} MB` },
+      i18nContext: { size: formatBytes(sizeBytes) },
     }
   }
   return { ok: true }

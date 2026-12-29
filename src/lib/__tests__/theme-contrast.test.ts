@@ -690,25 +690,45 @@ describe('text and surfaces keep their order in every theme', () => {
   )
 })
 
+// Light's own pale callouts are as light as a look's tinted page, where they read as holes.
+it.each(LOOK_THEMES.filter(({ dark }) => !dark))(
+  '$theme — every callout is darker than the page it stands on',
+  (theme) => {
+    for (const callout of CALLOUTS) {
+      expect(tokenRatio(theme, false, 'background', callout), callout).toBeGreaterThanOrEqual(1.1)
+      expect(relativeLuminance(resolveToken(theme, false, callout))).toBeLessThan(
+        relativeLuminance(resolveToken(theme, false, 'background')),
+      )
+    }
+  },
+)
+
 // ─────────────────────────────────────────────────────────────────────────
-// Edges on a dark popover: its surface is a step lighter than the page, which
-// the page's own hairlines sink into. A field there fills with `bg-input/30`.
+// Edges on a dark popover or card: its surface is a step lighter than the page,
+// which the page's own hairlines sink into. A field there fills with `bg-input/30`.
 // ─────────────────────────────────────────────────────────────────────────
 
-const POPOVER_BLOCK = themeBlock(':where(.dark .bg-popover)')
+type Surface = 'popover' | 'card'
 
-function popoverEdge(theme: Theme, highContrast: boolean, token: 'border' | 'input'): Oklch {
-  const css = highContrast ? HIGH_CONTRAST_EVERY_ELEMENT : POPOVER_BLOCK
+function edgeOn(
+  surface: Surface,
+  theme: Theme,
+  highContrast: boolean,
+  token: 'border' | 'input',
+): Oklch {
+  const css = highContrast
+    ? HIGH_CONTRAST_EVERY_ELEMENT
+    : themeBlock(`:where(.dark .bg-${surface})`)
   const value = new RegExp(`--${token}: ([^;]+);`).exec(css)?.[1] ?? ''
   return evaluate(value, (name) => resolveToken(theme, highContrast, name))
 }
 
-describe('a dark popover shows its borders and fields', () => {
+describe.each(['popover', 'card'] as const)('a dark %s shows its borders and fields', (ground) => {
   it.each(DARK_THEME_CASES)('$label — borders and field outlines', ({ theme, highContrast }) => {
-    const surface = resolveToken(theme, highContrast, 'popover')
+    const surface = resolveToken(theme, highContrast, ground)
     for (const token of ['border', 'input'] as const) {
       expect(
-        contrastRatio(popoverEdge(theme, highContrast, token), surface),
+        contrastRatio(edgeOn(ground, theme, highContrast, token), surface),
       ).toBeGreaterThanOrEqual(1.5)
     }
   })
@@ -716,8 +736,8 @@ describe('a dark popover shows its borders and fields', () => {
   it.each(DARK_THEME_CASES.filter(({ highContrast }) => !highContrast))(
     '$label — a placeholder on the fill',
     ({ theme }) => {
-      const surface = resolveToken(theme, false, 'popover')
-      const fill = mixOklab(popoverEdge(theme, false, 'input'), 0.3, surface)
+      const surface = resolveToken(theme, false, ground)
+      const fill = mixOklab(edgeOn(ground, theme, false, 'input'), 0.3, surface)
       expect(
         contrastRatio(resolveToken(theme, false, 'muted-foreground'), fill),
       ).toBeGreaterThanOrEqual(AA_NORMAL)

@@ -128,4 +128,48 @@ test.describe('Shared primitives on a dark desktop @pages @editor @journal', () 
     await expect(hint).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
     await expect(hint).toHaveCSS('color', await tokenColor(page, 'text-muted-foreground', 'color'))
   })
+
+  test('an upright divider stands in the middle of the controls it divides', async ({ page }) => {
+    const centred = async (bar: Page | Locator) => {
+      const divider = bar.locator('[data-slot="separator"][data-orientation="vertical"]').first()
+      await expect(divider).toBeVisible()
+      const off = await divider.evaluate((el) => {
+        const middle = (node: Element | null) => {
+          const box = node?.getBoundingClientRect()
+          return box ? box.top + box.height / 2 : Number.NaN
+        }
+        return middle(el) - middle(el.previousElementSibling)
+      })
+      expect(Math.abs(off)).toBeLessThanOrEqual(0.5)
+    }
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, SEED_IDS.BLOCK_GS_2)
+    await page.keyboard.press('Control+a')
+    await centred(page.getByTestId('selection-bubble-menu'))
+    await page.keyboard.press('Escape')
+
+    await navigateToView(page, 'Search')
+    await centred(page)
+  })
+
+  test('a message is set in the app’s type, its button the outlined small one', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, SEED_IDS.BLOCK_GS_2)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Delete')
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('font-size', '14px')
+    const face = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
+    await expect(toast).toHaveCSS('font-family', face)
+    const undo = toast.getByRole('button', { name: 'Undo' })
+    await expect(undo).toHaveCSS(
+      'background-color',
+      await tokenColor(page, 'bg-background', 'backgroundColor'),
+    )
+    await expect(undo).toHaveCSS('border-top-width', '1px')
+    await expect(undo).toHaveCSS('height', '28px')
+  })
 })

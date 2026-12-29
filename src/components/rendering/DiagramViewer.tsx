@@ -31,6 +31,7 @@ import {
 import { IconButton } from '@/components/ui/icon-button'
 import { useZoomPan } from '@/hooks/useZoomPan'
 import { saveBlob } from '@/lib/attachment-utils'
+import { stopContextMenu } from '@/lib/browser-menu'
 import { writeText } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -42,7 +43,7 @@ const FIT_MARGIN = 32
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
 const STOP_BUBBLING = {
   onClick: stop,
-  onContextMenu: stop,
+  onContextMenu: stopContextMenu,
   onTouchStart: stop,
   onTouchMove: stop,
   onTouchEnd: stop,

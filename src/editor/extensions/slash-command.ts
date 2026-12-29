@@ -130,7 +130,12 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
           cmdEditor.chain().focus().deleteRange(range).run()
           extensionOptions.onCommand(props as PickerItem)
         },
-        render: () => createSuggestionRenderer('Slash commands', slashCommandPluginKey, '/'),
+        render: () =>
+          createSuggestionRenderer(
+            t('editor.suggestion.slashCommands'),
+            slashCommandPluginKey,
+            '/',
+          ),
       }),
     ]
   },

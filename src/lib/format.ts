@@ -46,6 +46,8 @@ export function truncateId(id: string, len = 12): string {
   return `${id.slice(0, len)}...`
 }
 
+const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
+
 /**
  * Format a byte count for human display. Uses 1024-based units
  * because file sizes coming from `File.size` are byte counts of file
@@ -56,13 +58,28 @@ export function truncateId(id: string, len = 12): string {
  *   formatBytes(512)       -> "512 B"
  *   formatBytes(2048)      -> "2.0 KB"
  *   formatBytes(5_242_880) -> "5.0 MB"
+ *
+ * The number and the unit are the app language's ("5,0 MB", "5,0 Mo"), or `locale`'s.
  */
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
-  const value = bytes / 1024 ** i
-  return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+export function formatBytes(bytes: number, locale = getAppLocaleTag()): string {
+  const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0
+  const i = Math.min(
+    SIZE_UNITS.length - 1,
+    Math.floor(Math.log(Math.max(size, 1)) / Math.log(1024)),
+  )
+  const digits = i === 0 ? 0 : 1
+  const parts = new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: SIZE_UNITS[i],
+    unitDisplay: 'narrow',
+    useGrouping: false,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).formatToParts(size / 1024 ** i)
+  const unit = parts.find((part) => part.type === 'unit')?.value ?? ''
+  const number = parts.filter((part) => part.type !== 'unit' && part.type !== 'literal')
+  // CLDR writes the 1000-based "kB"; a file manager writes "KB".
+  return `${number.map((part) => part.value).join('')} ${unit.replace('k', 'K')}`
 }
 
 /** Crockford base32 alphabet used by ULIDs. */

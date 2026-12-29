@@ -16,6 +16,7 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLongPress } from '@/hooks/useLongPress'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { stopContextMenu } from '@/lib/browser-menu'
 import { haptic } from '@/lib/haptics'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { shouldReduceMotion } from '@/lib/preferences'
@@ -181,7 +182,7 @@ function menuEvents(onClose: () => void) {
       onClose()
     },
     onKeyDown: stop,
-    onContextMenu: stop,
+    onContextMenu: stopContextMenu,
     // A prevented press starts no hold in a list row (`NewTabTarget`).
     onPointerDown: (e: React.PointerEvent) => e.preventDefault(),
     onTouchStart: stop,

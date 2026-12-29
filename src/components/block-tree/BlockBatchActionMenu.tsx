@@ -29,6 +29,7 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { TagCacheRow } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
+import { marksTextBar } from '@/lib/mark-above'
 import { notify } from '@/lib/notify'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { TASK_STATES } from '@/lib/task-states'
@@ -122,6 +123,7 @@ function SelectionBar({
   return (
     <>
       <div
+        ref={marksTextBar}
         // Above the block list, which stacks its rows at z-10, and opaque: rows
         // scroll under it and must not show through. On a phone it sticks to the foot of the
         // screen, past the scroller's own room there, or under the last block of a short page.

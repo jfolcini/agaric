@@ -152,7 +152,8 @@ test('beside the notes a task’s chips and page stand under its text @journal',
   expect(chip.y).toBeGreaterThanOrEqual(text.bottom)
   expect(chip.x).toBeCloseTo(text.x, 0)
   expect(from.y).toBeGreaterThanOrEqual(text.bottom)
-  expect(from.right).toBeCloseTo((await box(tasks(page))).right, 0)
+  // The row's tint hangs 12 px past its text.
+  expect(from.right).toBeCloseTo((await box(errand)).right - 12, 0)
 })
 
 test('a long task list scrolls under its tabs, with Completed still in the window @journal', async ({

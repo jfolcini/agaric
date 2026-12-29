@@ -14,7 +14,7 @@
 
 import { addMonths } from 'date-fns'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { TasksBesideContext } from '@/components/agenda/ColumnScrollArea'
@@ -43,6 +43,7 @@ import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
 import type { DayEntry } from '@/lib/date-utils'
 import { formatDate, formatJournalTitle, getCalendarMonthRange } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { marksSideTasks } from '@/lib/mark-above'
 import { cn } from '@/lib/utils'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
@@ -196,6 +197,10 @@ export function JournalPage({
   // loop from the registry re-running register() on every parent render.
   const journalDomRef = useRef<HTMLDivElement | null>(null)
   useRegisterPrimaryFocus(journalDomRef)
+  useLayoutEffect(
+    () => (tasksBeside ? marksSideTasks(journalDomRef.current) : undefined),
+    [tasksBeside],
+  )
   const journalRef = useCallback(
     (node: HTMLDivElement | null) => {
       setJournalContainerEl(node)

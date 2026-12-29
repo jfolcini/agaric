@@ -4,7 +4,6 @@
  * handles click-to-navigate. A wide cell also has the day's first words and tasks.
  */
 
-import { format } from 'date-fns'
 import { Repeat } from 'lucide-react'
 import type React from 'react'
 
@@ -12,9 +11,8 @@ import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { DROP_DAY_CLASS } from '@/hooks/useDropDay'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
-import { getDateLocale } from '@/lib/date-locale'
 import { getSourceColor } from '@/lib/date-property-colors'
-import type { DayEntry } from '@/lib/date-utils'
+import { type DayEntry, dateFormatter } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { clampText } from '@/lib/text-utils'
 import { cn } from '@/lib/utils'
@@ -39,6 +37,8 @@ export interface MonthDayDetail {
 }
 
 const MAX_TASKS = 2
+
+const FULL_DATE = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } as const
 
 /** A name is heard to its end, so it has no more of a long line than a cell can show. */
 const MAX_LABEL_CHARS = 120
@@ -171,7 +171,7 @@ function dayLabel(
   agendaCount: number,
   backlinkCount: number,
 ): string {
-  const parts = [format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })]
+  const parts = [dateFormatter(FULL_DATE).format(entry.date)]
   if (words) parts.push(clampText(words, MAX_LABEL_CHARS))
   else if (entry.pageId) parts.push(t('journal.dayCellHasNotes'))
   if (agendaCount > 0) parts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))

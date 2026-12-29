@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { BugReport } from '@/lib/bindings'
 import { formatOpLog, formatReportBody } from '@/lib/bug-report'
+import { i18n } from '@/lib/i18n'
 
 const METADATA: BugReport = {
   app_version: '0.1.0',
@@ -26,6 +27,16 @@ describe('formatOpLog (#6563)', () => {
     expect(formatOpLog(OP_LOG)).toBe(
       'table 8.0 KB, indexes 4.0 KB; edit_block 900 rows / 5.0 MB, create_block 4 rows / 512 B',
     )
+  })
+
+  it('is in English whatever the app’s language, as the issue is', async () => {
+    const english = formatOpLog(OP_LOG)
+    await i18n.changeLanguage('fr')
+    try {
+      expect(formatOpLog(OP_LOG)).toBe(english)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('says empty for an op log with no rows', () => {
