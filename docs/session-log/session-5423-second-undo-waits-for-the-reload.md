@@ -1,4 +1,4 @@
-# Session 5422 — a spec's second Ctrl+Z waits for the first one's reload
+# Session 5423 — a spec's second Ctrl+Z waits for the first one's reload
 
 `copy-blocks.spec.ts` "a few hundred blocks cut and pasted at once" failed once in the coverage-map lane (run 52439267493), on the real commands: after the second `Ctrl+Z` the page kept its three blocks for 30 seconds.
 
