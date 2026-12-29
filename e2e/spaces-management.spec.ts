@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E coverage for the Spaces flagship feature — switching,
  * creating, renaming, recolouring, deleting, and moving pages between

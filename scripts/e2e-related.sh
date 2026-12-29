@@ -304,10 +304,10 @@ PW_PICK=(${LANE_SPECS[@]+"${LANE_SPECS[@]}"})
 
 BRIDGE_FULL=${BRIDGE_FULL:-$PW_FULL}
 listed=''
-if [ -z "$BRIDGE_FULL" ] && ! listed=$(bash "$SCRIPTS/real-backend-specs.sh" "$REPO_ROOT/playwright.config.ts"); then
+if [ -z "$BRIDGE_FULL" ] && ! listed=$(bash "$SCRIPTS/real-backend-specs.sh" "$REPO_ROOT/e2e" | sed "s|^$REPO_ROOT/||"); then
   BRIDGE_VERDICT=whole
   BRIDGE_PICK=()
-  echo "Bridge: REAL_BACKEND_SPECS unreadable — the whole lane"
+  echo "Bridge: no @real-backend spec found — the whole lane"
   echo "  just e2e-bridge"
 else
   changed_listed=() mapped_listed=()

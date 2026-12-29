@@ -10,8 +10,10 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { readAppCss } from '@/__tests__/helpers/app-css'
+
 const root = resolve(__dirname, '../../..')
-const css = readFileSync(resolve(root, 'src/index.css'), 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '')
+const css = readAppCss().replaceAll(/\/\*[\s\S]*?\*\//g, '')
 const doc = readFileSync(resolve(root, 'docs/features/appearance.md'), 'utf8')
 
 /** Each top-level rule's prelude and body. */
@@ -50,7 +52,7 @@ function declared(prelude: string, required = true): Set<string> {
     rule.prelude.split(',').some((selector) => selector.trim() === prelude),
   )
   if (required && matching.length === 0) {
-    throw new Error(`no top-level \`${prelude}\` rule in src/index.css`)
+    throw new Error(`no top-level \`${prelude}\` rule in src/styles/`)
   }
   for (const { body } of matching) {
     for (const [, name] of body.matchAll(/(?:^|[\s;{])(--[\w-]+)\s*:/g)) names.add(name as string)

@@ -1,0 +1,160 @@
+/* ── main-content ScrollArea viewport wrapper height ──────────
+ *
+ * Radix ScrollAreaPrimitive.Viewport wraps its children in an
+ * internal `<div>` with `display: table` **as an inline style** and
+ * intrinsic (content-based) height. The inline style wins over
+ * ordinary CSS, preventing descendant elements from using `h-full` /
+ * `height: 100%` to fill the viewport's available vertical space
+ * (e.g. GraphView collapses to ~content height on first render even
+ * though the view-transition-wrapper carries `h-full min-h-0 flex-col`).
+ *
+ * Scope the fix to the `main-content` ScrollArea only: promote the
+ * Radix wrapper to a flex column that fills the viewport's height so
+ * `h-full` on the direct child (view-transition-wrapper) resolves
+ * against the visible viewport. `!important` is required to override
+ * Radix's inline `display: table`. Content taller than 100% overflows
+ * and scrolls normally — no regression for scroll-growing views.
+ *
+ * Other ScrollArea instances (TabBar horizontal, PageOutline, page
+ * browser list) are untouched by this rule.
+ */
+[data-slot='main-content'] > [data-slot='scroll-area-viewport'] > div:first-child {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 100% !important;
+}
+
+/* ── The row of recent pages ──────────────────────────────────
+ * `QuickAccessBar` slides under the top bar as the reader scrolls down, and the view's
+ * header moves up with it. The scroller begins behind them, a row's height higher, with
+ * as much more room at its top, and its pane, whose top follows them, cuts it off. So the
+ * scroller never changes, and the text stays where it is. The pane cuts by `overflow`: a
+ * `clip-path` would also cut what is `fixed` in here, such as the toolbar at a tablet's foot.
+ * What sticks in the scroller would stick behind them: a bar of the text stands at
+ * `--recents-foot`, where the row ends now, and a column beside the text at `--recents-h`,
+ * so that it does not move.
+ * `--recents-shift` is what slides, and all the rest follows from it: a row that comes or goes
+ * with its view changes `--recents-h`, and nothing may slide for that. */
+@property --recents-shift {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+:root {
+  --recents-h: 0px;
+  --recents-foot: 0px;
+}
+[data-slot='sidebar-inset']:has(> [data-recents]) {
+  --recents-h: calc(2.25rem + 1px);
+  --recents-shift: 0px;
+  --recents-foot: calc(var(--recents-h) + var(--recents-shift));
+  transition: --recents-shift var(--duration-moderate) var(--ease-out);
+  @variant coarse {
+    --recents-h: calc(2.75rem + 1px);
+  }
+
+  > :is([data-recents], [data-slot='view-header-outlet']) {
+    translate: 0 var(--recents-shift);
+  }
+  > [data-recents] {
+    height: var(--recents-h);
+    clip-path: inset(calc(-1 * var(--recents-shift)) 0 0);
+    transition: visibility var(--duration-moderate);
+  }
+  > [data-slot='main-content'] {
+    margin-top: var(--recents-shift);
+  }
+  > [data-slot='main-content'] > [data-slot='scroll-area-viewport'] {
+    margin-top: calc(-1 * var(--recents-foot));
+    scroll-padding-top: var(--recents-h);
+    &::-webkit-scrollbar-track {
+      margin-top: var(--recents-h);
+    }
+    > div::before {
+      content: '';
+      flex: none;
+      height: var(--recents-h);
+    }
+  }
+}
+/* Away while the reader goes down, and while the text's own bar stands at the top; not
+ * while the keyboard is on it. */
+[data-slot='sidebar-inset']:has(
+    > [data-recents='down'],
+    > [data-recents='up']
+      ~ [data-slot='main-content']
+      :is(.formatting-toolbar:not([data-pinned]), .batch-toolbar)
+  ):not(:has(> [data-recents] :focus-visible)) {
+  --recents-shift: calc(-1 * var(--recents-h));
+  > [data-recents] {
+    visibility: hidden;
+  }
+}
+
+/* ── Focus mode (#7600) ───────────────────────────────────────
+ * The title, its tags and the notes: `display: none`, so neither Tab nor a screen reader reaches
+ * the rest. `QuickAccessBar` takes itself out. On touch the text's bar is pinned over the keyboard
+ * and stays. */
+[data-focus-mode] {
+  :is(
+    [data-slot='sidebar'],
+    [data-slot='app-header'],
+    [data-slot='tab-bar'],
+    [data-slot='title-actions'],
+    [data-slot='feature-page-header-actions'],
+    [data-slot='feature-page-header-kebab'],
+    [data-slot='below-notes'],
+    [data-view-toolbar]:not(:has([data-pinned]))
+  ) {
+    display: none !important;
+  }
+  /* What the pinned bar keeps clear of on its left. */
+  [data-slot='sidebar-inset'] {
+    --sidebar-cover: 0px !important;
+  }
+}
+
+/* ── Snippet match highlighting ─────────────────────────────
+ *
+ * `.search-result-mark` wraps each FTS5 match span inside the
+ * `SnippetHighlight` React renderer (`src/components/search/SnippetHighlight.tsx`).
+ * The component never invokes `dangerouslySetInnerHTML`; the highlight is
+ * a real `<mark>` React node.
+ *
+ * Not `--accent`: that is the neutral hover / selected-row fill, so a match
+ * would vanish inside the selected result. `--status-pending` is the soft
+ * yellow chip pair, ≥ 4.5:1 in every theme (`theme-contrast.test.ts`). Bold
+ * weight on top of the fill keeps it scan-friendly at text-sm.
+ */
+.search-result-mark {
+  background-color: var(--status-pending);
+  color: var(--status-pending-foreground);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  padding-inline: 0.125rem;
+  /* Reset the user-agent yellow `mark` background so the theme token
+   * takes effect across browsers / dark mode without an `!important`. */
+  background-image: none;
+}
+
+/* The group container gets a little vertical breathing room between
+ * each page bucket in the result list. */
+.search-result-group + .search-result-group {
+  margin-top: 0.5rem;
+}
+
+/* ── in-page find — CSS Custom Highlight Registry pseudos ───────────
+ *
+ * The `::highlight(find-match)` / `::highlight(find-match-current)` rules used
+ * to live here, but lightningcss (the build's CSS minifier) does not recognise
+ * the valid Custom Highlight API `::highlight()` pseudo-element and warned on
+ * every build. The styles now live with the feature that owns them and are
+ * injected at runtime — see `ensureHighlightStyles` in
+ * `src/lib/in-page-find/highlighter.ts`.
+ */
+
+/* pdf.js draws a toolbar button's icon as inline text, and our buttons take the PDF text's
+   size and line height from around them, which drops the icon far below its button. */
+.pdfViewer .editToolbar .basic {
+  display: flex;
+}

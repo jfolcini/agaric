@@ -1,3 +1,4 @@
+// @real-backend
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
@@ -117,7 +118,7 @@ test.describe('embed render states @editor @pages', () => {
     const embed = page.getByTestId('embed-container')
     const strip = embed.getByRole('navigation', { name: 'Embed source' })
     await expect(strip).toHaveText('Embedded from Meetings')
-    // The rail's side is square (docs/UX.md § Design tokens, Radius).
+    // The rail's side is square (docs/ux/design-tokens.md, Radius).
     await expect(embed).toHaveCSS('border-top-left-radius', '0px')
     await expect(embed).toHaveCSS('border-bottom-left-radius', '0px')
     // Each row leads with its text; its property chips follow.

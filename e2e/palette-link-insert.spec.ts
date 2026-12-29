@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * `[[` in the quick switcher, opened with Ctrl+O while text is being edited: Enter puts the
  * picked page's link where the caret was. Opening the palette saves the block and closes its

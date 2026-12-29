@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * In-page replace: `Ctrl+H` opens the find bar with its replace row.
  * Replace changes the current match and moves on; Replace all changes every

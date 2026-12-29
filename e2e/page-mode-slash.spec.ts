@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * The slash commands page mode offers leave the backend as block mode's do,
  * against the mock backend: each command runs on the same block of
