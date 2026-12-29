@@ -116,7 +116,7 @@ describe('useDialogOrSheet', () => {
     }
   })
 
-  it('renders mobile content as a bottom sheet even when a caller requests another side', () => {
+  it('renders mobile content as a bottom sheet even when a caller requests another side, marked a dialog', () => {
     mockedUseIsMobile.mockReturnValue(true)
     const { result } = renderHook(() => useDialogOrSheet('dialog'))
     if (!result.current.isMobile) throw new Error('expected mobile parts')
@@ -131,6 +131,8 @@ describe('useDialogOrSheet', () => {
     )
 
     const content = screen.getByRole('dialog')
+    // For `useUndoShortcuts`, which leaves the page behind a dialog alone.
+    expect(content).toHaveAttribute('data-dialog')
     expect(content).toHaveClass('bottom-0', 'inset-x-0')
     // One class per expectation: `.not.toHaveClass(a, b)` passes as soon as a
     // single member is absent, so the grouped form would not actually rule out
