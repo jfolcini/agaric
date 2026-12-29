@@ -1,3 +1,4 @@
+// @real-backend
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { emitMockEvent, expect, seedSearchBlocks, test } from './helpers'
 

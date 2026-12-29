@@ -1,0 +1,370 @@
+/* ── Inline token chip styles ──────────────────────────────────────── */
+
+/* Deleted tag reference: visual affordance for #[ULID] pointing to a
+   soft-deleted or purged tag. */
+.tag-ref-deleted {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* Deleted block reference: visual affordance for ((ULID)) pointing to a
+   soft-deleted or purged block. */
+.block-ref-deleted {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* #4708 — the pickers no longer append a trailing space, so two chips can sit
+   directly against each other and read as one pill. `+` skips bare text, which
+   the static render never puts beside a chip (it wraps it in a span) and the
+   editor does: there its chips, `contenteditable="false"`, touch only where
+   ProseMirror puts its separator between them. */
+:is(.block-link-chip, .tag-ref-chip, .block-ref-chip):not([contenteditable])
+  + :is(.block-link-chip, .tag-ref-chip, .block-ref-chip),
+:is(.block-link-chip, .tag-ref-chip, .block-ref-chip)
+  + .ProseMirror-separator
+  + :is(.block-link-chip, .tag-ref-chip, .block-ref-chip) {
+  margin-inline-start: 0.25em;
+}
+
+/* #6033 — a footnote reference `[^label]`, its number on the page as a
+   superscript; muted when no block of the page defines its label. A definition
+   block's `[^label]:` prefix is the same number, as a small marker. */
+.footnote-ref {
+  @apply font-semibold text-foreground;
+}
+.footnote-ref-missing {
+  @apply font-normal text-muted-foreground;
+}
+.footnote-definition {
+  @apply me-1 font-semibold text-muted-foreground;
+}
+
+/* Page links — [[ULID]] rendered as the page title. Underlined running text
+   in the link colour, as `.external-link` is: a filled chip read as a button
+   (#5332). Only an external link's arrow tells the two apart: it leaves the app. */
+.block-link-chip {
+  @apply rounded-sm text-link underline decoration-link/50 underline-offset-2 transition-colors;
+}
+.block-link-chip:hover,
+.block-link-chip:active {
+  @apply decoration-link;
+}
+/* The page's icon, before its name. Generated, so it is not text: a copy and
+   Find in page pass it by, and `/ ''` keeps it out of the link's accessible
+   name. The no-break space keeps it on the line of the name's first word,
+   which a margin would not. */
+.block-link-chip[data-icon]::before {
+  content: attr(data-icon) '\202F' / '';
+}
+/* Broken / deleted block link: visual affordance for [[ULID]] pointing
+   to a soft-deleted or purged block. Below `.block-link-chip`: same
+   specificity, so its line-through must come later to beat the underline. */
+.block-link-deleted {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* #5686 — Edit as Markdown: a ULID token's title, under it while hovered or
+   while the focused buffer's cursor touches it. Generated content, so it is
+   not text and is never copied; `/ ''` keeps it out of the accessibility
+   tree, where the buffer's live region says it instead. */
+.source-ulid-token {
+  position: relative;
+}
+
+.source-ulid-token[data-ulid-hint]:hover::after,
+.ProseMirror-focused .source-ulid-token[data-ulid-hint][data-ulid-active]::after {
+  @apply rounded-sm bg-muted px-1.5 text-xs text-muted-foreground shadow-(--shadow-resting);
+  content: attr(data-ulid-hint) / '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  pointer-events: none;
+  animation: suggestion-appear var(--duration-fast) var(--ease-out);
+}
+
+.source-ulid-token[data-ulid-deleted]::after {
+  text-decoration: line-through;
+}
+
+/* Tag reference chips — #[ULID] rendered as the tag's name. The tag chip of
+   `Badge`'s `tag` tone, sized to the text around it (#7040): a muted tint, not
+   a strong fill, so a tagged line still reads as prose (#5332). */
+.tag-ref-chip {
+  @apply inline-flex items-center rounded-sm bg-muted font-medium text-muted-foreground;
+  font-size: 0.85em;
+  padding: 0.1em 0.5em;
+  /* More than the padding: a chip must not make its line taller, in Literata too. */
+  margin-block: -0.15em;
+}
+.tag-ref-chip:hover,
+.tag-ref-chip:active {
+  @apply bg-accent text-foreground;
+}
+
+/* Block ref chips — ((ULID)) rendered as content preview chips */
+.block-ref-chip {
+  @apply inline-flex items-center rounded-md bg-block-ref text-block-ref-foreground font-semibold;
+  font-size: 0.85em;
+  padding: 0.1em 0.5em;
+  /* More than the padding: a chip must not make its line taller, in Literata too. */
+  margin-block: -0.15em;
+  /* #4228 — the resolve-store title is capped to one line / 60 chars at the
+     seed (`normalizeBlockRefTitle`, `@/lib/block-title`), but without an
+     explicit bound here a long single line still grows the chip past its
+     container: 60 chars at 0.85em need roughly 25rem, so the bound below
+     genuinely clips a full-length title rather than being a rare edge case.
+     Bound the rendered WIDTH regardless of what lands in the DOM.
+
+     #4239 — this rule deliberately does NOT carry `overflow: hidden`. An
+     earlier draft of this change added it; it was dropped before merge as
+     redundant AND a portability risk, and the measurements are kept here so
+     nobody adds it back. (Against `main` this is an absence, not a removal —
+     `.block-ref-chip` never carried it.) Measured in Chrome 141 with the
+     chips inline in a paragraph (an earlier check rendered them side by
+     side, which cannot show either effect):
+       - Clipping: `.block-ref-chip-label` is a flex item with `min-width: 0`
+         and its own `overflow: hidden`, so it clips ITSELF against this
+         `max-width`. A 60-char title measured scrollWidth 760px against
+         clientWidth 306px inside a 320px chip, and the label's right edge
+         sat 6.8px INSIDE the chip's — identical with and without the
+         declaration. Nothing was ever reaching it.
+       - Baseline: an inline-level box whose `overflow` is not `visible`
+         takes its baseline from the bottom margin edge — but CSS2.1 §10.8.1
+         scopes that to `inline-block`, and flexbox defines its own container
+         baselines with no overflow clause. Chrome agrees: an inline-BLOCK
+         control shifted 7.78px and grew the line box 25.81→33.41px, while
+         this `inline-flex` chip measured byte-identical to the then-`inline-flex`
+         `.block-link-chip` with and without it. So it did no harm HERE — but it only takes one
+         engine reading the older rule to make block-ref chips sit at a
+         different height from every sibling chip, and the declaration was
+         buying nothing to offset that. */
+  max-width: 20rem;
+}
+/* The `…` marker for a clipped title.
+   It CANNOT live on `.block-ref-chip` itself: that rule is `inline-flex`, and
+   `text-overflow` applies only to a BLOCK container. A bare text child of a
+   flex container is wrapped in an ANONYMOUS flex item, which no selector can
+   reach, so it takes `text-overflow`'s initial `clip` — the chip hard-clips
+   mid-glyph with no marker, however the ellipsis is spelled on the parent.
+   Hence a real, addressable child: as a flex item this span is blockified, so
+   `text-overflow` applies to it. `min-width: 0` overrides the flex-item
+   default `min-width: auto`, without which the item refuses to shrink below
+   its own content width and there is no overflow left to ellipsise. */
+.block-ref-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-ref-chip:hover,
+.block-ref-chip:active {
+  @apply bg-block-ref/70;
+}
+
+/* #4551 — the anchor chip in a linked-reference row: the `[[…]]`/`((…))` that
+   names the block the panel is listing references TO. A row can carry several
+   chips, and only this one explains why the row is in the list. An outline
+   (not a background swap) so it composes with every chip type's own fill and
+   with the deleted/hover states.
+
+   #5076 — a hairline hugging the chip. An opaque 2px of `--ring` read as a
+   focus ring or a validation error: this cue is permanent where focus is
+   transient, so it has to sit below focus in weight, not just in thickness. */
+.ref-chip-anchor {
+  outline: 1px solid color-mix(in oklab, var(--ring) 55%, transparent);
+}
+@media (prefers-contrast: more) {
+  /* Opaque and doubled so the hairline does not vanish for the users who asked
+     for more contrast — in the chip's own colour, because `--ring` at full
+     opacity here is byte-for-byte what #5076 removed. */
+  .ref-chip-anchor {
+    outline: 2px solid currentColor;
+  }
+}
+
+/* #4551 — the peek's content pane. A hard cap, not a scroll container: the
+   peek is a glance at the target, and a nested scrollbar inside a popover that
+   itself closes on pointer-leave is a trap; Open is the way to the rest. No
+   fade: a mask on this box would apply to `min(content, 10lh)`, washing out a
+   one-line target rather than marking an overflow. `lh` is the line box the
+   pane actually renders, so the cap holds whatever the content's font-size
+   turns out to be. */
+.ref-peek-content {
+  max-height: 10lh;
+  overflow: hidden;
+}
+
+/* The focus ring on every chip type. `.chip:focus-visible` (0,2,0) outranks
+   `.ref-chip-anchor`'s permanent outline (0,1,0) on specificity, not source
+   order, so a focused anchor chip never reads weaker than an unfocused one
+   (#5076, #5082). */
+.block-link-chip,
+.tag-ref-chip,
+.block-ref-chip {
+  @apply focus-ring-visible;
+}
+
+.block-ref-chip,
+.tag-ref-chip {
+  @variant coarse {
+    font-size: 0.9em;
+    padding: 0.25em 0.75em;
+    /* These are taller than a line: without the room, chips on two lines overlap. */
+    margin-block: 0;
+  }
+}
+
+/* #6532 — a tag chip in a list row's text (`BlockListItem`, a projected
+   occurrence) takes a 44 px tall touch area; in block text it would take taps
+   and caret placement from the lines above and below. Only taller, not wider:
+   chips sit side by side, and a tap between two must not land on the farther
+   one. Anchored at the left edge, not centred: a fractional horizontal
+   translate widens the hit box by a pixel. The area lies under the row's own
+   text and chips (`isolate`, `z-index: -1`): where the text wraps, a tap on
+   another line reaches that line, not the chip above or below it. */
+.tag-chip-row {
+  @variant coarse {
+    isolation: isolate;
+  }
+}
+.tag-chip-row .tag-ref-chip {
+  @apply touch-hit-area;
+  @variant coarse {
+    &::before {
+      left: 0;
+      width: 100%;
+      transform: translateY(-50%);
+      z-index: -1;
+    }
+  }
+}
+
+/* External URL links — both in TipTap editor (a.external-link) and StaticBlock; a page link's look */
+.external-link,
+.anchor-link {
+  @apply text-link underline decoration-link/50 underline-offset-2 transition-colors;
+}
+.external-link:hover,
+.external-link:active,
+.anchor-link:hover,
+.anchor-link:active {
+  @apply decoration-link;
+}
+
+/* ── Issue and pull-request state beside an external link ──────────── */
+/* The one mapping from a state to its look, for the static link and the link
+   preview (`IssueStateIcon`) and the editor's link decoration
+   (`issue-status-icon.ts`): the state's lucide glyph as an SVG mask, painted
+   in a token. An issue closed as completed and one closed with no reason given
+   share the tick, not planned and duplicate the slash; the name tells them apart. */
+[data-issue-state='issue_open'] {
+  --issue-state-color: var(--status-done-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_in_progress'] {
+  --issue-state-color: var(--status-active-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.1 2.18a9.93 9.93 0 0 1 3.8 0'/%3E%3Cpath d='M17.6 3.71a9.95 9.95 0 0 1 2.69 2.7'/%3E%3Cpath d='M21.82 10.1a9.93 9.93 0 0 1 0 3.8'/%3E%3Cpath d='M20.29 17.6a9.95 9.95 0 0 1-2.7 2.69'/%3E%3Cpath d='M13.9 21.82a9.94 9.94 0 0 1-3.8 0'/%3E%3Cpath d='M6.4 20.29a9.95 9.95 0 0 1-2.69-2.7'/%3E%3Cpath d='M2.18 13.9a9.93 9.93 0 0 1 0-3.8'/%3E%3Cpath d='M3.71 6.4a9.95 9.95 0 0 1 2.7-2.69'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_completed'],
+[data-issue-state='issue_closed'] {
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m16 9-5.5 5.5L8 12'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_completed'] {
+  --issue-state-color: var(--alert-note-foreground);
+}
+[data-issue-state='issue_not_planned'],
+[data-issue-state='issue_duplicate'] {
+  --issue-state-color: var(--muted-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='9' x2='15' y1='15' y2='9'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_closed'] {
+  --issue-state-color: var(--muted-foreground);
+}
+[data-issue-state='pr_draft'] {
+  --issue-state-color: var(--muted-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M18 6V5'/%3E%3Cpath d='M18 11v-1'/%3E%3Cline x1='6' x2='6' y1='9' y2='21'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_open'] {
+  --issue-state-color: var(--status-done-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M13 6h3a2 2 0 0 1 2 2v7'/%3E%3Cline x1='6' x2='6' y1='9' y2='21'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_merged'] {
+  --issue-state-color: var(--alert-note-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M6 21V9a9 9 0 0 0 9 9'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_closed'] {
+  --issue-state-color: var(--alert-error-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15.5 3.5 5 5'/%3E%3Cpath d='m15.5 8.5 5-5'/%3E%3Cpath d='M18 11.62V15'/%3E%3Cpath d='M6 9v12'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3C/svg%3E");
+}
+.issue-state-icon,
+.issue-state-link::after {
+  background-color: var(--issue-state-color);
+  mask: var(--issue-state-icon) center / contain no-repeat;
+}
+/* The editor's link text ends in the slot the static link keeps for its icon.
+   Pseudo-elements never enter the ProseMirror document; the alternative text
+   names the state in the link's accessible name, as the static link's label does. */
+.issue-state-link {
+  position: relative;
+  padding-inline-end: calc(0.8em + 0.125rem);
+}
+.issue-state-link::after {
+  /* An engine without alternative text drops the second line and still draws the icon. */
+  content: '';
+  content: '' / attr(data-issue-label);
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0.125em;
+  width: 0.8em;
+  height: 0.8em;
+  pointer-events: none;
+}
+/* Forced colours paint every background Canvas, which would blank the icon. */
+@media (forced-colors: active) {
+  .issue-state-icon,
+  .issue-state-link::after {
+    background-color: CanvasText;
+  }
+}
+
+/* ── Embed container (#4550) ───────────────────────────────────────── */
+/* An embedded block must be unmistakably NOT part of this page's outline:
+   a rail on its start side plus a low-contrast ground, and a header strip naming where
+   the content actually lives. The embedded subtree re-bases its indentation
+   to depth 0 inside the container (see `selectEmbeddedRows`) — it does not
+   continue the host page's indentation. */
+.embed-container {
+  @apply my-1 rounded-e-md focus-ring-visible;
+  border-inline-start: 2px solid var(--embed-rail);
+  background: var(--embed-surface);
+}
+.embed-header {
+  @apply border-b border-border/40;
+}
+/* Nothing inside an embed is a drag handle or a drop target: you can
+   drag the HOST block (the embed moves with it), but not a row into or
+   out of an embed. */
+.embed-tree {
+  @apply py-0.5;
+}
+.embed-row-marker {
+  @apply me-2 inline-block h-1 w-1 shrink-0 rounded-full align-middle bg-muted-foreground/60;
+}
+/* Collapse hides the body and leaves the strip; no height animation, so the
+   `prefers-reduced-motion` case needs no separate rule. */
+.embed-container.embed-collapsed .embed-header {
+  @apply border-b-0;
+}
+/* An unlocked embed is editable in place. The rail takes the
+   accent so the one embed that accepts keystrokes is obvious among several. */
+.embed-container.embed-unlocked {
+  border-inline-start-color: var(--embed-rail-unlocked);
+}

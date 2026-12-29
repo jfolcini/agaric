@@ -1,0 +1,321 @@
+/* ── Look: Spore print ─────────────────────────────────────────────── */
+/* `useTheme` sets `data-look`, and a theme card for Light or Dark wears it too.
+ * `:where()` keeps the blocks level with a custom stylesheet's `:root`, which
+ * comes later and wins. A colour neither block names is Light's or Dark's own. */
+:root:where([data-look='spore']) {
+  --font-note: var(--font-literata);
+  /* Not `none`, which would void the ring it shares a `box-shadow` with. */
+  --elevation-resting: 0 0 #0000;
+  --graph-node: oklch(0.6 0.04 65);
+}
+/* The corners are on the cards of *Look* too, where the other look is around them. */
+:is(:root, .theme-light, .dark):where([data-look='spore']) {
+  --radius: 0.375rem;
+}
+:is(.theme-light, .dark):where([data-look='plain']) {
+  --radius: 0.5rem;
+}
+:is(:root, .theme-light):where([data-look='spore']:not(.dark)) {
+  --background: oklch(0.972 0.014 88);
+  --foreground: oklch(0.25 0.024 50);
+  --card: oklch(0.985 0.01 88);
+  --popover: oklch(0.99 0.008 88);
+  --primary: oklch(0.29 0.034 45);
+  --primary-foreground: oklch(0.975 0.014 88);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.942 0.019 86);
+  --muted-foreground: oklch(0.475 0.032 62);
+  --accent: oklch(0.912 0.026 84);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.55 0.188 28.7);
+  --brand-foreground: oklch(0.985 0.01 86);
+  --border: oklch(0.875 0.026 84);
+  --input: oklch(0.875 0.026 84);
+  --icon: oklch(0.42 0.035 55);
+  --sidebar: oklch(0.945 0.021 86);
+  --sidebar-accent: oklch(0.9 0.03 83);
+  --sidebar-border: oklch(0.875 0.026 84);
+  --priority-high: oklch(0.855 0.036 80);
+  /* Light's own pale fills are as light as the cream page, so they vanish on it. */
+  --date-scheduled: var(--muted);
+  --date-property: var(--muted);
+  --date-due: oklch(0.925 0.05 78);
+  --date-due-foreground: oklch(0.43 0.085 60);
+  --alert-warning-foreground: oklch(0.52 0.14 66);
+  --alert-error: oklch(0.925 0.036 34);
+  --alert-error-foreground: oklch(0.44 0.145 29);
+  --alert-error-border: oklch(0.84 0.07 32);
+  --alert-note: oklch(0.93 0.022 86);
+  --alert-note-foreground: oklch(0.43 0.045 62);
+  --alert-note-border: oklch(0.82 0.04 75);
+  --task-done: oklch(0.5 0.085 128);
+  --task-done-foreground: oklch(0.985 0.01 88);
+  --task-doing: oklch(0.47 0.1 252);
+  --task-custom: oklch(0.65 0.17 53);
+  --block-ref: oklch(0.905 0.035 255);
+  --block-ref-foreground: oklch(0.42 0.105 255);
+  --star: oklch(0.63 0.15 80);
+  --sync-idle: oklch(0.6 0.15 162);
+}
+.dark:where([data-look='spore']) {
+  --background: oklch(0.205 0.012 60);
+  --foreground: oklch(0.915 0.022 85);
+  --card: oklch(0.245 0.014 60);
+  --popover: oklch(0.28 0.016 60);
+  --primary: oklch(0.87 0.032 84);
+  --primary-foreground: oklch(0.21 0.02 50);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.305 0.018 60);
+  --muted-foreground: oklch(0.735 0.03 78);
+  --accent: oklch(0.33 0.021 60);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.68 0.18 28.7);
+  --brand-foreground: oklch(0.17 0.02 28.7);
+  --border: oklch(0.3 0.018 60);
+  --input: oklch(0.3 0.018 60);
+  --icon: oklch(0.8 0.035 75);
+  --sidebar: oklch(0.175 0.012 58);
+  --sidebar-accent: oklch(0.29 0.02 60);
+  --sidebar-border: oklch(0.3 0.018 60);
+  --priority-high: oklch(0.42 0.026 65);
+  --date-due: oklch(0.33 0.045 70);
+  --date-due-foreground: oklch(0.86 0.085 76);
+  --alert-error: oklch(0.32 0.055 30);
+  --alert-error-foreground: oklch(0.82 0.095 32);
+  --alert-note: oklch(0.29 0.02 62);
+  --alert-note-foreground: oklch(0.85 0.03 82);
+  --alert-note-border: oklch(0.5 0.035 70);
+  --task-done: oklch(0.72 0.09 128);
+  --task-done-foreground: oklch(0.2 0.02 60);
+  --task-doing: oklch(0.74 0.09 248);
+  --block-ref: oklch(0.31 0.05 250);
+  --block-ref-foreground: oklch(0.79 0.085 250);
+}
+
+/* ── Look: Fly agaric ──────────────────────────────────────────────── */
+/* The red stays in the sidebar, the picture and small marks, so that overdue is the
+ * red of the page. */
+:root:where([data-look='fly-agaric']) {
+  --elevation-resting: 0 0 #0000;
+  --graph-node: oklch(0.6 0.04 40);
+  --font-title: var(--font-bricolage);
+  --title-size: calc(var(--text-3xl) * 1.35);
+  --title-weight: 760;
+  --title-tracking: -0.032em;
+}
+:is(:root, .theme-light, .dark):where([data-look='fly-agaric']) {
+  --radius: 0.75rem;
+}
+:is(:root, .theme-light):where([data-look='fly-agaric']:not(.dark)) {
+  --background: oklch(0.985 0.009 86);
+  --foreground: oklch(0.21 0.022 30);
+  --card: oklch(0.985 0.009 86);
+  --popover: oklch(0.985 0.009 86);
+  --primary: oklch(0.24 0.03 30);
+  --primary-foreground: oklch(0.985 0.009 86);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.95 0.02 84);
+  --muted-foreground: oklch(0.49 0.03 40);
+  --accent: oklch(0.92 0.03 84);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.55 0.188 28.7);
+  --brand-foreground: oklch(0.985 0.009 86);
+  --border: oklch(0.86 0.03 80);
+  --input: oklch(0.86 0.03 80);
+  --icon: oklch(0.4 0.04 35);
+  --sidebar: oklch(0.33 0.115 27.5);
+  --sidebar-foreground: oklch(0.94 0.03 84);
+  --sidebar-accent: oklch(0.43 0.14 28);
+  --sidebar-accent-foreground: var(--sidebar-foreground);
+  --sidebar-border: oklch(0.43 0.14 28);
+  --priority-high: oklch(0.875 0.036 80);
+  --date-scheduled: var(--muted);
+  --date-property: var(--muted);
+  --date-due: oklch(0.935 0.055 82);
+  --date-due-foreground: oklch(0.44 0.09 60);
+  --alert-error: oklch(0.935 0.036 28);
+  --alert-error-foreground: oklch(0.47 0.18 28);
+  --alert-error-border: oklch(0.86 0.08 28);
+  --alert-warning-foreground: oklch(0.52 0.14 66);
+  --task-done: oklch(0.5 0.1 145);
+  --task-doing: oklch(0.5 0.13 300);
+  --block-ref: oklch(0.91 0.045 300);
+  --block-ref-foreground: oklch(0.43 0.13 300);
+}
+.dark:where([data-look='fly-agaric']) {
+  --background: oklch(0.18 0.014 30);
+  --foreground: oklch(0.94 0.02 84);
+  --card: oklch(0.225 0.018 30);
+  --popover: oklch(0.26 0.02 30);
+  --primary: oklch(0.87 0.03 84);
+  --primary-foreground: oklch(0.2 0.02 30);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.29 0.02 32);
+  --muted-foreground: oklch(0.73 0.026 60);
+  --accent: oklch(0.32 0.026 32);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.66 0.195 28.7);
+  --border: oklch(0.29 0.022 32);
+  --input: oklch(0.29 0.022 32);
+  --icon: oklch(0.8 0.035 70);
+  --sidebar: oklch(0.255 0.085 27);
+  --sidebar-foreground: oklch(0.94 0.03 84);
+  --sidebar-accent: oklch(0.36 0.115 28);
+  --sidebar-accent-foreground: var(--sidebar-foreground);
+  --sidebar-border: oklch(0.36 0.115 28);
+  --priority-high: oklch(0.4 0.03 40);
+  --task-done: oklch(0.72 0.11 145);
+  --task-doing: oklch(0.74 0.11 300);
+  --block-ref: oklch(0.32 0.06 300);
+  --block-ref-foreground: oklch(0.8 0.095 300);
+}
+/* What stands on the red: the page's own tokens would be ink on it. */
+:where([data-look='fly-agaric']) [data-sidebar='sidebar'] {
+  --background: color-mix(in oklab, var(--sidebar-accent) 60%, var(--sidebar));
+  --foreground: var(--sidebar-foreground);
+  --muted-foreground: color-mix(in oklab, var(--sidebar-foreground) 80%, var(--sidebar));
+  --accent: var(--sidebar-accent);
+  --accent-foreground: var(--sidebar-foreground);
+  --border: var(--sidebar-border);
+  --input: color-mix(in oklab, var(--sidebar-foreground) 20%, var(--sidebar-accent));
+  --ring: var(--sidebar-foreground);
+  --icon: color-mix(in oklab, var(--sidebar-foreground) 90%, var(--sidebar));
+  --destructive: oklch(0.86 0.11 75);
+  --sync-idle: oklch(0.7 0.17 162);
+  --sync-active: oklch(0.77 0.19 70);
+}
+
+/* ── Look: Foxfire ─────────────────────────────────────────────────── */
+/* Mint is what is on or done; the capture button and a switch wear it for the red. */
+:root:where([data-look='foxfire']) {
+  --elevation-resting: 0 0 #0000;
+  --graph-node: oklch(0.6 0.04 165);
+  --title-size: calc(var(--text-3xl) * 1.25);
+  --title-weight: 420;
+  --title-tracking: -0.034em;
+}
+:is(:root, .theme-light, .dark):where([data-look='foxfire']) {
+  --radius: 0.625rem;
+}
+:is(:root, .theme-light):where([data-look='foxfire']:not(.dark)) {
+  --background: oklch(0.975 0.009 160);
+  --foreground: oklch(0.25 0.022 170);
+  --card: oklch(0.99 0.005 160);
+  --popover: oklch(0.99 0.005 160);
+  --primary: oklch(0.34 0.055 165);
+  --primary-foreground: oklch(0.985 0.009 160);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.945 0.015 160);
+  --muted-foreground: oklch(0.475 0.03 165);
+  --accent: oklch(0.915 0.022 160);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.52 0.095 165);
+  --brand-foreground: oklch(0.985 0.009 160);
+  --border: oklch(0.885 0.018 160);
+  --input: oklch(0.885 0.018 160);
+  --icon: oklch(0.42 0.05 165);
+  --tab-indicator: oklch(0.5 0.092 165);
+  --sidebar: oklch(0.948 0.017 158);
+  --sidebar-accent: oklch(0.9 0.03 160);
+  --sidebar-border: oklch(0.885 0.018 160);
+  --date-scheduled: var(--muted);
+  --date-property: var(--muted);
+  --date-due: oklch(0.93 0.05 78);
+  --priority-high: oklch(0.865 0.03 160);
+  --alert-error: oklch(0.94 0.032 22);
+  --alert-warning-foreground: oklch(0.52 0.14 66);
+  --task-custom: oklch(0.65 0.17 53);
+  --star: oklch(0.63 0.15 80);
+  --block-ref: oklch(0.905 0.04 190);
+  --block-ref-foreground: oklch(0.43 0.07 195);
+}
+.dark:where([data-look='foxfire']) {
+  --background: oklch(0.185 0.017 175);
+  --foreground: oklch(0.93 0.012 155);
+  --card: oklch(0.225 0.019 173);
+  --popover: oklch(0.262 0.021 172);
+  --primary: oklch(0.855 0.12 165);
+  --primary-foreground: oklch(0.2 0.03 170);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.29 0.02 170);
+  --muted-foreground: oklch(0.72 0.026 162);
+  --accent: oklch(0.318 0.026 168);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.855 0.12 165);
+  --brand-foreground: oklch(0.2 0.03 170);
+  --border: oklch(0.285 0.02 170);
+  --input: oklch(0.285 0.02 170);
+  --icon: oklch(0.8 0.05 165);
+  --sidebar: oklch(0.158 0.018 178);
+  --sidebar-accent: oklch(0.275 0.03 170);
+  --sidebar-border: oklch(0.285 0.02 170);
+  --priority-high: oklch(0.39 0.03 168);
+  --date-due: oklch(0.3 0.04 90);
+  --date-due-foreground: oklch(0.88 0.1 92);
+  --alert-error: oklch(0.31 0.055 22);
+  --alert-error-foreground: oklch(0.83 0.1 24);
+  --alert-error-border: oklch(0.5 0.1 24);
+  --task-done: oklch(0.76 0.13 163);
+  --task-done-foreground: oklch(0.2 0.03 170);
+  --task-doing: oklch(0.8 0.1 215);
+  --block-ref: oklch(0.31 0.05 185);
+  --block-ref-foreground: oklch(0.82 0.1 185);
+}
+
+/* ── Note typeface ─────────────────────────────────────────────────── */
+/* `useNoteFont` sets the attribute. `:where()` keeps these level with a custom
+ * stylesheet's `:root`, which comes later and wins. */
+/* A picked typeface is the titles' too, whatever face the look has for them. */
+:root:where([data-note-font]) {
+  --font-title: var(--font-note);
+}
+:root:where([data-note-font='inter']) {
+  --font-note: var(--font-sans);
+}
+:root:where([data-note-font='literata']) {
+  --font-note: var(--font-literata);
+}
+:root:where([data-note-font='hyperlegible']) {
+  --font-note: var(--font-hyperlegible);
+}
+:root:where([data-note-font='system']) {
+  --font-note: var(--font-system);
+}
+
+/* ── Accent ────────────────────────────────────────────────────────── */
+/* `useAccent` sets the attribute and `--accent-seed`, one of the seven
+ * `--accent-*` colours. Under more contrast and forced colours the theme keeps
+ * its own. `:where()` as above: a custom stylesheet's `:root` wins. */
+@media (not (prefers-contrast: more)) and (forced-colors: none) {
+  :root:where([data-accent]) {
+    --accent-ink: color-mix(in oklab, var(--accent-seed) 62%, black);
+    --primary: var(--accent-ink);
+    --primary-foreground: var(--background);
+    --ring: var(--accent-ink);
+    --icon: var(--accent-ink);
+    --accent: color-mix(in oklab, var(--accent-seed) 12%, var(--background));
+    --accent-foreground: var(--foreground);
+    --sidebar-accent: color-mix(in oklab, var(--accent-seed) 12%, var(--sidebar));
+    --block-ref: color-mix(in oklab, var(--accent-seed) 16%, var(--background));
+    --block-ref-foreground: var(--accent-ink);
+  }
+  .dark:where([data-accent]) {
+    --accent-ink: color-mix(in oklab, var(--accent-seed) 75%, white);
+    /* Over the popover, the lightest surface, or the keyboard's row in a menu
+     * would not show. */
+    --accent: color-mix(in oklab, var(--accent-seed) 10%, var(--popover));
+  }
+  /* Its muted text has less room. */
+  .theme-one-dark-pro:where([data-accent]) {
+    --accent: color-mix(in oklab, var(--accent-seed) 6%, var(--popover));
+  }
+}
+
+/* ── Edges on a dark popover ───────────────────────────────────────── */
+/* A dark theme's popover is as light as the page's own hairlines, so buttons,
+ * fields and dividers on it mix their edge from its text instead.
+ * `:where`, so the more-contrast rule for every element still wins. */
+:where(.dark .bg-popover) {
+  --border: color-mix(in oklab, var(--popover-foreground) 20%, var(--popover));
+  --input: color-mix(in oklab, var(--popover-foreground) 20%, var(--popover));
+}

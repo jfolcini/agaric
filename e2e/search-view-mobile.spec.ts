@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — the full SearchPanel (find-in-files view) at a
  * mobile viewport.

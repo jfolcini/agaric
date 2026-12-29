@@ -24,7 +24,7 @@ Issue #8020: eleven faults in what forms as it is typed, in block mode and in pa
 ## Tests
 
 `e2e/typing-formats.spec.ts` types each case in both modes, reads the stored Markdown, and for the text cases opens the page again and reads it once more. `npx playwright test e2e/typing-formats.spec.ts` on `main`'s `src/`: every test failed but `- [ ]` then `Enter`, which passed and had to stay.
-Each red was the stored text or list style named in the issue: `---Next meeting` for the divider, `init` for `__init__`, a link without its address, `- [docs](…)` as text. List markers also arrive as a composition, and with their space in the same piece as the next words. The spec is on `REAL_BACKEND_SPECS`, and passes there.
+Each red was the stored text or list style named in the issue: `---Next meeting` for the divider, `init` for `__init__`, a link without its address, `- [docs](…)` as text. List markers also arrive as a composition, and with their space in the same piece as the next words. The spec runs on the real backend (`// @real-backend`), and passes there.
 
 The unit tests of each new file cover what must stay as typed: code, a stored marker, an address only passed by, a fence with text beside it. `run-mutation.mjs`'s modules `page-keys` and `page-lists`, run over the changed lines, leave no survivor; that is what asked for the undo tests in page mode.
 

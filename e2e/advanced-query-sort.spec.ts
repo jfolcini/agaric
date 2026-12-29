@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * An advanced query sorts its whole result by a property, in the order of the
  * property's type, and a saved view keeps the sort.

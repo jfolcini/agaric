@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * A typed `[[Page|label]]` becomes a link chip showing the label,
  * and the label survives the block's save and a navigation round trip through

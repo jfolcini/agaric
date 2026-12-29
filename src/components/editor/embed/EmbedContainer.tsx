@@ -102,6 +102,7 @@ import { normalizeBlockRefTitle } from '@/lib/block-title'
 import { displayPageTitle } from '@/lib/date-utils'
 import { EMBED_MOUNT_LIMIT, MAX_EMBED_DEPTH, parseEmbedToken } from '@/lib/embed-token'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
+import { printWaitsFor } from '@/lib/print-fill'
 import { cn } from '@/lib/utils'
 import {
   blockIsRenderedByAMountedTree,
@@ -419,7 +420,7 @@ function EmbedBody({
   // count. Size `EMBED_MOUNT_LIMIT` and any per-page embed cap against N real
   // loads, not one.
   useEffect(() => {
-    if (store.getState().blocks.length === 0) void store.getState().load()
+    if (store.getState().blocks.length === 0) void printWaitsFor(store.getState().load())
   }, [store])
 
   const { rows, hiddenCount, missing } = useMemo(
