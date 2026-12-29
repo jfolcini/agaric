@@ -118,11 +118,13 @@ export function restoreScrollPlace(
 export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () => void): () => void {
   const box = scroller()
   let reached: number | null = null
-  // Content that shrinks leaves the scroller at its end, which nobody scrolled to.
+  let reachedEnd = false
+  const atEnd = (el: HTMLElement): boolean => el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+  // Content that shrinks leaves the scroller at its end, which nobody scrolled to, and may have
+  // grown again by the next frame.
   const scrolledAway = (el: HTMLElement): boolean =>
     reached !== null &&
-    (el.scrollTop > reached ||
-      (el.scrollTop < reached && el.scrollTop + el.clientHeight < el.scrollHeight - 1))
+    (el.scrollTop > reached || (el.scrollTop < reached && !reachedEnd && !atEnd(el)))
   box?.style.setProperty('overflow-anchor', 'none')
   return whileLoading(
     () => {
@@ -134,6 +136,7 @@ export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () =>
       else if (day) scrollRowTo(box, day, Math.max(place.day?.top ?? 0, 1 - day.clientHeight))
       else box.scrollTop = top
       reached = box.scrollTop
+      reachedEnd = atEnd(box)
       return true
     },
     () => {

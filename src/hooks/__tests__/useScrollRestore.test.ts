@@ -473,9 +473,33 @@ describe('useScrollRestore', () => {
     frames(1)
     expect(el.scrollTop).toBe(600)
     height = 1100
+    frames(1)
     el.scrollTop = 200
     frames(3)
     expect(el.scrollTop).toBe(200)
+    el.remove()
+  })
+
+  it('holds on through a loading state that shrinks and is filled within a frame', () => {
+    let height = 380
+    const el = createClampingContainer(() => height - 100)
+    Object.defineProperty(el, 'clientHeight', { get: () => 100 })
+    Object.defineProperty(el, 'scrollHeight', { get: () => height })
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    height = 1100
+    el.scrollTop = 300
+    el.dispatchEvent(new Event('scroll'))
+    rerender({ viewKey: 'pages' })
+    height = 380
+    rerender({ viewKey: 'page' })
+    expect(el.scrollTop).toBe(280)
+
+    el.scrollTop = 276
+    height = 1100
+    frames(1)
+    expect(el.scrollTop).toBe(300)
     el.remove()
   })
 
