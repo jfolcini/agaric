@@ -1582,12 +1582,13 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         .forEach((text, i) => expect(own[i]?.slice(0, text.length)).toBe(text))
       // A line stored twice, the second time with what was typed after the move, starts the same.
       expect(new Set(own.map((text) => text.slice(0, 3))).size).toBe(own.length)
-      const last = shown.at(-1) ?? ''
-      await waitPeerHolds(
-        device,
-        (await blockStaticByMarker(last).getAttribute('data-block-id')) ?? '',
-        last,
+      // By its place: a line the page changed under is `-end` alone, as another day's line ends.
+      const lastId = await browser.execute(
+        (selector: string) =>
+          [...document.querySelectorAll(selector)].at(-1)?.getAttribute('data-block-id') ?? '',
+        `${day} [data-testid="block-static"]`,
       )
+      await waitPeerHolds(device, lastId, shown.at(-1) ?? '')
     })
 
     // Last edited is the order the backend stores, so this reads it the way a

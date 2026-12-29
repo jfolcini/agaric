@@ -193,6 +193,30 @@ describe('PageModeEditor', () => {
     })
   })
 
+  it.each([true, false])(
+    'a press on the frame beside the text writes at its end on touch alone: %s',
+    async (isTouch) => {
+      touch = isTouch
+      const { pageId } = seedPage(['first', 'second'])
+      const { container } = renderPageMode(pageId)
+      const editor = await editorIn(container)
+      const start = editor.state.selection.from
+      const frame = container.querySelector('.page-mode-frame') as HTMLElement
+
+      expect(fireEvent.mouseDown(frame)).toBe(!isTouch)
+      expect(editor.state.selection.from).toBe(isTouch ? editor.state.doc.content.size - 2 : start)
+      // The text and a button of the frame keep theirs.
+      act(() => caretTo(editor, 0))
+      const kept = editor.state.selection.from
+      const button = document.createElement('button')
+      frame.append(button)
+      expect(fireEvent.mouseDown(button)).toBe(true)
+      expect(fireEvent.mouseDown(editor.view.dom)).toBe(true)
+      expect(editor.state.selection.from).toBe(kept)
+      button.remove()
+    },
+  )
+
   it.each([
     [true, true, true],
     [true, false, false],

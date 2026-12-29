@@ -55,6 +55,12 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 
+let touch = false
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
+afterEach(() => {
+  touch = false
+})
+
 const mockedSetProperty = mockSetProperty
 
 function makeAttachment(
@@ -250,6 +256,51 @@ describe('AttachmentRenderer', () => {
     // The toolbar already communicates resizability — no redundant badge.
     expect(screen.getByTestId('image-resize-toolbar')).toBeInTheDocument()
     expect(screen.queryByTestId('image-resize-hint')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['touch', []],
+    ['mouse', [[true], [false]]],
+  ])(
+    'a %s pointer that comes and goes opens and closes the toolbar with %j',
+    async (pointerType, calls) => {
+      const onImageHoveredChange = vi.fn()
+      render(
+        <AttachmentRenderer
+          {...baseProps}
+          attachments={[makeAttachment()]}
+          onImageHoveredChange={onImageHoveredChange}
+        />,
+      )
+      await screen.findByRole('img')
+      const wrapper = screen.getByTestId('image-resize-wrapper')
+      fireEvent.pointerEnter(wrapper, { pointerType })
+      fireEvent.pointerLeave(wrapper, { pointerType })
+      expect(onImageHoveredChange.mock.calls).toEqual(calls)
+    },
+  )
+
+  it.each([true, false])('on touch its arrows open or close the toolbar: open %s', async (open) => {
+    touch = true
+    const onImageHoveredChange = vi.fn()
+    const { container } = render(
+      <AttachmentRenderer
+        {...baseProps}
+        attachments={[makeAttachment()]}
+        imageHovered={open}
+        onImageHoveredChange={onImageHoveredChange}
+      />,
+    )
+    await screen.findByRole('img')
+    const arrows = screen.getByRole('button', { name: t('attachment.toggleResizeToolbar') })
+    expect(arrows).toHaveAttribute('aria-expanded', String(open))
+    expect(screen.queryByTestId('image-resize-hint')).not.toBeInTheDocument()
+    // The focus a tap brings comes before its click, which would then close what it opened.
+    fireEvent.focus(arrows)
+    expect(onImageHoveredChange).not.toHaveBeenCalled()
+    fireEvent.click(arrows)
+    expect(onImageHoveredChange).toHaveBeenCalledExactlyOnceWith(!open)
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('does not render a resize-hint badge for non-image attachments', () => {

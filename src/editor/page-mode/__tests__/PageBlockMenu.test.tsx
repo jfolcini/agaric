@@ -505,6 +505,25 @@ describe('PageBlockMenu: the touch toolbar’s button', () => {
   })
 })
 
+describe('PageBlockMenu: a finger’s hold', () => {
+  it.each([
+    ['touch', 'p', false],
+    ['mouse', 'p', true],
+    ['touch', 'a', true],
+    ['touch', '[data-type="block-ref"]', true],
+  ])('by %s on %s opens the menu: %s', async (pointerType, selector, opens) => {
+    const target = seedTree([[0, 'target']]).ids[0]
+    const view = await open([[0, `word [site](https://example.com) ((${target}))`]])
+    const el = view.container.querySelector(`.page-block-content ${selector}`) as HTMLElement
+    const letThrough = fireEvent(
+      el,
+      new PointerEvent('contextmenu', { bubbles: true, cancelable: true, pointerType }),
+    )
+    expect(letThrough).toBe(!opens)
+    expect(screen.queryByRole('menu') !== null).toBe(opens)
+  })
+})
+
 describe('PageBlockMenu: the document’s rows, read back from the backend', () => {
   const rows: Row[] = [
     [0, 'a'],

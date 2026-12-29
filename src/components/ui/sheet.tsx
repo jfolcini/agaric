@@ -2,7 +2,7 @@
 
 import { Dialog as SheetPrimitive } from 'radix-ui'
 import type * as React from 'react'
-import { createContext, use, useEffect, useState, useSyncExternalStore } from 'react'
+import { createContext, use, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { CloseButtonIcon, closeButtonClassName } from '@/components/ui/close-button'
 import {
@@ -12,6 +12,7 @@ import {
   OVERLAY_SCRIM_CLASS,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useSheetPull } from '@/components/ui/use-sheet-pull'
 import { cn } from '@/lib/utils'
 
 // PERF: hoisted from an inline string in render — twMerge then only re-parses
@@ -30,22 +31,27 @@ import { cn } from '@/lib/utils'
 const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
-// Whether the sheet is open, for `BottomSheetMark`: Radix keeps its own state to itself.
+// Whether the sheet is open, and what closes it: Radix keeps its own state to itself.
 const SheetOpenContext = createContext(false)
+const SheetCloseContext = createContext<() => void>(() => {})
 
 function Sheet({ onOpenChange, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  // An uncontrolled sheet's state, tracked; a controlled sheet's `open` wins.
+  // An uncontrolled sheet's state, kept here; a controlled sheet's `open` wins.
   const [uncontrolledOpen, setUncontrolledOpen] = useState(props.defaultOpen ?? false)
+  const open = props.open ?? uncontrolledOpen
+  const change = useCallback(
+    (next: boolean) => {
+      setUncontrolledOpen(next)
+      onOpenChange?.(next)
+    },
+    [onOpenChange],
+  )
+  const close = useCallback(() => change(false), [change])
   return (
-    <SheetOpenContext value={props.open ?? uncontrolledOpen}>
-      <SheetPrimitive.Root
-        data-slot="sheet"
-        {...props}
-        onOpenChange={(open) => {
-          setUncontrolledOpen(open)
-          onOpenChange?.(open)
-        }}
-      />
+    <SheetOpenContext value={open}>
+      <SheetCloseContext value={close}>
+        <SheetPrimitive.Root data-slot="sheet" {...props} open={open} onOpenChange={change} />
+      </SheetCloseContext>
     </SheetOpenContext>
   )
 }
@@ -112,9 +118,9 @@ function BottomSheetMark(): null {
 }
 
 /**
- * No grab handle on a bottom sheet: the scrim, Escape, Back and the close
- * button close it, and a bar that only some gestures used was chrome the
- * maintainer does not want.
+ * No grab handle on a bottom sheet: a finger pulls it down by its head or its
+ * content (`useSheetPull`), the scrim, Escape, Back and the close button close
+ * it, and a bar for one of these was chrome the maintainer does not want.
  */
 const SheetContent = ({
   ref,
@@ -127,52 +133,65 @@ const SheetContent = ({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
-}) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      data-slot="sheet-content"
-      className={cn(
-        SHEET_CONTENT_BASE,
-        side === 'right' &&
-          'inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
-        side === 'left' &&
-          'inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm',
-        side === 'top' &&
-          'inset-x-0 top-0 h-auto max-h-[calc(100dvh-2rem)] border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
-        // A tall bottom sheet stops at the phone header's edge
-        // (`--phone-header-h`) rather than slicing through the view title. With the
-        // keyboard up both edges move with the layout viewport, which on
-        // Android ends at the keyboard's top (`MainActivity.kt`).
-        // Square: it spans the screen edge to edge (docs/UX.md).
-        side === 'bottom' &&
-          'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
-        className,
-      )}
-      onBlur={keepFocusFromBehind}
-      onInteractOutside={(event) => {
-        keepOpenOnToast(event)
-        onInteractOutside?.(event)
-      }}
-      {...props}
-    >
-      {side === 'bottom' && <BottomSheetMark />}
-      {children}
-      {showCloseButton && (
-        <SheetPrimitive.Close
-          data-slot="sheet-close"
-          className={cn(
-            closeButtonClassName,
-            'top-(--pane-gutter) right-(--pane-gutter) data-[state=open]:bg-secondary',
-          )}
-        >
-          <CloseButtonIcon />
-        </SheetPrimitive.Close>
-      )}
-    </SheetPrimitive.Content>
-  </SheetPortal>
-)
+}) => {
+  const close = use(SheetCloseContext)
+  const pull = useSheetPull(side, use(SheetOpenContext), () => {
+    // What keeps a tap outside from closing it (a recording) keeps a pull from it too.
+    const event = new CustomEvent('sheet.pull', {
+      cancelable: true,
+      detail: { originalEvent: new PointerEvent('pointerdown') },
+    })
+    onInteractOutside?.(event)
+    if (!event.defaultPrevented) close()
+  })
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        ref={ref}
+        data-slot="sheet-content"
+        className={cn(
+          SHEET_CONTENT_BASE,
+          side === 'right' &&
+            'inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
+          side === 'left' &&
+            'inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm',
+          side === 'top' &&
+            'inset-x-0 top-0 h-auto max-h-[calc(100dvh-2rem)] border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
+          // A tall bottom sheet stops at the phone header's edge
+          // (`--phone-header-h`) rather than slicing through the view title. With the
+          // keyboard up both edges move with the layout viewport, which on
+          // Android ends at the keyboard's top (`MainActivity.kt`).
+          // Square: it spans the screen edge to edge (docs/UX.md).
+          side === 'bottom' &&
+            'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+          className,
+        )}
+        onBlur={keepFocusFromBehind}
+        onInteractOutside={(event) => {
+          keepOpenOnToast(event)
+          onInteractOutside?.(event)
+        }}
+        {...pull}
+        {...props}
+      >
+        {side === 'bottom' && <BottomSheetMark />}
+        {children}
+        {showCloseButton && (
+          <SheetPrimitive.Close
+            data-slot="sheet-close"
+            className={cn(
+              closeButtonClassName,
+              'top-(--pane-gutter) right-(--pane-gutter) data-[state=open]:bg-secondary',
+            )}
+          >
+            <CloseButtonIcon />
+          </SheetPrimitive.Close>
+        )}
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  )
+}
 SheetContent.displayName = 'SheetContent'
 
 // Header/Footer carry no padding of their own (mirrors DialogHeader/

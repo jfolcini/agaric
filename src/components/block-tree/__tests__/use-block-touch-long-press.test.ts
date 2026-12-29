@@ -303,6 +303,9 @@ describe('useBlockTouchLongPress', () => {
       expect(isInsideEditableText(inner)).toBe(true)
       expect(isInsideEditableText(editorEl)).toBe(true)
       expect(isInsideEditableText(outside)).toBe(false)
+      // A picture's caption, a property's value.
+      expect(isInsideEditableText(document.createElement('input'))).toBe(true)
+      expect(isInsideEditableText(document.createElement('textarea'))).toBe(true)
       expect(isInsideEditableText(null)).toBe(false)
     })
   })
@@ -381,6 +384,28 @@ describe('useBlockTouchLongPress', () => {
 
   // ── Native contextmenu (right-click, Android long-press) ────────────
 
+  it.each([
+    ['touch', false],
+    ['mouse', true],
+  ])('a %s contextmenu in the open editor’s text opens the menu: %s', (pointerType, opens) => {
+    const hook = setup()
+    const text = document.createElement('div')
+    text.contentEditable = 'true'
+    const preventDefault = vi.fn()
+    act(() => {
+      hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu', { pointerType }),
+        preventDefault,
+        clientX: 1,
+        clientY: 2,
+        target: text,
+      } as unknown as React.MouseEvent)
+    })
+    expect(preventDefault).toHaveBeenCalledTimes(opens ? 1 : 0)
+    expect(hook.openContextMenu).toHaveBeenCalledTimes(opens ? 1 : 0)
+    hook.unmount()
+  })
+
   it('handleContextMenu prevents default and opens the menu at the pointer', () => {
     const hook = setup()
     const div = document.createElement('div')
@@ -388,6 +413,7 @@ describe('useBlockTouchLongPress', () => {
     const preventDefault = vi.fn()
     act(() => {
       hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu'),
         preventDefault,
         clientX: 300,
         clientY: 400,
@@ -414,6 +440,7 @@ describe('useBlockTouchLongPress', () => {
     document.body.append(span)
     act(() => {
       hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu'),
         preventDefault: vi.fn(),
         clientX: 50,
         clientY: 60,
@@ -446,6 +473,7 @@ describe('useBlockTouchLongPress', () => {
     document.body.append(chip)
     act(() => {
       hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu'),
         preventDefault: vi.fn(),
         clientX: 5,
         clientY: 6,
@@ -470,6 +498,7 @@ describe('useBlockTouchLongPress', () => {
     const preventDefault = vi.fn()
     act(() => {
       hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu'),
         preventDefault,
         clientX: 300,
         clientY: 400,
@@ -482,6 +511,7 @@ describe('useBlockTouchLongPress', () => {
     hook.isDraggingRef.current = false
     act(() => {
       hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu'),
         preventDefault: vi.fn(),
         clientX: 10,
         clientY: 20,
@@ -511,6 +541,7 @@ describe('useBlockTouchLongPress', () => {
       const preventDefault = vi.fn()
       act(() => {
         hook.result.current.handleContextMenu({
+          nativeEvent: new PointerEvent('contextmenu'),
           preventDefault,
           clientX: 300,
           clientY: 400,
