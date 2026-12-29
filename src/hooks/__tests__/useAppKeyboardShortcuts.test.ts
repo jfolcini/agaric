@@ -651,13 +651,13 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
 
     fireEvent.keyDown(window, { key: 't', ctrlKey: true })
-    expect(palette()).toMatchObject({ open: true, mode: 'search', newTab: true })
+    expect(palette()).toMatchObject({ open: true, mode: 'search', newTab: true, pagesFirst: true })
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true })
-    expect(palette()).toMatchObject({ open: true, newTab: false })
+    expect(palette()).toMatchObject({ open: true, newTab: false, pagesFirst: true })
 
     fireEvent.keyDown(window, { key: 't', ctrlKey: true })
     fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
-    expect(palette()).toMatchObject({ open: true, newTab: false })
+    expect(palette()).toMatchObject({ open: true, newTab: false, pagesFirst: false })
   })
 
   it('Ctrl+T does nothing on a touch phone, which shows no tabs', async () => {

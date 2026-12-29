@@ -127,14 +127,14 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
 | Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
-| Block menu | Right-click a block; on touch, hold it and let go |
+| Block menu | Right-click a block; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
 | Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
-| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
+| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out |
 
@@ -177,6 +177,7 @@ Pasted into Agaric it also keeps task states, priorities, dates, list styles, pr
 ## Drag and drop
 
 Drag a block by its handle in the left gutter; on touch, hold the block until it lifts, then drag (let go without moving to open its menu instead).
+A block dropped by touch opens for writing only if you were writing in it.
 The drop indicator shows the nesting depth: moving sideways while dragging makes the block a sibling, a child, or moves it to an outer level.
 The view scrolls when you drag near its top or bottom.
 You cannot drop a block into its own subtree.
@@ -263,6 +264,8 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.
+  A hold on a link, a chip or an image opens the menu too; one on the text selects a word.
+  A tap under the text puts the cursor at its end.
 - **Changes from other devices** arrive block by block while the page is open; text you were typing into a block deleted elsewhere is kept as a new block, with a notice.
 - **Long pages open in blocks**: *Page* is disabled on a page past the limit its tooltip names, and a page that grows past it while open goes back to blocks with a notice.
 
@@ -322,6 +325,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
 - **Select** an image in the text (click it, or arrow onto it) for its bubble: *Edit alt text*, *Open image … in full screen* and *Remove image*.
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
+  The bar shows while the mouse is on the image; on touch, the button with the two arrows opens and closes it.
   Alignment and caption belong to attached images: one in the text has neither.
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.

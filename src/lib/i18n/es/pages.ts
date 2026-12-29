@@ -197,6 +197,7 @@ export const pages: Record<string, string> = {
   'pageHeader.exportFailed': 'No se ha podido exportar',
   'pageHeader.saveMarkdownFile': 'Guardar como archivo Markdown',
   'pageHeader.print': 'Imprimir…',
+  'pageHeader.printPreparing': 'Preparando la página para imprimir…',
   'pageHeader.printFailed': 'No se ha podido abrir el diálogo de impresión',
   'pageHeader.markdownFileSaved': '{{fileName}} se ha guardado en Descargas',
   'pageHeader.markdownFileSaveFailed': 'No se ha podido guardar el archivo Markdown',

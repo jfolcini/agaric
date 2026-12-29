@@ -77,7 +77,7 @@ import {
   TOGGLE_FOCUS_MODE_EVENT,
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
-import { SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
+import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -89,7 +89,8 @@ import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import type { SettingsTab } from '@/types/settings-tab'
 
-export type PaletteCommandCategory = 'navigate' | 'action'
+/** `setting` is a row of Settings, offered only for text that finds it (`searchSettings`). */
+export type PaletteCommandCategory = 'navigate' | 'action' | 'setting'
 
 export interface PaletteCommandContext {
   /** Close the open palette. Pass a no-op when running from outside the palette. */
@@ -112,6 +113,8 @@ export interface PaletteCommandSpec {
   icon: LucideIcon
   /** Optional `keyboard-config/catalog.ts` id surfaced as an inline chord chip. */
   shortcutId?: string
+  /** The section or the row of Settings it opens. */
+  setting?: SettingEntry
   /** Side-effect for the command. Receives a context so the same spec works in/outside the palette. */
   run: (ctx: PaletteCommandContext) => void
   /**
@@ -189,6 +192,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'go-month',
     labelKey: 'palette.cmdGoMonth',
+    keywordsKey: 'palette.keywords.month',
     category: 'navigate',
     icon: CalendarRange,
     run: ({ onClose }) => {
@@ -511,6 +515,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'export-page-markdown',
     labelKey: 'palette.cmdExportPageMarkdown',
+    keywordsKey: 'palette.keywords.copyMarkdown',
     category: 'action',
     icon: Download,
     // Mirrors `PageHeader.tsx`'s `exportPageMarkdown` shortcut
@@ -566,6 +571,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'keyboard-shortcuts',
     labelKey: 'palette.cmdKeyboardShortcuts',
+    keywordsKey: 'palette.keywords.shortcuts',
     category: 'action',
     icon: Keyboard,
     // The `?` chord is suppressed while an editor is focused (so a
@@ -595,6 +601,8 @@ function settingsCommand(tab: SettingsTab): PaletteCommandSpec {
       onClose()
     },
   }
+  const setting = SETTINGS_INDEX.find((entry) => entry.labelKey === labelKey)
+  if (setting !== undefined) command.setting = setting
   if (tab === 'keyboard') command.requires = 'keyboard'
   if (tab === 'agent') command.requires = 'desktop'
   // The name, and the id recent commands are kept under, that it has always had here.
@@ -606,9 +614,32 @@ function settingsCommand(tab: SettingsTab): PaletteCommandSpec {
   return command
 }
 
-const SETTINGS_COMMANDS: readonly PaletteCommandSpec[] = (
-  Object.keys(SETTINGS_TAB_LABEL_KEYS) as SettingsTab[]
-).map(settingsCommand)
+function settingCommand(setting: SettingEntry): PaletteCommandSpec {
+  const { requires } = settingsCommand(setting.tab)
+  return {
+    id: `setting-${setting.labelKey}`,
+    labelKey: 'palette.cmdSettingsSection',
+    labelName: () => t(setting.labelKey),
+    category: 'setting',
+    icon: SettingsIcon,
+    setting,
+    ...(requires && { requires }),
+    run: ({ onClose }) => {
+      const navigation = useNavigationStore.getState()
+      navigation.setPendingSetting(setting)
+      navigation.setView('settings')
+      onClose()
+    },
+  }
+}
+
+/** Every section of Settings, then every row in one. */
+const SETTINGS_COMMANDS: readonly PaletteCommandSpec[] = [
+  ...(Object.keys(SETTINGS_TAB_LABEL_KEYS) as SettingsTab[]).map(settingsCommand),
+  ...SETTINGS_INDEX.filter(({ tab, labelKey }) => labelKey !== SETTINGS_TAB_LABEL_KEYS[tab]).map(
+    settingCommand,
+  ),
+]
 
 /** One per space but the active one. */
 function spaceCommands(): PaletteCommandSpec[] {

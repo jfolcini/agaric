@@ -15,7 +15,8 @@
  * the rows of block mode's batch toolbar that set one task state on all of it.
  * Turn into is the slash menu's (`page-slash-commands.tsx`), run on the menu's
  * block. Left out: Zoom in (page mode has none), and block mode's touch hold:
- * a hold in the text selects it.
+ * a hold in the text selects a word, and one on a link, a chip or a picture
+ * opens the menu.
  */
 
 import type { Editor } from '@tiptap/core'
@@ -175,6 +176,10 @@ export function PageBlockMenu({
       const target = e.target
       if (e.defaultPrevented || !(target instanceof Element)) return
       if (target.closest('input, textarea') !== null) return
+      const linkUrl = linkUrlAt(target)
+      // A finger's hold on the text selects the word there. A chip or a picture is no text.
+      const onText = target instanceof HTMLElement && target.isContentEditable
+      if ((e as PointerEvent).pointerType === 'touch' && onText && linkUrl === undefined) return
       const coords = { left: e.clientX, top: e.clientY }
       const blockId =
         target.closest('[data-page-block-id]')?.getAttribute('data-page-block-id') ??
@@ -182,7 +187,6 @@ export function PageBlockMenu({
       if (blockId === null) return
       if (onSelectedText(view, coords)) return
       e.preventDefault()
-      const linkUrl = linkUrlAt(target)
       const pageLinkId = pageLinkIdAt(target)
       show({
         blockId,

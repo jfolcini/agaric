@@ -350,6 +350,7 @@ export const pages: Record<string, string> = {
   // folder.
   'pageHeader.saveMarkdownFile': 'Save as Markdown file',
   'pageHeader.print': 'Print…',
+  'pageHeader.printPreparing': 'Getting the page ready to print…',
   'pageHeader.printFailed': 'Could not open the print dialog',
   'pageHeader.markdownFileSaved': 'Saved {{fileName}} to Downloads',
   'pageHeader.markdownFileSaveFailed': 'Could not save the Markdown file',
