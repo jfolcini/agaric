@@ -38,13 +38,16 @@ import { openUrl } from '@/lib/open-url'
 import { isAllowedUrl } from '@/lib/url-validation'
 
 /**
- * Validate that `text` is an absolute HTTP(S) URL.
+ * Validate that `text` is an absolute HTTP(S) URL and no more: `new URL` drops
+ * line breaks and encodes spaces, so it takes several for one.
  *
  * Exported for testability — also used by the custom paste handler.
  */
 export function isValidHttpUrl(text: string): boolean {
+  const address = text.trim()
+  if (/\s/.test(address)) return false
   try {
-    const u = new URL(text.trim())
+    const u = new URL(address)
     return /^https?:$/.test(u.protocol)
   } catch {
     return false

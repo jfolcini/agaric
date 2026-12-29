@@ -88,6 +88,13 @@ describe('isValidHttpUrl', () => {
   it('handles leading/trailing whitespace (trims before validation)', () => {
     expect(isValidHttpUrl('  https://example.com  ')).toBe(true)
   })
+
+  it.each(['https://example.com/a\nhttps://example.com/b', 'https://example.com/a look at this'])(
+    'rejects an address with more after it: %j',
+    (text) => {
+      expect(isValidHttpUrl(text)).toBe(false)
+    },
+  )
 })
 
 // -- Paste behavior -----------------------------------------------------------
