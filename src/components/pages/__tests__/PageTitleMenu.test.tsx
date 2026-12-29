@@ -100,11 +100,11 @@ describe('PageTitleMenu', () => {
   })
 
   it('pastes several lines as one, less the line breaks around them', async () => {
-    vi.mocked(readPlainText).mockResolvedValue('\r\nto\n  Rome\r\n')
+    vi.mocked(readPlainText).mockResolvedValue('\r\nto\nold\n  Rome\r\n')
     fireEvent.contextMenu(renderTitle(4, 4))
     choose(t('pageHeader.paste'))
     await waitFor(() =>
-      expect(execCommand).toHaveBeenCalledExactlyOnceWith('insertText', false, 'to Rome'),
+      expect(execCommand).toHaveBeenCalledExactlyOnceWith('insertText', false, 'to old Rome'),
     )
   })
 
