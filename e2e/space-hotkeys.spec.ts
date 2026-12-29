@@ -37,9 +37,6 @@ test.describe('Space hotkeys @spaces @settings', () => {
     // Alt+1 and Alt+2 are pressed in `keyboard-collisions.spec.ts`; walk 3 … 9 here.
     for (let n = 3; n <= 9; n++) {
       const name = ORDER[n - 1] as string
-      // Off any field the view focused: the chord stands down while typing
-      // (macOS types a character for Option+digit).
-      await page.getByRole('heading', { level: 1 }).click()
       await page.keyboard.press(`Alt+${n}`)
       await expect(switcher).toHaveText(name)
       // An empty day opens in its editor: once that has the focus, nothing takes it back

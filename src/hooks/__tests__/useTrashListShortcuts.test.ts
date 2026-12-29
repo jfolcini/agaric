@@ -64,6 +64,13 @@ describe('useTrashListShortcuts', () => {
     expect(withSel.requestBatchRestore).toHaveBeenCalledTimes(1)
   })
 
+  it('Shift with the R key of a Russian keyboard restores', () => {
+    const opts = makeOpts({ selectedSize: 2 })
+    renderHook(() => useTrashListShortcuts(opts))
+    fireEvent.keyDown(document, { key: 'К', code: 'KeyR', shiftKey: true })
+    expect(opts.requestBatchRestore).toHaveBeenCalledTimes(1)
+  })
+
   it('Shift+Delete fires requestBatchPurge only when selectedSize > 0', () => {
     const noSel = makeOpts({ selectedSize: 0 })
     const { rerender } = renderHook((p: Opts) => useTrashListShortcuts(p), {

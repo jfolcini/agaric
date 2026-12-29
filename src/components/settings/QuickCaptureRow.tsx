@@ -18,6 +18,9 @@
  * lives in one place. We still re-register here so a save attempt
  * actually surfaces "this chord conflicts" feedback in real time.
  *
+ * Under Wayland the system hands the chord to Agaric only while it is in
+ * front, so the row says that and drops the "system-wide".
+ *
  * Hidden entirely on mobile PLATFORMS (`isMobilePlatform()` — the coarse
  * UA capability check from `@/lib/platform`), matching
  * desktop-only requirement. This is a CAPABILITY gate, not a layout one:
@@ -30,6 +33,7 @@
  * (`usePhoneLayout`); capability drives whether this SETTING exists.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,10 +42,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
+import { unwrap } from '@/lib/app-error'
+import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
+import { queryClient } from '@/lib/query-client'
 import {
   acceleratorToKeys,
   defaultQuickCaptureShortcut,
@@ -56,6 +63,14 @@ export function QuickCaptureRow(): React.ReactElement | null {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
+  const { data: onWayland } = useQuery(
+    {
+      queryKey: ['onWayland'],
+      queryFn: async () => unwrap(await commands.getOnWayland()),
+      enabled: !isMobilePlatform(),
+    },
+    queryClient,
+  )
 
   const handleEdit = useCallback(() => {
     setDraft(shortcut)
@@ -132,8 +147,12 @@ export function QuickCaptureRow(): React.ReactElement | null {
   return (
     <div data-testid="quick-capture-settings-row">
       <SettingRow
-        label={t('settings.quickCapture.label')}
-        description={t('settings.quickCapture.description')}
+        label={onWayland ? t('quickCapture.dialogTitle') : t('settings.quickCapture.label')}
+        description={
+          onWayland
+            ? t('settings.quickCapture.descriptionWayland')
+            : t('settings.quickCapture.description')
+        }
         controlId="quick-capture-shortcut"
       >
         {editing ? (

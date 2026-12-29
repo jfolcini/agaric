@@ -48,6 +48,7 @@ pub mod bug_report;
 pub mod canvas;
 pub mod compaction;
 pub mod daily_snapshot;
+pub mod desktop;
 pub mod downloads;
 pub mod drafts;
 pub mod file_save;

@@ -91,7 +91,8 @@ export const boot: Record<string, string> = {
   // Translators: the lines of the example page, in order; each is the thing it talks about (a
   // checkbox stands before "Tick this box", the "Tab" line sits under the one before it). {{ideas}}
   // is a link to the page "Ideas" and {{tag}} the tag "example". Keep "/", "[[", ⋯, ⋮ and the key
-  // names. A "Touch" line replaces the one before it on a phone or tablet.
+  // names. "Undo" is the toolbar button's name. A "Touch" line replaces the one before it on a phone
+  // or tablet.
   'welcome.exampleBlock': 'This line is a block. Press Enter for another one.',
   'welcome.exampleTask': 'Tick this box.',
   'welcome.exampleDue': 'This one is due today. Click the date to change it.',
@@ -102,7 +103,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleSlash': 'Type / to add anything: a heading, a table, a photo.',
   'welcome.exampleLink': 'This is a link: {{ideas}}. Type [[ to make your own.',
   'welcome.exampleTags': 'Tags gather lines from everywhere: {{tag}}.',
-  'welcome.exampleUndo': 'Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+  'welcome.exampleUndo': 'Deleted something? Undo brings it back, and the Trash keeps it too.',
   'welcome.exampleUndoTouch':
     "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",
   'welcome.exampleDone': 'Done? Delete this page from its ⋮ menu.',

@@ -31,7 +31,7 @@ const DESKTOP_LINES = [
   'Type / to add anything: a heading, a table, a photo.',
   'This is a link: Ideas. Type [[ to make your own.',
   'Tags gather lines from everywhere: example.',
-  'Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+  'Deleted something? Undo brings it back, and the Trash keeps it too.',
   'Done? Delete this page from its ⋮ menu.',
 ]
 

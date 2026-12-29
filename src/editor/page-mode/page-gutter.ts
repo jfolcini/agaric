@@ -31,6 +31,7 @@ import {
 import { chevronToggleVariants } from '@/components/ui/chevron-toggle'
 import { type Fold, hiddenBlocks } from '@/editor/page-mode/page-collapse'
 import { t } from '@/lib/i18n'
+import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
 
 /** The attribute the grip carries. */
@@ -160,7 +161,7 @@ export class PageGutter {
     const chevron = document.createElement('button')
     chevron.type = 'button'
     chevron.setAttribute('data-testid', 'collapse-toggle')
-    chevron.setAttribute('aria-keyshortcuts', t('block.collapseKeyshortcuts'))
+    chevron.setAttribute('aria-keyshortcuts', toAriaKeyshortcuts(getShortcutKeys('collapseExpand')))
     chevron.addEventListener('click', () => this.onFold())
     drawChevron(chevron, fold === 'collapsed', false)
     element.append(chevron)

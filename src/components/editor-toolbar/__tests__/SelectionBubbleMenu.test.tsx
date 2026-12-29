@@ -14,7 +14,7 @@
  *  - External link popover wiring (open via click, open via Ctrl+K event,
  *    pre-fills URL/label, savedSelection threading)
  *  - role="toolbar" + aria-controls + aria-labels
- * Tooltip tooltips append keyboard bindings
+ * Tooltips draw the keys
  * Max-w-[calc(100vw-2rem)] viewport-clamp on link popover
  *  - axe audit
  */
@@ -27,6 +27,7 @@ import { axe } from 'vitest-axe'
 
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { t } from '@/lib/i18n'
+import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
 
@@ -951,31 +952,23 @@ describe('SelectionBubbleMenu', () => {
       return screen.getAllByTestId('tooltip-content').map((el) => el.textContent ?? '')
     }
 
-    it("Bold button's tooltip appends the bold keyboard binding", () => {
+    it.each([
+      ['Bold', 'Ctrl+B'],
+      ['Inline code', 'Ctrl+Shift+K'],
+      ['External link', 'Ctrl+K'],
+    ])("%s's tooltip draws its keys, %s", (name, keys) => {
       render(<SelectionBubbleMenu editor={makeEditor()} />)
-      const boldTooltip = tooltipTexts().find((text) => /^Bold\b/.test(text))
-      expect(boldTooltip).toBeDefined()
-      expect(boldTooltip).toMatch(/Ctrl\s*\+\s*B\)/i)
+      expect(tooltipTexts()).toContain(`${name}${keys}`)
+      expect(screen.getByText(keys).tagName).toBe('KBD')
     })
 
-    it("Code button's tooltip appends the inlineCode keyboard binding", () => {
-      render(<SelectionBubbleMenu editor={makeEditor()} />)
-      const codeTooltip = tooltipTexts().find((text) => text.startsWith('Inline code ('))
-      expect(codeTooltip).toBeDefined()
-      expect(codeTooltip).toMatch(/Ctrl\s*\+\s*Shift\s*\+\s*K\)/i)
-    })
-
-    it("External link button's tooltip appends the linkPopover keyboard binding", () => {
-      render(<SelectionBubbleMenu editor={makeEditor()} />)
-      const linkTooltip = tooltipTexts().find((text) => /^External link\b/.test(text))
-      expect(linkTooltip).toBeDefined()
-      expect(linkTooltip).toMatch(/Ctrl\s*\+\s*K\)/i)
-    })
-
-    it('does not render stray empty parens for buttons without a shortcut id', () => {
-      render(<SelectionBubbleMenu editor={makeEditor()} />)
-      for (const text of tooltipTexts()) {
-        expect(text).not.toMatch(/\(\s*\)\s*$/)
+    it('a tooltip follows a rebinding', () => {
+      setCustomShortcut('inlineCode', 'Ctrl + Alt + C')
+      try {
+        render(<SelectionBubbleMenu editor={makeEditor()} />)
+        expect(tooltipTexts()).toContain('Inline codeCtrl+Alt+C')
+      } finally {
+        resetAllShortcuts()
       }
     })
   })

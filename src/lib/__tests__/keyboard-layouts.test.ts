@@ -1,0 +1,232 @@
+/**
+ * The key events of other keyboard layouts, against the default bindings.
+ *
+ * The Linux rows are what WebKitGTK and Chromium report for the X11 layouts `de`, `fr`, `es`, `gr`
+ * and `ru`; Windows sends the same `key` and `code`. The Mac rows follow WebKit: `key` is what
+ * Option types, and `Dead` for a dead key.
+ */
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { DEFAULT_SHORTCUTS, matchesShortcutBinding, setCustomShortcut } from '@/lib/keyboard-config'
+import { fillKeyCode } from '@/lib/keyboard-config/match'
+
+type Chord = 'C' | 'S' | 'A' | 'M'
+
+/** `press('C S', 'Л', 'KeyK')`: Ctrl+Shift with the key at the US `K`. */
+function press(mods: string, key: string, code: string) {
+  const held = new Set(mods.split(' ') as Chord[])
+  return {
+    key,
+    code,
+    ctrlKey: held.has('C'),
+    shiftKey: held.has('S'),
+    altKey: held.has('A'),
+    metaKey: held.has('M'),
+  }
+}
+
+/** Every default binding the event fires. */
+function fired(event: ReturnType<typeof press>): string[] {
+  return DEFAULT_SHORTCUTS.map((s) => s.id).filter((id) => matchesShortcutBinding(event, id))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+describe('a layout with other letters', () => {
+  it.each([
+    ['Russian', 'л', 'KeyK', 'C', ['paletteOpen', 'linkPopover']],
+    ['Greek', 'κ', 'KeyK', 'C', ['paletteOpen', 'linkPopover']],
+    ['Hebrew', 'ל', 'KeyK', 'C', ['paletteOpen', 'linkPopover']],
+    ['Russian', 'я', 'KeyZ', 'C', ['undoLastPageOp']],
+    ['Greek', 'ς', 'KeyW', 'C', ['closeActiveTab']],
+    ['Russian', 'О', 'KeyJ', 'C S', ['duplicateBlock']],
+    ['Greek', 'Ξ', 'KeyJ', 'C S', ['duplicateBlock']],
+    ['Russian', 'е', 'KeyT', 'A', ['goToToday']],
+    ['Greek', 'τ', 'KeyT', 'A', ['goToToday']],
+    // The Control key of a Mac: Command makes such a layout send Latin letters itself.
+    ['Russian', 'р', 'KeyH', 'C', ['replaceInPage']],
+    ['Russian', 'т', 'KeyN', '', ['createJournalBlock', 'canvasNewCard']],
+    ['Arabic', 'لا', 'KeyB', 'C', ['toggleSidebar', 'bold']],
+  ])('%s %s at %s with [%s] is the letter of that key', (_layout, key, code, mods, ids) => {
+    expect(fired(press(mods, key, code))).toEqual(ids)
+  })
+
+  it('leaves its own punctuation where the layout has it', () => {
+    expect(fired(press('C', '.', 'Slash'))).toEqual(['collapseExpand', 'runLastCommand'])
+    expect(fired(press('C', 'ю', 'Period'))).toEqual([])
+  })
+
+  it('honours a binding set in its own letters', () => {
+    setCustomShortcut('createNewPage', 'Ctrl + Щ')
+    expect(matchesShortcutBinding(press('C', 'щ', 'KeyO'), 'createNewPage')).toBe(true)
+  })
+})
+
+describe('a Latin layout follows the letter, not the place of the key', () => {
+  it.each([
+    ['German Z', 'z', 'KeyY', 'C', ['undoLastPageOp']],
+    ['German Y', 'y', 'KeyZ', 'C', ['redoLastUndoneOp']],
+    ['French A', 'a', 'KeyQ', 'C', ['selectAllBlocks', 'listSelectAll', 'canvasSelectAll']],
+    ['French W', 'w', 'KeyZ', 'C', ['closeActiveTab']],
+    ['French M', 'M', 'Semicolon', 'C S', ['togglePageMode']],
+    ['French ,', ',', 'KeyM', 'C', []],
+    ['Dvorak .', '.', 'KeyE', 'C', ['collapseExpand', 'runLastCommand']],
+    ['German Ö', 'ö', 'Semicolon', 'C', []],
+    ['Spanish Ñ', 'ñ', 'Semicolon', 'C', []],
+  ])('%s', (_key, key, code, mods, ids) => {
+    expect(fired(press(mods, key, code))).toEqual(ids)
+  })
+})
+
+describe('the digit row of a French keyboard', () => {
+  it.each([
+    ['&', 1],
+    ['é', 2],
+    ['"', 3],
+    ["'", 4],
+    ['(', 5],
+    ['è', 7],
+    ['_', 8],
+  ])('Ctrl with %s selects tab %i', (key, n) => {
+    expect(fired(press('C', key, `Digit${n}`))).toEqual([`selectTab${n}`])
+  })
+
+  it('Ctrl with ç and à selects the last tab and resets the zoom', () => {
+    expect(fired(press('C', 'ç', 'Digit9'))).toEqual(['selectLastTab'])
+    expect(fired(press('C', 'à', 'Digit0'))).toEqual(['interfaceZoomReset'])
+  })
+
+  it('Command with § selects tab 6 on a Mac, where - has a key of its own', () => {
+    expect(fired(press('M', '§', 'Digit6'))).toEqual(['selectTab6'])
+  })
+
+  it('Ctrl with the - of the 6 key stays zoom out', () => {
+    expect(fired(press('C', '-', 'Digit6'))).toEqual(['interfaceZoomOut'])
+  })
+
+  it('a digit typed with Shift is the bare digit, and with Ctrl the priority', () => {
+    expect(fired(press('S', '1', 'Digit1'))).toEqual(['canvasFit'])
+    expect(fired(press('S', '0', 'Digit0'))).toEqual(['graphZoomReset', 'canvasActualSize'])
+    expect(fired(press('C S', '1', 'Digit1'))).toEqual(['priority1'])
+  })
+
+  it('the . typed with Shift is the . of the binding', () => {
+    expect(fired(press('C S', '.', 'Comma'))).toEqual(['collapseExpand', 'runLastCommand'])
+    expect(fired(press('A S', '.', 'Comma'))).toEqual(['zoomIn'])
+  })
+})
+
+it.each([
+  ['+', 'Digit1', '', 'interfaceZoomIn'],
+  ['=', 'Digit0', ' S', 'interfaceZoomIn'],
+  ['+', 'Digit1', ' S', 'interfaceZoomIn'],
+  ['+', 'Digit3', ' S', 'interfaceZoomIn'],
+])(
+  'Ctrl with the %s of a Czech, German, Swiss or Hungarian digit key is a zoom, not a tab',
+  (key, code, s, id) => {
+    expect(fired(press(`C${s}`, key, code))).toEqual([id])
+  },
+)
+
+describe('Ctrl+Shift with a digit key is the digit, whatever Shift types there', () => {
+  it.each([
+    ['US', '@', 'Digit2', 'priority2'],
+    ['German', '"', 'Digit2', 'priority2'],
+    ['German', '§', 'Digit3', 'priority3'],
+    ['Spanish', '·', 'Digit3', 'priority3'],
+    ['Russian', '№', 'Digit3', 'priority3'],
+  ])('%s %s at %s', (_layout, key, code, id) => {
+    expect(fired(press('C S', key, code))).toEqual([id])
+  })
+})
+
+describe('Ctrl+Alt with a digit key that types something else without a modifier', () => {
+  it.each([
+    ['French', '&', 'Digit1', 'heading1'],
+    ['French', 'é', 'Digit2', 'heading2'],
+    ['French', '"', 'Digit3', 'heading3'],
+    ['French', "'", 'Digit4', 'heading4'],
+    ['French', '(', 'Digit5', 'heading5'],
+    ['French', '-', 'Digit6', 'heading6'],
+    ['Czech', '+', 'Digit1', 'heading1'],
+    ['Czech', 'ě', 'Digit2', 'heading2'],
+  ])('%s %s at %s is the heading', (_layout, key, code, id) => {
+    expect(fired(press('C A', key, code))).toContain(id)
+  })
+})
+
+describe('Option on a Mac', () => {
+  it.each([
+    ['A', '†', 'KeyT', ['goToToday']],
+    ['A', '¡', 'Digit1', ['switchSpace1']],
+    ['M A', '¡', 'Digit1', ['heading1']],
+  ])('[%s] %s at %s names the key', (mods, key, code, ids) => {
+    expect(fired(press(mods, key, code))).toEqual(ids)
+  })
+
+  it.each([
+    ['German @', 'A', '@', 'KeyL'],
+    ['German €', 'A', '€', 'KeyE'],
+    ['US …', 'A', '…', 'Period'],
+    ['US dead ~', 'A', 'Dead', 'KeyN'],
+  ])('%s fires nothing, so it is typed', (_name, mods, key, code) => {
+    expect(fired(press(mods, key, code))).toEqual([])
+  })
+})
+
+describe('AltGr types its character', () => {
+  it.each([
+    // As Linux and Chromium on Windows send it.
+    ['€', 'KeyE', ''],
+    ['ŧ', 'KeyT', ''],
+    ['@', 'Digit2', ''],
+    // As Ctrl + Alt, which AltGr is on Windows.
+    ['€', 'KeyE', 'C A'],
+    ['²', 'Digit2', 'C A'],
+    ['~', 'Digit2', 'C A'],
+    ['#', 'Digit3', 'C A'],
+    ['¬', 'Digit6', 'C A'],
+    ['§', 'Digit4', 'C A'],
+    ['§', 'Digit5', 'C A'],
+    ['ń', 'KeyN', 'C A'],
+  ])('%s at %s with [%s] fires nothing', (key, code, mods) => {
+    expect(fired(press(mods, key, code)).filter((id) => id !== 'tagPicker')).toEqual([])
+  })
+})
+
+it('the µ of AltGr+M is typed also where Ctrl+Alt+M is a shortcut', () => {
+  setCustomShortcut('createNewPage', 'Ctrl + Alt + M')
+  expect(fired(press('C A', 'm', 'KeyM'))).toEqual(['createNewPage'])
+  expect(fired(press('C A', 'µ', 'KeyM'))).toEqual([])
+})
+
+describe('fillKeyCode', () => {
+  /* oxlint-disable typescript/no-deprecated -- `keyCode` is the field under test */
+  const filled = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', init)
+    fillKeyCode(event)
+    return event.keyCode
+  }
+
+  it('gives a letter of another script the code of its key', () => {
+    expect(filled({ key: 'и', code: 'KeyB', keyCode: 0, ctrlKey: true })).toBe(66)
+  })
+
+  it('gives a digit key that types a symbol the code of its digit', () => {
+    const shifted = { ctrlKey: true, shiftKey: true }
+    expect(filled({ key: '"', code: 'Digit2', keyCode: 222, ...shifted })).toBe(50)
+    expect(filled({ key: '§', code: 'Digit3', keyCode: 0, ...shifted })).toBe(51)
+  })
+
+  // As WebKitGTK sends Shift+Tab; React and ProseMirror know it by the code.
+  it('leaves the code of Shift+Tab', () => {
+    expect(filled({ key: 'Unidentified', code: 'Tab', keyCode: 9, shiftKey: true })).toBe(9)
+  })
+
+  it('leaves the code of an input method, and of a key that needs none', () => {
+    expect(filled({ key: 'и', code: 'KeyB', keyCode: 229, ctrlKey: true })).toBe(229)
+    expect(filled({ key: 'é', code: 'Digit2', keyCode: 0 })).toBe(0)
+  })
+})
