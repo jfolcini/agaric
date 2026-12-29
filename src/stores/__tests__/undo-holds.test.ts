@@ -518,6 +518,21 @@ describe('one action over two pages', () => {
     expect(seqs()[0]).toEqual([[2, 3], [1]])
   })
 
+  it('that opens while another runs on one of them outlasts that one', async () => {
+    const answer = deferred<void>()
+    const older = holdUndoWhile('OTHER', () => answer.promise)
+    await holdUndoWhile(PAGE, async () => {
+      store().onNewAction(PAGE, [ref(2)])
+      answer.resolve()
+      await older
+      store().onNewAction('OTHER', [ref(3)])
+    }, ['OTHER'])
+    expect(seqs().map(([newest] = []) => newest)).toEqual([
+      [2, 3],
+      [2, 3],
+    ])
+  })
+
   it('a delete’s toast undo leaves none of it on either', async () => {
     await store().undoDeleteOf('OTHER', [ref(1)], () => {})
     expect(seqs()).toEqual([[], [[8]]])

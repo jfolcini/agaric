@@ -242,6 +242,23 @@ test.describe('Ticked blocks @editor', () => {
     await expect(activeMenu(page)).toBeVisible()
   })
 
+  test('a menu row leaves the page where it is when the cursor is far down', async ({ page }) => {
+    const lines = Array.from({ length: 45 }, (_, i) => `line ${i + 10}`)
+    await openSeeded(page, lines)
+    await tick(page, 'line 10', 'line 54')
+    const view = page.locator('#main-content')
+    await line(page, 'line 11').scrollIntoViewIfNeeded()
+    const at = () => view.evaluate((el) => el.scrollTop)
+    const before = await at()
+    await rowOf(page, 'line 11').click({ button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Cycle task state/ })
+      .click()
+    await expect(activeMenu(page)).toHaveCount(0)
+    await expect(rowOf(page, 'line 54')).toBeFocused()
+    expect(await at()).toBe(before)
+  })
+
   test('Expand on several ticked blocks unfolds them all, and folds none', async ({ page }) => {
     const all = ['fruit', '  apple', 'bread', '  roll', 'dairy', '  milk']
     await openSeeded(page, all)

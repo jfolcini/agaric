@@ -261,7 +261,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
   Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
   *Insert emoji…* puts one where you right-clicked, or at the cursor from the keyboard.
-  Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
+  Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them, except *Turn into*, which converts the block you clicked.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.
   A hold on a link, a chip or an image opens the menu too; one on the text selects a word.

@@ -78,10 +78,10 @@ function rowOf(id: string | null): HTMLElement | null {
 }
 
 /** Focus the cursor's row when nothing has the focus: a row that moved, or a menu that closed, lost it. */
-export function focusCursorRow(): void {
+export function focusCursorRow(options?: FocusOptions): void {
   requestAnimationFrame(() => {
     if (document.activeElement !== document.body) return
-    rowOf(selectCursorBlockId(useBlockStore.getState()))?.focus()
+    rowOf(selectCursorBlockId(useBlockStore.getState()))?.focus(options)
   })
 }
 
@@ -104,7 +104,7 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
       },
       others,
     )
-      .then(focusCursorRow)
+      .then(() => focusCursorRow())
       .catch((err: unknown) => logger.error('ticked-block-keys', 'action failed', undefined, err))
   }
 

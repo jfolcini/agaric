@@ -821,8 +821,8 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
       ? TURN_INTO_OPTIONS.flatMap((opt): MenuItem[] => {
           const Icon = opt.icon
           const blockType = opt.blockType as BlockTypeToken
-          // The other blocks of a selection can be of another type.
-          const isActive = !isBulk && activeBlockType === blockType
+          // The other blocks it would convert can be of another type.
+          const isActive = !(isBulk && actions.onBatchTurnInto) && activeBlockType === blockType
           if (blockType === 'callout') return buildCalloutRows(ctx, isActive, Icon)
           const headingChord = /^h[1-6]$/.test(blockType)
             ? shortcutHint(`heading${blockType.slice(1)}`)
@@ -958,7 +958,8 @@ export function BlockContextMenu({
   const copyAsGroupId = useId()
 
   // A row chosen here goes with the focus on it: the keys go on from the selection.
-  useEffect(() => focusCursorRow, [])
+  // Without a scroll: the cursor can be far from the row the menu was opened on.
+  useEffect(() => () => focusCursorRow({ preventScroll: true }), [])
 
   const handleCloseWithFocus = useCallback(() => {
     // If the trigger element has been removed from the DOM during the menu's

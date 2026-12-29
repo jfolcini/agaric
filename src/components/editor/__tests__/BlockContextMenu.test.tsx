@@ -2296,6 +2296,22 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(onTurnInto).not.toHaveBeenCalled()
   })
 
+  it('Turn into marks the type of the menu’s block where only that one converts', () => {
+    renderMenu(
+      {
+        selectedBlockIds: SELECTION,
+        activeBlockType: 'h2',
+        opensTurnInto: true,
+        actions: { onTurnInto: vi.fn() },
+      },
+      onPage(),
+    )
+    expect(screen.getByRole('menuitem', { name: /Heading 2/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+
   it('leaves Zoom in, History and Properties to one block', () => {
     const actions = { onZoomIn: vi.fn(), onShowHistory: vi.fn(), onShowProperties: vi.fn() }
     const rows = ['zoomIn', 'history', 'properties'] as const
