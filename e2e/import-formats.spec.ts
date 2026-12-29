@@ -36,7 +36,8 @@ import {
  * a folder with its attachments, a folder the backend reads from disk, an
  * Evernote `.enex`, a Joplin `.jex`, an Obsidian vault, a re-import that
  * merges into a page, a bibliography, the space's ZIP export read back by a
- * folder pick, and an image rendered from its stored bytes. The mock's import is a declared approximation (no
+ * folder pick, an image rendered from its stored bytes, and values, dates, names
+ * and letters a page has no property or Agaric no form for. The mock's import is a declared approximation (no
  * attachments, links, task keywords, nesting or properties;
  * src/lib/tauri-mock/handlers/pages.ts) and its export writes no names, so
  * these run on the bridge only. Each asserts on what a page or a command shows
@@ -120,6 +121,30 @@ async function pageIdTitled(
   const found = (await pagesIn(page, spaceId)).filter((p) => p.content === title)
   expect(found, `pages titled ${title}`).toHaveLength(1)
   return found[0]?.id ?? ''
+}
+
+/** What the page `pageId` holds: its due date, its other properties and its blocks' text. */
+async function pageHolds(page: Page, pageId: string) {
+  const { due_date } = await ipc<{ due_date: string | null }>(page, 'get_block', {
+    blockId: pageId,
+  })
+  const rows = await ipc<{ key: string; value_text: string | null; value_date: string | null }[]>(
+    page,
+    'get_properties',
+    { blockId: pageId },
+  )
+  const { blocks } = await ipc<{ blocks: { content: string | null }[] }>(
+    page,
+    'load_page_subtree',
+    { rootBlockId: pageId, scope: { kind: 'active', space_id: PERSONAL } },
+  )
+  return {
+    due_date,
+    properties: Object.fromEntries(
+      rows.map(({ key, value_text, value_date }) => [key, value_text ?? value_date]),
+    ),
+    blocks: blocks.map(({ content }) => content),
+  }
 }
 
 /** The one image of `row` has decoded from a `blob:` URL; its natural width. */
@@ -721,6 +746,97 @@ function folderOnDisk(name: string, files: Record<string, string>): string {
 // the backend reads the folder from disk: WebKitGTK's file chooser ignores
 // `webkitdirectory`, so on Linux the input offered files only. The dialog is
 // stubbed; listing the folder and reading each file are the backend's.
+test.describe('Values no property takes @markdown @pages', { tag: '@real-only' }, () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('a Notion page keeps its dates as dates, and a status Agaric lacks as text at its top', async ({
+    page,
+  }) => {
+    await importFolder(
+      page,
+      'import-folder-input',
+      'keep-notion',
+      {
+        'keep trip 0123456789abcdef0123456789abcdef.md':
+          '# keep trip\n\nStatus: In progress\nDue date: December 30, 2026\n' +
+          'Booked on: March 3, 2026\nPaid?: Yes\nHotel: \n\nkeep-body\n',
+      },
+      'Imported “keep trip”',
+    )
+    await expect(page.getByTestId('import-result')).toContainText('In progress')
+
+    expect(await pageHolds(page, await pageIdTitled(page, 'keep trip'))).toEqual({
+      due_date: '2026-12-30',
+      properties: { 'booked-on': '2026-03-03', paid: 'Yes' },
+      blocks: ['status: In progress', 'keep-body'],
+    })
+    await reopenTitled(page, 'keep trip')
+    await expect(rowOf(page, 'status: In progress')).toBeVisible()
+  })
+
+  test('front matter keeps a name with spaces as a key, and what it cannot read as text', async ({
+    page,
+  }) => {
+    await importMarkdownPage(
+      page,
+      'keep front matter',
+      '---\nReading time: 5 min\naño: 1967\nstatus: Done\n---\nkeep-body\n',
+    )
+    await expect(page.getByTestId('import-result')).toContainText('año: 1967')
+
+    const id = await pageIdTitled(page, 'keep front matter')
+    expect(await pageHolds(page, id)).toMatchObject({
+      properties: { 'Reading-time': '5 min' },
+      blocks: ['año: 1967', 'keep-body'],
+    })
+  })
+
+  test('a Logseq link by alias opens its page, and one to a day without a file that day', async ({
+    page,
+  }) => {
+    await importFolder(
+      page,
+      'import-folder-input',
+      'keep-graph',
+      {
+        'logseq/config.edn':
+          '{:journal/page-title-format "MMM do, yyyy"\n :file/name-format :triple-lowbar}\n',
+        'pages/keep plan.md': '- keep-link [[Sweetgrass]]\n- keep-day [[Jan 15th, 2027]]\n',
+        'pages/keep reading___Sweetgrass.md': 'alias:: Sweetgrass\n\n- a note\n',
+      },
+      'Imported “2 files”',
+    )
+    expect((await pagesIn(page, PERSONAL)).map((p) => p.content)).not.toContain('Sweetgrass')
+
+    await reopenTitled(page, 'keep plan')
+    const chip = (text: string) => rowOf(page, text).getByTestId('block-link-chip')
+    await expect(chip('keep-link')).toHaveAttribute(
+      'data-id',
+      await pageIdTitled(page, 'keep reading/Sweetgrass'),
+    )
+    await expect(chip('keep-day')).toHaveAttribute(
+      'data-id',
+      await pageIdTitled(page, '2027-01-15'),
+    )
+  })
+
+  test('an old Windows text file keeps its accents, and the import says how it was read', async ({
+    page,
+  }) => {
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-file-input').setInputFiles({
+      name: 'keep windows.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Café à Málaga für Müller\n', 'latin1'),
+    })
+    await expect(page.getByTestId('import-result')).toContainText('keep windows.txt is not UTF-8')
+    await reopenTitled(page, 'keep windows')
+    await expect(rowOf(page, 'Café à Málaga für Müller')).toBeVisible()
+  })
+})
+
 test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only' }, () => {
   test('Import folder imports a Logseq graph read from disk', async ({ page }) => {
     await stubFolderPick(

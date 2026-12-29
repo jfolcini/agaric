@@ -400,6 +400,11 @@ export const common: Record<string, string> = {
     'Não foi possível concluir os links entre as notas importadas: {{reason}}',
   'data.importSpaceFileFailed':
     'Não foi possível restaurar o .agaric/space.json da exportação: {{reason}}',
+  'data.importTimeDropped': '{{name}}: “{{line}}” foi lido como um dia, sem a hora.',
+  'data.importOldEncoding':
+    '{{name}} não é UTF-8. Foi lido como um arquivo de texto antigo do Windows: verifique os acentos.',
+  'data.importBrokenLetters':
+    'Não foi possível ler algumas letras de {{name}}, que aparecem como \uFFFD.',
   'data.importPropertyDefFailed': 'Não foi possível restaurar a propriedade “{{key}}”: {{reason}}',
   'data.importTagFailed': 'Não foi possível restaurar a etiqueta “{{name}}”: {{reason}}',
   'data.importResultUpdated_one': '{{count}} página existente atualizada',

@@ -115,10 +115,10 @@ function journalDay(stem: string, fileFormat: string): Date | null {
 
 /**
  * Each day's Logseq journal title, lowercased as Logseq matches names, to the
- * day's `YYYY-MM-DD` title. Empty, with one warning, when date-fns cannot
- * write `titleFormat`.
+ * day's `YYYY-MM-DD` title. Null, with a warning, when date-fns cannot write
+ * `titleFormat`.
  */
-function journalLinks(days: readonly Date[], titleFormat: string): Map<string, string> {
+function journalLinks(days: readonly Date[], titleFormat: string): Map<string, string> | null {
   try {
     return new Map(
       days.map((day) => [format(day, titleFormat).toLowerCase(), format(day, JOURNAL_TITLE)]),
@@ -130,7 +130,34 @@ function journalLinks(days: readonly Date[], titleFormat: string): Map<string, s
       { titleFormat },
       err,
     )
-    return new Map()
+    return null
+  }
+}
+
+/** A year in a name: four digits on their own. */
+const YEAR_RE = /(?<!\d)\d{4}(?!\d)/
+
+/**
+ * The day a link's lowercased name is the journal title of in `titleFormat`:
+ * one of `days`, the graph's journals, or any other day of the year the name
+ * holds, whose journal Logseq makes only once it is written in.
+ */
+function dayOfLink(
+  days: readonly Date[],
+  titleFormat: string,
+): (name: string) => string | undefined {
+  const journals = journalLinks(days, titleFormat)
+  const years = new Map<string, ReadonlyMap<string, string> | null>()
+  return (name) => {
+    const year = YEAR_RE.exec(name)?.[0]
+    if (journals === null || journals.has(name) || year === undefined) return journals?.get(name)
+    let links = years.get(year)
+    if (links === undefined) {
+      const leapYear = Array.from({ length: 366 }, (_, day) => new Date(Number(year), 0, day + 1))
+      links = journalLinks(leapYear, titleFormat)
+      years.set(year, links)
+    }
+    return links?.get(name)
   }
 }
 
@@ -139,11 +166,16 @@ export interface LogseqGraph {
   /** The page title each path imports as, in order; null outside `pages/` and `journals/`. */
   titles: (string | null)[]
   /**
-   * `content` with each link naming a journal by its Logseq title naming its
-   * day instead, and each naming a page of `tagPages` ({@link logseqTagPages})
-   * naming that page's title.
+   * `content` with each link naming a day by its Logseq title naming the day
+   * instead, each naming a page of `tagPages` ({@link logseqTagPages}) naming
+   * that page's title, and each naming one of `aliases`, a page's title by its
+   * alias in lowercase, naming that page with the alias as its label.
    */
-  rewrite: (content: string, tagPages?: ReadonlyMap<string, string>) => string
+  rewrite: (
+    content: string,
+    tagPages?: ReadonlyMap<string, string>,
+    aliases?: ReadonlyMap<string, string>,
+  ) => string
 }
 
 /**
@@ -169,10 +201,11 @@ export function logseqGraph(edn: string | null, paths: readonly string[]): Logse
       ? format(day, JOURNAL_TITLE)
       : percentDecode(stem.replaceAll(legacy ? '.' : '___', '/'))
   })
-  const links = journalLinks(days, titleFormat)
+  const dayOf = dayOfLink(days, titleFormat)
   return {
     titles,
-    rewrite: (content, tagPages) => rewriteLinks(content, links, tagPages ?? new Map()),
+    rewrite: (content, tagPages = new Map(), aliases = new Map()) =>
+      rewriteLinks(content, dayOf, tagPages, aliases),
   }
 }
 
@@ -199,18 +232,21 @@ export function logseqTagPages(
   return pages
 }
 
+/** What a `[[Name]]` follows where it can take no label: a link's own text, or an embed's opening. */
+const LABELLED_BEFORE_RE = /(?:\]\(|\{\{embed\s+)$/i
+
 /**
- * `content` with each `[[Name]]` outside a code fence that `links` names
- * linking its day, and each naming a page of `tagPages` linking that page's
- * title; but for a `#[[Name]]` tag and the names of a `tags::` or `alias::`
- * line, which name a tag or the page itself.
+ * `content` with each `[[Name]]` outside a code fence that `dayOf` names
+ * linking its day, and each naming a page of `tagPages` or `aliases` linking
+ * that page's title; but for a `#[[Name]]` tag and the names of a `tags::` or
+ * `alias::` line, which name a tag or the page itself.
  */
 function rewriteLinks(
   content: string,
-  links: ReadonlyMap<string, string>,
+  dayOf: (name: string) => string | undefined,
   tagPages: ReadonlyMap<string, string>,
+  aliases: ReadonlyMap<string, string>,
 ): string {
-  if (links.size === 0 && tagPages.size === 0) return content
   let fence: FenceRun | null = null
   return content
     .split('\n')
@@ -222,12 +258,28 @@ function rewriteLinks(
       const names = NAMES_LINE_RE.test(line)
       return line.replace(PAGE_LINK_RE, (link, name: string, at: number) => {
         const key = name.trim().toLowerCase()
-        const tagPage = names || line[at - 1] === '#' ? undefined : tagPages.get(key)
-        const target = links.get(key) ?? tagPage
-        return target === undefined ? link : `[[${target}]]`
+        const day = dayOf(key)
+        if (day !== undefined) return `[[${day}]]`
+        if (names || line[at - 1] === '#') return link
+        const aliased = aliases.get(key)
+        const title = tagPages.get(key) ?? aliased
+        if (title === undefined) return link
+        const labelled = title !== aliased || LABELLED_BEFORE_RE.test(line.slice(0, at))
+        return labelled ? `[[${title}]]` : `[[${title}|${name.trim()}]]`
       })
     })
     .join('\n')
+}
+
+/** The `key:: value` lines a Logseq page opens with, each key in lowercase. */
+function leadingProperties(content: string): [key: string, value: string][] {
+  const properties: [string, string][] = []
+  for (const line of content.split('\n')) {
+    const match = PAGE_PROPERTY_RE.exec(line.trimEnd())
+    if (match === null) break
+    properties.push([(match[1] as string).toLowerCase(), (match[2] as string).trim()])
+  }
+  return properties
 }
 
 /**
@@ -235,10 +287,26 @@ function rewriteLinks(
  * opens with, which Logseq prefers to its file name; null when it has none.
  */
 export function logseqTitleProperty(content: string): string | null {
-  for (const line of content.split('\n')) {
-    const match = PAGE_PROPERTY_RE.exec(line.trimEnd())
-    if (match === null) return null
-    if ((match[1] as string).toLowerCase() === 'title') return (match[2] as string).trim() || null
-  }
-  return null
+  return leadingProperties(content).find(([key]) => key === 'title')?.[1] || null
+}
+
+/** An item of an `alias::` line: a comma inside `[[ ]]` splits none. */
+const LIST_ITEM_RE = /(?:\[\[[^\]]*\]\]|[^,])+/g
+
+/**
+ * The names a Logseq page gives itself in the `alias::` lines it opens with,
+ * read as the import reads them (`logseq_list_items`).
+ */
+export function logseqAliases(content: string): string[] {
+  return leadingProperties(content)
+    .filter(([key]) => key === 'alias' || key === 'aliases')
+    .flatMap(([, value]) => value.match(LIST_ITEM_RE) ?? [])
+    .map((item) =>
+      item
+        .trim()
+        .replace(/^#/, '')
+        .replace(/^\[\[(.*)\]\]$/, '$1')
+        .trim(),
+    )
+    .filter((name) => name !== '')
 }

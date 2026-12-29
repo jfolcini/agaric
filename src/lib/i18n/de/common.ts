@@ -403,6 +403,11 @@ export const common: Record<string, string> = {
     'Die Links zwischen den importierten Notizen konnten nicht vervollständigt werden: {{reason}}',
   'data.importSpaceFileFailed':
     'Die Datei .agaric/space.json des Exports konnte nicht wiederhergestellt werden: {{reason}}',
+  'data.importTimeDropped': '{{name}}: „{{line}}“ wurde als Tag gelesen, ohne die Uhrzeit.',
+  'data.importOldEncoding':
+    '{{name}} ist nicht UTF-8. Die Datei wurde als ältere Windows-Textdatei gelesen: Prüfe ihre Umlaute und Akzente.',
+  'data.importBrokenLetters':
+    'Einige Buchstaben von {{name}} konnten nicht gelesen werden und erscheinen als \uFFFD.',
   'data.importPropertyDefFailed':
     'Die Eigenschaft “{{key}}” konnte nicht wiederhergestellt werden: {{reason}}',
   'data.importTagFailed': 'Der Tag “{{name}}” konnte nicht wiederhergestellt werden: {{reason}}',

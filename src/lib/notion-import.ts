@@ -3,9 +3,10 @@
  *
  * Notion names every page file and folder `Title <32-hex id>`, links pages by
  * those names, opens a page with its title as `# Title`, writes a database
- * row's properties as `Key: value` lines under it, and keeps callouts and
- * toggles as HTML. Each becomes what the importer already reads: the title
- * without its id, `key:: value` page properties, and `> [!note]` callouts.
+ * row's properties as `Key: value` lines under it, a date in English words, and
+ * keeps callouts and toggles as HTML. Each becomes what the importer already
+ * reads: the title without its id, `key:: value` page properties, and
+ * `> [!note]` callouts.
  * Agaric stores no toggle, so a toggle is a callout titled by its summary.
  */
 
@@ -20,8 +21,31 @@ const LINK_ID_RE = /%20[0-9a-f]{32}(?=\.md$|\/)/g
 /** A link to a `.md` file: group 1 is its destination. */
 const MD_LINK_DEST_RE = /\]\(([^)\s]+\.md)\)/g
 
-/** A `Key: value` property line Notion writes under a page title. */
-const PROPERTY_LINE_RE = /^([\p{L}\p{N}\p{M}][\p{L}\p{N}\p{M} ._()-]{0,63}): (\S.*)$/u
+/** A `Key: value` property line Notion writes under a page title: any name, and maybe no value. */
+const PROPERTY_LINE_RE = /^([^:]{1,64}):(?: (.*))?$/u
+
+/** A line that opens as Markdown does: a list item, a quote, a heading, a table or styled text. */
+const MARKDOWN_LINE_RE = /^(?:(?:[-+]|#{1,6}|\d+[.)])\s|[>|<[`~*_])/
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+/** A date as Notion writes one, `December 30, 2026`: group 4 is its time, with any time zone. */
+const DATE_RE = new RegExp(
+  `^(${MONTHS.join('|')}) (\\d{1,2}), (\\d{4})( \\d{1,2}:\\d{2}(?: [AP]M)?(?: \\([^)]*\\))?)?$`,
+)
 
 /** An opening `<aside>` or `<details>` on its own line, after any indent. */
 const HTML_OPEN_RE = /^(\s*)<(aside|details)>(.*)$/
@@ -48,27 +72,35 @@ export function stripNotionIds(path: string): string {
     .join('/')
 }
 
+/** A Notion page as the importer reads it. */
+export interface NotionPage {
+  content: string
+  /** The keys of its properties whose value was a date. */
+  dateKeys: string[]
+  /** Its property lines whose date had a time, which a date does not keep. */
+  timesDropped: string[]
+}
+
 /**
  * A Notion page's text as the importer reads it. `title` is the page's file
  * name without its id: a leading `# title` repeats it and goes, while a heading
  * that differs stays a block.
  */
-export function notionToMarkdown(content: string, title: string): string {
+export function notionToMarkdown(content: string, title: string): NotionPage {
   const lines = content.replace(/\r\n?/g, '\n').split('\n')
   const heading = lines[0]?.startsWith('# ') ? lines.shift() : undefined
   while (lines[0]?.trim() === '') lines.shift()
 
   const end = lines.findIndex((line) => line.trim() === '')
   const block = end === -1 ? lines : lines.slice(0, end)
-  const properties = block.map(propertyLine)
-  const read = block.length > 0 && properties.every((line) => line !== null)
-  const body = read ? lines.slice(block.length) : lines
+  const properties = propertyLines(block)
+  const body = properties === null ? lines : lines.slice(block.length)
   while (body[0]?.trim() === '') body.shift()
 
-  const head = read ? [...(properties as string[]), ''] : []
+  const head = properties === null ? [] : [...properties.lines, '']
   if (heading !== undefined && heading.slice(2).trim() !== title) head.push(heading, '')
   let fence: string | null = null
-  return [...head, ...htmlBlocksToCallouts(body)]
+  const text = [...head, ...htmlBlocksToCallouts(body)]
     .map((line) => {
       const before = fence
       fence = fenceAfter(fence, line)
@@ -79,6 +111,50 @@ export function notionToMarkdown(content: string, title: string): string {
       )
     })
     .join('\n')
+  return {
+    content: text,
+    dateKeys: properties?.dateKeys ?? [],
+    timesDropped: properties?.timesDropped ?? [],
+  }
+}
+
+/**
+ * The lines under a page's title as `key:: value` lines, a date as its day, or
+ * null when one of them is no property or none has a value: they are prose
+ * then. A property with no value writes no line, and of two names that make one
+ * key the second is `key-2`.
+ */
+function propertyLines(
+  block: readonly string[],
+): { lines: string[]; dateKeys: string[]; timesDropped: string[] } | null {
+  const lines: string[] = []
+  const dateKeys: string[] = []
+  const timesDropped: string[] = []
+  const seen = new Map<string, number>()
+  for (const line of block) {
+    const property = propertyLine(line)
+    if (property === null) return null
+    if (property.value === '') continue
+    const count = (seen.get(property.key) ?? 0) + 1
+    seen.set(property.key, count)
+    const key = count === 1 ? property.key : `${property.key}-${count}`
+    const date = dayOf(property.value)
+    if (date !== null) dateKeys.push(key)
+    if (date?.timed === true) timesDropped.push(line.trim())
+    lines.push(`${key}:: ${date?.day ?? property.value}`)
+  }
+  return lines.length === 0 ? null : { lines, dateKeys, timesDropped }
+}
+
+/** The day a value that is wholly one Notion date names, or null. */
+function dayOf(value: string): { day: string; timed: boolean } | null {
+  const match = DATE_RE.exec(value)
+  if (match === null) return null
+  const [, name, date, year, time] = match as unknown as [string, string, string, string, string?]
+  const day = `${year}-${String(MONTHS.indexOf(name) + 1).padStart(2, '0')}-${date.padStart(2, '0')}`
+  // `February 30` rolls over to another day.
+  const exists = new Date(`${day}T00:00:00Z`).toJSON()?.startsWith(day) === true
+  return exists ? { day, timed: time !== undefined } : null
 }
 
 /**
@@ -92,14 +168,14 @@ function fenceAfter(open: string | null, line: string): string | null {
 }
 
 /**
- * `Key: value` as a `key:: value` line, its key in the alphabet a property key
- * allows (`Due date` is `due-date`), or null when the line is not one. A key
+ * `Key: value` as its key, in the alphabet a property key allows (`Due date` is
+ * `due-date`), and its value, or null when the line is not one. A key
  * the app reserves (`Space`, `Created at`) makes it none: the import drops such
  * a page property without a word, while prose keeps the line.
  */
-function propertyLine(line: string): string | null {
+function propertyLine(line: string): { key: string; value: string } | null {
   const match = PROPERTY_LINE_RE.exec(line.trim())
-  if (match === null) return null
+  if (match === null || MARKDOWN_LINE_RE.test(line.trim())) return null
   const key = (match[1] as string)
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
@@ -107,7 +183,7 @@ function propertyLine(line: string): string | null {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
   if (key === '' || FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))) return null
-  return `${key}:: ${(match[2] as string).trim()}`
+  return { key, value: (match[2] ?? '').trim() }
 }
 
 /** Each `<aside>` and `<details>` block of `lines` as a `> [!note]` callout. */

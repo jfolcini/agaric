@@ -402,6 +402,11 @@ export const common: Record<string, string> = {
     'Les liens entre les notes importées n’ont pas pu être finalisés\u00A0: {{reason}}',
   'data.importSpaceFileFailed':
     'Le fichier .agaric/space.json de l’export n’a pas pu être restauré\u00A0: {{reason}}',
+  'data.importTimeDropped': '{{name}}\u00A0: “{{line}}” a été lu comme un jour, sans l’heure.',
+  'data.importOldEncoding':
+    '{{name}} n’est pas en UTF-8. Le fichier a été lu comme un ancien fichier texte Windows\u00A0: vérifiez ses accents.',
+  'data.importBrokenLetters':
+    'Certaines lettres de {{name}} n’ont pas pu être lues et s’affichent comme \uFFFD.',
   'data.importPropertyDefFailed':
     'La propriété “{{key}}” n’a pas pu être restaurée\u00A0: {{reason}}',
   'data.importTagFailed': 'L’étiquette “{{name}}” n’a pas pu être restaurée\u00A0: {{reason}}',
