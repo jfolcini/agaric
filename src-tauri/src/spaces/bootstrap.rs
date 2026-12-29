@@ -492,7 +492,7 @@ mod tests {
 
     /// The reported vault, end to end: `meet` sits in Personal, is referenced
     /// only from Work, and `block_tag_refs` holds a row for an unrelated
-    /// correctly-filed tag — so the `lib.rs` empty-table backstop would not
+    /// correctly-filed tag — so the `cache_gating.rs` empty-table backstop would not
     /// fire either. After the repair boot the Tag filter must find the
     /// referencing block and `usage_count` must be 1. `blocks.space_id` alone
     /// was already green before the fix; the cache is what was missing.

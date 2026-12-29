@@ -104,7 +104,7 @@ pub(crate) fn claim_or_hand_off() -> Option<(File, io::Result<UnixListener>)> {
             // reaches, so stderr and the dialog carry the error.
             eprintln!("agaric: {e}");
             crate::show_fatal_error_dialog(
-                crate::BOOT_FAILURE_TITLE,
+                crate::boot_failure::BOOT_FAILURE_TITLE,
                 &format!("Agaric could not start. Nothing was opened or changed.\n\n{e}"),
             );
             std::process::exit(1);

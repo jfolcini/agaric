@@ -18,7 +18,7 @@
 //! targeted cache-update tasks (`UpdateFtsBlock`, `ReindexBlockLinks`)
 //! for each recovered block and rebuilds the tags/pages caches (in case
 //! a recovered edit touched a tag or page block), then awaits a barrier
-//! so the caller (lib.rs / tests) never observes stale caches.
+//! so the caller (background_jobs.rs / tests) never observes stale caches.
 //!
 //! The cache-update tasks are idempotent and dedup'd by the materializer
 //! (see `materializer::dedup`), so calling this with an empty list or with
