@@ -126,6 +126,7 @@ import { toast } from 'sonner'
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
+import { renderRichContent } from '@/components/RichContentRenderer'
 import { dayFromToday, formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
@@ -840,6 +841,53 @@ describe('BlockListItem — one task row (#7040)', () => {
         `part ${i} comes before part ${i + 1}`,
       ).toBeTruthy()
     }
+  })
+
+  it('Ctrl+Enter and Ctrl+L on the row, or on its checkbox, step its state; on a link in it they do not', async () => {
+    const written: unknown[] = []
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: ({ blockId, state }) => {
+        written.push(state)
+        return { ...makeBlockRow({ id: blockId as string }), op_refs: [] }
+      },
+      get_property: () => null,
+    })
+    mockGetBlock.mockResolvedValue({
+      status: 'ok',
+      data: makeBlockRow({ id: 'BLOCK1', todo_state: 'TODO' }),
+    })
+    const onKeyDown = vi.fn()
+    renderTask({ onKeyDown })
+    const user = userEvent.setup()
+    screen.getByRole('listitem').focus()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(written).toEqual(['DOING']))
+    await user.keyboard('{Control>}l{/Control}')
+    await waitFor(() => expect(written).toHaveLength(2))
+    screen.getByTestId('task-marker').focus()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    // The state after TODO, not the DONE a press of the checkbox gives.
+    await waitFor(() => expect(written).toEqual(['DOING', 'DOING', 'DOING']))
+    const keys = () => onKeyDown.mock.calls.map(([e]) => e.key).filter((key) => key !== 'Control')
+    expect(keys()).toEqual([])
+
+    screen.getByTestId('page-link-PAGE1').focus()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(mockNavigateToPage).toHaveBeenCalledTimes(1)
+    expect(written).toHaveLength(3)
+  })
+
+  it('a link in its text that leads nowhere says so', async () => {
+    mockGetBlock.mockResolvedValue({
+      status: 'error',
+      error: { kind: 'not_found', message: 'block' },
+    })
+    renderTask()
+    const options = vi.mocked(renderRichContent).mock.lastCall?.[1]
+    options?.onNavigate?.('GONE')
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.linkTargetNotFound')),
+    )
   })
 
   it('a click on its checkbox names the task in a toast and is a step of its page’s undo', async () => {
