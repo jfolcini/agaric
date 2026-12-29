@@ -2555,6 +2555,25 @@ describe('PageHeader error paths', () => {
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
+  it('a print the system refuses says so and lets the filled-in page go', async () => {
+    const user = userEvent.setup()
+    // As on macOS, where `window.print` is a command call whose promise can reject.
+    vi.stubGlobal('print', () => Promise.reject(new Error('no printer')))
+    const letGo = vi.fn()
+    window.addEventListener('afterprint', letGo, { once: true })
+
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
+    await user.click(screen.getByRole('button', { name: /page actions/i }))
+    await user.click(await screen.findByRole('menuitem', { name: t('pageHeader.exportMenu') }))
+    await user.click(await screen.findByRole('menuitem', { name: t('pageHeader.print') }))
+
+    await waitFor(() => {
+      expect(mockedToastError).toHaveBeenCalledWith(t('pageHeader.printFailed'))
+    })
+    expect(letGo).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
   it('export_page_markdown rejection shows error toast', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {

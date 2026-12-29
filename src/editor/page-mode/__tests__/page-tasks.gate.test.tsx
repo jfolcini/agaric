@@ -32,6 +32,7 @@ import {
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { HIDDEN_CLASS } from '@/editor/page-mode/page-collapse'
 import { PageLists } from '@/editor/page-mode/page-lists'
+import { PRINT_FILL } from '@/lib/print-fill'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 
 const HEIGHT = 40
@@ -173,6 +174,19 @@ describe('the controls gate on a long page', () => {
     act(() => observer().trigger([{ target: block, isIntersecting: true }]))
     expect(await findIn(block, MARKER)).toBeInstanceOf(HTMLElement)
     expect(watched()).toEqual(idsFrom(179, 230).filter((id) => id !== blockId(200)))
+  })
+
+  it('mounts every block’s controls for a print', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(blockId(200), { todo_state: 'TODO' })
+    const { container } = mount(300, tasks)
+    const block = blockEl(container, blockId(200))
+    expect(block.querySelector(MARKER)).toBeNull()
+
+    act(() => void window.dispatchEvent(new Event(PRINT_FILL)))
+
+    expect(await findIn(block, MARKER)).toBeInstanceOf(HTMLElement)
+    expect(watched()).toEqual([])
   })
 
   it('tells the observer only what a pick changes, and forgets a block once its controls mount', () => {

@@ -5,20 +5,27 @@
  * clipping it to the scroll area, prints on the light palette whatever the
  * theme, keeps a heading with what follows it, and prints a link's address.
  * Page mode renders every block; block mode fills in its off-screen
- * placeholders on `beforeprint`.
+ * placeholders on `beforeprint`. *Print…* waits for what those rows then read:
+ * properties, files, queries and diagrams (`src/lib/print-fill.ts`).
+ *
+ * What is on the paper is read out of the PDF (`printed`): a box measured in the
+ * page looked right while the sheets had lost it.
  *
  * Whether the desktop webviews open a print dialog, and fire `beforeprint`, is
  * not something this lane can show; see the issue.
  */
 
 import type { Page } from '@playwright/test'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { activeMenu, expect, ipc, test, waitForBoot } from './helpers'
+import { activeMenu, attachFile, expect, ipc, test, waitForBoot } from './helpers'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const ROWS = 80
 const LAST = `Block number ${ROWS}`
+const HEADED_ROWS = 120
+const END = 'The end of the page'
 const LINK_URL = 'https://example.com/a'
 
 async function seedLongPage(page: Page, title: string): Promise<void> {
@@ -44,6 +51,29 @@ async function seedLongPage(page: Page, title: string): Promise<void> {
   }
 }
 
+/** Row `n` of the page with headings: each heading leads five lines. */
+function headedRow(n: number): string {
+  return n % 6 === 1 ? `Section ${n}.` : `Line ${n}.`
+}
+
+/** `title`, holding the first `HEADED_ROWS` of `headedRow`. */
+async function seedHeadedPage(page: Page, title: string): Promise<void> {
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SCOPE.space_id,
+  })
+  for (let n = 1; n <= HEADED_ROWS; n++) {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: n % 6 === 1 ? `## ${headedRow(n)}` : headedRow(n),
+      parentId: pageId,
+      index: null,
+      scope: SCOPE,
+    })
+  }
+}
+
 async function openSeeded(page: Page, title: string): Promise<void> {
   await page.keyboard.press('Control+k')
   await page.locator('[cmdk-input]').first().fill(title)
@@ -59,6 +89,118 @@ async function openInPageMode(page: Page, title: string): Promise<void> {
     .getByRole('radio', { name: 'Page' })
     .click()
   await expect(page.locator('[data-testid="page-mode-editor"] [data-page-block]')).toHaveCount(ROWS)
+}
+
+interface Paper {
+  sheets: number
+  /** The words, each run of blanks and line ends as one space. */
+  text: string
+  /** The width and height of each picture, in pixels. */
+  pictures: string[]
+  /** Every colour a shape or a letter is filled with, as `#rrggbb`. */
+  fills: Set<string>
+}
+
+/** What `page.pdf()` put on paper, with backgrounds off, as a print dialog starts. */
+async function printed(page: Page): Promise<Paper> {
+  const data = new Uint8Array(await page.pdf({ format: 'A4' }))
+  const pdf = await getDocument({ data, verbosity: 0 }).promise
+  const paper: Paper = { sheets: pdf.numPages, text: '', pictures: [], fills: new Set() }
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const sheet = await pdf.getPage(n)
+    for (const item of (await sheet.getTextContent()).items) {
+      if ('str' in item) paper.text += item.hasEOL ? `${item.str} ` : item.str
+    }
+    const { fnArray, argsArray } = await sheet.getOperatorList()
+    for (const [i, fn] of fnArray.entries()) {
+      if (fn === OPS.paintImageXObject) paper.pictures.push(argsArray[i].slice(1).join('x'))
+      if (fn === OPS.setFillRGBColor) paper.fills.add(String(argsArray[i][0]))
+    }
+  }
+  paper.text = paper.text.replace(/\s+/g, ' ')
+  return paper
+}
+
+/** Choose *Print…* in the page menu, and read what is on paper as the print dialog would take it. */
+async function printFromMenu(page: Page): Promise<Paper> {
+  let took: (paper: Paper) => void = () => {}
+  const paper = new Promise<Paper>((resolve) => {
+    took = resolve
+  })
+  await page.exposeFunction('takePaper', async () => took(await printed(page)))
+  await page.evaluate(() => {
+    window.print = () => (window as unknown as { takePaper: () => void }).takePaper()
+  })
+  await page.getByRole('button', { name: 'Page actions' }).click()
+  await activeMenu(page).getByRole('menuitem', { name: 'Export', exact: true }).click()
+  await activeMenu(page).getByRole('menuitem', { name: 'Print…' }).click()
+  return await paper
+}
+
+/** The colour a `var(--token)` of the light palette has on paper. */
+function lightColour(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const { classList, dataset } = document.documentElement
+    const [dark, look] = [classList.contains('dark'), dataset['look']]
+    classList.remove('dark')
+    dataset['look'] = 'plain'
+    const probe = document.createElement('canvas').getContext('2d')
+    if (probe === null) throw new Error('no canvas')
+    probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name)
+    probe.fillRect(0, 0, 1, 1)
+    classList.toggle('dark', dark)
+    if (look === undefined) delete dataset['look']
+    else dataset['look'] = look
+    const rgb = [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3)
+    return `#${rgb.map((part) => part.toString(16).padStart(2, '0')).join('')}`
+  }, token)
+}
+
+const PICTURE = { width: 300, height: 200 }
+
+/** A picture of `PICTURE`'s size, painted by the browser. */
+async function paintPicture(page: Page): Promise<Buffer> {
+  const jpeg = await page.evaluate((size) => {
+    const canvas = Object.assign(document.createElement('canvas'), size)
+    canvas.getContext('2d')?.fillText('Figure', 20, 20)
+    return canvas.toDataURL('image/jpeg').split(',')[1] ?? ''
+  }, PICTURE)
+  return Buffer.from(jpeg, 'base64')
+}
+
+/** `title`: `ROWS` lines, then a bullet, a done task and a block of each kind that loads late. */
+async function seedLateParts(page: Page, title: string): Promise<void> {
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SCOPE.space_id,
+  })
+  const add = async (content: string): Promise<string> => {
+    const made = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content,
+      parentId: pageId,
+      index: null,
+      scope: SCOPE,
+    })
+    return made.id
+  }
+  for (let n = 1; n <= ROWS; n++) await add(`Block number ${n}`)
+  const bullet = await add('A bullet')
+  await ipc(page, 'set_property', {
+    blockId: bullet,
+    key: 'listStyle',
+    value: { value_text: 'bullet' },
+  })
+  const task = await add('Water the ferns')
+  await ipc(page, 'set_todo_state', { blockId: task, state: 'DONE' })
+  await ipc(page, 'set_priority', { blockId: task, level: '1' })
+  await add(`==Marked words== after ((${SEED_IDS.BLOCK_QN_2}))`)
+  await attachFile(page, await add('A picture'), 'far.jpg', 'image/jpeg', await paintPicture(page))
+  await attachFile(page, await add('A file'), 'far.md', 'text/markdown', 'Words in the file')
+  await add('{{query ferns state:DONE}}')
+  await add('```mermaid\ngraph TD; Spore-->Mycelium\n```')
+  await add(END)
 }
 
 /** Whether an ancestor with clipping overflow cuts `text` off. */
@@ -123,8 +265,9 @@ test.describe('printing a page @pages @editor', () => {
     expect(await address()).toContain(LINK_URL)
 
     // More than one sheet of paper, with every block on one.
-    const pdf = (await page.pdf({ format: 'A4' })).toString('latin1')
-    expect(pdf.match(/\/Type\s*\/Page\b/g)?.length ?? 0).toBeGreaterThan(1)
+    const paper = await printed(page)
+    expect(paper.sheets).toBeGreaterThan(1)
+    expect(paper.text).toContain(LAST)
 
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
     await page.emulateMedia({ media: 'screen' })
@@ -185,8 +328,71 @@ test.describe('printing a page @pages @editor', () => {
     await activeMenu(page).getByRole('menuitem', { name: 'Print…' }).click()
 
     await expect(activeMenu(page)).toHaveCount(0)
-    expect(
-      await page.evaluate(() => (window as unknown as { printCalls: number }).printCalls),
-    ).toBe(1)
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printCalls: number }).printCalls))
+      .toBe(1)
+  })
+
+  test('every line of a page with headings is on paper', async ({ page }) => {
+    await seedHeadedPage(page, 'Headed')
+    await openSeeded(page, 'Headed')
+
+    const { text } = await printed(page)
+    const rows = Array.from({ length: HEADED_ROWS }, (_, i) => headedRow(i + 1))
+    expect(rows.filter((row) => !text.includes(row))).toEqual([])
+  })
+
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`${mode}: Print… puts on paper what the reader has not scrolled to`, async ({ page }) => {
+      await seedLateParts(page, 'Late parts')
+      await openSeeded(page, 'Late parts')
+      await page.getByRole('radio', { name: mode }).click()
+      await expect(page.getByText('Block number 1', { exact: true })).toBeVisible()
+
+      const paper = await printFromMenu(page)
+
+      expect(paper.pictures).toEqual([`${PICTURE.width}x${PICTURE.height}`])
+      expect(paper.text).toContain('Words in the file')
+      expect(paper.text).toContain('after Jot down quick thoughts')
+      expect(paper.text).toContain('1 result')
+      expect(paper.text).toContain('Mycelium')
+      expect(paper.text).toContain(END)
+      // Drawn as backgrounds, which a print dialog leaves out: the highlight, and the ground of
+      // P1, which keeps its light letters only where that prints too.
+      for (const token of ['--highlight', '--priority-urgent-foreground']) {
+        expect(paper.fills, token).toContain(await lightColour(page, token))
+      }
+      // The bullet's dot has the colour of small print and the done task's box that of its frame,
+      // so the sheet cannot tell them apart.
+      await page.emulateMedia({ media: 'print' })
+      for (const selector of ['.list-marker[data-list-style="bullet"]', '.task-checkbox-done']) {
+        const drawn = page.locator(selector).first()
+        const style = () =>
+          drawn.evaluate((el) => getComputedStyle(el, '::before').printColorAdjust)
+        expect(await style(), selector).toBe('exact')
+      }
+      await page.emulateMedia({ media: 'screen' })
+      if (mode === 'Blocks') await expect(page.locator('li[data-placeholder]')).not.toHaveCount(0)
+    })
+  }
+
+  test('the page in the side pane and the menu *Print…* sits in stay off the paper', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Getting Started')
+    await page
+      .locator('#main-content [data-type="block-link"]')
+      .filter({ hasText: 'Quick Notes' })
+      .first()
+      .click({ modifiers: ['Shift'] })
+    const pane = page.getByRole('complementary', { name: 'Side pane: Quick Notes' })
+    const words = 'Jot down quick thoughts and ideas here.'
+    await expect(pane.getByText(words)).toBeVisible()
+
+    const { text } = await printFromMenu(page)
+
+    expect(text).toContain('Getting Started')
+    expect(text).not.toContain(words)
+    expect(text).not.toContain('Save as Markdown file')
   })
 })
