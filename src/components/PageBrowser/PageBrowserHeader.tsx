@@ -58,6 +58,10 @@ export interface PageBrowserHeaderProps {
   showSortAndViews: boolean
   filterText: string
   onFilterTextChange: (value: string) => void
+  onSearchKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  /** The list the search box's arrows move in, and the row its Enter opens. */
+  searchListId?: string
+  activeRowId?: string | undefined
   /** A touch phone's Filters button; elsewhere the filters have a row of their own. */
   filters?: React.ReactNode
   sortOption: SortOption
@@ -100,6 +104,9 @@ export function PageBrowserHeader({
   showSortAndViews,
   filterText,
   onFilterTextChange,
+  onSearchKeyDown,
+  searchListId,
+  activeRowId,
   filters,
   sortOption,
   onSortChange,
@@ -214,6 +221,9 @@ export function PageBrowserHeader({
           wrapperClassName={cn('flex-1', phoneLayout ? 'min-w-0' : 'min-w-[12rem]')}
           value={filterText}
           onChange={(e) => onFilterTextChange(e.target.value)}
+          onKeyDown={onSearchKeyDown}
+          aria-controls={searchListId}
+          aria-activedescendant={activeRowId}
           placeholder={t('pageBrowser.searchPlaceholder')}
           aria-label={t('pageBrowser.searchPlaceholder')}
         />

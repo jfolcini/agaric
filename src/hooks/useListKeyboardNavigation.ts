@@ -60,13 +60,14 @@ export interface UseListKeyboardNavigationOptions {
    * (a `document` listener, or keys bubbling up from controls inside): a handled
    * key moves DOM focus onto it, so the cursor's ring (shown while the container
    * has keyboard focus) appears wherever focus was when the key was pressed.
-   * Focus inside an overlay stays put: taking it would dismiss a popover.
+   * Focus inside an overlay stays put, since taking it would dismiss a popover,
+   * and so does focus in a search box, where typing goes on.
    */
   listRef?: RefObject<HTMLElement | null>
 }
 
-const OVERLAY_SELECTOR =
-  '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"]'
+const KEEPS_FOCUS_SELECTOR =
+  '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"], input[type="text"]'
 
 export interface UseListKeyboardNavigationReturn {
   /** Currently focused item index */
@@ -218,13 +219,18 @@ const KEY_RULES: readonly KeyRule[] = [
  * 0, where a tint and a bar would read as a selection.
  */
 export function showListCursor(): void {
+  if (isListCursorShown()) return
   const root = document.documentElement
-  if (root.hasAttribute('data-list-cursor')) return
   root.setAttribute('data-list-cursor', '')
   document.addEventListener('pointerdown', () => root.removeAttribute('data-list-cursor'), {
     capture: true,
     once: true,
   })
+}
+
+/** Whether the cursor is painted: until it is, a key must not act on its row. */
+export function isListCursorShown(): boolean {
+  return document.documentElement.hasAttribute('data-list-cursor')
 }
 
 /**
@@ -308,7 +314,7 @@ export function useListKeyboardNavigation(
         showListCursor()
       }
       rule.apply(setFocusedIndex, opts, focusedIndex)
-      if (!document.activeElement?.closest(OVERLAY_SELECTOR)) {
+      if (!document.activeElement?.closest(KEEPS_FOCUS_SELECTOR)) {
         options.listRef?.current?.focus({ preventScroll: true })
       }
       return true
