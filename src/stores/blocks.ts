@@ -25,8 +25,8 @@ export type ExtendDirection = 'up' | 'down'
 interface BlockStore {
   /** ID of the currently focused/editing block, or null. */
   focusedBlockId: string | null
-  /** The text to select once `focusedBlockId`'s editor opens; null for the editor's own caret. */
-  focusedSpan: TextSpan | null
+  /** The text to select once `focusedBlockId`'s editor opens, or its start; null for the editor's own caret. */
+  focusedSpan: TextSpan | 'start' | null
   /** IDs of currently selected blocks (multi-select). */
   selectedBlockIds: string[]
   /**
@@ -44,7 +44,7 @@ interface BlockStore {
   selectionFocusId: string | null
 
   /** Set which block is focused (clears selection), and which of its text its editor opens on. */
-  setFocused: (blockId: string | null, span?: TextSpan) => void
+  setFocused: (blockId: string | null, span?: TextSpan | 'start') => void
 
   /** Toggle a block in/out of the selection (Ctrl+Click). */
   toggleSelected: (blockId: string) => void

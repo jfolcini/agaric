@@ -19,6 +19,7 @@ import type { ListStyle, SettleShownListStyle } from '@/lib/list-style'
 import { clearListStyle, setListStyle, shownListStyle, showListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { focusTitleAbove } from '@/lib/page-title-focus'
 import { setTodoState } from '@/lib/repeat-utils'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
@@ -528,6 +529,9 @@ export function useBlockActionOrchestration({
       if (idx > 0) {
         const prevBlock = collapsedVisible[idx - 1] as (typeof collapsedVisible)[number]
         focusNeighbour(prevBlock, caretX, 'last')
+      } else if (idx === 0) {
+        const editor = rovingEditorRef.current.editor
+        if (editor) focusTitleAbove(editor.view.dom)
       }
     },
     [collapsedVisible, focusedBlockId, focusNeighbour],

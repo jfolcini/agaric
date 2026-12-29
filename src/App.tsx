@@ -568,7 +568,13 @@ function App() {
   // No-op on desktop and in browser dev (guards on Android + Tauri).
   useAndroidBackButton()
 
-  // ── Focus main content when view changes ──────────────────────────
+  const activePage = pageStack.at(-1) ?? null
+
+  // ── View key for scroll restore, transition + focus ───────────────
+  const viewKey =
+    currentView === 'page-editor' && activePage ? `page-editor:${activePage.pageId}` : currentView
+
+  // ── Focus main content when the view or its page changes ──────────
   // Each view can register its preferred primary-focus element (search
   // input, first list item, first block, etc.) via `useRegisterPrimaryFocus`.
   // We defer one rAF so the new view has mounted and registered its ref
@@ -587,14 +593,16 @@ function App() {
       const focused = document.activeElement
       const taken = focused !== before && isEditableTarget(focused)
       if (focused !== main && (taken || main?.contains(focused))) return
+      // The arrow keys go on from tab to tab.
+      if (focused?.closest('[role="tablist"]')) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
         main?.focus({ preventScroll: true, focusVisible: false })
       }
     })
     return () => cancelAnimationFrame(id)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- currentView IS the trigger; focusRegistry is a provider-lifetime-stable ref-registry whose focus() reads live state, so omitting it cannot stale
-  }, [currentView])
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- viewKey IS the trigger; focusRegistry is a provider-lifetime-stable ref-registry whose focus() reads live state, so omitting it cannot stale
+  }, [viewKey])
 
   // ── Op-level undo/redo shortcuts (Ctrl+Z / Ctrl+Y) ─────────────────
   useUndoShortcuts()
@@ -683,12 +691,6 @@ function App() {
     window.addEventListener(SYNC_NOW_EVENT, onSyncNow)
     return () => window.removeEventListener(SYNC_NOW_EVENT, onSyncNow)
   }, [handleSyncClick])
-
-  const activePage = pageStack.at(-1) ?? null
-
-  // ── View key for scroll restore + transition ──────────────────────
-  const viewKey =
-    currentView === 'page-editor' && activePage ? `page-editor:${activePage.pageId}` : currentView
 
   // ── Scroll position restoration ──────────────────────────────────
   // Pass the viewport ELEMENT (state) so the hook attaches as

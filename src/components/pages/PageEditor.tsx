@@ -36,6 +36,7 @@ import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
+import { scrollPlace } from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
 import { unwrap } from '@/lib/app-error'
@@ -46,6 +47,7 @@ import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
 import { useNavigationStore } from '@/stores/navigation'
@@ -377,6 +379,32 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     }
   }, [setFocused, pageId, t, pageStore])
 
+  // The caret into the page's text, at the start of the first block on the screen.
+  const { editorRef: pageModeRef } = pageMode
+  const writeInText = useCallback((): boolean => {
+    if (canvasShown || sourceMode || isTagPage !== false) return false
+    const first = scrollPlace()?.blockId
+    if (pageMode.wanted) pageModeRef.current?.writeAt?.(first)
+    else if (first === undefined) void handleAddBlock()
+    else setFocused(first, 'start')
+    return true
+  }, [canvasShown, sourceMode, isTagPage, pageMode.wanted, pageModeRef, handleAddBlock, setFocused])
+
+  // Enter while nothing has the focus, as on a page just opened from the keyboard.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented) return
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+      const nothing = [document.body, document.getElementById('main-content')]
+      if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
+      // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
+      if (useBlockStore.getState().selectionFocusId !== null) return
+      if (writeInText()) e.preventDefault()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [writeInText])
+
   // ── Click on page background whitespace closes active editor ──
   const handleBackgroundMouseDown = useCallback((e: React.PointerEvent) => {
     if (e.target !== e.currentTarget) return
@@ -430,6 +458,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
         onToggleCanvas={toggleCanvas}
+        onWriteInText={writeInText}
       />
 
       {isTagPage === false && tagOfPageTitle(title) !== null && <TagPageLink pageTitle={title} />}

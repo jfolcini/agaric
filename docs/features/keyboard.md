@@ -73,6 +73,17 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
 | `Alt+↓` (on a focused block reference) | Open its peek |
 
+## Page title
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` | Save the title and go on in the page's text: the caret is at the start of the first block on screen, or in a new one on an empty page. A page shown as a canvas or as Markdown keeps the caret where it was |
+| `↓` (on the title's last line) | The same |
+| `↑` (on the first line of the page's first block) | Back into the title, at its end |
+| `Escape` | Take back what was typed since the title was last saved, and leave it |
+
+With nothing focused on a page, as when it was opened from the keyboard, `Enter` puts the caret in the first block on screen; `↓` and `Space` scroll.
+
 ## Formatting marks
 
 | Shortcut | Action |

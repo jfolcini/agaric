@@ -256,6 +256,8 @@ export interface PageModeEditorHandle {
   cursor: () => BlockCaret | null
   /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
   writeAtEnd?: () => void
+  /** Put the caret at the start of block `id`, by default the page's first; a canvas has none. */
+  writeAt?: (id: string | undefined) => void
 }
 
 export interface PageModeEditorProps {
@@ -1468,6 +1470,11 @@ function PageModeDocument({
           current.view.dispatch(current.state.tr.insert(doc.content.size, blank))
         }
         current.commands.focus('end')
+      },
+      writeAt: (id) => {
+        const current = editorRef.current
+        if (current === null) return
+        if (id === undefined || !cursorInto(current, id)) current.commands.focus('start')
       },
     }),
     [],

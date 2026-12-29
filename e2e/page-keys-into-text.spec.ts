@@ -1,0 +1,146 @@
+// @real-backend
+/**
+ * A page from the keyboard: opened by name, Enter writes in it, and its title is a line above its
+ * text that Enter and the arrows leave and reach. In both editing modes, since each has an editor
+ * and keys of its own. What is typed is read back, never the focus alone.
+ */
+import type { Locator, Page } from '@playwright/test'
+
+import { deleteBlockViaContextMenu, expect, ipc, pageTitle, test, waitForBoot } from './helpers'
+import {
+  type SeededPage,
+  backendTexts,
+  openInPageMode,
+  openPageByTitle,
+  seedPage,
+} from './page-mode'
+
+const TITLE = 'Garden'
+const main = (page: Page): Locator => page.locator('#main-content')
+
+const storedTitle = async (page: Page, { pageId }: SeededPage): Promise<string | null> =>
+  (await ipc<{ content: string | null }>(page, 'get_block', { blockId: pageId })).content
+
+for (const mode of ['Blocks', 'Page'] as const) {
+  const open = (page: Page): Promise<void> =>
+    mode === 'Page' ? openInPageMode(page, TITLE, 2) : openPageByTitle(page, TITLE)
+
+  test.describe(`${mode} mode @pages @editor`, () => {
+    let garden: SeededPage
+    test.beforeEach(async ({ page }) => {
+      await waitForBoot(page)
+      garden = await seedPage(page, TITLE, [
+        [0, 'roses'],
+        [0, 'herbs'],
+      ])
+      await open(page)
+    })
+
+    test('Enter in the title saves it and goes on in the text', async ({ page }) => {
+      await pageTitle(page).click()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' plan')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('red ')
+      await page.keyboard.press('Escape')
+
+      await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['red roses', 'herbs'])
+      expect(await storedTitle(page, garden)).toBe('Garden plan')
+    })
+
+    test('Down goes from the title into the text, and Up back', async ({ page }) => {
+      await pageTitle(page).click()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.type('red ')
+      await page.keyboard.press('ArrowUp')
+      await expect(pageTitle(page)).toBeFocused()
+      await page.keyboard.type(' plan')
+      await page.keyboard.press('Enter')
+
+      await expect.poll(() => storedTitle(page, garden)).toBe('Garden plan')
+      expect(await backendTexts(page, garden.pageId)).toEqual(['red roses', 'herbs'])
+    })
+
+    test('Enter writes in the first block of a page nothing on has the focus', async ({ page }) => {
+      await openPageByTitle(page, 'Quick Notes')
+      await openPageByTitle(page, TITLE)
+      // No caret comes by itself: it would bring up a phone's keyboard, and take Space.
+      await expect(main(page)).toBeFocused()
+
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('red ')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['red roses', 'herbs'])
+    })
+  })
+}
+
+test.describe('the title and the page by keyboard @pages @editor', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('Escape in the title takes back what was typed and leaves it', async ({ page }) => {
+    const garden = await seedPage(page, TITLE, [[0, 'roses']])
+    await openPageByTitle(page, TITLE)
+    await pageTitle(page).click()
+    await page.keyboard.type('oops')
+    await page.keyboard.press('Escape')
+    await expect(pageTitle(page)).toHaveText(TITLE)
+    await expect(pageTitle(page)).not.toBeFocused()
+
+    // Gone, not kept for the next one who leaves the title.
+    await pageTitle(page).click()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('red ')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['red roses'])
+    expect(await storedTitle(page, garden)).toBe(TITLE)
+  })
+
+  test('Down goes through a title of several lines before it leaves', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 })
+    const title = 'What to plant in the garden behind the house before the first frost comes again'
+    await seedPage(page, title, [[0, 'roses']])
+    await openPageByTitle(page, title)
+    await pageTitle(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowDown')
+    await expect(pageTitle(page)).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.press('ArrowDown')
+    await expect(pageTitle(page)).not.toBeFocused()
+  })
+
+  test('Enter in the title of a page whose blocks are gone makes one', async ({ page }) => {
+    const garden = await seedPage(page, TITLE, [[0, 'roses']])
+    await openPageByTitle(page, TITLE)
+    await deleteBlockViaContextMenu(page, page.getByTestId('sortable-block'))
+    await pageTitle(page).click()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('herbs')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['herbs'])
+  })
+
+  test('Space scrolls a page opened by name, and Enter writes where that leads', async ({
+    page,
+  }) => {
+    const rows = Array.from({ length: 60 }, (_, i) => [0, `line ${i}`] as const)
+    const garden = await seedPage(page, TITLE, rows)
+    await openPageByTitle(page, TITLE)
+    await page.keyboard.press('Space')
+    await expect.poll(() => main(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
+    await expect(
+      page.locator(`[contenteditable="true"]:not([aria-label="Page title"])`),
+    ).toHaveCount(0)
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('here ')
+    await page.keyboard.press('Escape')
+    const written = async () =>
+      (await backendTexts(page, garden.pageId)).findIndex((text) => text.startsWith('here '))
+    await expect.poll(written).toBeGreaterThan(5)
+  })
+})

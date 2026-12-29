@@ -16,7 +16,7 @@ export interface PageTitleEditorProps {
   titleRef: React.RefObject<HTMLDivElement | null>
   onInput: (e: React.InputEvent<HTMLDivElement>) => void
   onBlur: () => void
-  onKeyDown: (e: React.KeyboardEvent) => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void
 }
 
 /** Check whether the title contains inline tokens that need rich rendering. */
