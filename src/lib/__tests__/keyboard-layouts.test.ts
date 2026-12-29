@@ -150,7 +150,6 @@ describe('Ctrl+Alt with a digit key that types something else without a modifier
     ['French', "'", 'Digit4', 'heading4'],
     ['French', '(', 'Digit5', 'heading5'],
     ['French', '-', 'Digit6', 'heading6'],
-    ['Belgian', '§', 'Digit6', 'heading6'],
     ['Czech', '+', 'Digit1', 'heading1'],
     ['Czech', 'ě', 'Digit2', 'heading2'],
   ])('%s %s at %s is the heading', (_layout, key, code, id) => {
@@ -189,6 +188,8 @@ describe('AltGr types its character', () => {
     ['~', 'Digit2', 'C A'],
     ['#', 'Digit3', 'C A'],
     ['¬', 'Digit6', 'C A'],
+    ['§', 'Digit4', 'C A'],
+    ['§', 'Digit5', 'C A'],
     ['ń', 'KeyN', 'C A'],
   ])('%s at %s with [%s] fires nothing', (key, code, mods) => {
     expect(fired(press(mods, key, code)).filter((id) => id !== 'tagPicker')).toEqual([])

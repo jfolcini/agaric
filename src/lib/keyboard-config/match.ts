@@ -99,8 +99,11 @@ function matchesSingleBinding(e: ChordEvent, binding: string): boolean {
 /** What a letter key types in another script than Latin: Russian `л`, Greek `κ`, Arabic `لا`. */
 const OTHER_SCRIPT = /^(?:(?!\p{Script=Latin}|\p{Script=Common})[\p{L}\p{M}])+$/u
 
-/** What the digit row of a French or Czech keyboard types without a modifier. */
-const DIGIT_ROW_SYMBOL = /^(?:(?=\p{Script=Latin})\p{L}|[-+&"'(_§!])$/u
+/**
+ * What the digit row of a French or Czech keyboard types without a modifier. Not the Belgian `§`,
+ * which AltGr types on the digit row of a Portuguese one.
+ */
+const DIGIT_ROW_SYMBOL = /^(?:(?=\p{Script=Latin})\p{L}|[-+&"'(_!])$/u
 
 /**
  * The key a chord names, which is the one typed, but for a layout that cannot type it:

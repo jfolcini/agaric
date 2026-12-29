@@ -9,6 +9,7 @@ A key that types a character goes on typing it, so some chords are not there on 
 
 - on a French one `Ctrl+6`, whose key is the `-` that zooms out;
 - on a Swiss one `Ctrl+Shift+1`, and on a Hungarian one `Ctrl+Shift+3`, which type the `+` that zooms in;
+- on a Belgian one `Ctrl+Alt+6`, because AltGr types its `§` on other keyboards;
 - on Windows `Ctrl+Alt` with a digit where AltGr types a character with that key (`²` on a German keyboard, `~` on a French one);
 - on a Hebrew one the letters `Q` and `W`, whose keys type `/` and `'`.
 
