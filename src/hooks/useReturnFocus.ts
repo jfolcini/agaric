@@ -5,6 +5,7 @@ import { getActiveRoving } from '@/editor/active-editor'
 import { holdCaret, keepHeldBlock, openAgain } from '@/editor/held-caret'
 import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { focusIsFree, giveFocusTo } from '@/hooks/useFocusOnClose'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 
 export interface RememberedFocus {
@@ -66,7 +67,7 @@ export function rememberFocus(): RememberedFocus {
       editor.commands.focus()
       return true
     }
-    if (opening !== null && openAgain(opening)) return true
+    if (opening !== null && !isOverlayOpen() && openAgain(opening)) return true
     // On a control in an editor's text, as an image, the app's shortcuts are the editor's keys, and
     // the editor takes them for the control's: nobody would hear them.
     const inText = element?.parentElement?.closest('.ProseMirror') != null
