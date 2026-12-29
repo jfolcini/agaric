@@ -2,7 +2,7 @@
  * RefEditor — renders a popover-driven page picker for ref-typed properties.
  *
  * Trigger button shows the resolved title (or the empty-state placeholder);
- * the popover hosts a search input + the pages (`RefPageList`), with a
+ * the popover hosts the pages and their search (`RefPageList`), with a
  * Spinner gated on the per-page save promise.
  */
 
@@ -13,7 +13,6 @@ import type { RefPickerEditorState } from '@/components/properties/PropertyRowEd
 import { RefPageList } from '@/components/properties/RefPageList'
 import { useRefTitle } from '@/components/properties/useRefTitle'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { PropertyRow } from '@/lib/bindings'
 
@@ -46,21 +45,13 @@ export function RefEditor({ prop, state, ariaLabel }: RefEditorProps) {
             )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-56 space-y-1" aria-label={t('block.refPickerLabel')}>
-        <Input
-          size="sm"
-          placeholder={t('block.searchPages')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label={t('block.searchPages')}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- this search input is the first element of the ref-picker popover content that opens on demand; focusing it lets the user start filtering pages immediately without an extra click/tab
-          autoFocus
-        />
+      <PopoverContent className="w-56" aria-label={t('block.refPickerLabel')}>
         <RefPageList
           propKey={prop.key}
           pages={pages}
           held={prop.value_list}
           search={search}
+          onSearch={setSearch}
           selectedId={prop.value_ref}
           savingId={savingRefPageId}
           onPick={(page) => void handleSelectPage(page)}

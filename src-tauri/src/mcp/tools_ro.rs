@@ -2776,14 +2776,14 @@ mod split_pool_tests {
 
     /// Build production-style split pools — a reader pool with
     /// `PRAGMA query_only = ON` and a writer pool without — so the
-    /// resulting `ReadOnlyTools` mirrors the way `lib.rs` wires the
+    /// resulting `ReadOnlyTools` mirrors the way `wiring.rs` wires the
     /// real MCP RO server.
     async fn mk_split_tools() -> (ReadOnlyTools, Materializer, TempDir) {
         let dir = TempDir::new().unwrap();
         let db_path = dir.path().join("m82.db");
         let pools = init_pools(&db_path).await.unwrap();
         // Materializer uses the writer pool internally — same wiring as
-        // production (`lib.rs` builds it from `pools.write` / `pools.read`).
+        // production (`boot_vault.rs` builds it from `pools.write` / `pools.read`).
         let mat = Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
         let tools = ReadOnlyTools::new(
             pools.read.clone(),

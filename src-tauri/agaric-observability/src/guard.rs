@@ -1,6 +1,6 @@
 //! Lifetime guard that flushes + shuts down the OTel pipelines on app exit.
 //!
-//! Mirrors `LogGuard` in `lib.rs`: the guard is stored in Tauri's managed
+//! Mirrors `LogGuard` in `logging.rs`: the guard is stored in Tauri's managed
 //! state so it lives for the whole app lifetime, and its `Drop` impl runs at
 //! exit. Dropping it force-flushes any spans/log records still buffered in the
 //! batch processors plus the latest metrics in the periodic reader, and then

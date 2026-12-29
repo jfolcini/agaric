@@ -25,6 +25,7 @@ import { recordBlockWrite, writeBlockValue } from '@/hooks/block-value-write'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import type { BlockRow, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { isUnfit, valueForm } from '@/lib/property-fit'
+import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { cn } from '@/lib/utils'
 
 // Lazy: react-day-picker loads when a date cell first opens, not with every query table.
@@ -44,8 +45,7 @@ export const QUERY_CELL_PRESS_CLASS = "before:absolute before:inset-0 before:con
 /**
  * An editor laid over its cell (`relative` on the `td`): the control takes the
  * cell's box and the value's place in it, and its ring stays inside, where the
- * table's scroll box cannot clip it. A number's arrows would cover the digits of
- * a narrow column.
+ * table's scroll box cannot clip it.
  */
 const IN_CELL_CLASS = cn(
   'absolute inset-0 flex items-center bg-background',
@@ -53,7 +53,6 @@ const IN_CELL_CLASS = cn(
   '[&>:is(input,button)]:text-[length:inherit] [&>:is(input,button)]:shadow-none',
   '[&>:is(input,button)]:focus-visible:-outline-offset-3',
   '[&>button]:overflow-hidden [&>button>svg]:hidden',
-  '[&>input::-webkit-inner-spin-button]:appearance-none',
   '[&>div]:px-3',
 )
 
@@ -313,7 +312,12 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
       <PopoverTrigger asChild>{button}</PopoverTrigger>
       {/* Outside the content so the popover's shell and the editor appear together. */}
       <Suspense fallback={null}>
-        <PopoverContent align="start" className={isDate ? 'w-auto' : undefined} aria-label={label}>
+        <PopoverContent
+          align="start"
+          className={isDate ? 'w-auto' : undefined}
+          aria-label={label}
+          onPointerDownOutside={leaveUnsavedField}
+        >
           {editor}
         </PopoverContent>
       </Suspense>

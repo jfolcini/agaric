@@ -4,8 +4,9 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -26,10 +27,16 @@ const PAGES = [
   { id: SEED_IDS.PAGE_QUICK_NOTES, content: 'Quick Notes' },
 ]
 
-function renderList(props: Partial<RefPageListProps> = {}) {
+/** The list with the search its caller holds, `search` to begin with. */
+function Searched({ search: first, ...props }: Omit<RefPageListProps, 'onSearch'>) {
+  const [search, setSearch] = useState(first)
+  return <RefPageList {...props} search={search} onSearch={setSearch} />
+}
+
+function renderList(props: Partial<Omit<RefPageListProps, 'onSearch'>> = {}) {
   const onPick = vi.fn()
   const view = render(
-    <RefPageList
+    <Searched
       propKey="author"
       pages={PAGES}
       search=""
@@ -40,6 +47,12 @@ function renderList(props: Partial<RefPageListProps> = {}) {
   )
   return { onPick, ...view }
 }
+
+const searchField = (): HTMLElement => screen.getByRole('textbox', { name: t('block.searchPages') })
+/** What the mark is on, as the field says it. */
+const marked = (): string | null =>
+  document.getElementById(searchField().getAttribute('aria-activedescendant') ?? '')?.textContent ??
+  null
 
 const createButton = (): Promise<HTMLElement> => screen.findByTestId('ref-picker-create-page')
 
@@ -98,6 +111,24 @@ describe('RefPageList', () => {
     renderList()
     expect(await screen.findByRole('button', { name: 'Quick Notes' })).toBeInTheDocument()
     expect(screen.queryByText(t('properties.refOtherPages'))).not.toBeInTheDocument()
+  })
+
+  it('offers nothing before the pages are read, so an early Enter creates none', async () => {
+    const onPick = vi.fn()
+    const list = (pages: typeof PAGES | null) => (
+      <Searched propKey="author" pages={pages} search="" savingId={null} onPick={onPick} />
+    )
+    const { rerender } = render(list(null))
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('list_reference_classes', expect.anything()),
+    )
+    await userEvent.type(searchField(), 'Quick{Enter}')
+    expect(screen.getByRole('status', { name: t('common.loading') })).toBeInTheDocument()
+    expect(screen.queryByTestId('ref-picker-create-page')).not.toBeInTheDocument()
+    rerender(list(PAGES))
+    await userEvent.type(searchField(), '{Enter}')
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(PAGES[1])
+    expect(mockedInvoke).not.toHaveBeenCalledWith('create_page_in_space', expect.anything())
   })
 
   it('creates a page with the tag and picks it', async () => {
@@ -169,13 +200,11 @@ describe('RefPageList', () => {
     await authorTakesWork()
     const user = userEvent.setup()
     const restore = refuseInvoke(mockedInvoke, ['create_page_in_space'])
-    const { onPick, rerender } = renderList({ search: 'New' })
+    const { onPick } = renderList({ search: 'New' })
     await user.click(await createButton())
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(onPick).not.toHaveBeenCalled()
-    rerender(
-      <RefPageList propKey="author" pages={PAGES} search="Newer" savingId={null} onPick={onPick} />,
-    )
+    await user.type(searchField(), 'er')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     restore()
 
@@ -189,5 +218,55 @@ describe('RefPageList', () => {
     refuseInvoke(mockedInvoke, ['list_reference_classes'])
     renderList()
     expect(await screen.findByRole('button', { name: 'Getting Started' })).toBeInTheDocument()
+  })
+
+  describe('by keys', () => {
+    const pages = [
+      { id: 'A', content: 'Team notes' },
+      { id: 'B', content: 'Team' },
+      { id: 'C', content: 'Steam' },
+    ]
+    const user = userEvent.setup()
+    const start = async (search = '') => {
+      const { onPick } = renderList({ pages, search })
+      await screen.findByRole('button', { name: 'Steam' })
+      return onPick
+    }
+
+    it('marks nothing before a letter is typed, so Enter picks nothing', async () => {
+      const onPick = await start()
+      expect(marked()).toBeNull()
+      await user.type(searchField(), ' {Enter}')
+      expect(onPick).not.toHaveBeenCalled()
+      await user.keyboard('{ArrowDown}{Enter}')
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(pages[0])
+    })
+
+    it('Enter takes the first match, or the page of that very name', async () => {
+      const onPick = await start()
+      await user.type(searchField(), 'tea')
+      expect(marked()).toBe('Team notes')
+      await user.keyboard('m')
+      expect(marked()).toBe('Team')
+      await user.keyboard('{Enter}')
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(pages[1])
+    })
+
+    it('the arrows go through the matches to Create, and Enter creates', async () => {
+      const onPick = await start()
+      await user.type(searchField(), 'tea{ArrowDown}{ArrowDown}')
+      expect(marked()).toBe('Steam')
+      await user.keyboard('{ArrowDown}')
+      expect(marked()).toBe(t('properties.createNewPageAction', { name: 'tea' }))
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(onPick).toHaveBeenCalledOnce())
+      expect(onPick.mock.lastCall?.[0]).toMatchObject({ content: 'tea' })
+    })
+
+    it('takes no page on the Enter that ends an input-method word', async () => {
+      const onPick = await start('tea')
+      fireEvent.keyDown(searchField(), { key: 'Enter', isComposing: true })
+      expect(onPick).not.toHaveBeenCalled()
+    })
   })
 })

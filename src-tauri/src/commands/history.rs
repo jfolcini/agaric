@@ -475,7 +475,7 @@ fn reverse_add_attachment_fs_path(
 /// GC reclaims or when.
 ///
 /// `app_data_dir` is `None` only when the `Materializer` was built without
-/// one. Production has exactly one `Materializer` — `lib.rs`'s
+/// one. Production has exactly one `Materializer` — `boot_vault.rs`'s
 /// `build_materializer` constructs it and calls `set_app_data_dir` in the same
 /// function, before `app.manage(materializer)` makes it reachable from any
 /// command — so in production it is always `Some`. Without a vault root there
@@ -568,7 +568,7 @@ async fn require_reverse_attachment_bytes(
         tracing::warn!(
             attachment_id = p.attachment_id.as_str(),
             "skipping the #3706 attachment-bytes check: this Materializer has no app_data_dir \
-             (expected only in tests; production wires one in lib.rs::build_materializer)"
+             (expected only in tests; production wires one in boot_vault.rs::build_materializer)"
         );
         return Ok(());
     };

@@ -2427,7 +2427,7 @@ pub async fn run_file_transfer_responder(
 /// The authority for the attachment root is the app-side host, reached
 /// through [`ApplyHost::app_data_dir`]; prefer [`attachment_root`], which
 /// asks the host first and only lands here when the host has no registered
-/// root (pool-only test harnesses, and the window before `lib.rs` calls
+/// root (pool-only test harnesses, and the window before `boot_vault.rs` calls
 /// `set_app_data_dir`).
 ///
 /// This derivation silently assumes `db_path.parent() ==

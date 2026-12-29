@@ -5,10 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
 import { badgeVariants } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
+import { TruncatedText } from '@/components/ui/truncated-text'
 import { openUrl } from '@/lib/open-url'
 import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils'
 import { isLinkablePropertyUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
+
+/**
+ * Cuts a text to its box sideways only: at the chip's line height of 1, the
+ * `overflow: hidden` of `truncate` would cut the descenders too.
+ */
+const CUT_CLASS = 'block overflow-x-clip overflow-y-visible'
 
 interface PropertyChipProps {
   propKey: string
@@ -50,6 +57,9 @@ interface PropertyChipProps {
  * name says the value doesn't fit, and an `UnfitValueMark` after the value
  * opens the key's values that don't fit in Settings.
  *
+ * Width: the chip stays in its column and under 28rem. A longer name or value
+ * is cut, with the whole of it on hover; the mark and the open button keep theirs.
+ *
  * Chrome: Badge's `property` tone via `badgeVariants()`: an
  * outline around `key: value`, no fill, so a property never reads as a tag;
  * the tighter gap is the chip's own.
@@ -72,12 +82,14 @@ export function PropertyChip({
   const icon = Icon && (
     <Icon className="size-[calc(var(--agaric-font-size,1rem)*0.625)] shrink-0 coarse:size-[calc(var(--agaric-font-size,1rem)*0.75)]" />
   )
+  const keyText = <TruncatedText className={CUT_CLASS}>{`${displayName}:`}</TruncatedText>
+  const valueText = <TruncatedText className={CUT_CLASS}>{value}</TruncatedText>
   // The key is set apart from the value by weight: a fade (`opacity-60`) fails AA contrast.
   const keyLabel = onKeyClick ? (
     <button
       type="button"
       className={cn(
-        'property-key-label font-normal hover:underline cursor-pointer rounded-sm',
+        'property-key-label max-w-48 shrink-0 font-normal hover:underline cursor-pointer rounded-sm',
         'focus-ring-visible',
         Icon && 'inline-flex items-center gap-0.5',
       )}
@@ -90,14 +102,17 @@ export function PropertyChip({
       aria-label={t('property.editKeyLabel', { key: displayName })}
     >
       {icon}
-      {displayName}:
+      {keyText}
     </button>
   ) : (
     <span
-      className={cn('property-key-label font-normal', Icon && 'inline-flex items-center gap-0.5')}
+      className={cn(
+        'property-key-label max-w-48 shrink-0 font-normal',
+        Icon && 'inline-flex items-center gap-0.5',
+      )}
     >
       {icon}
-      {displayName}:
+      {keyText}
     </span>
   )
 
@@ -105,7 +120,7 @@ export function PropertyChip({
     <button
       type="button"
       className={cn(
-        'property-chip-value cursor-pointer hover:underline rounded-sm touch-hit-area',
+        'property-chip-value min-w-0 cursor-pointer hover:underline rounded-sm touch-hit-area',
         'focus-ring-visible',
       )}
       // Keep the editor focused through the click, so the value-edit
@@ -114,15 +129,16 @@ export function PropertyChip({
       onClick={onClick}
       aria-label={valueAriaLabel ?? chipLabel}
     >
-      {value}
+      {valueText}
     </button>
   ) : (
-    <span className="property-chip-value">{value}</span>
+    <span className="property-chip-value min-w-0">{valueText}</span>
   )
 
   const openLinkLabel = t('pageProperty.openLinkLabel', { url: value })
   const openLink = isLinkablePropertyUrl(value) ? (
     <IconButton
+      className="shrink-0"
       size="icon-xs"
       variant="ghost"
       tooltip={openLinkLabel}
@@ -149,7 +165,7 @@ export function PropertyChip({
       aria-label={groupLabel}
       className={cn(
         badgeVariants({ tone: 'property' }),
-        'property-chip h-(--block-chip-height) py-0 gap-0.5 text-block-chip leading-none select-none',
+        'property-chip min-w-0 max-w-[min(100%,28rem)] h-(--block-chip-height) py-0 gap-0.5 text-block-chip leading-none select-none',
         unfit && 'border-alert-warning-border bg-alert-warning text-alert-warning-foreground',
         'focus-within:ring-[3px] focus-within:ring-ring',
         onClick &&
@@ -159,6 +175,7 @@ export function PropertyChip({
         className,
       )}
       data-testid="property-chip"
+      data-property-chip={propKey}
     >
       {keyLabel}
       {valueNode}

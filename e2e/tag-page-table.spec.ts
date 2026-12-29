@@ -175,7 +175,7 @@ test('a value written or removed moves a block between the table and the list be
   await expect(alsoTagged(page)).toHaveCount(0)
 
   await table.getByRole('button', { name: 'Edit Rating: 3' }).press('Enter')
-  await table.getByRole('spinbutton').fill('')
+  await table.getByRole('textbox', { name: 'Rating value' }).fill('')
   await page.keyboard.press('Enter')
   await expect(titles(table)).toHaveText(['Bring one back', 'Dune'])
   await expect(alsoTagged(page).locator('[data-backlink-item]')).toHaveText([
@@ -470,7 +470,7 @@ test('a click anywhere in a cell opens it @pages', async ({ page }) => {
   const table = await openTag(page, 'book')
   const cell = table.getByRole('row').filter({ hasText: 'Dune' }).locator('td').nth(1)
   await cell.click({ position: { x: 3, y: 3 } })
-  await expect(cell.getByRole('spinbutton')).toBeFocused()
+  await expect(cell.getByRole('textbox')).toBeFocused()
 })
 
 test('a checkbox stands in its cell, one click ticks it, and new rows still appear @pages', async ({

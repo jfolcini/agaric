@@ -82,7 +82,6 @@ export const pageSource: Record<string, string> = {
     '{{count}} Blöcke, die du bearbeitet hast, wurden an anderer Stelle gelöscht. Dein Text bleibt als neue Blöcke erhalten.',
   'pageMode.switchedToBlocks': '{{reason}} Diese Seite ist wieder im Blockmodus.',
   'pageMode.linkActions': 'Link-Aktionen',
-  'pageMode.tableActions': 'Tabellenaktionen',
   'pageMode.codeActions': 'Codeblock-Aktionen',
   'pageMode.codeCopy': 'Code kopieren',
   'pageMode.codeCopied': 'Code in die Zwischenablage kopiert',
