@@ -17,17 +17,13 @@ import { ImportSection } from '@/components/settings/ImportSection'
 import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import { t } from '@/lib/i18n'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 const mockImportMarkdown = vi.fn()
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
   return { ...actual, importMarkdown: (...args: unknown[]) => mockImportMarkdown(...args) }
 })
-
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: (selector: (s: { navigateToPage: () => void }) => unknown) =>
-    selector({ navigateToPage: vi.fn() }),
-}))
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -44,6 +40,7 @@ const card = (
 )
 
 beforeEach(() => {
+  useTabsStore.setState({ navigateToPage: vi.fn() })
   __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()
