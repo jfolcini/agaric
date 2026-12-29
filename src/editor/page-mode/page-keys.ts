@@ -1,8 +1,14 @@
 /**
  * Page mode's keys. Enter in a block's own paragraph or heading splits
- * the block; Backspace at its start joins it to the block before, and
+ * the block, or at the end of one whose sub-lines show opens the first of
+ * those; past the end of a quote or a code block it leaves for a block of its
+ * own. Backspace at a block's start joins it to the block before, and
  * Delete at its end joins the next one's, both past the blocks a collapsed
- * block hides, which they leave alone. Tab and Shift+Tab move a block and the
+ * block hides, which they leave alone; at a divider, an equation or an image
+ * they select it, and at a table they go into it (`edgeOf`). A selected divider
+ * or image is not typed over: Enter, or a letter, starts a line under it
+ * (`underSelected`). Down at a table, divider, equation or code block that ends
+ * the page writes on under it. Tab and Shift+Tab move a block and the
  * blocks under it a level in or out, by block mode's own rules
  * (`block-tree-ops.ts`); with *Tab indents blocks* off, Tab is left to move
  * focus and the indent and dedent shortcuts do it, as in block mode. Arrows
@@ -27,7 +33,9 @@ import { Fragment, type Node as PMNode, type NodeType, type ResolvedPos } from '
 import {
   type Command,
   EditorState,
+  NodeSelection,
   Plugin,
+  Selection,
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state'
@@ -60,6 +68,8 @@ import {
 } from '@/editor/page-mode/page-document'
 import { readDomSelection } from '@/editor/read-dom-selection'
 import { linkAtCaret } from '@/editor/revealed-markers'
+import { selectedMath } from '@/editor/selected-math'
+import { tableCaret } from '@/editor/table-edit'
 import { blockIdOf } from '@/editor/token-ids'
 import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import { announce } from '@/lib/announcer'
@@ -74,6 +84,7 @@ import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { t } from '@/lib/i18n'
 import { headingChordLevel, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notify } from '@/lib/notify'
+import { isMac } from '@/lib/platform'
 import { computeSelectionRoots, type TreeItem } from '@/lib/tree-utils'
 
 const pickerKeys = [
@@ -106,23 +117,86 @@ function inEmptyNestedBlock({ selection: { $from, empty } }: EditorState): boole
   return depthOf(block) > 0 && serialize(blockDocJson(block)).trim() === ''
 }
 
+/** The depth of a new line right under the block at `index` of `doc`: that of its sub-lines where they show. */
+function depthUnder(state: EditorState, doc: PMNode, index: number): number {
+  const block = doc.child(index)
+  const shows =
+    subtreeEnd(doc, index) > index + 1 && !isCollapsed(state, blockIdOf(block) as string)
+  return depthOf(block) + (shows ? 1 : 0)
+}
+
+/** Open an empty line right under the block at `index` of `tr`'s document, with the caret in it. */
+function openLineUnder(state: EditorState, tr: Transaction, index: number): Transaction {
+  const { pageBlock, paragraph } = state.schema.nodes as Record<string, NodeType>
+  const attrs = { blockId: null, depth: depthUnder(state, tr.doc, index) }
+  const at = startOf(tr.doc, index + 1)
+  tr.insert(at, (pageBlock as NodeType).create(attrs, (paragraph as NodeType).create()))
+  return tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView()
+}
+
+/** An empty line under the divider or image `state` has selected; null for any other selection. */
+function underSelected(state: EditorState): Transaction | null {
+  const { selection } = state
+  const name = 'node' in selection ? (selection.node as PMNode).type.name : null
+  if (name !== 'horizontalRule' && name !== 'image') return null
+  return openLineUnder(state, state.tr, selection.$from.index(0))
+}
+
 /**
- * Enter: split the block at the cursor; past a heading's end the new block is a
- * paragraph, and at its start so is the empty one left above. A typed fence becomes code.
+ * What Enter takes away to leave a quote or a code block at its end: the quote's empty last
+ * paragraph, or the two blank lines its code ends with. Null where the caret stays in it.
+ */
+function leftBehind({ selection }: EditorState): { from: number; to: number } | null {
+  const { $from, empty } = selection
+  const { parent } = $from
+  if (!empty || $from.index(1) !== $from.node(1).childCount - 1) return null
+  if ($from.depth === 2) {
+    // Only code holds line breaks as text.
+    const atEnd = $from.parentOffset === parent.content.size
+    if (!atEnd || !parent.textContent.endsWith('\n\n')) return null
+    return { from: $from.pos - 2, to: $from.pos }
+  }
+  // Of what holds paragraphs, only a quote holds them as its own.
+  if ($from.depth !== 3 || parent.content.size > 0) return null
+  const quote = $from.node(2)
+  if (quote.childCount === 1 || $from.index(2) !== quote.childCount - 1) return null
+  return { from: $from.before(), to: $from.after() }
+}
+
+/**
+ * Enter: split the block at the cursor; past a heading's end the new block is a paragraph, and at
+ * the end of a block whose sub-lines show it is the first of them, so they keep their parent. At a
+ * heading's start the empty block left above is a paragraph. A typed fence becomes code. In a quote or a code block, only where Enter leaves it; a selected
+ * equation has an Enter of its own (`MathKeys`).
  */
 export const splitPageBlock: Command = (state, dispatch, view) => {
+  if (selectedMath(state) !== null) return false
   if (inOwnTextblock(state.selection.$from) && fenceToCode(state, dispatch)) return true
+  const under = underSelected(state)
+  if (under !== null) {
+    dispatch?.(under)
+    return true
+  }
+  const left = leftBehind(state)
+  if (left !== null) {
+    const tr = state.tr.delete(left.from, left.to)
+    dispatch?.(openLineUnder(state, tr, state.selection.$from.index(0)))
+    return true
+  }
   const tr = state.tr.deleteSelection()
   const { $from } = tr.selection
   if (!inOwnTextblock($from) || $from.parent.type.spec.code === true) return false
   const atEnd = $from.parentOffset === $from.parent.content.size
+  const block = $from.node(1)
+  const atBlockEnd = atEnd && $from.index(1) === block.childCount - 1
+  const depth = atBlockEnd ? depthUnder(state, tr.doc, $from.index(0)) : depthOf(block)
   const paragraph = state.schema.nodes['paragraph'] as NodeType
   const typesAfter = [
-    { type: $from.node(1).type, attrs: { blockId: null, depth: depthOf($from.node(1)) } },
+    { type: block.type, attrs: { blockId: null, depth } },
     atEnd ? { type: paragraph } : null,
   ]
   tr.split($from.pos, 2, typesAfter)
-  if (!atEnd && $from.pos === firstTokenPos($from.node(1), $from.before(1))) {
+  if (!atEnd && $from.pos === firstTokenPos(block, $from.before(1))) {
     tr.setNodeMarkup($from.before(), paragraph)
     // The caret's place in the DOM is the same after, so ProseMirror would not
     // set it again, and Chromium types in the line above when that is the page's first.
@@ -261,6 +335,41 @@ function shownAbove(state: EditorState, index: number): number {
 }
 
 /**
+ * What stands at the start (`side` 1) or the end (-1) of the block at `index`, where text can not
+ * join it: a divider, an equation or an image, selected, or a table, the caret in its nearest
+ * cell. Null for text.
+ */
+function edgeOf(doc: PMNode, index: number, side: 1 | -1): Selection | null {
+  const edge = startOf(doc, side === 1 ? index : index + 1)
+  const found = Selection.findFrom(doc.resolve(edge), side)
+  if (found === null || 'node' in found) return found
+  const { $head } = found
+  const next = side === 1 ? $head.nodeAfter : $head.nodeBefore
+  if (next?.type.name === 'image') {
+    return NodeSelection.create(doc, side === 1 ? $head.pos : $head.pos - next.nodeSize)
+  }
+  return $head.node(2).type.spec['tableRole'] === undefined ? null : found
+}
+
+/** Backspace or Delete at a neighbour text can not join (`edgeOf`): go to it, taking an empty line along. */
+function toEdge(
+  state: EditorState,
+  edge: Selection,
+  dispatch: ((tr: Transaction) => void) | undefined,
+): true {
+  const tr = state.tr.setSelection(edge)
+  const { $from } = state.selection
+  const index = $from.index(0)
+  // Its one paragraph's own two ends are all it holds.
+  const empty = $from.node(1).content.size === 2
+  if (empty && subtreeEnd(state.doc, index) === index + 1) {
+    tr.delete($from.before(1), $from.after(1))
+  }
+  dispatch?.(tr.scrollIntoView())
+  return true
+}
+
+/**
  * Backspace at the start of a block: join it to the block before, its own
  * paragraph's or heading's text to the text there, and a list or quote it
  * opens with whole, as ProseMirror's join does. After the blocks a collapsed
@@ -275,8 +384,10 @@ export const joinBackward: Command = (state, dispatch, view) => {
   if (!empty || index === 0 || $from.pos !== firstTokenPos($from.node(1), $from.before(1))) {
     return false
   }
-  const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
   const above = shownAbove(state, index)
+  const edge = edgeOf(state.doc, above, -1)
+  if (edge !== null) return toEdge(state, edge, dispatch)
+  const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
   if (above === index - 1) return join(state, dispatch, view)
   // ProseMirror joins a block to the one just before it: the block goes there first.
   const tr = state.tr
@@ -313,13 +424,19 @@ function joinedByDelete(state: EditorState): number | null {
 /**
  * The block Delete at the end of the caret's text would join to it, whose
  * checkbox the first Delete takes off. None from an empty block, which goes and
- * leaves the block below whole.
+ * leaves the block below whole, nor where it goes to what text can not join.
  */
 export function blockDeleteJoins(state: EditorState): string | null {
   const next = joinedByDelete(state)
   if (next === null || next >= state.doc.childCount) return null
-  if (state.selection.$from.node(1).textContent === '') return null
+  if (state.selection.$from.node(1).textContent === '' || edgeOf(state.doc, next, 1)) return null
   return blockIdOf(state.doc.child(next))
+}
+
+/** Whether Backspace at the start of the caret's block goes to a neighbour text can not join (`edgeOf`). */
+export function isUnderEdge(state: EditorState): boolean {
+  const index = state.selection.$from.index(0)
+  return index > 0 && edgeOf(state.doc, shownAbove(state, index), -1) !== null
 }
 
 /**
@@ -330,6 +447,8 @@ export function blockDeleteJoins(state: EditorState): string | null {
 const joinForward: Command = (state, dispatch, view) => {
   const next = joinedByDelete(state)
   if (next === null) return false
+  const edge = edgeOf(state.doc, next, 1)
+  if (edge !== null) return toEdge(state, edge, dispatch)
   if (next === state.selection.$from.index(0) + 1)
     return joinTextblockForward(state, dispatch, view)
   if (next < state.doc.childCount) {
@@ -362,6 +481,40 @@ function posAtText(block: PMNode, size: number): number {
     return !node.isTextblock
   })
   return found
+}
+
+/** Put the caret in an empty line that ends the page: a new one unless the last already is. */
+export const writeAtEnd: Command = (state, dispatch) => {
+  const { tr } = state
+  const { pageBlock, paragraph } = state.schema.nodes as Record<string, NodeType>
+  const blank = (pageBlock as NodeType).create(null, (paragraph as NodeType).create())
+  const last = tr.doc.child(tr.doc.childCount - 1)
+  if (!last.content.eq(blank.content)) tr.insert(tr.doc.content.size, blank)
+  dispatch?.(tr.setSelection(Selection.atEnd(tr.doc)).scrollIntoView())
+  return true
+}
+
+/** What a page can end in that no key leaves downwards. */
+const CLOSED_ENDS = new Set(['table', 'horizontalRule', 'math_block', 'codeBlock'])
+
+/** Whether the last block shown ends in one of `CLOSED_ENDS`. */
+export function endsClosed(state: EditorState): boolean {
+  const last = state.doc.child(shownAbove(state, state.doc.childCount))
+  return CLOSED_ENDS.has((last.lastChild as PMNode).type.name)
+}
+
+/** Down at the end of a page that ends in a table, divider, equation or code block: write on under it. */
+const leavePageEnd: Command = (state, dispatch, view) => {
+  const { selection } = state
+  const { $from } = selection
+  if (!endsClosed(state) || $from.depth < 1) return false
+  if ($from.index(0) !== shownAbove(state, state.doc.childCount)) return false
+  if ($from.index(1) !== $from.node(1).childCount - 1) return false
+  const cell = tableCaret(state)
+  if (cell !== null && cell.row < cell.rows - 1) return false
+  const onBlock = 'node' in selection && (selection.node as PMNode).isBlock
+  if (!onBlock && !(selection.empty && view?.endOfTextblock('down') === true)) return false
+  return writeAtEnd(state, dispatch)
 }
 
 /**
@@ -417,6 +570,23 @@ function leaveText(view: EditorView): boolean {
   return true
 }
 
+/** `command` on Backspace and the keys that delete back a word or a line: at a block's start they do what it does. */
+export function onBackspaces<T>(command: T): Record<string, T> {
+  const keys = [
+    'Backspace',
+    'Shift-Backspace',
+    'Mod-Backspace',
+    ...(isMac() ? ['Alt-Backspace'] : []),
+  ]
+  return Object.fromEntries(keys.map((key) => [key, command]))
+}
+
+/** `command` on Delete and the keys that delete ahead a word or a line: at a block's end they do what it does. */
+export function onDeletes<T>(command: T): Record<string, T> {
+  const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
+  return Object.fromEntries(keys.map((key) => [key, command]))
+}
+
 export interface PageKeysOptions {
   /** Follows a page link or block ref, as a click on it does: Alt+Enter at one calls it. */
   onNavigate: (linkId: string) => void
@@ -450,8 +620,9 @@ export const PageKeys = Extension.create<PageKeysOptions>({
         undefined,
         picking,
       ),
-      Backspace: run(joinBackward),
-      Delete: run(joinForward),
+      ...onBackspaces(run(joinBackward)),
+      ...onDeletes(run(joinForward)),
+      ArrowDown: run(leavePageEnd),
       Tab: run(indentBlocks, tabIndents, picking),
       'Shift-Tab': run(outdentBlocks, tabIndents, picking),
       Escape: run((_state, _dispatch, view) => leaveText(view as EditorView)),
@@ -471,6 +642,13 @@ export const PageKeys = Extension.create<PageKeysOptions>({
               // a key on a chip is the chip's, but Escape leaves the text from there too.
               return !view.hasFocus() && event.key !== 'Escape'
             },
+          },
+          // A letter over a selected divider or image goes on a line under it.
+          handleTextInput(view, _from, _to, text) {
+            const under = underSelected(view.state)
+            if (under === null) return false
+            view.dispatch(under.insertText(text))
+            return true
           },
           // The rebindable shortcuts, which still indent where Tab is left to move focus.
           handleKeyDown(view, event) {

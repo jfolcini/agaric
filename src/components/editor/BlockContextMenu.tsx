@@ -975,8 +975,10 @@ export function BlockContextMenu({
       `[data-block-id="${blockId}"] [data-context-trigger="true"]`,
     )
     const trigger = triggerRef?.current ?? fallback
-    // A selected block's row, which had the focus for its keys, takes it back.
-    ;(trigger?.closest<HTMLElement>('li[data-block-id][tabindex]') ?? trigger)?.focus()
+    // A selected block's row, which had the focus for its keys, takes it back. Page mode's
+    // trigger is its whole text, whose top the browser would scroll to.
+    const target = trigger?.closest<HTMLElement>('li[data-block-id][tabindex]') ?? trigger
+    target?.focus({ preventScroll: true })
     onClose()
   }, [triggerRef, blockId, onClose])
 

@@ -760,7 +760,7 @@ describe('BlockContextMenu', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
-  it('restores focus to triggerRef element on Escape', () => {
+  it('restores focus to triggerRef element on Escape, without scrolling to its top', () => {
     const triggerEl = document.createElement('div')
     triggerEl.tabIndex = -1
     document.body.append(triggerEl)
@@ -771,7 +771,7 @@ describe('BlockContextMenu', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' })
 
-    expect(focusSpy).toHaveBeenCalled()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
     document.body.removeChild(triggerEl)
   })
 

@@ -92,6 +92,12 @@ export class FakeTasks implements PageTaskSource {
   setPriority = vi.fn((id: string, level: '1' | '2' | '3') => {
     this.setBlock(id, { priority: level })
   })
+  setTodo = vi.fn((ids: string[], state: string | null) => {
+    for (const id of ids) this.setBlock(id, { todo_state: state })
+  })
+  setPriorities = vi.fn((ids: string[], level: '1' | '2' | '3') => {
+    for (const id of ids) this.setBlock(id, { priority: level })
+  })
   openDatePicker = vi.fn<(id: string, mode: 'due' | 'schedule') => void>()
   openDateLinkPicker = vi.fn<() => void>()
   openPropertyDrawer = vi.fn<(id: string) => void>()

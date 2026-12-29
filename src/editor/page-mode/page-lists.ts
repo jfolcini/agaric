@@ -36,7 +36,12 @@ import { docShowsListMarker } from '@/editor/extensions/list-marker-decoration'
 import { TypedListMarkers } from '@/editor/extensions/list-style-input-rule'
 import { serialize } from '@/editor/markdown-serializer'
 import { blockDocJson, blockIndex, depthOf, REMOTE_PATCH } from '@/editor/page-mode/page-document'
-import { inOwnTextblock, pickerOpen, splitPageBlock } from '@/editor/page-mode/page-keys'
+import {
+  inOwnTextblock,
+  onBackspaces,
+  pickerOpen,
+  splitPageBlock,
+} from '@/editor/page-mode/page-keys'
 import { blockIdOf } from '@/editor/token-ids'
 import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import type { PropertyRow } from '@/lib/bindings'
@@ -354,7 +359,7 @@ const PageListKeys = Extension.create<
         if (made !== undefined) source.setStyle(made, style)
         return true
       },
-      Backspace: () => {
+      ...onBackspaces(() => {
         const { state } = editor
         const { $from, empty } = state.selection
         if (pickerOpen(state) || !empty || !inOwnTextblock($from)) return false
@@ -363,7 +368,7 @@ const PageListKeys = Extension.create<
         if (id === null || source.lists.shownStyleOf(id) === 'none') return false
         source.setStyle(id, 'none')
         return true
-      },
+      }),
     }
   },
   addInputRules() {

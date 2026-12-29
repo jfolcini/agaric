@@ -49,6 +49,7 @@ import {
   seedPage,
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
@@ -1034,6 +1035,16 @@ describe('the list marker', () => {
     expect(blockEl(container, B)).toHaveAttribute('data-list-item')
   })
 
+  it('marks a task as a list item for as long as it is one', () => {
+    const tasks = new FakeTasks()
+    const { container } = mount([[A, 0, 'one']], tasks)
+    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
+    act(() => tasks.setBlock(A, { todo_state: 'TODO' }))
+    expect(blockEl(container, A)).toHaveAttribute('data-list-item')
+    act(() => tasks.setBlock(A, { todo_state: null }))
+    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
+  })
+
   it('a block’s view deleted stops listening to its marker', () => {
     const lists = new PageLists(
       { [B]: listStyle('bullet') },
@@ -1189,6 +1200,7 @@ describe('the task keys', () => {
       expect(pressIn(editor, level, { ctrlKey: true, shiftKey: true })).toBe(true)
       expect(tasks.blocks.get(B)?.priority).toBe(level)
     }
+    expect(tasks.setPriorities).not.toHaveBeenCalled()
     expect((await findIn(blockEl(container, B), BADGE)).getAttribute('aria-label')).toBe(
       t('block.priorityCycle', { level: 'P3' }),
     )
@@ -1217,6 +1229,30 @@ describe('the task keys', () => {
     expect(tasks.cycle).not.toHaveBeenCalled()
   })
 
+  it('over several blocks act on each: a priority, TODO, and none once all are tasks', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'DONE' })
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 0, 'two'],
+        [C, 0, 'three'],
+      ],
+      tasks,
+    )
+    act(() => {
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 1), to: posIn(editor, 1, 1) })
+    })
+    const states = () => [A, B, C].map((id) => tasks.blocks.get(id)?.todo_state ?? null)
+
+    expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
+    expect(states()).toEqual(['TODO', 'TODO', null])
+    expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
+    expect(states()).toEqual([null, null, null])
+    expect(pressIn(editor, '2', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect([A, B, C].map((id) => tasks.blocks.get(id)?.priority ?? null)).toEqual(['2', '2', null])
+  })
+
   it('act on the block whose child the caret selects', () => {
     const tasks = new FakeTasks()
     const { editor } = mount(
@@ -1238,7 +1274,30 @@ describe('the task keys', () => {
     expect(tasks.blocks.get(B)).toMatchObject({ todo_state: 'TODO', priority: '2' })
   })
 
-  it('with the whole page selected, no key acts on a block: each is left to the editor', () => {
+  it('over a collapsed block leave the ones it hides alone, wherever the selection ends', () => {
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 1, 'hidden'],
+        [C, 0, 'three'],
+      ],
+      tasks,
+    )
+    act(() => {
+      toggleFold(A)(editor.state, editor.view.dispatch)
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 0), to: posIn(editor, 2, 5) })
+    })
+    for (const id of [A, C]) tasks.setBlock(id, { todo_state: 'TODO' })
+    const states = () => [A, B, C].map((id) => tasks.blocks.get(id)?.todo_state ?? null)
+
+    expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
+    expect(states()).toEqual([null, null, null])
+    expect(pressIn(editor, '1', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect([A, B, C].map((id) => tasks.blocks.get(id)?.priority ?? null)).toEqual(['1', null, '1'])
+  })
+
+  it('with the whole page selected, no key acts on a block, and the text stays', () => {
     const tasks = new FakeTasks()
     const { editor } = mount([[A, 0, 'one']], tasks)
     const selectAll = () =>
@@ -1249,9 +1308,11 @@ describe('the task keys', () => {
     selectAll()
     expect(pressIn(editor, 'P', { ctrlKey: true, shiftKey: true })).toBe(false)
     expect(pressIn(editor, '1', { ctrlKey: true, shiftKey: true })).toBe(false)
-    // The editor's own Ctrl+Enter, a hard break in place of the page's text.
+    pressIn(editor, 'J', { ctrlKey: true, shiftKey: true })
+    // Not the hard break of the editor's own Ctrl+Enter, in place of the page's text.
     expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
-    expect(rowsOf(editor.state.doc).map(([, , markdown]) => markdown)).toEqual(['\\\n'])
+    expect(rowsOf(editor.state.doc)).toEqual([[A, 0, 'one']])
+    expect(tasks.setTodo).not.toHaveBeenCalled()
     expect(tasks.cycle).not.toHaveBeenCalled()
     expect(tasks.openPropertyDrawer).not.toHaveBeenCalled()
     expect(tasks.setPriority).not.toHaveBeenCalled()
@@ -1275,13 +1336,15 @@ describe('Backspace and Delete at a task', () => {
   }
 
   it.each([
-    ['Backspace', 1, 0],
-    ['Delete', 0, 3],
-  ])('%s takes the checkbox alone off, then joins the lines', (key, block, offset) => {
+    ['Backspace', {}, 1, 0],
+    ['Backspace', { ctrlKey: true }, 1, 0],
+    ['Delete', {}, 0, 3],
+    ['Delete', { ctrlKey: true }, 0, 3],
+  ])('%s %o takes the checkbox alone off, then joins the lines', (key, held, block, offset) => {
     const { tasks, editor, texts } = taskBetween('DONE')
     act(() => caret(editor, block, offset))
 
-    expect(pressIn(editor, key)).toBe(true)
+    expect(pressIn(editor, key, held)).toBe(true)
     expect(texts()).toEqual(['one', 'two', 'three'])
     expect(tasks.blocks.get(B)).toMatchObject({
       todo_state: null,
@@ -1289,10 +1352,33 @@ describe('Backspace and Delete at a task', () => {
       priority: '1',
     })
 
-    expect(pressIn(editor, key)).toBe(true)
+    expect(pressIn(editor, key, held)).toBe(true)
     expect(texts()).toEqual(['onetwo', 'three'])
     expect(tasks.setTask).toHaveBeenCalledOnce()
   })
+
+  it.each([
+    ['Backspace', ['---', 'two'], 1, 0],
+    ['Delete', ['one', '---'], 0, 3],
+  ] as const)(
+    '%s that goes to a divider leaves the task one',
+    (key, [above, below], block, offset) => {
+      const tasks = new FakeTasks()
+      tasks.setBlock(B, { todo_state: 'TODO' })
+      const { editor } = mount(
+        [
+          [A, 0, above],
+          [B, 0, below],
+        ],
+        tasks,
+      )
+      act(() => caret(editor, block, offset))
+
+      expect(pressIn(editor, key)).toBe(true)
+      expect(editor.state.selection).toHaveProperty('node.type.name', 'horizontalRule')
+      expect(tasks.setTask).not.toHaveBeenCalled()
+    },
+  )
 
   it('inside the text, or with text selected, both are the editor’s', () => {
     const { tasks, editor } = taskBetween()
@@ -1390,6 +1476,18 @@ describe('Enter in a task', () => {
     expect(below).toEqual([A, 0, 'buy milk'])
     expect(tasks.setTask.mock.calls).toEqual([[above?.[0], 'TODO']])
     expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('on a selected equation opens its LaTeX, and splits nothing', () => {
+    const { tasks, editor } = taskPage('TODO', '$$\nx^2\n$$')
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)))
+    })
+
+    pressIn(editor, 'Enter')
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual(['$$\nx^2\n$$', 'plain'])
+    expect(tasks.setTask).not.toHaveBeenCalled()
   })
 
   it('on a task holding only spaces leaves the list', () => {
