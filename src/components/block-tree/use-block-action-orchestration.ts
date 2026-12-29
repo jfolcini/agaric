@@ -953,6 +953,14 @@ export function useBlockActionOrchestration({
         if (rootParentId && refs.length > 0) {
           useUndoStore.getState().onNewAction(rootParentId, refs)
         }
+      }).catch((err: unknown) => {
+        // As in `handleDeleteBlock`: the store toasts, and BlockTree's wrapper throws.
+        logger.warn(
+          'useBlockActionOrchestration',
+          'Failed to take the new line back',
+          { blockId: aboveId },
+          err,
+        )
       })
     },
     [continueListStyle, continueTask, focusedListStyle, isBare, pageStore, remove, taskOf],
@@ -992,7 +1000,7 @@ export function useBlockActionOrchestration({
 
     mergeInProgress.current = true
     try {
-      if (openedAbove.current.has(prevBlock.id) && isBare(prevBlock.id)) {
+      if (openedAbove.current.has(prevBlock.id) && prevContent === '' && isBare(prevBlock.id)) {
         await takeBackLineAbove(focusedBlockId, prevBlock.id)
         return
       }

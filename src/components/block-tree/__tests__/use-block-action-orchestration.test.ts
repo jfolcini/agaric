@@ -1262,6 +1262,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     it.each([
       { what: 'holds the block since a Tab', above: {}, under: { parent_id: 'NEW_1', depth: 1 } },
       { what: 'was given a date', above: { due_date: '2027-02-01' }, under: {} },
+      { what: 'was given text by a sync', above: { content: 'synced' }, under: {} },
     ])('joins the line when it $what', async ({ above, under }) => {
       const { params, blocks, hook, press } = await enterAbove(above)
       const now = [blocks[0] as FlatBlock, { ...(blocks[1] as FlatBlock), ...under }]
@@ -1269,9 +1270,26 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
       hook.rerender({ ...params, blocks: now, collapsedVisible: mountScoped(now) })
       await act(press)
       expect(params.remove).not.toHaveBeenCalled()
-      expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('B', 'NEW_1', 'Beta', {
-        baseText: '',
+      const { content = '' } = above as Partial<FlatBlock>
+      expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('B', 'NEW_1', `${content}Beta`, {
+        baseText: content,
       })
+    })
+
+    it('logs a line that stays, and leaves the block without its checkbox', async () => {
+      const { params, blocks, hook, press, setTodo } = await enterAbove({ todo_state: 'TODO' })
+      const remove = vi.fn(async () => {
+        throw new Error('still present')
+      })
+      hook.rerender({ ...params, remove, blocks, collapsedVisible: mountScoped(blocks) })
+      await act(press)
+      expect(setTodo).not.toHaveBeenCalled()
+      expect(mockedLoggerWarn).toHaveBeenCalledExactlyOnceWith(
+        'useBlockActionOrchestration',
+        'Failed to take the new line back',
+        { blockId: 'NEW_1' },
+        expect.any(Error),
+      )
     })
 
     it.each([
