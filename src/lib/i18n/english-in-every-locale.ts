@@ -10,6 +10,7 @@ export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
   // Example input for `parse-date.ts`, which reads English words only.
   'dateChip.placeholder',
   // Literal examples, notation, and names.
+  'datePicker.typed',
   'filters.example.priority',
   'linkEdit.urlPlaceholder',
   'advancedQuery.aggregate.contributingCount',
