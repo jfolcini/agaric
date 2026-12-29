@@ -10,7 +10,7 @@ import Text from '@tiptap/extension-text'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { MathBlock, MathInline, MathKeys } from '@/editor/extensions/math'
-import { selectedMath } from '@/editor/selected-math'
+import { enterOpensMath, selectedMath, writtenMath } from '@/editor/selected-math'
 
 const opened = vi.fn()
 
@@ -77,7 +77,7 @@ describe('a selected equation', () => {
   ])('%s opens on Enter and on F2, and takes no letter', (_, content, pos) => {
     const ed = setup(...content)
     ed.commands.setNodeSelection(pos)
-    expect(selectedMath(ed.state)).toBe(pos)
+    expect(selectedMath(ed.state)).toBe(ed.state.doc.nodeAt(pos))
 
     expect(press(ed, 'Enter')).toBe(true)
     expect(opened).toHaveBeenCalledTimes(1)
@@ -95,6 +95,20 @@ describe('a selected equation', () => {
     expect(press(ed, 'Enter', { altKey: true })).toBe(false)
     expect(press(ed, 'ArrowLeft')).toBe(false)
     expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('just written leaves block mode’s Enter to the next block, until the selection leaves it', () => {
+    const ed = setup(BLOCK, { type: 'paragraph' })
+    ed.commands.setNodeSelection(0)
+    writtenMath.add(ed.state.doc.child(0))
+    expect(enterOpensMath(ed.state)).toBe(false)
+    // An edit elsewhere leaves it selected, and just written.
+    ed.view.dispatch(ed.state.tr.insertText('x', 2))
+    expect(enterOpensMath(ed.state)).toBe(false)
+
+    ed.commands.setTextSelection(2)
+    ed.commands.setNodeSelection(0)
+    expect(enterOpensMath(ed.state)).toBe(true)
   })
 
   it('is one only as a node: a caret beside it types, and Enter is the editor’s', () => {

@@ -25,6 +25,7 @@ import { type NodeViewProps, NodeViewWrapper } from '@tiptap/react'
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { writtenMath } from '@/editor/selected-math'
 import { cn } from '@/lib/utils'
 
 // Lazy-load KatexMath so KaTeX (+ its CSS) loads only when a math node renders.
@@ -75,6 +76,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
   // React event handler, and it does not need to be: that closure is already
   // this render's.
   const closeSourceFromKeydown = useEffectEvent(() => {
+    if (props.selected) writtenMath.add(node)
     closeSource()
   })
 

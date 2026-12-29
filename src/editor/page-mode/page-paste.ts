@@ -633,13 +633,8 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             const html = clipboard.getData('text/html')
             const text = clipboard.getData('text/plain')
             const own = inCode || html.includes('data-pm-slice') ? null : ownCopy(html, text)
-            // Cells go to the table's own paste (`TableMoveKeys`), later in this chain; beside a
-            // file, which `page-tasks.ts` would take first, through the HTML below.
-            if (
-              clipboard.files.length === 0 &&
-              pastesCells(view.state.selection.$from, own, html, text)
-            )
-              return false
+            // Cells go to the table's own paste (`TableMoveKeys`), later in this chain.
+            if (pastesCells(view.state.selection.$from, own, html, text)) return false
             if (own !== null) {
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)

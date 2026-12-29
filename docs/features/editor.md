@@ -409,7 +409,7 @@ Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
 
 An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
-A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation.
+A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.
 Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG*.

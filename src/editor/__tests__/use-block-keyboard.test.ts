@@ -19,6 +19,7 @@ import { ExternalLink } from '@/editor/extensions/external-link'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
 import { MathBlock } from '@/editor/extensions/math'
 import { setSelectionProbe } from '@/editor/pm-selection-probe'
+import { writtenMath } from '@/editor/selected-math'
 import {
   type BlockKeyboardCallbacks,
   type DeleteBlockOpts,
@@ -1930,6 +1931,10 @@ describe('#725 — node-type guards (code block / table)', () => {
         handleBlockKeyDown(event, editor, cbs)
         expect(event.preventDefault).not.toHaveBeenCalled()
         expect(cbs._calls['onEnterSave']).toBeUndefined()
+
+        writtenMath.add(editor.state.doc.child(0))
+        handleBlockKeyDown(makeEvent('Enter'), editor, cbs)
+        expect(cbs._calls['onEnterSave']).toBe(1)
       } finally {
         editor.destroy()
       }

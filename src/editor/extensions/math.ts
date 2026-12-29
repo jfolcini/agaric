@@ -18,7 +18,7 @@ import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
 import { MathBlockNodeView, MathInlineNodeView } from '@/editor/extensions/MathNodeView'
-import { openMathSource, selectedMath } from '@/editor/selected-math'
+import { openMathSource, selectedMath, writtenMath } from '@/editor/selected-math'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -164,7 +164,9 @@ export const MathBlock = Node.create({
           // Replace the entire enclosing textblock (paragraph) with the atom.
           const blockStart = $from.before($from.depth)
           const blockEnd = $from.after($from.depth)
-          state.tr.replaceWith(blockStart, blockEnd, type.create({ latex }))
+          const node = type.create({ latex })
+          writtenMath.add(node)
+          state.tr.replaceWith(blockStart, blockEnd, node)
         },
       }),
     ]
@@ -194,13 +196,19 @@ export const MathKeys = Extension.create({
         props: {
           handleKeyDown(view, event) {
             if (event.key !== 'Enter' && event.key !== 'F2') return false
-            const pos = selectedMath(view.state)
-            if (pos === null || event.ctrlKey || event.metaKey || event.altKey) return false
-            openMathSource(view, pos)
+            if (event.ctrlKey || event.metaKey || event.altKey) return false
+            if (selectedMath(view.state) === null) return false
+            openMathSource(view, view.state.selection.from)
             return true
           },
           handleTextInput: (view) => selectedMath(view.state) !== null,
         },
+        view: () => ({
+          update(view, before) {
+            const left = selectedMath(before)
+            if (left !== null && left !== selectedMath(view.state)) writtenMath.delete(left)
+          },
+        }),
       }),
     ]
   },

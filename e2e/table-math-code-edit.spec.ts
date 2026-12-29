@@ -50,6 +50,13 @@ async function open(
   return { id, row }
 }
 
+/** Close the LaTeX field with `key`; the editor takes the focus back a frame later. */
+async function closeSource(page: Page, key: 'Enter' | 'Escape'): Promise<void> {
+  await page.keyboard.press(key)
+  await expect(page.getByTestId('math-source-input')).toHaveCount(0)
+  await expect(page.locator('.ProseMirror-focused')).toBeVisible()
+}
+
 /** Click `target` and wait until the caret is the click's; a second click where the first opens the block. */
 async function clickInto(page: Page, target: Locator): Promise<void> {
   await target.click()
@@ -122,7 +129,7 @@ for (const mode of MODES) {
       await expect(source).toBeFocused()
       await page.keyboard.press('End')
       await page.keyboard.type('0')
-      await page.keyboard.press('Enter')
+      await closeSource(page, 'Enter')
       await blurEditors(page)
       await expect.poll(() => stored(page, id)).toBe('$$\nx + 10\n$$')
     })
@@ -142,7 +149,7 @@ for (const mode of MODES) {
         await expect(row.locator('.katex-display')).toBeVisible()
         await page.keyboard.press(key)
         await expect(page.getByTestId('math-source-input')).toBeFocused()
-        await page.keyboard.press('Escape')
+        await closeSource(page, 'Escape')
         await blurEditors(page)
         expect(await stored(page, id)).toBe('$$\nx + 1\n$$')
         await expect(row.locator('.katex-display')).toBeVisible()
@@ -162,8 +169,7 @@ for (const mode of MODES) {
       await page.keyboard.press('Shift+Enter')
       await page.keyboard.type('y')
       expect(await source.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2)
-      await page.keyboard.press('Enter')
-      await expect(source).toHaveCount(0)
+      await closeSource(page, 'Enter')
       await blurEditors(page)
       await expect.poll(() => stored(page, id)).toBe('$$\na = \\alpha\nx + 10\ny\n$$')
     })
@@ -245,6 +251,27 @@ for (const mode of MODES) {
     })
   })
 }
+
+test.describe('an equation just written @editor', () => {
+  test('Enter closes its LaTeX, and pressed again starts the next block', async ({ page }) => {
+    await waitForBoot(page)
+    const { id, row } = await open(page, 'Blocks', '$$\na\n$$')
+    await clickInto(page, page.getByText('before', { exact: true }))
+    await page.keyboard.press('ArrowDown')
+    await expect(row.locator('.ProseMirror-selectednode')).toBeVisible()
+    await page.keyboard.press('Enter')
+    const source = page.getByTestId('math-source-input')
+    await expect(source).toBeFocused()
+    await page.keyboard.type('b')
+    await closeSource(page, 'Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('between')
+    await expect(page.getByText('between', { exact: true })).toBeVisible()
+    await expect(source).toHaveCount(0)
+    await blurEditors(page)
+    await expect.poll(() => stored(page, id)).toBe('$$\nab\n$$')
+  })
+})
 
 test.describe('code at rest @editor', () => {
   test('a long line of code wraps, so its end shows', async ({ page }) => {

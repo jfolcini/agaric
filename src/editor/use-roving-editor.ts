@@ -1246,7 +1246,11 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       if (equation !== null) {
         const at = equation
         requestAnimationFrame(() => {
-          if (!editor.isDestroyed && selectedMath(editor.state) === at) {
+          if (
+            !editor.isDestroyed &&
+            editor.state.selection.from === at &&
+            selectedMath(editor.state)
+          ) {
             openMathSource(editor.view, at)
           }
         })
