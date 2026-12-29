@@ -780,8 +780,9 @@ export function useBlockResolve(): UseBlockResolveReturn {
         }
       }
       const sorted = q ? matchSorter(tags, q, { keys: ['name'] }) : tags
-      const named = sorted.filter((tag) => startsAWord(tag.name, q))
-      const held = sorted.filter((tag) => !startsAWord(tag.name, q))
+      const named: typeof sorted = []
+      const held: typeof sorted = []
+      for (const tag of sorted) (startsAWord(tag.name, q) ? named : held).push(tag)
       const result: PickerItem[] = [...named, ...held].map((tag) => ({
         id: tag.tag_id,
         label: tag.name,

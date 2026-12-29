@@ -691,8 +691,8 @@ export interface PageMatches {
   /** The titles that only hold a longer query's letters in order: `items` lists them after the rest. */
   loose: PageRow[]
   /**
-   * Alias hits first, then title hits, then the loose ones, then a create item when no title or
-   * alias matches exactly.
+   * Alias hits first, then title hits, then a create item when no title or alias matches exactly,
+   * then the loose ones.
    */
   items: PickerItem[]
 }
@@ -713,9 +713,10 @@ export async function matchPages(query: string, cache: PageMatchCache): Promise<
   // `makePagePickerItem`'s leaf/breadcrumb split stays a DISPLAY concern.
   const items = rows.map((r) => makePagePickerItem(r.id, r.title))
   const aliasRows = await mergeAliasPrefixMatches(items, q)
-  // After the aliases, or a page found by its alias would sink to its loose title match.
+  // After the aliases, or a page found by its alias would sink to its loose title match, and after
+  // the create item, or Enter on `[[Meetings` would link "Meeting Notes Template".
   const loose = q.length <= 2 ? [] : looseTitleMatches(q, items, cache.pagesListRef.current)
-  items.push(...loose.map((r) => makePagePickerItem(r.id, r.title)))
   appendCreatePageOptionIfNeeded(items, rows, aliasRows, query, q, cache.pagesListRef)
+  items.push(...loose.map((r) => makePagePickerItem(r.id, r.title)))
   return { rows, aliasRows, loose, items }
 }

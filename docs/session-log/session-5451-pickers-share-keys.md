@@ -6,7 +6,7 @@ Issue #8040, nine faults, each red first and one commit each.
 
 - The arrows and Enter act in the search box of Pages (`isListCursorShown` tells Enter which row, or *Create*, it means).
 - A resting mouse chooses no row in a picker: `SuggestionList` compares the pointer's place, since a list that opens or scrolls under it sends the same enter and move events a moved mouse does.
-- `[[` ranks the shown titles itself from the third letter on. FTS answers in its own order and with a limit, so the cache's titles are ranked with its rows; titles that only hold the letters stay out of that ranking (`PageMatches.loose`), after the aliases, and out of *New page*'s similar pages.
+- `[[` ranks the shown titles itself from the third letter on. FTS answers in its own order and with a limit, so the cache's titles are ranked with its rows; titles that only hold the letters stay out of that ranking (`PageMatches.loose`), below *Create* (CI's rename spec caught `[[Meetings` offering "Meeting Notes Template" to `Enter`), and out of *New page*'s similar pages.
 - `/template` is a `Command` in a popover at the caret, a sheet on a phone. It loads on first use but not through `lazy`: React holds that back for 300 ms, and what was typed meanwhile went into the block.
 - `#` puts *Create* first unless a tag has a word, or initials, that start with the text.
 - `moveMenuFocus` walks the rows of every menu. It sits in `PopoverContent` and `MenuSheet`, not in `MenuPopoverContent` as the issue proposed: the Format, *Turn into*, table and *Add filter* menus use the plain one. A box without `PopoverMenuItem` rows is left alone.

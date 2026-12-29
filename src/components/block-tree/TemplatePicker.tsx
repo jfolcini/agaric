@@ -48,14 +48,14 @@ export function TemplatePicker({
   const { t } = useTranslation()
   const richCallbacks = useRichContentCallbacks()
   const [typed, setTyped] = useState('')
-  const templatesFor = (query: string) =>
-    query.trim() === ''
+  const found =
+    typed.trim() === ''
       ? templatePages
-      : matchSorter(templatePages, foldForSearch(query.trim()), {
+      : matchSorter(templatePages, foldForSearch(typed.trim()), {
           keys: [(page) => foldForSearch(untitledOr(page.content))],
         })
-  const found = templatesFor(typed)
-  const [highlighted, setHighlighted] = useState(found[0]?.id ?? MANAGE)
+  // `null` is the first row, as after each letter.
+  const [highlighted, setHighlighted] = useState<string | null>(null)
   // Stable: Radix re-anchors whenever this ref's object changes.
   const caret = useRef({
     getBoundingClientRect: () => {
@@ -89,7 +89,7 @@ export function TemplatePicker({
         <Command
           shouldFilter={false}
           loop
-          value={highlighted}
+          value={highlighted ?? found[0]?.id ?? MANAGE}
           onValueChange={setHighlighted}
           label={t('slash.templatePicker')}
           className="h-auto"
@@ -98,7 +98,7 @@ export function TemplatePicker({
             value={typed}
             onValueChange={(value) => {
               setTyped(value)
-              setHighlighted(templatesFor(value)[0]?.id ?? MANAGE)
+              setHighlighted(null)
             }}
             placeholder={t('templates.search')}
             // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list opens to take a template's name

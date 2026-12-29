@@ -1599,7 +1599,7 @@ describe('searchPages — long query (>2 chars)', () => {
     ).toEqual(['STARTS', 'WORD', 'HOLDS2', 'HOLDS4', 'HOLDS3', 'HOLDS', '__create__'])
   })
 
-  it('lists untitled pages after the matches, and titles that only hold the letters after those', async () => {
+  it('lists untitled pages after the matches, and titles that only hold the letters below Create', async () => {
     ftsAnswers()
     expect(
       await idsFor('unt', [
@@ -1607,7 +1607,7 @@ describe('searchPages — long query (>2 chars)', () => {
         ['LOOSE', 'Current list'],
         ['HOLDS', 'Countdown'],
       ]),
-    ).toEqual(['HOLDS', 'BLANK', 'LOOSE', '__create__'])
+    ).toEqual(['HOLDS', 'BLANK', '__create__', 'LOOSE'])
   })
 
   it('keeps a page found by its alias above a loose match of its title', async () => {
