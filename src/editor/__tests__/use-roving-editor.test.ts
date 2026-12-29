@@ -1427,6 +1427,10 @@ describe('useRovingEditor integration (renderHook)', () => {
 
     act(typeAddress)
     expect(result.current.splitAtCaret()).toEqual({ before: 'at https://a.example.', after: '' })
+    act(() => {
+      result.current.editor?.commands.setTextSelection(14)
+    })
+    expect(result.current.splitAtCaret()).toEqual({ before: 'at https://a.', after: 'example.' })
     let left: string | null = null
     act(() => {
       left = result.current.unmount()

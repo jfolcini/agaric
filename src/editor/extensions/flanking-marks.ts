@@ -66,6 +66,12 @@ function delimitersFlank(
   )
 }
 
+/** Whether `pos` is in a web address, whose own signs a mark would take out of it. */
+function inAddress(state: EditorState, pos: number): boolean {
+  const $pos = state.doc.resolve(pos)
+  return /https?:\/\/\S*$/i.test($pos.parent.textBetween(0, $pos.parentOffset, undefined, ' '))
+}
+
 /** `mark` with a typed and a pasted shortcut for each of its delimiter `runs` (`['**', '__']`). */
 export function withFlankingShortcuts<Options, Storage>(
   mark: Mark<Options, Storage>,
@@ -79,6 +85,7 @@ export function withFlankingShortcuts<Options, Storage>(
           new InputRule({
             find: rule.find,
             handler: (props) =>
+              !inAddress(props.state, props.range.from) &&
               delimitersFlank(props.state, props.range, run, props.match[1] ?? '')
                 ? rule.handler(props)
                 : null,

@@ -105,13 +105,13 @@ export function LinkEditPopover({
     if (savedSelection && savedSelection.from !== savedSelection.to) {
       // Words left as they were only take the link: put in anew, they would lose their other marks.
       if (label === initialLabel) {
-        editor
+        const chain = editor
           .chain()
           .focus()
           .setTextSelection(savedSelection)
           .setLink({ href: normalized })
-          .setTextSelection(savedSelection.to)
-          .run()
+        if (!isEditing) chain.setTextSelection(savedSelection.to)
+        chain.run()
       } else {
         editor
           .chain()
@@ -146,7 +146,7 @@ export function LinkEditPopover({
       logger.warn('LinkEditPopover', 'link metadata prefetch failed', { url: normalized }, err)
     })
     onClose()
-  }, [editor, url, label, initialLabel, onClose, fetchMeta, t, savedSelection])
+  }, [editor, url, label, initialLabel, isEditing, onClose, fetchMeta, t, savedSelection])
 
   const handleRemove = useCallback(() => {
     editor.chain().focus().unsetLink().run()

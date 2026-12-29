@@ -628,6 +628,7 @@ describe('ExternalLink typed addresses (#8020)', () => {
     ['See https://a.example. ', 'https://a.example'],
     ['(https://a.example/b?c=d), ', 'https://a.example/b?c=d'],
     ['https://a.example/x_(y)! ', 'https://a.example/x_(y)'],
+    ['https://a.example/__init__. ', 'https://a.example/__init__'],
     ['https://a.example ', 'https://a.example'],
   ])('%j links the address on its space, without the signs after it', (typed, address) => {
     typedIn(typed.trimEnd())
@@ -655,11 +656,111 @@ describe('ExternalLink typed addresses (#8020)', () => {
     editor.commands.focus('end')
     blur()
     expect(links()).toEqual([])
-    typedIn('at https://a.example')
-    editor.commands.setTextSelection(2)
-    editor.commands.focus('end')
+  })
+
+  it('leaves the address of a document put in place of the text typed', () => {
+    typedIn('text')
+    const { state, view } = editor
+    view.dispatch(state.tr.insertText(' https://a.example').setMeta('addToHistory', false))
     blur()
     expect(links()).toEqual([])
+  })
+
+  it('leaves an address the link was just taken off', () => {
+    typedIn('https://a.example ')
+    editor.chain().setTextSelection(12).unsetLink().run()
+    editor.chain().setTextSelection({ from: 1, to: 18 }).unsetLink().setTextSelection(12).run()
+    blur()
+    expect(links()).toEqual([])
+  })
+
+  it('links the whole of an address corrected in its middle', () => {
+    typedIn('see https://ab23.local')
+    editor.commands.setTextSelection(15)
+    typeKeys('1')
+    expect(links()).toEqual([])
+    blur()
+    expect(links()).toEqual(['https://ab123.local'])
+  })
+
+  it('makes no link in code a space is typed in', () => {
+    typedIn('`curl http://a.example/b')
+    typeKeys(' ')
+    expect(links()).toEqual([])
+  })
+
+  it('links the address the caret leaves for another place of its line', () => {
+    typedIn('see https://a.example')
+    editor.commands.setTextSelection(1)
+    expect(links()).toEqual(['https://a.example'])
+  })
+
+  it.each([
+    ['at its end', 'https://exam', 13, 'ple.com', 'https://example.com'],
+    ['in its middle', 'https://ab23.local', 11, '1', 'https://ab123.local'],
+    ['by a full stop', 'https://a.example', 18, '. Then', 'https://a.example'],
+  ])('a link that is its own address follows it when edited %s', (_, was, at, more, is) => {
+    typedIn(was)
+    blur()
+    expect(links()).toEqual([was])
+    editor.commands.setTextSelection(at)
+    typeKeys(more)
+    blur()
+    expect(links()).toEqual([is])
+  })
+
+  it('follows it as the caret leaves it too', () => {
+    typedIn('see https://ab23.local')
+    blur()
+    editor.commands.setTextSelection(15)
+    typeKeys('1')
+    expect(links()).toEqual(['https://ab123.local -> https://ab23.local'])
+    editor.commands.setTextSelection(1)
+    expect(links()).toEqual(['https://ab123.local'])
+    // Done once: the caret's next move is no change of the text.
+    const { doc } = editor.state
+    editor.commands.setTextSelection(2)
+    expect(editor.state.doc).toBe(doc)
+  })
+
+  it('takes the link off an address edited to be none', () => {
+    typedIn('https://a')
+    blur()
+    expect(links()).toEqual(['https://a'])
+    editor.view.dispatch(editor.state.tr.delete(9, 10))
+    blur()
+    expect(links()).toEqual([])
+  })
+
+  it('keeps the address of a link with words of its own, and one typed in front of', () => {
+    typedIn('', '<p><a href="https://a.example">words</a></p>')
+    editor.commands.setTextSelection(3)
+    typeKeys('x')
+    blur()
+    expect(links()).toEqual(['woxrds -> https://a.example'])
+    typedIn('see https://a.example')
+    blur()
+    editor.commands.setTextSelection(5)
+    typeKeys('x')
+    blur()
+    expect(links()).toEqual(['https://a.example'])
+  })
+
+  it.each([
+    ['see https://a.example/b', [' ', ' then'], 'https://a.example/b'],
+    ['see https://a.example/b.', [' ', ' T', ' Then'], 'https://a.example/b'],
+  ])('links %j once the words composed after it are in', async (typed, steps, address) => {
+    typedIn(typed)
+    const { view } = editor
+    const from = view.state.selection.from
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart'))
+    for (const step of steps) {
+      view.dispatch(view.state.tr.insertText(step, from, view.state.selection.to))
+      expect(links()).toEqual([])
+    }
+    view.dom.dispatchEvent(new CompositionEvent('compositionend'))
+    await vi.waitFor(() => expect(links()).toEqual([address]))
+    expect(editor.state.doc.textContent).toBe(typed + steps.at(-1))
   })
 
   it('does not link again what Ctrl+Z unlinked', () => {
@@ -676,6 +777,7 @@ describe('ExternalLink typed addresses (#8020)', () => {
   it.each([
     'code `https://a.example. ',
     'code `https://a.example ',
+    'code `curl http://a.example/b now ',
     '`https://a.example`. ',
     '[a](https://a.example. ',
     'xhttps://a.example. ',

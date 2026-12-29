@@ -1323,7 +1323,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     if (!editor) return null
     const { from, empty } = editor.state.selection
     if (!empty) return null
-    const { doc } = linkTypedAddress(editor.state) ?? editor.state
+    const { doc } = linkTypedAddress(editor.state, from) ?? editor.state
     // At the start of a paragraph below another block, all of that paragraph is after: the cut
     // would keep an empty one, stored as a trailing line break.
     const $from = doc.resolve(from)
