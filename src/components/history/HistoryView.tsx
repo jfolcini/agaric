@@ -277,7 +277,7 @@ export function HistoryView(): React.ReactElement {
   // ── Render ───────────────────────────────────────────────────────
 
   return (
-    <div className="history-view mx-auto w-full max-w-list space-y-4">
+    <div className="history-view mx-auto flex w-full max-w-list flex-1 flex-col space-y-4">
       {/* Op log compaction card, left out of a page's history because it
           removes old history from every page.
           Wrapped in FeatureErrorBoundary so a status-fetch / compaction crash
@@ -375,7 +375,6 @@ export function HistoryView(): React.ReactElement {
           have arrow keys. Hidden when there are no entries. */}
       {entries.length > 0 && (
         <div
-          // `ml-auto w-fit`: the parent is a block, so it would stretch full width.
           className="hidden coarse:flex sticky bottom-2 z-10 ml-auto w-fit gap-2 rounded-md border bg-background/90 p-1 shadow-(--shadow-resting) backdrop-blur"
           role="toolbar"
           aria-label={t('history.touchNavLabel')}

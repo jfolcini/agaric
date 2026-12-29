@@ -15,10 +15,12 @@ import {
   expect44,
   ipc,
   keepSyncChannels,
+  navigateToView,
   openMobileSidebar,
   openPage,
   openPageMobile,
   pairOnePeer,
+  seedBulkPages,
   settleBackend,
   syncChannelCount,
   test,
@@ -412,4 +414,94 @@ test.describe('A longer page title @pages', () => {
       expect(last.right).toBeCloseTo(menu.right, 0)
     })
   }
+})
+
+/** A view with a long list fits its window: the list scrolls, and the page around it does not. */
+test.describe('A long list in its view @pages @mobile', () => {
+  const ROWS = 120
+
+  /** `ROWS` pages, tags and deleted pages, which are the history too. */
+  const seedRows = (page: Page) =>
+    page.evaluate(
+      async ({ count, scope }) => {
+        const { invoke } = (
+          window as unknown as {
+            __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<string> }
+          }
+        ).__TAURI_INTERNALS__
+        const root = { parentId: null, spaceId: scope.space_id }
+        for (let i = 0; i < count; i++) {
+          await invoke('create_page_in_space', { ...root, content: `Row page ${i}` })
+          await invoke('create_block', {
+            blockType: 'tag',
+            content: `row-tag-${i}`,
+            parentId: null,
+            index: null,
+            scope,
+            blockId: null,
+          })
+          const gone = await invoke('create_page_in_space', { ...root, content: `Row gone ${i}` })
+          await invoke('delete_block', { blockId: gone, scope })
+        }
+      },
+      { count: ROWS, scope: SCOPE },
+    )
+
+  /** The most rows any frame has held since the page loaded. */
+  const watchMounted = (page: Page) =>
+    page.addInitScript(() => {
+      const w = window as unknown as { mostRows: number }
+      w.mostRows = 0
+      new MutationObserver(() => {
+        const rows = document.querySelectorAll('#main-content [data-index]').length
+        w.mostRows = Math.max(w.mostRows, rows)
+      }).observe(document, { childList: true, subtree: true })
+    })
+
+  const listIn = (page: Page) =>
+    page
+      .locator('#main-content [data-slot="scroll-area-viewport"]')
+      .filter({ has: page.locator('[data-index]') })
+
+  const overflow = (locator: Locator) => locator.evaluate((el) => el.scrollHeight - el.clientHeight)
+
+  for (const [device, options] of [
+    ['a computer', { viewport: { width: 1280, height: 800 } }],
+    ['a phone', pixel],
+  ] as const) {
+    test.describe(`on ${device}`, () => {
+      test.use(options)
+
+      test('scrolls alone, ends in the window and mounts only the rows near it', async ({
+        page,
+      }) => {
+        await watchMounted(page)
+        await waitForBoot(page)
+        await seedRows(page)
+        for (const view of ['Pages', 'Tags', 'Trash', 'History']) {
+          await navigateToView(page, view)
+          const list = listIn(page)
+          await expect(list, view).toBeInViewport({ ratio: 1 })
+          expect(await overflow(page.locator('#main-content')), `${view}: the page`).toBe(0)
+          expect(await overflow(list), `${view}: the list`).toBeGreaterThan(500)
+        }
+        const most = await page.evaluate(() => (window as unknown as { mostRows: number }).mostRows)
+        expect(most).toBeGreaterThan(5)
+        expect(most).toBeLessThan(40)
+      })
+    })
+  }
+
+  test('keeps 16rem in a low window, where the page scrolls to it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 420 })
+    await waitForBoot(page)
+    await seedBulkPages(page, 40)
+    await navigateToView(page, 'Pages')
+    const list = listIn(page)
+    await expect(list).toBeVisible()
+    expect((await list.boundingBox())?.height).toBeGreaterThanOrEqual(250)
+    await page.locator('#main-content').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    const box = await list.boundingBox()
+    expect((box?.y ?? 0) + (box?.height ?? 0), 'its last row is in the window').toBeLessThan(420)
+  })
 })
