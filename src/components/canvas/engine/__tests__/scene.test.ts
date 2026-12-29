@@ -7,7 +7,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
-import { drawnEdges, sameEdges, sceneFrom, type SceneCard } from '@/components/canvas/engine/scene'
+import {
+  drawnEdges,
+  guessedHeight,
+  nestedCounts,
+  sameEdges,
+  sceneFrom,
+  type SceneCard,
+} from '@/components/canvas/engine/scene'
 import type { PropertyRow } from '@/lib/bindings'
 
 const PAGE = 'PAGE'
@@ -118,8 +125,98 @@ describe('sceneFrom', () => {
     expect(third.cards).toEqual([{ id: 'U1', x: 280, y: 0, w: 240, h: 120 }])
   })
 
+  it('starts a row below the tallest card of the one before, also for a card that arrives later', () => {
+    const texts = (...lines: number[]) =>
+      lines.map((n, i) =>
+        makeBlock({ id: `U${i}`, parent_id: PAGE, content: Array(n).fill('line').join('\n') }),
+      )
+    const places = (scene: ReturnType<typeof sceneFrom>) => scene.cards.map((c) => [c.x, c.y, c.h])
+    // Twenty lines of 24 px, and one more line's height around them.
+    const first = sceneFrom(PAGE, texts(1, 20, 1, 1, 1), {})
+    expect(places(first)).toEqual([
+      [0, 0, 120],
+      [280, 0, 120],
+      [560, 0, 120],
+      [840, 0, 120],
+      [0, 544, 120],
+    ])
+
+    // The row the sixth joins is as tall as it, for the ninth. A text that grew moves no card.
+    const second = sceneFrom(PAGE, texts(30, 20, 1, 1, 1, 10, 1, 1, 1), {}, first.grid)
+    expect(places(second)).toEqual([
+      ...places(first),
+      [280, 544, 120],
+      [560, 544, 120],
+      [840, 544, 120],
+      [0, 848, 120],
+    ])
+  })
+
   it('is empty for a page with no blocks', () => {
     expect(sceneFrom(PAGE, [], {}).cards).toEqual([])
+  })
+})
+
+describe('guessedHeight', () => {
+  it.each([
+    ['a short line', 'Alpha', 120],
+    ['no text', null, 120],
+    ['a line of 200 letters, over ten', 'a'.repeat(200), 264],
+    [
+      'code, whose long lines scroll',
+      `\`\`\`js\n${'x'.repeat(200)}\n${'y\n'.repeat(6)}\`\`\``,
+      240,
+    ],
+    ['a picture between two lines', 'a\n![](attachment:A)\nb', 372],
+    ['a diagram', '```mermaid\ngraph TD\n```', 372],
+    ['a query', '{{query tag:work}}', 324],
+    ['an embedded block', '{{embed ((01HZ00000000000000000000AA))}}', 324],
+    ['a first heading of 100 letters', `# ${'a'.repeat(98)}`, 312],
+    ['a second heading of 100 letters', `## ${'a'.repeat(97)}`, 248],
+    ['a third heading of 100 letters', `### ${'a'.repeat(96)}`, 192],
+    ['a tag, no heading', `#${'a'.repeat(99)}`, 144],
+  ])('%s', (_what, content, height) => {
+    expect(guessedHeight(makeBlock({ content }), 0)).toBe(height)
+  })
+
+  it.each([
+    ['a checkbox, which narrows the text', { todo_state: 'TODO' }, 0, 312],
+    ['a priority', { priority: '1' }, 0, 292],
+    ['a priority beside a date', { priority: '1', due_date: '2020-01-02' }, 0, 292],
+    ['two dates', { due_date: '2020-01-02', scheduled_date: '2020-01-01' }, 0, 320],
+    ['nested blocks', {}, 3, 292],
+  ])('of ten lines, with %s', (_what, over, nested, height) => {
+    expect(guessedHeight(makeBlock({ content: 'a'.repeat(199), ...over }), nested)).toBe(height)
+  })
+
+  it('counts the blocks nested under a card for its row', () => {
+    const blocks = ['A', 'B', 'C', 'D', 'E'].map((id) =>
+      makeBlock({ id, parent_id: PAGE, content: 'line\n'.repeat(3) }),
+    )
+    const nested = makeBlock({ id: 'A1', parent_id: 'A' })
+    const fifth = (all: typeof blocks) => sceneFrom(PAGE, all, {}).cards[4]?.y
+
+    expect(fifth(blocks)).toBe(160)
+    expect(fifth([...blocks.slice(0, 1), nested, ...blocks.slice(1)])).toBe(188)
+  })
+})
+
+describe('nestedCounts', () => {
+  it('counts the blocks under each card, at any depth', () => {
+    const blocks = [
+      card('A'),
+      card('A1', 'A'),
+      card('A2', 'A1'),
+      card('B'),
+      card('C'),
+      card('C1', 'C'),
+    ]
+
+    expect([...nestedCounts(PAGE, blocks)]).toEqual([
+      ['A', 2],
+      ['B', 0],
+      ['C', 1],
+    ])
   })
 })
 

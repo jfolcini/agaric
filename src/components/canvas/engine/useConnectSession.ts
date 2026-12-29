@@ -3,9 +3,9 @@
  * is down a preview runs from the dot to the pointer, and over another card it snaps to the side
  * facing the source, the card marked as the target; the preview is written to the DOM, so a frame
  * renders nothing in React. Dropping on that card stores a default connector on the source, as
- * one write and one undo step (`commit.ts`). A drop on a card the source already runs to selects
- * that connector, since one runs each way at most; it, a drop on the source and a cancelled drag
- * write nothing. A drop on empty canvas adds a card there, connected from the source
+ * one write and one undo step (`commit.ts`), and selects it. A drop on a card the source already
+ * runs to selects that connector, since one runs each way at most; it, a drop on the source and a
+ * cancelled drag write nothing. A drop on empty canvas adds a card there, connected from the source
  * (`useNewCard`). The card menu's *Connect to…* stores its connector the same way
  * (`storeConnector`).
  *
@@ -157,7 +157,7 @@ export function useConnectSession(
       if (previewRef.current) previewRef.current.hidden = true
       if (commit && session.drop !== null) createConnected(session.cardId, session.drop)
       const target = commit ? session.target : null
-      if (storeConnector(store, pageId, session.gesture, session.cardId, target) !== null) return
+      void storeConnector(store, pageId, session.gesture, session.cardId, target)
       if (target !== null) store.selectEdge({ source: session.cardId, target })
     },
   }

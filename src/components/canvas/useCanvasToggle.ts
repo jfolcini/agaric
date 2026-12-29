@@ -27,7 +27,7 @@ import { useUndoStore } from '@/stores/undo'
 /** The marker, and a rect for each top-level block of `blocks` the canvas would draw unplaced. */
 async function turnOnWrites(pageId: string, blocks: readonly BlockRow[]): Promise<CanvasWrite[]> {
   const top = blocks.filter((b) => b.parent_id === pageId)
-  const { cards, grid } = sceneFrom(pageId, top, await readProperties(top.map((b) => b.id)))
+  const { cards, grid } = sceneFrom(pageId, blocks, await readProperties(top.map((b) => b.id)))
   // One call holds at most `MAX_BATCH_BLOCK_IDS` writes, the marker one of them; the cards past
   // that stay unplaced, and the canvas draws them in its grid until they are moved.
   const unplaced = cards.filter((card) => grid.slots.has(card.id)).slice(0, MAX_BATCH_BLOCK_IDS - 1)

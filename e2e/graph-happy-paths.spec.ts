@@ -5,12 +5,15 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   centerOf,
   expect,
+  fingerTap,
   ipc,
   navigateToView,
   openPage,
   pickFilterRow,
+  renderedFrame,
   test,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 /**
@@ -110,6 +113,15 @@ function labelsRightOf(page: Page, label: string): Promise<string[]> {
     const x = start ? centreX(start) : Number.NaN
     return groups.filter((g) => centreX(g) > x).map((g) => g.getAttribute('aria-label') ?? '')
   }, label)
+}
+
+/** Where each node is in the graph, which a pan or a zoom of the view leaves alone. */
+function nodePlaces(page: Page): Promise<(string | null)[]> {
+  return page.locator(NODES).evaluateAll((groups) => groups.map((g) => g.getAttribute('transform')))
+}
+
+function scaleOf(transform: string | null): number {
+  return Number(/scale\(([\d.e-]+)\)/.exec(transform ?? '')?.[1])
 }
 
 function focusedLabel(page: Page): Promise<string | null> {
@@ -326,47 +338,80 @@ test.describe('Graph view happy paths @graph', () => {
   })
 })
 
-test.describe('Graph view under two fingers @graph @mobile', () => {
+test.describe('Graph view under a finger @graph @mobile', () => {
   test.use({ hasTouch: true })
 
-  test('a node dropped while another is still dragged goes back into the layout', async ({
-    page,
-  }) => {
+  const dot = (page: Page, label: string) => node(page, label).locator('circle:not(.hit-area)')
+  const view = (page: Page) => page.locator('[data-testid="graph-svg"] > g').first()
+
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)
     await openGraph(page)
-    await settledTransform(page)
-    const dot = (label: string) => node(page, label).locator('circle:not(.hit-area)')
-    const first = await centerOf(dot('Quick Notes'), 'Quick Notes')
-    const second = await centerOf(dot('Projects'), 'Projects')
-    const carried = { x: first.x + 150, y: first.y + 100 }
+  })
 
-    const cdp = await page.context().newCDPSession(page)
-    const touch = (
-      type: 'touchStart' | 'touchMove' | 'touchEnd',
-      fingers: Array<{ x: number; y: number; id: number }>,
-    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers })
-    await touch('touchStart', [{ ...first, id: 0 }])
-    await touch('touchStart', [
-      { ...first, id: 0 },
-      { ...second, id: 1 },
-    ])
-    await touch('touchMove', [
-      { ...carried, id: 0 },
-      { x: second.x - 40, y: second.y, id: 1 },
-    ])
+  // Nodes cover most of a phone's canvas: a finger that dragged them could not move the view.
+  test('a finger that lands on a node pans the view and leaves the node in its place', async ({
+    page,
+  }) => {
+    const fitted = await settledTransform(page)
+    const places = await nodePlaces(page)
+    const from = await centerOf(dot(page, 'Quick Notes'), 'Quick Notes')
+
+    await withTouch(page, async (touch) => {
+      await touch.start(from.x, from.y)
+      for (let i = 1; i <= 8; i++) await touch.move(from.x + 10 * i, from.y + 5 * i)
+      await renderedFrame(page)
+      await touch.end()
+    })
+
+    await expect.poll(() => view(page).getAttribute('transform')).not.toBe(fitted)
+    const to = await centerOf(dot(page, 'Quick Notes'), 'Quick Notes')
+    expect([Math.round(to.x - from.x), Math.round(to.y - from.y)]).toEqual([80, 40])
+    expect(await nodePlaces(page)).toEqual(places)
+  })
+
+  test('two fingers that land on nodes zoom the view', async ({ page }) => {
+    const fitted = await settledTransform(page)
+    const places = await nodePlaces(page)
+    const a = await centerOf(dot(page, 'Quick Notes'), 'Quick Notes')
+    const b = await centerOf(dot(page, 'Projects'), 'Projects')
+    const apart = (i: number) => ({
+      x: b.x + (b.x - a.x) * 0.05 * i,
+      y: b.y + (b.y - a.y) * 0.05 * i,
+    })
+
+    await withTouch(page, async (touch) => {
+      await touch.start(a.x, a.y, b)
+      for (let i = 1; i <= 8; i++) await touch.move(a.x, a.y, apart(i))
+      await renderedFrame(page)
+      await touch.end()
+    })
+
     await expect
-      .poll(async () => {
-        const now = await centerOf(dot('Quick Notes'), 'Quick Notes')
-        return Math.hypot(now.x - carried.x, now.y - carried.y)
-      })
-      .toBeLessThan(2)
-    // Its place in the graph, which a pan or a zoom of the view leaves alone.
-    const dropped = (await node(page, 'Quick Notes').getAttribute('transform')) ?? ''
-    // Listed on `touchEnd`: the finger that lifts.
-    await touch('touchEnd', [{ ...carried, id: 0 }])
-    await touch('touchEnd', [])
-    await cdp.detach()
+      .poll(async () => scaleOf(await view(page).getAttribute('transform')))
+      .toBeCloseTo(scaleOf(fitted) * 1.4, 1)
+    expect(await nodePlaces(page)).toEqual(places)
+  })
 
-    await expect(node(page, 'Quick Notes')).not.toHaveAttribute('transform', dropped)
+  test('a tap selects a node, a tap on empty canvas clears it, and two quick taps open it at the same zoom', async ({
+    page,
+  }) => {
+    const fitted = await settledTransform(page)
+    await fingerTap(page, dot(page, 'Quick Notes'))
+    await expect(node(page, 'Quick Notes')).toHaveAttribute('aria-selected', 'true')
+    const box = await page.getByTestId('graph-svg').boundingBox()
+    if (!box) throw new Error('graph svg has no bounding box')
+    await page.touchscreen.tap(box.x + 8, box.y + box.height - 8)
+    await expect(node(page, 'Quick Notes')).toHaveAttribute('aria-selected', 'false')
+
+    // Within the half second in which the zoom behind the node takes two taps for one gesture.
+    const at = await centerOf(dot(page, 'Quick Notes'), 'Quick Notes')
+    await page.touchscreen.tap(at.x, at.y)
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
+    await page.locator('header').first().getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(page.locator(NODES).first()).toBeVisible()
+    expect(scaleOf(await settledTransform(page))).toBeCloseTo(scaleOf(fitted), 1)
   })
 })
