@@ -218,7 +218,7 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     await expect(edges(page)).toHaveCount(1)
   })
 
-  test('a drag from a side dot lying over a connector draws a connector, and selects none', async ({
+  test('a drag from a side dot lying over a connector draws a connector and selects the new one, not the one under the dot: Delete takes it', async ({
     page,
   }) => {
     const { alpha, beta, gamma } = await seedBoard(page)
@@ -239,10 +239,15 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     await expect
       .poll(() => storedEdges(page, alpha))
       .toEqual({ [`canvas_edge_${beta}`]: '{}', [`canvas_edge_${gamma}`]: '{}' })
-    await expect(selectedEdges(page)).toHaveCount(0)
+    await expect(selectedEdges(page)).toHaveCount(1)
+    await expect(selectedEdges(page)).toHaveAttribute('data-edge-target', gamma)
+
+    await page.keyboard.press('Delete')
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
+    await expect(cards(page)).toHaveCount(3)
 
     await reopenPage(page, BOARD)
-    await expect(edges(page)).toHaveCount(2)
+    await expect(edges(page)).toHaveCount(1)
   })
 
   test('a pick keeps the members of the stored value this build does not know', async ({
