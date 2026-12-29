@@ -146,6 +146,29 @@ describe('ImageLightbox', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  describe('a click on the ground', () => {
+    const ground = () => screen.getByTestId('lightbox-ground')
+
+    it('closes the viewer', () => {
+      const onOpenChange = vi.fn()
+      renderLightbox({ onOpenChange })
+      fireEvent.pointerDown(ground(), { pointerId: 1, clientX: 10, clientY: 10 })
+      fireEvent.click(ground(), { clientX: 12, clientY: 10 })
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+    })
+
+    it('closes nothing after a press on the picture, or a drag', () => {
+      const onOpenChange = vi.fn()
+      renderLightbox({ onOpenChange })
+      // A captured pointer gives its click to the ground.
+      fireEvent.pointerDown(screen.getByTestId('lightbox-image'), { pointerId: 1 })
+      fireEvent.click(ground())
+      fireEvent.pointerDown(ground(), { pointerId: 1, clientX: 10, clientY: 10 })
+      fireEvent.click(ground(), { clientX: 60, clientY: 10 })
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+  })
+
   it('renders the open-externally button only when onOpenExternal is provided', () => {
     const { rerender } = render(
       <ImageLightbox images={IMAGES} index={0} onIndexChange={noop} open onOpenChange={noop} />,
@@ -350,7 +373,7 @@ describe('ImageLightbox', () => {
     it('wheel up zooms in', () => {
       renderLightbox()
       fireEvent.wheel(screen.getByTestId('lightbox-image'), { deltaY: -100 })
-      expect(screen.getByTestId('lightbox-image').style.transform).toContain('scale(1.25)')
+      expect(screen.getByTestId('lightbox-zoom-badge')).toHaveTextContent('122%')
     })
 
     it('wheel handler is bound as a native non-passive listener (#2760)', () => {

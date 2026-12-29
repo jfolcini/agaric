@@ -78,6 +78,18 @@ describe('PageAttachments', () => {
     attachments.take({})
     expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 2])
   })
+
+  it('knows the pictures a text has drawn, and those of them no text names now', () => {
+    const attachments = new PageAttachments({})
+    expect(attachments.drawnIn('A', ['a1', 'a2'])).toEqual(['a1', 'a2'])
+    expect(attachments.drawnIn('A', ['a2'])).toEqual(['a1', 'a2'])
+    expect(attachments.drawnIn('B', [])).toEqual([])
+
+    expect(attachments.removed(new Set(['a2']))).toEqual([
+      ['A', ['a1']],
+      ['B', []],
+    ])
+  })
 })
 
 describe('a block’s attachments in its view', () => {
@@ -161,7 +173,7 @@ describe('a block’s attachments in its view', () => {
     expect(blockEl(container, ids[0] as string).querySelector('.page-block-metadata')).toBeNull()
   })
 
-  it('a picture in the text has no copy under it, until the text no longer draws it', async () => {
+  it('a picture in the text has no copy under it, nor once it is taken out of the text', async () => {
     const { ids } = seedPage(['x'])
     const id = ids[0] as string
     attach(id, 'photo.png', 'image/png', [137, 80, 78, 71])
@@ -189,7 +201,9 @@ describe('a block’s attachments in its view', () => {
       editor.commands.insertContentAt({ from: 2, to: 3 }, 'gone')
     })
     await settleReads()
-    expect(block.querySelector('[data-testid="attachment-section"]')).not.toBeNull()
+    expect(block.querySelector('img')).toBeNull()
+    expect(block.querySelector('[data-testid="attachment-section"]')).toBeNull()
+    expect(tasks.attachments.removed(new Set())).toEqual([[id, [held[0]?.id]]])
   })
 
   it('an image opens full screen, and Escape closes it', async () => {

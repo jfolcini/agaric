@@ -370,10 +370,20 @@ describe('createRefsAndBlocks', () => {
 describe('createStructureButtons', () => {
   // #1960 moved the block-type transforms into the Turn into menu; #5160 D2
   // put the "new line" insert here (Shift+Enter has no key on a phone).
-  it('returns the New line button', () => {
+  it('returns the New line and Attach file buttons', () => {
     const buttons = createStructureButtons(makeEditor())
-    expect(buttons.map((b) => b.label)).toEqual(['toolbar.newLine'])
+    expect(buttons.map((b) => b.label)).toEqual(['toolbar.newLine', 'toolbar.attachFile'])
     for (const btn of buttons) assertValidConfig(btn)
+  })
+
+  it('Attach file sends its block command', () => {
+    const heard = vi.fn()
+    document.addEventListener('attach-file', heard)
+    createStructureButtons(makeEditor())
+      .find((b) => b.label === 'toolbar.attachFile')
+      ?.action()
+    document.removeEventListener('attach-file', heard)
+    expect(heard).toHaveBeenCalledOnce()
   })
 
   it('New line inserts a hard break at the caret', () => {

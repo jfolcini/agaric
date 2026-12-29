@@ -4,8 +4,10 @@
  *
  * `zoom` is a scale factor and `pan` a CSS-px translation applied before it.
  * The zoomed element takes `style` and `setNode`; the element that receives
- * gestures takes `gestureHandlers` and `setGestureNode`. They differ when the
- * content can be smaller than the area around it, such as a fitted diagram.
+ * gestures takes `gestureHandlers` and `setGestureNode`: the area around it,
+ * with the element laid out at its middle, so that a small one is no small target.
+ * The wheel and two fingers zoom about the point they are on; keys and buttons
+ * about the middle of the area.
  * Inputs: `+`/`=`, `-`/`_` and `0` (back to `minZoom`) on the window, arrow
  * keys pan while zoomed, the wheel zooms (or pans, with `wheel: 'pan'`, where
  * Ctrl/⌘ + wheel and a trackpad pinch zoom), one pointer drags while zoomed,
@@ -23,15 +25,38 @@ const PAN_KEY_STEP = 60
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
 
+/**
+ * What one wheel event multiplies the zoom by. One notch of a mouse wheel is a single event of 100
+ * or more, a trackpad pinch many small ones with Ctrl held, so a notch is held to a step. The graph
+ * has the same in `wheelStep`, whose module brings d3.
+ */
+export function wheelZoomFactor(e: WheelEvent): number {
+  return Math.exp(clamp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002), -0.2, 0.2))
+}
+
 interface Point {
   x: number
   y: number
 }
+interface View {
+  zoom: number
+  pan: Point
+}
 type Gesture =
-  | { kind: 'drag'; x: number; y: number; panX: number; panY: number }
-  | { kind: 'pinch'; distance: number; zoom: number }
+  | { kind: 'drag'; from: Point; pan: Point }
+  | { kind: 'pinch'; distance: number; from: Point; view: View }
+
+const MIDDLE: Point = { x: 0, y: 0 }
 
 const distance = ([a, b]: Point[]): number => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0)
+const midpoint = ([a, b]: Point[]): Point =>
+  a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : MIDDLE
+
+/** `at`, a point of the window, counted from the middle of `area`. */
+function fromMiddle(area: Element, at: Point): Point {
+  const box = area.getBoundingClientRect()
+  return { x: at.x - box.x - box.width / 2, y: at.y - box.y - box.height / 2 }
+}
 
 export interface ZoomPanOptions {
   /** Listen for keys only while the surface is on screen. */
@@ -59,48 +84,58 @@ export function useZoomPan({
   // changes: a Radix dialog that opens mounts its content in a second pass, so
   // an effect keyed on anything else can run before the node exists.
   const [gestureNode, setGestureNode] = useState<HTMLElement | null>(null)
-  const [zoom, setZoom] = useState(minZoom)
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
+  const [view, setView] = useState<View>({ zoom: minZoom, pan: MIDDLE })
+  const { zoom, pan } = view
   const [dragging, setDragging] = useState(false)
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture | null>(null)
-  const zoomed = zoom > minZoom
+  // Not `>`: zooming in and out again can end a rounding error away.
+  const zoomed = zoom - minZoom > 0.001
 
   // Keep the scaled node from leaving the view: at most half its growth past
   // `minZoom` in each axis. Layout size is unaffected by the CSS transform.
   const clampPan = useCallback(
     (p: Point, z: number): Point => {
       const el = nodeRef.current
-      if (!el || z <= minZoom) return { x: 0, y: 0 }
+      if (!el || z <= minZoom) return MIDDLE
       const maxX = (el.clientWidth * (z - minZoom)) / 2
       const maxY = (el.clientHeight * (z - minZoom)) / 2
       return { x: clamp(p.x, -maxX, maxX), y: clamp(p.y, -maxY, maxY) }
     },
     [minZoom],
   )
+  /** `was` at `wanted`, as far as the range goes, with what was at `from` now at `to`. */
+  const zoomAbout = useCallback(
+    (was: View, wanted: number, from: Point, to = from): View => {
+      const z = clamp(wanted, minZoom, MAX_ZOOM)
+      const grown = z / was.zoom
+      const moved = {
+        x: to.x - (from.x - was.pan.x) * grown,
+        y: to.y - (from.y - was.pan.y) * grown,
+      }
+      return { zoom: z, pan: clampPan(moved, z) }
+    },
+    [minZoom, clampPan],
+  )
 
   const zoomTo = useCallback(
-    (z: number) => setZoom(clamp(Number(z.toFixed(2)), minZoom, MAX_ZOOM)),
-    [minZoom],
+    (z: number) => setView((was) => zoomAbout(was, z, MIDDLE)),
+    [zoomAbout],
   )
   const zoomBy = useCallback(
-    (delta: number) => setZoom((z) => clamp(Number((z + delta).toFixed(2)), minZoom, MAX_ZOOM)),
-    [minZoom],
+    (delta: number) => setView((was) => zoomAbout(was, was.zoom + delta, MIDDLE)),
+    [zoomAbout],
   )
-  const resetZoom = useCallback(() => {
-    setZoom(minZoom)
-    setPan({ x: 0, y: 0 })
-  }, [minZoom])
+  const resetZoom = useCallback(() => setView({ zoom: minZoom, pan: MIDDLE }), [minZoom])
+  const panTo = useCallback(
+    (to: (pan: Point) => Point) =>
+      setView((was) => ({ ...was, pan: clampPan(to(was.pan), was.zoom) })),
+    [clampPan],
+  )
   const panBy = useCallback(
-    (dx: number, dy: number) => setPan((p) => clampPan({ x: p.x + dx, y: p.y + dy }, zoom)),
-    [clampPan, zoom],
+    (dx: number, dy: number) => panTo((p) => ({ x: p.x + dx, y: p.y + dy })),
+    [panTo],
   )
-
-  // Re-clamp pan whenever the zoom changes (zooming back out recenters).
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- the pan bound comes from the node's measured size, not from props; see #4407
-    setPan((p) => clampPan(p, zoom))
-  }, [zoom, clampPan])
 
   // A layout effect, so new content or a new fit is never painted at the old zoom.
   useLayoutEffect(() => {
@@ -143,30 +178,34 @@ export function useZoomPan({
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault()
       if (wheel === 'pan' && !e.ctrlKey && !e.metaKey) panBy(-e.deltaX, -e.deltaY)
-      else zoomBy(e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP)
+      else {
+        const at = fromMiddle(gestureNode, { x: e.clientX, y: e.clientY })
+        setView((was) => zoomAbout(was, was.zoom * wheelZoomFactor(e), at))
+      }
     }
     gestureNode.addEventListener('wheel', onWheel, { passive: false })
     return () => gestureNode.removeEventListener('wheel', onWheel)
-  }, [gestureNode, wheel, zoomBy, panBy])
+  }, [gestureNode, wheel, zoomAbout, panBy])
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (pointers.current.size === 2) {
+        const fingers = [...pointers.current.values()]
         gesture.current = {
           kind: 'pinch',
-          distance: distance([...pointers.current.values()]),
-          zoom,
+          distance: distance(fingers),
+          from: fromMiddle(e.currentTarget, midpoint(fingers)),
+          view,
         }
-        setDragging(false)
       } else if (zoomed) {
-        gesture.current = { kind: 'drag', x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y }
-        setDragging(true)
+        gesture.current = { kind: 'drag', from: { x: e.clientX, y: e.clientY }, pan: view.pan }
       } else return
+      setDragging(true)
       e.preventDefault()
       e.currentTarget.setPointerCapture?.(e.pointerId)
     },
-    [zoom, zoomed, pan.x, pan.y],
+    [view, zoomed],
   )
 
   const onPointerMove = useCallback(
@@ -175,12 +214,15 @@ export function useZoomPan({
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
       const g = gesture.current
       if (g?.kind === 'pinch' && g.distance > 0) {
-        zoomTo((g.zoom * distance([...pointers.current.values()])) / g.distance)
+        const fingers = [...pointers.current.values()]
+        const wanted = (g.view.zoom * distance(fingers)) / g.distance
+        setView(zoomAbout(g.view, wanted, g.from, fromMiddle(e.currentTarget, midpoint(fingers))))
       } else if (g?.kind === 'drag') {
-        setPan(clampPan({ x: g.panX + (e.clientX - g.x), y: g.panY + (e.clientY - g.y) }, zoom))
+        const moved = { x: g.pan.x + e.clientX - g.from.x, y: g.pan.y + e.clientY - g.from.y }
+        panTo(() => moved)
       }
     },
-    [zoomTo, clampPan, zoom],
+    [zoomAbout, panTo],
   )
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {

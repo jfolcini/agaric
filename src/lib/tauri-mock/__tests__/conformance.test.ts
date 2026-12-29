@@ -381,6 +381,16 @@ const SNAPSHOT_OPS_INERT: ReadonlyMap<string, string> = new Map<string, string>(
       'projected snapshot; the op digest, returns and query steps carry the claim',
   ],
   [
+    'attachment_removed_pictures',
+    'delete_removed_pictures writes only the attachments table, which the snapshot does not project; ' +
+      'its queries read the rows that are left.',
+  ],
+  [
+    'attachment_removed_picture_undone',
+    'delete_removed_pictures and its undo write only the attachments table, which the snapshot does ' +
+      'not project; the query step reads the row back.',
+  ],
+  [
     'attachment_added_rows',
     'the adds touch `attachments` only, which is not one of the ' +
       "snapshot's five arrays, so no op sequence can move it; the " +

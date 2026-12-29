@@ -157,6 +157,8 @@ describe('searchSlashCommands runs the command a word means', () => {
     ['paragraph', 'turn'],
     ['image', 'attach'],
     ['photo', 'attach'],
+    ['camera', 'attach'],
+    ['upload', 'attach'],
     ['picture', 'attach'],
     ['pdf', 'attach'],
     ['file', 'attach'],
