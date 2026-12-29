@@ -60,6 +60,8 @@ export interface UseBlockMultiSelectReturn {
   handleBatchSetDate: (day: string | null) => Promise<void>
   handleBatchAddTag: (tag: TagCacheRow) => Promise<void>
   handleBatchDelete: () => Promise<void>
+  /** Run a batch after the ones before it have answered. */
+  inTurn: (batch: () => Promise<unknown>) => Promise<void>
 }
 
 /**
@@ -345,5 +347,6 @@ export function useBlockMultiSelect({
     handleBatchSetDate,
     handleBatchAddTag,
     handleBatchDelete,
+    inTurn,
   }
 }

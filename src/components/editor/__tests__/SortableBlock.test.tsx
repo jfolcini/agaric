@@ -433,7 +433,7 @@ describe('SortableBlock', () => {
     expect(screen.getByTestId('grip-vertical-icon')).toBeInTheDocument()
   })
 
-  it('applies a faded lifted-placeholder style during drag', () => {
+  it('leaves an empty place of its own height during drag', () => {
     mockUseSortable.mockReturnValue({
       attributes: {},
       listeners: {},
@@ -453,8 +453,8 @@ describe('SortableBlock', () => {
     )
 
     const wrapper = container.firstElementChild as HTMLElement
-    expect(wrapper.style.opacity).toBe('0.4')
-    expect(wrapper.className).toContain('outline-dashed')
+    expect(wrapper.style.opacity).toBe('0')
+    expect(wrapper.className).not.toContain('outline-dashed')
   })
 
   it('applies opacity: 1 when not dragging', () => {

@@ -1,0 +1,272 @@
+import type { Locator, Page } from '@playwright/test'
+
+import { DEFAULT_LONG_PRESS_DELAY } from '../src/hooks/useLongPress'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activeMenu,
+  centerOf,
+  expect,
+  ipc,
+  openPage,
+  outlastUndoGroup,
+  rowOf,
+  selectedCheckboxes,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
+
+/**
+ * What is ticked is what changes: a Shift+click range highlights no text and starts at the caret,
+ * and the keys the block menu prints act on every ticked block (#8032).
+ */
+
+const PAGE = 'Ticked blocks'
+
+/** A page of its own, `lines` in order, open; two spaces of indent are one level. */
+async function openSeeded(page: Page, lines: string[]): Promise<string> {
+  await waitForBoot(page)
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: PAGE,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const parents = [pageId]
+  for (const text of lines) {
+    const depth = (text.length - text.trimStart().length) / 2
+    const { id } = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: text.trim(),
+      parentId: parents[depth],
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    parents[depth + 1] = id
+  }
+  await settleBackend(page)
+  await openPage(page, PAGE)
+  return pageId
+}
+
+const line = (page: Page, text: string): Locator => rowOf(page, text).locator('.block-static')
+const editor = (page: Page): Locator => page.locator('li[data-block-id] .ProseMirror')
+/** Every row's text, two spaces per level. */
+const outline = (page: Page): Promise<string[]> =>
+  page
+    .locator('li[data-block-id]')
+    .evaluateAll((rows) =>
+      rows.map(
+        (row) =>
+          '  '.repeat(Number(row.getAttribute('aria-level')) - 1) +
+          (row.querySelector('.block-static, .ProseMirror')?.textContent?.trim() ?? ''),
+      ),
+    )
+
+const ticked = (page: Page): Promise<string[]> =>
+  page
+    .locator('li[data-block-id]')
+    .filter({ has: selectedCheckboxes(page) })
+    .evaluateAll((rows) =>
+      rows.map((row) => row.querySelector('.block-static')?.textContent?.trim() ?? ''),
+    )
+/** Tick the rows from `first` to `last`. */
+async function tick(page: Page, first: string, last: string): Promise<void> {
+  await line(page, first).click({ modifiers: ['Control'] })
+  if (last !== first) await line(page, last).click({ modifiers: ['Shift'] })
+}
+/** What the backend holds as `field` of each row, top to bottom. */
+async function fields(page: Page, field: 'content' | 'todo_state' | 'priority') {
+  const ids = await page
+    .locator('li[data-block-id]')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-block-id') ?? ''))
+  return Promise.all(
+    ids.map(async (blockId) => {
+      const block = await ipc<Record<string, string | null>>(page, 'get_block', { blockId })
+      return block[field] ?? null
+    }),
+  )
+}
+
+const LIST = ['milk', 'bread', 'eggs', 'cheese', 'olives']
+
+test.describe('Ticked blocks @editor', () => {
+  test('a Shift+click range highlights no text, and Delete takes just what is ticked', async ({
+    page,
+  }) => {
+    await openSeeded(page, LIST)
+    await line(page, 'milk').click({ modifiers: ['Control'] })
+    await line(page, 'eggs').click({ modifiers: ['Shift'] })
+    await expect(selectedCheckboxes(page)).toHaveCount(3)
+    expect(await page.evaluate(() => String(getSelection()))).toBe('')
+
+    await page.keyboard.press('Delete')
+    await expect.poll(() => outline(page)).toEqual(['cheese', 'olives'])
+  })
+
+  test('Shift+click while writing ticks from the block with the caret, and keeps what was typed', async ({
+    page,
+  }) => {
+    await openSeeded(page, LIST)
+    await line(page, 'bread').click()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' rolls')
+    await line(page, 'cheese').click({ modifiers: ['Shift'] })
+    await expect(selectedCheckboxes(page)).toHaveCount(3)
+    expect(await page.evaluate(() => String(getSelection()))).toBe('')
+    expect(await outline(page)).toEqual(['milk', 'bread rolls', 'eggs', 'cheese', 'olives'])
+  })
+
+  test('the arrows move the selection, and Tab and Ctrl+Shift+arrows move the ticked blocks', async ({
+    page,
+  }) => {
+    await openSeeded(page, LIST)
+    await tick(page, 'milk', 'milk')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => ticked(page)).toEqual(['bread'])
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Tab')
+    await expect
+      .poll(() => outline(page))
+      .toEqual(['milk', '  bread', '  eggs', 'cheese', 'olives'])
+    await page.keyboard.press('Shift+Tab')
+    await expect.poll(() => outline(page)).toEqual(LIST)
+    await page.keyboard.press('Control+Shift+ArrowDown')
+    await expect.poll(() => outline(page)).toEqual(['milk', 'cheese', 'bread', 'eggs', 'olives'])
+    await expect.poll(() => ticked(page)).toEqual(['bread', 'eggs'])
+    // The cursor's row still has the focus: the arrows go on from it.
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => ticked(page)).toEqual(['olives'])
+  })
+
+  test('the task and priority keys change every ticked block, and one undo takes each back', async ({
+    page,
+  }) => {
+    await openSeeded(page, LIST)
+    await tick(page, 'milk', 'eggs')
+    await page.keyboard.press('Control+Enter')
+    await expect
+      .poll(() => fields(page, 'todo_state'))
+      .toEqual(['TODO', 'TODO', 'TODO', null, null])
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+Shift+Digit2')
+    await expect.poll(() => fields(page, 'priority')).toEqual(['2', '2', '2', null, null])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => fields(page, 'priority')).toEqual([null, null, null, null, null])
+    expect(await fields(page, 'todo_state')).toEqual(['TODO', 'TODO', 'TODO', null, null])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => fields(page, 'todo_state')).toEqual([null, null, null, null, null])
+  })
+
+  test('blocks moved apart come back with one undo', async ({ page }) => {
+    await openSeeded(page, LIST)
+    await line(page, 'bread').click({ modifiers: ['Control'] })
+    await line(page, 'cheese').click({ modifiers: ['Control'] })
+    await page.keyboard.press('Tab')
+    await expect
+      .poll(() => outline(page))
+      .toEqual(['milk', '  bread', 'eggs', '  cheese', 'olives'])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => outline(page)).toEqual(LIST)
+  })
+
+  test('Ctrl+. folds the ticked blocks and opens no palette', async ({ page }) => {
+    await openSeeded(page, ['fruit', '  apple', 'bread', 'dairy', '  milk'])
+    await tick(page, 'fruit', 'dairy')
+    await page.keyboard.press('Control+.')
+    await expect.poll(() => outline(page)).toEqual(['fruit', 'bread', 'dairy'])
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.keyboard.press('Control+.')
+    await expect.poll(() => outline(page)).toEqual(['fruit', '  apple', 'bread', 'dairy', '  milk'])
+  })
+
+  test('Turn into, by its key and the menu, changes all of them as one step', async ({ page }) => {
+    await openSeeded(page, LIST)
+    await tick(page, 'milk', 'eggs')
+    await page.keyboard.press('Control+Alt+Digit2')
+    await expect
+      .poll(() => fields(page, 'content'))
+      .toEqual(['## milk', '## bread', '## eggs', 'cheese', 'olives'])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => fields(page, 'content')).toEqual(LIST)
+
+    await page.keyboard.press('Control+Shift+l')
+    const menu = activeMenu(page)
+    await menu.getByRole('menuitem', { name: 'Quote' }).click()
+    await expect
+      .poll(() => fields(page, 'content'))
+      .toEqual(['> milk', '> bread', '> eggs', 'cheese', 'olives'])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => fields(page, 'content')).toEqual(LIST)
+  })
+
+  test('the Menu key opens the menu of the selected block, whole in a low window', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openSeeded(page, LIST)
+    await line(page, 'eggs').click()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => ticked(page)).toEqual(['eggs'])
+    await page.keyboard.press('Shift+F10')
+    const menu = activeMenu(page)
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    expect(await menu.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+    await expect(menu.getByRole('menuitem', { name: /^Delete/ })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Tab')
+    await expect(rowOf(page, 'eggs')).toBeFocused()
+  })
+
+  test('a click on the grip opens the block menu, and a drag from it shows no tooltip', async ({
+    page,
+  }) => {
+    await openSeeded(page, LIST)
+    await rowOf(page, 'milk').hover()
+    const grip = rowOf(page, 'milk').getByTestId('drag-handle')
+    await grip.click()
+    await expect(activeMenu(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(activeMenu(page)).toHaveCount(0)
+
+    const at = await centerOf(grip, 'the grip')
+    await page.mouse.move(at.x + 300, at.y)
+    await page.mouse.move(at.x, at.y, { steps: 5 })
+    const tip = page.locator('[data-slot="tooltip-content"]')
+    await expect(tip).toContainText('Drag to move, click for the menu')
+    await page.mouse.down()
+    // Past the hold after which a pressed control shows its tooltip.
+    await page.waitForTimeout(DEFAULT_LONG_PRESS_DELAY + 100)
+    await page.mouse.move(at.x, at.y + 40, { steps: 6 })
+    await expect(page.getByTestId('sortable-block-overlay')).toBeVisible()
+    await expect(tip).toHaveCount(0)
+    await expect(page.getByTestId('sortable-block-overlay')).toHaveText('milk')
+    await page.mouse.up()
+    await expect(activeMenu(page)).toHaveCount(0)
+  })
+
+  for (const held of ['bread', 'eggs']) {
+    test(`three ticked blocks dragged by ${held} land where the pointer is`, async ({ page }) => {
+      await openSeeded(page, ['one', 'two', 'three', 'four', 'milk', 'bread', 'eggs', 'nine'])
+      await tick(page, 'milk', 'eggs')
+      await rowOf(page, held).hover()
+      const from = await centerOf(rowOf(page, held).getByTestId('drag-handle'), 'the grip')
+      const to = await centerOf(line(page, 'three'), 'the row to drop on')
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x, from.y - 14, { steps: 4 })
+      await page.mouse.move(from.x, to.y, { steps: 14 })
+      await expect
+        .poll(async () => {
+          const ghost = await page.getByTestId('sortable-block-overlay').boundingBox()
+          return ghost === null ? null : Math.abs(ghost.y + ghost.height / 2 - to.y) < 16
+        })
+        .toBe(true)
+      await page.mouse.up()
+      await expect
+        .poll(() => outline(page))
+        .toEqual(['one', 'two', 'milk', 'bread', 'eggs', 'three', 'four', 'nine'])
+    })
+  }
+})

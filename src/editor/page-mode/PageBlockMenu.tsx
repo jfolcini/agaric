@@ -13,8 +13,8 @@
  * menu, so Copy and Paste stay one click away. On a selection across blocks the
  * block menu takes over, in its bulk form, with
  * the rows of block mode's batch toolbar that set one task state on all of it.
- * Turn into is the slash menu's (`page-slash-commands.tsx`), run on the menu's
- * block. Left out: Zoom in (page mode has none), and block mode's touch hold:
+ * Turn into is the slash menu's (`page-slash-commands.tsx`), run on each block
+ * the menu acts on. Left out: Zoom in (page mode has none), and block mode's touch hold:
  * a hold in the text selects a word, and one on a link, a chip or a picture
  * opens the menu.
  */

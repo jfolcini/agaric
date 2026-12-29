@@ -48,9 +48,10 @@ interface BlockStore {
   /**
    * Select the range from the anchor to `blockId` (Shift+Click), replacing the
    * selection so it can shrink as well as grow. The anchor is
-   * `selectionAnchorId` if still visible, else the cursor. `visibleIds` is
-   * brand-gated (`MountedIds`) on the primitive itself, because an ungated
-   * list injected here is what batch delete and batch TODO then act on.
+   * `selectionAnchorId` if still visible, else the cursor, else the block being
+   * edited. `visibleIds` is brand-gated (`MountedIds`) on the primitive itself,
+   * because an ungated list injected here is what batch delete and batch TODO
+   * then act on.
    */
   rangeSelect: (blockId: string, visibleIds: MountedIds) => void
   /**
@@ -135,26 +136,21 @@ export const useBlockStore = create<BlockStore>((set) => ({
 
   rangeSelect: (blockId, visibleIds) => {
     set((state) => {
-      const { selectedBlockIds, selectionAnchorId } = state
+      const { selectedBlockIds, selectionAnchorId, focusedBlockId } = state
       // Replace, not union, so a second Shift+Click nearer the anchor shrinks
       // the range as Shift+Arrow does. Every branch exits edit mode.
-      if (selectedBlockIds.length === 0) {
-        // The click seeds the selection and the anchor.
-        return {
-          selectedBlockIds: [blockId],
-          selectionAnchorId: blockId,
-          selectionFocusId: blockId,
-          focusedBlockId: null,
-        }
-      }
-      // Anchor: the range's anchor if still visible, else the cursor.
+      // Anchor: the range's anchor if still visible, else the cursor; with
+      // nothing selected, the block being edited.
       const anchorId =
-        selectionAnchorId && visibleIds.includes(selectionAnchorId)
-          ? selectionAnchorId
-          : (selectCursorBlockId(state) as string)
-      const anchorIdx = visibleIds.indexOf(anchorId)
+        selectedBlockIds.length === 0
+          ? focusedBlockId
+          : selectionAnchorId && visibleIds.includes(selectionAnchorId)
+            ? selectionAnchorId
+            : selectCursorBlockId(state)
+      const anchorIdx = anchorId === null ? -1 : visibleIds.indexOf(anchorId)
       const targetIdx = visibleIds.indexOf(blockId)
       if (anchorIdx < 0 || targetIdx < 0) {
+        // The click seeds the selection and the anchor.
         return {
           selectedBlockIds: [blockId],
           selectionAnchorId: blockId,

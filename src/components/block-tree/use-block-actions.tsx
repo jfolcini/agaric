@@ -91,6 +91,14 @@ export interface BlockActions {
   onMoveToPage?: ((ids: string[]) => void) | undefined
   /** Step each of the selected blocks `ids` to its next priority, in batch writes. */
   onBatchCyclePriority?: ((ids: string[]) => void | Promise<void>) | undefined
+  /** Step each selected block of `ids` to its next task state, as one undo step. */
+  onBatchCycleTodo?: ((ids: string[]) => void | Promise<void>) | undefined
+  /** `onTurnInto` on all the selected blocks `ids`, as one undo step. */
+  onBatchTurnInto?:
+    | ((ids: string[], blockType: BlockTypeToken, calloutType?: string) => void | Promise<void>)
+    | undefined
+  /** Fold those of the selected blocks `ids` that can, or unfold them once all are. */
+  onBatchToggleCollapse?: ((ids: string[]) => void) | undefined
 }
 
 const BlockActionsContext = createContext<BlockActions | null>(null)

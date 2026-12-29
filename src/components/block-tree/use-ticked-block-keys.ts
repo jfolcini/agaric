@@ -1,0 +1,191 @@
+/**
+ * The keys of ticked blocks, with none being edited: ↑/↓ move the selection, Delete and Backspace
+ * delete it, and each key that the block menu prints does to all of them what its row does.
+ *
+ * Every mounted tree (journal week and stream) runs this over the one GLOBAL selection and acts on
+ * the ticked blocks its own page holds, as its bar does, so a key reaches them all. *Cut*, *Copy*
+ * and *Paste* are `use-block-paste.ts` and `use-block-tree-keyboard-shortcuts.ts`.
+ */
+
+import { useEffect, useEffectEvent } from 'react'
+import type { StoreApi } from 'zustand'
+
+import { requestBlockMenu } from '@/components/block-tree/block-menu-request'
+import type { BlockTypeToken } from '@/lib/block-type-convert'
+import { isTabIndentEnabled } from '@/lib/editor-preferences'
+import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { isTabKey } from '@/lib/keyboard-config/keys'
+import { logger } from '@/lib/logger'
+import type { SelectionMoveKind } from '@/lib/tree-utils'
+import type { MountedIds } from '@/lib/zoom-scope'
+import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
+import type { PageBlockState } from '@/stores/page-blocks'
+import { storeOwnsBlock } from '@/stores/page-blocks'
+
+interface TickedBlockKeysParams {
+  pageStore: StoreApi<PageBlockState>
+  visibleIds: MountedIds
+  /** Runs a batch after the one before it has answered (`useBlockMultiSelect`). */
+  inTurn: (batch: () => Promise<unknown>) => Promise<void>
+  onMove: (ids: string[], kind: SelectionMoveKind) => Promise<void>
+  onCycleTodo: (ids: string[]) => Promise<void>
+  onSetPriority: (priority: string) => Promise<void>
+  onTurnInto: (ids: string[], type: BlockTypeToken) => Promise<void>
+  onFold: (ids: string[]) => void
+  onDelete: () => Promise<void>
+  // Of one block, as the menu leaves these out for several.
+  onDuplicate: (id: string) => Promise<void>
+  onZoomIn: (id: string) => void
+  onShowProperties: (id: string) => void
+  onShowHistory: (id: string) => void
+}
+
+/** The keys one tree has taken: the others of a journal view act on them too. */
+const taken = new WeakSet<KeyboardEvent>()
+
+const MOVE_KEYS = {
+  indentBlock: 'indent',
+  dedentBlock: 'dedent',
+  moveBlockUp: 'up',
+  moveBlockDown: 'down',
+} as const
+
+function moveKind(e: KeyboardEvent): SelectionMoveKind | null {
+  if (isTabKey(e)) {
+    if (e.ctrlKey || e.metaKey || e.altKey || !isTabIndentEnabled()) return null
+    return e.shiftKey ? 'dedent' : 'indent'
+  }
+  for (const [id, kind] of Object.entries(MOVE_KEYS)) {
+    if (matchesShortcutBinding(e, id)) return kind
+  }
+  return null
+}
+
+/** The level of the priority key `e` is. With Shift held the digit keys type other characters. */
+function priorityLevel(e: KeyboardEvent): string | null {
+  const { ctrlKey, metaKey, shiftKey, altKey } = e
+  const digit = { ctrlKey, metaKey, shiftKey, altKey, key: /^Digit(\d)$/.exec(e.code)?.[1] ?? '' }
+  const isKey = (id: string) => matchesShortcutBinding(e, id) || matchesShortcutBinding(digit, id)
+  return ['1', '2', '3'].find((level) => isKey(`priority${level}`)) ?? null
+}
+
+const isPlain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+
+function rowOf(id: string | null): HTMLElement | null {
+  return id === null ? null : document.querySelector(`li[data-block-id="${CSS.escape(id)}"]`)
+}
+
+/** A row that moved in the page lost the focus on the way. */
+function focusCursorRow(): void {
+  requestAnimationFrame(() => {
+    if (document.activeElement !== document.body) return
+    rowOf(selectCursorBlockId(useBlockStore.getState()))?.focus()
+  })
+}
+
+export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
+  const { pageStore, visibleIds, inTurn } = params
+
+  const run = (action: () => Promise<unknown>) => {
+    action()
+      .then(focusCursorRow)
+      .catch((err: unknown) => logger.error('ticked-block-keys', 'action failed', undefined, err))
+  }
+
+  /** ↑/↓: the block before or after the cursor is selected, alone. */
+  const step = (e: KeyboardEvent, cursorId: string | null, selected: readonly string[]) => {
+    if (!isPlain(e) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false
+    if (!storeOwnsBlock(pageStore, cursorId)) return false
+    // A fold can have hidden the cursor's row.
+    const from = visibleIds.some((id) => id === cursorId)
+      ? cursorId
+      : visibleIds.find((id) => selected.includes(id))
+    const at = visibleIds.findIndex((id) => id === from)
+    if (at < 0) return false
+    const next = visibleIds[e.key === 'ArrowUp' ? at - 1 : at + 1] ?? visibleIds[at]
+    useBlockStore.getState().setSelected([next as string])
+    return true
+  }
+
+  /** Delete, then the cursor alone on the block before: the keys go on from there. */
+  const remove = async (ids: readonly string[], cursorId: string | null) => {
+    const at = visibleIds.findIndex((id) => ids.includes(id))
+    const beside = [...visibleIds.slice(0, at).toReversed(), ...visibleIds.slice(at)]
+    await params.onDelete()
+    const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
+    if (focusedBlockId !== null || selectedBlockIds.length > 0 || !ids.includes(cursorId ?? ''))
+      return
+    const { blocksById } = pageStore.getState()
+    useBlockStore.setState({ selectionFocusId: beside.find((id) => blocksById.has(id)) ?? null })
+  }
+
+  /** What `e` does to the ticked blocks `ids`; `null` for a key that is not theirs. */
+  const actionOf = (e: KeyboardEvent, ids: string[], cursorId: string | null) => {
+    if (isPlain(e) && (e.key === 'Delete' || e.key === 'Backspace')) {
+      return () => run(() => remove(ids, cursorId))
+    }
+    const kind = moveKind(e)
+    if (kind !== null) return () => run(() => inTurn(() => params.onMove(ids, kind)))
+    if (matchesShortcutBinding(e, 'collapseExpand')) return () => params.onFold(ids)
+    if (matchesShortcutBinding(e, 'cycleTaskState')) {
+      return () => run(() => inTurn(() => params.onCycleTodo(ids)))
+    }
+    const priority = priorityLevel(e)
+    if (priority !== null) return () => run(() => params.onSetPriority(priority))
+    const level = headingChordLevel(e)
+    if (level !== null) {
+      return () => run(() => inTurn(() => params.onTurnInto(ids, `h${level}` as BlockTypeToken)))
+    }
+    if (matchesShortcutBinding(e, 'turnIntoBlock')) {
+      const row = rowOf(ids.includes(cursorId ?? '') ? cursorId : (ids[0] ?? null))
+      return () => row && requestBlockMenu(row, true)
+    }
+    const [only] = ids
+    if (only === undefined || useBlockStore.getState().selectedBlockIds.length > 1) return null
+    if (matchesShortcutBinding(e, 'duplicateBlock'))
+      return () => run(() => params.onDuplicate(only))
+    if (matchesShortcutBinding(e, 'zoomIn')) return () => params.onZoomIn(only)
+    if (matchesShortcutBinding(e, 'openPropertiesDrawer')) {
+      return () => params.onShowProperties(only)
+    }
+    if (matchesShortcutBinding(e, 'openBlockHistory')) return () => params.onShowHistory(only)
+    return null
+  }
+
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    const state = useBlockStore.getState()
+    if (state.focusedBlockId !== null || (e.defaultPrevented && !taken.has(e))) return
+    const at = document.activeElement
+    const onRow = at === document.body || at?.matches('li[data-block-id]') === true
+    // On a control the keys that reach or work it stay its own.
+    if (!onRow && (isTabKey(e) || !at?.closest('li[data-block-id], .batch-toolbar'))) return
+    if (isEditableTarget(e.target)) return
+    const cursorId = selectCursorBlockId(state)
+    if (onRow && step(e, cursorId, state.selectedBlockIds)) {
+      e.preventDefault()
+      return
+    }
+    const ids = state.selectedBlockIds.filter((id) => storeOwnsBlock(pageStore, id))
+    const action = ids.length === 0 ? null : actionOf(e, ids, cursorId)
+    if (action === null) return
+    taken.add(e)
+    e.preventDefault()
+    // Held down, a delete would go on to blocks nobody ticked; only a move repeats.
+    if (!e.repeat || moveKind(e) !== null) action()
+  })
+  // The Menu key and Shift+F10, on the focused row itself: what is inside it hears its own.
+  const onContextMenu = useEffectEvent((e: MouseEvent) => {
+    const row = e.target
+    if (!(row instanceof HTMLElement) || !row.matches('li[data-block-id]')) return
+    if (!storeOwnsBlock(pageStore, row.dataset['blockId'] ?? null)) return
+    e.preventDefault()
+    requestBlockMenu(row)
+  })
+  useEffect(() => {
+    const listening = new AbortController()
+    const { signal } = listening
+    document.addEventListener('keydown', (e) => onKeyDown(e), { signal })
+    document.addEventListener('contextmenu', (e) => onContextMenu(e), { signal })
+    return () => listening.abort()
+  }, [])
+}

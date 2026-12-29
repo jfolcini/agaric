@@ -85,7 +85,7 @@ export interface BlockContextMenuProps {
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
    * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
-   * `onBatchMove`, `onMoveToPage`, `onCopy`, `onPaste`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
+   * `onBatchMove`, `onBatchCycleTodo`, `onBatchTurnInto`, `onBatchToggleCollapse`, `onMoveToPage`, `onCopy`, `onPaste`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined
@@ -127,6 +127,8 @@ export interface BlockContextMenuProps {
   selectedBlockIds?: string[] | undefined
   /** Only these rows; every row when unset. */
   actionIds?: ReadonlySet<BlockMenuActionId> | undefined
+  /** Open with *Turn into* open. */
+  opensTurnInto?: boolean | undefined
 }
 
 export interface MenuItem {

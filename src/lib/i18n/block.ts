@@ -48,10 +48,9 @@ export const block: Record<string, string> = {
   'readAloud.failed': 'Reading aloud stopped: the speech engine reported an error',
 
   // Translators: Drag handle to the left of each block: its screen-reader label, read before the
-  // block's own text ("Move Buy groceries"), and its tooltip (keep the shortcut "Ctrl+Shift+↑/↓" as
-  // written).
+  // block's own text ("Move Buy groceries"), and its tooltip: a click opens the menu of the block.
   'block.reorder': 'Move',
-  'block.reorderTip': 'Reorder — Ctrl+Shift+↑/↓',
+  'block.reorderTip': 'Drag to move, click for the menu',
   // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
   // exactly as is, in English.
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',

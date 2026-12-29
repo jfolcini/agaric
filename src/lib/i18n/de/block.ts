@@ -28,7 +28,7 @@ export const block: Record<string, string> = {
     'Zum Vorlesen ist keine Stimme verfügbar. Füge in den Sprachausgabe-Einstellungen deines Systems eine hinzu.',
   'readAloud.failed': 'Vorlesen abgebrochen: Die Sprachausgabe hat einen Fehler gemeldet',
   'block.reorder': 'Verschieben',
-  'block.reorderTip': 'Verschieben — Ctrl+Shift+↑/↓',
+  'block.reorderTip': 'Ziehen zum Verschieben, Klick für das Menü',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
   'block.notSaved': 'Nicht gespeichert',
   'block.selectBlock': 'Block auswählen',

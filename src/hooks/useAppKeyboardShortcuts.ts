@@ -285,7 +285,8 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
  * TipTap `collapseExpand` chord on the same keys stays unaffected.
  */
 function tryRunLastCommand(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
-  if (!matchesShortcutBinding(e, 'runLastCommand')) return false
+  // With blocks ticked the chord folds them (`use-ticked-block-keys.ts`).
+  if (e.defaultPrevented || !matchesShortcutBinding(e, 'runLastCommand')) return false
   // Consume (no preventDefault) so the editor chord still fires while typing.
   if (isTypingInField(e.target as HTMLElement | null)) return true
   e.preventDefault()

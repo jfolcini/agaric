@@ -944,7 +944,7 @@ describe('PageBlockMenu: Turn into', () => {
     expect(readPreference(PREFERENCES.blockCollapse, view.pageId)).toEqual([view.ids[0]])
   })
 
-  it('converts only the block under the pointer when a selection across blocks is open', async () => {
+  it('converts every block of a selection across blocks', async () => {
     const view = await open([
       [0, 'a'],
       [0, 'b'],
@@ -958,7 +958,7 @@ describe('PageBlockMenu: Turn into', () => {
     await choose(view, turnInto('h1'))
 
     await waitFor(() =>
-      expect(backendTree(view.pageId).map((r) => r[2])).toEqual(['# a', 'b', 'c']),
+      expect(backendTree(view.pageId).map((r) => r[2])).toEqual(['# a', '# b', 'c']),
     )
   })
 
