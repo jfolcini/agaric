@@ -49,6 +49,15 @@ describe('startTypeAhead', () => {
     expect(press('i')).toEqual(['i'])
   })
 
+  it('types a key once when two of them listen', async () => {
+    typeAhead.handOver()
+    press('P')
+    startTypeAhead().handOver()
+    press('a')
+    await focusEditor()
+    expect(editor.getText()).toBe('Pa')
+  })
+
   it('types it as keys do, so a dash and a space start a list', async () => {
     press('-', ' ', 'm')
     typeAhead.handOver()

@@ -36,7 +36,8 @@ export function startTypeAhead(): TypeAhead {
     else if (e.key === 'Backspace' && text !== '') text = text.slice(0, -1)
     else return
     e.preventDefault()
-    e.stopPropagation()
+    // Neither the app's own, nor a second one of these, which would type it again.
+    e.stopImmediatePropagation()
   }
   const onFocusIn = (e: FocusEvent): void => {
     const { editor } = e.target as TiptapEditorHTMLElement
