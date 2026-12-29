@@ -182,6 +182,101 @@ describe('ListEditor', () => {
     expect(addInput()).toHaveFocus()
   })
 
+  it('leaving the field adds the typed item, and Escape drops it', async () => {
+    stubInvoke({ set_property: () => written })
+    const user = userEvent.setup()
+    renderList(listDef('text'), ['Ana'])
+
+    await user.type(addInput(), 'Bob{Escape}')
+    expect(addInput()).toHaveValue('')
+    await user.tab()
+    expect(writtenList()).toBeUndefined()
+
+    await user.type(addInput(), 'Cleo')
+    await user.tab()
+    await waitFor(() => expect(writtenList()).toEqual(['Ana', 'Cleo']))
+    expect(addInput()).toHaveValue('')
+  })
+
+  it('an item the list holds is not added again', async () => {
+    stubInvoke({ set_property: () => written })
+    const user = userEvent.setup()
+    renderList(listDef('text'), ['Ana'])
+    await user.type(addInput(), 'Ana{Enter}')
+    await waitFor(() => expect(addInput()).toHaveValue(''))
+    expect(writtenList()).toBeUndefined()
+  })
+
+  it('a removal pressed while an item is written waits for it, and keeps the item', async () => {
+    let release = (): void => {}
+    const first = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    stubInvoke({
+      set_property: async () => {
+        await first
+        return written
+      },
+    })
+    const user = userEvent.setup()
+    renderList(listDef('text'), ['Ana', 'Sam'])
+    await user.type(addInput(), 'Bob')
+    await user.click(
+      screen.getByRole('button', { name: t('property.removeListItem', { item: 'Ana' }) }),
+    )
+    expect(writtenList()).toEqual(['Ana', 'Sam', 'Bob'])
+    release()
+    await waitFor(() => expect(writtenList()).toEqual(['Sam', 'Bob']))
+  })
+
+  it('an item refused is not in the next write', async () => {
+    let refuse = true
+    stubInvoke({
+      set_property: () => {
+        if (!refuse) return written
+        refuse = false
+        throw new Error('locked')
+      },
+    })
+    const user = userEvent.setup()
+    renderList(listDef('text'), ['Ana', 'Sam'])
+    await user.type(addInput(), 'Bob{Enter}')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce())
+    expect(addInput()).toHaveValue('Bob')
+    await user.clear(addInput())
+    await user.click(
+      screen.getByRole('button', { name: t('property.removeListItem', { item: 'Ana' }) }),
+    )
+    await waitFor(() => expect(writtenList()).toEqual(['Sam']))
+  })
+
+  it('writes the list as it changed elsewhere, not as it was opened', async () => {
+    stubInvoke({ set_property: () => written })
+    const user = userEvent.setup()
+    const list = (items: PropertyList) => (
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makePropertyRow({ key: 'tags', value_list: items })}
+        def={listDef('text')}
+        onSave={vi.fn()}
+      />
+    )
+    const { rerender } = render(list(['Ana', 'Sam']))
+    rerender(list(['Sam']))
+    await user.type(addInput(), 'Bob{Enter}')
+    await waitFor(() => expect(writtenList()).toEqual(['Sam', 'Bob']))
+  })
+
+  it('text that is no number stays in the field, and says so', async () => {
+    stubInvoke({ set_property: () => written })
+    const user = userEvent.setup()
+    renderList(listDef('number'), [1])
+    await user.type(addInput(), '4e{Enter}')
+    expect(toast.error).toHaveBeenCalledWith(t('property.invalidNumber'))
+    expect(addInput()).toHaveValue('4e')
+    expect(writtenList()).toBeUndefined()
+  })
+
   it('a blank item adds nothing', async () => {
     const user = userEvent.setup()
     renderList(listDef('url'), ['https://a.example'])
@@ -205,7 +300,7 @@ describe('ListEditor', () => {
     const user = userEvent.setup()
     stubInvoke({ set_property: () => written })
     renderList(listDef('number'), [1])
-    expect(addInput()).toHaveAttribute('type', 'number')
+    expect(addInput()).toHaveAttribute('inputmode', 'decimal')
 
     await user.type(addInput(), '2.5{Enter}')
     await waitFor(() => expect(writtenList()).toEqual([1, 2.5]))

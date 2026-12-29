@@ -25,6 +25,7 @@ import {
   seedSearchBlocks,
   submitSearch,
   test,
+  ungroupAgenda,
   waitForBoot,
 } from './helpers'
 
@@ -177,9 +178,10 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
 
   test('an Agenda row is checkbox, title, then chips, in under 60 px', async ({ page }) => {
     await openAgenda(page, true)
-    const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Fix login bug' })
+    // Overdue: under Today the heading would say the date.
+    const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Submit report' })
     await row.scrollIntoViewIfNeeded()
-    const m = await rowBoxes(row, 'Fix login bug')
+    const m = await rowBoxes(row, 'Submit report')
     expect(m.box.centreY).toBeGreaterThanOrEqual(m.title.top)
     expect(m.box.centreY).toBeLessThanOrEqual(m.title.bottom)
     expect(m.height, 'row height, px').toBeLessThanOrEqual(60)
@@ -188,15 +190,17 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
     const order = await row.evaluate((li) => {
       const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT)
       let title = walker.nextNode()
-      while (title && !title.textContent?.includes('Fix login bug')) title = walker.nextNode()
-      const chip = [...li.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Today')
+      while (title && !title.textContent?.includes('Submit report')) title = walker.nextNode()
+      const chip = [...li.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Yesterday',
+      )
       if (!title || !chip) return 'no title or no date chip'
       return title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING
         ? 'title, chip'
         : 'chip, title'
     })
     expect(order).toBe('title, chip')
-    const chip = await box(row.getByText('Today', { exact: true }))
+    const chip = await box(row.getByText('Yesterday', { exact: true }))
     expect(chip.y, 'date chip top vs title bottom').toBeGreaterThanOrEqual(m.title.bottom - 1)
   })
 
@@ -229,10 +233,10 @@ test.describe('One task row on a desktop (#7040 S6) @journal', () => {
 
   test('an Agenda row reads checkbox, title, then its chips on one line', async ({ page }) => {
     await openAgenda(page, false)
-    const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Fix login bug' })
-    const m = await rowBoxes(row, 'Fix login bug')
+    const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Submit report' })
+    const m = await rowBoxes(row, 'Submit report')
     expect(m.box.right, 'checkbox, then title').toBeLessThanOrEqual(m.title.left)
-    const chip = await box(row.getByText('Today', { exact: true }))
+    const chip = await box(row.getByText('Yesterday', { exact: true }))
     expect(chip.x, 'title, then date chip').toBeGreaterThanOrEqual(m.title.right)
     expect(chip.y + chip.height / 2, 'chip on the title line').toBeGreaterThanOrEqual(m.title.top)
     expect(chip.y + chip.height / 2, 'chip on the title line').toBeLessThanOrEqual(m.title.bottom)
@@ -253,6 +257,8 @@ test.describe('One date chip (#7040 S2) @journal @editor', () => {
 
     // The Agenda: "Ship v2.0 release" is scheduled today and due tomorrow.
     await openAgenda(page, false)
+    // No heading that says one of the dates.
+    await ungroupAgenda(page)
     const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Ship v2.0 release' })
     await expect(glyph(row.locator('[data-date-kind="due"]'))).toHaveClass(/lucide-flag/)
     await expect(glyph(row.locator('[data-date-kind="scheduled"]'))).toHaveClass(

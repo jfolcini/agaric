@@ -18,6 +18,7 @@ import { focusViewToolbar } from '@/editor/editor-portal'
 import { getSelectionProbe } from '@/editor/pm-selection-probe'
 import { readDomSelection } from '@/editor/read-dom-selection'
 import { linkAtCaret, markerBesideCaret } from '@/editor/revealed-markers'
+import { enterOpensMath } from '@/editor/selected-math'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { isTabKey } from '@/lib/keyboard-config/keys'
@@ -346,6 +347,7 @@ export function handleBlockKeyDown(
     // splitListItem so the block can gain items, rather than flushing and
     // creating a new sibling block.
     inList: editor.isActive?.('listItem') ?? false,
+    onMath: isProseMirrorState(editor.state) && enterOpensMath(editor.state),
     // A revealed Markdown marker beside the caret takes Backspace and the
     // arrow toward it (`markdown-reveal.ts`), so those keys stay in the block.
     markerBeforeCaret: hasMarkerBeside(editor.state, 'before'),
@@ -394,6 +396,8 @@ interface KeyContext {
   inTable: boolean
   /** Selection is inside a list item (#2276 — Enter defers to splitListItem). */
   inList: boolean
+  /** An equation is selected, and Enter opens its LaTeX (`enterOpensMath`). */
+  onMath: boolean
   /** A revealed Markdown marker sits right before / after the caret (#5689). */
   markerBeforeCaret: boolean
   markerAfterCaret: boolean
@@ -518,8 +522,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   // Suppressed inside code blocks/tables, mirroring the Enter rule
   // above: a table's own `Tab: goToNextCell`/`Shift-Tab: goToPreviousCell`
   // keymap (@tiptap/extension-table) must run instead of indenting the whole
-  // block, and a code block should get browser/keymap focus handling rather
-  // than an outline-depth change.
+  // block, and a code block's indents its lines (`CodeBlockWithShortcut`).
   {
     match: (e, ctx) => isTabKey(e) && !e.shiftKey && !ctx.inCodeBlock && !ctx.inTable,
     handle: (e, cb) => {
@@ -604,7 +607,12 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   // Escape / ArrowDown-at-end.
   {
     match: (e, ctx) =>
-      e.key === 'Enter' && !e.shiftKey && !ctx.inCodeBlock && !ctx.inTable && !ctx.inList,
+      e.key === 'Enter' &&
+      !e.shiftKey &&
+      !ctx.inCodeBlock &&
+      !ctx.inTable &&
+      !ctx.inList &&
+      !ctx.onMath,
     handle: (e, cb) => {
       e.preventDefault()
       void cb.onEnterSave()

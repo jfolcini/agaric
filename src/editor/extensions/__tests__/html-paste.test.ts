@@ -794,6 +794,20 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(table.child(1).child(0).child(0).toJSON().content).toEqual(PASTED_AFTER_ONE)
   })
 
+  it('leaves cells to the table they are pasted in, and takes them anywhere else', async () => {
+    const CELLS = '<table><tr><td>x</td><td>y</td></tr></table>'
+    editor = await buildEditor(TABLE_DOC)
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+    expect(paste(editor, 'x\ty', CELLS)).toBe(false)
+    expect(paste(editor, 'x\ty\nz\tw')).toBe(false)
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+
+    editor.destroy()
+    editor = await buildEditor(HELLO_WORLD)
+    editor.commands.setTextSelection(7)
+    expect(paste(editor, 'x\ty\nz\tw')).toBe(true)
+  })
+
   it('pastes literal lines into a nested list item: one list, its items intact', async () => {
     editor = await buildEditor(LIST_DOC)
     editor.commands.setTextSelection(endOf(editor, 'one'))

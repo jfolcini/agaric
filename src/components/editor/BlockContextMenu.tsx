@@ -982,7 +982,7 @@ export function BlockContextMenu({
   // ── Close on click outside ───────────────────────────────────────
   // Defer registration by one animation frame so the same pointerdown
   // Event that opened the menu does not immediately close it (
-  // mirrors `suggestion-renderer.ts` and `BlockPropertyEditor.tsx`).
+  // mirrors `suggestion-renderer.ts` and `ChipPopup.tsx`).
   useEffect(() => {
     if (phoneLayout) return
     const handlePointerDown = (e: PointerEvent) => {
@@ -1016,7 +1016,7 @@ export function BlockContextMenu({
 
   // ── Compute position with floating-ui ─────────────────────────────
   // Uses `autoUpdate` so the menu reflows on scroll/resize while open,
-  // mirroring `BlockPropertyEditor.tsx` and `suggestion-renderer.ts`
+  // mirroring `ChipPopup.tsx` and `suggestion-renderer.ts`
   // (AGENTS.md §"Floating UI lifecycle logging").
   const [computedPos, setComputedPos] = useState(position)
   // Defer the entrance animation until floating-ui has resolved the

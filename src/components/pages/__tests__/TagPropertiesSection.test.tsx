@@ -357,7 +357,7 @@ describe('TagPropertiesSection', () => {
       const user = userEvent.setup()
       const { container } = render(<TagPropertiesSection tagId={WORK} />)
       const today = t('tagProperties.defaultToday')
-      await user.type(within(await editor('copies')).getByRole('spinbutton'), '3')
+      await user.type(within(await editor('copies')).getByRole('textbox'), '3')
       await user.tab()
       await user.click(within(await editor('begun')).getByRole('button', { name: today }))
       await user.click(within(await editor('owned')).getByRole('checkbox'))
@@ -385,7 +385,7 @@ describe('TagPropertiesSection', () => {
       const today = within(await editor('begun')).getByRole('button', {
         name: t('tagProperties.defaultToday'),
       })
-      const copies = within(await editor('copies')).getByRole('spinbutton')
+      const copies = within(await editor('copies')).getByRole('textbox')
       await user.type(copies, '3')
       fireEvent.blur(copies)
       fireEvent.click(today)

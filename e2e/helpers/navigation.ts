@@ -444,3 +444,11 @@ export async function pickTagAction(
   await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click()
   await page.getByRole('menuitem', { name: action, exact: true }).click()
 }
+
+/** List the Agenda without headings, where a row says the date that its heading would. */
+export async function ungroupAgenda(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('list', { name: 'Group by' }).getByText('None', { exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('agenda-group-header')).toHaveCount(0)
+}

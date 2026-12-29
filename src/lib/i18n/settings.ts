@@ -245,7 +245,8 @@ export const settings: Record<string, string> = {
   // Translators: Quick capture window (small dialog that adds one line to today's journal):
   // title, subtitle on computers (<keys/> is the system-wide key combination, drawn as a key
   // chip: keep the tag), subtitle on phones, screen-reader label and placeholder of the text box,
-  // the submit button (a verb), and the toasts after saving or failing.
+  // the submit button (a verb), and the toasts after saving, failing, or Cancel with a text (its
+  // button is Undo).
   'quickCapture.dialogTitle': 'Quick capture',
   'quickCapture.descriptionShortcut':
     "Press <keys/> from anywhere to drop a line into today's journal.",
@@ -255,6 +256,7 @@ export const settings: Record<string, string> = {
   'quickCapture.saveButton': 'Capture',
   'quickCapture.successToast': "Captured to today's journal",
   'quickCapture.failureToast': "Couldn't save quick capture",
+  'quickCapture.discarded': 'Note discarded',
   // Translators: Error toast when an agaric://capture link (an address that opens Quick capture
   // with some text) carries more text than fits.
   'quickCapture.linkTooLong':

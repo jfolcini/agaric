@@ -18,11 +18,14 @@
 // the stored blocks hold the formatting, the level, the link and the text right
 // of the chip, and no marker.
 //
-// Two WebKitGTK geometry checks share the file. One click on a link chip in the
+// Three WebKitGTK checks share the file. One click on a link chip in the
 // block just below the edited one follows the link: the desktop formatting
 // toolbar sits above the edited text, and had the block left edit mode on the
 // press, the chip would move up by the toolbar's height and the release would
 // land beside it (Chromium twin: `e2e/editor-lifecycle.spec.ts`).
+// One click on a drawn diagram opens its source with a caret that takes the next
+// key: WebKit drops a caret set while the source was hidden, where Chromium keeps
+// it (the part Chromium shows is in `e2e/mermaid-roundtrip.spec.ts`).
 // And a block's gutter controls centre on the first line of its text in both
 // modes at the medium and large font sizes, as WebKitGTK's font metrics are
 // not Chromium's (`e2e/gutter-alignment.spec.ts` is the mock pair). The gutter
@@ -72,6 +75,8 @@ const SOURCE = runScopedMarker('wdio-chip-source')
 const TARGET = runScopedMarker('wdio-chip-target')
 const EDITED = runScopedMarker('wdio-chip-edited')
 const CHIP_TYPED = runScopedMarker('wdio-chip-typed')
+
+const DIAGRAM = runScopedMarker('wdio-diagram')
 
 const GUTTER_TITLE = runScopedMarker('wdio-gutter-align')
 const GUTTER_ROWS = 10
@@ -465,6 +470,39 @@ describe('Markdown syntax revealed around the cursor in page mode on the real ba
       timeout: ACTION_TIMEOUT,
       timeoutMsg: `the edited block does not read ${CHIP_TYPED} after the round trip`,
     })
+  })
+
+  it('one click on a diagram opens its source, and what is typed goes into it (#8021)', async () => {
+    await waitForAppReady()
+    await importMarkdownPage(DIAGRAM, '```mermaid\ngraph TD; A-->B;\n```\n')
+    await reopenPageByTitle(DIAGRAM)
+
+    const diagram = $('[data-testid="block-static"] [data-testid="mermaid-diagram"] svg')
+    await diagram.waitForDisplayed({ timeout: NAV_TIMEOUT })
+    const block = $('[data-testid="block-static"]')
+    const blockId = await block.getAttribute('data-block-id')
+    await block.click()
+    const source = $(`${EDITOR} pre.mermaid-source`)
+    await source.waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    await browser.waitUntil(
+      () => browser.execute((sel: string) => document.activeElement?.matches(sel), EDITOR),
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the diagram’s source never took the focus' },
+    )
+
+    await browser.keys(['x', 'y', 'z'])
+    await browser.waitUntil(async () => (await source.getText()).includes('xyz'), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'what was typed after one click on a diagram is not in its source',
+    })
+    await browser.keys(['Escape'])
+    await browser.waitUntil(
+      async () =>
+        (await invoke<{ content: string }>('get_block', { blockId })).content.includes('xyz'),
+      {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: 'what was typed in the diagram’s source was not saved',
+      },
+    )
   })
 
   describe('gutter controls centre on the first line of the text', () => {

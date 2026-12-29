@@ -34,6 +34,8 @@ vi.mock('d3-zoom', async (importOriginal) => ({
   zoom: vi.fn(() => ({
     extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
+    wheelDelta: vi.fn().mockReturnThis(),
+    filter: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     scaleBy: vi.fn(),
     transform: vi.fn(),
@@ -97,9 +99,11 @@ describe('useGraphZoom', () => {
     expect(zoom).not.toHaveBeenCalled()
   })
 
-  it('fits nothing while there is no graph drawn', () => {
+  it('fits and carries nothing while there is no graph drawn', () => {
     const { result } = renderHook(() => useGraphZoom({ current: null }))
-    expect(result.current.fitToView(NODES)).toBeNull()
+    result.current.fitToView(NODES)
+    result.current.recentre(100, 0)
+    expect(result.current.isFitted()).toBe(false)
   })
 
   it('attach registers a keydown listener and returns a cleanup that removes it', () => {

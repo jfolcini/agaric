@@ -18,8 +18,9 @@
  *    multi-line capture). Escape dismisses via Radix's built-in
  *    onOpenChange; we don't bind it explicitly.
  *  - Escape, the × and a press outside keep the text for the next open, as
- *    any of them can be an accident; a capture and *Cancel* clear it. The
- *    text lives in this component, so its parent keeps it mounted.
+ *    any of them can be an accident; a capture and *Cancel* clear it, and
+ *    *Cancel* offers to bring it back. The text is a preference, so it also
+ *    outlives the app.
  *  - Empty / whitespace-only submissions are blocked by the disabled
  *    `t('quickCapture.saveButton')` button; submitting an empty textarea via Cmd+Enter is a
  *    no-op (matches the disabled-button semantics).
@@ -59,7 +60,9 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
 import { showKeyboard } from '@/lib/platform/android-share-bridge'
+import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
+import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 interface QuickCaptureDialogProps {
@@ -69,14 +72,15 @@ interface QuickCaptureDialogProps {
 }
 
 /**
- * The field once a link's text arrives: below what the user typed, never over it.
- * The same link again, after its text was left in a closed dialog, adds nothing.
+ * The field once a link's text, or a discarded note, arrives: below what the
+ * user typed, never over it. The same link again, after its text was left in a
+ * closed dialog, adds nothing.
  */
-function withLinkText(typed: string, linkText: string): string {
-  if (linkText.length === 0) return typed
-  if (typed.trim().length === 0) return linkText
-  if (typed === linkText || typed.endsWith(`\n${linkText}`)) return typed
-  return `${typed}\n${linkText}`
+function withText(typed: string, added: string): string {
+  if (added.length === 0) return typed
+  if (typed.trim().length === 0) return added
+  if (typed === added || typed.endsWith(`\n${added}`)) return typed
+  return `${typed}\n${added}`
 }
 
 export function QuickCaptureDialog({
@@ -85,7 +89,7 @@ export function QuickCaptureDialog({
   prefill = null,
 }: QuickCaptureDialogProps): React.ReactElement {
   const { t } = useTranslation()
-  const [content, setContent] = useState('')
+  const [content, setContent] = usePreference(PREFERENCES.quickCaptureDraft)
   const [submitting, setSubmitting] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   // The key combination is system-wide, which a phone or tablet does not register (as
@@ -112,9 +116,8 @@ export function QuickCaptureDialog({
 
   useEffect(() => {
     if (prefill === null) return
-    // oxlint-disable-next-line react/set-state-in-effect -- the link's text merges into the user's edits, which a derive from props would discard
-    setContent((typed) => withLinkText(typed, prefill.text))
-  }, [prefill])
+    setContent((typed) => withText(typed, prefill.text))
+  }, [prefill, setContent])
 
   const trimmed = content.trim()
   const isEmpty = trimmed.length === 0
@@ -149,6 +152,21 @@ export function QuickCaptureDialog({
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const handleCancel = () => {
+    onOpenChange(false)
+    setContent('')
+    if (isEmpty) return
+    notify(t('quickCapture.discarded'), {
+      action: {
+        label: t('action.undo'),
+        onClick: () => {
+          setContent((typed) => withText(typed, content))
+          onOpenChange(true)
+        },
+      },
+    })
   }
 
   const parts = useDialogOrSheet('dialog')
@@ -200,13 +218,11 @@ export function QuickCaptureDialog({
             />
           </form>
         </Body>
-        <Footer>
+        {/* Beside each other on a phone too, so a slip off Capture does not press Cancel. */}
+        <Footer className={cn(parts.isMobile && 'grid grid-cols-[1fr_2fr]')}>
           <Button
             variant="outline"
-            onClick={() => {
-              setContent('')
-              onOpenChange(false)
-            }}
+            onClick={handleCancel}
             disabled={submitting}
             data-testid="quick-capture-cancel"
           >

@@ -19,6 +19,7 @@ import type { StoreApi } from 'zustand'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import type { ActiveBlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { logger } from '@/lib/logger'
@@ -68,6 +69,104 @@ export interface UseBlockNavigateToLinkReturn {
   handleNavigateRef: RefObject<(id: string) => void | Promise<void>>
 }
 
+/**
+ * Open a link's target with `open`: a page, or the page of a block, on that block.
+ * Returns a block of `here`, the page the link is followed from, unopened.
+ */
+export async function openLinkTarget(
+  targetId: string,
+  open: NavigateToPageFn | undefined,
+  t: TFn,
+  here?: string | null,
+): Promise<ActiveBlockRow | null> {
+  const spaceId = useSpaceStore.getState().currentSpaceId
+  const [targetResult, resolvedInSpace] = await Promise.all([
+    commands.getBlock(targetId),
+    spaceId == null ? null : commands.batchResolve([targetId], requireActiveScope(spaceId)),
+  ])
+  const targetBlock = unwrap(targetResult)
+
+  // Space-scope the navigate path.
+  //
+  // `commands.getBlock` delegates to `get_active_block_inner`, whose SQL
+  // carries a soft-delete predicate and NOTHING else: `SELECT … FROM
+  // blocks WHERE id = ? AND deleted_at IS NULL`. It happily returns a row
+  // that lives in another space. Its sibling `batch_resolve` takes a
+  // mandatory `SpaceScope` and is documented as the policy enforcement
+  // point; the single-row path has no equivalent, so a `[[ULID]]` whose
+  // target has since been moved to another space (PageHeader's "Move to
+  // space" is the mainstream way that happens) would fetch the foreign
+  // row and write its title into the ACTIVE space's resolve slice —
+  // `useResolveStore.set` keys by `keyFor(activeSpaceId(), id)`. The
+  // subsequent `loadPageSubtree` rejects with PageNotInSpace and the
+  // heal bounces the user back, but the foreign title would stay
+  // readable on the chip in this space for the rest of the session. The
+  // locked-in policy is "no live links between spaces, ever".
+  //
+  // So: ask the space-scoped resolver whether the target belongs to the
+  // active space BEFORE the cache write and before any navigation. A
+  // foreign target simply does not come back (`b.space_id = ?`), which is
+  // the same drop-out the picker paths already rely on. Fail closed when
+  // the space store has not hydrated — mirrors the resolve store's
+  // fail-closed preload guard, since an unverifiable target must not be trusted.
+  const inActiveSpace =
+    resolvedInSpace != null && unwrap(resolvedInSpace).some((r) => r.id === targetId)
+  if (!inActiveSpace) {
+    logger.warn('BlockTree', 'Link target is not in the active space — refusing to navigate', {
+      targetId,
+      spaceId,
+    })
+    // Deliberately NOT `useResolveStore.set(...)`: caching the fetched
+    // title here is the leak. The message matches the one the page-load
+    // heal already shows for this case, and shares its toast id so the
+    // two paths collapse into a single toast.
+    notify.info(t('error.pageNotInCurrentSpace'), { id: 'page-not-in-space' })
+    return null
+  }
+
+  // Populate cache with the fetched block info. One gate,
+  // `resolveStoreTitle`, shared with every other seed writer
+  // (`@/lib/block-title`'s docblock enumerates them). A page target
+  // reaches this line — the `block_type === 'page'` branch immediately
+  // below is proof — and the gate is what keeps its namespaced path
+  // un-capped and un-split here.
+  useResolveStore
+    .getState()
+    .set(
+      targetId,
+      resolveStoreTitle(targetBlock.block_type, targetBlock.content),
+      targetBlock.deleted_at !== null,
+    )
+
+  // If target is a page, navigate to it in the page editor
+  if (targetBlock.block_type === 'page') {
+    open?.(targetId, targetBlock.content ?? 'Untitled')
+    return null
+  }
+
+  // `page_id`, not `parent_id`: an indented target's parent is a block.
+  const pageId = targetBlock.page_id
+  if (pageId && pageId !== here) {
+    // Fetch the page to get its title (not the target block's content)
+    try {
+      const pageBlock = unwrap(await commands.getBlock(pageId))
+      open?.(pageId, pageBlock.content ?? 'Untitled', targetId)
+    } catch (err) {
+      logger.warn(
+        'BlockTree',
+        'Failed to fetch page title for navigation',
+        {
+          pageId,
+        },
+        err,
+      )
+      open?.(pageId, 'Untitled', targetId)
+    }
+    return null
+  }
+  return targetBlock
+}
+
 export function useBlockNavigateToLink({
   rovingEditorRef,
   handleFlushRef,
@@ -84,100 +183,12 @@ export function useBlockNavigateToLink({
     async (targetId: string, openPage?: NavigateToPageFn): Promise<void> => {
       // Flush current editor state before navigating
       if (!openPage) handleFlushRef.current()
-      const open = openPage ?? onNavigateToPage
       try {
-        const spaceId = useSpaceStore.getState().currentSpaceId
-        const [targetResult, resolvedInSpace] = await Promise.all([
-          commands.getBlock(targetId),
-          spaceId == null ? null : commands.batchResolve([targetId], requireActiveScope(spaceId)),
-        ])
-        const targetBlock = unwrap(targetResult)
-
-        // Space-scope the navigate path.
-        //
-        // `commands.getBlock` delegates to `get_active_block_inner`, whose SQL
-        // carries a soft-delete predicate and NOTHING else: `SELECT … FROM
-        // blocks WHERE id = ? AND deleted_at IS NULL`. It happily returns a row
-        // that lives in another space. Its sibling `batch_resolve` takes a
-        // mandatory `SpaceScope` and is documented as the policy enforcement
-        // point; the single-row path has no equivalent, so a `[[ULID]]` whose
-        // target has since been moved to another space (PageHeader's "Move to
-        // space" is the mainstream way that happens) would fetch the foreign
-        // row and write its title into the ACTIVE space's resolve slice —
-        // `useResolveStore.set` keys by `keyFor(activeSpaceId(), id)`. The
-        // subsequent `loadPageSubtree` rejects with PageNotInSpace and the
-        // heal bounces the user back, but the foreign title would stay
-        // readable on the chip in this space for the rest of the session. The
-        // locked-in policy is "no live links between spaces, ever".
-        //
-        // So: ask the space-scoped resolver whether the target belongs to the
-        // active space BEFORE the cache write and before any navigation. A
-        // foreign target simply does not come back (`b.space_id = ?`), which is
-        // the same drop-out the picker paths already rely on. Fail closed when
-        // the space store has not hydrated — mirrors the resolve store's
-        // fail-closed preload guard, since an unverifiable target must not be trusted.
-        const inActiveSpace =
-          resolvedInSpace != null && unwrap(resolvedInSpace).some((r) => r.id === targetId)
-        if (!inActiveSpace) {
-          logger.warn(
-            'BlockTree',
-            'Link target is not in the active space — refusing to navigate',
-            {
-              targetId,
-              spaceId,
-            },
-          )
-          // Deliberately NOT `useResolveStore.set(...)`: caching the fetched
-          // title here is the leak. The message matches the one the page-load
-          // heal already shows for this case, and shares its toast id so the
-          // two paths collapse into a single toast.
-          notify.info(t('error.pageNotInCurrentSpace'), { id: 'page-not-in-space' })
-          return
-        }
-
-        // Populate cache with the fetched block info. One gate,
-        // `resolveStoreTitle`, shared with every other seed writer
-        // (`@/lib/block-title`'s docblock enumerates them). A page target
-        // reaches this line — the `block_type === 'page'` branch immediately
-        // below is proof — and the gate is what keeps its namespaced path
-        // un-capped and un-split here.
-        useResolveStore
-          .getState()
-          .set(
-            targetId,
-            resolveStoreTitle(targetBlock.block_type, targetBlock.content),
-            targetBlock.deleted_at !== null,
-          )
-
-        // If target is a page, navigate to it in the page editor
-        if (targetBlock.block_type === 'page') {
-          open?.(targetId, targetBlock.content ?? 'Untitled')
-          return
-        }
-
-        // If target's page differs from our tree's page, navigate to that page; a
-        // page opened elsewhere is opened even when it is this tree's. `page_id`,
-        // not `parent_id`: an indented target's parent is a block.
-        const pageId = targetBlock.page_id
-        if (pageId && (openPage || pageId !== rootParentId)) {
-          // Fetch the page to get its title (not the target block's content)
-          try {
-            const pageBlock = unwrap(await commands.getBlock(pageId))
-            open?.(pageId, pageBlock.content ?? 'Untitled', targetId)
-          } catch (err) {
-            logger.warn(
-              'BlockTree',
-              'Failed to fetch page title for navigation',
-              {
-                pageId,
-              },
-              err,
-            )
-            open?.(pageId, 'Untitled', targetId)
-          }
-          return
-        }
-        if (openPage) return
+        const targetBlock = openPage
+          ? // A page opened elsewhere is opened even when it is this tree's.
+            await openLinkTarget(targetId, openPage, t)
+          : await openLinkTarget(targetId, onNavigateToPage, t, rootParentId)
+        if (openPage || targetBlock === null) return
 
         // Same tree — navigate locally
         if (!storeOwnsBlock(pageStore, targetId)) await load()

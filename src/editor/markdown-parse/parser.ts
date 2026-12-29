@@ -670,9 +670,10 @@ function buildTableCell(
   align: TableCellAlign | null,
   depth: number,
 ): TableHeaderNode | TableCellNode {
-  const content: ParagraphNode[] = cellText
-    ? [{ type: 'paragraph', content: parseLine(cellText, depth) }]
-    : []
+  // An empty cell holds an empty paragraph, as the schema has it: a click needs one to land in.
+  const content: ParagraphNode[] = [
+    cellText ? { type: 'paragraph', content: parseLine(cellText, depth) } : { type: 'paragraph' },
+  ]
   const type = isHeader ? 'tableHeader' : 'tableCell'
   return align ? { type, attrs: { align }, content } : { type, content }
 }

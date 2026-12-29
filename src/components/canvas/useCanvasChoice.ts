@@ -18,8 +18,8 @@ export interface CanvasChoice {
   wanted: boolean
   /** The switch's Canvas option; none on a page that is not a canvas page. */
   option: EditModeSwitchProps['canvas']
-  /** The switch's Blocks or Page: the outline, in that mode. */
-  leave: (mode: EditMode) => void
+  /** The switch's Blocks or Page: the outline, in that mode; `then` runs as it is switched to. */
+  leave: (mode: EditMode, then?: () => void) => void
   /** The marker is read. Until then the outline may write nothing: the page may be a canvas. */
   markerRead: boolean
 }
@@ -37,11 +37,12 @@ export function useCanvasChoice(
   const wanted = canvasPage && outlineOf !== pageId
 
   const leave = useCallback(
-    (mode: EditMode) => {
+    (mode: EditMode, then?: () => void) => {
       // Only a shown canvas has an outline to choose over it: a page made a canvas later opens
       // as one.
       if (!wanted) {
         changeMode(mode)
+        then?.()
         return
       }
       // A card's unsaved text first, or the outline would show the page without it: `changeMode`
@@ -50,6 +51,7 @@ export function useCanvasChoice(
       afterFlush(() => {
         setOutlineOf(pageId)
         changeMode(mode)
+        then?.()
       })
     },
     [pageId, wanted, changeMode, afterFlush],

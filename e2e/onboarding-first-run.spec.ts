@@ -247,6 +247,21 @@ test.describe('on a desktop @boot @journal', () => {
     })
   })
 
+  test("letters typed while the welcome fades away are the first of today's block", async ({
+    page,
+  }) => {
+    await bootInWork(page)
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
+    await expect(welcome.getByRole('button', { name: 'Start writing' })).toBeFocused()
+    // At a quick typist's pace, on through the end of the fade and to a second line.
+    await page.keyboard.press('Escape', { delay: 80 })
+    await page.keyboard.type('Dear diary', { delay: 80 })
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('and more', { delay: 80 })
+    await expect(page.getByTestId('block-static')).toHaveText(['Dear diary'])
+    await expect(editor(page)).toHaveText('and more')
+  })
+
   test('Start writing in the welcome Settings opens puts the caret in today', async ({ page }) => {
     await typeAfterClosing(page, async (welcome) => {
       await welcome.getByRole('button', { name: 'Close' }).click()

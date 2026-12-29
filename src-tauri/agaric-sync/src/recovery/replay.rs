@@ -245,7 +245,7 @@ pub(super) async fn compacted_floor_above(
 /// Boot-only self-heal for an orphaned / stale apply cursor.
 ///
 /// `loro_doc_state` holds the persisted Loro engine snapshot,
-/// rehydrated into the in-memory engine at boot (see `lib.rs`). Two
+/// rehydrated into the in-memory engine at boot (see `boot_vault.rs`). Two
 /// failure modes leave the engine behind the global apply cursor
 /// (`materializer_apply_cursor.materialized_through_seq`), so the
 /// incremental replay walk (`seq > cursor`) replays nothing into it and

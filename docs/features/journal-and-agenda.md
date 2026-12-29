@@ -11,7 +11,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages. In a wide window, a column for each day. |
-| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two open tasks due or scheduled that day, a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
+| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
@@ -31,10 +31,10 @@ The Week and Stream views always edit in blocks.
 
 In the Week and Stream views, the ⋮ at the right of a saved day's header holds *Bookmark* and *Move to Trash*, and a line down its left side marks today.
 
-In the Week view, a day lists the open tasks from other pages that are due or scheduled that day, under its own notes; a task with both dates is under both days.
+In the Week view, a day lists the open tasks from other pages that are [under that day](#which-day-a-task-is-under), below its own notes.
 Its header counts the entries dated by any other date property or by a date tag (`#date/2026-06-15`), and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
 In a wide window (about 1550 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
-A column has the first words of the day's notes and the open tasks dated that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
+A column has the first words of the day's notes and the open tasks under that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
@@ -66,6 +66,19 @@ Clicking a week number in the picker opens that week.
 In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
 On a touch screen, swiping left or right over the days changes the month.
 
+## Which day a task is under
+
+The Agenda, *Tasks*, Week and Month put an open task under one day, the same in all of them, and count it there once.
+
+- **Late**, when its due date has passed, or its scheduled date when it has no due date: *Overdue*, or the day it was due in a week or a month that shows that day.
+- **Planned for one day and due on another**: the first of the two from today on.
+  Once the planned day has passed and the due date has not, it is under today.
+- **Without a date, on the page of today or a later day**: that day. Nothing is written to the task, and once the day has passed it is under *No date*.
+- **Without a date, anywhere else**: *No date*.
+
+A finished or cancelled task is never late: it is under the first of its dates from today on, or else its due date.
+The coloured dots in the date picker are by date instead: a task with two dates marks both days.
+
 ## Dragging a task to another day
 
 Dragging a task changes its date, with a mouse or with a finger that holds it until it lifts. The day under the pointer is outlined, and the view scrolls at its edges.
@@ -81,8 +94,9 @@ Dragging a task changes its date, with a mouse or with a finger that holds it un
 
 A row is dragged from anywhere on it, a task in the notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
 Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
+A planned task dragged to a day after its due date is then under its due date, the first of the two.
 Out of *Overdue*, every date that has passed moves. *No date* clears both dates.
-`Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing.
+`Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing; nor does *No date* change a task that has none.
 A toast names the task and its new date, and offers *Undo*. When a drop changes both dates and the scheduled one cannot be saved, it says so, and its *Undo* takes back the due date.
 
 ## Tasks panel (Day view)
@@ -98,11 +112,10 @@ In a narrower view both panels are under the notes, and scroll with them.
 - **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
   A task is under one tab at most.
 - **Overdue**: what is late today, on every page: its due date has passed, or its scheduled date when it has no due date.
-  A task scheduled for a day that has passed and due later is not late; today's page lists it under *Today*.
 - **A coming day**: the day's own tab is named after it, "Tomorrow", then "Friday", then "Dec 31".
-  A task that is not late goes under the tab of its first date from that day on; one dated only between today and that day is on its own day's page, and *All* does not count it.
+  A task under a day between today and that day is on its own day's page, and *All* does not count it.
 - **The day's own tab** also lists the day's other dated blocks and the repeating tasks projected onto it.
-- **A past day**: no tabs, just the open tasks dated that day.
+- **A past day**: no tabs, just the open tasks under that day, which are the late ones.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
 - Each row is the Agenda's: the task's [checkbox](editor.md#markdown-surface), the text, priority and date chips, and its page; clicking the row opens the task in its page.
@@ -112,6 +125,8 @@ In a narrower view both panels are under the notes, and scroll with them.
 
 A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's lists, and changes there without opening its page.
 
+- `Ctrl+Enter` or `Ctrl+L` on the row the keyboard is on, or on its checkbox, gives the task its next state, as in the text. When the task leaves the list, the next row has the keyboard.
+- A link in the text opens its page, and `Ctrl+click` opens it in a background tab, as in a page.
 - A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
 - A finished or cancelled task is struck through and muted, as on its page.
 - The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](query.md) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
@@ -136,7 +151,13 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
 - **State filter**: opens on TODO and DOING.
   Edit or remove the State chip, or press *Clear all*, to see DONE and CANCELLED too.
   When no task matches, *Clear all filters* brings the default view back.
+  Adding a *Completed date* while the chip is as it opened sets it to DONE.
+- **How many**: with only TODO and DOING asked for, every task is read before the list is drawn, so the order and the counts are of all of them.
+  A list with finished tasks in it comes in pages, with *Load more*, and says that its order and counts are of the tasks loaded so far.
+- **Left out**: tasks with no words, and tasks on template pages.
 - **Default grouping**: by date: *Overdue*, *Today*, *Tomorrow*, then each day.
+  A row leaves out the date its heading says; under *Overdue* it says it.
+  The groups move on at midnight.
 - **Default sort**: by priority, then by date.
   The sort also orders the tasks inside each group.
 - **Task checkbox**: each row carries the block's own [checkbox](editor.md#markdown-surface): a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states. The rest of the row: [Task rows](#task-rows).
@@ -217,7 +238,7 @@ Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
 A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.
-Escape, the × and a click outside keep what you typed for the next time you open it; *Cancel* clears it.
+Escape, the × and a click outside keep what you typed for the next time you open it, also after the app was closed; *Cancel* throws it away, and *Undo* on its message brings it back.
 
 ## Reminders
 

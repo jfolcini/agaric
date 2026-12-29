@@ -115,7 +115,7 @@ import {
   groupI18nKey,
 } from '@/components/agenda/AgendaResults'
 import type { AgendaGroup } from '@/lib/agenda-sort'
-import { formatJournalTitle } from '@/lib/date-utils'
+import { dayFromToday, formatJournalTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 import { useNavigationStore } from '@/stores/navigation'
@@ -217,6 +217,59 @@ describe('AgendaResults', () => {
     const noDueDateItem = screen.getByText('No deadline').closest('li')
     expect(noDueDateItem).not.toBeNull()
     expect(noDueDateItem?.querySelector('.agenda-results-due')).toBeNull()
+  })
+
+  it('leaves the date a heading says out of its rows, and says it under Overdue and in the other groupings', () => {
+    const day = (offset: number) => dayFromToday(offset)
+    const blocks = [
+      makeBlock({ id: 'LATE', content: 'late', due_date: day(-1) }),
+      makeBlock({ id: 'PLAN', content: 'planned', scheduled_date: day(0), due_date: day(3) }),
+      makeBlock({ id: 'TOMORROW', content: 'tomorrow', due_date: day(1) }),
+      makeBlock({ id: 'DATED', content: 'dated', due_date: day(5) }),
+    ]
+    const chips = () =>
+      Object.fromEntries(
+        screen
+          .getAllByTestId('agenda-results-item')
+          .map((row) => [
+            row.querySelector('.agenda-results-text')?.textContent,
+            [...row.querySelectorAll('[data-date-kind]')].map((chip) =>
+              chip.getAttribute('data-date-kind'),
+            ),
+          ]),
+      )
+    const { rerender } = render(<AgendaResults {...defaultProps({ blocks, groupBy: 'date' })} />)
+    expect(chips()).toEqual({ late: ['due'], planned: ['due'], tomorrow: [], dated: [] })
+    rerender(<AgendaResults {...defaultProps({ blocks, groupBy: 'state' })} />)
+    expect(chips()).toEqual({
+      late: ['due'],
+      planned: ['due', 'scheduled'],
+      tomorrow: ['due'],
+      dated: ['due'],
+    })
+  })
+
+  it('groups and sorts an open undated task by the day its page is of', () => {
+    const blocks = [
+      makeBlock({ id: 'NOTE', content: 'on a note', page_id: 'NOTE_PAGE' }),
+      makeBlock({ id: 'DAY', content: 'on tomorrow’s page', page_id: 'DAY_PAGE' }),
+      makeBlock({ id: 'TODAY', content: 'due today', due_date: dayFromToday(0) }),
+    ]
+    const pageTitles = new Map([
+      ['NOTE_PAGE', 'Notes'],
+      ['DAY_PAGE', dayFromToday(1)],
+    ])
+    render(<AgendaResults {...defaultProps({ blocks, pageTitles, groupBy: 'date' })} />)
+    expect(screen.getAllByTestId('agenda-group-header').map((h) => h.textContent)).toEqual([
+      'Today 1',
+      'Tomorrow 1',
+      'No date 1',
+    ])
+    expect(
+      screen
+        .getAllByTestId('agenda-results-item')
+        .map((row) => row.querySelector('.agenda-results-text')?.textContent),
+    ).toEqual(['due today', 'on tomorrow’s page', 'on a note'])
   })
 
   // 3. Shows source page breadcrumb from pageTitles

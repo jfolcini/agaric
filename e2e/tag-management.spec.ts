@@ -1,8 +1,12 @@
 // @real-backend
+import type { Locator, Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeAlertDialog,
   activePopover,
   chooseSelectOption,
+  clearConsoleErrors,
   createTagInView,
   expect,
   focusBlock,
@@ -11,6 +15,7 @@ import {
   openPage,
   pickTagAction,
   saveBlock,
+  settleBackend,
   tagField,
   test,
   waitForBoot,
@@ -22,7 +27,7 @@ import {
  * Covers:
  *  1. Tags view shows seed tags (work, personal, idea)
  *  2. Finding a tag in the field, and creating the name none has
- *  3. Tag deletion with confirmation dialog
+ *  3. Tag deletion with confirmation dialog, and its way back from the Trash
  *  4. Tag insertion via @ picker in the block editor
  *  5. A tag colour kept by the tag's synced `color` property
  *
@@ -190,6 +195,125 @@ test.describe('Tag deletion @pages', () => {
     // Other tags should still be present
     await expect(page.getByTestId('tag-item-work')).toBeVisible()
     await expect(page.getByTestId('tag-item-personal')).toBeVisible()
+  })
+
+  /** A tag `design`, made without the view; returns its id. */
+  async function createDesign(page: Page): Promise<string> {
+    const { id } = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'tag',
+      content: 'design',
+      parentId: null,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    return id
+  }
+
+  /** A page whose two blocks carry `design`, one as a chip, one in its text; returns the tag's id. */
+  async function seedDesign(page: Page): Promise<string> {
+    const tagId = await createDesign(page)
+    const parentId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Two notes',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const { blocks } = await ipc<{ blocks: { id: string }[] }>(page, 'create_blocks_batch', {
+      specs: [
+        { blockType: 'content', content: 'has the chip', parentId, position: null },
+        { blockType: 'content', content: `says #[${tagId}] inside`, parentId, position: null },
+      ],
+    })
+    await ipc(page, 'add_tag', { blockId: blocks[0]?.id, tagId })
+    await settleBackend(page)
+    await navigateToView(page, 'Journal')
+    await navigateToTags(page)
+    await expect(page.getByRole('button', { name: 'design 2', exact: true })).toBeVisible()
+    return tagId
+  }
+
+  /** Delete `design` in the open Tags view, up to its message. */
+  async function deleteDesign(page: Page): Promise<Locator> {
+    await pickTagAction(page, 'design', 'Delete tag')
+    const dialog = activeAlertDialog(page)
+    await expect(dialog).toContainText('It goes to the Trash and comes off 2 blocks.')
+    await dialog.getByRole('button', { name: 'Delete tag', exact: true }).click()
+    await expect(page.getByTestId('tag-item-design')).toHaveCount(0)
+    const deleted = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Deleted #design from 2 blocks' })
+    await expect(deleted).toBeVisible()
+    return deleted
+  }
+
+  const note = (page: Page, text: string): Locator =>
+    page.getByTestId('sortable-block').filter({ hasText: text })
+
+  test('a deleted tag waits in the Trash, struck through in the notes, and Restore puts it back on them', async ({
+    page,
+  }) => {
+    await seedDesign(page)
+    await deleteDesign(page)
+
+    await openPage(page, 'Two notes')
+    await expect(note(page, 'says').locator('.tag-ref-deleted')).toHaveText('design')
+    await expect(note(page, 'has the chip')).toBeVisible()
+    await expect(note(page, 'has the chip').getByText('design')).toHaveCount(0)
+
+    await navigateToView(page, 'Trash')
+    const trashed = page.getByTestId('trash-item').filter({ hasText: 'design' })
+    await expect(trashed).toHaveCount(1)
+    await trashed.getByRole('button', { name: 'Restore', exact: true }).click()
+    await expect(trashed).toHaveCount(0)
+
+    await openPage(page, 'Two notes')
+    await expect(note(page, 'has the chip').getByText('design')).toBeVisible()
+    await expect(note(page, 'says').getByText('design')).toBeVisible()
+    await expect(note(page, 'says').locator('.tag-ref-deleted')).toHaveCount(0)
+  })
+
+  test('Undo on the message brings a deleted tag back with both its uses, once', async ({
+    page,
+  }) => {
+    const tagId = await seedDesign(page)
+    const deleted = await deleteDesign(page)
+
+    await deleted.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(page.getByTestId('tag-item-design')).toBeVisible()
+    await expect(async () => {
+      await navigateToView(page, 'Journal')
+      await navigateToTags(page)
+      await expect(page.getByRole('button', { name: 'design 2', exact: true })).toBeVisible({
+        timeout: 2_000,
+      })
+    }).toPass()
+    expect(await ipc(page, 'get_block', { blockId: tagId })).toMatchObject({ deleted_at: null })
+  })
+
+  test('Undo when a new tag took the name meanwhile says so and keeps both as they are', async ({
+    page,
+  }) => {
+    await seedDesign(page)
+    const deleted = await deleteDesign(page)
+    // Held, or its message leaves before Undo is pressed.
+    await deleted.hover()
+    await createDesign(page)
+
+    await deleted.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: /design.*already/ }),
+    ).toBeVisible()
+    clearConsoleErrors(page)
+    // The new tag is on no block, and the deleted one waits in the Trash.
+    await expect(async () => {
+      await navigateToView(page, 'Journal')
+      await navigateToTags(page)
+      await expect(page.getByRole('button', { name: 'design 0', exact: true })).toBeVisible({
+        timeout: 2_000,
+      })
+    }).toPass()
+    await navigateToView(page, 'Trash')
+    await expect(page.getByTestId('trash-item').filter({ hasText: 'design' })).toHaveCount(1)
   })
 })
 

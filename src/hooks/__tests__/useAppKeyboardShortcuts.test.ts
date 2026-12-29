@@ -801,3 +801,52 @@ describe('useAppKeyboardShortcuts — typing-in-field gating', () => {
     }
   })
 })
+
+describe('useAppKeyboardShortcuts — a dialog that holds unsaved work', () => {
+  afterEach(() => document.body.replaceChildren())
+
+  const shown = () => ({
+    view: useNavigationStore.getState().currentView,
+    day: useJournalStore.getState().currentDate,
+    space: useSpaceStore.getState().currentSpaceId,
+    tab: useTabsStore.getState().activeTabIndex,
+  })
+
+  it.each([
+    ['another view', () => fireEvent.keyDown(window, { key: 'F', ctrlKey: true, shiftKey: true })],
+    ['another day', () => fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true })],
+    ['another space', () => fireEvent.keyDown(window, { key: '2', altKey: true })],
+    ['another tab', () => fireEvent.keyDown(window, { key: 'Tab', ctrlKey: true })],
+    ['Back with the mouse', () => fireEvent.mouseUp(window, { button: 3 })],
+  ])('keeps the page under it from %s', (_where, press) => {
+    useNavigationStore.getState().setNavHistory('SPACE_PERSONAL', {
+      entries: [
+        { kind: 'view', view: 'pages' },
+        { kind: 'view', view: 'search' },
+      ],
+      index: 1,
+    })
+    const tab = { pageStack: [{ pageId: 'P_A', title: 'A' }], label: 'A' }
+    useTabsStore.setState({
+      tabs: [
+        { ...tab, id: 't0' },
+        { ...tab, id: 't1' },
+      ],
+    })
+    useSpaceStore.setState({
+      setCurrentSpace: (id) => useSpaceStore.setState({ currentSpaceId: id }),
+    })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const dialog = document.createElement('div')
+    dialog.toggleAttribute('data-unsaved')
+    document.body.append(dialog)
+    const before = shown()
+
+    press()
+    expect(shown()).toEqual(before)
+
+    dialog.remove()
+    press()
+    expect(shown()).not.toEqual(before)
+  })
+})

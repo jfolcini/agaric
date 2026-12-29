@@ -228,6 +228,7 @@ beforeEach(() => {
 
   // Reset theme state.
   localStorage.removeItem('theme-preference')
+  localStorage.removeItem('agaric:draft:quick-capture')
   document.documentElement.classList.remove('dark')
 
   // Reset the boot-applied editor font size.

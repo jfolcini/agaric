@@ -36,8 +36,10 @@ export interface UsePageAliasesReturn {
   setAliasInput: (value: string) => void
   /** Open the inline editor. */
   startEditing: () => void
-  /** Close the inline editor. */
+  /** Append what is typed and close the inline editor, once that has worked. */
   stopEditing: () => void
+  /** Close the inline editor and drop what is typed. */
+  cancelEditing: () => void
   /** Append `aliasInput` (trimmed) and persist; no-op when blank. */
   handleAddAlias: () => void
   /** Remove an alias and persist. */
@@ -64,15 +66,18 @@ export interface UsePageAliasesReturn {
  */
 export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UsePageAliasesReturn {
   const [aliases, setAliases] = useState<string[]>([])
-  // Navigating keeps this hook mounted: drop the page left's aliases in the
-  // render that changes the page, so the new header never paints them.
+  const [editingPageId, setEditingPageId] = useState<string | null>(null)
+  const [aliasInput, setAliasInput] = useState('')
+  // Navigating keeps this hook mounted: drop the page left's aliases, and the one
+  // typed for it, in the render that changes the page, so the new header never
+  // paints them.
   const [aliasesPageId, setAliasesPageId] = useState(pageId)
   if (aliasesPageId !== pageId) {
     setAliasesPageId(pageId)
     setAliases([])
+    setEditingPageId(null)
+    setAliasInput('')
   }
-  const [editingAliases, setEditingAliases] = useState(false)
-  const [aliasInput, setAliasInput] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(
     () =>
@@ -104,12 +109,20 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
     }
   }, [pageId, t, reloadKey])
 
-  const startEditing = useCallback(() => setEditingAliases(true), [])
-  const stopEditing = useCallback(() => setEditingAliases(false), [])
+  const startEditing = useCallback(() => setEditingPageId(pageId), [pageId])
+  // Not the editor of a page opened since.
+  const closeEditor = useCallback(
+    () => setEditingPageId((current) => (current === pageId ? null : current)),
+    [pageId],
+  )
+  const cancelEditing = useCallback(() => {
+    closeEditor()
+    setAliasInput('')
+  }, [closeEditor])
 
-  const handleAddAlias = useCallback(() => {
-    const alias = aliasInput.trim()
-    if (alias) {
+  /** `onAdded` runs once the alias is saved. */
+  const addAlias = useCallback(
+    (alias: string, onAdded?: () => void) => {
       const previous = aliases
       const next = [...aliases, alias]
       setAliases(next)
@@ -120,8 +133,9 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
         .then((saved) => {
           setAliases((current) => (current === next ? saved.aliases : current))
           if (saved.op_refs.length > 0) useUndoStore.getState().onNewAction(pageId, saved.op_refs)
-          setAliasInput('')
+          setAliasInput((typed) => (typed.trim() === alias ? '' : typed))
           announce(t('announce.aliasAdded'))
+          onAdded?.()
         })
         .catch((err: unknown) => {
           // Guard against clobbering a later, already-successful mutation:
@@ -139,8 +153,21 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
           notify.error(t('pageHeader.aliasUpdateFailed'))
         })
         .finally(recorded)
-    }
-  }, [aliasInput, aliases, pageId, t])
+    },
+    [aliases, pageId, t],
+  )
+
+  const handleAddAlias = useCallback(() => {
+    const alias = aliasInput.trim()
+    if (alias) addAlias(alias)
+  }, [aliasInput, addAlias])
+
+  const stopEditing = useCallback(() => {
+    const alias = aliasInput.trim()
+    // One whose *Add* has not answered yet is in the list already.
+    if (alias && !aliases.includes(alias)) addAlias(alias, closeEditor)
+    else cancelEditing()
+  }, [aliasInput, aliases, addAlias, closeEditor, cancelEditing])
 
   const handleRemoveAlias = useCallback(
     (alias: string) => {
@@ -169,11 +196,12 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
 
   return {
     aliases,
-    editingAliases,
+    editingAliases: editingPageId === pageId,
     aliasInput,
     setAliasInput,
     startEditing,
     stopEditing,
+    cancelEditing,
     handleAddAlias,
     handleRemoveAlias,
   }

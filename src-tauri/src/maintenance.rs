@@ -5,7 +5,7 @@
 //! [`agaric_engine::draft::spawn_orphan_drafts_sweeper`] (single `tokio::spawn` +
 //! `tokio::time::interval` ticker) but generalised over a vector of
 //! [`MaintenanceJob`] entries, so new jobs are added simply by extending
-//! the vector at the spawn site (see `lib.rs`) without re-wiring the daemon.
+//! the vector at the spawn site (see `background_jobs.rs`) without re-wiring the daemon.
 //!
 //! Cadence: a fixed [`TICK_INTERVAL`] (60 s). On each tick the daemon
 //! walks the job vector; jobs whose individual `interval` has elapsed
@@ -53,7 +53,7 @@
 //! "only when the writer pool is idle", etc.) — see `wal_checkpoint_truncate`
 //! below for the canonical pattern.
 //!
-//! Registered jobs (wired at the `lib.rs` spawn site; bodies live in
+//! Registered jobs (wired at the `background_jobs.rs` spawn site; bodies live in
 //! this file):
 //!   - [`wal_checkpoint_truncate`] — runs `PRAGMA wal_checkpoint(TRUNCATE)`
 //!     against the write pool on a 1 h cadence to keep the SQLite WAL
@@ -690,7 +690,7 @@ async fn purge_roots_one_at_a_time(
 /// `TICK_INTERVAL` (60 s); this body keeps a "last-fired local
 /// day-number" in a shared atomic, compares it to today's day-number,
 /// and enqueues whenever the two differ. Boot seeds the atomic with today
-/// (`projected_agenda_midnight_job` in `lib.rs`). CAS-on-update prevents
+/// (`projected_agenda_midnight_job` in `background_jobs.rs`). CAS-on-update prevents
 /// double-enqueue under concurrent ticks racing across midnight.
 pub async fn projected_agenda_midnight_tick(
     materializer: &crate::materializer::Materializer,

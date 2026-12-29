@@ -164,6 +164,24 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     expect(await place(card(page, 'Alpha card'))).toEqual([300, -100])
   })
 
+  test('a tap on +1 nested opens the outline at the card’s block', async ({ page }) => {
+    const { alpha } = await seedBoard(page)
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'Under alpha',
+      parentId: alpha,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    })
+    await openPage(page, BOARD)
+
+    await fingerTap(page, page.getByRole('button', { name: '+1 nested' }))
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.getByText('Under alpha', { exact: true })).toBeVisible()
+  })
+
   test('a drag on empty canvas pans, and a tap there clears the selection', async ({ page }) => {
     const { alpha } = await seedBoard(page)
     await openPage(page, BOARD)
@@ -227,6 +245,52 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     await expect(card(page, 'Beta card')).toHaveAttribute('data-editing', '')
     await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', beta)
   })
+
+  for (const [what, text] of [
+    ['a card', 'Beta card'],
+    ['the caret in a card taller than what is left', `Beta card${'\nline'.repeat(24)}`],
+  ] as const) {
+    test(`${what} being edited stays in sight above the formatting bar as the keyboard comes up`, async ({
+      page,
+    }) => {
+      const { beta } = await seedBoard(page)
+      await ipc(page, 'edit_block', { blockId: beta, toText: text })
+      await openPage(page, BOARD)
+      await expect(cards(page)).toHaveCount(2)
+      const edited = card(page, 'Beta card')
+      const at = await edited.boundingBox()
+      if (at === null) throw new Error('no layout box')
+      // On its first line: the middle of the tall card is behind the canvas's foot.
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(at.x + 40, at.y + 20)
+      await expect(edited.locator('.ProseMirror')).toBeFocused()
+
+      await page.keyboard.press('Control+End')
+      await expect(page.getByTestId('formatting-toolbar')).toBeInViewport()
+
+      // Android lowers the window's foot to the keyboard's top. At this height the canvas ends
+      // under the bar.
+      await page.setViewportSize({ width: 1024, height: 520 })
+      const sight = (): Promise<{ top: number; bottom: number; bar: number; canvas: number }> =>
+        page.evaluate((whole) => {
+          const box = (selector: string): DOMRect =>
+            (document.querySelector(selector) as Element).getBoundingClientRect()
+          const caret = (getSelection() as Selection).getRangeAt(0).getBoundingClientRect()
+          const { top, bottom } = whole ? box('[data-editing]') : caret
+          return {
+            top,
+            bottom,
+            bar: box('[data-testid="formatting-toolbar"]').top,
+            canvas: box('[data-testid="canvas-viewport"]').top,
+          }
+        }, what === 'a card')
+      await expect
+        .poll(async () => {
+          const { top, bottom, bar: foot, canvas } = await sight()
+          return bottom > top && top >= canvas && bottom <= foot
+        })
+        .toBe(true)
+    })
+  }
 
   test('a selected card’s handles and dots each keep a 44 px area of their own, and Add card is offered', async ({
     page,
@@ -317,6 +381,24 @@ test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile 
     await openPageMobile(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     expect(await place(card(page, 'Alpha card'))).toEqual([0, 0])
+  })
+
+  test('a tap on +1 nested opens the outline at the card’s block', async ({ page }) => {
+    const { alpha } = await seedBoard(page)
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'Under alpha',
+      parentId: alpha,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    })
+    await openPageMobile(page, BOARD)
+
+    await fingerTap(page, page.getByRole('button', { name: '+1 nested' }))
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.getByText('Under alpha', { exact: true })).toBeVisible()
   })
 
   test('a tap on a link in a card opens the linked page', async ({ page }) => {

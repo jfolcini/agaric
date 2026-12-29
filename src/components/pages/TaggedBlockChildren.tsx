@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { selectEmbeddedRows } from '@/components/editor/embed/embed-rows'
 import { EmbeddedBlockTree } from '@/components/editor/embed/EmbeddedBlockTree'
+import { PageLoadGate } from '@/components/editor/PageLoadGate'
 import { Spinner } from '@/components/ui/spinner'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { EMBED_MOUNT_LIMIT } from '@/lib/embed-token'
@@ -79,7 +80,9 @@ function ChildRows({ blockId, pageId }: TaggedBlockChildrenProps): React.ReactEl
     return loading ? (
       <Spinner size="sm" label className="mx-3 my-1" />
     ) : (
-      <p className="px-3 py-1 text-sm text-muted-foreground">{t('taggedItems.noChildren')}</p>
+      <PageLoadGate>
+        <p className="px-3 py-1 text-sm text-muted-foreground">{t('taggedItems.noChildren')}</p>
+      </PageLoadGate>
     )
   }
   return (

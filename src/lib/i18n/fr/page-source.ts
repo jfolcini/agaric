@@ -83,7 +83,6 @@ export const pageSource: Record<string, string> = {
     '{{count}} blocs que vous modifiiez ont été supprimés ailleurs. Votre texte est conservé dans de nouveaux blocs.',
   'pageMode.switchedToBlocks': '{{reason}} Cette page est revenue en mode blocs.',
   'pageMode.linkActions': 'Actions du lien',
-  'pageMode.tableActions': 'Actions du tableau',
   'pageMode.codeActions': 'Actions du bloc de code',
   'pageMode.codeCopy': 'Copier le code',
   'pageMode.codeCopied': 'Code copié dans le presse-papiers',
