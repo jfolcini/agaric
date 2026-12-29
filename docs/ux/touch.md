@@ -22,7 +22,7 @@
   A change of place mounts them anew, so it waits while their menu is open or the keyboard is on them.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
-  It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
+  It hides while a text field has focus, which goes as the keyboard is put away with Back (`useLeaveFieldWithKeyboard`), and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
   A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height; the bar of selected blocks (`BlockBatchActionMenu`) is pinned there under its list.
   Tapping the lit cell scrolls the view to its top.
   On a phone on its side it is 48 px of icons that slides away on a scroll down.
