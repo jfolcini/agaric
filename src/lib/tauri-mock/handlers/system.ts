@@ -125,6 +125,11 @@ export const systemHandlers = {
 
   log_frontend: returnNull,
 
+  // What another program copied, selected or drags here: nothing in the mock's Chromium,
+  // whose own events give it.
+  read_outside_files: () => [],
+  read_primary_selection: () => '',
+
   // Read aloud: the Chromium mock stands in for Linux, which has no engine. A spec
   // stands in for macOS or Windows with `localStorage['__mockSpeechStatus'] = 'Webview'`, and
   // for Android, whose backend speaks, with `'Native'`; the mock engine ends each utterance at
@@ -257,6 +262,8 @@ export const systemHandlers = {
   | 'get_recovery_status'
   | 'get_boot_failure'
   | 'log_frontend'
+  | 'read_outside_files'
+  | 'read_primary_selection'
   | 'get_speech_status'
   | 'get_speech_engine_available'
   | 'speak_text'

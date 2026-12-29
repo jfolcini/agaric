@@ -1,0 +1,188 @@
+import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { OutsideFile } from '@/lib/bindings'
+import { carriesFiles } from '@/lib/file-drag'
+import { installGtkClipboard } from '@/lib/gtk-clipboard'
+
+const WEBKIT_GTK =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+const WEBVIEW2 =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36 Edg/141.0'
+const PICTURE: OutsideFile = { name: 'leaf.png', size_bytes: 5, bytes: btoa('green') }
+
+let outside: { files: OutsideFile[]; dragged: OutsideFile[]; selection: string }
+let uninstall: () => void
+let editor: HTMLElement
+/** What the page heard. */
+let heard: Array<{ type: string; text: string; files: string[]; x: number | undefined }>
+
+/** A `DataTransfer` as WebKitGTK fills one: what it hides is a type without data. */
+function holding(data: Record<string, string>): DataTransfer {
+  return {
+    types: Object.keys(data),
+    files: [],
+    getData: (type: string) => data[type] ?? '',
+  } as unknown as DataTransfer
+}
+
+/** happy-dom's is a plain `Event`. */
+class FakeDragEvent extends MouseEvent {
+  readonly dataTransfer: DataTransfer | null
+  constructor(type: string, init: DragEventInit) {
+    super(type, init as MouseEventInit)
+    this.dataTransfer = init.dataTransfer ?? null
+  }
+}
+
+function paste(at: Element, data: Record<string, string>): boolean {
+  const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'clipboardData', { value: holding(data) })
+  return at.dispatchEvent(event)
+}
+
+function drop(at: Element, data: Record<string, string>): boolean {
+  const init = { bubbles: true, cancelable: true, clientX: 30, dataTransfer: holding(data) }
+  return at.dispatchEvent(new FakeDragEvent('drop', init))
+}
+
+const press = (button: number) =>
+  editor.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button }))
+
+beforeEach(() => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WEBKIT_GTK)
+  vi.stubGlobal('DragEvent', FakeDragEvent)
+  outside = { files: [], dragged: [], selection: '' }
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    if (command === 'read_primary_selection') return outside.selection
+    if (command === 'read_outside_files')
+      return (args as { dragged: boolean }).dragged ? outside.dragged : outside.files
+    return null
+  })
+  document.body.innerHTML = '<div id="editor"></div><input id="field" />'
+  editor = document.querySelector('#editor') as HTMLElement
+  heard = []
+  for (const type of ['paste', 'drop']) {
+    document.body.addEventListener(type, (e) => {
+      const { clipboardData, dataTransfer, clientX } = e as ClipboardEvent & DragEvent
+      const data = (clipboardData ?? dataTransfer) as DataTransfer
+      const files = Array.from(data.files).map((file) => `${file.name} ${file.type} ${file.size}`)
+      heard.push({ type, text: data.getData('text/plain'), files, x: clientX })
+    })
+  }
+  uninstall = installGtkClipboard()
+})
+
+afterEach(() => {
+  uninstall()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  document.body.replaceWith(document.createElement('body'))
+})
+
+describe('a middle click', () => {
+  it('pastes the text selected last, and not the clipboard', async () => {
+    outside.selection = 'selected'
+    press(1)
+    expect(paste(editor, { 'text/plain': 'copied hours ago' })).toBe(false)
+    await vi.waitFor(() =>
+      expect(heard).toEqual([{ type: 'paste', text: 'selected', files: [], x: undefined }]),
+    )
+  })
+
+  it.each([
+    [
+      'Ctrl+V after it',
+      () => editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'v' })),
+    ],
+    ['a click of another button after it', () => press(2)],
+    ['a paste after its own', () => void paste(editor, { 'text/plain': 'x' })],
+  ])('leaves %s to paste the clipboard', async (_, then) => {
+    press(1)
+    then()
+    expect(paste(editor, { 'text/plain': 'copied' })).toBe(true)
+    expect(heard.at(-1)?.text).toBe('copied')
+  })
+
+  it('is left to a text field, which pastes the right text itself', () => {
+    press(1)
+    expect(paste(document.querySelector('#field') as Element, { 'text/plain': 'x' })).toBe(true)
+  })
+})
+
+describe('a paste of files', () => {
+  it.each([
+    ['hidden', { 'text/uri-list': '' }],
+    ['as a path', { 'text/plain': '/home/ann/leaf.png' }],
+    ['as an address', { 'text/plain': 'file:///home/ann/leaf.png' }],
+  ])('given %s holds the files', async (_, data: Record<string, string>) => {
+    outside.files = [PICTURE]
+    expect(paste(editor, data)).toBe(false)
+    await vi.waitFor(() => expect(heard).toHaveLength(1))
+    expect(heard[0]).toMatchObject({ type: 'paste', text: '', files: ['leaf.png image/png 5'] })
+  })
+
+  it('is the text when a path was copied as text', async () => {
+    paste(editor, { 'text/plain': '/usr/bin/env' })
+    await vi.waitFor(() => expect(heard.map((e) => e.text)).toEqual(['/usr/bin/env']))
+  })
+
+  it.each([
+    ['words', { 'text/plain': 'and/or' }],
+    ['a copy with formatting', { 'text/plain': '/a', 'text/html': '<b>/a</b>' }],
+  ])('leaves %s alone', (_, data: Record<string, string>) => {
+    expect(paste(editor, data)).toBe(true)
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('refuses a file too large to attach', async () => {
+    outside.files = [{ name: 'huge.png', size_bytes: 60 * 1_048_576, bytes: null }]
+    paste(editor, { 'text/uri-list': '' })
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('60.0 MB')),
+    )
+  })
+
+  it('says when they cannot be read', async () => {
+    vi.mocked(invoke).mockRejectedValue({ kind: 'internal', message: 'gone' })
+    paste(editor, { 'text/uri-list': '' })
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to attach file'))
+    expect(heard).toEqual([])
+  })
+})
+
+describe('a drop', () => {
+  it('of files holds them, where they were let go', async () => {
+    outside.dragged = [PICTURE]
+    expect(drop(editor, { 'text/uri-list': '', 'text/html': '<a href="file:///leaf.png">' })).toBe(
+      false,
+    )
+    await vi.waitFor(() =>
+      expect(heard).toEqual([{ type: 'drop', text: '', files: ['leaf.png image/png 5'], x: 30 }]),
+    )
+  })
+
+  it('of a link or of text goes through', () => {
+    const link = { 'text/uri-list': 'https://a.example', 'text/plain': 'https://a.example' }
+    expect(drop(editor, link)).toBe(true)
+    expect(drop(editor, { 'text/plain': 'words' })).toBe(true)
+    expect(invoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('carriesFiles', () => {
+  const FILES = holding({ 'text/uri-list': '', 'text/html': '' })
+  const LINK = holding({ 'text/uri-list': '', 'text/html': '', 'text/plain': '' })
+
+  it('tells files from a link in WebKitGTK', () => {
+    expect(carriesFiles(FILES)).toBe(true)
+    expect(carriesFiles(LINK)).toBe(false)
+  })
+
+  it('goes by the files elsewhere, where a picture of the page is an address alone', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WEBVIEW2)
+    expect(carriesFiles(FILES)).toBe(false)
+    expect(carriesFiles(holding({ Files: '' }))).toBe(true)
+  })
+})

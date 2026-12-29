@@ -219,6 +219,9 @@ macro_rules! agaric_commands {
             // Keep running when the window closes, and the tray icon
             $crate::commands::tray::get_keep_running,
             $crate::commands::tray::set_keep_running::<tauri::Wry>,
+            // What WebKitGTK keeps from the page of a paste or a drop
+            $crate::commands::gtk_clipboard::read_outside_files::<tauri::Wry>,
+            $crate::commands::gtk_clipboard::read_primary_selection::<tauri::Wry>,
             // The Markdown mirror
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,

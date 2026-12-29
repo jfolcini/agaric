@@ -774,6 +774,10 @@ export const commands = {
 	 * the new words on the menu.
 	 */
 	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
+	/** The files copied in another program, or those last dragged over the window when `dragged`. */
+	readOutsideFiles: (dragged: boolean, options?: InvokeOptions) => typedError<OutsideFile[], AppError>(__TAURI_INVOKE("read_outside_files", { dragged }, options)),
+	/** The text selected last in any program, which a middle click pastes. */
+	readPrimarySelection: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("read_primary_selection", undefined, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -3474,6 +3478,14 @@ export type OutgoingLinkRow = {
 	 */
 	target_page_id: string | null,
 	target_page_title: string | null,
+};
+
+/**  A file copied or dragged in another program. */
+export type OutsideFile = {
+	name: string,
+	size_bytes: number,
+	/**  In base64; null for a file too large to attach. */
+	bytes: string | null,
 };
 
 /**
