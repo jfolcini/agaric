@@ -54,6 +54,9 @@ export interface UseBlockTreeContextBagsParams {
   onCopy?: BlockActions['onCopy']
   onPaste?: BlockActions['onPaste']
   onBatchCyclePriority?: BlockActions['onBatchCyclePriority']
+  onBatchCycleTodo?: BlockActions['onBatchCycleTodo']
+  onBatchTurnInto?: BlockActions['onBatchTurnInto']
+  onBatchToggleCollapse?: BlockActions['onBatchToggleCollapse']
 
   // ── Resolvers ────────────────────────────────────────────────────
   resolveBlockTitle: BlockResolvers['resolveBlockTitle']
@@ -94,6 +97,9 @@ export function useBlockTreeContextBags({
   onCopy,
   onPaste,
   onBatchCyclePriority,
+  onBatchCycleTodo,
+  onBatchTurnInto,
+  onBatchToggleCollapse,
   resolveBlockTitle,
   resolveTagName,
   resolveBlockStatus,
@@ -127,6 +133,9 @@ export function useBlockTreeContextBags({
       onCopy,
       onPaste,
       onBatchCyclePriority,
+      onBatchCycleTodo,
+      onBatchTurnInto,
+      onBatchToggleCollapse,
     }),
     [
       onNavigate,
@@ -155,6 +164,9 @@ export function useBlockTreeContextBags({
       onCopy,
       onPaste,
       onBatchCyclePriority,
+      onBatchCycleTodo,
+      onBatchTurnInto,
+      onBatchToggleCollapse,
     ],
   )
 

@@ -647,6 +647,30 @@ describe('computeDropIndex', () => {
 
 // ── getProjection dead zone ──────────────────────────────────────────────
 
+// The parent comes from the place the drop line shows and `computeDropIndex` counts: past the row
+// under the pointer.
+describe('getProjection of a block dragged down', () => {
+  it('nests it under the row above the drop line', () => {
+    const items = ['one', 'two', 'three', 'four'].map((id, i) => mkFlat(id, null, i, 0))
+    expect(getProjection(items, 'one', 'three', 40, 24)).toMatchObject({
+      depth: 1,
+      parentId: 'three',
+    })
+  })
+
+  it('makes it the first child when dropped between a parent and its first child', () => {
+    const items = [
+      mkFlat('a', null, 0, 0),
+      mkFlat('b', null, 1, 0),
+      mkFlat('b1', 'b', 0, 1),
+      mkFlat('b2', 'b', 1, 1),
+    ]
+    const projected = getProjection(items, 'a', 'b', 0, 24)
+    expect(projected).toMatchObject({ depth: 1, parentId: 'b' })
+    expect(computeDropIndex(items, projected.parentId, 'b', 'a')).toBe(0)
+  })
+})
+
 describe('getProjection dead zone', () => {
   const INDENT = 24
   const items: FlatBlock[] = [

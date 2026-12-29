@@ -12,6 +12,7 @@
 import type React from 'react'
 import { useCallback } from 'react'
 
+import { pressForRange } from '@/components/editor/range-press'
 import { QueryResult } from '@/components/query/QueryResult'
 
 export interface StaticQueryBlockProps {
@@ -76,6 +77,7 @@ export function StaticQueryBlock({
       className="block-static w-full min-h-[1.75rem] rounded-md text-left text-sm coarse:min-h-(--touch-target)"
       data-testid="block-static"
       data-block-id={blockId}
+      onMouseDownCapture={onSelect && pressForRange}
       onClickCapture={handleQueryBlockClickCapture}
     >
       <QueryResult

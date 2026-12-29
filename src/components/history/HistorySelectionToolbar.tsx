@@ -26,6 +26,8 @@ export interface HistorySelectionToolbarProps {
   reverting: boolean
   onRevertClick: () => void
   onClearSelection: () => void
+  /** The selection is every change read so far, and older ones are not read yet. */
+  olderNotLoaded?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -38,6 +40,7 @@ export function HistorySelectionToolbar({
   reverting,
   onRevertClick,
   onClearSelection,
+  olderNotLoaded = false,
 }: HistorySelectionToolbarProps): React.ReactElement {
   const { t } = useTranslation()
 
@@ -45,6 +48,7 @@ export function HistorySelectionToolbar({
     <BatchActionToolbar
       selectedCount={selectedCount}
       listRef={listRef}
+      onClear={onClearSelection}
       className="history-selection-toolbar"
       suppressRangeSelectHint
     >
@@ -66,6 +70,9 @@ export function HistorySelectionToolbar({
         <X />
         {t('history.clearSelectionButton')}
       </Button>
+      {olderNotLoaded && (
+        <span className="text-xs text-muted-foreground">{t('history.olderNotSelected')}</span>
+      )}
       <span className="text-xs text-muted-foreground ml-auto hidden sm:inline">
         {t('history.keyboardHint')}
       </span>

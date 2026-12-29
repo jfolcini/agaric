@@ -129,9 +129,9 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
-| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
-| Block menu | Right-click a block; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
+| Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
+| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks |
+| Block menu | Click the grip beside a block, right-click the block, or press the menu key / `Shift+F10` on a selected one; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
 | Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
@@ -265,7 +265,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
   Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
   *Insert emoji…* puts one where you right-clicked, or at the cursor from the keyboard.
-  Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
+  Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them, except *Turn into*, which converts the block you clicked.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.
   A hold on a link, a chip or an image opens the menu too; one on the text selects a word.
