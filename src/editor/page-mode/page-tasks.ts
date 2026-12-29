@@ -67,6 +67,7 @@ import {
   PageBlockMetadata,
   type PageBlockMetadataProps,
 } from '@/editor/page-mode/PageBlockMetadata'
+import { pastedFiles } from '@/editor/pasted-input'
 import { blockIdOf } from '@/editor/token-ids'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
 import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockProperties'
@@ -795,9 +796,9 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
             }
             return false
           },
-          // As block mode's: files win over any text the clipboard also holds.
+          // As block mode's: files win over plain text beside them.
           handlePaste(view, event) {
-            const files = Array.from(event.clipboardData?.files ?? [])
+            const files = event.clipboardData === null ? [] : pastedFiles(event.clipboardData)
             const id = files.length === 0 ? null : pasteBlockId(view.state)
             if (id === null) return false
             tasks.attach(id, files)

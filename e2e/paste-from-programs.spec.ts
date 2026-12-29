@@ -171,6 +171,10 @@ const PASTES: Array<{
   },
 ]
 
+/** A row is one line of Markdown, so a cell's lines are joined by spaces. */
+const CODE_IN_A_CELL = CODE.replaceAll('\n', ' ')
+const ADDRESSES_IN_A_CELL = 'https://news.example/one https://news.example/two'
+
 /** What goes into a table's cell, between `Buy ` and ` now`. */
 const CELL_PASTES: Array<{ what: string; text: string; html?: string; becomes: string }> = [
   {
@@ -185,6 +189,18 @@ const CELL_PASTES: Array<{ what: string; text: string; html?: string; becomes: s
     text: 'Ship it 🚀 today',
     html: program('gmail'),
     becomes: 'Ship it 🚀 today',
+  },
+  {
+    what: 'two addresses',
+    text: 'https://news.example/one\nhttps://news.example/two',
+    becomes: ADDRESSES_IN_A_CELL,
+  },
+  { what: 'code from vscode', text: CODE, html: program('vscode'), becomes: CODE_IN_A_CELL },
+  {
+    what: 'code from a web page',
+    text: CODE,
+    html: `<p>Then:</p><pre>${CODE}</pre>`,
+    becomes: CODE_IN_A_CELL,
   },
 ]
 
@@ -210,13 +226,45 @@ test.describe('What other programs copy pastes as what it was (#8033) @editor @p
     for (const { what, text, html, becomes } of CELL_PASTES) {
       test(`${what} in a table’s cell, in ${mode} mode`, async ({ page }) => {
         const pageId = await writeAfter(page, mode, TABLE, 'Buy ')
-        const pasted = [TABLE.replace('Buy  now', `Buy ${becomes} now`)]
+        const pasted = [TABLE.replace('Buy  now', `Buy ${becomes} now`).replace(/ +/g, ' ')]
         await copyFrom(page, text, html)
         await page.keyboard.press('Control+v')
-        await expect.poll(() => backendTexts(page, pageId)).toEqual(pasted)
+        // Page mode leaves blank lines out.
+        await expect
+          .poll(async () =>
+            (await backendTexts(page, pageId)).map((row) => row.replace(/ +/g, ' ')),
+          )
+          .toEqual(pasted)
       })
     }
   }
+
+  for (const mode of ['block', 'page'] as const)
+    test(`a cell that Excel copied with its picture is its text, in ${mode} mode`, async ({
+      page,
+    }) => {
+      const pageId = await writeAfter(page, mode, LINE, 'Buy ')
+      const editor = page.locator(
+        mode === 'page' ? PAGE_EDITOR : '[data-testid="block-editor"] .ProseMirror',
+      )
+      await editor.evaluate(
+        async (el, [html, picture]) => {
+          const clipboardData = new DataTransfer()
+          clipboardData.setData('text/plain', 'Bread | rolls\r\n')
+          clipboardData.setData('text/html', html as string)
+          const blob = await (await fetch(picture as string)).blob()
+          clipboardData.items.add(new File([blob], 'image.png', { type: 'image/png' }))
+          el.dispatchEvent(
+            new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+          )
+        },
+        [program('excel-cell'), PICTURE],
+      )
+      await expect
+        .poll(() => backendTexts(page, pageId))
+        .toEqual(['Buy Bread | rolls for the weekend'])
+      await expect(page.locator('main img')).toHaveCount(0)
+    })
 
   test('cells and lines in a page’s title are one line of it', async ({ page }) => {
     const pageId = await writeAfter(page, 'block', 'text', '')

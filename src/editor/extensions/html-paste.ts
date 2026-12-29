@@ -296,23 +296,26 @@ export function spliceAround(root: PMNode, from: number, to: number): PasteSplic
 
 /**
  * The pasted text as literal lines: text nodes joined by hard breaks, with no
- * markdown read into them (trailing line breaks dropped).
+ * markdown read into them (trailing line breaks dropped), but for the lines that
+ * are an address, which are links when `link`.
  */
-function literalLines(view: EditorView, text: string): Slice {
+function literalLines(view: EditorView, text: string, link = false): Slice {
   const { schema } = view.state
   const hardBreak = schema.nodes['hardBreak']
   const nodes: PMNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
   lines.forEach((line, index) => {
     if (index > 0 && hardBreak) nodes.push(hardBreak.create())
-    if (line.length > 0) nodes.push(schema.text(line))
+    const href = link && isValidHttpUrl(line) ? line.trim() : null
+    const marks = href === null ? null : schema.marks['link']?.create({ href })
+    if (line.length > 0) nodes.push(schema.text(href ?? line, marks ? [marks] : []))
   })
   return new Slice(Fragment.from(nodes), 0, 0)
 }
 
 /** Paste `text` into the block as literal lines, replacing the selection. */
-function insertLiteralLines(view: EditorView, text: string): void {
-  view.dispatch(view.state.tr.replaceSelection(literalLines(view, text)))
+function insertLiteralLines(view: EditorView, text: string, link = false): void {
+  view.dispatch(view.state.tr.replaceSelection(literalLines(view, text, link)))
 }
 
 /** Route `input` to the block-paste path, spliced at the selection. */
@@ -484,7 +487,7 @@ export const HtmlPaste = Extension.create({
             if (!plain && pastesCells($from, own, html, plainText)) return false
             const literal = plain || (inside && (own?.kind === 'blocks' || isBlockPaste(plainText)))
             if (literal && plainText.length > 0) {
-              insertLiteralLines(view, plainText)
+              insertLiteralLines(view, plainText, !plain)
               return true
             }
 

@@ -534,11 +534,16 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       else if (filledLines(text).length !== 1 || !pasteOneLine(view, line, ours))
         pasteOwn(view, html)
     }
-    const pasteConverted = async (view: EditorView, html: string, body: Element) => {
+    const pasteConverted = async (view: EditorView, html: string, body: Element, plain: string) => {
       try {
         const text = await htmlToDocument(body)
+        if (view.isDestroyed) return
+        // Code would break a table's row, or a list's item, in lines of its own.
+        const code = body.querySelector('pre') !== null
+        if (code && insideListOrTable(view.state.selection.$from))
+          view.pasteText(plain || body.textContent)
         // ProseMirror's own paste reads what the conversion made of another app's HTML too.
-        if (!view.isDestroyed) pasteDocument(view, body.innerHTML, text, false)
+        else pasteDocument(view, body.innerHTML, text, false)
       } catch (err) {
         logger.warn('pagePaste', 'HTML conversion failed; pasting it as it is', undefined, err)
         pasteOwn(view, html)
@@ -651,7 +656,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             const body = inCode ? null : outsideHtml(html)
             if (body !== null) {
-              void pasteConverted(view, html, body)
+              void pasteConverted(view, html, body, text)
               return true
             }
             const blocks = read

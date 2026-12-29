@@ -17,6 +17,7 @@ import { getActiveEditor } from '@/editor/active-editor'
 import type { TextPoint, TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
 import { parse } from '@/editor/markdown-serializer'
+import { pastedFiles } from '@/editor/pasted-input'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useDebouncedContentCommit } from '@/hooks/useDebouncedContentCommit'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
@@ -554,7 +555,7 @@ function EditableBlockInner({
 
   const handlePaste = useCallback(
     async (e: React.ClipboardEvent) => {
-      const files = Array.from(e.clipboardData.files)
+      const files = pastedFiles(e.clipboardData)
       if (files.length === 0) return // No files — let TipTap handle text paste
       e.preventDefault()
       await processFileAttachments(files, blockId, t, rovingEditorRef.current)

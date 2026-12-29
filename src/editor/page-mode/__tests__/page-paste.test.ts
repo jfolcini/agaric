@@ -518,6 +518,34 @@ describe('pasting Markdown text in page mode', () => {
     }
   })
 
+  it('keeps code pasted in a table’s cell in that cell, and gives it a block anywhere else', async () => {
+    const html = '<p>Then:</p><pre>one\ntwo</pre>'
+    for (const text of ['Then:\none\ntwo', '']) {
+      const ed = open([
+        [A, 0, '| a | b |\n| --- | --- |\n| 1 | 2 |'],
+        [B, 0, ''],
+      ])
+      let at = 0
+      ed.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === '1') at = pos
+      })
+      ed.commands.setTextSelection(at)
+      pasteHtml(ed, html, text)
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('two'))
+      const [table, ...rest] = rowsOf(ed.state.doc)
+      expect(table?.[2]).toMatch(/^\| a \| b \|\n\| --- \| --- \|\n\| Then:.*one.*two.*1 \| 2 \|$/)
+      expect(rest).toEqual([[B, 0, '']])
+
+      caret(ed, 1, 0)
+      pasteHtml(ed, html, text)
+      await vi.waitFor(() =>
+        expect(rowsOf(ed.state.doc).map(([, , content]) => content)).toContain(
+          '```\none\ntwo\n```',
+        ),
+      )
+    }
+  })
+
   it('keeps one line pasted into code as its text', () => {
     const ed = open([[A, 0, '```\ncode\n```']])
     caret(ed, 0, 0)

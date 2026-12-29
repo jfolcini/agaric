@@ -15,7 +15,7 @@
  * markdown.
  */
 
-import { Editor } from '@tiptap/core'
+import { Editor, type Extensions } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import Document from '@tiptap/extension-document'
@@ -121,7 +121,7 @@ const lowlight = createLowlight(common)
  * A real editor with the paste extension, hard breaks, headings, a code block,
  * tables and bullet lists.
  */
-async function buildEditor(content: object): Promise<Editor> {
+async function buildEditor(content: object, more: Extensions = []): Promise<Editor> {
   const { HtmlPaste } = await loadModule()
   return new Editor({
     element: document.createElement('div'),
@@ -141,6 +141,7 @@ async function buildEditor(content: object): Promise<Editor> {
       ListItem,
       CopyForms,
       HtmlPaste,
+      ...more,
     ],
     content,
   })
@@ -792,6 +793,42 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     const widths = Array.from({ length: table.childCount }, (_, i) => table.child(i).childCount)
     expect(widths).toEqual([2, 2])
     expect(table.child(1).child(0).child(0).toJSON().content).toEqual(PASTED_AFTER_ONE)
+  })
+
+  it('links the lines pasted into a table cell that are an address, but not in a plain paste', async () => {
+    const [ONE, TWO] = ['https://news.example/one', 'https://news.example/two']
+    const link = (text: string) => ({
+      type: 'text',
+      marks: [
+        expect.objectContaining({ type: 'link', attrs: expect.objectContaining({ href: text }) }),
+      ],
+      text,
+    })
+    editor = await buildEditor(TABLE_DOC, [Link])
+    const filled = () => editor?.state.doc.child(0).child(1).child(0).child(0).toJSON().content
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+
+    expect(paste(editor, `${ONE}\nand\n  ${TWO}`)).toBe(true)
+
+    expect(filled()).toEqual([
+      { type: 'text', text: 'one' },
+      link(ONE),
+      { type: 'hardBreak' },
+      { type: 'text', text: 'and' },
+      { type: 'hardBreak' },
+      link(TWO),
+    ])
+
+    editor.destroy()
+    editor = await buildEditor(TABLE_DOC, [Link])
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+    keyDown(editor, { key: 'V', ctrlKey: true, shiftKey: true })
+    expect(paste(editor, `${ONE}\n${TWO}`)).toBe(true)
+    expect(filled()).toEqual([
+      { type: 'text', text: `one${ONE}` },
+      { type: 'hardBreak' },
+      { type: 'text', text: TWO },
+    ])
   })
 
   it('leaves cells to the table they are pasted in, and takes them anywhere else', async () => {

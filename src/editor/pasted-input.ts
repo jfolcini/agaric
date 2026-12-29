@@ -61,6 +61,15 @@ export function parseUsableHtmlBody(html: string): HTMLElement | null {
   return body
 }
 
+/**
+ * The files a paste attaches. A program that copies text as HTML can put a picture of it beside it,
+ * as Excel does with its cells: the text is what is pasted then.
+ */
+export function pastedFiles(data: DataTransfer): File[] {
+  if (data.files.length === 0 || parseUsableHtmlBody(data.getData('text/html')) !== null) return []
+  return Array.from(data.files)
+}
+
 /** The Document text `html` carries, if it was copied in Agaric. */
 function copiedSource(html: string): string | null {
   if (!html.includes(COPIED_BLOCKS_ATTRIBUTE) || typeof DOMParser === 'undefined') return null
