@@ -26,6 +26,7 @@ import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
+import { carriesFiles, FILE_DROP_RING } from '@/lib/file-drag'
 import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -496,7 +497,7 @@ function EditableBlockInner({
   )
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
-    if (e.dataTransfer.types.includes('Files')) {
+    if (carriesFiles(e.dataTransfer)) {
       e.preventDefault()
       e.stopPropagation()
       setIsDragOver(true)
@@ -509,7 +510,7 @@ function EditableBlockInner({
     }
   }, [])
 
-  const handleDrop = useCallback(
+  const handleFileDrop = useCallback(
     async (e: React.DragEvent) => {
       e.preventDefault()
       e.stopPropagation()
@@ -521,17 +522,22 @@ function EditableBlockInner({
     [blockId, t],
   )
 
-  // A page dragged onto the block from a list (`page-drag.ts`) is linked at its
-  // end: a static block has no caret to drop at. On the block the editor is
+  // At rest the block takes a file as it does while edited. A page dragged onto
+  // it from a list (`page-drag.ts`) is linked at its end: a static block has no caret to drop at. On the block the editor is
   // on, `BlockLink` takes the drop where it lands.
-  const acceptPageDrag = useCallback(
+  const handleStaticDragOver = useCallback(
     (e: React.DragEvent) => {
+      handleDragOver(e)
       if (carriesPage(e.dataTransfer) && takesPageLink(content)) e.preventDefault()
     },
-    [content],
+    [content, handleDragOver],
   )
-  const dropPageLink = useCallback(
+  const handleStaticDrop = useCallback(
     async (e: React.DragEvent) => {
+      if (carriesFiles(e.dataTransfer)) {
+        await handleFileDrop(e)
+        return
+      }
       const pageId = droppedPageId(e.dataTransfer)
       if (pageId === null || !takesPageLink(content)) return
       e.preventDefault()
@@ -541,7 +547,7 @@ function EditableBlockInner({
         logger.warn('EditableBlock', 'linking a dropped page failed', { blockId, pageId })
       }
     },
-    [blockId, content],
+    [blockId, content, handleFileDrop],
   )
 
   const handlePaste = useCallback(
@@ -578,8 +584,10 @@ function EditableBlockInner({
         resolveTagStatus={resolveTagStatus}
         onSelect={onSelect}
         onMouseDown={keepEditorUntilClick}
-        onDragOver={acceptPageDrag}
-        onDrop={dropPageLink}
+        isDragOver={isDragOver}
+        onDragOver={handleStaticDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleStaticDrop}
         onRemoveBrokenLink={removeBrokenLink}
       />
     )
@@ -589,13 +597,13 @@ function EditableBlockInner({
     <section
       ref={wrapperRef}
       id={`editor-${blockId}`}
-      className={cn('block-editor rounded-md', isDragOver && 'ring-2 ring-ring bg-ring/5')}
+      className={cn('block-editor rounded-md', isDragOver && FILE_DROP_RING)}
       data-testid="block-editor"
       data-block-id={blockId}
       onBlur={blurSection}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
-      onDrop={(e) => void handleDrop(e)}
+      onDrop={(e) => void handleFileDrop(e)}
       onPaste={(e) => void handlePaste(e)}
     >
       {/* oxlint-disable-next-line react/static-components -- EditorSurface is a component reference READ from context (published once by useLazyRovingEditor via useState, see editor-surface-context.ts), not created here; the Compiler's heuristic can't see that a useContext() result used as a JSX tag is a stable module-scope component, not an inline definition (#4409) */}

@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import type { Page } from '@playwright/test'
 
-import { blurEditors, expect, focusBlockById, test, waitForBoot } from './helpers'
+import { blurEditors, expect, focusBlockById, ipc, pageTitle, test, waitForBoot } from './helpers'
 import {
   backendTexts,
   caret,
@@ -24,6 +24,10 @@ const program = (name: string): string =>
     path.join(import.meta.dirname, `../src/editor/__tests__/clipboard-html/${name}.html`),
     'utf8',
   )
+
+/** A green square, 40 by 40. */
+const PICTURE =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAMElEQVR42u3NQQkAAAgEsCtiD5OZ3xKCn8H+S0+9iFgsFovFYrFYLBaLxWKxWHxnASGb9P0CWsCZAAAAAElFTkSuQmCC'
 
 /** Copy `text`, and `html` beside it when given, as another program does: byte for byte. */
 async function copyFrom(page: Page, text: string, html?: string): Promise<void> {
@@ -213,4 +217,61 @@ test.describe('What other programs copy pastes as what it was (#8033) @editor @p
       })
     }
   }
+
+  test('cells and lines in a page’s title are one line of it', async ({ page }) => {
+    const pageId = await writeAfter(page, 'block', 'text', '')
+    await blurEditors(page)
+    const title = pageTitle(page)
+    await copyFrom(
+      page,
+      'Bread\t2\r\nMilk\t1\r\n',
+      '<table><tr><td>Bread</td><td>2</td></tr></table>',
+    )
+    await title.click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Control+v')
+    await expect(title).toHaveText('Pasted in block mode Bread 2 Milk 1')
+    await expect(title.locator('*')).toHaveCount(0)
+    await title.blur()
+    await expect
+      .poll(
+        async () =>
+          (await ipc<{ content: string }>(page, 'get_block', { blockId: pageId })).content,
+      )
+      .toBe('Pasted in block mode Bread 2 Milk 1')
+  })
+})
+
+test('a picture dropped on a line at rest is attached to it and shows under it @attachments @editor', async ({
+  page,
+}) => {
+  const { ids } = await seedPage(page, 'Dropped on', [
+    [0, 'the line'],
+    [0, 'the other'],
+  ])
+  await openPageByTitle(page, 'Dropped on')
+  await focusBlockById(page, ids[1] as string)
+  const line = page.locator(`[data-testid="block-static"][data-block-id="${ids[0]}"]`)
+
+  const drag = (type: string) =>
+    line.evaluate(
+      async (el, [name, picture]) => {
+        const dataTransfer = new DataTransfer()
+        const blob = await (await fetch(picture as string)).blob()
+        dataTransfer.items.add(new File([blob], 'leaf.png', { type: 'image/png' }))
+        el.dispatchEvent(
+          new DragEvent(name as string, { dataTransfer, bubbles: true, cancelable: true }),
+        )
+      },
+      [type, PICTURE],
+    )
+  await drag('dragover')
+  await expect(line).toHaveClass(/ring-2/)
+  await drag('drop')
+
+  await expect(line).not.toHaveClass(/ring-2/)
+  await expect(page.getByRole('img', { name: 'leaf.png' })).toBeVisible()
+  const rows = await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: ids[0] })
+  expect(rows.map((row) => row.filename)).toEqual(['leaf.png'])
 })
