@@ -18,7 +18,7 @@ export function pageNameHandlers(pages: readonly NamedPage[] = []): TypedInvokeH
     list_page_aliases_by_prefix: (args) =>
       pages.flatMap(({ id, title, aliases = [] }) =>
         aliases
-          .filter((alias) => alias.toLowerCase().startsWith(args['prefix'] as string))
+          .filter((alias) => alias.toLowerCase().includes(args['prefix'] as string))
           .map((alias): [string, string, string] => [id, alias, title]),
       ),
   }

@@ -62,8 +62,8 @@ export function TagsModeBody({
   t,
 }: {
   onEscalate: (q: string) => void
-  /** Told the text its rows are for, with each answer. */
-  onAnswer: (query: string) => void
+  /** Told the text its rows are for, with each answer, and `null` as they leave. */
+  onAnswer: (query: string | null) => void
   t: ReturnType<typeof useTranslation>['t']
 }): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
@@ -127,6 +127,8 @@ export function TagsModeBody({
         setLoading(false)
       })
   }, [debouncedQuery, currentSpaceId, spaceIsReady, tagsGen, surfaceTagsFailureOnce, onAnswer, t])
+
+  useEffect(() => () => onAnswer(null), [onAnswer])
 
   // Until the typed text is answered, the older rows it is in stay up.
   const answered = answer.query === filter

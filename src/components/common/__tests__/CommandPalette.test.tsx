@@ -3243,10 +3243,14 @@ describe('CommandPalette — the row Enter takes', () => {
     expect(openPageTitle()).toBe('Current')
   })
 
-  it('is no answer while an input method composes', async () => {
+  it.each([
+    { isComposing: true },
+    // WebKit ends the composition before the Enter that confirms it.
+    { keyCode: 229 },
+  ])('is no answer while an input method composes (%j)', async (composing) => {
     const answer = holdSearches()
     type('recipes')
-    fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(input(), { key: 'Enter', ...composing })
     await answer('recipes', [makePageRow('REC', 'Recipes')])
     expect(openPageTitle()).toBe('Current')
   })
@@ -3292,18 +3296,74 @@ describe('CommandPalette — the row Enter takes', () => {
     expect(lit()).toEqual([screen.getAllByRole('option')[0]?.dataset['testid']])
   })
 
-  it('stays the one the arrow keys chose while the answer lands, if it is still there', async () => {
-    const answer = holdSearches()
-    const [road, ruby, rust] = ['Ra', 'Rab', 'Raby'].map((title) => makePageRow(title, title))
-    type('r')
-    await answer('r', [road, ruby, rust] as SearchRow[])
-    type('ra')
-    fireEvent.keyDown(input(), { key: 'ArrowDown' })
-    expect(lit()).toEqual(['palette-page-header-Rab'])
-    await answer('ra', [road, ruby] as SearchRow[])
-    expect(lit()).toEqual(['palette-page-header-Rab'])
+  it.each([{ key: 'ArrowDown' }, { key: 'j', ctrlKey: true }])(
+    'stays the one %j chose while the answer lands, if it is still there',
+    async (move) => {
+      const answer = holdSearches()
+      const [road, ruby, rust] = ['Ra', 'Rab', 'Raby'].map((title) => makePageRow(title, title))
+      type('r')
+      await answer('r', [road, ruby, rust] as SearchRow[])
+      type('ra')
+      fireEvent.keyDown(input(), move)
+      expect(lit()).toEqual(['palette-page-header-Rab'])
+      await answer('ra', [road, ruby] as SearchRow[])
+      expect(lit()).toEqual(['palette-page-header-Rab'])
+      fireEvent.keyDown(input(), { key: 'Enter' })
+      expect(openPageTitle()).toBe('Rab')
+    },
+  )
+
+  it('waits for the tags again when # mode is entered a second time', async () => {
+    const tags = {
+      items: [Object.assign(makePageRow('T1', 'garden'), { block_type: 'tag' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    }
+    mockedSearchBlocks.mockResolvedValueOnce(tags)
+    type('#')
+    await screen.findByTestId('palette-tag-T1')
+    act(() => useCommandPaletteStore.getState().setMode('search'))
+    let resolve!: (r: typeof tags) => void
+    mockedSearchBlocks.mockReturnValue(
+      new Promise((r) => {
+        resolve = r
+      }),
+    )
+    type('#')
     fireEvent.keyDown(input(), { key: 'Enter' })
-    expect(openPageTitle()).toBe('Rab')
+    await act(async () => resolve(tags))
+    expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden')
+  })
+
+  it('is the first row after each change of mode', async () => {
+    act(() => {
+      seedRecentPagesStore(
+        ['One', 'Two', 'Three'].map((title) => ({
+          pageId: title,
+          title,
+          visitedAt: '2026-05-01T00:00:00Z',
+        })),
+      )
+    })
+    mockedSearchBlocks.mockResolvedValue({
+      items: ['garden', 'grass'].map((name) =>
+        Object.assign(makePageRow(name, name), { block_type: 'tag' }),
+      ),
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    const first = () => [screen.getAllByRole('option')[0]?.dataset['testid']]
+    for (const prefix of ['>', '#', '?', '#']) {
+      type(prefix)
+      await waitFor(() => expect(useCommandPaletteStore.getState().query).toBe(''))
+      if (prefix === '#') await screen.findByTestId('palette-tag-garden')
+      expect([prefix, lit()]).toEqual([prefix, first()])
+      act(() => useCommandPaletteStore.getState().setMode('search'))
+      expect(screen.getByTestId('palette-recents-group')).toBeInTheDocument()
+      expect([`${prefix} left`, lit()]).toEqual([`${prefix} left`, first()])
+    }
   })
 
   it('is the page to link, after [[ typed where Ctrl+O opened the palette', async () => {

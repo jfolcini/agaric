@@ -207,8 +207,12 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
   )
 }
 
-/** cmdk's keys that move its choice. */
 const MOVE_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
+
+/** Whether cmdk moves its choice on this key; Ctrl+J, K, N and P are its other arrows. */
+function movesChoice(e: React.KeyboardEvent): boolean {
+  return MOVE_KEYS.has(e.key) || (e.ctrlKey && ['j', 'k', 'n', 'p'].includes(e.key))
+}
 
 const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
   commands: 'palette.commandsPlaceholder',
@@ -444,9 +448,6 @@ export function PaletteBody({
       setLoading(false)
       return
     }
-    // A null space means "don't search" (searchBlocksPartitioned
-    // rejects an empty scope). `spaceIsReady` can be true while `currentSpaceId`
-    // is still null, so guard on the id too.
     if (!spaceIsReady) return
     if (effectiveQuery.length === 0) {
       // Also invalidate any in-flight search and drop the loading shimmer.
@@ -460,6 +461,7 @@ export function PaletteBody({
       return
     }
     const nothing = { ...NO_ANSWER, query: effectiveQuery, linkMode }
+    // `spaceIsReady` can be true with no space, and `searchBlocksPartitioned` rejects that scope.
     if (currentSpaceId == null) {
       setAnswer(nothing)
       return
@@ -803,13 +805,15 @@ export function PaletteBody({
     if (e.key === 'Enter') {
       newTabRef.current = e.metaKey || e.ctrlKey
       // The rows on screen are another text's; `takeAnswer` runs the row this one gets.
-      if (answerPending && !arrowedRef.current && !e.nativeEvent.isComposing) {
+      // oxlint-disable-next-line typescript/no-deprecated -- WebKit marks the Enter that confirms an input method's word by keyCode 229 alone
+      const composing = e.nativeEvent.isComposing || e.keyCode === 229
+      if (answerPending && !arrowedRef.current && !composing) {
         e.preventDefault()
         enterWaitsRef.current = true
       }
       return
     }
-    if (MOVE_KEYS.has(e.key)) arrowedRef.current = true
+    if (movesChoice(e)) arrowedRef.current = true
     if (e.key === 'Backspace') {
       // Backspace on an empty input in commands mode returns to search mode
       // (mirrors VSCode's Cmd+P ↔ Cmd+Shift+P toggle).
@@ -1019,7 +1023,7 @@ export function PaletteBody({
   })
   // Reopened while it still leaves, the palette is the same one with other recent pages.
   const firstRecent = recents[0]?.id
-  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, best, firstRecent])
+  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, best, firstRecent, mode])
 
   const renderGroups = (shown: typeof groups) => (
     <SearchModeGroups
