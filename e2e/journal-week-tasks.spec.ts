@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
@@ -79,7 +80,7 @@ for (const [name, width] of [
       ).toBeVisible()
     })
 
-    test(`a task planned for one day and due on another moves only the date it is dragged by, in ${name} @journal`, async ({
+    test(`a task planned for one day and due on another is under its plan, and a drag moves that alone, in ${name} @journal`, async ({
       page,
     }) => {
       await waitForBoot(page)
@@ -87,7 +88,8 @@ for (const [name, width] of [
         { content: 'Send the parcel', todo: 'TODO', scheduled: WEDNESDAY, due: FRIDAY },
       ])
       await openNextWeek(page)
-      await expect(row(day(page, FRIDAY), 'Send the parcel')).toBeVisible()
+      await expect(row(day(page, WEDNESDAY), 'Send the parcel')).toBeVisible()
+      await expect(row(day(page, FRIDAY), 'Send the parcel')).toHaveCount(0)
 
       await dragTo(
         row(day(page, WEDNESDAY), 'Send the parcel'),
@@ -95,7 +97,6 @@ for (const [name, width] of [
       )
       await expect(row(day(page, THURSDAY), 'Send the parcel')).toBeVisible()
       await expect(row(day(page, WEDNESDAY), 'Send the parcel')).toHaveCount(0)
-      await expect(row(day(page, FRIDAY), 'Send the parcel')).toBeVisible()
       expect(await ipc(page, 'get_block', { blockId: id })).toMatchObject({
         scheduled_date: THURSDAY,
         due_date: FRIDAY,
@@ -103,6 +104,27 @@ for (const [name, width] of [
     })
   })
 }
+
+test('a task without a date on a day’s page is under that day, not under No date @journal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: COLUMNS, height: 1200 })
+  await waitForBoot(page)
+  const parentId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: THURSDAY,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  await seedSearchBlocks(page, [
+    { content: 'Bring the charger', todo: 'TODO', parentId },
+    { content: 'Fix the lamp', todo: 'TODO' },
+  ])
+  await openNextWeek(page)
+  await expect(row(day(page, THURSDAY), 'Bring the charger')).toBeVisible()
+  const noDate = page.getByRole('region', { name: 'No date' })
+  await expect(row(noDate, 'Fix the lamp')).toBeVisible()
+  await expect(row(noDate, 'Bring the charger')).toHaveCount(0)
+})
 
 test('a long task shortens itself before its page’s name @journal', async ({ page }) => {
   await page.setViewportSize({ width: LIST, height: 1200 })

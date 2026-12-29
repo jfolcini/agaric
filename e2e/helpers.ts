@@ -1800,6 +1800,14 @@ export async function blurEditors(page: Page) {
   )
 }
 
+/** List the Agenda without headings, where a row says the date that its heading would. */
+export async function ungroupAgenda(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('list', { name: 'Group by' }).getByText('None', { exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('agenda-group-header')).toHaveCount(0)
+}
+
 /**
  * Writes closer than the undo group window join one undo step: the page's own entries by the
  * browser's clock, and the positional undo that an agent's or a peer's write falls back to by

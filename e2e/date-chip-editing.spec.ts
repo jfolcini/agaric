@@ -12,6 +12,7 @@ import {
   reopenPage,
   settleBackend,
   test,
+  ungroupAgenda,
   waitForBoot,
 } from './helpers'
 
@@ -93,6 +94,7 @@ test.describe('Agenda due-date chip editor @editor @journal', () => {
   ]) {
     test(`"${input}" + Enter moves the due date and it persists`, async ({ page }) => {
       await openAgenda(page)
+      await ungroupAgenda(page)
       await expect(submitReportChip(page)).toHaveText('Yesterday')
 
       const popover = await typeIntoChipEditor(page, input, parsed)

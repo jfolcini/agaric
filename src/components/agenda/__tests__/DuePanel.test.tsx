@@ -1609,6 +1609,22 @@ describe('DuePanel', () => {
       },
     )
 
+    it('a past day’s page leaves out an open task that stands under today by now', async () => {
+      const planned = { todo_state: 'TODO', scheduled_date: '2026-11-24' }
+      mockedListBlocks.mockResolvedValue({
+        items: [
+          makeBlock({ id: 'LATE', content: 'Planned for then', ...planned }),
+          makeBlock({ id: 'OPEN', content: 'Due on Friday', ...planned, due_date: '2026-11-27' }),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      render(<DuePanel date="2026-11-24" />)
+      const [row] = await findRows(1)
+      expect(row).toHaveTextContent('Planned for then')
+    })
+
     it('a coming day’s page says the other date of a task that stands there (#7590)', async () => {
       mockedListBlocks.mockResolvedValue(emptyResponse)
       mockedQueryByProperty.mockResolvedValue({

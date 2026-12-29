@@ -118,7 +118,8 @@ describe('setRowTaskState', () => {
   })
 
   it('steps to the next state from the one the task has, not the one its row still shows', async () => {
-    const drawn = task('TODO')
+    // A copy: the mock hands out the row it goes on writing to.
+    const drawn = { ...task('TODO') }
     await Promise.all([setRowTaskState(drawn, 'next'), setRowTaskState(drawn, 'next')])
     expect(read().todo_state).toBe('DONE')
   })

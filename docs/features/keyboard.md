@@ -45,7 +45,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Alt+.` | Zoom in to the focused block |
 | `Escape` | Zoom back out |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into a heading of that level, taking off its list style (in page mode, every block the selection touches) |
-| `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state |
+| `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda and the journal's task lists, the row's |
 | `Ctrl+Shift+1` / `2` / `3` | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |

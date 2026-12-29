@@ -426,6 +426,20 @@ describe('AgendaView', () => {
     expect(JSON.parse(results.dataset['pageTitles'] ?? '[]')).toEqual([['DAY', '2026-11-27']])
   })
 
+  it('reads the tasks again when the day turns: the date filters count from today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-11-25T23:50:00'))
+      render(<AgendaView />)
+      await waitFor(() => expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(1))
+      vi.setSystemTime(new Date('2026-11-26T08:00:00'))
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(2))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   // 6. Resolves page titles via batchResolve
   it('resolves page titles via batchResolve', async () => {
     mockedExecuteAgendaFilters.mockResolvedValue({

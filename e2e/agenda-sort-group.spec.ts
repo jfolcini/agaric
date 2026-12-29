@@ -11,7 +11,7 @@ import { expect, ipc, navigateToView, settleBackend, test, waitForBoot } from '.
  * Default TODO + DOING list (seed.ts), grouped by state:
  *   DOING: Fix login bug (due today, P1), Review pull requests (due today, P2)
  *   TODO:  Submit report (yesterday), Buy groceries (today),
- *          Ship v2.0 release (tomorrow), Design new dashboard (next week)
+ *          Ship v2.0 release (planned today), Design new dashboard (planned tomorrow)
  * The default grouping, by date, orders them differently.
  */
 
@@ -60,7 +60,8 @@ test('Sort by and Group by choices are kept across a trip to Pages @journal', as
  * Group by Date and None, Sort by Date and State. Ungrouped, the rows
  * follow Sort by: by date the overdue task leads and today's DOING tasks
  * precede today's TODO one; by state both DOING tasks lead (BY_STATE). By
- * date, the seed's tasks fall in Overdue, Today, Tomorrow and next week's day.
+ * date, the seed's tasks fall in Overdue, Today and Tomorrow: the two that are
+ * due later are under the day they are planned for.
  */
 const BY_DATE = [
   /Submit report/,
@@ -76,22 +77,14 @@ const BY_DATE_THEN_PRIORITY = [
   /Submit report/,
   /Fix login bug/,
   /Buy groceries/,
-  /Review pull requests/,
   /Ship v2\.0 release/,
+  /Review pull requests/,
   /Design new dashboard/,
 ]
 
 test('Group by Date and None, Sort by Date and State order the rows, and the choice is kept @journal', async ({
   page,
 }) => {
-  const nextWeek = new Date()
-  nextWeek.setDate(nextWeek.getDate() + 7)
-  const nextWeekLabel = nextWeek.toLocaleDateString('en', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    ...(nextWeek.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
-  })
   await waitForBoot(page)
   await page.getByRole('tab', { name: 'Agenda view' }).click()
   const view = page.getByRole('button', { name: 'View', exact: true })
@@ -100,12 +93,7 @@ test('Group by Date and None, Sort by Date and State order the rows, and the cho
   const headers = page.getByTestId('agenda-group-header')
   const rows = page.getByTestId('agenda-results-item')
 
-  await expect(headers).toHaveText([
-    /^Overdue/,
-    /^Today/,
-    /^Tomorrow/,
-    new RegExp(`^${nextWeekLabel}`),
-  ])
+  await expect(headers).toHaveText([/^Overdue/, /^Today/, /^Tomorrow/])
   await expect(rows).toHaveText(BY_DATE_THEN_PRIORITY)
   await view.click()
   await sortBy.getByText('Date', { exact: true }).click()
@@ -162,7 +150,9 @@ test(
   },
 )
 
-test('Load more lists the tasks past the first page @journal', async ({ page }) => {
+test('with finished tasks in it too, Load more lists the tasks past the first page @journal', async ({
+  page,
+}) => {
   await waitForBoot(page)
   const spaceId = SEED_IDS.SPACE_PERSONAL
   const pageId = await ipc<string>(page, 'create_page_in_space', {
@@ -182,13 +172,19 @@ test('Load more lists the tasks past the first page @journal', async ({ page }) 
   await settleBackend(page)
   await page.getByRole('tab', { name: 'Agenda view' }).click()
 
-  // The seed's six open tasks and the 205 above; a page holds 200.
+  // The seed's six open tasks and the 205 above, all of them read.
   const count = page.getByTestId('agenda-view').locator('output.sr-only')
+  await expect(count).toHaveText('211 results')
+  await page.getByRole('button', { name: 'Edit State: TODO, DOING filter', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'DONE', exact: true }).check()
+  await page.keyboard.press('Escape')
+
+  // With the seed's two finished ones a page holds 200.
   await expect(count).toHaveText('200 results')
   await expect(page.getByTestId('agenda-partial-order-notice')).toBeVisible()
 
   await page.getByRole('button', { name: 'Load more tasks', exact: true }).click()
-  await expect(count).toHaveText('211 results')
+  await expect(count).toHaveText('213 results')
   await expect(page.getByRole('button', { name: 'Load more tasks', exact: true })).toHaveCount(0)
   await expect(page.getByTestId('agenda-partial-order-notice')).toHaveCount(0)
 })

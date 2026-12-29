@@ -32,6 +32,7 @@ const REAL_BACKEND_SPECS = [
   'advanced-query-saved-views.spec.ts',
   'advanced-query-sort.spec.ts',
   'agenda-advanced.spec.ts',
+  'agenda-every-task.spec.ts',
   'agenda-filter-builder.spec.ts',
   'agenda-projected-repeat.spec.ts',
   'agenda-sort-group.spec.ts',
