@@ -61,6 +61,13 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
 import { isAndroid } from '@/lib/platform'
+import {
+  PREFERENCES,
+  readPreference,
+  removePreference,
+  type PreferenceDefinition,
+  writePreference,
+} from '@/lib/preferences'
 
 interface BugReportDialogProps {
   open: boolean
@@ -76,6 +83,17 @@ interface BugReportDialogProps {
 
 const MODULE = 'BugReportDialog'
 
+/** What a report left unsent holds, unless the crash screen brings another text. */
+function startingText(draft: PreferenceDefinition<string>, initial = ''): string {
+  const typed = readPreference(draft)
+  return typed.includes(initial) ? typed : initial
+}
+
+function clearDraft(): void {
+  removePreference(PREFERENCES.bugReportTitleDraft)
+  removePreference(PREFERENCES.bugReportDescriptionDraft)
+}
+
 export function BugReportDialog({
   open,
   onOpenChange,
@@ -85,8 +103,8 @@ export function BugReportDialog({
 }: BugReportDialogProps): React.ReactElement {
   const { t } = useTranslation()
 
-  const [title, setTitle] = useState<string>(initialTitle ?? '')
-  const [description, setDescription] = useState<string>(initialDescription ?? '')
+  const [title, setTitle] = useState<string>('')
+  const [description, setDescription] = useState<string>('')
   const [includeLogs, setIncludeLogs] = useState<boolean>(false)
   const [redact, setRedact] = useState<boolean>(true)
   const [confirmed, setConfirmed] = useState<boolean>(false)
@@ -124,12 +142,12 @@ export function BugReportDialog({
     },
   })
 
-  // Reset form when re-opening, and load metadata lazily on open.
+  // Reset the form when re-opening, but for the text typed, and load metadata lazily on open.
   useEffect(() => {
     if (!open) return
-    // oxlint-disable-next-line react/set-state-in-effect -- re-opening resets every field to the incoming props; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
-    setTitle(initialTitle ?? '')
-    setDescription(initialDescription ?? '')
+    // oxlint-disable-next-line react/set-state-in-effect -- re-opening resets every field to the incoming props or the kept text; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
+    setTitle(startingText(PREFERENCES.bugReportTitleDraft, initialTitle))
+    setDescription(startingText(PREFERENCES.bugReportDescriptionDraft, initialDescription))
     setIncludeLogs(false)
     setRedact(true)
     setConfirmed(false)
@@ -308,6 +326,7 @@ export function BugReportDialog({
         )
         return
       }
+      clearDraft()
       notify.success(t('bugReport.submitted'))
       // PEND-bug-report-zip-affordance: with logs ON, stay open so the
       // user can re-trigger Download zip if needed. With logs OFF there
@@ -392,8 +411,14 @@ export function BugReportDialog({
             description={description}
             includeLogs={includeLogs}
             redact={redact}
-            onTitleChange={setTitle}
-            onDescriptionChange={setDescription}
+            onTitleChange={(next) => {
+              setTitle(next)
+              writePreference(PREFERENCES.bugReportTitleDraft, next)
+            }}
+            onDescriptionChange={(next) => {
+              setDescription(next)
+              writePreference(PREFERENCES.bugReportDescriptionDraft, next)
+            }}
             onIncludeLogsChange={setIncludeLogs}
             onRedactChange={setRedact}
           />
@@ -469,7 +494,10 @@ export function BugReportDialog({
             loadingLogs={loadingLogs}
             metadataReady={metadata != null}
             bodyLength={body.length}
-            onCancel={() => onOpenChange(false)}
+            onCancel={() => {
+              clearDraft()
+              onOpenChange(false)
+            }}
             onCopy={() => {
               void handleCopy()
             }}

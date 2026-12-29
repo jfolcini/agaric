@@ -84,6 +84,7 @@ function setupDefaultIpcMocks() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   // Default to `true` (browser opened) so existing tests assert
   // The success path. The failure-path test below overrides this.
   openUrlMock.mockResolvedValue(true)
@@ -983,6 +984,78 @@ describe('BugReportDialog', () => {
       t('bugReport.fieldDescriptionLabel'),
     ) as HTMLTextAreaElement
     expect(descInput.value).toBe('stack trace here')
+  })
+
+  describe('a report left unsent', () => {
+    const titleField = () => screen.getByLabelText(t('bugReport.fieldTitleLabel'))
+    const descriptionField = () => screen.getByLabelText(t('bugReport.fieldDescriptionLabel'))
+    interface Crash {
+      initialTitle: string
+      initialDescription: string
+    }
+    /** Each opening mounts the dialog anew, as `LazyOverlay` does. */
+    const openAnew = (crash?: Crash) =>
+      render(<BugReportDialog open onOpenChange={() => {}} {...crash} />)
+
+    async function writeReport(user: ReturnType<typeof userEvent.setup>, crash?: Crash) {
+      const view = openAnew(crash)
+      await user.type(titleField(), 'Lost')
+      await user.type(descriptionField(), 'It went away')
+      await screen.findByText(/0\.1\.0/)
+      return view
+    }
+
+    it('is there when the dialog opens again after Escape, with the consent asked anew', async () => {
+      const user = userEvent.setup()
+      const view = await writeReport(user)
+      await user.click(screen.getByRole('checkbox'))
+      await user.keyboard('{Escape}')
+      view.unmount()
+
+      openAnew()
+      expect(titleField()).toHaveValue('Lost')
+      expect(descriptionField()).toHaveValue('It went away')
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
+
+    it.each([
+      [
+        'Cancel',
+        (user: ReturnType<typeof userEvent.setup>) =>
+          user.click(screen.getByRole('button', { name: t('bugReport.cancel') })),
+      ],
+      [
+        'opening the issue',
+        async (user: ReturnType<typeof userEvent.setup>) => {
+          await user.click(screen.getByRole('checkbox'))
+          await user.click(screen.getByRole('button', { name: t('bugReport.openIssue') }))
+        },
+      ],
+    ])('%s ends it', async (_name, end) => {
+      const user = userEvent.setup()
+      const view = await writeReport(user)
+      await end(user)
+      view.unmount()
+
+      openAnew()
+      expect(titleField()).toHaveValue('')
+      expect(descriptionField()).toHaveValue('')
+    })
+
+    it('a crash brings its own text, and what is added to that is kept', async () => {
+      const user = userEvent.setup()
+      const crash = { initialTitle: 'boom', initialDescription: 'at x.ts' }
+      const plain = await writeReport(user)
+      plain.unmount()
+
+      const crashed = await writeReport(user, crash)
+      expect(titleField()).toHaveValue('boomLost')
+      crashed.unmount()
+
+      openAnew(crash)
+      expect(titleField()).toHaveValue('boomLost')
+      expect(descriptionField()).toHaveValue('at x.tsIt went away')
+    })
   })
 
   // ─── useDialogOrSheet('dialog') viewport switch ─────────────

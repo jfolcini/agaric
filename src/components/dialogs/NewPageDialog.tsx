@@ -49,6 +49,7 @@ import { type BlockRow, commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { insertTemplateBlocks, loadTemplatePages } from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
@@ -149,7 +150,9 @@ export function NewPageDialog({
   const Body = isMobile ? SheetBody : DialogBody
   const formId = useId()
   const headingId = useId()
-  const [title, setTitle] = useState(initialTitle)
+  // The title a slip closed the dialog on, unless this opening brings its own.
+  const [startTitle] = useState(() => initialTitle || readPreference(PREFERENCES.newPageDraft))
+  const [title, setTitle] = useState(startTitle)
   const [result, setResult] = useState<SearchResult>(NO_RESULT)
   const { createError, clearCreateError, createPage } = usePageCreation()
   // From Enter until the page opens: a second Enter must not create twice.
@@ -229,8 +232,8 @@ export function NewPageDialog({
   }, SEARCH_DEBOUNCE_MS)
 
   useEffect(() => {
-    if (initialTitle.trim() !== '') search.schedule(initialTitle)
-  }, [initialTitle, search])
+    if (startTitle.trim() !== '') search.schedule(startTitle)
+  }, [startTitle, search])
 
   const name = title.trim()
   const existing = result.name === name ? result.existing : undefined
@@ -239,6 +242,7 @@ export function NewPageDialog({
 
   const openPage: typeof onOpenPage = (...page) => {
     search.cancel()
+    removePreference(PREFERENCES.newPageDraft)
     openedPageRef.current = true
     onOpenPage(...page)
     onOpenChange(false)
@@ -311,6 +315,7 @@ export function NewPageDialog({
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value)
+                writePreference(PREFERENCES.newPageDraft, e.target.value)
                 clearCreateError()
                 search.schedule(e.target.value)
               }}
@@ -396,7 +401,13 @@ export function NewPageDialog({
           )}
         </Body>
         <Footer>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              removePreference(PREFERENCES.newPageDraft)
+              onOpenChange(false)
+            }}
+          >
             {t('newPageDialog.cancel')}
           </Button>
           {existing ? (
