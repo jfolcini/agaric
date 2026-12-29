@@ -7,9 +7,11 @@ import {
   focusBlock,
   focusBlockById,
   ipc,
+  navigateToView,
   openPage,
   pickWithEnter,
   saveBlock,
+  seedSearchBlocks,
   test,
   touchLongPress,
   waitForBoot,
@@ -18,8 +20,8 @@ import {
 /**
  * A middle click on something that opens a page, or "Open in new tab" in its
  * right-click menu, opens the page in a background tab: the tab strip gains
- * it and the current view stays on screen. A Ctrl/Cmd+click on a link does the
- * same, and Alt+Enter at a link follows it, in block mode and page mode. A
+ * it and the current view stays on screen. A Ctrl/Cmd+click on a link or a
+ * query's result does the same, and Alt+Enter at a link follows it, in block mode and page mode. A
  * `((ref))` opened behind lands on its block once its tab is brought forward.
  *
  * Seed data (tauri-mock): "Getting Started" holds a [[Quick Notes]] link, and
@@ -156,6 +158,65 @@ test.describe('Background tabs @pages @mobile @search', () => {
     await (await queryTablePageName(page)).click({ button: 'right' })
 
     await expectOnlyOpenInNewTabMenu(page)
+  })
+})
+
+test.describe('Query results @search @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await seedSearchBlocks(page, [{ content: 'Behind spec', todo: 'TODO' }])
+    await navigateToView(page, 'Advanced query')
+    await page.getByRole('searchbox').fill('behind spec')
+  })
+
+  const RESULTS = {
+    List: (page: Page) => page.getByTestId('query-result-item'),
+    Table: (page: Page) =>
+      page.getByRole('row').getByRole('button', { name: 'Behind spec', exact: true }),
+    Board: (page: Page) => page.getByTestId('query-board-card'),
+  }
+  for (const [view, resultIn] of Object.entries(RESULTS)) {
+    test(`a result in the ${view} opens behind it, and in the side pane`, async ({ page }) => {
+      await page.getByRole('radio', { name: view, exact: true }).click()
+      const result = resultIn(page)
+      await expect(result).toHaveCount(1)
+      const behind = tabs(page).filter({ hasText: 'Projects' })
+
+      await result.click({ button: 'middle' })
+      await expect(behind).toHaveCount(1)
+      await result.click({ modifiers: ['ControlOrMeta'] })
+      await expect(behind).toHaveCount(2)
+      await result.click({ modifiers: ['Shift'] })
+      await expect(
+        page.getByRole('complementary', { name: 'Side pane: Projects', exact: true }),
+      ).toBeVisible()
+      await expect(result).toBeVisible()
+      await expect(behind).toHaveCount(2)
+    })
+  }
+
+  test('right click on a task has the Agenda’s menu, whose calendar sets its date', async ({
+    page,
+  }) => {
+    const row = page.getByTestId('query-result-item')
+    await expect(row).toHaveCount(1)
+    await row.click({ button: 'right' })
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'Due today',
+      'Tomorrow',
+      'Next week',
+      'Pick a date…',
+      'Set priority 1',
+      'Cancel task',
+      'Open in new tab',
+    ])
+    await page.getByRole('menuitem', { name: 'Pick a date…' }).click()
+    const calendar = page.getByRole('dialog', { name: 'Reschedule' })
+    await expect(calendar).toBeVisible()
+    await calendar.getByRole('button', { name: /Tomorrow/ }).click()
+    await expect(calendar).toHaveCount(0)
+    await expect(row.getByRole('button', { name: /^Tomorrow, Due/ })).toBeVisible()
+    await expect(row).toBeFocused()
   })
 })
 

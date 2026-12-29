@@ -63,6 +63,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.sortCount': 'Número de bloques',
   'advancedQuery.group.more_one': '{{count}} grupo más',
   'advancedQuery.group.more_other': '{{count}} grupos más',
+  'advancedQuery.group.showAll': 'Mostrar los {{total}}',
   'advancedQuery.group.none': 'Ninguno',
   'advancedQuery.group.tag': 'Etiqueta',
   'advancedQuery.group.page': 'Página',
@@ -143,6 +144,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.addFilter': 'Añadir filtro',
   'advancedQuery.builder.addGroup': 'Añadir grupo',
   'advancedQuery.builder.removeNode': 'Quitar {{kind}}',
+  'advancedQuery.builder.emptyGroup': 'Aún no hay condiciones: este grupo no cambia nada',
   'advancedQuery.builder.emptyGroupAnd': 'Aún no hay condiciones: coinciden todos los bloques',
   'advancedQuery.builder.emptyGroupOr': 'Aún no hay condiciones: no coincide ningún bloque',
   'advancedQuery.savedViews.saveError': 'No se ha podido guardar la vista',
@@ -323,6 +325,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'No se ha podido copiar la definición de la propiedad',
   'propertiesView.renameDescription':
     'Todos los bloques de este espacio que tienen {{key}}, incluidos los de la papelera, reciben la nueva clave.',
+  'propertiesView.keySigns':
+    'Un nombre solo lleva las letras de la a a la z, cifras, “-” y “_”, 64 como máximo',
   'propertiesView.reservedKey': '{{key}} lo usa la aplicación',
   'propertiesView.renamed': 'Se ha cambiado el nombre de {{from}} a {{to}}',
   'propertiesView.renameFailed': 'No se ha podido cambiar el nombre de la propiedad',

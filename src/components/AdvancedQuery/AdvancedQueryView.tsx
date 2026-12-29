@@ -33,7 +33,7 @@ import { useTranslation } from 'react-i18next'
 import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
 import { boardColumns } from '@/components/AdvancedQuery/board-columns'
 import { FilterGroup } from '@/components/AdvancedQuery/FilterGroup'
-import { GroupedResults } from '@/components/AdvancedQuery/GroupedResults'
+import { GroupedResults, type GroupedQuery } from '@/components/AdvancedQuery/GroupedResults'
 import {
   builderLeafLabel,
   isEmptyQuery,
@@ -97,11 +97,13 @@ const staleClass = (layout: QueryViewMode): string =>
 /** The results as the layout asked for has them; a board draws its own. */
 function ResultRows({
   view,
+  query,
   groups,
   groupBy,
   ...table
 }: ResultTableProps & {
   view: QueryViewMode
+  query: GroupedQuery
   groups: QueryGroup[] | null
   groupBy: GroupSpec | null
   onNavigate: (pageId: string) => void
@@ -120,6 +122,7 @@ function ResultRows({
   }
   return (
     <GroupedResults
+      query={query}
       groups={groups}
       groupBy={groupBy}
       pageTitles={pageTitles}
@@ -400,6 +403,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
 
                 <ResultRows
                   view={layout}
+                  query={{ filterExpr, fulltext: controls.fulltext, sort: controls.sort }}
                   results={results}
                   groups={groups}
                   groupBy={controls.groupBy}

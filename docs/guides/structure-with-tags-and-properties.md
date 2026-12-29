@@ -40,7 +40,7 @@ A list you look at often, but that belongs to no page, can be a saved view:
 2. Press *Add filter* and choose what the results must have.
 3. Open *Saved views*, choose *Save current view…*, give it a name and press *Save*.
 
-It is under *Saved views* from then on, on every device you sync.
+It is under *Saved views* from then on, on every device you sync. When you open it and change something, *Save changes to* its name, at the top of that menu, keeps the change.
 
 ## Adding structure later
 

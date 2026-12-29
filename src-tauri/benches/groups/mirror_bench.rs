@@ -170,6 +170,7 @@ impl Vault {
             materializer: self.mat.clone(),
             notify: Arc::new(|_| {}),
             notify_held: Arc::new(|_| {}),
+            notify_paused: Arc::new(|_| {}),
         };
         Mirror::open(self.pool.clone(), DEV.to_owned(), self.state.clone())
             .await

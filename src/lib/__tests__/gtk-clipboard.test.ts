@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import type { OutsideFile } from '@/lib/bindings'
 import { carriesFiles } from '@/lib/file-drag'
 import { installGtkClipboard } from '@/lib/gtk-clipboard'
@@ -54,11 +55,10 @@ beforeEach(() => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WEBKIT_GTK)
   vi.stubGlobal('DragEvent', FakeDragEvent)
   outside = { files: [], dragged: [], selection: '' }
-  vi.mocked(invoke).mockImplementation(async (command, args) => {
-    if (command === 'read_primary_selection') return outside.selection
-    if (command === 'read_outside_files')
-      return (args as { dragged: boolean }).dragged ? outside.dragged : outside.files
-    return null
+  stubInvoke(vi.mocked(invoke), {
+    read_primary_selection: () => outside.selection,
+    read_outside_files: (args) =>
+      (args as { dragged: boolean }).dragged ? outside.dragged : outside.files,
   })
   document.body.innerHTML = '<div id="editor"></div><input id="field" />'
   editor = document.querySelector('#editor') as HTMLElement
@@ -145,7 +145,11 @@ describe('a paste of files', () => {
   })
 
   it('says when they cannot be read', async () => {
-    vi.mocked(invoke).mockRejectedValue({ kind: 'internal', message: 'gone' })
+    stubInvoke(vi.mocked(invoke), {
+      read_outside_files: () => {
+        throw new Error('gone')
+      },
+    })
     paste(editor, { 'text/uri-list': '' })
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to attach file'))
     expect(heard).toEqual([])

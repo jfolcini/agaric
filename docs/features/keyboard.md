@@ -96,6 +96,10 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
 | `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
+| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
+| `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
+| `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
+| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal; there *Turn into* opens one menu, for the blocks of one day |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
@@ -127,7 +131,8 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+F` | Find within the current page (in-page find bar) |
 | `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
 | `F3` / `Shift+F3` | Next / previous in-page match |
-| `Ctrl+Shift+F` | Open the **Search** view (find across pages) |
+| `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
+| `↓` / `↑` (in the Search view) | From the box to the first result / from the first result back to the box |
 | `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search with matching pages before commands, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |

@@ -69,6 +69,8 @@ export const history: Record<string, string> = {
   'history.revertSelectedButton': 'Revenir sur la sélection',
   'history.clearSelectionButton': 'Effacer la sélection',
   'history.keyboardHint': 'Space pour cocher ou décocher, Enter pour revenir en arrière',
+  'history.olderNotSelected':
+    'Les modifications plus anciennes ne sont pas encore chargées et ne sont pas sélectionnées',
   'history.retryButton': 'Réessayer',
   'history.selectOperationLabel': 'Sélectionner l’opération {{opType}} #{{seq}}',
   'history.diffButton': 'Comparer',

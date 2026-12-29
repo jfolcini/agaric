@@ -44,7 +44,7 @@ function makeProps(overrides: Partial<Props> = {}): Props {
     activeView: null,
     onApply: vi.fn(),
     onDelete: vi.fn(),
-    onSaveCurrentView: vi.fn(),
+    onSaveCurrentView: vi.fn(async () => null),
     ...overrides,
   }
 }
@@ -127,7 +127,7 @@ describe('SavedViewsDropdown', () => {
 
   it('opens the SaveViewDialog from "Save current view…" and forwards the confirmed name', async () => {
     const user = userEvent.setup()
-    const onSaveCurrentView = vi.fn()
+    const onSaveCurrentView = vi.fn(async () => null)
     render(<SavedViewsDropdown {...makeProps({ onSaveCurrentView })} />)
 
     await user.click(screen.getByTestId('saved-views-trigger'))

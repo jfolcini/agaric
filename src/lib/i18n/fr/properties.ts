@@ -64,6 +64,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.sortCount': 'Nombre de blocs',
   'advancedQuery.group.more_one': '{{count}} autre groupe',
   'advancedQuery.group.more_other': '{{count}} autres groupes',
+  'advancedQuery.group.showAll': 'Tout afficher ({{total}})',
   'advancedQuery.group.none': 'Aucun',
   'advancedQuery.group.tag': 'Étiquette',
   'advancedQuery.group.page': 'Page',
@@ -143,6 +144,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.addFilter': 'Ajouter un filtre',
   'advancedQuery.builder.addGroup': 'Ajouter un groupe',
   'advancedQuery.builder.removeNode': 'Retirer {{kind}}',
+  'advancedQuery.builder.emptyGroup':
+    'Aucune condition pour l’instant\u00A0: ce groupe ne change rien',
   'advancedQuery.builder.emptyGroupAnd':
     'Aucune condition pour l’instant\u00A0: tous les blocs correspondent',
   'advancedQuery.builder.emptyGroupOr':
@@ -326,6 +329,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'Impossible de copier la définition de propriété',
   'propertiesView.renameDescription':
     'Tous les blocs de cet espace qui ont {{key}}, y compris ceux de la corbeille, reçoivent la nouvelle clé.',
+  'propertiesView.keySigns':
+    'Un nom ne contient que les lettres a à z, des chiffres, “-” et “_”, 64 au maximum',
   'propertiesView.reservedKey': '{{key}} est une clé utilisée par l’application',
   'propertiesView.renamed': 'Propriété {{from}} renommée en {{to}}',
   'propertiesView.renameFailed': 'Impossible de renommer la propriété',

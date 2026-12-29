@@ -325,6 +325,21 @@ impl PropertyLines {
         }
     }
 
+    /// `value` in the spelling of the option of `declaration` it equals ignoring
+    /// case, else as it is.
+    fn option_spelling(declaration: Option<&PropertyDeclaration>, value: String) -> String {
+        let options = declaration.and_then(|declared| declared.options.as_deref());
+        let options: Vec<String> = options
+            .and_then(|json| serde_json::from_str(json).ok())
+            .unwrap_or_default();
+        if options.contains(&value) {
+            return value;
+        }
+        let folded = value.to_lowercase();
+        let same = |option: &String| option.to_lowercase() == folded;
+        options.into_iter().find(same).unwrap_or(value)
+    }
+
     /// [`Self::read`] of a value no list text names.
     fn read_value(&self, key: &str, value: &str) -> Result<PropertyValueFields, String> {
         let declaration = self.declaration(key);
@@ -338,8 +353,13 @@ impl PropertyLines {
             value_list: None,
         };
         if let Some(declared) = declaration.as_ref().filter(|d| d.multiple) {
-            let list = self.read_list(value, &declared.value_type)?;
+            let mut list = self.read_list(value, &declared.value_type)?;
             if self.mode != PropertyWrite::Copy {
+                for item in list.value_list.iter_mut().flat_map(|items| &mut items.0) {
+                    if let PropertyListItem::Text(text) = item {
+                        *text = Self::option_spelling(Some(declared), std::mem::take(text));
+                    }
+                }
                 agaric_engine::block_ops::check_property_fields(key, list.clone(), Some(declared))
                     .map_err(refusal)?;
             }
@@ -365,6 +385,7 @@ impl PropertyLines {
             (PropertyWrite::Import, "priority") => import_priority_value(value),
             _ => value.to_string(),
         };
+        let value = Self::option_spelling(declaration.as_ref(), value);
         let args = if value_type == Some("ref") {
             (None, None, None, Some(self.ref_id(&value)?), None)
         } else {
@@ -425,7 +446,7 @@ fn push_text_line(content: &mut String, line: &str) {
 /// `text` with each `[[` that opens a page link escaped. A `[[`
 /// is escaped already when the text between it and the `[[` before it ends in
 /// an odd run of backslashes.
-fn escape_page_links(text: &str) -> String {
+pub(super) fn escape_page_links(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len() + 2);
     let mut before: Option<&str> = None;
     for piece in text.split("[[") {

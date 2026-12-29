@@ -129,10 +129,10 @@ export function TrashRowItem({
       data-trash-item
       className={cn(
         listRowVariants({
+          selected: isSelected,
           className:
             'trash-item flex-col sm:flex-row items-start sm:items-center justify-between gap-2 cursor-pointer',
         }),
-        isSelected ? 'bg-accent/50' : 'hover:bg-accent/50 active:bg-accent/70',
         isFocused && 'list-cursor',
       )}
       data-testid="trash-item"

@@ -4331,6 +4331,36 @@ fn pa_count(rows: &BTreeSet<(String, String, String)>, block: &str) -> usize {
     rows.iter().filter(|(b, _, _)| b == block).count()
 }
 
+/// The fold takes the month's day from the first task of the series, as
+/// production does (#8023).
+#[tokio::test]
+async fn projected_agenda_reconciles_for_a_series_begun_on_a_month_end_8023() {
+    let (pool, _dir) = pa_fixture().await;
+    let today = pa_today();
+    ag_set_columns(&pool, PA_DONE, Some("2025-12-31"), Some("2025-12-30")).await;
+    ag_set_columns(&pool, PA_NORULE, Some("2026-02-28"), Some("2026-02-28")).await;
+    pa_text_property(&pool, PA_NORULE, "repeat", "+1m").await;
+    pa_text_property(&pool, PA_NORULE, "repeat-origin", PA_DONE).await;
+
+    agaric_store::cache::rebuild_projected_agenda_cache_with_today(&pool, today)
+        .await
+        .expect("rebuild");
+    let days: Vec<(String, String)> = sqlx::query_as(
+        "SELECT projected_date, source FROM projected_agenda_cache \
+         WHERE block_id = ? ORDER BY 1, 2 LIMIT 2",
+    )
+    .bind(PA_NORULE)
+    .fetch_all(&pool)
+    .await
+    .expect("rows");
+    assert_eq!(
+        days,
+        [("2026-03-30", "scheduled_date"), ("2026-03-31", "due_date")]
+            .map(|(day, source)| (day.to_owned(), source.to_owned()))
+    );
+    assert_projected_agenda_reconciled(&pool, today, "a month-end series").await;
+}
+
 /// **The acceptance criterion.** `projected_agenda_cache` reconciles against a
 /// from-base fold, and every eligibility rule is armed.
 #[tokio::test]

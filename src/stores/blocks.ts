@@ -6,6 +6,7 @@
 
 import { create } from 'zustand'
 
+import type { TextSpan } from '@/editor/click-caret'
 import { announce } from '@/lib/announcer'
 import { t } from '@/lib/i18n'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -24,6 +25,8 @@ export type ExtendDirection = 'up' | 'down'
 interface BlockStore {
   /** ID of the currently focused/editing block, or null. */
   focusedBlockId: string | null
+  /** The text to select once `focusedBlockId`'s editor opens; null for the editor's own caret. */
+  focusedSpan: TextSpan | null
   /** IDs of currently selected blocks (multi-select). */
   selectedBlockIds: string[]
   /**
@@ -40,17 +43,18 @@ interface BlockStore {
    */
   selectionFocusId: string | null
 
-  /** Set which block is focused (clears selection). */
-  setFocused: (blockId: string | null) => void
+  /** Set which block is focused (clears selection), and which of its text its editor opens on. */
+  setFocused: (blockId: string | null, span?: TextSpan) => void
 
   /** Toggle a block in/out of the selection (Ctrl+Click). */
   toggleSelected: (blockId: string) => void
   /**
    * Select the range from the anchor to `blockId` (Shift+Click), replacing the
    * selection so it can shrink as well as grow. The anchor is
-   * `selectionAnchorId` if still visible, else the cursor. `visibleIds` is
-   * brand-gated (`MountedIds`) on the primitive itself, because an ungated
-   * list injected here is what batch delete and batch TODO then act on.
+   * `selectionAnchorId` if still visible, else the cursor, else the block being
+   * edited. `visibleIds` is brand-gated (`MountedIds`) on the primitive itself,
+   * because an ungated list injected here is what batch delete and batch TODO
+   * then act on.
    */
   rangeSelect: (blockId: string, visibleIds: MountedIds) => void
   /**
@@ -102,13 +106,15 @@ export function selectIsPicking(
 
 export const useBlockStore = create<BlockStore>((set) => ({
   focusedBlockId: null,
+  focusedSpan: null,
   selectedBlockIds: [],
   selectionAnchorId: null,
   selectionFocusId: null,
 
-  setFocused: (blockId: string | null) => {
+  setFocused: (blockId, span) => {
     set({
       focusedBlockId: blockId,
+      focusedSpan: span ?? null,
       selectedBlockIds: [],
       selectionAnchorId: null,
       selectionFocusId: null,
@@ -135,26 +141,21 @@ export const useBlockStore = create<BlockStore>((set) => ({
 
   rangeSelect: (blockId, visibleIds) => {
     set((state) => {
-      const { selectedBlockIds, selectionAnchorId } = state
+      const { selectedBlockIds, selectionAnchorId, focusedBlockId } = state
       // Replace, not union, so a second Shift+Click nearer the anchor shrinks
       // the range as Shift+Arrow does. Every branch exits edit mode.
-      if (selectedBlockIds.length === 0) {
-        // The click seeds the selection and the anchor.
-        return {
-          selectedBlockIds: [blockId],
-          selectionAnchorId: blockId,
-          selectionFocusId: blockId,
-          focusedBlockId: null,
-        }
-      }
-      // Anchor: the range's anchor if still visible, else the cursor.
+      // Anchor: the range's anchor if still visible, else the cursor; with
+      // nothing selected, the block being edited.
       const anchorId =
-        selectionAnchorId && visibleIds.includes(selectionAnchorId)
-          ? selectionAnchorId
-          : (selectCursorBlockId(state) as string)
-      const anchorIdx = visibleIds.indexOf(anchorId)
+        selectedBlockIds.length === 0
+          ? focusedBlockId
+          : selectionAnchorId && visibleIds.includes(selectionAnchorId)
+            ? selectionAnchorId
+            : selectCursorBlockId(state)
+      const anchorIdx = anchorId === null ? -1 : visibleIds.indexOf(anchorId)
       const targetIdx = visibleIds.indexOf(blockId)
       if (anchorIdx < 0 || targetIdx < 0) {
+        // The click seeds the selection and the anchor.
         return {
           selectedBlockIds: [blockId],
           selectionAnchorId: blockId,

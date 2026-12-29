@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils'
 
 /** A page-bucketed group of matching block rows. */
 export interface SearchResultGroup {
+  /** Empty for the tags, which are on no page. */
   page_id: string
   page_title: string | null
   /**
@@ -87,6 +88,7 @@ export function SearchResultGroups({
   if (groups.length === 0) return null
 
   const focusedRow = flatRows[focusedIndex]
+  const focusedGroupId = focusedRow && groupKeyOf(focusedRow)
   // Every loaded row, collapsed groups included: `flatRows` drops collapsed rows.
   const totalMatches = groups.reduce((n, g) => n + g.blocks.length, 0)
   const pageCount = groups.length
@@ -97,7 +99,7 @@ export function SearchResultGroups({
   // screen readers don't announce stale active descendants.
   function activeDescendantFor(group: SearchResultGroup): string | undefined {
     if (!focusedRow) return undefined
-    if (group.page_id !== focusedRow.page_id) return undefined
+    if (group.page_id !== focusedGroupId) return undefined
     return `search-result-${focusedRow.id}`
   }
 
@@ -107,7 +109,7 @@ export function SearchResultGroups({
   // mounted and `aria-activedescendant` resolves to a real DOM node.
   function activeRowIndexFor(group: SearchResultGroup): number {
     if (!focusedRow) return -1
-    if (group.page_id !== focusedRow.page_id) return -1
+    if (group.page_id !== focusedGroupId) return -1
     return group.blocks.findIndex((b) => b.id === focusedRow.id)
   }
 
@@ -122,7 +124,7 @@ export function SearchResultGroups({
     (g) => (expandedGroups[g.page_id] ?? true) && g.blocks.length > 0,
   )?.page_id
   function tabIndexFor(group: SearchResultGroup): 0 | -1 {
-    if (focusedRow) return group.page_id === focusedRow.page_id ? 0 : -1
+    if (focusedRow) return group.page_id === focusedGroupId ? 0 : -1
     return group.page_id === firstExpandedGroupId ? 0 : -1
   }
 
@@ -149,13 +151,8 @@ export function SearchResultGroups({
         formatCount={(g) => {
           // Recommendation: page-name-only hits show as
           // "1 match (in name)" so the user understands why the group
-          // is there. We detect those as a group with one block that
-          // matched on the page title rather than its content.
-          if (
-            g.has_page_name_match &&
-            g.blocks.length === 1 &&
-            !(g.blocks[0]?.snippet && g.blocks[0].snippet.length > 0)
-          ) {
+          // is there: a group whose one block is the page itself.
+          if (g.has_page_name_match && g.blocks.length === 1) {
             return t('search.matchCountInGroupNameOnly') as string
           }
           if (g.blocks.length === 1) return t('search.matchCountInGroupSingular') as string
@@ -236,7 +233,11 @@ export function SearchResultGroups({
                   id={`search-result-${block.id}`}
                   isFocused={!!focusedRow && focusedRow.id === block.id}
                   onClick={() => onResultClick(block)}
-                  page={{ id: group.page_id, title }}
+                  page={
+                    block.block_type === 'tag'
+                      ? { id: block.id, title: block.content ?? title }
+                      : { id: group.page_id, title }
+                  }
                   loading={loadingResultId === block.id}
                   style={style}
                   measureRef={measureRef}
@@ -251,6 +252,12 @@ export function SearchResultGroups({
   )
 }
 
+/** The `page_id` of the group `row` is in. */
+function groupKeyOf(row: SearchBlockRow): string {
+  if (row.block_type === 'tag') return ''
+  return row.block_type === 'page' ? row.id : (row.page_id ?? row.id)
+}
+
 /**
  * Group a flat search result list by `page_id`, preserving the original
  * relevance ordering at both the group and the row level (the first
@@ -259,6 +266,7 @@ export function SearchResultGroups({
  * page-on-page hits without a parent) are bucketed under the block's own
  * id so they each render as their own group; the `page_title` for those
  * groups falls back to the block's own content.
+ * Tags share one group, titled `tagsTitle`.
  *
  * Pure — exported for the integration tests to assert grouping
  * semantics in isolation.
@@ -266,6 +274,7 @@ export function SearchResultGroups({
 export function groupResultsByPage(
   rows: SearchBlockRow[],
   pageTitles: Map<string, string>,
+  tagsTitle: string,
 ): SearchResultGroup[] {
   const seen = new Map<string, SearchResultGroup>()
   const order: string[] = []
@@ -277,12 +286,14 @@ export function groupResultsByPage(
     // appear in normal use) get a single-row bucket under their id,
     // titled `null` so the renderer falls back to the `untitledLabel`.
     const isPageRow = row.block_type === 'page'
-    const groupKey = isPageRow ? row.id : (row.page_id ?? row.id)
+    const groupKey = groupKeyOf(row)
     let group = seen.get(groupKey)
     if (!group) {
       let title: string | null
       if (isPageRow) {
         title = row.content ?? null
+      } else if (row.block_type === 'tag') {
+        title = tagsTitle
       } else if (row.page_id) {
         title = pageTitles.get(row.page_id) ?? null
       } else {

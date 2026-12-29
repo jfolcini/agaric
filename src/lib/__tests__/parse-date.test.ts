@@ -31,6 +31,14 @@ describe('parseDate', () => {
     expect(parseDate('2026.04.15')).toBe('2026-04-15')
   })
 
+  it('reads a date with dots day first, and one with slashes or dashes month first', () => {
+    expect(parseDate('1.12.2026')).toBe('2026-12-01')
+    expect(parseDate('31.12.2026')).toBe('2026-12-31')
+    expect(parseDate('1.13.2026')).toBeNull()
+    expect(parseDate('1/12/2026')).toBe('2026-01-12')
+    expect(parseDate('1-12-2026')).toBe('2026-01-12')
+  })
+
   // ---- Relative (Org-mode style) ----
   it('parses relative days +3d', () => {
     const expected = new Date(FAKE_NOW)

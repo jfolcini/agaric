@@ -85,6 +85,8 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
   test("the palette's mode chip", async ({ page }) => {
     await waitForBoot(page)
     await openSearchSheet(page)
+    // In search a phone without a keyboard has no chip; here it leads back.
+    await page.getByTestId('command-palette-input').fill('>')
     await expect44(page.getByTestId('palette-mode-chip'), 'palette mode chip')
   })
 

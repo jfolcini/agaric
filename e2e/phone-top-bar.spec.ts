@@ -68,7 +68,9 @@ function misfits(bar: Locator, narrowSteps: boolean): Promise<string[]> {
 /** The day of 23 September: the longest short months, and a week that ends in the next month after it. */
 const LONG_DATES = {
   en: {
-    day: 'Sep 23',
+    day: 'Wed 23',
+    other: 'Oct 23',
+    otherLong: 'Fri, Oct 23',
     week: 'Sep 21–27',
     days: '21–27',
     across: '9/28–10/4',
@@ -76,7 +78,9 @@ const LONG_DATES = {
     month: 'Sep 2026',
   },
   de: {
-    day: '23. Sept.',
+    day: 'Mi 23',
+    other: '23. Okt.',
+    otherLong: 'Fr., 23. Okt.',
     week: '21.–27. Sept.',
     days: '21–27',
     across: '28.9.–4.10.',
@@ -84,7 +88,9 @@ const LONG_DATES = {
     month: 'Sept. 2026',
   },
   es: {
-    day: '23 sept',
+    day: 'mié 23',
+    other: '23 oct',
+    otherLong: 'vie, 23 oct',
     week: '21–27 sept',
     days: '21–27',
     across: '28/9–4/10',
@@ -92,7 +98,9 @@ const LONG_DATES = {
     month: 'sept 2026',
   },
   fr: {
-    day: '23 sept.',
+    day: 'mer. 23',
+    other: '23 oct.',
+    otherLong: 'ven. 23 oct.',
     week: '21–27 sept.',
     days: '21–27',
     across: '28/09–04/10',
@@ -100,7 +108,9 @@ const LONG_DATES = {
     month: 'sept. 2026',
   },
   pt: {
-    day: '23 de set.',
+    day: 'qua. 23',
+    other: '23 de out.',
+    otherLong: '23 de out.',
     week: '21–27 de set.',
     days: '21–27',
     across: '28/09–04/10',
@@ -139,6 +149,9 @@ for (const width of [320, 360, 412]) {
         await fits(width < 360 ? dates.days : dates.week)
         await pickMode(2)
         await fits(dates.month)
+        await control(page, NEXT).tap()
+        await pickMode(0)
+        await fits(width === 360 ? dates.otherLong : dates.other)
       })
     }
 
@@ -167,6 +180,23 @@ for (const width of [320, 360, 412]) {
     })
   })
 }
+
+test('a window too narrow for the title says the weekday in its bar @journal', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-09-23T10:00:00'))
+  await page.setViewportSize({ width: 640, height: 800 })
+  await waitForBoot(page)
+  const date = page.getByTestId('date-display')
+  const shows = async (text: string) => {
+    await expect(date).toHaveText(text, { useInnerText: true })
+    expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth), text).toBe(true)
+  }
+  await shows('Wed, Sep 23')
+  await page.setViewportSize({ width: 767, height: 800 })
+  await shows('Wed, Sep 23')
+  // From here on the title says it.
+  await page.setViewportSize({ width: 768, height: 800 })
+  await shows('Sep 23')
+})
 
 test('a narrow window with a mouse keeps the whole week @journal', async ({ page }) => {
   await page.setViewportSize({ width: 340, height: 800 })

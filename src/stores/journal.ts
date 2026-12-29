@@ -21,6 +21,8 @@ interface JournalStore {
   currentDateBySpace: Record<string, string>
   /** Last-active mode per space. */
   modeBySpace: Record<string, JournalMode>
+  /** The day the store last knew as today: a date that stands on it moves to the next one. */
+  knownToday: string
   /** Date string (YYYY-MM-DD) to scroll into view after render, or null. */
   scrollToDate: string | null
   /** Panel to scroll to after navigating to daily view, or null. */
@@ -38,6 +40,8 @@ interface JournalStore {
    * happens; weekly and monthly scroll to today's section.
    */
   goToToday: () => void
+  /** On a new day, move the date of every space that stood on today to the new today. */
+  followToday: () => void
   clearScrollTarget: () => void
 }
 
@@ -92,6 +96,18 @@ function coerceModeBySpace(raw: unknown): Record<string, JournalMode> {
   return out
 }
 
+/** The stored dates on a new day: one that stood on the day that was today moves with it. */
+function onToday(
+  { currentDateBySpace, knownToday }: Pick<JournalStore, 'currentDateBySpace' | 'knownToday'>,
+  today: string,
+): Pick<JournalStore, 'currentDateBySpace' | 'knownToday'> {
+  const moved = Object.entries(currentDateBySpace).map(([space, date]) => [
+    space,
+    date === knownToday ? today : date,
+  ])
+  return { currentDateBySpace: Object.fromEntries(moved), knownToday: today }
+}
+
 /**
  * Coerce a whole persisted blob field by field. Both `migrate` and
  * `merge` call it: zustand runs `migrate` only on a version mismatch, so a
@@ -99,7 +115,7 @@ function coerceModeBySpace(raw: unknown): Record<string, JournalMode> {
  */
 function coercePersistedJournal(
   persisted: unknown,
-): Pick<JournalStore, 'currentDateBySpace' | 'modeBySpace'> {
+): Pick<JournalStore, 'currentDateBySpace' | 'modeBySpace' | 'knownToday'> {
   const blob = (persisted != null && typeof persisted === 'object' ? persisted : {}) as Record<
     string,
     unknown
@@ -107,6 +123,8 @@ function coercePersistedJournal(
   return {
     currentDateBySpace: coerceDateBySpace(blob['currentDateBySpace']),
     modeBySpace: coerceModeBySpace(blob['modeBySpace']),
+    // '' stands on no date: a blob from before the field keeps its dates.
+    knownToday: typeof blob['knownToday'] === 'string' ? blob['knownToday'] : '',
   }
 }
 
@@ -149,6 +167,7 @@ export const useJournalStore = create<JournalStore>()(
       currentDate: new Date(),
       currentDateBySpace: {},
       modeBySpace: {},
+      knownToday: dateToISO(new Date()),
       scrollToDate: null,
       scrollToPanel: null,
       setMode: (mode) =>
@@ -174,6 +193,14 @@ export const useJournalStore = create<JournalStore>()(
         else if (mode === 'weekly' || mode === 'monthly') goToDateAndScroll(today, dateToISO(today))
         else setCurrentDate(today)
       },
+      followToday: () =>
+        set((state) => {
+          const now = new Date()
+          const today = dateToISO(now)
+          if (state.knownToday === today) return state
+          const stood = dateToISO(state.currentDate) === state.knownToday
+          return { ...onToday(state, today), ...(stood && { currentDate: now }) }
+        }),
       clearScrollTarget: () => set({ scrollToDate: null, scrollToPanel: null }),
     }),
     {
@@ -185,15 +212,16 @@ export const useJournalStore = create<JournalStore>()(
       partialize: (state) => ({
         currentDateBySpace: state.currentDateBySpace,
         modeBySpace: state.modeBySpace,
+        knownToday: state.knownToday,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and
       // hands a same-version blob straight to `merge`. Without
       // `migrate`, a version bump would discard every space's date and mode.
       migrate: (persisted, _version) => coercePersistedJournal(persisted),
-      merge: (persisted, current) => ({
-        ...current,
-        ...coercePersistedJournal(persisted),
-      }),
+      merge: (persisted, current) => {
+        const stored = coercePersistedJournal(persisted)
+        return { ...current, ...stored, ...onToday(stored, dateToISO(new Date())) }
+      },
     },
   ),
 )

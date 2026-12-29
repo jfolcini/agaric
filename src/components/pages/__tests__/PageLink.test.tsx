@@ -104,6 +104,19 @@ describe('PageLink', () => {
     expect(pageStack).toEqual([{ pageId: 'P1', title: 'My Page' }])
   })
 
+  it('opens the page in a tab behind on Ctrl+click, and stays', async () => {
+    const user = userEvent.setup()
+    render(<PageLink pageId="P1" title="My Page" />)
+
+    await user.keyboard('{Control>}')
+    await user.click(screen.getByRole('link', { name: 'My Page' }))
+
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+    const { tabs, activeTabIndex } = useTabsStore.getState()
+    expect(activeTabIndex).toBe(0)
+    expect(tabs.map((tab) => tab.pageStack.map((p) => p.pageId))).toEqual([[], ['P1']])
+  })
+
   it('navigates to page on Enter key', async () => {
     const user = userEvent.setup()
     render(<PageLink pageId="P1" title="My Page" />)

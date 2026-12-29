@@ -162,6 +162,57 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await expect(page.getByTestId('trash-item').filter({ hasText: RENAMED })).toHaveCount(1)
 })
 
+test('an opened view takes the changes made to its query, and a refused name stays in its dialog @search', async ({
+  page,
+}) => {
+  await navigateToView(page, 'Advanced query')
+  const text = page.getByRole('searchbox', { name: 'Full-text search' })
+  await text.fill('standup')
+  await saveQueryView(page, VIEW)
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+
+  await text.fill('groceries')
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+  await saveQueryView(page, VIEW)
+  const dialog = page.getByTestId('save-view-dialog')
+  await expect(dialog.getByRole('textbox')).toHaveAccessibleDescription(
+    `A page or view named "${VIEW}" already exists in this space`,
+  )
+  await expect(dialog.getByRole('textbox')).toHaveValue(VIEW)
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  // The changed query is still the view's after leaving.
+  await reopenAdvancedQuery(page)
+  const menu = await openSavedViews(page)
+  await expect(menu.getByRole('button').first()).toHaveText(`Save changes to ${VIEW}`)
+  await menu.getByRole('button').first().click()
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+
+  await text.fill('release')
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+  await reopenAdvancedQuery(page)
+  await expectSavedViews(page, [VIEW])
+  await (
+    await openSavedViews(page)
+  )
+    .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
+    .click()
+  await expect(page.getByTestId('advanced-query-summary')).toContainText('groceries')
+
+  await page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: `Saved changes to "${VIEW}"` })
+    .getByRole('button', { name: 'Undo', exact: true })
+    .click()
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+  await (
+    await openSavedViews(page)
+  )
+    .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
+    .click()
+  await expect(page.getByTestId('advanced-query-summary')).toContainText('standup')
+})
+
 test('a result edited so that it no longer matches leaves a saved view, and stays out of it @search @pages', async ({
   page,
 }) => {

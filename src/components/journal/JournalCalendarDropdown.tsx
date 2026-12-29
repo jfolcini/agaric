@@ -1,6 +1,6 @@
 import { startOfWeek } from 'date-fns'
 import type React from 'react'
-import { type ButtonHTMLAttributes, useEffect, useMemo, useState } from 'react'
+import { type ButtonHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarDay, type Modifiers, useDayPicker } from 'react-day-picker'
 import { useTranslation } from 'react-i18next'
 
@@ -67,7 +67,10 @@ const DOT_MODIFIERS = [
   { key: 'hasProperty', color: 'bg-date-property-foreground' },
 ] as const
 
-/** Custom DayButton that renders real DOM dot indicators below the date number. */
+/**
+ * Custom DayButton that renders real DOM dot indicators below the date number.
+ * As the library's own does, it takes the focus when the arrow keys reach its day.
+ */
 function CalendarDayButton({
   day,
   modifiers,
@@ -78,10 +81,16 @@ function CalendarDayButton({
   day: CalendarDay
   modifiers: Modifiers
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const focused = modifiers['focused']
+  useEffect(() => {
+    if (focused) ref.current?.focus()
+  }, [focused])
   const dots = DOT_MODIFIERS.filter((d) => modifiers[d.key])
 
   return (
     <button
+      ref={ref}
       className={cn(className, 'relative', DROP_DAY_CLASS)}
       data-drop-date={formatDate(day.date)}
       {...props}
@@ -204,8 +213,12 @@ export function JournalCalendarDropdown({
     >
       <Calendar
         mode="single"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- opens on demand; the arrow keys start on the chosen day
+        autoFocus
+        // The chosen day opens too, rather than being deselected.
+        required
         selected={currentDate}
-        onSelect={(day) => day && onSelectDate(day)}
+        onSelect={onSelectDate}
         month={displayedMonth}
         onMonthChange={setDisplayedMonth}
         weekStartsOn={weekStartsOn}

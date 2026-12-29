@@ -64,6 +64,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.sortCount': 'Anzahl der Blöcke',
   'advancedQuery.group.more_one': '{{count}} weitere Gruppe',
   'advancedQuery.group.more_other': '{{count}} weitere Gruppen',
+  'advancedQuery.group.showAll': 'Alle {{total}} anzeigen',
   'advancedQuery.group.none': 'Keine',
   'advancedQuery.group.tag': 'Tags',
   'advancedQuery.group.page': 'Seite',
@@ -143,6 +144,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.addFilter': 'Filter hinzufügen',
   'advancedQuery.builder.addGroup': 'Gruppe hinzufügen',
   'advancedQuery.builder.removeNode': '{{kind}} entfernen',
+  'advancedQuery.builder.emptyGroup': 'Noch keine Bedingungen: Diese Gruppe ändert nichts',
   'advancedQuery.builder.emptyGroupAnd': 'Noch keine Bedingungen: Jeder Block passt',
   'advancedQuery.builder.emptyGroupOr': 'Noch keine Bedingungen: Kein Block passt',
   'advancedQuery.savedViews.saveError': 'Die Ansicht konnte nicht gespeichert werden',
@@ -326,6 +328,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'Die Eigenschaftsdefinition konnte nicht kopiert werden',
   'propertiesView.renameDescription':
     'Jeder Block in diesem Bereich, der {{key}} hat, auch im Papierkorb, erhält den neuen Schlüssel.',
+  'propertiesView.keySigns':
+    'Ein Name besteht nur aus den Buchstaben a bis z, Ziffern, “-” und “_”, höchstens 64',
   'propertiesView.reservedKey': '{{key}} wird von der App verwendet',
   'propertiesView.renamed': '{{from}} in {{to}} umbenannt',
   'propertiesView.renameFailed': 'Die Eigenschaft konnte nicht umbenannt werden',

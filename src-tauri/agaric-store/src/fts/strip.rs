@@ -137,6 +137,14 @@ impl Shown {
         }
     }
 
+    /// The range of this text that shows the raw-content bytes `raw`, empty
+    /// when they are markup. A part of a reference shows as its whole name.
+    pub(crate) fn range_showing(&self, raw: (usize, usize)) -> std::ops::Range<usize> {
+        let from = self.origin.partition_point(|origin| origin.1 <= raw.0);
+        let to = self.origin.partition_point(|origin| origin.0 < raw.1);
+        from..to
+    }
+
     /// This text as the index compares it, accents taken off
     /// ([`without_accent`]). A letter keeps the raw range of its base and of
     /// the combining marks after it, so a match on it covers both, and

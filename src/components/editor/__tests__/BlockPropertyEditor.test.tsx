@@ -95,6 +95,8 @@ const NO_HOLDERS = {
 }
 const mockQueryByProperty = vi.fn().mockResolvedValue(NO_HOLDERS)
 const mockListReferenceClasses = vi.fn()
+const mockListPropertyDefs = vi.fn()
+const NO_DEFS = { status: 'ok', data: { items: [], next_cursor: null, has_more: false } }
 const mockDeletePropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -110,6 +112,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       queryByProperty: (...args: unknown[]) => mockQueryByProperty(...args),
       deletePropertyDef: (...args: unknown[]) => mockDeletePropertyDef(...args),
       listReferenceClasses: () => mockListReferenceClasses(),
+      listPropertyDefs: () => mockListPropertyDefs(),
     },
   }
 })
@@ -232,6 +235,7 @@ describe('BlockPropertyEditor', () => {
     mockQueryByProperty.mockReset().mockResolvedValue(NO_HOLDERS)
     mockDeletePropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
     mockListReferenceClasses.mockReset().mockResolvedValue({ status: 'ok', data: [] })
+    mockListPropertyDefs.mockReset().mockResolvedValue(NO_DEFS)
     mockToastError.mockReset()
     // `computePosition` also takes a `mockRejectedValueOnce` below (the
     // "logs a warning when computePosition rejects" test) — the identical
@@ -762,6 +766,79 @@ describe('BlockPropertyEditor', () => {
       // `effort` row survives untouched.
       expect(mockSetProperty).not.toHaveBeenCalled()
       await expectRefused('Failed to rename property', 'duration', setEditingKey)
+    })
+
+    it('says which signs a key takes while it is typed, and Enter keeps the field open', async () => {
+      const setEditingKey = vi.fn()
+      render(
+        <BlockPropertyEditor
+          {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' }, setEditingKey })}
+        />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'año' } })
+      expect(input).toHaveAccessibleDescription(t('propertiesView.keySigns'))
+      expect(input).toBeInvalid()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(input).toHaveFocus()
+      expect(mockGetProperties).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: 'effort' } })
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(input).toBeValid()
+    })
+
+    it('renames to a key with hyphens for the spaces typed', async () => {
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [{ key: 'effort', value_text: '2h' }],
+      })
+      render(
+        <BlockPropertyEditor {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' } })} />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'time spent' } })
+      fireEvent.blur(input)
+
+      await waitFor(() =>
+        expect(mockSetProperty).toHaveBeenCalledWith(
+          'BLOCK_1',
+          'time-spent',
+          expect.objectContaining({ value_text: '2h' }),
+        ),
+      )
+      await waitFor(() => expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', 'effort'))
+    })
+
+    it.each([
+      ['Reading time', 'reading_time'],
+      ['read-time', 'read-time'],
+    ])('renames to %s as %s, the property of that name if there is one', async (typed, key) => {
+      mockListPropertyDefs.mockResolvedValue({
+        status: 'ok',
+        data: {
+          items: [{ key: 'reading_time' }, { key: 'read_time' }],
+          next_cursor: null,
+          has_more: false,
+        },
+      })
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [{ key: 'read_time', value_text: '2h' }],
+      })
+      const editingKey = { oldKey: 'read_time', value: '2h' }
+      render(<BlockPropertyEditor {...makeProps({ editingKey })} />)
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: typed } })
+      fireEvent.blur(input)
+
+      await waitFor(() =>
+        expect(mockSetProperty).toHaveBeenCalledWith(
+          'BLOCK_1',
+          key,
+          expect.objectContaining({ value_text: '2h' }),
+        ),
+      )
     })
 
     it('aborts the rename when getProperties returns an error result', async () => {

@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { groupResultsByPage, type SearchResultGroup } from '@/components/search/SearchResultGroups'
@@ -29,7 +30,8 @@ import { astFilterParams, treeFilterParams } from '@/components/SearchPanel/sear
 import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
 import { useTagResolution } from '@/components/SearchPanel/useTagResolution'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
-import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { showListCursor, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import {
   isAppError,
   isCancellation,
@@ -93,6 +95,8 @@ export interface UseSearchResultsValue {
   visibleRows: SearchBlockRow[]
   focusedIndex: number
   handleListKeyDown: (e: React.KeyboardEvent | KeyboardEvent) => boolean
+  /** Put the keyboard on the first result; false when no result is shown. */
+  focusFirstResult: () => boolean
   expandedGroups: Record<string, boolean>
   handleToggleGroup: (pageId: string) => void
   handleResultClick: (block: BlockRow | SearchBlockRow) => Promise<void>
@@ -112,6 +116,7 @@ export function useSearchResults({
 }: UseSearchResultsOptions): UseSearchResultsValue {
   const { t } = useTranslation()
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openTag = useTagClickHandler()
   // Recent pages now come from the reactive zustand store (single
   // source of truth, shared with QuickAccessBar/CommandPalette). The
   // mount-time `getRecentPages()` localStorage seed is gone: the selector
@@ -449,6 +454,10 @@ export function useSearchResults({
       const gen = ++navGenerationRef.current
       setLoadingResultId(block.id)
       try {
+        if (block.block_type === 'tag') {
+          openTag(block.id)
+          return
+        }
         if (block.block_type === 'page') {
           addRecentPage(block.id, block.content ?? t('common.untitled'))
           navigateToPage(block.id, block.content ?? t('common.untitled'))
@@ -484,13 +493,16 @@ export function useSearchResults({
         if (navGenerationRef.current === gen) setLoadingResultId(null)
       }
     },
-    [addRecentPage, navigateToPage, t],
+    [addRecentPage, navigateToPage, openTag, t],
   )
 
   // Page-group results. Groups are derived from the flat
   // list each render; their expand state lives in `expandedGroups` so it
   // persists across re-renders but resets on a new query (effect below).
-  const groups = useMemo(() => groupResultsByPage(results, pageTitles), [results, pageTitles])
+  const groups = useMemo(
+    () => groupResultsByPage(results, pageTitles, t('sidebar.tags')),
+    [results, pageTitles, t],
+  )
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
   const handleToggleGroup = useCallback((pageId: string) => {
     setExpandedGroups((prev) => ({ ...prev, [pageId]: !(prev[pageId] ?? true) }))
@@ -514,7 +526,11 @@ export function useSearchResults({
     return out
   }, [groups, expandedGroups])
 
-  const { focusedIndex, handleKeyDown: handleListKeyDown } = useListKeyboardNavigation({
+  const {
+    focusedIndex,
+    setFocusedIndex,
+    handleKeyDown: handleListKeyDown,
+  } = useListKeyboardNavigation({
     itemCount: visibleRows.length,
     // `debouncedQuery` is the query-change signal: a new query resets
     // focus to row 0, but a plain `itemCount` change clamps the existing focus.
@@ -529,6 +545,16 @@ export function useSearchResults({
       else void handleResultClick(block)
     },
   })
+
+  const focusFirstResult = useCallback(() => {
+    // The one listbox in the tab order holds the current row, the first by then.
+    flushSync(() => setFocusedIndex(0))
+    const list = document.querySelector<HTMLElement>('.search-result-listbox[tabindex="0"]')
+    if (list === null) return false
+    showListCursor()
+    list.focus()
+    return true
+  }, [setFocusedIndex])
 
   const handleRecentClick = useCallback(
     (page: RecentPage) => {
@@ -553,6 +579,7 @@ export function useSearchResults({
     visibleRows,
     focusedIndex,
     handleListKeyDown,
+    focusFirstResult,
     expandedGroups,
     handleToggleGroup,
     handleResultClick,

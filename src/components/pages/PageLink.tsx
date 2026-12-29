@@ -5,14 +5,15 @@
  * Uses `<span>` instead of `<button>` so it can be nested inside other
  * clickable containers (ResultCard buttons, list item buttons) without
  * violating HTML nesting rules. Calls `stopPropagation` so it works
- * inside parent click handlers. A middle click or its context menu opens the
- * page in a background tab (`NewTabTarget`).
+ * inside parent click handlers. A Ctrl/Cmd+click, a middle click or its context
+ * menu (`NewTabTarget`) opens the page in a background tab.
  */
 
 import type React from 'react'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { PageIcon } from '@/components/common/PageIcon'
+import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { displayPageTitle } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ export function PageLink({
   children,
 }: PageLinkProps): React.ReactElement {
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openInBackgroundTab = useOpenInBackgroundTab()
   // Hover/focus intent: warm this page's block subtree a beat
   // before the click actually lands. `schedule` debounces internally, and
   // `cancel` on leave/blur drops a hover that never dwelled long enough.
@@ -43,7 +45,8 @@ export function PageLink({
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation()
-    navigateToPage(pageId, title)
+    if ((e.ctrlKey || e.metaKey) && openInBackgroundTab) openInBackgroundTab(pageId, title)
+    else navigateToPage(pageId, title)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
