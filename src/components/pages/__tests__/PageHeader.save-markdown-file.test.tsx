@@ -14,13 +14,14 @@ import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageHeader } from '@/components/pages/PageHeader'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { ResolvedBlock } from '@/lib/bindings'
 import { pageMarkdownForCopy } from '@/lib/export-graph'
 import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { isPrintFilling, printWaitsFor } from '@/lib/print-fill'
 import { useNavigationStore } from '@/stores/navigation'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -345,6 +346,53 @@ describe('PageHeader Print… (#6558)', () => {
       await waitFor(() => {
         expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
       })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('says it is getting ready, and a second choice meanwhile prints no second time', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    const read = deferred<void>()
+    void printWaitsFor(read.promise)
+    vi.mocked(toast.loading).mockReturnValue('preparing')
+    try {
+      const user = userEvent.setup()
+      renderHeader()
+      for (let choice = 1; choice <= 2; choice++) {
+        await openMenu(user)
+        await user.click(screen.getByRole('menuitem', { name: t('pageHeader.print') }))
+      }
+      expect(vi.mocked(toast.loading).mock.calls).toEqual([[t('pageHeader.printPreparing')]])
+      expect(toast.dismiss).not.toHaveBeenCalled()
+
+      read.resolve()
+      await waitFor(() => expect(print).toHaveBeenCalled())
+      expect(toast.dismiss).toHaveBeenCalledWith('preparing')
+      await waitFor(() => expect(isPrintFilling()).toBe(false))
+      expect(print).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('prints nothing once the reader has left the page', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    const read = deferred<void>()
+    void printWaitsFor(read.promise)
+    try {
+      const user = userEvent.setup()
+      const { unmount } = renderHeader()
+      await openMenu(user)
+      await user.click(screen.getByRole('menuitem', { name: t('pageHeader.print') }))
+      expect(print).not.toHaveBeenCalled()
+
+      unmount()
+      read.resolve()
+      await waitFor(() => expect(toast.dismiss).toHaveBeenCalled())
+      expect(print).not.toHaveBeenCalled()
     } finally {
       vi.unstubAllGlobals()
     }

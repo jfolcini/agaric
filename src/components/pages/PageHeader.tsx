@@ -48,7 +48,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
-import { fillPageForPrint } from '@/lib/print-fill'
+import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
@@ -247,9 +247,22 @@ export function PageHeader({
     }
   }, [pageId, title, t])
 
+  const openPageId = useRef<string | null>(null)
+  useEffect(() => {
+    openPageId.current = pageId
+    return () => {
+      openPageId.current = null
+    }
+  }, [pageId])
+
   const handlePrint = useCallback(async () => {
     setKebabOpen(false)
+    if (isPrintFilling()) return
+    const toastId = notify.loading(t('pageHeader.printPreparing'))
     await fillPageForPrint()
+    notify.dismiss(toastId)
+    // The reader went elsewhere meanwhile, and the print would be of that.
+    if (openPageId.current !== pageId) return
     try {
       // On macOS Tauri replaces `window.print` with a command call, whose promise can reject.
       await (window.print() as unknown)

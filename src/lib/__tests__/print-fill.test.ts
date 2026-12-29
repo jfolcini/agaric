@@ -87,19 +87,36 @@ describe('fillPageForPrint', () => {
     expect(isOver()).toBe(true)
   })
 
-  it('waits for a spinner on the page, not for one beside it', async () => {
-    const spinner = document.createElement('i')
-    spinner.dataset['slot'] = 'spinner'
-    page.append(spinner)
+  it.each([
+    ['a spinner', { 'data-slot': 'spinner' }],
+    ['a part that says it is busy', { 'aria-busy': 'true' }],
+  ])('waits for %s on the page, not for one beside it', async (_, attributes) => {
+    const sign = document.createElement('i')
+    for (const [name, value] of Object.entries(attributes)) sign.setAttribute(name, value)
+    page.append(sign)
     const { isOver } = startFill()
 
     await vi.advanceTimersByTimeAsync(A_WHILE_MS)
     expect(isOver()).toBe(false)
 
-    page.after(spinner)
+    page.after(sign)
     await vi.advanceTimersByTimeAsync(A_WHILE_MS)
     expect(isOver()).toBe(true)
-    spinner.remove()
+    sign.remove()
+  })
+
+  it('waits for the fonts of a formula', async () => {
+    const fonts = { status: 'loading' }
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+    const { isOver } = startFill()
+
+    await vi.advanceTimersByTimeAsync(A_WHILE_MS)
+    expect(isOver()).toBe(false)
+
+    fonts.status = 'loaded'
+    await vi.advanceTimersByTimeAsync(A_WHILE_MS)
+    expect(isOver()).toBe(true)
+    Reflect.deleteProperty(document, 'fonts')
   })
 
   it('loads and decodes each picture, and goes on past a broken one', async () => {

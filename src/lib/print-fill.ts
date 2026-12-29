@@ -37,7 +37,9 @@ function isLoading(page: Element | null): boolean {
   return (
     reads > 0 ||
     queryClient.isFetching() > 0 ||
-    (page?.querySelector('[data-slot="spinner"]') ?? null) !== null
+    // A formula's letters stay blank until its fonts are in.
+    document.fonts?.status === 'loading' ||
+    (page?.querySelector('[data-slot="spinner"], [aria-busy="true"]') ?? null) !== null
   )
 }
 

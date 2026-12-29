@@ -19,7 +19,7 @@ import type { Page } from '@playwright/test'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { activeMenu, attachFile, expect, ipc, test, waitForBoot } from './helpers'
+import { activeMenu, attachFile, expect, ipc, setMockLatency, test, waitForBoot } from './helpers'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const ROWS = 80
@@ -200,6 +200,9 @@ async function seedLateParts(page: Page, title: string): Promise<void> {
   await attachFile(page, await add('A file'), 'far.md', 'text/markdown', 'Words in the file')
   await add('{{query ferns state:DONE}}')
   await add('```mermaid\ngraph TD; Spore-->Mycelium\n```')
+  await add('```js\nconst spore = 1\n```')
+  await add(`{{embed ((${SEED_IDS.PAGE_MEETINGS}))}}`)
+  await add('Half is $\\frac{a}{b}$')
   await add(END)
 }
 
@@ -344,10 +347,18 @@ test.describe('printing a page @pages @editor', () => {
 
   for (const mode of ['Blocks', 'Page'] as const) {
     test(`${mode}: Print… puts on paper what the reader has not scrolled to`, async ({ page }) => {
+      // What draws a formula or a diagram comes once the print waits, as on its first use.
+      await page.route(/assets\/(KatexMath|MermaidDiagram)-.*\.js/, async (route) => {
+        await page.getByText('Getting the page ready to print…').waitFor()
+        await route.continue()
+      })
       await seedLateParts(page, 'Late parts')
       await openSeeded(page, 'Late parts')
       await page.getByRole('radio', { name: mode }).click()
       await expect(page.getByText('Block number 1', { exact: true })).toBeVisible()
+
+      // As in the app, each read takes a while: one the wait misses is not on paper.
+      await setMockLatency(page, 50)
 
       const paper = await printFromMenu(page)
 
@@ -356,16 +367,24 @@ test.describe('printing a page @pages @editor', () => {
       expect(paper.text).toContain('after Jot down quick thoughts')
       expect(paper.text).toContain('1 result')
       expect(paper.text).toContain('Mycelium')
+      expect(paper.text).toContain('Weekly standup notes')
+      expect(paper.text).not.toContain('frac')
       expect(paper.text).toContain(END)
       // Drawn as backgrounds, which a print dialog leaves out: the highlight, and the ground of
       // P1, which keeps its light letters only where that prints too.
       for (const token of ['--highlight', '--priority-urgent-foreground']) {
         expect(paper.fills, token).toContain(await lightColour(page, token))
       }
-      // The bullet's dot has the colour of small print and the done task's box that of its frame,
-      // so the sheet cannot tell them apart.
+      // Colours the sheet holds for another reason too: the bullet's dot, the done task's box, P1
+      // of the query's results apart from the task's own, and the ground of code.
       await page.emulateMedia({ media: 'print' })
-      for (const selector of ['.list-marker[data-list-style="bullet"]', '.task-checkbox-done']) {
+      const drawnAsGrounds = [
+        '.list-marker[data-list-style="bullet"]',
+        '.task-checkbox-done',
+        '.priority-badge:not(.block-metadata-row *)',
+        ...(mode === 'Blocks' ? ['.block-metadata-row', '.block-static .bg-muted:has(pre)'] : []),
+      ]
+      for (const selector of drawnAsGrounds) {
         const drawn = page.locator(selector).first()
         const style = () =>
           drawn.evaluate((el) => getComputedStyle(el, '::before').printColorAdjust)
