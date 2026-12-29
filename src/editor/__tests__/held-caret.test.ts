@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { setActiveEditor } from '@/editor/active-editor'
-import { heldBlockLetGo, holdCaret, keepHeldBlock } from '@/editor/held-caret'
+import { heldBlockLetGo, holdCaret, keepHeldBlock, openAgain } from '@/editor/held-caret'
 import { useRovingEditor } from '@/editor/use-roving-editor'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockContext, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -46,6 +46,15 @@ beforeEach(() => {
 afterEach(() => {
   setActiveEditor(null)
   document.body.innerHTML = ''
+})
+
+describe('openAgain', () => {
+  it('leaves the block closed once blocks are selected', async () => {
+    await editA('one', 1)
+    useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: ['B'] })
+    expect(openAgain('A')).toBe(false)
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['B'])
+  })
 })
 
 describe('holdCaret', () => {

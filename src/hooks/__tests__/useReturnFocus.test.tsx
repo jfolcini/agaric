@@ -7,9 +7,12 @@ import Text from '@tiptap/extension-text'
 import { Editor } from '@tiptap/react'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
+import { makeBlock } from '@/__tests__/fixtures'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { noteOpener, rememberFocus } from '@/hooks/useReturnFocus'
 import { useBlockStore } from '@/stores/blocks'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import { buildBlocksById } from '@/stores/page-blocks-map'
 
 function Layer({
   open,
@@ -55,26 +58,31 @@ describe('useReturnFocus', () => {
     expect(button).not.toHaveFocus()
   })
 
-  it('opens the block again that was still opening as the layer took the focus', async () => {
+  it.each([
+    [
+      'opens the block again that was still opening as the layer took the focus',
+      ['BLOCK'],
+      'BLOCK',
+    ],
+    ['opens no block that is gone since', [], null],
+  ])('%s', async (_name, held, opened) => {
     onTestFinished(() => useBlockStore.getState().setFocused(null))
+    render(
+      <PageBlockStoreProvider pageId="PAGE">
+        <div />
+      </PageBlockStoreProvider>,
+    )
+    const blocks = held.map((id) => makeBlock({ id }))
+    getPageStore('PAGE')?.setState({ blocks, blocksById: buildBlocksById(blocks) })
     useBlockStore.getState().setFocused('BLOCK')
     const { rerender } = render(<Layer open />)
     // The editor that opened behind the layer lost the focus to it, which closes the block.
     act(() => useBlockStore.getState().setFocused(null))
     rerender(<Layer open={false} />)
-    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('BLOCK'))
-    expect(useBlockStore.getState().focusedSpan).toBe('start')
-  })
-
-  it('opens no block over blocks selected since', async () => {
-    onTestFinished(() => useBlockStore.getState().clearSelected())
-    useBlockStore.getState().setFocused('BLOCK')
-    const { rerender } = render(<Layer open />)
-    act(() => useBlockStore.getState().setSelected(['OTHER']))
-    rerender(<Layer open={false} />)
     await anExit()
-    expect(useBlockStore.getState().focusedBlockId).toBeNull()
-    expect(useBlockStore.getState().selectedBlockIds).toEqual(['OTHER'])
+    const { focusedBlockId, focusedSpan } = useBlockStore.getState()
+    expect(focusedBlockId).toBe(opened)
+    expect(focusedSpan).toBe(opened === null ? null : 'start')
   })
 
   it('goes back to what opened the menu once the row that opened the layer is gone', async () => {

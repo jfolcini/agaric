@@ -8,6 +8,7 @@ import type { Editor } from '@tiptap/react'
 
 import { getActiveEditor, getActiveRoving } from '@/editor/active-editor'
 import { takesBuiltQuery } from '@/lib/query-utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { forEachPageStore } from '@/stores/page-blocks'
 
@@ -65,6 +66,18 @@ export function keepHeldBlock(blockId: string): () => void {
 /** Resolves once nothing is left that may give block `blockId` its caret back. */
 export async function heldBlockLetGo(blockId: string): Promise<void> {
   for (let all = holds.get(blockId); all; all = holds.get(blockId)) await Promise.all(all)
+}
+
+/**
+ * Opens block `blockId` at its start, if what kept it from its caret also closed it. False where it
+ * is gone, blocks have been selected since, or something else is open now.
+ */
+export function openAgain(blockId: string): boolean {
+  const { focusedBlockId, selectedBlockIds, setFocused } = useBlockStore.getState()
+  if (focusedBlockId !== null || selectedBlockIds.length > 0) return false
+  if (storedText(blockId) === undefined || isOverlayOpen()) return false
+  setFocused(blockId, 'start')
+  return true
 }
 
 /** Null when no block's roving editor has the focus. */

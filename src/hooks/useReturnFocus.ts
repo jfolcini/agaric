@@ -2,7 +2,7 @@ import { useComposedRefs } from 'radix-ui/internal'
 import { type Ref, useCallback, useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 
 import { getActiveRoving } from '@/editor/active-editor'
-import { holdCaret, keepHeldBlock } from '@/editor/held-caret'
+import { holdCaret, keepHeldBlock, openAgain } from '@/editor/held-caret'
 import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { focusIsFree, giveFocusTo } from '@/hooks/useFocusOnClose'
 import { useBlockStore } from '@/stores/blocks'
@@ -36,7 +36,7 @@ export function rememberFocus(): RememberedFocus {
   const opener = layer ? openers.get(layer) : undefined
   // A block that is still opening has no caret to hold yet, and the layer keeps it from one.
   const opening = element === document.body ? useBlockStore.getState().focusedBlockId : null
-  const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? opening
+  const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? null
   const letGo = blockId === null ? () => {} : keepHeldBlock(blockId)
   let typeAhead: TypeAhead | null = null
   let keeping = false
@@ -66,11 +66,7 @@ export function rememberFocus(): RememberedFocus {
       editor.commands.focus()
       return true
     }
-    const { focusedBlockId, selectedBlockIds, setFocused } = useBlockStore.getState()
-    if (opening !== null && focusedBlockId === null && selectedBlockIds.length === 0) {
-      setFocused(opening, 'start')
-      return true
-    }
+    if (opening !== null && openAgain(opening)) return true
     // On a control in an editor's text, as an image, the app's shortcuts are the editor's keys, and
     // the editor takes them for the control's: nobody would hear them.
     const inText = element?.parentElement?.closest('.ProseMirror') != null
