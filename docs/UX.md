@@ -381,7 +381,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.
   A skeleton shows only once the content is `--duration-normal` late (`appear-late`), so a fast view flashes none.
   Error states must include a way to retry or recover.
-  A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
+  A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps), and a page (`PageLoadGate`), raises no toast for it.
 - **Filter UI.**
   `FilterBar` with `FilterPill`s, and a dropdown sort.
   A touch phone gives a view one row of controls: Pages, Search and Graph put their filters and their switches in a `FiltersSheet` (#7609), whose button counts the ones that are on.

@@ -389,6 +389,11 @@ The divider, the code block, and a quote or callout of several lines rewrite the
 
 Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
 
+### A page that cannot be read
+
+When its blocks fail to load, a page, a journal day, a canvas or the side pane says so where they would be, with *Retry*, and nothing can be added to it until they are read.
+A reload that fails keeps the blocks on screen and says so in a message at the bottom, with the same *Retry*.
+
 ### Empty blocks tidy away
 
 A block left blank and carrying nothing (no children, no task state or dates, no properties, tags or attachments, and unreferenced) is removed when you leave it, and never the last block of a page.

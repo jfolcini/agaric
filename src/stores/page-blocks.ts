@@ -158,6 +158,26 @@ function healStalePageReference(err: unknown, spaceId: string, pageId: string): 
 }
 
 /**
+ * The state a failed load leaves, the user told. A page with no blocks to keep
+ * says it itself (`PageLoadGate`), a stale reference by being healed.
+ */
+function failedLoad(
+  err: unknown,
+  { rootParentId, blocks, load }: PageBlockState,
+  spaceId: string,
+): Pick<PageBlockState, 'loading' | 'loadFailed'> {
+  if (healStalePageReference(err, spaceId, rootParentId ?? '')) {
+    return { loading: false, loadFailed: false }
+  }
+  logger.error('page-blocks', 'Failed to load blocks', { rootParentId: rootParentId ?? '' }, err)
+  const loadFailed = blocks.length === 0
+  if (!loadFailed) {
+    notify.retry(i18n.t('error.loadBlocksFailed'), () => void load(), { id: 'load-blocks-failed' })
+  }
+  return { loading: false, loadFailed }
+}
+
+/**
  * Unmount flushes still writing, by page. A flush can outlast leaving
  * the page and coming back, and the reopened page's load, on a reader
  * connection, can read before its write commits.
@@ -294,6 +314,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
     blocksById: new Map(),
     rootParentId: pageId,
     loading: true,
+    loadFailed: false,
     completedLoads: 0,
     truncatedTotal: null,
     staleFocusedBlock: null,
@@ -326,7 +347,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
       // What the focused editor was based on as this load started.
       const startFocusedId = useBlockStore.getState().focusedBlockId
       const startBaseline = startFocusedId ? reloadBaseline(startFocusedId) : null
-      set({ loading: true })
+      set({ loading: true, loadFailed: false })
       try {
         const start = performance.now()
         // Index as of load start: the snapshot can only miss blocks that
@@ -429,19 +450,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         if (get().rootParentId !== rootParentId) return
         // A stale failed load must not stomp the newer load's `loading`.
         if (generation !== loadGeneration) return
-        set({ loading: false })
-        if (healStalePageReference(err, spaceId, rootParentId)) return
-        logger.error(
-          'page-blocks',
-          'Failed to load blocks',
-          {
-            rootParentId: rootParentId ?? '',
-          },
-          err,
-        )
-        notify.retry(i18n.t('error.loadBlocksFailed'), () => void get().load(), {
-          id: 'load-blocks-failed',
-        })
+        set(failedLoad(err, get(), spaceId))
       }
     },
 
@@ -539,6 +548,7 @@ function mirrorToSiblings(
         blocks: state.blocks,
         blocksById: state.blocksById,
         truncatedTotal: state.truncatedTotal,
+        loadFailed: false,
       })
     }
   } finally {
