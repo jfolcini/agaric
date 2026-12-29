@@ -42,6 +42,8 @@ In the list, after the seven days come *Overdue* (tasks from before the week and
 *No date* is there whenever the space has an open task, in either layout, so a task can go there.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
+A space left on today is on the new today the next day, in an app left open as after a start; a space left on another day stays there.
+If you are writing as midnight passes, the page stays until you have not typed for a minute.
 
 A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date typed as the title of a *New page*, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.

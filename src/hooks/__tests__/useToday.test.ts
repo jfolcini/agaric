@@ -93,6 +93,19 @@ describe('useToday', () => {
     expect(result.current).toBe('2026-06-14')
   })
 
+  it.each([
+    ['within a minute', () => void vi.advanceTimersByTime(60_000)],
+    ['as the window takes the focus', () => void window.dispatchEvent(new Event('focus'))],
+  ])('corrects %s after the machine slept past midnight', (_when, wake) => {
+    vi.setSystemTime(new Date(2026, 11, 31, 18, 0, 0))
+    const { result } = renderHook(() => useToday())
+
+    // A timer does not count the time a machine sleeps, only the wall clock does.
+    vi.setSystemTime(new Date(2027, 0, 1, 7, 30, 0))
+    act(wake)
+    expect(result.current).toBe('2027-01-01')
+  })
+
   it('does not change on visibilitychange while still hidden', () => {
     vi.setSystemTime(new Date(2026, 5, 13, 10, 0, 0))
     const { result } = renderHook(() => useToday())
