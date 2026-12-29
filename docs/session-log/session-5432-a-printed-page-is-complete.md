@@ -27,7 +27,7 @@ Every sheet of a long page (pictures, tasks, bullets, a table, code, a query, a 
 
 An independent review session printed pages with every read answered late, which the mock does not do by default, and found seven faults. All are fixed:
 
-- An embed not scrolled to printed as loading, and a formula as its LaTeX. The spec now runs with latency and has both.
+- An embed not scrolled to printed as loading, and a formula as its LaTeX. Each now has its own page and test, with late reads and a late chunk: on one page with the other parts, the wait for those gave these the time to come, and taking their sign out stayed green.
 - *Print…* chosen twice printed twice, and leaving the page during the wait printed the view gone to. Both came with the wait.
 - Nothing said a print was on its way: a loading toast does.
 - Block mode's code lost its ground, which is on the scroller around the `pre`.

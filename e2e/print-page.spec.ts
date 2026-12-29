@@ -201,8 +201,6 @@ async function seedLateParts(page: Page, title: string): Promise<void> {
   await add('{{query ferns state:DONE}}')
   await add('```mermaid\ngraph TD; Spore-->Mycelium\n```')
   await add('```js\nconst spore = 1\n```')
-  await add(`{{embed ((${SEED_IDS.PAGE_MEETINGS}))}}`)
-  await add('Half is $\\frac{a}{b}$')
   await add(END)
 }
 
@@ -347,18 +345,10 @@ test.describe('printing a page @pages @editor', () => {
 
   for (const mode of ['Blocks', 'Page'] as const) {
     test(`${mode}: Print… puts on paper what the reader has not scrolled to`, async ({ page }) => {
-      // What draws a formula or a diagram comes once the print waits, as on its first use.
-      await page.route(/assets\/(KatexMath|MermaidDiagram)-.*\.js/, async (route) => {
-        await page.getByText('Getting the page ready to print…').waitFor()
-        await route.continue()
-      })
       await seedLateParts(page, 'Late parts')
       await openSeeded(page, 'Late parts')
       await page.getByRole('radio', { name: mode }).click()
       await expect(page.getByText('Block number 1', { exact: true })).toBeVisible()
-
-      // As in the app, each read takes a while: one the wait misses is not on paper.
-      await setMockLatency(page, 50)
 
       const paper = await printFromMenu(page)
 
@@ -367,8 +357,6 @@ test.describe('printing a page @pages @editor', () => {
       expect(paper.text).toContain('after Jot down quick thoughts')
       expect(paper.text).toContain('1 result')
       expect(paper.text).toContain('Mycelium')
-      expect(paper.text).toContain('Weekly standup notes')
-      expect(paper.text).not.toContain('frac')
       expect(paper.text).toContain(END)
       // Drawn as backgrounds, which a print dialog leaves out: the highlight, and the ground of
       // P1, which keeps its light letters only where that prints too.
@@ -393,6 +381,53 @@ test.describe('printing a page @pages @editor', () => {
       await page.emulateMedia({ media: 'screen' })
       if (mode === 'Blocks') await expect(page.locator('li[data-placeholder]')).not.toHaveCount(0)
     })
+  }
+
+  // Each on a page of its own: the wait for one part gives another the time to come too.
+  for (const [part, content, words, notYet] of [
+    [
+      'an embed',
+      `{{embed ((${SEED_IDS.PAGE_MEETINGS}))}}`,
+      'Weekly standup notes',
+      'Loading embedded content',
+    ],
+    ['a formula', 'Half is $\\frac{a}{b}$', 'Half is', 'frac'],
+    ['a diagram', '```mermaid\ngraph TD; Spore-->Mycelium\n```', 'Mycelium', 'Rendering'],
+  ] as const) {
+    for (const mode of ['Blocks', 'Page'] as const) {
+      test(`${mode}: Print… waits for ${part} further down`, async ({ page }) => {
+        // What draws a formula or a diagram comes once the print waits, as on its first use, and
+        // later than the rows' own reads, which would hold the print for it.
+        await page.route(/assets\/(KatexMath|MermaidDiagram)-.*\.js/, async (route) => {
+          await page.getByText('Getting the page ready to print…').waitFor()
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          await route.continue()
+        })
+        const pageId = await ipc<string>(page, 'create_page_in_space', {
+          parentId: null,
+          content: 'One part',
+          spaceId: SCOPE.space_id,
+        })
+        for (let n = 1; n <= ROWS + 1; n++) {
+          await ipc(page, 'create_block', {
+            blockType: 'content',
+            content: n > ROWS ? content : `Block number ${n}`,
+            parentId: pageId,
+            index: null,
+            scope: SCOPE,
+          })
+        }
+        await openSeeded(page, 'One part')
+        await page.getByRole('radio', { name: mode }).click()
+        await expect(page.getByText('Block number 1', { exact: true })).toBeVisible()
+        await setMockLatency(page, 200)
+
+        const { text } = await printFromMenu(page)
+
+        expect(text).toContain(words)
+        expect(text).not.toContain(notYet)
+      })
+    }
   }
 
   test('the page in the side pane and the menu *Print…* sits in stay off the paper', async ({
