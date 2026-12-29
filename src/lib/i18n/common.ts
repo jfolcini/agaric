@@ -518,7 +518,7 @@ export const common: Record<string, string> = {
   // Translators: the lines of the example page, in order; each is the thing it talks about (a
   // checkbox stands before "Tick this box", the "Tab" line sits under the one before it). {{ideas}}
   // is a link to the page "Ideas" and {{tag}} the tag "example". Keep "/", "[[", ⋯, ⋮ and the key
-  // names. A "Touch" line replaces the one before it on a phone or tablet.
+  // names. "Undo" is the toolbar button's name. A "Touch" line replaces the one before it on a phone or tablet.
   'welcome.exampleBlock': 'This line is a block. Press Enter for another one.',
   'welcome.exampleTask': 'Tick this box.',
   'welcome.exampleDue': 'This one is due today. Click the date to change it.',
@@ -529,7 +529,7 @@ export const common: Record<string, string> = {
   'welcome.exampleSlash': 'Type / to add anything: a heading, a table, a photo.',
   'welcome.exampleLink': 'This is a link: {{ideas}}. Type [[ to make your own.',
   'welcome.exampleTags': 'Tags gather lines from everywhere: {{tag}}.',
-  'welcome.exampleUndo': 'Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+  'welcome.exampleUndo': 'Deleted something? Undo brings it back, and the Trash keeps it too.',
   'welcome.exampleUndoTouch':
     "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",
   'welcome.exampleDone': 'Done? Delete this page from its ⋮ menu.',
@@ -1287,9 +1287,10 @@ export const common: Record<string, string> = {
   'help.updatePackageManagedHint':
     'Updates come from the store or package manager you installed Agaric from.',
 
-  // Translators: SpaceSwitcher (Sidebar dropdown of spaces): tooltip tip, keep "Alt+1–9"; and a
+  // Translators: SpaceSwitcher (Sidebar dropdown of spaces): tooltip heading of a list of spaces with
+  // their keys; and a
   // dropdown item shown when the user has only one space, which opens Settings › Spaces.
-  'spaceSwitcher.shortcutHint': 'Tip: Alt+1–9 to switch spaces',
+  'spaceSwitcher.shortcutHint': 'Switch spaces from the keyboard:',
   'spaceSwitcher.createAnotherHint': 'Create another space\u2026',
 
   // Translators: in-page find toolbar (Ctrl+F, searches the open page only): screen-reader name of

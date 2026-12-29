@@ -26,7 +26,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.strike.description': 'Risca o texto.',
   'markdownReference.underline.title': 'Sublinhado',
   'markdownReference.underline.description':
-    'Sublinha o texto: Ctrl+U no editor, as tags em Editar como Markdown.',
+    'Sublinha o texto: {{underlineKeys}} no editor, as tags em Editar como Markdown.',
   'markdownReference.inlineCode.title': 'Código embutido',
   'markdownReference.inlineCode.description':
     'Mostra o texto como código, exatamente como foi digitado.',

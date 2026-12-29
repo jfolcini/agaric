@@ -68,23 +68,23 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › Editor: "Edit pages as" dropdown, its description and its options:
   // "Blocks" (one block at a time) and "Page" (the whole page as one document); use the same
-  // words as the edit-mode switch in the page header. Ctrl+E is a key combination; keep it.
+  // words as the edit-mode switch in the page header. {{keys}} is a key combination; keep it.
   'settings.editor.editModeLabel': 'Edit pages as',
   'settings.editor.editModeHelp':
-    'Edit one block at a time, or the whole page as one text; Ctrl+E switches the page on screen.',
+    'Edit one block at a time, or the whole page as one text; {{keys}} switches the page on screen.',
   'settings.editor.editModeBlocks': 'Blocks',
   'settings.editor.editModePage': 'Page',
 
   // Translators: Settings › Editor: on/off switch rows, each a label and the description under
-  // it. ":" and ":joy" are characters the user types; keep them. Tab, Shift+Tab, Ctrl/Cmd and
-  // Escape are keys.
+  // it. ":" and ":joy" are characters the user types; keep them. Tab, Shift+Tab and
+  // Escape are keys, {{keys}} is a key combination.
   'settings.editor.emojiPickerLabel': 'Emoji picker',
   'settings.editor.emojiPickerHelp': 'Type : and a name, as in :joy, to insert an emoji.',
   'settings.editor.tabIndentLabel': 'Tab indents blocks',
   'settings.editor.tabIndentHelp':
     'Tab and Shift+Tab indent and outdent blocks, instead of moving the focus.',
   'settings.editor.tabIndentInfo':
-    'When this is off, indent with Ctrl/Cmd+Shift+Arrow. Either way, Escape leaves the editor.',
+    'When this is off, indent with {{keys}}. Either way, Escape leaves the editor.',
   'settings.editor.revealMarkdownLabel': 'Show Markdown syntax around the cursor',
   'settings.editor.revealMarkdownHelp':
     'Shows the Markdown signs of formatted text, a heading or a link while the cursor is in it.',

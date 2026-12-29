@@ -269,7 +269,7 @@ export const common: Record<string, string> = {
   'welcome.exampleLink': 'Voici un lien\u00A0: {{ideas}}. Tapez [[ pour créer le vôtre.',
   'welcome.exampleTags': 'Les étiquettes rassemblent des lignes de partout\u00A0: {{tag}}.',
   'welcome.exampleUndo':
-    'Vous avez supprimé quelque chose\u00A0? Ctrl+Z le ramène, et la corbeille le garde aussi.',
+    'Vous avez supprimé quelque chose\u00A0? Annuler le ramène, et la corbeille le garde aussi.',
   'welcome.exampleUndoTouch':
     'Vous avez supprimé quelque chose\u00A0? Annuler se trouve dans le ⋯ de la barre d’outils, et la corbeille le garde aussi.',
   'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page depuis son menu ⋮.',
@@ -725,7 +725,7 @@ export const common: Record<string, string> = {
   'help.updateOpenReleasesButton': 'Ouvrir la page des versions',
   'help.updatePackageManagedHint':
     'Agaric est mis à jour par la boutique d’applications ou le gestionnaire de paquets qui a servi à l’installer.',
-  'spaceSwitcher.shortcutHint': 'Astuce\u00A0: Alt+1–9 pour changer d’espace',
+  'spaceSwitcher.shortcutHint': 'Changer d’espace au clavier\u00A0:',
   'spaceSwitcher.createAnotherHint': 'Créer un autre espace…',
   'findInPage.toolbarLabel': 'Rechercher dans la page',
   'findInPage.inputPlaceholder': 'Rechercher dans la page…',

@@ -42,7 +42,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Seiten bearbeiten als',
   'settings.editor.editModeHelp':
-    'Bearbeite jeweils einen Block oder die ganze Seite als einen Text; Ctrl+E schaltet die angezeigte Seite um.',
+    'Bearbeite jeweils einen Block oder die ganze Seite als einen Text; {{keys}} schaltet die angezeigte Seite um.',
   'settings.editor.editModeBlocks': 'Blöcke',
   'settings.editor.editModePage': 'Seite',
   'settings.editor.emojiPickerLabel': 'Emoji-Auswahl',
@@ -51,7 +51,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab und Shift+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
   'settings.editor.tabIndentInfo':
-    'Ist dies aus, rückst du mit Ctrl/Cmd+Shift+Arrow ein. In beiden Fällen verlässt Escape den Editor.',
+    'Ist dies aus, rückst du mit {{keys}} ein. In beiden Fällen verlässt Escape den Editor.',
   'settings.editor.revealMarkdownLabel': 'Markdown-Syntax um den Cursor anzeigen',
   'settings.editor.revealMarkdownHelp':
     'Zeigt die Markdown-Zeichen von formatiertem Text, einer Überschrift oder einem Link, solange der Cursor darin steht.',

@@ -268,7 +268,7 @@ export const common: Record<string, string> = {
     'Digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
   'welcome.exampleLink': 'Isto é um link: {{ideas}}. Digite [[ para criar o seu.',
   'welcome.exampleTags': 'Etiquetas reúnem linhas de toda parte: {{tag}}.',
-  'welcome.exampleUndo': 'Excluiu algo? Ctrl+Z traz de volta, e a lixeira também guarda.',
+  'welcome.exampleUndo': 'Excluiu algo? Desfazer traz de volta, e a lixeira também guarda.',
   'welcome.exampleUndoTouch':
     'Excluiu algo? Desfazer está no ⋯ da barra de ferramentas, e a lixeira também guarda.',
   'welcome.exampleDone': 'Terminou? Exclua esta página pelo menu ⋮ dela.',
@@ -713,7 +713,7 @@ export const common: Record<string, string> = {
   'help.updateOpenReleasesButton': 'Abrir página de versões',
   'help.updatePackageManagedHint':
     'O Agaric é atualizado pela loja de aplicativos ou pelo gerenciador de pacotes usado para instalá-lo.',
-  'spaceSwitcher.shortcutHint': 'Dica: Alt+1–9 para trocar de espaço',
+  'spaceSwitcher.shortcutHint': 'Trocar de espaço pelo teclado:',
   'spaceSwitcher.createAnotherHint': 'Criar outro espaço…',
   'findInPage.toolbarLabel': 'Localizar na página',
   'findInPage.inputPlaceholder': 'Localizar na página…',

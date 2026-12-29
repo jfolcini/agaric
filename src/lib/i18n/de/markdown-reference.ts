@@ -26,7 +26,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.strike.description': 'Streicht den Text durch.',
   'markdownReference.underline.title': 'Unterstrichen',
   'markdownReference.underline.description':
-    'Unterstreicht den Text: Ctrl+U im Editor, die HTML-Tags im Modus "Als Markdown bearbeiten".',
+    'Unterstreicht den Text: {{underlineKeys}} im Editor, die HTML-Tags im Modus "Als Markdown bearbeiten".',
   'markdownReference.inlineCode.title': 'Inline-Code',
   'markdownReference.inlineCode.description': 'Zeigt den Text als Code, genau wie eingegeben.',
   'markdownReference.lineBreak.title': 'Zeilenumbruch',

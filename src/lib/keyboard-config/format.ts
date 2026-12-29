@@ -1,3 +1,4 @@
+import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMac } from '@/lib/platform'
 
 const ARROW_GLYPHS: Record<string, string> = {
@@ -22,4 +23,9 @@ export function formatChord(chord: string): string {
     .split(' + ')
     .map((token) => ARROW_GLYPHS[token] ?? (mac ? MAC_MODIFIER_GLYPHS[token] : undefined) ?? token)
     .join(mac ? '' : '+')
+}
+
+/** The first keys of a shortcut as they are set now, for a sentence that names them; `Kbd` draws them elsewhere. */
+export function shortcutText(shortcutId: string): string {
+  return formatChord(getShortcutKeys(shortcutId).split(' / ')[0] ?? '')
 }

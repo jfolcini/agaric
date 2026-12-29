@@ -701,10 +701,10 @@ export const properties: Record<string, string> = {
 
   // Translators: Settings › Properties, screen-reader label of the ⓘ beside the built-in task-state
   // property, and the explanation it opens. Keep TODO, DOING, DONE and CANCELLED as they are: they
-  // are the task states shown.
+  // are the task states shown. {{keys}} is a key combination.
   'propertiesView.taskCycleHelpLabel': 'Task cycle help',
   'propertiesView.taskCycleHelpContent':
-    'A click on a task’s checkbox marks it DONE, and opens a DONE or CANCELLED one again. Right-click the checkbox, or hold it on touch, to pick any state. Ctrl+Enter steps through a fixed order: TODO → DOING → DONE → CANCELLED → none. CANCELLED closes a task without completing it.',
+    'A click on a task’s checkbox marks it DONE, and opens a DONE or CANCELLED one again. Right-click the checkbox, or hold it on touch, to pick any state. {{keys}} steps through a fixed order: TODO → DOING → DONE → CANCELLED → none. CANCELLED closes a task without completing it.',
 
   // Translators: Page picker of a property that links to a page: empty state (title + hint) and a
   // button creating a page with the searched name ({{name}}).

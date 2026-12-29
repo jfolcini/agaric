@@ -272,7 +272,7 @@ export const common: Record<string, string> = {
   'welcome.exampleLink': 'Das ist ein Link: {{ideas}}. Tippe [[ für einen eigenen.',
   'welcome.exampleTags': 'Tags sammeln Zeilen von überall: {{tag}}.',
   'welcome.exampleUndo':
-    'Etwas gelöscht? Ctrl+Z holt es zurück, und der Papierkorb bewahrt es auch auf.',
+    'Etwas gelöscht? Rückgängig holt es zurück, und der Papierkorb bewahrt es auch auf.',
   'welcome.exampleUndoTouch':
     'Etwas gelöscht? Rückgängig steckt im ⋯ der Symbolleiste, und der Papierkorb bewahrt es auch auf.',
   'welcome.exampleDone': 'Fertig? Lösche diese Seite über ihr Menü ⋮.',
@@ -722,7 +722,7 @@ export const common: Record<string, string> = {
   'help.updateOpenReleasesButton': 'Releases-Seite öffnen',
   'help.updatePackageManagedHint':
     'Updates erhältst du über den App-Store oder Paketmanager, mit dem du Agaric installiert hast.',
-  'spaceSwitcher.shortcutHint': 'Tipp: Mit Alt+1–9 wechselst du den Bereich',
+  'spaceSwitcher.shortcutHint': 'Bereich über die Tastatur wechseln:',
   'spaceSwitcher.createAnotherHint': 'Weiteren Bereich erstellen…',
   'findInPage.toolbarLabel': 'Auf der Seite suchen',
   'findInPage.inputPlaceholder': 'Auf der Seite suchen…',

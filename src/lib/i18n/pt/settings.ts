@@ -42,7 +42,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Editar páginas como',
   'settings.editor.editModeHelp':
-    'Edite um bloco por vez ou a página inteira como um só texto; Ctrl+E alterna a página aberta.',
+    'Edite um bloco por vez ou a página inteira como um só texto; {{keys}} alterna a página aberta.',
   'settings.editor.editModeBlocks': 'Blocos',
   'settings.editor.editModePage': 'Página',
   'settings.editor.emojiPickerLabel': 'Seletor de emoji',
@@ -51,7 +51,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab e Shift+Tab mudam o recuo dos blocos, em vez de mover o foco.',
   'settings.editor.tabIndentInfo':
-    'Quando isto está desativado, mude o recuo com Ctrl/Cmd+Shift+Arrow. Nos dois casos, Escape sai do editor.',
+    'Quando isto está desativado, mude o recuo com {{keys}}. Nos dois casos, Escape sai do editor.',
   'settings.editor.revealMarkdownLabel': 'Mostrar a sintaxe Markdown ao redor do cursor',
   'settings.editor.revealMarkdownHelp':
     'Mostra os sinais Markdown de um texto formatado, de um título ou de um link enquanto o cursor está nele.',

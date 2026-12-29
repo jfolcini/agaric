@@ -26,7 +26,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.strike.description': 'Tacha el texto.',
   'markdownReference.underline.title': 'Subrayado',
   'markdownReference.underline.description':
-    'Subraya el texto: Ctrl+U en el editor; las etiquetas, en Editar como Markdown.',
+    'Subraya el texto: {{underlineKeys}} en el editor; las etiquetas, en Editar como Markdown.',
   'markdownReference.inlineCode.title': 'Código en línea',
   'markdownReference.inlineCode.description': 'Muestra el texto como código, tal cual se escribe.',
   'markdownReference.lineBreak.title': 'Salto de línea',

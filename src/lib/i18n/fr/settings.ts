@@ -41,7 +41,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Éditeur',
   'settings.editor.editModeLabel': 'Mode d’édition des pages',
   'settings.editor.editModeHelp':
-    'Modifiez un bloc à la fois, ou toute la page comme un seul texte\u00A0; Ctrl+E change le mode de la page affichée.',
+    'Modifiez un bloc à la fois, ou toute la page comme un seul texte\u00A0; {{keys}} change le mode de la page affichée.',
   'settings.editor.editModeBlocks': 'Blocs',
   'settings.editor.editModePage': 'Page',
   'settings.editor.emojiPickerLabel': 'Sélecteur d’emoji',
@@ -50,7 +50,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab et Shift+Tab changent le retrait des blocs, au lieu de déplacer le focus.',
   'settings.editor.tabIndentInfo':
-    'Si l’option est désactivée, changez le retrait avec Ctrl/Cmd+Shift+Arrow. Dans les deux cas, Escape quitte l’éditeur.',
+    'Si l’option est désactivée, changez le retrait avec {{keys}}. Dans les deux cas, Escape quitte l’éditeur.',
   'settings.editor.revealMarkdownLabel': 'Afficher la syntaxe Markdown autour du curseur',
   'settings.editor.revealMarkdownHelp':
     'Affiche les signes Markdown d’un texte mis en forme, d’un titre ou d’un lien tant que le curseur s’y trouve.',

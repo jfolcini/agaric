@@ -268,7 +268,7 @@ export const common: Record<string, string> = {
   'welcome.exampleLink': 'Esto es un enlace: {{ideas}}. Escribe [[ para crear el tuyo.',
   'welcome.exampleTags': 'Las etiquetas reúnen líneas de todas partes: {{tag}}.',
   'welcome.exampleUndo':
-    '¿Has eliminado algo? Ctrl+Z lo recupera, y la papelera también lo guarda.',
+    '¿Has eliminado algo? Deshacer lo recupera, y la papelera también lo guarda.',
   'welcome.exampleUndoTouch':
     '¿Has eliminado algo? Deshacer está en el ⋯ de la barra de herramientas, y la papelera también lo guarda.',
   'welcome.exampleDone': '¿Has terminado? Elimina esta página desde su menú ⋮.',
@@ -715,7 +715,7 @@ export const common: Record<string, string> = {
   'help.updateOpenReleasesButton': 'Abrir página de versiones',
   'help.updatePackageManagedHint':
     'Agaric se actualiza desde la tienda de aplicaciones o el gestor de paquetes con el que lo instalaste.',
-  'spaceSwitcher.shortcutHint': 'Consejo: Alt+1–9 para cambiar de espacio',
+  'spaceSwitcher.shortcutHint': 'Cambiar de espacio con el teclado:',
   'spaceSwitcher.createAnotherHint': 'Crear otro espacio…',
 
   'findInPage.toolbarLabel': 'Buscar en la página',
