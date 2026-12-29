@@ -171,7 +171,7 @@ test.describe('a pasted picture is drawn once @attachments @editor @pages', () =
     await expect.poll(() => copies('[data-page-block]')).toEqual([0, 1, 1, 1, 1, 1])
   })
 
-  test('in page mode, removing the picture from the text brings its attached copy back', async ({
+  test('in page mode, removing the picture from the text draws no attached copy', async ({
     page,
   }) => {
     await seedPictures(page, 'Removed picture', [(id) => `See ![a cat](attachment:${id})`])
@@ -185,6 +185,6 @@ test.describe('a pasted picture is drawn once @attachments @editor @pages', () =
     await inText.click()
     await page.getByRole('button', { name: 'Remove image', exact: true }).click()
     await expect(inText).toHaveCount(0)
-    await expect(copy).toHaveCount(1)
+    await expect(copy).toHaveCount(0)
   })
 })

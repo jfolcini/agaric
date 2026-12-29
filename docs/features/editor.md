@@ -17,7 +17,7 @@ A click on the empty part of a page or a journal day below its blocks starts a n
 
 While you edit, a formatting toolbar sits under the view header (above the keyboard on touch), one for the whole view, the journal's week and stream views included.
 It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group (*Make this a task*, *Cycle priority*, a *Date* menu with *Insert date*, *Set due date* and *Set scheduled date*, and *Properties*); and *Undo* / *Redo*.
-*More* holds the rarer inserts (*Block reference*, *Insert query*, *Emoji*, *New line*, *Insert table*) and whatever does not fit when the bar is narrow.
+*More* holds the rarer inserts (*Block reference*, *Insert query*, *Emoji*, *New line*, *Attach file…*, *Insert table*) and whatever does not fit when the bar is narrow.
 On touch the bar adds *Indent* and *Outdent* and keeps *New line* on the bar, since a phone's keyboard has neither Tab nor `Shift+Enter`.
 On a phone the *Date* and *More* menus open as bottom sheets.
 Closing a toolbar menu leaves you in the block with the caret where it was; `Escape` closes only the menu.
@@ -327,22 +327,31 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 ## File attachments
 
+- **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
-  The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer (zoom, pan); a very small image, or one that is a link, has no button.
+  The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer; a very small image, or one that is a link, has no button.
+- **The full-screen viewer** shows the image alone, as large as the window takes, on black, with its caption above the foot.
+  The mouse wheel or two fingers zoom into what they are on, `+`, `-` and `0` zoom about the middle, and a drag or the arrow keys move a zoomed image.
+  `Escape`, the X or a click beside the image closes it.
 - **A picture or file link moved or copied into another block** stays when the block it was first attached to is deleted for good: the block that still shows it takes the file over.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
 - **Select** an image in the text (click it, or arrow onto it) for its bubble: *Edit alt text*, *Open image … in full screen* and *Remove image*.
+- **An image taken out of the text** (*Remove image*, `Backspace`, a removed highlight, or undoing its paste) is deleted with its file when you leave the block, or the page in page mode, and undo brings both back.
+  The file stays where another block still names the image, also one in the Trash, where the block has a size, an alignment or a caption for it, and while it is what you last copied or cut.
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
-  The bar shows while the mouse is on the image; on touch, the button with the two arrows opens and closes it.
+  The bar shows inside the image, or above a narrow one, while the mouse is on either; on touch, the button with the two arrows opens and closes it.
   Alignment and caption belong to attached images: one in the text has neither.
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
+  `Space` and the up and down arrows scroll it from the moment it opens.
+  The buttons under the pages, `Ctrl+=`, `Ctrl+-` and `Ctrl+0`, `Ctrl` and the mouse wheel, or two fingers make the pages larger, smaller and as wide as the reader again.
+  `Ctrl+F`, or the magnifier, finds words in the PDF.
   *Save* is available as soon as there is a highlight or a comment has text.
   `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
   A link to it copied into another block still names the original.
@@ -351,7 +360,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.
   Each later *Save* moves every such block to the newer copy.
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
-- **Audio attachments** play inline.
+- **Audio attachments** play inline, and play on when their line scrolls out of sight.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
   Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
@@ -442,7 +451,7 @@ An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the c
 A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.
-Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG*.
+Both open in a full-screen viewer that zooms into what the pointer (`Ctrl` and the mouse wheel) or two fingers are on, with *Copy source*, and diagrams also with *Download SVG*.
 
 ## Inline references and queries
 

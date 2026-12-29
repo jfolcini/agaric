@@ -105,6 +105,8 @@ export const toolbar: Record<string, string> = {
   'toolbar.tableSortDescending': 'Ordenar em ordem decrescente',
   'toolbar.insertTable': 'Inserir tabela',
   'toolbar.insertTableTip': 'Inserir tabela (/table)',
+  'toolbar.attachFile': 'Anexar arquivo…',
+  'toolbar.attachFileTip': 'Anexar arquivos (/attach)',
   'toolbar.tableInsertHint': 'Arraste para dimensionar',
   'toolbar.tableDimensionsCell': 'Tabela de {{rows}} por {{cols}}',
   'toolbar.newLine': 'Nova linha',

@@ -110,6 +110,24 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     expect(useInPageFindStore.getState()).toMatchObject({ open: true, replaceOpen: false })
   })
 
+  it('Ctrl+F and Ctrl+H do nothing from a dialog, which hides the page they search', () => {
+    useInPageFindStore.setState({ open: false, query: '', lastQuery: '', replaceOpen: false })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.innerHTML = '<button>In it</button>'
+    document.body.append(dialog)
+    const button = dialog.querySelector('button') as HTMLButtonElement
+    button.focus()
+
+    for (const key of ['f', 'h']) {
+      // Taken all the same: the web view has a search of its own on Ctrl+F.
+      expect(fireEvent.keyDown(button, { key, ctrlKey: true })).toBe(false)
+    }
+    expect(useInPageFindStore.getState().open).toBe(false)
+    dialog.remove()
+  })
+
   it('Ctrl+Shift+F (focusSearch) sets navigation view to "search"', () => {
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
 

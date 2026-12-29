@@ -451,6 +451,12 @@ function expandSplitMergeRequest(
   return copy
 }
 
+function expandAttachmentLabels(out: Record<string, unknown>): void {
+  const { attachmentId, attachmentIds } = out
+  if (typeof attachmentId === 'string') out['attachmentId'] = resolveAttachmentLabel(attachmentId)
+  if (Array.isArray(attachmentIds)) out['attachmentIds'] = attachmentIds.map(resolveAttachmentLabel)
+}
+
 /**
  * Rewrite an op's args for the mock: labels referenced by id-shaped arg keys
  * are resolved (`S1` → its 26-char seed id, `C1` → the first op-created block).
@@ -534,9 +540,7 @@ export function expandOpArgs(
       )
     }
   }
-  if (typeof out['attachmentId'] === 'string') {
-    out['attachmentId'] = resolveAttachmentLabel(out['attachmentId'])
-  }
+  expandAttachmentLabels(out)
   // An `OpRef` arg is an `On` label, never a literal.
   if (typeof out['opRef'] === 'string') out['opRef'] = resolveOpRefLabel(out['opRef'])
   // The list form, mirroring `blockIds`.

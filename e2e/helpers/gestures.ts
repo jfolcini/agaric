@@ -170,6 +170,23 @@ export async function withTouch(
   }
 }
 
+/** Two fingers, one above and one below `at`, that move from `from` px off it to `to` px. */
+export async function pinch(page: Page, at: TouchPoint, from: number, to: number): Promise<void> {
+  const fingers = (off: number): [number, number, TouchPoint] => [
+    at.x,
+    at.y - off,
+    { x: at.x, y: at.y + off },
+  ]
+  await withTouch(page, async (touch) => {
+    await touch.start(...fingers(from))
+    for (let i = 1; i <= 10; i++) {
+      await touch.move(...fingers(from + ((to - from) * i) / 10))
+      await renderedFrame(page)
+    }
+    await touch.end()
+  })
+}
+
 /** The centre of `locator`'s box as the page lays it out now. */
 export async function centerOf(locator: Locator, what: string): Promise<{ x: number; y: number }> {
   const box = await locator.boundingBox()

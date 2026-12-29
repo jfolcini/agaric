@@ -238,6 +238,15 @@ async fn expand_op_args(
         let id = resolve_attachment_label(pool, label).await;
         out.insert("attachmentId".to_owned(), json!(id));
     }
+    for id in out
+        .get_mut("attachmentIds")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        let label = id.as_str().expect("attachmentIds: labels");
+        *id = json!(resolve_attachment_label(pool, label).await);
+    }
     // An op coordinate is an `On` label, never a literal: the two runners mint
     // their own `(device_id, seq)`. Three spellings, one convention.
     if let Some(Value::String(label)) = out.get("opRef") {
