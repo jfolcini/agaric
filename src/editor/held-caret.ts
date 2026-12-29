@@ -7,13 +7,15 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import { getActiveEditor, getActiveRoving } from '@/editor/active-editor'
+import { takesBuiltQuery } from '@/lib/query-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { forEachPageStore } from '@/stores/page-blocks'
 
 /**
  * Reopens the held block with its caret, at the end of the text when what held the caret is gone
  * (leaving a block takes a property line or a second paragraph out of it). Null, changing nothing,
- * when the block is gone or blocks have been selected since.
+ * when the block is gone, blocks have been selected since, or a query was written to it, whose list
+ * the open text would hide.
  */
 export type ReopenHeldCaret = () => Editor | null
 
@@ -73,11 +75,13 @@ export function holdCaret(): ReopenHeldCaret | null {
   const blockId = roving.activeBlockId
   const { from, to } = editor.state.selection
   const held = editor.state.doc
+  const heldText = roving.getMarkdown()?.trim()
   return () => {
     const text = storedText(blockId)
     const { selectedBlockIds, setFocused } = useBlockStore.getState()
     if (editor.isDestroyed || roving.activeBlockId !== null || text === undefined) return null
     if (selectedBlockIds.length > 0) return null
+    if (text !== '' && text.trim() !== heldText && takesBuiltQuery(text)) return null
     setFocused(blockId)
     roving.mount(blockId, text)
     const now = editor.state.doc

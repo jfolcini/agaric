@@ -78,6 +78,21 @@ describe('holdCaret', () => {
     expect(editor.state.selection).toMatchObject({ from: 5, to: 8 })
   })
 
+  it.each([
+    ['written to it', '', '{{query tag:x}}', false],
+    ['changed in it', '{{query tag:x}}', '{{query tag:y}}', false],
+    ['it already held', '{{query tag:x}}', '{{query tag:x}}', true],
+    ['taken out of it', '{{query tag:x}}', '', true],
+  ])('with a query %s, opens it again: %#', async (_name, text, after, opens) => {
+    const { roving, stored } = await editA(text, 1)
+    const reopen = holdCaret()
+    roving.unmount()
+    stored(after)
+
+    expect(reopen?.() != null).toBe(opens)
+    expect(roving.activeBlockId).toBe(opens ? 'A' : null)
+  })
+
   it('reopens a block whose save moved a space out of its bold', async () => {
     const { editor, roving, stored } = await editA('one', 4)
     editor.chain().setTextSelection(4).toggleBold().insertContent(' two ').run()
