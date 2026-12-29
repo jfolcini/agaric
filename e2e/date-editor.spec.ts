@@ -139,9 +139,12 @@ const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
 test('the calendar follows a typed date, and nothing moves while it is typed @editor @journal', async ({
   page,
 }) => {
-  // Its chip is low in the window, so the editor opens over it.
-  await page.setViewportSize({ width: 1280, height: 560 })
-  const { date, editor } = await taskRow(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const { editor } = await taskRow(page)
+  const date = page
+    .getByTestId('agenda-results-item')
+    .filter({ hasText: 'Design new dashboard' })
+    .locator('.due-date-chip')
   await date.click()
   const field = editor.getByRole('textbox', { name: 'Type a date' })
   await expect(field).toBeFocused()
@@ -152,6 +155,9 @@ test('the calendar follows a typed date, and nothing moves while it is typed @ed
         async (part) => (await part.boundingBox())?.y,
       ),
     )
+  // Low in the window, the editor stands over its chip: any more height would move the field.
+  const bottom = await editor.evaluate((el) => el.getBoundingClientRect().bottom)
+  expect(bottom).toBeLessThanOrEqual((await date.boundingBox())?.y ?? 0)
   const before = await places()
   // May 2026 has six rows of days, March and December five.
   for (const [text, says, day] of [

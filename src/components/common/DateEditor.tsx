@@ -82,7 +82,7 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
         autoFocus={!isPhone}
       />
       {/* As high without a word in it, so nothing moves while a date is typed. */}
-      <div className="mt-0.5 h-4 text-xs coarse:h-5 coarse:text-sm">
+      <div className="mt-1.5 h-4 text-xs coarse:h-5 coarse:text-sm">
         {typedDay && (
           <p className="truncate text-muted-foreground">
             {t('datePicker.typed', { date: formatDateDisplay(typedDay) })}
@@ -112,7 +112,7 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
           </Button>
         )}
       </div>
-      <div className="mt-0.5 flex justify-center border-t border-border/60">
+      <div className="flex justify-center border-t border-border/60">
         <Calendar
           mode="single"
           // Picking the selected day again keeps it rather than deselecting it.
