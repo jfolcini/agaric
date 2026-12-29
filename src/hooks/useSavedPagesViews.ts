@@ -12,6 +12,7 @@ import {
   type SavedPagesView,
 } from '@/lib/saved-pages-views'
 import { saveView } from '@/lib/saved-views'
+import { useUndoStore } from '@/stores/undo'
 
 export interface UseSavedPagesViewsReturn {
   /** Oldest first. Reference-stable while the list is unchanged. */
@@ -48,7 +49,10 @@ export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPages
         sort: tuple.sort,
         filters: tuple.filters,
       })
-      return saved !== null
+      if (saved === null) return false
+      // Its making answers no ops to undo: Ctrl+Z must not take what was done before it instead.
+      useUndoStore.getState().passOver()
+      return true
     },
     [spaceId],
   )

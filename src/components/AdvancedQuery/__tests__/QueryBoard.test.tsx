@@ -101,7 +101,7 @@ const checkboxes = (name: string) => within(column(name)).queryAllByTestId('task
 beforeEach(() => {
   vi.clearAllMocks()
   queryClient.clear()
-  useUndoStore.setState({ pages: new Map() })
+  useUndoStore.setState({ pages: new Map(), undone: new Set() })
   useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
 })
 
@@ -568,13 +568,15 @@ describe('QueryBoard', () => {
       await waitFor(() => expect(ids('DOING')).toEqual(['T1']))
       await move(user, 'TODO', 'DONE')
       await waitFor(() => expect(ids('DONE')).toEqual(['T2']))
+      const later = latestUndoEntry('PAGE001')
 
       // T1's move is no longer the page's latest entry; its toast reverses it alone.
       movedToast('DOING').action.onClick()
       await waitFor(() => expect(ids('TODO')).toEqual(['T1']))
       expect(values).toEqual({ T1: 'TODO', T2: 'DONE' })
-      // The reversal is an op the page's stack does not hold: the stack starts over.
-      expect(latestUndoEntry('PAGE001')).toBeUndefined()
+      // T2's move is all the page has left to undo.
+      expect(later).toBeDefined()
+      expect(useUndoStore.getState().pages.get('PAGE001')?.undoStack).toEqual([later])
     })
 
     it('leaves the card where it was and says so when the write is refused', async () => {

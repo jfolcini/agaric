@@ -23,6 +23,7 @@ import { createContext, useContext } from 'react'
 
 import type { TextPoint } from '@/editor/click-caret'
 import type { OpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import type { OpRef } from '@/lib/bindings'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import type { TodoState } from '@/lib/task-states'
 import type { SelectionMoveKind } from '@/lib/tree-utils'
@@ -41,7 +42,8 @@ export interface BlockActions {
   onNavigate?: ((id: string) => void) | undefined
   /** Open a `[[link]]` or `((ref))` target's page in a background tab; unset on mobile. */
   onOpenLinkInNewTab?: OpenLinkInNewTab | undefined
-  onDelete?: ((blockId: string) => void | Promise<void>) | undefined
+  /** In a tree, resolves to the ops it took: none when it failed and said so. */
+  onDelete?: ((blockId: string) => void | Promise<void | OpRef[]>) | undefined
   onIndent?: ((blockId: string) => void | Promise<void>) | undefined
   onDedent?: ((blockId: string) => void | Promise<void>) | undefined
   onMoveUp?: ((blockId: string) => void | Promise<void>) | undefined

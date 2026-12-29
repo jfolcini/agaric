@@ -181,14 +181,10 @@ export const pageHeader: Record<string, string> = {
   // surfaced by both `PageHeader` and journal `DaySection` via
   // `usePageDeleteAction`. Kept in its own `pageDeleteAction.*` namespace
   // so journal callers don't have to import `pageHeader.*` keys.
-  // Translators: Toasts after a page is deleted (from the PageHeader, a journal day or the Pages
-  // view). "Undo" and "Retry" are buttons inside the toast.
-  'pageDeleteAction.deleted': 'Page deleted',
+  // Translators: Toast when a page could not be deleted (from the PageHeader, a journal day or the
+  // Pages view). "Retry" is a button inside the toast.
   'pageDeleteAction.deleteFailed': 'Failed to delete page',
   'pageDeleteAction.retry': 'Retry',
-  'pageDeleteAction.undo': 'Undo',
-  'pageDeleteAction.restored': 'Page restored',
-  'pageDeleteAction.restoreFailed': 'Failed to restore page',
 
   // Translators: PageHeader: screen-reader name of the breadcrumb (the path above the title of a
   // page named like "Projects/Work").

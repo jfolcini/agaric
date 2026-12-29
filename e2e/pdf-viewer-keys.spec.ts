@@ -8,12 +8,16 @@ import {
   centerOf,
   expect,
   fingerTap,
+  focusBlockById,
   ipc,
   openPage,
   openPageMobile,
   pinch,
   pinPdfComment,
   renderedFrame,
+  replaceEditorText,
+  saveBlock,
+  settleBackend,
   test,
   waitForBoot,
   withTouch,
@@ -87,6 +91,47 @@ test('PDF viewer: arrow, Page and Home / End keys move between pages @attachment
     await page.keyboard.press(key)
     await expect(indicator, `after ${key}`).toHaveText(expected)
   }
+})
+
+test('Ctrl+Z in the reader is the reader’s, and the page behind keeps its last edit @attachments @editor', async ({
+  page,
+}) => {
+  const second = SEED_IDS.BLOCK_GS_2
+  await waitForBoot(page)
+  await attachFile(page, BLOCK_GS_1, 'a.pdf', 'application/pdf', pdfOfPages(1))
+  await openPage(page, 'Getting Started')
+  const text = async () =>
+    (await ipc<{ content: string }>(page, 'get_block', { blockId: second })).content
+  const before = await text()
+  await focusBlockById(page, second)
+  await replaceEditorText(page, 'Written a moment ago')
+  await saveBlock(page, 'Escape')
+  await expect.poll(text).toBe('Written a moment ago')
+
+  await page.getByRole('button', { name: 'Open file a.pdf' }).click()
+  await expect(activeDialog(page).getByText('Page 1', { exact: true })).toBeVisible()
+  await page.getByTestId('pdf-tool-comment').click()
+  await pinPdfComment(page, 1, 'Ask Ana')
+  const comment = activeDialog(page).locator('.freeTextEditor')
+  // Leaves the comment's own field, whose keys are its text's.
+  await page.getByTestId('pdf-tool-comment').focus()
+  for (const [key, comments] of [
+    ['z', 0],
+    ['z', 0],
+    ['y', 1],
+    ['z', 0],
+  ] as const) {
+    await page.keyboard.press(`Control+${key}`)
+    await expect(comment).toHaveCount(comments)
+    await settleBackend(page)
+    expect(await text(), `after Ctrl+${key}`).toBe('Written a moment ago')
+  }
+
+  // The page's edit is still the next one to undo once the reader is closed.
+  await activeDialog(page).getByRole('button', { name: 'Close' }).click()
+  await expect(activeDialog(page)).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect.poll(text).toBe(before)
 })
 
 test.describe('Reading a PDF by keyboard and wheel @attachments', () => {

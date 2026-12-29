@@ -261,10 +261,7 @@ describe('QueryResultTable', () => {
 
     await userEvent.setup().click(checkbox)
     await waitFor(() =>
-      expect(vi.mocked(toast)).toHaveBeenCalledWith(
-        i18n.t('taskRow.done', { text: 'Task A' }),
-        expect.anything(),
-      ),
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(i18n.t('taskRow.done', { text: 'Task A' })),
     )
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'A',

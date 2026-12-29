@@ -39,6 +39,7 @@ import { formatRelativeTime } from '@/lib/format-relative-time'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import { withoutStep } from '@/stores/undo'
 
 // The dedicated non-reversible toast branches on the SHARED
 // `isNonReversible` narrowing predicate (`@/lib/app-error`), never on a
@@ -101,7 +102,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
         return next
       })
       try {
-        unwrap(await commands.revertOps([opRef, ...additionalOpRefs]))
+        await withoutStep(commands.revertOps([opRef, ...additionalOpRefs]).then(unwrap))
         // The full reload a History revert runs.
         reloadChangedPageStores()
         notify.success(t('agentAccess.undoAgentOp.success'))
@@ -194,7 +195,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
       return next
     })
     try {
-      unwrap(await commands.revertOps(target.ops.flat()))
+      await withoutStep(commands.revertOps(target.ops.flat()).then(unwrap))
       reloadChangedPageStores()
       notify.success(t('agentAccess.revertSession.success', { count: target.ops.length }))
       // Mark every opRef in the batch as terminal-success so

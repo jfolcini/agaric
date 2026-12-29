@@ -7,10 +7,15 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { withOps } from '@/__tests__/fixtures'
-import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import {
+  answerInvokeFromMock,
+  mockInvokeCommands,
+  type TypedInvokeHandlers,
+} from '@/__tests__/helpers/invoke'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
+import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
@@ -22,10 +27,15 @@ import {
   consumePrefetchedPageSubtree,
   prefetchPageSubtree,
 } from '@/lib/prefetch-page-subtree'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { blocks, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
+
+type PageDelete = ReturnType<typeof usePageDeleteAction>
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -118,84 +128,9 @@ describe('usePageDeleteAction', () => {
       resolved: true,
     })
     expect(toast.success).toHaveBeenCalledWith(
-      'Page deleted',
+      'Deleted “Cached title”',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
     )
-  })
-
-  it('falls back to the visible title, then Undo restores status and calls onRestored', async () => {
-    stubInvoke({
-      delete_block: () =>
-        withOps({
-          block_id: 'PAGE_1',
-          deleted_at: 1767225600000,
-          descendants_affected: 0,
-          affected_page_ids: [],
-        }),
-      restore_blocks_by_ids: () => ({ affected_count: 1 }),
-    })
-    const onRestored = vi.fn()
-    const handle = renderHarness()
-
-    act(() => {
-      handle.api.requestDelete('PAGE_1', 'Visible title', { onRestored })
-    })
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    expect(useResolveStore.getState().cache.get(keyFor('SPACE_A', 'PAGE_1'))).toEqual({
-      title: 'Visible title',
-      deleted: true,
-      resolved: true,
-    })
-
-    act(() => {
-      lastUndoAction()()
-    })
-
-    await waitFor(() => expect(onRestored).toHaveBeenCalledWith('PAGE_1'))
-    expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', {
-      blockIds: ['PAGE_1'],
-    })
-    expect(useResolveStore.getState().cache.get(keyFor('SPACE_A', 'PAGE_1'))).toEqual({
-      title: 'Visible title',
-      deleted: false,
-      resolved: true,
-    })
-  })
-
-  // A chip to a page nested under the deleted one renders deleted too,
-  // and goes live again with the Undo that cascade-restores it.
-  it('marks the cascaded nested pages deleted, and Undo brings them back', async () => {
-    stubInvoke({
-      delete_block: () =>
-        withOps({
-          block_id: 'PAGE_1',
-          deleted_at: 1767225600000,
-          descendants_affected: 2,
-          affected_page_ids: ['PAGE_1', 'NESTED_PAGE'],
-        }),
-      restore_blocks_by_ids: () => ({ affected_count: 2 }),
-      batch_resolve: () => [
-        { id: 'NESTED_PAGE', title: 'Nested', block_type: 'page', deleted: false },
-      ],
-    })
-    useResolveStore.getState().set('NESTED_PAGE', 'Nested', false)
-    const onRestored = vi.fn()
-    const handle = renderHarness()
-    act(() => {
-      handle.api.requestDelete('PAGE_1', 'Parent', { onRestored })
-    })
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    expect(useResolveStore.getState().resolveStatus('NESTED_PAGE')).toBe('deleted')
-
-    act(() => {
-      lastUndoAction()()
-    })
-
-    await waitFor(() => {
-      expect(useResolveStore.getState().resolveStatus('NESTED_PAGE')).toBe('active')
-    })
   })
 
   it('closes the page and its cascaded nested pages in every tab', async () => {
@@ -235,67 +170,6 @@ describe('usePageDeleteAction', () => {
     ])
     expect(useTabsStore.getState().activeTabIndex).toBe(0)
     expect(useNavigationStore.getState().currentView).toBe('pages')
-  })
-
-  it('keeps the page deleted and skips onRestored when Undo restore fails', async () => {
-    stubInvoke({
-      delete_block: () =>
-        withOps({
-          block_id: 'PAGE_1',
-          deleted_at: 1767225600000,
-          descendants_affected: 0,
-          affected_page_ids: [],
-        }),
-      restore_blocks_by_ids: () => Promise.reject(new Error('restore failed')),
-    })
-    const onRestored = vi.fn()
-    const handle = renderHarness()
-    act(() => {
-      handle.api.requestDelete('PAGE_1', 'Still deleted', { onRestored })
-    })
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-
-    act(() => {
-      lastUndoAction()()
-    })
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to restore page'))
-    expect(onRestored).not.toHaveBeenCalled()
-    expect(useResolveStore.getState().cache.get(keyFor('SPACE_A', 'PAGE_1'))).toEqual({
-      title: 'Still deleted',
-      deleted: true,
-      resolved: true,
-    })
-  })
-
-  // The Undo is refused when a live page of the space has taken the
-  // title since the delete; the toast names the title instead of a bare failure.
-  it('an Undo refused for a taken title says which title', async () => {
-    const message = "a page titled 'Taken' already exists in this space"
-    stubInvoke({
-      delete_block: () =>
-        withOps({
-          block_id: 'PAGE_1',
-          deleted_at: 1767225600000,
-          descendants_affected: 0,
-          affected_page_ids: [],
-        }),
-      restore_blocks_by_ids: () =>
-        Promise.reject({ kind: 'validation', code: 'DuplicatePageTitle', message }),
-    })
-    const handle = renderHarness()
-    act(() => {
-      handle.api.requestDelete('PAGE_1', 'Taken')
-    })
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-
-    act(() => {
-      lastUndoAction()()
-    })
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message))
   })
 
   it('does not change resolve status, the tabs, or call onDeleted when delete fails', async () => {
@@ -396,37 +270,6 @@ describe('usePageDeleteAction', () => {
     }
   })
 
-  // The delete half bumps the graph-structure counter inside
-  // `notifyPagesRemoved`, so only the Undo needs its own publisher. Without
-  // it the graph and the reference panels go on hiding the page the user
-  // just brought back, until their 5-minute TTL.
-  it('bumps the graph-structure counter when Undo restores the page', async () => {
-    stubInvoke({
-      delete_block: () =>
-        withOps({
-          block_id: 'PAGE_1',
-          deleted_at: 1767225600000,
-          descendants_affected: 0,
-          affected_page_ids: [],
-        }),
-      restore_blocks_by_ids: () => ({ affected_count: 1 }),
-    })
-    const handle = renderHarness()
-    act(() => {
-      handle.api.requestDelete('PAGE_1', 'Doomed')
-    })
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-
-    // Reset AFTER the delete: it drops the delete's own bump and its pending
-    // debounce, so the count below can only have come from the restore.
-    _resetGraphStructureEventsForTest()
-    act(() => {
-      lastUndoAction()()
-    })
-    await waitFor(() => expect(getGraphStructureKey()).toBe(1))
-  })
-
   // Hovering the Pages row parks the page's subtree; the delete's
   // change-feed event lands only after the cache rebuild, so a recents click
   // in between opened the trashed page from that pre-delete snapshot.
@@ -451,6 +294,78 @@ describe('usePageDeleteAction', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
     expect(consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')).toBeNull()
+  })
+})
+
+describe('the Undo of a page delete', () => {
+  const PAGE = SEED_IDS.PAGE_GETTING_STARTED
+  const SPACE = SEED_IDS.SPACE_PERSONAL
+  const live = (id: string) => blocks.get(id)?.['deleted_at'] === null
+  const chip = (id: string) => useResolveStore.getState().resolveStatus(id)
+
+  beforeEach(async () => {
+    await answerInvokeFromMock(mockedInvoke)
+    useUndoStore.setState({ pages: new Map(), undone: new Set() })
+    useSpaceStore.setState({ currentSpaceId: SPACE })
+  })
+
+  async function deletePage(options?: Parameters<PageDelete['requestDelete']>[2]) {
+    const handle = renderHarness()
+    act(() => handle.api.requestDelete(PAGE, 'Getting Started', options))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(live(PAGE)).toBe(false)
+  }
+
+  it('brings back the page and the pages under it, their chips, and the graph', async () => {
+    const { id: nested } = dispatch('create_block', {
+      blockType: 'page',
+      content: 'Nested',
+      parentId: PAGE,
+      index: null,
+      scope: { kind: 'active', space_id: SPACE },
+    }) as { id: string }
+    useResolveStore.getState().set(nested, 'Nested', false)
+    const onRestored = vi.fn()
+    await deletePage({ onRestored })
+    expect([chip(PAGE), chip(nested)]).toEqual(['deleted', 'deleted'])
+
+    // After the delete, so what is counted below is the undo's own.
+    _resetGraphStructureEventsForTest()
+    act(() => lastUndoAction()())
+
+    await waitFor(() => expect(onRestored).toHaveBeenCalledExactlyOnceWith(PAGE))
+    expect([live(PAGE), live(nested)]).toEqual([true, true])
+    await waitFor(() => expect([chip(PAGE), chip(nested)]).toEqual(['active', 'active']))
+    await waitFor(() => expect(getGraphStructureKey()).toBe(1))
+  })
+
+  it('is what Ctrl+Z does next, which takes the message away', async () => {
+    vi.mocked(toast.success).mockReturnValue('deleted-toast')
+    await deletePage()
+    await act(() => performPageUndo(PAGE))
+    expect(live(PAGE)).toBe(true)
+    expect(toast.dismiss).toHaveBeenCalledWith('deleted-toast')
+    await waitFor(() => expect(chip(PAGE)).toBe('active'))
+
+    await act(() => performPageRedo(PAGE))
+    expect([live(PAGE), chip(PAGE)]).toEqual([false, 'deleted'])
+  })
+
+  it('refused, says why and leaves the page deleted', async () => {
+    const onRestored = vi.fn()
+    await deletePage({ onRestored })
+    dispatch('create_page_in_space', { parentId: null, content: 'Getting Started', spaceId: SPACE })
+
+    act(() => lastUndoAction()())
+
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        "a page titled 'Getting Started' already exists in this space",
+      ),
+    )
+    expect(onRestored).not.toHaveBeenCalled()
+    expect([live(PAGE), chip(PAGE)]).toEqual([false, 'deleted'])
   })
 })
 

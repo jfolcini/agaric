@@ -133,11 +133,12 @@ export function SetOnTaggedBlocks({
       const done = unwrap(await commands.setPropertyOnTaggedBlocks(write, acknowledged))
       setCounts(null)
       // The change feed drops the property caches; open pages' blocks reload here.
-      const changed = () => reloadChangedPageStores()
+      const changed = () => reloadChangedPageStores(undefined, { reanchorUndo: false })
       notifyDefinitionWrite(
         t('tagProperties.setDone', { n: done.added + done.changed, key }),
         done.op_refs,
         changed,
+        { pageId: tagId },
       )
       changed()
     } catch (err) {

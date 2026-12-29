@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
-  performActivePageUndo,
   performPageRedo,
   performPageUndo,
   runBlockPageHistory,
@@ -81,6 +80,9 @@ vi.mock('@/stores/navigation', () => ({
   },
 }))
 
+// It records each move of the stores mocked here.
+vi.mock('@/stores/navigation-history', () => ({ periodStart: vi.fn(() => '') }))
+
 vi.mock('@/stores/tabs', () => ({
   useTabsStore: {
     getState: vi.fn(() => ({
@@ -100,10 +102,12 @@ vi.mock('@/stores/tabs', () => ({
 vi.mock('@/stores/undo', () => ({
   NOTHING_LEFT: 'nothing-left',
   latestUndoEntry: (pageId: string) => mockUndoPages.get(pageId)?.undoStack[0],
+  newestInView: () => null,
   useUndoStore: {
     getState: vi.fn(() => ({
       undo: mockUndo,
       redo: mockRedo,
+      beginView: vi.fn(),
       pages: mockUndoPages,
     })),
     subscribe: vi.fn(() => () => {}),
@@ -151,7 +155,6 @@ import { announce } from '@/lib/announcer'
 import { __resetLastInteractedTreeForTests, markTreeInteracted } from '@/lib/last-interacted-tree'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { useBlockStore } from '@/stores/blocks'
-import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -228,6 +231,7 @@ beforeEach(() => {
   mockedUndoGetState.mockReturnValue({
     undo: mockUndo,
     redo: mockRedo,
+    beginView: vi.fn(),
     pages: mockUndoPages,
   } as unknown as ReturnType<typeof useUndoStore.getState>)
 
@@ -285,7 +289,7 @@ describe('useUndoShortcuts', () => {
     unmount()
   })
 
-  it('does nothing in a view of neither a page nor a journal, though a tab holds a page', async () => {
+  it('does nothing in a view of neither a page nor a journal, though a tab holds a page', () => {
     mockedNavGetState.mockReturnValue({
       currentView: 'pages',
     } as unknown as ReturnType<typeof useNavigationStore.getState>)
@@ -293,7 +297,6 @@ describe('useUndoShortcuts', () => {
 
     // The key is left to the browser.
     expect(fireEvent.keyDown(document, { key: 'z', ctrlKey: true })).toBe(true)
-    expect(await performActivePageUndo()).toBe(false)
 
     expect(mockUndo).not.toHaveBeenCalled()
     expect(mockedToast).not.toHaveBeenCalled()
@@ -469,6 +472,34 @@ describe('useUndoShortcuts', () => {
 
     // Answered, it holds the focus until it has slid away.
     question.setAttribute('data-state', 'closed')
+    fireEvent.keyDown(button, { key: 'z', ctrlKey: true })
+    expect(mockUndo).toHaveBeenCalledExactlyOnceWith('PAGE_1')
+  })
+
+  it('leaves the page behind a dialog alone, and not the one beside a side panel', () => {
+    const surface = document.createElement('div')
+    surface.setAttribute('role', 'dialog')
+    surface.setAttribute('data-slot', 'dialog-content')
+    surface.setAttribute('data-state', 'open')
+    const button = document.createElement('button')
+    surface.append(button)
+    document.body.append(surface)
+    onTestFinished(() => surface.remove())
+    const { unmount } = renderHook(() => useUndoShortcuts())
+    onTestFinished(unmount)
+
+    expect(fireEvent.keyDown(button, { key: 'z', ctrlKey: true })).toBe(false)
+    // A click on what takes no focus leaves the key to the document.
+    expect(fireEvent.keyDown(document.body, { key: 'y', ctrlKey: true })).toBe(false)
+    expect(mockUndo).not.toHaveBeenCalled()
+    expect(mockRedo).not.toHaveBeenCalled()
+
+    surface.setAttribute('data-slot', 'sheet-content')
+    surface.setAttribute('data-dialog', '')
+    expect(fireEvent.keyDown(button, { key: 'z', ctrlKey: true })).toBe(false)
+    expect(mockUndo).not.toHaveBeenCalled()
+
+    surface.removeAttribute('data-dialog')
     fireEvent.keyDown(button, { key: 'z', ctrlKey: true })
     expect(mockUndo).toHaveBeenCalledExactlyOnceWith('PAGE_1')
   })
@@ -660,7 +691,7 @@ describe('nothing left to undo from this visit', () => {
 // block act on the day the user last worked in (the last-interacted tree), and
 // only with no such day say where undo acts.
 describe('journal view undo/redo', () => {
-  const NO_DAY_YET = "Click a day's block first — undo works on the day you last edited"
+  const NO_DAY_YET = 'Nothing to undo or redo in this view.'
 
   beforeEach(() => {
     mockedNavGetState.mockReturnValue({
@@ -714,7 +745,7 @@ describe('journal view undo/redo', () => {
     unmount()
   })
 
-  it('with no day worked in yet, says where undo acts instead of undoing', () => {
+  it('with nothing changed in the view and no day worked in yet, says there is nothing to undo', () => {
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
@@ -728,20 +759,6 @@ describe('journal view undo/redo', () => {
     ])
     expect(mockedAnnounce).not.toHaveBeenCalled()
 
-    unmount()
-  })
-
-  it('in the Agenda, which shows no day to click, says where the change can be undone (#7599)', () => {
-    useJournalStore.setState({ mode: 'agenda' })
-    const { unmount } = renderHook(() => useUndoShortcuts())
-
-    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
-
-    expect(mockedToast.mock.calls).toEqual([
-      ["Nothing to undo here. Open the task's page to undo a change there.", { duration: 2500 }],
-    ])
-
-    useJournalStore.setState({ mode: 'daily' })
     unmount()
   })
 
@@ -790,26 +807,6 @@ describe('journal view undo/redo', () => {
 
     menuItem.remove()
     unmount()
-  })
-
-  describe('performActivePageUndo (swipe-to-delete fallback path)', () => {
-    it('undoes the page of the day last worked in', async () => {
-      interactWith('PAGE_3')
-
-      const handled = await performActivePageUndo()
-
-      expect(handled).toBe(true)
-      expect(mockUndo.mock.calls).toEqual([['PAGE_3']])
-    })
-
-    it('with no day worked in yet, gives the same feedback as the keyboard and undoes nothing', async () => {
-      const handled = await performActivePageUndo()
-
-      expect(handled).toBe(false)
-      expect(mockUndo).not.toHaveBeenCalled()
-      expect(mockedToast).toHaveBeenCalledWith(NO_DAY_YET, { duration: 2500 })
-      expect(mockedAnnounce).not.toHaveBeenCalled()
-    })
   })
 })
 

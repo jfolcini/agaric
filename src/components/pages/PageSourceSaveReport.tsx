@@ -13,6 +13,7 @@ import type React from 'react'
 import { Fragment } from 'react'
 
 import { PageLink } from '@/components/pages/PageLink'
+import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { PageSourceReport } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -84,15 +85,16 @@ export function notifyPageSourceSaved(
   const entry = latestUndoEntry(pageId)
   const worthChecking =
     report.deleted > 0 || report.names_created.length > 0 || report.warnings.length > 0
-  const show = report.warnings.length > 0 ? notify.warning : notify.success
-  show(t('pageSource.saved'), {
+  const kind = report.warnings.length > 0 ? 'warning' : 'success'
+  const opts = {
     ...(worthChecking && {
       description: <SaveReportBody report={report} />,
       duration: Number.POSITIVE_INFINITY,
     }),
-    ...(entry !== undefined &&
-      entry !== before && {
-        action: { label: t('action.undo'), onClick: () => void undoSave(pageId, entry) },
-      }),
-  })
+  }
+  if (entry === undefined || entry === before) notify[kind](t('pageSource.saved'), opts)
+  else {
+    const undo = () => void undoSave(pageId, entry)
+    offerUndo(t('pageSource.saved'), entry.refs ?? [], undo, { kind, ...opts })
+  }
 }

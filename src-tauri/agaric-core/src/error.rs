@@ -136,6 +136,9 @@ pub enum ValidationCode {
     MoveUnderItself,
     /// A move that would nest a block past `MAX_BLOCK_DEPTH`.
     MoveTooDeep,
+    /// Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
+    /// message's *Undo* can take it for done, not for a failure.
+    AlreadyReversed,
 }
 
 /// Helper struct matching the `{ kind, message, code? }` JSON shape that
@@ -918,7 +921,7 @@ mod tests {
         // The exact strings the old `"<Code>: …"` message prefixes spelled —
         // and the strings the TS `ValidationCode` union in bindings.ts (and
         // its runtime mirror in validation-codes.ts) discriminates on.
-        let cases: [(ValidationCode, &str); 18] = [
+        let cases: [(ValidationCode, &str); 19] = [
             (ValidationCode::InvalidGlob, "InvalidGlob"),
             (ValidationCode::InvalidRegex, "InvalidRegex"),
             (ValidationCode::InvalidDateFilter, "InvalidDateFilter"),
@@ -943,6 +946,7 @@ mod tests {
             (ValidationCode::TagPageTitleTaken, "TagPageTitleTaken"),
             (ValidationCode::MoveUnderItself, "MoveUnderItself"),
             (ValidationCode::MoveTooDeep, "MoveTooDeep"),
+            (ValidationCode::AlreadyReversed, "AlreadyReversed"),
         ];
         for (code, expected) in cases {
             assert_eq!(
@@ -991,6 +995,7 @@ mod tests {
                 ValidationCode::TagPageTitleTaken => "TagPageTitleTaken",
                 ValidationCode::MoveUnderItself => "MoveUnderItself",
                 ValidationCode::MoveTooDeep => "MoveTooDeep",
+                ValidationCode::AlreadyReversed => "AlreadyReversed",
             }
         }
         for code in [
@@ -1012,6 +1017,7 @@ mod tests {
             ValidationCode::TagPageTitleTaken,
             ValidationCode::MoveUnderItself,
             ValidationCode::MoveTooDeep,
+            ValidationCode::AlreadyReversed,
         ] {
             assert_eq!(
                 serde_json::to_value(code).expect("code serializes"),

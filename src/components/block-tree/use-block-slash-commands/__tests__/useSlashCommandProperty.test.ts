@@ -6,7 +6,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 
 import { makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import {
@@ -18,6 +18,7 @@ import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandProperty } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
+import type { OpRef } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -605,7 +606,7 @@ describe('useSlashCommandProperty — attach', () => {
     }
   }
 
-  function stubAttach(): void {
+  function stubAttach(op_refs: OpRef[] = []): void {
     stubPropertySlashInvoke({
       // `created_at` is epoch-ms (attachments.created_at is INTEGER since
       // migration 0081), not the ISO string the old literal carried.
@@ -617,7 +618,7 @@ describe('useSlashCommandProperty — attach', () => {
         size_bytes: 4,
         fs_path: 'attachments/att-1',
         created_at: 1_735_689_600_000,
-        op_refs: [],
+        op_refs,
       }),
     })
   }
@@ -666,6 +667,25 @@ describe('useSlashCommandProperty — attach', () => {
         .map(([, args]) => (args as { filename: string }).filename)
     await waitFor(() => expect(stored()).toEqual(['a.txt', 'b.txt']))
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1)
+  })
+
+  it('the file is a step of undo of its own, after the words typed before it', async () => {
+    useUndoStore.setState({ pages: new Map() })
+    stubAttach([{ device_id: 'DEV', seq: 2 }])
+    onTestFinished(
+      registerActiveDraftFlush('BLOCK_1', async () => {
+        useUndoStore.getState().onNewAction('PAGE_1', [{ device_id: 'DEV', seq: 1 }])
+      }),
+    )
+    await attach(new File(['a'], 'a.txt', { type: 'text/plain' }))
+    await waitFor(() =>
+      expect(
+        useUndoStore
+          .getState()
+          .pages.get('PAGE_1')
+          ?.undoStack.map((step) => step.refs?.[0]?.seq),
+      ).toEqual([2, 1]),
+    )
   })
 
   it('a failed attach toasts the failure', async () => {

@@ -654,8 +654,8 @@ const WIRE: Readonly<Record<string, WireShape>> = {
   // stack could match the other's.
   // `op_type` is what remains, and it is what the op-log digest already
   // compares cross-stack; `is_replicated` rides along because it is the one
-  // other per-entry column both stacks fill (migration 0099) and the one
-  // `undoDeleteOf` filters on, and `agent` because the History row badges it.
+  // other per-entry column both stacks fill (migration 0099) and what keeps a
+  // foreign op out of a revert, and `agent` because the History row badges it.
   // A fixture using these steps therefore has to pick ops whose TYPES
   // discriminate — see `query_history.json`.
   list_page_history: {

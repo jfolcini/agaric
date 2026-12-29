@@ -22,6 +22,7 @@
   A toast that can recur passes a fixed `id`, so a burst updates one toast, and names one item or counts several, never lists them.
   Use `notify()` (wraps sonner) — never call sonner directly.
   Standard durations are defined in `src/lib/notify.ts` (short for ops feedback, longer for Undo / warnings).
+  A message with *Undo* is raised with `offerUndo` (`src/hooks/undo-message.ts`), or `notify.undo` for a change that is no op: it names the one thing (`shownText`) or counts several, stays 8 seconds, and goes once its change is undone.
   Partial-failure operations show a `Retry` action: `notify.error(msg, { action: { label: t('action.retry'), onClick: ... } })`.
 - **Confirmation dialogs.**
   Always Radix `AlertDialog` (via `ConfirmDialog`).

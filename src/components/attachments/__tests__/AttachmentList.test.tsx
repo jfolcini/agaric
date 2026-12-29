@@ -204,7 +204,7 @@ describe('AttachmentList', () => {
     stubAttachments({
       rows: () => [makeAttachment('a1', 'old-name.txt')],
       // The hook applies an optimistic local update, so there is no refetch.
-      rename_attachment: () => null,
+      rename_attachment: () => [{ device_id: 'dev', seq: 1 }],
     })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)

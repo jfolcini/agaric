@@ -4,7 +4,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { render } from '@testing-library/react'
 import { createElement, type ReactElement, type ReactNode, useContext } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
@@ -67,12 +67,14 @@ vi.mock('@/lib/block-id', () => ({
 const mockOnNewAction = vi.fn()
 const mockBeginVisit = vi.fn()
 const mockEndVisit = vi.fn()
+const mockUndoPages = new Map<string, { undoStack: { coalesceKey: string }[] }>()
 vi.mock('@/stores/undo', () => ({
   useUndoStore: {
     getState: () => ({
       onNewAction: mockOnNewAction,
       beginVisit: mockBeginVisit,
       endVisit: mockEndVisit,
+      pages: mockUndoPages,
     }),
   },
 }))
@@ -236,6 +238,24 @@ describe('PageBlockStore', () => {
         await store.getState().remove('A', { undoable: false })
 
         expect(mockOnNewAction).not.toHaveBeenCalled()
+      })
+
+      it('one that follows the edit that emptied the block joins that edit, no other', async () => {
+        const topIs = (coalesceKey: string) =>
+          mockUndoPages.set('PAGE_1', { undoStack: [{ coalesceKey }] })
+        onTestFinished(() => mockUndoPages.clear())
+        for (const [top, joins] of [
+          ['edit:B', false],
+          ['edit:A', true],
+        ] as const) {
+          topIs(top)
+          store.setState({ blocks: [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })] })
+          stubDelete()
+          await store.getState().remove('A', { undoable: false })
+          expect(mockOnNewAction.mock.calls).toEqual(
+            joins ? [['PAGE_1', DELETE_REFS, 'edit:A']] : [],
+          )
+        }
       })
 
       it('remove with { undoable: true } notifies the undo store (explicit opt-in)', async () => {

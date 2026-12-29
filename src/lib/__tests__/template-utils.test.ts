@@ -536,7 +536,7 @@ describe('unsetOtherJournalTemplates', () => {
     }
     const kept = pages[1] as string
 
-    await unsetOtherJournalTemplates(SPACE, kept)
+    expect(await unsetOtherJournalTemplates(SPACE, kept)).toHaveLength(2)
 
     const marked: string[] = []
     for (const id of pages) {
@@ -1041,7 +1041,7 @@ describe('template lookups — no active space', () => {
     expect(await loadTemplatePages(null)).toEqual([])
     expect(await loadJournalTemplate(null)).toBeNull()
     expect(await loadTemplatePageIds(null)).toEqual(new Set())
-    await unsetOtherJournalTemplates(null, 'PAGE')
+    expect(await unsetOtherJournalTemplates(null, 'PAGE')).toEqual([])
     expect(mockedInvoke).not.toHaveBeenCalled()
   })
 })

@@ -83,7 +83,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.back': 'Back to saved views',
   'pageBrowser.savedViews.changesSaved': 'Saved changes to "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Deleted view "{{name}}"',
-  'pageBrowser.savedViews.restored': 'Restored view "{{name}}"',
 
   // Translators: Saved view errors (toasts). A view cannot be named like a date because dates
   // (YYYY-MM-DD) are journal page titles. {{name}} = the view name the user typed.
@@ -92,7 +91,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.nameIsDate': 'A view cannot be named like a date: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Could not save the view',
   'pageBrowser.savedViews.deleteFailed': 'Could not delete the view',
-  'pageBrowser.savedViews.restoreFailed': 'Could not restore the view',
 
   // Translators: "Save current view" dialog: title, description, name field (placeholder and
   // label), validation errors ({{max}} = the maximum number of characters), and its Save / Cancel
@@ -156,7 +154,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.batch.cancel': 'Cancel',
 
   // Translators: Batch toolbar, moving the selected pages to the Trash: toasts, the confirmation
-  // dialog (title, body, confirm button), and the toasts after Undo ({{count}} = number of pages).
+  // dialog (title, body, confirm button). {{count}} = number of pages.
   // retryNoSelection appears when Retry is pressed after the selection was cleared.
   'pageBrowser.batch.trashed_one': 'Moved {{count}} page to Trash',
   'pageBrowser.batch.trashed_other': 'Moved {{count}} pages to Trash',
@@ -166,9 +164,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.batch.retryNoSelection': 'Nothing selected — select the pages again to retry',
   'pageBrowser.batch.trashConfirmTitle_one': 'Move {{count}} page to the Trash?',
   'pageBrowser.batch.trashConfirmTitle_other': 'Move {{count}} pages to the Trash?',
-  'pageBrowser.batch.trashUndone_one': 'Restored {{count}} page',
-  'pageBrowser.batch.trashUndone_other': 'Restored {{count}} pages',
-  'pageBrowser.batch.trashUndoFailed': 'Failed to restore the pages',
 
   // Translators: Batch toolbar: toasts after tagging or moving the selected pages ({{count}} =
   // number of pages), and the disabled item shown when a picker has nothing to offer.

@@ -106,6 +106,29 @@ function notifyRetry<E>(
   })
 }
 
+/** How long a message with *Undo* stays: time to read what went, and to reach the button. */
+const UNDO_DURATION_MS = 8000
+
+/**
+ * `notify.undo(message, onUndo, opts?)` — every message that offers to take its change back.
+ * Its text names the one thing changed, or counts several. For a change the undo store knows,
+ * raise it through `offerUndo` (`@/hooks/undo-message`), whose message goes once it is undone.
+ */
+function notifyUndo(
+  message: NotifyMessage,
+  onUndo: () => void,
+  { kind, ...opts }: UndoMessageOptions = {},
+): string | number {
+  const say = kind === undefined ? toast : toast[kind]
+  const action = { label: t('action.undo'), onClick: onUndo }
+  return say(String(message), { duration: UNDO_DURATION_MS, action, ...opts })
+}
+
+export interface UndoMessageOptions extends Omit<ExternalToast, 'action'> {
+  /** A plain message without one. */
+  kind?: 'success' | 'warning' | 'error'
+}
+
 interface NotifyMethods {
   success: (message: NotifyMessage, ...rest: OptionalOpts) => string | number
   error: typeof notifyError
@@ -122,6 +145,8 @@ interface NotifyMethods {
    * explicit `id`.
    */
   retry: typeof notifyRetry
+  /** A message with an *Undo* button. See `notifyUndo` above. */
+  undo: typeof notifyUndo
 }
 
 // Lazy delegates for `promise` / `custom` / `dismiss` — per-test
@@ -146,6 +171,7 @@ const methods: NotifyMethods = {
   custom: (...args) => toast.custom(...args),
   dismiss: (...args) => toast.dismiss(...args),
   retry: notifyRetry,
+  undo: notifyUndo,
 }
 
 /**

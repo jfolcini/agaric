@@ -104,6 +104,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { newestInView } from '@/stores/undo'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
@@ -591,7 +592,10 @@ function App() {
       const focused = document.activeElement
       const taken = focused !== before && isEditableTarget(focused)
       if (focused !== main && (taken || main?.contains(focused))) return
-      const focusedPrimary = focusRegistry?.focus() ?? false
+      // The change that brought the view up, a page delete, is the next Ctrl+Z's: a search field
+      // would keep that key.
+      const undoIsNext = newestInView('undo') !== null
+      const focusedPrimary = !undoIsNext && (focusRegistry?.focus() ?? false)
       if (!focusedPrimary) {
         main?.focus({ preventScroll: true, focusVisible: false })
       }

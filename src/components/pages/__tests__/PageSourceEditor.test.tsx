@@ -1594,12 +1594,12 @@ describe('PageSourceEditor save report', () => {
     expect(row.content).toBe(NEW_PAGE)
   })
 
-  it('a save with nothing to report says Saved for the usual few seconds, with Undo', async () => {
+  it('a save with nothing to report says Saved, with Undo for as long as every undo', async () => {
     await saveSeededPage((box) => edit(box, WELCOME, HELLO))
 
     const { message, options } = saveReport()
     expect(message).toBe(t('pageSource.saved'))
-    expect(options.duration).toBeUndefined()
+    expect(options.duration).toBe(8000)
     expect(options.description).toBeUndefined()
     expect(options.action?.label).toBe(t('action.undo'))
   })

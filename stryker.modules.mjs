@@ -519,6 +519,7 @@ export const MODULES = {
     tests: [
       'src/hooks/__tests__/useUndoShortcuts.test.ts',
       'src/hooks/__tests__/page-undo-message.test.tsx',
+      'src/hooks/__tests__/undo-in-view.test.ts',
     ],
   },
   // The title's own menu: a survivor is a cut, a paste or an emoji at the wrong place in the name.

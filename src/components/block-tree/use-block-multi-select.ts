@@ -4,7 +4,9 @@ import type { StoreApi } from 'zustand'
 
 import { setPriorityOnBlocks } from '@/components/block-tree/use-block-properties'
 import { moveTasks, tagBlocks } from '@/hooks/block-value-write'
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { NO_DATE } from '@/hooks/useDropDay'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
 import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
@@ -158,7 +160,7 @@ async function writeTodoStates(
 }
 
 /** What each action has deleted so far, on every day of a journal view: one toast tells of it all. */
-const deletions = new WeakMap<object, { id: string; count: number; undos: (() => void)[] }>()
+const deletions = new WeakMap<object, { id: string; count: number; on: string[]; refs: OpRef[] }>()
 
 export function useBlockMultiSelect({
   selectedBlockIds,
@@ -317,26 +319,25 @@ export function useBlockMultiSelect({
         )
       } else if (rootParentId) {
         // One Undo for the whole batch, as a single block's delete offers.
-        const pageId = rootParentId
-        const action = openAction(pageId) ?? {}
-        const all = deletions.get(action) ?? { id: `deleted-${deleted[0]}`, count: 0, undos: [] }
+        const action = openAction(rootParentId) ?? {}
+        const all = deletions.get(action) ?? {
+          id: `deleted-${deleted[0]}`,
+          count: 0,
+          on: [],
+          refs: [],
+        }
         deletions.set(action, all)
         all.count += deleted.length
-        all.undos.push(() => {
-          void useUndoStore
-            .getState()
-            .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load())
-        })
-        notify.success(t('blockTree.deletedMessageUndo', { count: all.count }), {
-          id: all.id,
-          duration: 5000,
-          action: {
-            label: t('action.undo'),
-            onClick: () => {
-              for (const undo of all.undos) undo()
-            },
-          },
-        })
+        all.on.push(rootParentId)
+        all.refs.push(...opRefs)
+        const text =
+          all.count === 1 ? shownText(blocksById.get(deleted[0] as string)?.content ?? '') : ''
+        const message =
+          text === ''
+            ? t('blockTree.deletedMessageUndo', { count: all.count })
+            : t('undo.deleted', { text })
+        const { id, on, refs } = all
+        offerUndo(message, refs, () => void takeBack(on, refs), { id, kind: 'success' })
       } else {
         notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }))
       }

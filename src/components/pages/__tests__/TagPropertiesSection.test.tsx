@@ -13,7 +13,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { refuseInvoke } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
+import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
@@ -22,6 +24,7 @@ import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, properties, SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { newestInView, useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 const WORK = SEED_IDS.TAG_WORK
@@ -39,6 +42,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.clear()
   seedBlocks()
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
   writePreference(PREFERENCES.tagFieldsCollapsed, false)
   const spaceId = blocks.get(WORK)?.['space_id'] as string
   useSpaceStore.setState({
@@ -77,12 +81,14 @@ describe('TagPropertiesSection', () => {
 
   it('adds a key from the definitions and removes one, writing the list', async () => {
     const user = userEvent.setup()
+    const held = heldDuring(mockedInvoke, 'set_property')
     render(<TagPropertiesSection tagId={WORK} />)
     expect(await screen.findByRole('button', { name: removeLabel('context') })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: t('property.addProperty') }))
     await user.click(await screen.findByText('Project'))
     await waitFor(() => expect(tagKeys()).toEqual(['context', 'project']))
+    expect(held).toEqual([true])
 
     await user.click(await screen.findByRole('button', { name: removeLabel('context') }))
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
@@ -264,6 +270,9 @@ describe('TagPropertiesSection', () => {
       t('tagProperties.setDone', { n: 3, key: 'context' }),
       expect.objectContaining({ action: expect.anything() }),
     )
+    expect(newestInView('undo')).toBe(WORK)
+    await act(() => performPageUndo(WORK))
+    expect(properties.get(PROJ_1)?.get('context')).toBeUndefined()
   })
 
   describe('defaults', () => {
@@ -297,6 +306,7 @@ describe('TagPropertiesSection', () => {
 
     it('writes a default beside its key, takes it back by Undo and away by its ×', async () => {
       const user = userEvent.setup()
+      const held = heldDuring(mockedInvoke, 'set_property')
       render(<TagPropertiesSection tagId={WORK} />)
       const context = within(await editor('context'))
       expect(context.getByText(t('tagProperties.default'))).toBeInTheDocument()
@@ -305,6 +315,7 @@ describe('TagPropertiesSection', () => {
       await user.type(field, '@home')
       await user.tab()
       await waitFor(() => expect(defaults()).toEqual({ context: '@home' }))
+      expect(held).toEqual([true])
       await dispatch('add_tag', { blockId: SEED_IDS.BLOCK_GS_1, tagId: WORK })
       expect(properties.get(SEED_IDS.BLOCK_GS_1)?.get('context')?.['value_text']).toBe('@home')
 
@@ -315,6 +326,11 @@ describe('TagPropertiesSection', () => {
       const action = (options as { action: { onClick: (e: unknown) => void } }).action
       await act(async () => action.onClick({ preventDefault: () => {} }))
       await waitFor(() => expect(defaults()).toBeNull())
+      await waitFor(() => expect(field).toHaveValue(''))
+      // Ctrl+Y and Ctrl+Z take the same step, and the field follows.
+      await act(() => performPageRedo(WORK))
+      await waitFor(() => expect(field).toHaveValue('@home'))
+      await act(() => performPageUndo(WORK))
       await waitFor(() => expect(field).toHaveValue(''))
 
       await user.type(field, '@work')

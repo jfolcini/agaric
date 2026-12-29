@@ -31,6 +31,7 @@ import type { ImportUnit } from '@/lib/vault-import'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 const mockImportMarkdown = vi.fn()
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
@@ -112,6 +113,7 @@ beforeEach(() => {
 
 describe('useImportRunner', () => {
   it('runs a mixed success/failure batch and constructs the summary + outcome', async () => {
+    useUndoStore.setState({ passedOver: false })
     mockImportMarkdown
       .mockResolvedValueOnce({
         page_title: 'ok',
@@ -187,6 +189,7 @@ describe('useImportRunner', () => {
       failures: [{ name: 'bad.md', reason: 'bad' }],
       navTitle: 'ok',
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('declares the date keys a space has no definition for, once, and tells what a unit read otherwise', async () => {
