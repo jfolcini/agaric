@@ -16,8 +16,19 @@ The journal read `createdPages.get(day) ?? pageMap.get(day)`. `createdPages`, th
 
 ## Seen in the real app
 
-Typing at about 30 ms a key through a real merge, daily and weekly, with and without Enter: the view is blank for about 100 ms and the caret comes back in the same block. A key pressed in that gap is dropped, and nothing else is. On the device whose page survives, nothing moves. "This page is in the trash" still shows for a few seconds on the other: the old page's store reloads before the map does, and telling a moved day from a deleted one there needs a lookup of its own, so it is left.
+Blocks mode, typing at about 30 ms a key through a real merge, daily and weekly, with and without Enter: the view is blank for about 100 ms and the caret comes back in the same block. A key pressed in that gap is dropped. The stream moves the same way. On the device whose page survives, nothing moves.
+
+What is still lost, both found or confirmed by the independent review:
+
+- **An Enter between the merge's commit and the view's move** (a tenth of a second) is refused with "Failed to create block", as its page is in the Trash. The line break and one or two characters go, and what is typed next joins the line above. `main` refuses every later Enter.
+- **Page mode** (Settings › Editor, not the default) loses the line open at the merge when it is a new block: the closing save creates it under the trashed page, which the backend refuses, and a new block has no draft. The caret does not come back, so typing after the move can go nowhere. A toast says so and offers to copy the text. `main` refuses the same saves, and everything typed after them, but the text stays on screen until the day is left. Not fixed here: the refused creates would have to go to the surviving page, its editor wait for them, and the caret follow, which is a change of its own.
+
+"This page is in the trash" still shows for a few seconds on the device whose page went: the old page's store reloads before the map does, and telling a moved day from a deleted one there needs a lookup of its own, so it is left.
 
 ## Tests
 
 Red first: the order (`JournalPage.integration.test.tsx`, `useJournalBlockCreation.test.ts`), the key (`DaySection.test.tsx`), the page kept while a day has two (`useCalendarPageDates.test.ts`, `useStreamDates.test.ts`), the wait (`page-blocks.page-flush.test.tsx`); each goes red again with its line reverted (`just falsify`). `e2e-tauri/sync-two-device.e2e.ts` has a day both devices made: red on `main`'s app (the open day never shows both blocks) and, with the order alone, red on the text stored twice.
+
+## Review
+
+Four findings: the log's claim that only one key can be lost (corrected above), why only a first load waits for every page's flushes (a comment and a test), the Enter (recorded above), and Page mode (reported to the maintainer to decide on, as the brief asks of a loss whose fix is not small).

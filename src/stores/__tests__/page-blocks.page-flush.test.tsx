@@ -232,4 +232,17 @@ describe('trackPageFlush', () => {
 
     expect(contentOf(store)).toBe(TYPED)
   })
+  it('reloads for a flush that waits for the reload, with a block in edit mode', async () => {
+    stubLoads([Promise.resolve(TYPED)])
+    useBlockStore.setState({ focusedBlockId: 'B1' })
+    const store = mountPage()
+    await act(() => store.getState().load())
+    const flush = deferred<boolean>()
+    trackPageFlush(PAGE, flush.promise)
+
+    await act(() => store.getState().load())
+
+    expect(store.getState().completedLoads).toBe(2)
+    await act(async () => flush.resolve(true))
+  })
 })

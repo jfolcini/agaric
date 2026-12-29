@@ -272,6 +272,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
    * Settles once every hold taken so far is released; `null` when none is held.
    * A first load with a block in edit mode also waits for every page's flushes: a
    * sync moved the block here from the page it was typed on, whose leave saves it.
+   * Only a first one: a flush may itself await a later load of its page's store.
    */
   function pendingHolds(): Promise<unknown> | null {
     const pending: Promise<unknown>[] = [...heldBlocks.values(), ...heldLoads]
