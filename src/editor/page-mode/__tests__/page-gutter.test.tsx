@@ -134,7 +134,7 @@ describe('the chevron', () => {
     const fold = chevron(container, A)
     expect(fold).toHaveAttribute('aria-expanded', 'true')
     expect(fold).toHaveAttribute('aria-label', t('block.collapseChildren'))
-    expect(fold).toHaveAttribute('aria-keyshortcuts', t('block.collapseKeyshortcuts'))
+    expect(fold).toHaveAttribute('aria-keyshortcuts', 'Control+.')
     expect(fold).not.toHaveAttribute('title')
     expect(blockEl(container, A).querySelector('.page-block-content')?.contains(fold)).toBe(false)
     for (const id of [B, C]) {

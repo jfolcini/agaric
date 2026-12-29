@@ -306,7 +306,7 @@ export const search: Record<string, string> = {
   'search.help.regex.bypassesFts':
     'Un patrón es <strong>más lento</strong> y solo busca en los bloques más recientes que cumplen los filtros, así que añadir un filtro ayuda. También ayuda decir dónde está la coincidencia: <mono>^foo</mono> (al principio), <mono>bar$</mono> (al final), <mono>\\bword\\b</mono> (una palabra suelta).',
   'search.help.regex.seeAlso':
-    'Todo lo demás: <lnk>la sintaxis de regex de Rust</lnk>. La búsqueda en la página (<mono>Ctrl+F</mono>) lee los patrones como JavaScript, así que algunos solo funcionan en uno de los dos sitios.',
+    'Todo lo demás: <lnk>la sintaxis de regex de Rust</lnk>. La búsqueda en la página (<keys/>) lee los patrones como JavaScript, así que algunos solo funcionan en uno de los dos sitios.',
   'search.help.regex.seeAlsoLinkLabel': 'Documentación de la sintaxis de regex de Rust',
   'search.help.boolean.intro': 'Ponlos entre palabras, en mayúsculas o no:',
   'search.help.boolean.and':

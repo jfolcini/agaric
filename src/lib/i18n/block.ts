@@ -48,39 +48,27 @@ export const block: Record<string, string> = {
   'readAloud.failed': 'Reading aloud stopped: the speech engine reported an error',
 
   // Translators: Drag handle to the left of each block: its screen-reader label, read before the
-  // block's own text ("Move Buy groceries"), and its tooltip (keep the shortcut "Ctrl+Shift+↑/↓" as
-  // written).
+  // block's own text ("Move Buy groceries"), and its tooltip, which its keys follow.
   'block.reorder': 'Move',
-  'block.reorderTip': 'Reorder — Ctrl+Shift+↑/↓',
-  // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
-  // exactly as is, in English.
-  'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
+  'block.reorderTip': 'Reorder',
   // Translators: Small label under a block whose text could not be saved yet. It is still on screen
   // and is saved again later.
   'block.notSaved': 'Not saved',
 
-  // Translators: Block controls: the selection checkbox shown on hover (label and tooltip; Ctrl and
-  // Shift are keys), the delete button revealed by swiping a block left on phones, and the arrow
-  // that hides or shows a block's child blocks (label and tooltip; keep "Ctrl+." as written).
+  // Translators: Block controls: the selection checkbox shown on hover (label and tooltip; <toggle/>
+  // and <range/> are drawn as a key with a click: keep the tags), the delete button revealed by
+  // swiping a block left on phones, and the arrow that hides or shows a block's child blocks (label
+  // and tooltip, which its keys follow).
   // "Block history" = the list of earlier versions of a block.
   // B1: hover-revealed multi-select checkbox affordance.
   'block.selectBlock': 'Select block',
-  'block.selectTip': 'Select — Ctrl+Click to multi-select, Shift+Click for range',
+  'block.selectTip': 'Select — <toggle/> to multi-select, <range/> for range',
   'block.delete': 'Delete block',
   'block.history': 'Block history',
   'block.collapseChildren': 'Collapse children',
   'block.expandChildren': 'Expand children',
-  'block.collapseTip': 'Collapse (Ctrl+.)',
-  'block.expandTip': 'Expand (Ctrl+.)',
-
-  // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
-  // exactly as is, in English.
-  // D4: aria-keyshortcuts token form of the `collapseExpand` catalog
-  // binding (Ctrl + .) so assistive tech announces the shortcut — tooltips
-  // never fire on touch and the visible "(Ctrl+.)" tip is sighted-only. The
-  // key token is the UI-Events `key` value ("."), matching `toAriaKeyshortcuts`
-  // (modifier → "Control", non-modifier whitespace stripped, no code-name map).
-  'block.collapseKeyshortcuts': 'Control+.',
+  'block.collapseTip': 'Collapse',
+  'block.expandTip': 'Expand',
 
   // Translators: Phones: swiping a block right moves it one level deeper (indent), a short swipe
   // left moves it one level out (outdent). "Block indented/outdented" are screen-reader
@@ -97,10 +85,11 @@ export const block: Record<string, string> = {
 
   // Translators: Task checkbox at the start of a task block (its tooltips) and the priority badge
   // next to it (screen-reader label and tooltip). {{state}} = the task keyword (TODO, DOING, DONE,
-  // CANCELLED, kept in English); "complete" = mark done, "open again" = set back to TODO.
+  // CANCELLED, kept in English); "complete" = mark done, <keys/> is drawn as a key chip (keep the
+  // tag), "open again" = set back to TODO.
   // taskStateMenu names the menu of the four states. {{level}} = "P1", "P2" or "P3"; "cycle" =
   // step to the next one.
-  'block.taskCompleteTip': '{{state}}. Click to complete (Ctrl+Enter for the next state)',
+  'block.taskCompleteTip': '{{state}}. Click to complete (<keys/> for the next state)',
   'block.taskReopenTip': '{{state}}. Click to open again',
   // The toast after a click on a task's checkbox outside its page; {{text}} is the task's first line.
   'taskRow.done': 'Done: “{{text}}”',
@@ -213,9 +202,9 @@ export const block: Record<string, string> = {
   'block.attachmentsTip_other': '{{count}} attachments — click to toggle',
 
   // Translators: "+3"-style chip after a block's first property chips: tooltip and screen-reader
-  // label; it opens the property side panel. {{count}} = all properties; keep "Ctrl+Shift+P".
-  'block.showAllProperties_one': 'Show all {{count}} property (Ctrl+Shift+P)',
-  'block.showAllProperties_other': 'Show all {{count}} properties (Ctrl+Shift+P)',
+  // label; it opens the property side panel. {{count}} = all properties.
+  'block.showAllProperties_one': 'Show all {{count}} property',
+  'block.showAllProperties_other': 'Show all {{count}} properties',
 
   // Translators: Repeat rule of a recurring task, shown on its repeat chip and inserted as
   // {{value}} in block.repeats ("Repeats {{value}}"), so lower case. The two suffixes are added

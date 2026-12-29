@@ -52,6 +52,8 @@ import {
   openNewPageDialog,
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
+import { isMac } from '@/lib/platform'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -89,6 +91,15 @@ function isTypingInField(target: HTMLElement | null): boolean {
   // listener in `KeyboardShortcuts.tsx`.
   if (target.isContentEditable) return true
   return target.getAttribute?.('contenteditable') === 'true'
+}
+
+/**
+ * Whether `e` switches the space from a field too: Alt with a digit of the top row, which types
+ * nothing there. Not on macOS, where Option types a character, nor with the number pad, with which
+ * Windows does. Nor in an open window: switching would close it, and drop what its field holds.
+ */
+function switchesSpaceWhileTyping(e: KeyboardEvent): boolean {
+  return e.altKey && /^Digit\d$/.test(e.code) && !isMac() && !isOverlayOpen()
 }
 
 /** Per-mode date shifters used by journal nav shortcuts. */
@@ -493,14 +504,13 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
 
   // ── digit hotkeys for instant space switching (`Alt+1` … `Alt+9`) ──
   // Jump to the Nth entry of `availableSpaces`, which the backend serves
-  // alphabetical by name. Out-of-range digits are silent no-ops. Skipped while
-  // typing, where macOS's Option+digit types a character.
+  // alphabetical by name. Out-of-range digits are silent no-ops.
   useEffect(() => {
     function handleSpaceShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the chord doesn't
       // re-fire the space-switch on every frame.
       if (e.repeat || holdsUnsavedWork()) return
-      if (isTypingInField(e.target as HTMLElement | null)) return
+      if (isTypingInField(e.target as HTMLElement | null) && !switchesSpaceWhileTyping(e)) return
       for (let n = 1; n <= 9; n++) {
         if (!matchesShortcutBinding(e, `switchSpace${n}`)) continue
         e.preventDefault()

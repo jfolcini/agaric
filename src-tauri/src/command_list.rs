@@ -222,6 +222,8 @@ macro_rules! agaric_commands {
             // What WebKitGTK keeps from the page of a paste or a drop
             $crate::commands::gtk_clipboard::read_outside_files::<tauri::Wry>,
             $crate::commands::gtk_clipboard::read_primary_selection::<tauri::Wry>,
+            // Whether a system-wide shortcut reaches an app in the background
+            $crate::commands::desktop::get_on_wayland,
             // The Markdown mirror
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,

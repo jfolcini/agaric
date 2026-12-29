@@ -549,9 +549,10 @@ export const search: Record<string, string> = {
   'search.help.regex.bypassesFts':
     'A pattern is <strong>slower</strong> and looks only through the newest blocks that fit the filters beside it, so a filter helps. So does saying where the match stands: <mono>^foo</mono> (at the start), <mono>bar$</mono> (at the end), <mono>\\bword\\b</mono> (a word on its own).',
   // `lnk` (not `link`) is intentional: `<link>` is a void HTML element,
-  // so the Trans HTML parser would self-close it and drop the inner text.
+  // so the Trans HTML parser would self-close it and drop the inner text. <keys/> is drawn as a key
+  // chip.
   'search.help.regex.seeAlso':
-    'All of it: <lnk>Rust regex syntax</lnk>. Finding in a page (<mono>Ctrl+F</mono>) reads patterns as JavaScript does, so some work in only one of the two.',
+    'All of it: <lnk>Rust regex syntax</lnk>. Finding in a page (<keys/>) reads patterns as JavaScript does, so some work in only one of the two.',
   // Translators: Screen-reader label of the <lnk> link in seeAlso.
   'search.help.regex.seeAlsoLinkLabel': 'Rust regex syntax documentation',
 

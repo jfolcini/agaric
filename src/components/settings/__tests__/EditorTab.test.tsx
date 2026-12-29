@@ -106,7 +106,9 @@ describe('EditorTab', () => {
       render(<EditorTab />)
       const select = screen.getByLabelText(t('settings.editor.editModeLabel'))
       expect(select).toBe(screen.getByTestId('edit-mode-select'))
-      expect(select).toHaveAccessibleDescription(t('settings.editor.editModeHelp'))
+      expect(select).toHaveAccessibleDescription(
+        t('settings.editor.editModeHelp', { keys: 'Ctrl+E' }),
+      )
       expect(select).toHaveValue('blocks')
     })
 

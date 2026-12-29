@@ -26,7 +26,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.strike.description': 'Barre le texte.',
   'markdownReference.underline.title': 'Souligné',
   'markdownReference.underline.description':
-    'Souligne le texte\u00A0: Ctrl+U dans l’éditeur, les balises dans Modifier en Markdown.',
+    'Souligne le texte\u00A0: {{underlineKeys}} dans l’éditeur, les balises dans Modifier en Markdown.',
   'markdownReference.inlineCode.title': 'Code en ligne',
   'markdownReference.inlineCode.description':
     'Affiche le texte comme du code, exactement tel qu’il a été saisi.',

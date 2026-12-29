@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
-import { getShortcutKeys, isEditableTarget } from '@/lib/keyboard-config'
+import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 
 interface UseJournalAutoCreateOptions {
@@ -133,10 +133,7 @@ export function useJournalAutoCreate({
       ) {
         return
       }
-      const createKeys = getShortcutKeys('createJournalBlock')
-        .split('/')
-        .map((k) => k.trim().toLowerCase())
-      if (!createKeys.includes(e.key.toLowerCase())) return
+      if (!matchesShortcutBinding(e, 'createJournalBlock')) return
       e.preventDefault()
       // Per-keypress probe replaces the in-memory `pageMap.has`
       // gate. Skips creation when a page already exists for `dateStr`,

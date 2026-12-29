@@ -71,6 +71,7 @@ import { parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { scanNameTokens } from '@/lib/name-tokens'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
@@ -346,7 +347,7 @@ function isPlainPasteChord(event: KeyboardEvent): boolean {
     (event.ctrlKey || event.metaKey) &&
     event.shiftKey &&
     !event.altKey &&
-    event.key.toLowerCase() === 'v'
+    chordKey(event).toLowerCase() === 'v'
   )
 }
 

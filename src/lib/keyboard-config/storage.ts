@@ -296,6 +296,19 @@ const GLOBAL_LISTENER_CATEGORIES: ReadonlySet<string> = new Set([
   'keyboard.category.undoRedo',
 ])
 
+/** Sections of Settings › Keyboard whose bindings all answer in the block being edited. */
+const EDITOR_CATEGORIES: ReadonlySet<string> = new Set([
+  'keyboard.category.navigation',
+  'keyboard.category.editing',
+  'keyboard.category.blockTree',
+  'keyboard.category.editorFormatting',
+])
+
+/** The bindings a chord is shared with: a section, or all of the editor's. */
+function conflictGroup({ category }: ShortcutBinding): string {
+  return EDITOR_CATEGORIES.has(category) ? 'editor' : category
+}
+
 interface ChordBucket {
   chord: string
   bindings: ShortcutBinding[]
@@ -304,25 +317,26 @@ interface ChordBucket {
 export function findConflicts(
   current: ShortcutBinding[] = getCurrentShortcuts(),
 ): Array<{ ids: string[]; keys: string; category: string }> {
-  // Group by exact (keys, category, condition) triple. A missing condition is
+  // Group by exact (keys, group, condition) triple. A missing condition is
   // treated as a wildcard sentinel — wildcards fire unconditionally and so
-  // conflict with every other binding on the same (keys, category) pair.
+  // conflict with every other binding on the same (keys, group) pair.
   // Buckets are per CHORD, not per `keys` string, so a rebind onto
   // one alternative of `'Ctrl + Y / Ctrl + Shift + Z'` co-buckets with it.
   const byTriple = new Map<string, ChordBucket>()
-  // Also index by (chord, category) so we can surface wildcard cross-conflicts
+  // Also index by (chord, group) so we can surface wildcard cross-conflicts
   // (shortcuts with disjoint, defined conditions never fire together
   // and must not be flagged).
-  const byKeyCat = new Map<string, ChordBucket>()
+  const byKeyGroup = new Map<string, ChordBucket>()
   for (const s of current) {
     const condition = s.condition ?? '__wildcard__'
+    const group = conflictGroup(s)
     for (const chord of s.keys.split(' / ')) {
-      const triple = byTriple.get(`${chord}|${s.category}|${condition}`) ?? { chord, bindings: [] }
+      const triple = byTriple.get(`${chord}|${group}|${condition}`) ?? { chord, bindings: [] }
       triple.bindings.push(s)
-      byTriple.set(`${chord}|${s.category}|${condition}`, triple)
-      const kc = byKeyCat.get(`${chord}|${s.category}`) ?? { chord, bindings: [] }
+      byTriple.set(`${chord}|${group}|${condition}`, triple)
+      const kc = byKeyGroup.get(`${chord}|${group}`) ?? { chord, bindings: [] }
       kc.bindings.push(s)
-      byKeyCat.set(`${chord}|${s.category}`, kc)
+      byKeyGroup.set(`${chord}|${group}`, kc)
     }
   }
   const conflicts: Array<{ ids: string[]; keys: string; category: string }> = []
@@ -334,7 +348,7 @@ export function findConflicts(
     seen.add(key)
     conflicts.push({ ids, keys, category })
   }
-  // Pass 1: exact-triple duplicates. Two bindings sharing chord+category+condition
+  // Pass 1: exact-triple duplicates. Two bindings sharing chord+group+condition
   // (or both lacking a condition — wildcard×wildcard) always conflict.
   for (const { chord, bindings } of byTriple.values()) {
     if (bindings.length > 1) {
@@ -347,9 +361,9 @@ export function findConflicts(
   }
   // Pass 2: wildcard×conditioned cross-conflicts. A wildcard binding fires
   // unconditionally, so it collides with every conditioned binding on the
-  // same (chord, category). Pair each wildcard with each conditioned binding;
+  // same (chord, group). Pair each wildcard with each conditioned binding;
   // wildcard×wildcard pairs are already covered by Pass 1.
-  for (const { chord, bindings } of byKeyCat.values()) {
+  for (const { chord, bindings } of byKeyGroup.values()) {
     const wildcards = bindings.filter((s) => s.condition === undefined)
     const conditioned = bindings.filter((s) => s.condition !== undefined)
     if (wildcards.length > 0 && conditioned.length > 0) {
@@ -369,7 +383,7 @@ export function findConflicts(
  * Pass 3: the `GLOBAL_LISTENER_CATEGORIES` listeners (global /
  * journal / page-editor / spaces / tabs / undo-redo) all see the same
  * document/window keystrokes, so two bindings on the same chord in two
- * DIFFERENT categories of that set race each other — the per-category
+ * DIFFERENT categories of that set race each other — the per-group
  * grouping in passes 1/2 never compares them. Alternatives
  * (`'Ctrl + Y / Ctrl + Shift + Z'`) are split so a single shared chord
  * Counts. The condition rule carries over: two bindings whose
@@ -399,7 +413,7 @@ function findAlwaysOnCrossCategoryConflicts(
   for (const [chord, arr] of byChord.entries()) {
     for (const [i, a] of arr.entries()) {
       for (const b of arr.slice(i + 1)) {
-        if (a.category === b.category) continue // passes 1/2 own same-category
+        if (conflictGroup(a) === conflictGroup(b)) continue // passes 1/2 own a group
         const conditionsDisjoint =
           a.condition !== undefined && b.condition !== undefined && a.condition !== b.condition
         if (conditionsDisjoint) continue

@@ -34,6 +34,7 @@ import { resolveLocale } from '@/lib/i18n/locales'
 import { setLocale } from '@/lib/i18n/set-locale'
 import { syncPointerAttribute } from '@/lib/input-modality'
 import { logFrontend } from '@/lib/ipc-helpers'
+import { fillKeyCode } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { setLogBackendSink } from '@/lib/logger-transport'
 import { initFrontendObservability } from '@/lib/observability'
@@ -94,6 +95,8 @@ window.addEventListener('unhandledrejection', (event) => {
   const stack = reason instanceof Error ? reason.stack : undefined
   logger.error('global', message, { stack: stack ?? '' })
 })
+
+window.addEventListener('keydown', fillKeyCode, true)
 
 // A file or link dropped where nothing takes it would open in place of the app:
 // the webview handles drops itself (`dragDropEnabled` in `tauri.conf.json`).
