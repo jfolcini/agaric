@@ -656,13 +656,17 @@ frontend	src/components/block-tree/move-to-page.ts	StringLiteral	14	1	logger.err
 frontend	src/components/block-tree/move-to-page.ts	StringLiteral	14	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
 frontend	src/components/block-tree/move-to-page.ts	StringLiteral	30	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
 frontend	src/components/block-tree/move-to-page.ts	StringLiteral	30	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
-# useUndoShortcuts: a failed title read is only logged
+# useUndoShortcuts: a failed read of a title, or of the text a message names, is only logged
 frontend	src/hooks/useUndoShortcuts.ts	BlockStatement	15	1	} catch (err) {
 frontend	src/hooks/useUndoShortcuts.ts	ObjectLiteral	81	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
 frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	13	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
 frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	33	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+frontend	src/hooks/useUndoShortcuts.ts	ObjectLiteral	73	1	logger.warn('useUndoShortcuts', 'no text to name the undone change by', { id }, err)
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	13	1	logger.warn('useUndoShortcuts', 'no text to name the undone change by', { id }, err)
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	33	1	logger.warn('useUndoShortcuts', 'no text to name the undone change by', { id }, err)
 # useUndoShortcuts: a constant in the dependency list never changes, as an empty list does not
 frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	4	1	}, [])
+frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	24	1	useEffect(followViews, [])
 # use-block-dnd: a constant in the dependency list never changes, as an empty list does not
 frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	4	1	}, [])
 frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	4	2	}, [])

@@ -15,7 +15,7 @@ import type { StoreApi } from 'zustand'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { Toaster } from '@/components/ui/sonner'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
-import type { OpRef } from '@/lib/bindings'
+import type { BlockRow, OpRef } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/stores/page-blocks'
@@ -26,6 +26,8 @@ import { useUndoStore } from '@/stores/undo'
 vi.mock('sonner', async (importActual) => await importActual<typeof import('sonner')>())
 
 const { PAGE_GETTING_STARTED: PAGE, PAGE_QUICK_NOTES: OTHER, SPACE_PERSONAL } = SEED_IDS
+/** A block of a page that no test opens. */
+const IDEAS_ELSEWHERE = SEED_IDS.BLOCK_QN_1
 const scope = { kind: 'active', space_id: SPACE_PERSONAL }
 
 let store: StoreApi<PageBlockState>
@@ -201,7 +203,7 @@ describe('the message of a page undo or redo (#7599)', () => {
   })
 
   it('says only the kind of change for the page itself', async () => {
-    dispatch('set_property', {
+    const { op_refs } = dispatch('set_property', {
       blockId: PAGE,
       key: 'source',
       value: {
@@ -211,10 +213,34 @@ describe('the message of a page undo or redo (#7599)', () => {
         value_ref: null,
         value_bool: null,
       },
-    })
+    }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
 
     await undo()
     await expectMessage('Undid property change')
+  })
+
+  it.each([
+    ['whose text cannot be read', () => Promise.reject({ kind: 'internal', message: 'no answer' })],
+    [
+      'without text',
+      () =>
+        Promise.resolve({
+          ...(dispatch('get_block', { blockId: PAGE }) as BlockRow),
+          content: null,
+        }),
+    ],
+  ])('says only the kind of change for a block %s', async (_what, get_block) => {
+    const { op_refs } = dispatch('edit_block', { blockId: IDEAS_ELSEWHERE, toText: 'Other' }) as {
+      op_refs: OpRef[]
+    }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({ get_block }, { fallback: async (cmd, args) => dispatch(cmd, args) }),
+    )
+
+    await undo()
+    await expectMessage('Undid edit')
   })
 
   it('names the block of a page that is not open too', async () => {

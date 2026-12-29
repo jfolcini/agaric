@@ -92,6 +92,7 @@ export async function moveToPage({
   const first = blocksById.get(ids[0] ?? '')
   if (first === undefined || rootParentId === null || currentSpaceId === null) return false
 
+  let refs: OpRef[]
   const recorded = holdUndo(rootParentId)
   try {
     // A slot past the last child is the end of the page.
@@ -99,9 +100,8 @@ export async function moveToPage({
       commands.moveBlocksBatch([...ids], target.id, Number.MAX_SAFE_INTEGER).then(unwrap),
     )
     const link = leaveLink ? await leaveLinkAt(blocks, first, currentSpaceId, target) : []
-    notifyUndoNewAction(rootParentId, [...moved.op_refs, ...link], undefined, {
-      merge: false,
-    })
+    refs = [...moved.op_refs, ...link]
+    notifyUndoNewAction(rootParentId, refs, undefined, { merge: false })
   } catch (err) {
     logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
     // A coded refusal says why; any other failure has only the backend's English.
@@ -121,7 +121,7 @@ export async function moveToPage({
     onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
   }
   if (entry === undefined) notify(message, { cancel })
-  else offerUndo(message, entry.refs ?? [], () => void takeBack(rootParentId, entry), { cancel })
+  else offerUndo(message, refs, () => void takeBack(rootParentId, entry), { cancel })
   return true
 }
 

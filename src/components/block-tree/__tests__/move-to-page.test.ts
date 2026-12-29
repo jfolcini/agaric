@@ -209,6 +209,7 @@ describe('moveToPage', () => {
     try {
       await move(['two'], false)
       expect(movedToast().action).toBeUndefined()
+      expect(movedToast().cancel.label).toBe(t('moveToPage.openPage'))
     } finally {
       recorded()
     }

@@ -332,21 +332,20 @@ function historyPageId(direction: Direction): string | null {
 
 /**
  * Undo or redo one step of `historyPageId()`, for a press outside a block, once the step pressed
- * before it is done. `false` with no page to act on, after the journal's message for that.
+ * before it is done. The journal says so with no page to act on.
  */
-async function stepInView(direction: Direction): Promise<boolean> {
+async function stepInView(direction: Direction): Promise<void> {
   const { viewStart } = useUndoStore.getState()
   // Which page is next is known only once the step before has come off its own.
   while (stepRunning) await stepRunning
   // As a press still queued for a page that is left: it belongs to the view before.
-  if (useUndoStore.getState().viewStart !== viewStart) return false
+  if (useUndoStore.getState().viewStart !== viewStart) return
   const pageId = historyPageId(direction)
   if (pageId === null) {
     if (useNavigationStore.getState().currentView === 'journal') notifyNothingInView()
-    return false
+    return
   }
   await (direction === 'undo' ? performPageUndo(pageId) : performPageRedo(pageId))
-  return true
 }
 
 /** The view on screen, the page or the journal's day or period it shows included. */
@@ -357,8 +356,8 @@ function shownView(): string {
     const { mode, currentDate } = useJournalStore.getState()
     return `${space} ${mode} ${periodStart(mode, currentDate)}`
   }
-  const page = selectPageStack(useTabsStore.getState()).at(-1)?.pageId
-  return `${space} ${currentView} ${currentView === 'page-editor' ? page : ''}`
+  if (currentView !== 'page-editor') return `${space} ${currentView}`
+  return `${space} page ${selectPageStack(useTabsStore.getState()).at(-1)?.pageId}`
 }
 
 /** Tell the undo store of each view that comes up; returns the way to stop. */
