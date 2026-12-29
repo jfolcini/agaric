@@ -496,6 +496,33 @@ describe('one action over two pages', () => {
     expect(seqs()).toEqual(before)
   })
 
+  it('that each tree writes its own page’s part of is one, until the last of them has answered', async () => {
+    const answers = [deferred<void>(), deferred<void>()] as const
+    const part = (page: string, other: string, at: 0 | 1, seq: number) =>
+      holdUndoWhile(page, async () => {
+        await answers[at].promise
+        store().onNewAction(page, [ref(seq)])
+      }, [other])
+    const parts = [part(PAGE, 'OTHER', 0, 2), part('OTHER', PAGE, 1, 3)]
+    answers[0].resolve()
+    await parts[0]
+    age(0)
+    answers[1].resolve()
+    await parts[1]
+    expect(seqs()).toEqual([
+      [[2, 3], [1]],
+      [[2, 3], [1], [8]],
+    ])
+    age(0)
+    store().onNewAction('OTHER', [ref(4)])
+    expect(seqs()[0]).toEqual([[2, 3], [1]])
+  })
+
+  it('a delete’s toast undo leaves none of it on either', async () => {
+    await store().undoDeleteOf('OTHER', [ref(1)], () => {})
+    expect(seqs()).toEqual([[], [[8]]])
+  })
+
   it('a redo puts it on both again, and a write on either ends the redo', async () => {
     await store().undo(PAGE)
     expect(seqs()).toEqual([[], [[8]]])

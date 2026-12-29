@@ -22,7 +22,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
   On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
-  *Select all* takes every page the list has, those further down that are not loaded yet too. `Escape`, or Back on Android, ends the selection.
+  *Select all* takes every page the list has, those further down that are not loaded yet too, but not the pages in a closed folder. `Escape`, or Back on Android, ends the selection.
   The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
   A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.

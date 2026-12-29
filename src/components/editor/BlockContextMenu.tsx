@@ -51,6 +51,7 @@ import {
   copyBlocks,
   copyBlocksAs,
 } from '@/components/block-tree/copy-blocks'
+import { focusCursorRow } from '@/components/block-tree/use-ticked-block-keys'
 import {
   getPriorityLabel,
   getTodoLabel,
@@ -352,7 +353,11 @@ function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
             label: isCollapsed ? t('contextMenu.expand') : t('contextMenu.collapse'),
             icon: isCollapsed ? <ChevronRight /> : <ChevronDown />,
             action: onToggleCollapse
-              ? () => dispatch(onToggleCollapse, onBatchToggleCollapse)
+              ? () =>
+                  dispatch(
+                    onToggleCollapse,
+                    onBatchToggleCollapse && ((ids) => onBatchToggleCollapse(ids, !isCollapsed)),
+                  )
               : undefined,
             shortcut: shortcutHint('collapseExpand'),
           },
@@ -716,7 +721,7 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
-/** Convert the menu's block, or the whole selection it was opened on, and close. */
+/** Convert the menu's block, or the selection it was opened on where the surface can as one step, and close. */
 function turnInto(
   ctx: MenuGroupContext,
   ...into: [blockType: BlockTypeToken, calloutType?: string]
@@ -724,7 +729,7 @@ function turnInto(
   const { blockId, bulkIds, actions, onClose } = ctx
   const { onTurnInto, onBatchTurnInto } = actions
   if (bulkIds !== null && onBatchTurnInto) void onBatchTurnInto(bulkIds, ...into)
-  else for (const id of bulkIds ?? [blockId]) void onTurnInto?.(id, ...into)
+  else void onTurnInto?.(blockId, ...into)
   onClose()
 }
 
@@ -951,6 +956,9 @@ export function BlockContextMenu({
   // *Copy as*, the same way.
   const [copyAsOpen, setCopyAsOpen] = useState(false)
   const copyAsGroupId = useId()
+
+  // A row chosen here goes with the focus on it: the keys go on from the selection.
+  useEffect(() => focusCursorRow, [])
 
   const handleCloseWithFocus = useCallback(() => {
     // If the trigger element has been removed from the DOM during the menu's

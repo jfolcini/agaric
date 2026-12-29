@@ -220,6 +220,42 @@ test.describe('Ticked blocks @editor', () => {
     await expect(rowOf(page, 'eggs')).toBeFocused()
   })
 
+  test('Escape in the menu closes it alone, and after a row of it the keys go on from the selection', async ({
+    page,
+  }) => {
+    await openSeeded(page, LIST)
+    await tick(page, 'milk', 'bread')
+    await page.keyboard.press('Shift+F10')
+    await expect(activeMenu(page).getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(activeMenu(page)).toHaveCount(0)
+    expect(await ticked(page)).toEqual(['milk', 'bread'])
+    await expect(rowOf(page, 'bread')).toBeFocused()
+
+    await page.keyboard.press('Shift+F10')
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Cycle task state/ })
+      .click()
+    await expect.poll(() => fields(page, 'todo_state')).toEqual(['TODO', 'TODO', null, null, null])
+    await expect(rowOf(page, 'bread')).toBeFocused()
+    await page.keyboard.press('Shift+F10')
+    await expect(activeMenu(page)).toBeVisible()
+  })
+
+  test('Expand on several ticked blocks unfolds them all, and folds none', async ({ page }) => {
+    const all = ['fruit', '  apple', 'bread', '  roll', 'dairy', '  milk']
+    await openSeeded(page, all)
+    await tick(page, 'fruit', 'fruit')
+    await page.keyboard.press('Control+.')
+    await expect.poll(() => outline(page)).toEqual(['fruit', ...all.slice(2)])
+    await tick(page, 'bread', 'dairy')
+    await rowOf(page, 'fruit').click({ button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Expand/ })
+      .click()
+    await expect.poll(() => outline(page)).toEqual(all)
+  })
+
   test('a click on the grip opens the block menu, and a drag from it shows no tooltip', async ({
     page,
   }) => {
@@ -270,4 +306,80 @@ test.describe('Ticked blocks @editor', () => {
         .toEqual(['one', 'two', 'milk', 'bread', 'eggs', 'three', 'four', 'nine'])
     })
   }
+})
+
+test.describe('Ticked blocks on two days @editor @journal', () => {
+  const TODAY = SEED_IDS.BLOCK_DAILY_1
+  const OTHER = 'A note on another day'
+  const row = (page: Page, id: string): Locator => page.locator(`li[data-block-id="${id}"]`)
+  const stored = async (page: Page, blockId: string) => {
+    const { content, todo_state } = await ipc<{ content: string; todo_state: string | null }>(
+      page,
+      'get_block',
+      { blockId },
+    )
+    return { content, todo_state }
+  }
+
+  /** The week, with a block written on a day that is not today: its id. */
+  async function openWeek(page: Page): Promise<string> {
+    // Mount every day's tree at once instead of on scroll (DaySection).
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await waitForBoot(page)
+    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    const day = page.locator('section[id^="journal-2"]').filter({ hasText: 'Nothing written on' })
+    await day.first().getByRole('button', { name: 'Add block' }).click()
+    await expect(editor(page)).toBeVisible()
+    await editor(page).pressSequentially(OTHER)
+    await page.keyboard.press('Escape')
+    const id = (await rowOf(page, OTHER).getAttribute('data-block-id')) as string
+    await expect.poll(async () => (await stored(page, id)).content).toBe(OTHER)
+    await page.keyboard.press('Escape')
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
+    await outlastUndoGroup()
+    return id
+  }
+  const tickRow = (page: Page, id: string) =>
+    row(page, id)
+      .locator('.block-static')
+      .click({ modifiers: ['Control'] })
+
+  test('undo takes back what a key did to today’s block, not the day written on before', async ({
+    page,
+  }) => {
+    const other = await openWeek(page)
+    const before = await stored(page, TODAY)
+    await tickRow(page, TODAY)
+    await page.keyboard.press('Control+Enter')
+    await expect.poll(async () => (await stored(page, TODAY)).todo_state).toBe('TODO')
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => stored(page, TODAY)).toEqual(before)
+    expect((await stored(page, other)).content).toBe(OTHER)
+  })
+
+  test('a key acts on both days as one step', async ({ page }) => {
+    const other = await openWeek(page)
+    const both = async () => [await stored(page, TODAY), await stored(page, other)]
+    const before = await both()
+    await tickRow(page, TODAY)
+    await tickRow(page, other)
+    await page.keyboard.press('Control+Enter')
+    const tasks = before.map((block) => ({ ...block, todo_state: 'TODO' }))
+    await expect.poll(both).toEqual(tasks)
+    await page.keyboard.press('Control+z')
+    await expect.poll(both).toEqual(before)
+    await expect(row(page, TODAY).getByRole('checkbox', { name: /^Task/ })).toHaveCount(0)
+    await outlastUndoGroup()
+
+    await page.keyboard.press('Delete')
+    await expect(row(page, TODAY)).toHaveCount(0)
+    await expect(row(page, other)).toHaveCount(0)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'deleted' })
+    await expect(toast).toHaveCount(1)
+    await expect(toast).toContainText('2')
+    await toast.getByRole('button', { name: 'Undo' }).click()
+    await expect(row(page, TODAY)).toBeVisible()
+    await expect(row(page, other)).toBeVisible()
+    expect(await both()).toEqual(before)
+  })
 })

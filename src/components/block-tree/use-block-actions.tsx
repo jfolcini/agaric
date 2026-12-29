@@ -97,8 +97,8 @@ export interface BlockActions {
   onBatchTurnInto?:
     | ((ids: string[], blockType: BlockTypeToken, calloutType?: string) => void | Promise<void>)
     | undefined
-  /** Fold those of the selected blocks `ids` that can, or unfold them once all are. */
-  onBatchToggleCollapse?: ((ids: string[]) => void) | undefined
+  /** Fold or unfold those of the selected blocks `ids` that can. */
+  onBatchToggleCollapse?: ((ids: string[], fold: boolean) => void) | undefined
 }
 
 const BlockActionsContext = createContext<BlockActions | null>(null)

@@ -20,6 +20,7 @@ import type { OpRef } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { lastInteractedTree, markTreeInteracted } from '@/lib/last-interacted-tree'
 import type { NameChange } from '@/lib/name-change-bus'
 import { NAME_CACHE_FANOUT_MAX_IDS, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
@@ -125,6 +126,13 @@ describe('useBlockMultiSelect initial state', () => {
 })
 
 describe('useBlockMultiSelect handleBatchSetTodo', () => {
+  it('makes its tree the one the journal’s undo is for', async () => {
+    markTreeInteracted({})
+    const { result } = renderHook(() => useBlockMultiSelect(makeDefaultParams()), { wrapper })
+    await act(() => result.current.handleBatchSetTodo('TODO'))
+    expect(lastInteractedTree()).toBe(pageStore)
+  })
+
   // Was N IPCs (one `set_todo_state` per block);
   // is now ONE `set_todo_state_batch` IPC carrying the whole id list.
   it('fires a single set_todo_state_batch IPC for the whole selection', async () => {

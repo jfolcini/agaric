@@ -2253,9 +2253,10 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
   })
 
   it.each([
-    ['cycles the task state', 'onToggleTodo', 'onBatchCycleTodo', 'cycleTodoSelected'],
-    ['folds', 'onToggleCollapse', 'onBatchToggleCollapse', 'collapse'],
-  ] as const)('%s of a selection once', async (_what, one, batch, label) => {
+    ['cycles the task state', 'onToggleTodo', 'onBatchCycleTodo', 'cycleTodoSelected', false, []],
+    ['folds', 'onToggleCollapse', 'onBatchToggleCollapse', 'collapse', false, [true]],
+    ['unfolds', 'onToggleCollapse', 'onBatchToggleCollapse', 'expand', true, [false]],
+  ] as const)('%s of a selection once', async (_what, one, batch, label, isCollapsed, how) => {
     const user = userEvent.setup()
     const onOne = vi.fn()
     const onBatch = vi.fn()
@@ -2263,12 +2264,13 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
       {
         selectedBlockIds: SELECTION,
         hasChildren: true,
+        isCollapsed,
         actions: { [one]: onOne, [batch]: onBatch },
       },
       onPage(),
     )
     await user.click(screen.getByText(t(`contextMenu.${label}`)))
-    expect(onBatch).toHaveBeenCalledExactlyOnceWith(SELECTION)
+    expect(onBatch).toHaveBeenCalledExactlyOnceWith(SELECTION, ...how)
     expect(onOne).not.toHaveBeenCalled()
   })
 

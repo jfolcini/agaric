@@ -366,24 +366,20 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     handleRowClick: handleMultiSelectRowClick,
     toggleSelection,
     selectAll: selectLoadedPages,
-    clearSelection: clearLoadedSelection,
+    clearSelection: clearMultiSelection,
   } = useListMultiSelect({
     items: groupedRows.filter((row) => row.kind === 'page'),
     getItemId: (row) => row.page.id,
     getRowKey: pageBrowserRowId,
   })
-  const {
-    selectAll: selectAllPages,
-    clearSelection: clearMultiSelection,
-    selectingAll,
-  } = useSelectAll({
+  const { selectAll: selectAllPages, selectingAll } = useSelectAll({
     basis: `${currentSpaceId ?? ''}|${filterText}|${sortOption}|${wireFiltersKey}`,
     hasMore,
     loading,
     isError,
     loadMore,
+    selected: multiSelected,
     selectAll: selectLoadedPages,
-    clearSelection: clearLoadedSelection,
   })
 
   const toggleMultiSelect = useCallback(

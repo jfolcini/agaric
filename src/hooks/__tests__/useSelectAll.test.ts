@@ -6,8 +6,8 @@ import { useSelectAll } from '@/hooks/useSelectAll'
 function setup(first: { hasMore: boolean; loading?: boolean }) {
   const loadMore = vi.fn()
   const selectAll = vi.fn()
-  const clearSelection = vi.fn()
-  const base = { basis: 'a', loading: false, isError: false, loadMore, selectAll, clearSelection }
+  const selected: ReadonlySet<string> = new Set()
+  const base = { basis: 'a', loading: false, isError: false, loadMore, selected, selectAll }
   const { result, rerender } = renderHook((props) => useSelectAll(props), {
     initialProps: { ...base, ...first },
   })
@@ -15,7 +15,6 @@ function setup(first: { hasMore: boolean; loading?: boolean }) {
     result,
     loadMore,
     selectAll,
-    clearSelection,
     /** The list as it is now. */
     list: (now: Partial<typeof base> & { hasMore: boolean }) => rerender({ ...base, ...now }),
   }
@@ -58,12 +57,12 @@ describe('useSelectAll', () => {
     expect(result.current.selectingAll).toBe(false)
   })
 
-  it('a clear drops the one under way', () => {
-    const { result, selectAll, clearSelection, list } = setup({ hasMore: true })
+  it('a row unticked meanwhile, or a clear, drops the one under way', () => {
+    const { result, selectAll, list } = setup({ hasMore: true })
     act(() => result.current.selectAll())
-    act(() => result.current.clearSelection())
-    expect(clearSelection).toHaveBeenCalledOnce()
-    list({ hasMore: false })
+    const selected: ReadonlySet<string> = new Set()
+    list({ hasMore: true, selected })
+    list({ hasMore: false, selected })
     expect(selectAll).not.toHaveBeenCalled()
   })
 })

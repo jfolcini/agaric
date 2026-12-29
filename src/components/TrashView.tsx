@@ -189,17 +189,17 @@ export function TrashView(): React.ReactElement {
     selected,
     toggleSelection,
     selectAll: selectLoaded,
-    clearSelection: clearLoadedSelection,
+    clearSelection,
     handleRowClick,
   } = useListMultiSelect({ items: filteredBlocks, getItemId: (b: BlockRow) => b.id })
-  const { selectAll, clearSelection, selectingAll } = useSelectAll({
+  const { selectAll, selectingAll } = useSelectAll({
     basis: `${currentSpaceId ?? ''}|${debouncedFilter}`,
     hasMore,
     loading,
     isError,
     loadMore,
+    selected,
     selectAll: selectLoaded,
-    clearSelection: clearLoadedSelection,
   })
   const [confirmBatchPurge, setConfirmBatchPurge] = useState(false)
   const [confirmBatchRestore, setConfirmBatchRestore] = useState(false)

@@ -223,7 +223,7 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     await openSeededPage(page)
     await beginDrag(page, 0) // lift GS_1
 
-    // The translucent ghost row that follows the cursor (Notion/Logseq style).
+    // The card of the row that follows the cursor (Notion/Logseq style).
     await expect(page.locator('[data-testid="sortable-block-overlay"]')).toBeVisible()
     // Indent guides paint only while a drag is active (activeId !== null).
     await expect(page.locator('[data-testid="drag-indent-guides"]')).toBeVisible()

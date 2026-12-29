@@ -7,7 +7,7 @@
  * Tests for BlockDndOverlay component.
  *
  * Validates:
- *  - Renders the translucent ghost of the dragged row when activeBlock is provided
+ *  - Renders the card of the dragged row when activeBlock is provided
  *  - Ghost shows the dragged block's content text at the projected indent
  *  - Ghost renders rich content, so a [[ULID]] page link is a titled pill and
  *    never a raw ULID, and the chip stays inert inside the aria-hidden ghost
@@ -125,7 +125,7 @@ describe('BlockDndOverlay', () => {
       />,
     )
 
-    // A non-breaking space, so the translucent box keeps its line height.
+    // A non-breaking space, so the card keeps its line height.
     expect(screen.getByTestId('sortable-block-overlay').textContent).toBe('\u00A0')
   })
 

@@ -15,12 +15,14 @@ import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { isTabKey } from '@/lib/keyboard-config/keys'
+import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { logger } from '@/lib/logger'
 import type { SelectionMoveKind } from '@/lib/tree-utils'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
-import { storeOwnsBlock } from '@/stores/page-blocks'
+import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 interface TickedBlockKeysParams {
   pageStore: StoreApi<PageBlockState>
@@ -75,8 +77,8 @@ function rowOf(id: string | null): HTMLElement | null {
   return id === null ? null : document.querySelector(`li[data-block-id="${CSS.escape(id)}"]`)
 }
 
-/** A row that moved in the page lost the focus on the way. */
-function focusCursorRow(): void {
+/** Focus the cursor's row when nothing has the focus: a row that moved, or a menu that closed, lost it. */
+export function focusCursorRow(): void {
   requestAnimationFrame(() => {
     if (document.activeElement !== document.body) return
     rowOf(selectCursorBlockId(useBlockStore.getState()))?.focus()
@@ -86,8 +88,22 @@ function focusCursorRow(): void {
 export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
   const { pageStore, visibleIds, inTurn } = params
 
+  /** Runs `action` as one undo step with what the other trees do to the ticked blocks of theirs. */
   const run = (action: () => Promise<unknown>) => {
-    action()
+    markTreeInteracted(pageStore)
+    const { selectedBlockIds } = useBlockStore.getState()
+    const pages: string[] = []
+    forEachPageStore((pageId, store) => {
+      if (selectedBlockIds.some((id) => storeOwnsBlock(store, id))) pages.push(pageId)
+    })
+    const [page, ...others] = pages
+    holdUndoWhile(
+      page ?? null,
+      async () => {
+        await action()
+      },
+      others,
+    )
       .then(focusCursorRow)
       .catch((err: unknown) => logger.error('ticked-block-keys', 'action failed', undefined, err))
   }

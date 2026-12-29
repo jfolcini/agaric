@@ -926,15 +926,23 @@ export function BlockTree({
     },
     [pageStore, edit, splitBlock, rootParentId, t],
   )
+  /** The writes of one action on this tree's blocks: one undo step, that of the tree undo acts on. */
+  const asOneStep = useCallback(
+    (writes: () => Promise<void>) => {
+      markTreeInteracted(pageStore)
+      return holdUndoWhile(rootParentId, writes)
+    },
+    [pageStore, rootParentId],
+  )
   /** "Turn into" from the block menu, on its one block or the selection. */
   const turnBlocksInto = useCallback(
     (ids: string[], blockType: BlockTypeToken, calloutType?: string) =>
-      holdUndoWhile(rootParentId, async () => {
+      asOneStep(async () => {
         let changed = false
         for (const id of ids) changed = (await convertBlock(id, blockType, calloutType)) || changed
         if (changed) await load()
       }),
-    [convertBlock, load, rootParentId],
+    [asOneStep, convertBlock, load],
   )
   const handleTurnInto = useCallback(
     (blockId: string, blockType: BlockTypeToken, calloutType?: string) =>
@@ -1120,7 +1128,7 @@ export function BlockTree({
   // and its section, as one block's does (`moveOver`). One undo takes them all back.
   const moveSelection = useCallback(
     (ids: string[], kind: SelectionMoveKind) =>
-      holdUndoWhile(rootParentId, async () => {
+      asOneStep(async () => {
         handleFlush()
         // A folded heading takes the siblings its fold hides, as its own move does.
         const runs = selectionRuns(
@@ -1143,7 +1151,7 @@ export function BlockTree({
         }
         announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
       }),
-    [handleFlush, pageStore, rootParentId, foldedSiblings, landing, moveBlocks, t],
+    [asOneStep, handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
   )
   const { onCreatePage } = resolve
   const moveBlocksToPage = useCallback(
@@ -1155,25 +1163,26 @@ export function BlockTree({
     [onCreatePage, pageStore, foldedSiblings, clearSelected],
   )
   const cycleSelectionPriority = useCallback(
-    async (ids: string[]) => {
-      await cyclePriorityOnBlocks(pageStore, rootParentId, ids)
-    },
-    [pageStore, rootParentId],
+    (ids: string[]) =>
+      asOneStep(async () => {
+        await cyclePriorityOnBlocks(pageStore, rootParentId, ids)
+      }),
+    [asOneStep, pageStore, rootParentId],
   )
   // One block at a time: the batch command makes no repeats of a task that gets done.
   const cycleSelectionTodo = useCallback(
     (ids: string[]) =>
-      holdUndoWhile(rootParentId, async () => {
+      asOneStep(async () => {
         for (const id of ids) await handleToggleTodo(id)
       }),
-    [handleToggleTodo, rootParentId],
+    [asOneStep, handleToggleTodo],
   )
-  /** Fold those of `ids` that can, or unfold them once all are. */
+  /** Fold or unfold those of `ids` that can; with no `fold`, unfold them once all are folded. */
   const foldSelection = useCallback(
-    (ids: string[]) => {
+    (ids: string[], fold?: boolean) => {
       const foldable = visibleIds.filter((id) => ids.includes(id) && foldableSet.has(id))
-      const open = foldable.filter((id) => !collapsedIds.has(id))
-      for (const id of open.length > 0 ? open : foldable) toggleCollapse(id)
+      const folding = fold ?? foldable.some((id) => !collapsedIds.has(id))
+      for (const id of foldable) if (collapsedIds.has(id) !== folding) toggleCollapse(id)
     },
     [visibleIds, foldableSet, collapsedIds, toggleCollapse],
   )

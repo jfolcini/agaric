@@ -9,15 +9,14 @@ interface UseSelectAllParams {
   loading: boolean
   isError: boolean
   loadMore: () => void
+  /** The rows ticked: another set, as one is unticked or all are cleared, drops it too. */
+  selected: ReadonlySet<string>
   /** Selects the rows read so far. */
   selectAll: () => void
-  clearSelection: () => void
 }
 
 interface UseSelectAllReturn {
   selectAll: () => void
-  /** Clears the selection, and drops a *Select all* that is still reading. */
-  clearSelection: () => void
   /** Whether the rest of the list is being read. */
   selectingAll: boolean
 }
@@ -28,29 +27,29 @@ export function useSelectAll({
   loading,
   isError,
   loadMore,
+  selected,
   selectAll,
-  clearSelection,
 }: UseSelectAllParams): UseSelectAllReturn {
-  const [wanted, setWanted] = useState<string | null>(null)
+  const [wanted, setWanted] = useState<{ basis: string; selected: ReadonlySet<string> } | null>(
+    null,
+  )
 
   useEffect(() => {
-    if (wanted === null || (wanted === basis && !isError && loading)) return
-    if (wanted === basis && !isError && hasMore) {
+    if (wanted === null) return
+    // A page that could not be read ends it, with the selection as it was: the list says so.
+    const goesOn = wanted.basis === basis && wanted.selected === selected && !isError
+    if (goesOn && loading) return
+    if (goesOn && hasMore) {
       loadMore()
       return
     }
-    // A page that could not be read ends it, with the selection as it was: the list says so.
-    if (wanted === basis && !isError) selectAll()
+    if (goesOn) selectAll()
     // oxlint-disable-next-line react/set-state-in-effect -- the request ends once the query has read the last page
     setWanted(null)
-  }, [wanted, basis, isError, loading, hasMore, loadMore, selectAll])
+  }, [wanted, basis, selected, isError, loading, hasMore, loadMore, selectAll])
 
   return {
-    selectAll: useCallback(() => setWanted(basis), [basis]),
-    clearSelection: useCallback(() => {
-      setWanted(null)
-      clearSelection()
-    }, [clearSelection]),
+    selectAll: useCallback(() => setWanted({ basis, selected }), [basis, selected]),
     selectingAll: wanted !== null,
   }
 }
