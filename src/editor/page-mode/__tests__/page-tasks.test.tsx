@@ -1199,6 +1199,7 @@ describe('the task keys', () => {
       expect(pressIn(editor, level, { ctrlKey: true, shiftKey: true })).toBe(true)
       expect(tasks.blocks.get(B)?.priority).toBe(level)
     }
+    expect(tasks.setPriorities).not.toHaveBeenCalled()
     expect((await findIn(blockEl(container, B), BADGE)).getAttribute('aria-label')).toBe(
       t('block.priorityCycle', { level: 'P3' }),
     )
@@ -1243,12 +1244,12 @@ describe('the task keys', () => {
     })
     const states = () => [A, B, C].map((id) => tasks.blocks.get(id)?.todo_state ?? null)
 
-    expect(pressIn(editor, '2', { ctrlKey: true, shiftKey: true })).toBe(true)
-    expect([A, B, C].map((id) => tasks.blocks.get(id)?.priority ?? null)).toEqual(['2', '2', null])
     expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
     expect(states()).toEqual(['TODO', 'TODO', null])
     expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
     expect(states()).toEqual([null, null, null])
+    expect(pressIn(editor, '2', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect([A, B, C].map((id) => tasks.blocks.get(id)?.priority ?? null)).toEqual(['2', '2', null])
   })
 
   it('act on the block whose child the caret selects', () => {
@@ -1343,6 +1344,18 @@ describe('Enter in a task', () => {
     expect(below).toEqual([A, 0, 'buy milk'])
     expect(tasks.setTask.mock.calls).toEqual([[above?.[0], 'TODO']])
     expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('on a selected equation opens its LaTeX, and splits nothing', () => {
+    const { tasks, editor } = taskPage('TODO', '$$\nx^2\n$$')
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)))
+    })
+
+    pressIn(editor, 'Enter')
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual(['$$\nx^2\n$$', 'plain'])
+    expect(tasks.setTask).not.toHaveBeenCalled()
   })
 
   it('on a task holding only spaces leaves the list', () => {

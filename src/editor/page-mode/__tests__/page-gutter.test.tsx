@@ -533,8 +533,8 @@ describe('the grip', () => {
 
 describe('a press beside the text', () => {
   /** Blocks A (its child B) and C, 32 tall and 18 apart from 0 down; their text from x 64 to 640, 10 pixels a letter. */
-  function layOut() {
-    const mounted = mount(TREE)
+  function layOut(rows: readonly Row[] = TREE) {
+    const mounted = mount(rows)
     const { container, editor } = mounted
     const lines = [A, B, C]
     for (const [i, id] of lines.entries()) {
@@ -542,8 +542,13 @@ describe('a press beside the text', () => {
       const content = blockEl(container, id).querySelector('.page-block-content') as Element
       vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(new DOMRect(64, i * 50, 576, 32))
     }
-    vi.spyOn(editor.view, 'posAtCoords').mockImplementation(({ left, top }) => {
+    const posAt = vi.spyOn(editor.view, 'posAtCoords').mockImplementation(({ left, top }) => {
       const index = Math.floor(top / 50)
+      // A divider's place is before it, and it is what the pointer is inside.
+      if (editor.state.doc.child(index).firstChild?.isAtom === true) {
+        const at = startOf(editor.state.doc, index) + 1
+        return { inside: at, pos: at + 1 }
+      }
       const text = editor.state.doc.child(index).textContent
       const inside = startOf(editor.state.doc, index) + 1
       return { inside, pos: inside + 1 + Math.min(Math.floor((left - 64) / 10), text.length) }
@@ -557,11 +562,12 @@ describe('a press beside the text', () => {
         lines[end.index(0)],
         end.parentOffset,
       ])
-    return { ...mounted, at, ends }
+    return { ...mounted, at, ends, posAt }
   }
 
   it('between two blocks puts the caret on the nearer one’s line, under the pointer; past its ends, at its ends', () => {
-    const { at, ends } = layOut()
+    const { editor, at, ends, posAt } = layOut()
+    act(() => editor.view.dom.blur())
     expect(at(76, 36)).toBe(false)
     expect(ends()).toEqual([
       [A, 1],
@@ -571,8 +577,55 @@ describe('a press beside the text', () => {
     expect(ends()[1]).toEqual([B, 1])
     at(10, 46)
     expect(ends()[1]).toEqual([B, 0])
+    at(76, 41)
+    expect(ends()[1]).toEqual([A, 1])
     at(2000, 400)
     expect(ends()[1]?.[0]).toBe(C)
+    expect(posAt).toHaveBeenLastCalledWith({ left: 639, top: 131 })
+    expect(editor.view.hasFocus()).toBe(true)
+  })
+
+  it('moves nothing where the editor finds no place, and keeps what a drag had', () => {
+    const { editor, at, ends, posAt } = layOut()
+    at(76, 36)
+    fireEvent.mouseUp(window)
+    posAt.mockReturnValueOnce(null)
+    at(76, 120)
+    expect(ends()[1]).toEqual([A, 1])
+    posAt.mockReturnValueOnce({ inside: -1, pos: startOf(editor.state.doc, 1) + 2 })
+    at(76, 60)
+    fireEvent.mouseUp(window)
+    expect(ends()[1]).toEqual([B, 0])
+    at(76, 36)
+    posAt.mockReturnValueOnce(null)
+    fireEvent.mouseMove(window, { clientX: 76, clientY: 110, buttons: 1 })
+    expect(ends()).toEqual([
+      [A, 1],
+      [A, 1],
+    ])
+  })
+
+  it('beside a divider selects it, and under one that ends the page writes on', () => {
+    const { editor, at } = layOut([
+      [A, 0, 'a'],
+      [B, 0, '---'],
+      [C, 0, '---'],
+    ])
+    const selected = () => {
+      const { selection } = editor.state
+      return 'node' in selection ? selection.$from.index(0) : null
+    }
+    at(76, 90)
+    expect(selected()).toBe(1)
+    at(76, 95)
+    expect(selected()).toBe(2)
+    at(76, 132)
+    expect(editor.state.doc.childCount).toBe(3)
+    act(() => editor.view.dom.blur())
+    at(76, 133)
+    expect(editor.state.doc.childCount).toBe(4)
+    expect(editor.state.selection.$from.index(0)).toBe(3)
+    expect(editor.view.hasFocus()).toBe(true)
   })
 
   it('passes over the blocks a collapsed one hides', () => {

@@ -8,7 +8,7 @@ import { fireEvent } from '@testing-library/react'
 import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
 import { TextSelection } from '@tiptap/pm/state'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   blockId,
@@ -31,6 +31,7 @@ import {
   splitPageBlock,
   SURFACE,
   treeRows,
+  writeAtEnd,
 } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
@@ -39,6 +40,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { notify } from '@/lib/notify'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
 
@@ -656,12 +658,51 @@ describe('Enter at the end of a block', () => {
   ])('keeps %j in its block: %s', (markdown) => {
     const ed = build([[A, 0, markdown]])
     const quote = ed.state.doc.child(0).child(0)
-    const last = quote.lastChild?.content.size ?? 0
-    const end = 1 + quote.nodeSize - 2
-    ed.view.dispatch(ed.state.tr.delete(end - last, end))
-    expect(ed.state.selection.$from.depth).toBe(3)
+    const end = quote.nodeSize - 1
+    ed.commands.setTextSelection(end)
+    ed.view.dispatch(ed.state.tr.delete(end - (quote.lastChild?.content.size ?? 0), end))
+    expect(ed.state.selection.$from.parent.childCount).toBe(0)
     press(ed, 'Enter')
     expect(rowsOf(ed.state.doc)).toHaveLength(1)
+  })
+
+  it('keeps the text of the line it is pressed in: a quote’s last, one of three pieces, and one selected from', () => {
+    const listed = build([[A, 0, '> - a\n> - b']])
+    listed.commands.setTextSelection(listed.state.doc.content.size - 5)
+    listed.view.dispatch(
+      listed.state.tr.delete(listed.state.selection.from - 1, listed.state.selection.from),
+    )
+    press(listed, 'Enter')
+    expect(rowsOf(listed.state.doc)).toHaveLength(1)
+    listed.destroy()
+
+    const quoted = build([[A, 0, '> a\n>\n> said']])
+    quoted.commands.setTextSelection(quoted.state.doc.content.size - 3)
+    press(quoted, 'Enter')
+    type(quoted, 'more')
+    expect(texts(quoted)).toEqual(['> a\n> \n> said\n> \n> more'])
+    quoted.destroy()
+
+    const marked = build([[A, 0, 'an **old** line']])
+    caret(marked, 0, 'an old li'.length)
+    press(marked, 'Enter')
+    expect(texts(marked)).toEqual(['an **old** li', 'ne'])
+    marked.destroy()
+
+    const middle = build([[A, 0, '> a\n>\n>\n>\n> b']])
+    middle.commands.setTextSelection(6)
+    expect(middle.state.selection.$from.parent.childCount).toBe(0)
+    press(middle, 'Enter')
+    expect(rowsOf(middle.state.doc)).toHaveLength(1)
+    middle.destroy()
+
+    const code = build([
+      [A, 0, '```js\na\n\n\n```'],
+      [B, 0, 'next'],
+    ])
+    code.commands.setTextSelection({ from: posIn(code, 0, 3), to: posIn(code, 1, 2) })
+    press(code, 'Enter')
+    expect(code.state.doc.textContent).toBe('a\n\nxt')
   })
 
   it('leaves a code block after two blank lines for a block of its own, without them', () => {
@@ -720,11 +761,25 @@ describe('a selected divider or image', () => {
     type(ed, 'x')
     expect(texts(ed)).toEqual([EQUATION])
   })
+
+  it('asked without a dispatch, as a check, Enter there and past a quote changes nothing', () => {
+    const ed = build([
+      [A, 0, '---'],
+      [B, 0, '> a\n>\n> b'],
+    ])
+    const last = ed.state.doc.content.size - 3
+    ed.view.dispatch(ed.state.tr.delete(last - 1, last))
+    ed.commands.setTextSelection(last - 1)
+    expect(splitPageBlock(ed.state)).toBe(true)
+    select(ed, 'horizontalRule')
+    expect(splitPageBlock(ed.state)).toBe(true)
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
+  })
 })
 
 describe('Down at the end of a page', () => {
   const down = (ed: Editor, lastLine = true) => {
-    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(lastLine)
+    vi.spyOn(ed.view, 'endOfTextblock').mockImplementation((way) => way === 'down' && lastLine)
     return press(ed, 'ArrowDown')
   }
   const inCell = (ed: Editor, text: string): number => {
@@ -743,8 +798,9 @@ describe('Down at the end of a page', () => {
     const doc = ed.state.doc
     ed.commands.setTextSelection(inCell(ed, 'x'))
     down(ed)
+    expect(ed.state.selection.from).toBe(inCell(ed, '1'))
     ed.commands.setTextSelection(inCell(ed, '1'))
-    down(ed, false)
+    expect(down(ed, false)).toBe(false)
     ed.commands.setTextSelection({ from: inCell(ed, '1'), to: inCell(ed, '1') + 1 })
     down(ed)
     expect(ed.state.doc).toBe(doc)
@@ -759,11 +815,41 @@ describe('Down at the end of a page', () => {
     ])
   })
 
+  it.each([
+    ['---', 'horizontalRule'],
+    [EQUATION, 'math_block'],
+  ])('that ends in %j, selected, writes on under it, once', (markdown, name) => {
+    const ed = build([[A, 0, markdown]])
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 1)))
+    expect(nodeSelected(ed)).toBe(name)
+    expect(down(ed)).toBe(true)
+    expect(ed.state.selection.$from.index(0)).toBe(1)
+    down(ed)
+    expect(texts(ed)).toEqual([markdown, ''])
+  })
+
   it('that ends in code writes on in a block of its own', () => {
     const ed = build([[A, 0, '```js\nlet a\n```']])
     caret(ed, 0, 'let a'.length)
     expect(down(ed)).toBe(true)
     expect(texts(ed)).toEqual(['```js\nlet a\n```', ''])
+  })
+
+  it('with the whole page selected is the browser’s', () => {
+    const ed = build([[A, 0, TABLE]])
+    ed.commands.selectAll()
+    expect(down(ed)).toBe(false)
+    expect(texts(ed)).toEqual([TABLE])
+  })
+
+  it('writes in the empty line a click under the text already made', () => {
+    const ed = build([
+      [A, 0, TABLE],
+      [B, 0, ''],
+    ])
+    expect(writeAtEnd(ed.state, ed.view.dispatch)).toBe(true)
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
+    expect(ed.state.selection.$from.index(0)).toBe(1)
   })
 
   it('is the browser’s before the last block, before the last thing in it, and in text', () => {
@@ -774,8 +860,9 @@ describe('Down at the end of a page', () => {
     const doc = ed.state.doc
     ed.commands.setTextSelection(inCell(ed, '1'))
     down(ed)
+    expect(ed.state.selection.from).toBe(inCell(ed, 'text'))
     ed.commands.setTextSelection(inCell(ed, 'text') + 4)
-    down(ed)
+    expect(down(ed)).toBe(false)
     expect(rowsOf(ed.state.doc)).toHaveLength(2)
     expect(ed.state.doc.eq(doc)).toBe(true)
   })
@@ -846,6 +933,37 @@ describe('Backspace and Delete at what holds no text', () => {
     press(ed, 'Backspace')
     expect(nodeSelected(ed)).toBe('horizontalRule')
     expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual([A, C, D, E])
+  })
+
+  it('leaves an empty line that has more under it in its block', () => {
+    const ed = build([
+      [A, 0, '---'],
+      [B, 0, '> q\n\nmore'],
+    ])
+    ed.view.dispatch(ed.state.tr.delete(posIn(ed, 1, 1), posIn(ed, 1, 2)))
+    ed.commands.setTextSelection(posIn(ed, 1, 1))
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
+  })
+
+  it('with Alt held too on a Mac, as with the keys that delete a word', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    __resetPlatformCacheForTests()
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+      __resetPlatformCacheForTests()
+    })
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+      [C, 0, 'c'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Backspace', { altKey: true })
+    press(ed, 'Delete', { altKey: true })
+    caret(ed, 0, 2)
+    press(ed, 'Delete', { altKey: true })
+    expect(texts(ed)).toEqual(['abc'])
   })
 
   it('past what a collapsed block hides, Delete selects the divider after it', () => {

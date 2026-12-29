@@ -335,7 +335,7 @@ export class PageGrip {
       top: within(clientY, top, bottom),
     })
     if (at === null) return null
-    const onNode = view.state.doc.nodeAt(at.inside)?.isAtom === true
+    const onNode = at.inside >= 0 && view.state.doc.nodeAt(at.inside)?.isAtom === true
     return { pos: onNode ? at.inside : at.pos, under }
   }
 

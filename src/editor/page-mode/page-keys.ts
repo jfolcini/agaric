@@ -126,15 +126,10 @@ function openLineUnder(state: EditorState, tr: Transaction, index: number): Tran
   return tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView()
 }
 
-/**
- * An empty line under the divider or image `state` has selected; null for any other selection. An
- * equation has keys of its own (`MathKeys`).
- */
+/** An empty line under the divider or image `state` has selected; null for any other selection. */
 function underSelected(state: EditorState): Transaction | null {
   const { selection } = state
-  if (!('node' in selection) || selection.$from.depth < 1 || selectedMath(state) !== null) {
-    return null
-  }
+  if (!('node' in selection)) return null
   return openLineUnder(state, state.tr, selection.$from.index(0))
 }
 
@@ -144,16 +139,17 @@ function underSelected(state: EditorState): Transaction | null {
  */
 function leftBehind({ selection }: EditorState): { from: number; to: number } | null {
   const { $from, empty } = selection
-  if (!empty || $from.depth < 2 || $from.index(1) !== $from.node(1).childCount - 1) return null
-  if ($from.depth === 2 && $from.parent.type.spec.code === true) {
-    const atEnd = $from.parentOffset === $from.parent.content.size
-    if (!atEnd || !$from.parent.textContent.endsWith('\n\n')) return null
+  const { parent } = $from
+  if (!empty || $from.index(1) !== $from.node(1).childCount - 1) return null
+  if ($from.depth === 2) {
+    // Only code holds line breaks as text.
+    const atEnd = $from.parentOffset === parent.content.size
+    if (!atEnd || !parent.textContent.endsWith('\n\n')) return null
     return { from: $from.pos - 2, to: $from.pos }
   }
+  // Of what holds paragraphs, only a quote holds them as its own.
+  if ($from.depth !== 3 || parent.content.size > 0) return null
   const quote = $from.node(2)
-  if ($from.depth !== 3 || quote.type.name !== 'blockquote' || $from.parent.content.size > 0) {
-    return null
-  }
   if (quote.childCount === 1 || $from.index(2) !== quote.childCount - 1) return null
   return { from: $from.before(), to: $from.after() }
 }
@@ -161,9 +157,11 @@ function leftBehind({ selection }: EditorState): { from: number; to: number } | 
 /**
  * Enter: split the block at the cursor; past a heading's end the new block is a paragraph, and at
  * the end of a block whose sub-lines show it is the first of them, so they keep their parent. A
- * typed fence becomes code. In a quote or a code block, only where Enter leaves it.
+ * typed fence becomes code. In a quote or a code block, only where Enter leaves it; a selected
+ * equation has an Enter of its own (`MathKeys`).
  */
 export const splitPageBlock: Command = (state, dispatch) => {
+  if (selectedMath(state) !== null) return false
   if (inOwnTextblock(state.selection.$from) && fenceToCode(state, dispatch)) return true
   const under = underSelected(state)
   if (under !== null) {
@@ -326,8 +324,7 @@ function shownAbove(state: EditorState, index: number): number {
  * cell. Null for text.
  */
 function edgeOf(doc: PMNode, index: number, side: 1 | -1): Selection | null {
-  const at = startOf(doc, index)
-  const edge = side === 1 ? at + 1 : at + doc.child(index).nodeSize - 1
+  const edge = startOf(doc, side === 1 ? index : index + 1)
   const found = Selection.findFrom(doc.resolve(edge), side)
   if (found === null || 'node' in found) return found
   const { $head } = found
@@ -347,9 +344,11 @@ function toEdge(
   const tr = state.tr.setSelection(edge)
   const { $from } = state.selection
   const index = $from.index(0)
-  const empty = $from.depth === 2 && $from.node(1).childCount === 1 && $from.parent.childCount === 0
-  if (empty && subtreeEnd(state.doc, index) === index + 1)
+  // Its one paragraph's own two ends are all it holds.
+  const empty = $from.node(1).content.size === 2
+  if (empty && subtreeEnd(state.doc, index) === index + 1) {
     tr.delete($from.before(1), $from.after(1))
+  }
   dispatch?.(tr.scrollIntoView())
   return true
 }
@@ -423,8 +422,9 @@ const joinForward: Command = (state, dispatch, view) => {
 export const writeAtEnd: Command = (state, dispatch) => {
   const { tr } = state
   const { pageBlock, paragraph } = state.schema.nodes as Record<string, NodeType>
-  const blank = (pageBlock as NodeType).create({ depth: 0 }, (paragraph as NodeType).create())
-  if (tr.doc.lastChild?.content.eq(blank.content) !== true) tr.insert(tr.doc.content.size, blank)
+  const blank = (pageBlock as NodeType).create(null, (paragraph as NodeType).create())
+  const last = tr.doc.child(tr.doc.childCount - 1)
+  if (!last.content.eq(blank.content)) tr.insert(tr.doc.content.size, blank)
   dispatch?.(tr.setSelection(Selection.atEnd(tr.doc)).scrollIntoView())
   return true
 }

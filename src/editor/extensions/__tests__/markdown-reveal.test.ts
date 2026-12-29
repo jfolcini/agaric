@@ -2129,6 +2129,20 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     },
   )
 
+  it('leaves a third press on no line to the browser: on a divider, or where the editor finds no place', () => {
+    const ed = createEditor('---\n\nnext')
+    layOutLine(ed)
+    ed.commands.setTextSelection(3)
+    expect(doubleClick(ed, 0, 3)).toBe(false)
+    release()
+    const before = range(ed)
+    press(ed, 0, 3)
+    expect(range(ed)).toEqual(before)
+    ed.view.posAtCoords = () => null
+    press(ed, 3, 3)
+    expect(range(ed)).toEqual(before)
+  })
+
   it('keeps the word the browser selects when the editor writes its selection before reading it', () => {
     const ed = createEditor(BOLD)
     layOutLine(ed)
