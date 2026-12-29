@@ -446,6 +446,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.delete': 'Excluir visualização {{name}}',
   'pageBrowser.savedViews.actions': 'Ações de {{name}}',
   'pageBrowser.savedViews.back': 'Voltar às visualizações salvas',
+  'pageBrowser.savedViews.changesSaved': 'Alterações salvas em "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Visualização "{{name}}" excluída',
   'pageBrowser.savedViews.restored': 'Visualização "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':

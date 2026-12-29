@@ -451,6 +451,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.delete': 'Ansicht {{name}} löschen',
   'pageBrowser.savedViews.actions': 'Aktionen für {{name}}',
   'pageBrowser.savedViews.back': 'Zurück zu den gespeicherten Ansichten',
+  'pageBrowser.savedViews.changesSaved': 'Änderungen in "{{name}}" gespeichert',
   'pageBrowser.savedViews.deleted': 'Ansicht "{{name}}" gelöscht',
   'pageBrowser.savedViews.restored': 'Ansicht "{{name}}" wiederhergestellt',
   'pageBrowser.savedViews.nameTaken':

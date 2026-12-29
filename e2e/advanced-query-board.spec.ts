@@ -330,6 +330,31 @@ test.describe('The board on a touch tablet @search @mobile', () => {
     await expect(card(page, 'TODO', 'Board spec touched')).toHaveCount(0)
   })
 
+  test('a card that is no task opens its menu when a hold is let go, and none while it is dragged', async ({
+    page,
+  }) => {
+    await seedSearchBlocks(page, [{ content: 'Board spec note' }])
+    await openStateBoard(page)
+    await column(page, 'No value').evaluate((el) =>
+      el.scrollIntoView({ block: 'center', inline: 'center' }),
+    )
+    const held = card(page, 'No value', 'Board spec note')
+    const at = await centerOf(held, 'card')
+    const menu = page.getByRole('menuitem', { name: 'Open in new tab', exact: true })
+    await withTouch(page, async (touch) => {
+      await touch.start(at.x, at.y)
+      await expect(page.getByTestId('query-board-drag-overlay')).toHaveText('Board spec note')
+      // Past the hold after which Radix would open the menu itself.
+      await page.waitForFunction(
+        (until) => performance.now() > until,
+        await page.evaluate(() => performance.now() + 800),
+      )
+      await expect(menu).toHaveCount(0)
+      await touch.end()
+    })
+    await expect(menu).toBeVisible()
+  })
+
   test('a card held at the board’s edge scrolls it to a column off screen', async ({ page }) => {
     await seedSearchBlocks(page, [{ content: 'Board spec edge', todo: 'TODO' }])
     await openStateBoard(page)

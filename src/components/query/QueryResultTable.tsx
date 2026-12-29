@@ -12,7 +12,11 @@ import {
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
 import { QueryResultTarget } from '@/components/query/QueryResultTarget'
-import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
+import {
+  QUERY_CELL_PRESS_CLASS,
+  QUERY_VALUE_CLASS,
+  QueryTableCell,
+} from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
@@ -131,7 +135,7 @@ export function QueryResultTable({
         orientation="horizontal"
         className="w-full"
         // A cell the focus reaches scrolls clear of the titles.
-        viewportClassName="scroll-ps-[min(44%,22rem)]"
+        viewportClassName="scroll-ps-[min(44cqw,22rem)]"
         viewportProps={SCROLL_ONLY_WHEN_WIDER}
       >
         <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
@@ -169,14 +173,15 @@ export function QueryResultTable({
                         cellClass,
                         col.key === 'content'
                           ? 'table-title-column'
-                          : 'relative transition-colors has-[button:hover]:bg-muted/60',
+                          : 'relative transition-colors hover:has-[button:hover]:bg-muted/60',
                       )}
                     >
                       {col.key === 'content' ? (
-                        // The column asks for less than half a phone's window, to leave
-                        // room for the values, and for 22rem at most. A table with room
-                        // left gives it more: at layout the minimum wins.
-                        <div className="flex min-w-full max-w-[calc(min(44vw,22rem)-1.5rem)] items-center gap-2">
+                        // The column asks for less than half the room the table has (its
+                        // `@container`'s), to leave some for the values, and for 22rem at
+                        // most. A table with room left gives it more: at layout the
+                        // minimum wins. The checkbox stays above the title's press area.
+                        <div className="flex min-w-full max-w-[calc(min(44cqw,22rem)-1.5rem)] items-center gap-2 [&>.task-marker]:z-1">
                           {block.todo_state && (
                             <TaskMarkerButton
                               blockId={block.id}
@@ -191,8 +196,8 @@ export function QueryResultTable({
                                 type="button"
                                 id={`${tableId}${block.id}`}
                                 className={cn(
-                                  'touch-hit-area focus-ring-visible block max-w-full rounded-sm text-left font-note hover:underline',
-                                  roomy && 'min-w-full',
+                                  QUERY_CELL_PRESS_CLASS,
+                                  'focus-ring-visible block max-w-full rounded-sm text-left font-note hover:underline',
                                 )}
                                 // See `resolveBlockDisplay` for why this string is
                                 // safe as a name.
@@ -203,7 +208,7 @@ export function QueryResultTable({
                                   else handleBlockNavigation(block, onNavigate)
                                 }}
                               >
-                                {/* Inside, for a clipped button would clip its touch area too. */}
+                                {/* Inside, for a clipped button would clip its press area too. */}
                                 <span className="block truncate">
                                   <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
                                   {displayMarkdown !== null ? (

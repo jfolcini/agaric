@@ -228,7 +228,7 @@ interface AdvancedQueryState {
   setGroupOp: (spaceKey: string, path: BuilderPath, op: 'And' | 'Or') => void
   /** Flip the `negated` flag of the node at `path`. */
   toggleNegate: (spaceKey: string, path: BuilderPath) => void
-  /** Reset the builder to a single empty root `And` group ("match everything"). */
+  /** Reset the builder to a single empty root `And` group ("match everything"); what comes next is a new query, of no view. */
   clearBuilder: (spaceKey: string) => void
   /** Set the full-text term for the space (empty string clears it). */
   setFulltext: (spaceKey: string, fulltext: string) => void
@@ -515,7 +515,9 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
       ) {
         return state
       }
+      const { [spaceKey]: _cleared, ...viewBySpace } = state.viewBySpace
       return {
+        viewBySpace,
         buildersBySpace: {
           ...state.buildersBySpace,
           [spaceKey]: EMPTY_BUILDER as BuilderGroupNode,

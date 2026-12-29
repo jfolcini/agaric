@@ -116,7 +116,7 @@ A dedicated builder for queries too complex for the search box.
   Tab goes from a row to its checkbox, its priority and its dates; the arrow keys move between rows and Enter opens one.
   A result opens in a background tab with a middle click or `Ctrl` + click, and in the side pane with `Shift` + click, in every layout.
   Right-click it, or hold it on touch, for *Open in new tab*, and on a task for the menu of [the Agenda's rows](journal-and-agenda.md#task-rows).
-  A group shows its first ten results; *Show all 22* under them lists the rest there, in the query's order.
+  A group shows its first ten results in the query's order; *Show all 22* under them lists the rest there.
 - **Table**: *View › Table* gives each property a column, as in a [query block's table](tags-and-links.md#inline-query-blocks): a heading sorts the whole result, and its menu filters it, moves the column or hides it; a cell edits its block, and the button after the last heading picks the columns.
   The heading's sort is the controls bar's.
   A filter stands as a chip above the results in every layout, where its × takes it away.
@@ -133,7 +133,7 @@ A dedicated builder for queries too complex for the search box.
   *Board* with nothing chosen to group by groups by state.
   A saved view remembers the layout, and a table's columns and filters.
 - **Saved views**, beside *Edit query*, is the menu [Pages](#pages) has: it applies a view, saves the current query as one, and is named after the view on screen.
-  Once an opened view's query is changed, *Save changes to …* at the top of the menu keeps the changes in it.
+  Once an opened view's query is changed, *Save changes to …* at the top of the menu keeps the changes in it; the message that says so has an *Undo*.
   A view's ⋯ renames or deletes it; the *Deleted view* toast offers Undo.
   Its *Copy as query block* puts the view on the clipboard as an [inline query block](tags-and-links.md#inline-query-blocks): pasted into an empty line of a page, it lists the blocks the view finds, live.
   It takes the view's table with it, or its list, in the same order and with the same columns and filters.
@@ -333,7 +333,7 @@ The caret left of the tabs opens a switcher listing every open tab under a filte
 
 A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen: a `[[link]]` or `((ref))` in a block, a Pages row or tree entry, a bookmark, a recent page, a search result, a query's result in a list, a table or a board, a reference, an agenda or task row, a page link in a list, a graph node.
 Right-click (long-press on touch) offers *Open in new tab* for the same; on a block's link it is the first row of the block menu.
-A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block or in page mode, a recent page, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
+A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block or in page mode, a query's result, a recent page, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
 A `((ref))` or a block result opens its page on that block once its tab is brought forward.
 Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.

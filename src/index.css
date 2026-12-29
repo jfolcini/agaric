@@ -3536,8 +3536,10 @@ body:has(
   z-index: 1;
   background-color: var(--title-ground);
   box-shadow: inset -1px 0 var(--border);
-  tbody > tr:hover > & {
-    background-color: color-mix(in srgb, var(--muted) 40%, var(--title-ground));
+  @media (hover: hover) {
+    tbody > tr:hover > & {
+      background-color: color-mix(in srgb, var(--muted) 40%, var(--title-ground));
+    }
   }
 }
 

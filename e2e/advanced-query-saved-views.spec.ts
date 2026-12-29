@@ -197,6 +197,19 @@ test('an opened view takes the changes made to its query, and a refused name sta
     .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
     .click()
   await expect(page.getByTestId('advanced-query-summary')).toContainText('groceries')
+
+  await page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: `Saved changes to "${VIEW}"` })
+    .getByRole('button', { name: 'Undo', exact: true })
+    .click()
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+  await (
+    await openSavedViews(page)
+  )
+    .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
+    .click()
+  await expect(page.getByTestId('advanced-query-summary')).toContainText('standup')
 })
 
 test('a result edited so that it no longer matches leaves a saved view, and stays out of it @search @pages', async ({

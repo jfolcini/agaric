@@ -314,8 +314,11 @@ describe('advancedQuery store — nested builder', () => {
   it('clearBuilder resets a dirty tree to the default root', () => {
     useAdvancedQueryStore.getState().addLeaf(SPACE, [], TAG('a'))
     useAdvancedQueryStore.getState().setGroupOp(SPACE, [], 'Or')
+    useAdvancedQueryStore.getState().setLoadedView(SPACE, 'VIEW')
     useAdvancedQueryStore.getState().clearBuilder(SPACE)
     expect(builder()).toMatchObject({ op: 'And', negated: false, children: [] })
+    // What is built next is no change to the view that was open.
+    expect(useAdvancedQueryStore.getState().viewBySpace).toEqual({})
   })
 
   it('compiles a built tree to the wire FilterExpr end to end', () => {

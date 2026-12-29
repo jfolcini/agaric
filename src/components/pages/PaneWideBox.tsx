@@ -34,7 +34,7 @@ export function PaneWideBox({ children }: { children: React.ReactNode }): React.
   return (
     <div
       ref={ref}
-      className="mr-[calc(-1*var(--room-end,0px))] ml-[calc(-1*var(--room-start,0px))] flex"
+      className="@container mr-[calc(-1*var(--room-end,0px))] ml-[calc(-1*var(--room-start,0px))] flex"
     >
       <div className="min-w-0 shrink basis-(--room-start)" />
       <div className="min-w-(--column) max-w-full shrink-0">{children}</div>

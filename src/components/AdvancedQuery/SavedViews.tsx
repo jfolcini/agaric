@@ -177,9 +177,24 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     return null
   }
 
-  const handleSaveChanges = ({ id }: SavedQueryView): void => {
-    updateSavedView(id, { kind: 'query', spec }).catch((err: unknown) => {
-      reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { id })
+  const handleSaveChanges = ({ id, name, spec: before }: SavedQueryView): void => {
+    const write = (
+      next: unknown,
+      message: string,
+      options?: Parameters<typeof notify.success>[1],
+    ): void => {
+      updateSavedView(id, { kind: 'query', spec: next })
+        .then(() => notify.success(message, options))
+        .catch((err: unknown) => {
+          reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { id })
+        })
+    }
+    // It asks nothing and the query it replaces is nowhere else, so the toast offers it back.
+    write(spec, t('pageBrowser.savedViews.changesSaved', { name }), {
+      action: {
+        label: t('action.undo'),
+        onClick: () => write(before, t('pageBrowser.savedViews.restored', { name })),
+      },
     })
   }
 

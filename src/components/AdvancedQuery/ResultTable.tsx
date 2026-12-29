@@ -61,7 +61,7 @@ export function ResultTable({
   })
   return (
     <div
-      className={listCardVariants({ className: '[--table-ground:var(--card)]' })}
+      className={listCardVariants({ className: '@container [--table-ground:var(--card)]' })}
       data-testid="advanced-query-table"
     >
       <QueryResultTable

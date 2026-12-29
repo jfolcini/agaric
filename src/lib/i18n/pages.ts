@@ -772,7 +772,7 @@ export const pages: Record<string, string> = {
   // Query (a saved query): the menu's button (also a heading in the phone menu), its menu (empty
   // state, "Save current view…" item, saveChanges = the item over it once an opened view was changed, screen-reader labels of each view's apply and delete buttons,
   // of its ⋯ button, which opens that view's own menu, and of the way back from there) and the
-  // toasts after deleting or restoring a view. {{name}} = a saved view's name.
+  // toasts after changing, deleting or restoring a view. {{name}} = a saved view's name.
   'pageBrowser.savedViews.trigger': 'Saved views',
   // Translators: Phones only: tooltip and aria-label of the "more" (⋮) button in the Pages view
   // header; "Pages" is the view name.
@@ -785,6 +785,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.delete': 'Delete view {{name}}',
   'pageBrowser.savedViews.actions': 'Actions for {{name}}',
   'pageBrowser.savedViews.back': 'Back to saved views',
+  'pageBrowser.savedViews.changesSaved': 'Saved changes to "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Deleted view "{{name}}"',
   'pageBrowser.savedViews.restored': 'Restored view "{{name}}"',
 

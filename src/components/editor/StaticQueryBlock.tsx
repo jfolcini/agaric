@@ -42,7 +42,7 @@ export function StaticQueryBlock({
   //
   // Running in the capture phase lets us eagerly focus the block for any
   // non-interactive target (the pills, empty header area, card background),
-  // while still yielding the click to a result of the list, which opens it, and
+  // while still yielding the click to a result, which opens, and
   // to explicit `<button>` / `<a>` / `role="link"` elements.
   const handleQueryBlockClickCapture = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -53,7 +53,7 @@ export function StaticQueryBlock({
       // picker sheet or its scrim) reaches here only through React's portal.
       if (
         !e.currentTarget.contains(target) ||
-        target.closest('button, a, input, [role="link"], li[data-query-result]')
+        target.closest('button, a, input, [role="link"], [data-query-result]')
       ) {
         return
       }

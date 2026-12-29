@@ -231,7 +231,15 @@ describe('SavedViews', () => {
     expect(stored.map(({ name, payload }) => [name, payload])).toEqual([
       ['My view', { kind: 'query', spec: TODO_SPEC }],
     ])
-    expect(mockedToastSuccess).not.toHaveBeenCalled()
+    // The query it had is nowhere else, so the toast gives it back.
+    const [message, options] = mockedToastSuccess.mock.calls[0] ?? []
+    expect(message).toBe(t('pageBrowser.savedViews.changesSaved', { name: 'My view' }))
+    const { action } = options as unknown as { action: { onClick: () => void } }
+    act(() => action.onClick())
+    await waitFor(async () => {
+      const [view] = await loadSavedViews(SPACE_ID)
+      expect(view?.payload).toEqual({ kind: 'query', spec: SAMPLE_SPEC })
+    })
   })
 
   it('keeps a refused name in the dialog with the reason, and offers changes to the view it saves', async () => {
