@@ -1,0 +1,31 @@
+# Session 5457 — nothing is cut off or covered
+
+The fourteen boxes of #8042: what a row, a bar, a title, a sheet or a list shows is whole on a phone, a tablet and a computer. No box is left out.
+
+## Causes worth knowing
+
+- **A list capped by a number of pixels.** Pages, Tags, Trash and History each took `100dvh` minus a guess at what stands above them, so the page scrolled too. The view is now a flex column and `ViewListScrollArea` takes what is left, at least 16rem.
+- **Its minimum height has to be a set one.** With `min-height: auto` until the first row is there, the wrapper was as tall as the whole list for one frame, and the virtualizer mounted every row (239 of 300 tags). The spec watches the most rows any frame holds.
+- **React holds a suspended part back for 300 ms** however fast its chunk comes, so fetching the chunk ahead is not enough: the component has to come through `lazyWithPreload`'s synchronous thenable. `lazyPart` does both.
+- **"Sync" in every language.** The issue asked for the short label in German. The layout test showed the state cut off beside *Sincronizar* and *Synchroniser* as well.
+- **The performance API keeps 250 entries.** The dev server and the bundle both load more files than that, so a spec that looks for a late chunk there never finds it; `waitForResponse` does.
+
+## Choices
+
+- A confirmation keeps its words in a low window: only a sheet with a field hides its description there.
+- A sheet's rule for a low window is `max-height: 299px` (`short`), which a keyboard leaves on a phone on its side.
+- *Outgoing links* cuts its rows as *Incoming links* does, so it got the same two lines.
+- The state while a device is paired and nothing has synced is *Never*; the issue names none.
+- Giving the focus back to the line of a refused Markdown save, which the issue calls optional, is not built: the message stays in view, and it names the line.
+
+## Red first
+
+`e2e/nothing-cut-off.spec.ts` and the new test in `e2e/view-change.spec.ts` ran on a build of `main` first and failed on the numbers they measure: a chip's right edge at 1425 of 1080 px, 22 px of a field left over a keyboard, tabs 30 px tall, Pages 135 px longer than its window. `useToolbarOverflow.test.ts` has the bar whose More button was a few pixels short.
+
+`just falsify src/lib/lazy-with-preload.ts "const part = lazyWithPreload(load)" "const part = Object.assign(lazy(load), { preload: load })" -- npx playwright test e2e/view-change.spec.ts` goes red on the first frame of the calendar.
+
+## Old behaviour that tests pinned
+
+- `AppSidebar.test.tsx`, `App.test.tsx`, `sync-happy-paths`, `sync-events` and `sheets-drawer-rows`: the Sync row's long words.
+- `phone-view-headers`: the page scrolling around the list of Pages.
+- `block-ref-chip-css.test.ts`: takes a length in `min(…)`.

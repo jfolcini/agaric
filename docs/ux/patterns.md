@@ -50,5 +50,7 @@
   Each has a `deleted` variant.
 - **Scroll areas.**
   Use the `ScrollArea` primitive for any scroller that needs styled scrollbars on touch (coarse pointers get a thicker thumb).
+  A view that is one long list uses `ViewListScrollArea` in a `flex flex-1 flex-col` view: the list takes the room the rest of the view leaves and is the only thing that scrolls.
+  Never cap such a list with a number of pixels.
 - **Overlays go through the Radix primitives** in `src/components/ui/` (`Popover`, `Dialog`, `Tooltip`, …), never a hand-rolled one.
   `@floating-ui/dom` (`computePosition` + `offset() + flip() + shift()`) is for DOM created outside React, such as the editor's suggestion popups (`src/editor/suggestion-renderer.ts`); never hand-roll coordinate math.

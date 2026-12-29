@@ -68,6 +68,8 @@ A full disk, a read-only data folder and a damaged database fail every command t
 No router. Navigation is store-driven. `useTabsStore` owns the per-tab page stack; `useNavigationStore` owns the active view and the per-space Back / Forward history, which `src/stores/navigation-history.ts` records and replays. `agaric://` deep links are parsed by the Rust backend, emitted as Tauri events, and dispatched into the nav / tabs stores by `useDeepLinkRouter`.
 
 **Lazy boundary.** Only `JournalPage` is eager-mounted. Every other view is `React.lazy()` + `<Suspense fallback={<ViewFallback />}>`. Each lazy view becomes its own Rollup chunk.
+Once the app is idle `ViewDispatcher` loads them all, then every `lazyPart` (`src/lib/lazy-with-preload.ts`: calendars, date fields, a block's dialogs, page mode), one after another, so a first use does not wait.
+A part inside a view is a `lazyPart`, since React holds a plain `lazy` one back for 300 ms however fast its chunk comes.
 
 **Error boundaries.** Every view in the dispatcher is wrapped in `FeatureErrorBoundary` so a crashed view doesn't take down the shell.
 
