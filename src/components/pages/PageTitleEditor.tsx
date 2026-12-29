@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils'
 export interface PageTitleEditorProps {
   title: string
   editableTitle: string
+  /** The typed title could not be saved: the field stays open on it. */
+  invalid: boolean
   titleRef: React.RefObject<HTMLDivElement | null>
   onInput: (e: React.InputEvent<HTMLDivElement>) => void
   onBlur: () => void
@@ -34,7 +36,7 @@ export function PageTitleText({ text }: { text: string }): React.ReactNode {
 // sits on the column edge with the tags and the block checkboxes below.
 const TITLE_CLASS = cn(
   '-ml-1 text-title leading-tight outline-hidden rounded-md px-1 cursor-text',
-  'focus-ring-visible',
+  'focus-ring-visible aria-invalid:inset-ring aria-invalid:inset-ring-destructive',
   'hover:bg-accent/5 focus-within:bg-accent/5 transition-colors',
 )
 
@@ -43,6 +45,7 @@ const HEADING_CLASS = 'flex-1 min-w-48'
 
 export function PageTitleEditor({
   title,
+  invalid,
   titleRef,
   onInput,
   onBlur,
@@ -56,7 +59,7 @@ export function PageTitleEditor({
   const needsRich = hasInlineTokens(title)
 
   // Plain-text title or currently editing: render the contentEditable div
-  if (!needsRich || editing) {
+  if (!needsRich || editing || invalid) {
     return (
       <h1 className={HEADING_CLASS}>
         <PageTitleMenu titleRef={titleRef}>
@@ -66,6 +69,7 @@ export function PageTitleEditor({
             role="textbox"
             tabIndex={0}
             aria-label={t('pageHeader.pageTitle')}
+            aria-invalid={invalid || undefined}
             contentEditable
             suppressContentEditableWarning
             className={TITLE_CLASS}

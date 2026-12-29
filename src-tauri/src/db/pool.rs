@@ -612,7 +612,7 @@ async fn open_read_pool(db_path: &Path) -> Result<SqlitePool, agaric_core::error
 ///
 /// | Use case | API |
 /// |----------|-----|
-/// | Production app startup (`lib.rs::setup`) | [`init_pools`] |
+/// | Production app startup (`boot_vault.rs::init_persistence`) | [`init_pools`] |
 /// | Anything that needs the production split-pool semantics — `query_only = ON` reader, dedicated writer | [`init_pools`] |
 /// | Unit tests / benches that just need a working migrated DB and don't care about reader/writer separation | `init_pool` (this fn) |
 ///

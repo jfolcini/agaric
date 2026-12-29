@@ -541,7 +541,9 @@ describe('TagList', () => {
       await pickRowAction(user, tagRow, 'deleteTagLabel')
 
       expect(await screen.findByText('Delete the tag “to-delete”?')).toBeInTheDocument()
-      expect(screen.getByText("It comes off 2 blocks. You can't undo this.")).toBeInTheDocument()
+      expect(
+        screen.getByText('It goes to the Trash and comes off 2 blocks. Restoring it puts it back.'),
+      ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Delete tag' })).toBeInTheDocument()
     })
@@ -580,7 +582,6 @@ describe('TagList', () => {
             descendants_affected: 1,
             affected_page_ids: [],
           }),
-        purge_block: () => ({ block_id: 'T1', purged_count: 1 }),
       })
 
       render(<TagList />)
@@ -603,7 +604,7 @@ describe('TagList', () => {
 
     // The delete dialog must be wired through the i18n ConfirmDialog
     // API with the destructive variant so initial focus lands on the safe
-    // Cancel button (a reflex Enter dismisses, it does NOT hard-purge the tag).
+    // Cancel button (a reflex Enter dismisses, it does NOT delete the tag).
     it('renders the dialog with translated strings (not hardcoded English) and the destructive variant', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'i18n-tag')])
@@ -619,8 +620,8 @@ describe('TagList', () => {
       expect(
         await screen.findByText(t('tags.deleteTitle', { name: 'i18n-tag' })),
       ).toBeInTheDocument()
-      // A tag on no block has only the warning.
-      expect(screen.getByText("You can't undo this.")).toBeInTheDocument()
+      // A tag on no block comes off none.
+      expect(screen.getByText('It goes to the Trash.')).toBeInTheDocument()
 
       const cancelBtn = screen.getByRole('button', { name: t('dialog.cancel') })
       const confirmBtn = screen.getByRole('button', {
@@ -1115,9 +1116,20 @@ describe('TagList', () => {
       })
     })
 
-    it('drops the tag from the list when only its purge fails', async () => {
+    it.each([
+      ['a failure', new Error('locked'), 'Failed to restore tag'],
+      [
+        'a name another tag took meanwhile',
+        {
+          kind: 'validation',
+          code: 'DuplicatePageTitle',
+          message: 'a tag titled "design" already exists in this space',
+        },
+        'a tag titled "design" already exists in this space',
+      ],
+    ])('Undo of a delete says so on %s', async (_, failure: unknown, message: string) => {
       const user = userEvent.setup()
-      stubTags([makeTag('T1', 'half-deleted'), makeTag('T2', 'kept')], {
+      stubTags([makeTag('T1', 'design', 2)], {
         delete_block: () =>
           withOps({
             block_id: 'T1',
@@ -1125,26 +1137,26 @@ describe('TagList', () => {
             descendants_affected: 1,
             affected_page_ids: [],
           }),
-        purge_block: () => Promise.reject(new Error('Purge failed')),
+        restore_blocks_by_ids: () => Promise.reject(failure),
       })
-      const changes: NameChange[] = []
-      const unsubscribe = subscribeToNameChanges((change) => changes.push(change))
-      try {
-        render(<TagList />)
-        const tag = await screen.findByText('half-deleted')
-        await pickRowAction(user, tag.closest('li') as HTMLElement, 'deleteTagLabel')
-        await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
+      render(<TagList />)
+      const tag = await screen.findByText('design')
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'deleteTagLabel')
+      await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
+      await waitFor(() =>
+        expect(mockedToastSuccess).toHaveBeenCalledWith(
+          'Deleted #design from 2 blocks',
+          expect.anything(),
+        ),
+      )
 
-        await waitFor(() => expect(screen.queryByText('half-deleted')).not.toBeInTheDocument())
-        expect(screen.getByText('kept')).toBeInTheDocument()
-        expect(changes).toEqual([
-          { kind: 'removed', entity: 'tag', id: 'T1', spaceId: 'SPACE_TEST' },
-        ])
-        await waitFor(() => expect(mockedToastError).toHaveBeenCalledOnce())
-        expect(mockedToastError).toHaveBeenCalledWith(t('tags.purgeFailed'))
-      } finally {
-        unsubscribe()
-      }
+      const [, options] = mockedToastSuccess.mock.calls[0] as unknown as [
+        unknown,
+        { action: { onClick: () => void } },
+      ]
+      await act(async () => options.action.onClick())
+      expect(mockedToastError).toHaveBeenCalledExactlyOnceWith(message)
+      expect(mockedToastSuccess).toHaveBeenCalledOnce()
     })
   })
 
@@ -1596,7 +1608,7 @@ describe('TagList', () => {
 
     it('broadcasts a delete to the picker name caches', async () => {
       const user = userEvent.setup()
-      stubTags([makeTag('T1', 'to-purge')], {
+      stubTags([makeTag('T1', 'to-drop')], {
         delete_block: () =>
           withOps({
             block_id: 'T1',
@@ -1604,14 +1616,13 @@ describe('TagList', () => {
             descendants_affected: 1,
             affected_page_ids: [],
           }),
-        purge_block: () => ({ block_id: 'T1', purged_count: 1 }),
       })
       const changes: NameChange[] = []
       const unsubscribe = subscribeToNameChanges((change) => changes.push(change))
       try {
         render(<TagList />)
 
-        const tag = await screen.findByText('to-purge')
+        const tag = await screen.findByText('to-drop')
         await pickRowAction(user, tag.closest('li') as HTMLElement, 'deleteTagLabel')
         await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
@@ -1635,24 +1646,22 @@ describe('TagList', () => {
           const spaceId = (args as { scope: { space_id: string } }).scope.space_id
           return tagsBySpace[spaceId] ?? []
         },
-        delete_block: (args) =>
-          withOps({
-            block_id: (args as { blockId: string }).blockId,
-            deleted_at: 1736899200000,
-            descendants_affected: 1,
-            affected_page_ids: [],
-          }),
-        purge_block: (args) => {
+        delete_block: (args) => {
           const blockId = (args as { blockId: string }).blockId
           for (const [space, rows] of Object.entries(tagsBySpace)) {
             tagsBySpace[space] = rows.filter((row) => row.tag_id !== blockId)
           }
-          return { block_id: blockId, purged_count: 1 }
+          return withOps({
+            block_id: blockId,
+            deleted_at: 1736899200000,
+            descendants_affected: 1,
+            affected_page_ids: [],
+          })
         },
       })
     }
 
-    it('lists the space switched back to, and a delete purges only that space', async () => {
+    it('lists the space switched back to, and a delete takes only that tag', async () => {
       const user = userEvent.setup()
       const tagsBySpace = {
         SPACE_A: [makeTag('TAG_A', 'alpha')],

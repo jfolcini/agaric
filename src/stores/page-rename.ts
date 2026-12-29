@@ -7,12 +7,15 @@
  * This is the one entry point; each store's action is a no-op when current.
  */
 
+import type { TFunction } from 'i18next'
+
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { notifyPageRenamed, notifyTagRenamed } from '@/lib/name-change-bus'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
+import { notify } from '@/lib/notify'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
@@ -55,7 +58,7 @@ export interface RenameDone {
 /**
  * Save `to` as the title of a page that is called `from`, for undo and every
  * copy of the title alike. The answer is for `renameNested`. Rejects with what
- * refused the write, which `renameFailureKey` has words for.
+ * refused the write, which `notifyRenameFailure` has words for.
  */
 export async function savePageTitle(
   pageId: string,
@@ -90,10 +93,15 @@ const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
   [ValidationCode.TagPageTitleTaken]: 'tags.pageTitleTaken',
 }
 
-/** The i18n key of what to say when `savePageTitle` rejected with `err`. */
-export function renameFailureKey(err: unknown): string {
+/**
+ * Say why `savePageTitle` rejected with `err`: a refusal, or a failure that is not
+ * the user's to fix, which offers *Retry*.
+ */
+export function notifyRenameFailure(err: unknown, t: TFunction, retry: () => void): void {
   const code = validationCode(err)
-  return (code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'
+  const message = t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed')
+  if (code) notify.error(message)
+  else notify.retry(message, retry)
 }
 
 /**

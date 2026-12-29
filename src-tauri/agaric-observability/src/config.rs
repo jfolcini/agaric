@@ -3,7 +3,7 @@
 //! The parsing logic is split into a side-effect-free [`parse`] helper (which
 //! takes the already-read env values as `Option<&str>`) and the thin
 //! [`from_env`] wrapper that reads the process environment. This mirrors the
-//! `build_log_directives` / `init_logging` split in `lib.rs`: the *decision*
+//! `build_log_directives` / `init_logging` split in `logging.rs`: the *decision*
 //! is unit-testable without touching `std::env`, and only the wrapper is
 //! impure.
 

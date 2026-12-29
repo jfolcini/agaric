@@ -23,6 +23,7 @@ import { Extension, InputRule } from '@tiptap/core'
 import { PluginKey } from '@tiptap/pm/state'
 
 import { loadEmojiDataset, peekEmojiDataset, searchEmoji } from '@/editor/emoji-data'
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { pushEmojiRecent } from '@/hooks/useEmojiRecents'
@@ -91,33 +92,35 @@ export const EmojiPicker = Extension.create({
    */
   addInputRules() {
     return [
-      new InputRule({
-        // `:` + >=2 of [word | + | -] + `:`, anchored to start-or-whitespace so
-        // `http://a:b:` / `3:30:` and the `::` property trigger never fire.
-        find: /(?:^|\s):([A-Za-z0-9_+-]{2,}):$/,
-        handler: ({ state, range, match }) => {
-          if (!isEmojiPickerEnabled()) return null
-          const name = match[1]
-          if (name == null) return null
-          const dataset = peekEmojiDataset()
-          if (dataset == null) {
-            // A failed load no longer memoizes, so each match here
-            // would otherwise raise a fresh unhandled rejection.
-            loadEmojiDataset().catch((err: unknown) => {
-              logger.warn('EmojiPicker', 'Failed to load emoji dataset', undefined, err)
-            })
-            return null
-          }
-          const emoji = dataset.byShortcode.get(name.toLowerCase()) ?? null
-          if (emoji == null) return null
-          // Replace only the `:name:` token, not any leading whitespace the
-          // boundary alternation matched.
-          const from = range.to - (name.length + 2)
-          state.tr.insertText(emoji, from, range.to)
-          pushEmojiRecent(emoji)
-          return undefined
-        },
-      }),
+      outsideUnclosedCode(
+        new InputRule({
+          // `:` + >=2 of [word | + | -] + `:`, anchored to start-or-whitespace so
+          // `http://a:b:` / `3:30:` and the `::` property trigger never fire.
+          find: /(?:^|\s):([A-Za-z0-9_+-]{2,}):$/,
+          handler: ({ state, range, match }) => {
+            if (!isEmojiPickerEnabled()) return null
+            const name = match[1]
+            if (name == null) return null
+            const dataset = peekEmojiDataset()
+            if (dataset == null) {
+              // A failed load no longer memoizes, so each match here
+              // would otherwise raise a fresh unhandled rejection.
+              loadEmojiDataset().catch((err: unknown) => {
+                logger.warn('EmojiPicker', 'Failed to load emoji dataset', undefined, err)
+              })
+              return null
+            }
+            const emoji = dataset.byShortcode.get(name.toLowerCase()) ?? null
+            if (emoji == null) return null
+            // Replace only the `:name:` token, not any leading whitespace the
+            // boundary alternation matched.
+            const from = range.to - (name.length + 2)
+            state.tr.insertText(emoji, from, range.to)
+            pushEmojiRecent(emoji)
+            return undefined
+          },
+        }),
+      ),
     ]
   },
 })

@@ -37,6 +37,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StoreApi } from 'zustand'
 
+import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
@@ -227,9 +228,12 @@ export function PdfViewerDialog({
   // field is left, which pressing Save does.
   const [typedComment, setTypedComment] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Closing with unsaved marks asks first.
+  const [askingToSave, setAskingToSave] = useState(false)
 
   // Annotation persistence is only possible when we know the owning block.
   const canAnnotate = !!blockId && !!attachmentId
+  const hasUnsaved = canAnnotate && (hasAnnotations || typedComment)
 
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null)
   // pdfjs v6 removed PDFDocumentProxy.destroy(); teardown is via the loading
@@ -451,8 +455,8 @@ export function PdfViewerDialog({
    * given ULID stays byte-stable for the sync layer.
    *
    * The blocks are made here, not as each annotation is drawn: until Save it
-   * lives only in the reader, and closing it unsaved drops it, so a block made
-   * earlier could point at an annotation no file holds.
+   * lives only in the reader, which can discard it, so a block made earlier
+   * could point at an annotation no file holds.
    */
   const handleSave = useCallback(async () => {
     const pdfDoc = pdfDocRef.current
@@ -573,8 +577,24 @@ export function PdfViewerDialog({
 
   return (
     // Not while saving: closing destroys the document `saveDocument()` is writing out.
-    <Root open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <Content className={contentClassName}>
+    <Root
+      open={open}
+      onOpenChange={() => {
+        if (saving) return
+        if (hasUnsaved) setAskingToSave(true)
+        else onOpenChange(false)
+      }}
+    >
+      <Content
+        className={contentClassName}
+        data-unsaved={hasUnsaved || undefined}
+        onEscapeKeyDown={(e) => {
+          if (activeTool === null) return
+          e.preventDefault()
+          // Also ends the comment being typed, keeping its text.
+          toggleTool(activeTool)
+        }}
+      >
         <Header>
           <Title className="pr-6">
             <TruncatedText className="block">{filename}</TruncatedText>
@@ -614,7 +634,7 @@ export function PdfViewerDialog({
               variant="default"
               size="sm"
               onClick={() => void handleSave()}
-              disabled={!(hasAnnotations || typedComment) || saving}
+              disabled={!hasUnsaved || saving}
               aria-label={t('pdfViewer.saveLabel')}
               data-testid="pdf-save"
             >
@@ -707,6 +727,16 @@ export function PdfViewerDialog({
           </div>
         )}
       </Content>
+      <ConfirmDialog
+        open={askingToSave}
+        onOpenChange={setAskingToSave}
+        titleKey="pdfViewer.unsavedTitle"
+        descriptionKey="pdfViewer.unsavedBody"
+        cancelKey="pdfViewer.keepReading"
+        alternate={{ labelKey: 'pdfViewer.discard', onSelect: () => onOpenChange(false) }}
+        confirmKey="pdfViewer.save"
+        onConfirm={handleSave}
+      />
     </Root>
   )
 }

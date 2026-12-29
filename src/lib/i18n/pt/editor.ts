@@ -111,7 +111,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Não foi possível inserir o destaque',
   'slash.numberedListFailed': 'Não foi possível inserir a lista numerada',
   'slash.bulletListFailed': 'Não foi possível inserir a lista com marcadores',
-  'slash.dividerFailed': 'Não foi possível inserir a linha divisória',
   'slash.turnIntoFailed': 'Não foi possível alterar o tipo do bloco',
   'slashCommand.categories.tasks': 'Tarefas',
   'slashCommand.categories.dates': 'Datas',
@@ -153,7 +152,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.table': 'Insira uma tabela.',
   'slashCommand.description.numberedList': 'Transforme o bloco em um item de lista numerada.',
   'slashCommand.description.bulletList': 'Transforme o bloco em um item de lista com marcadores.',
-  'slashCommand.description.divider': 'Substitua o bloco por uma linha horizontal.',
+  'slashCommand.description.divider': 'Adicione uma linha horizontal abaixo do texto.',
   'slashCommand.description.turn': 'Digite /turn para mudar o tipo do bloco.',
   'slashCommand.description.duplicate': 'Copie o bloco e tudo o que está abaixo dele.',
   'slashCommand.description.move': 'Mova o bloco e tudo o que está abaixo dele para outra página.',
@@ -258,6 +257,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Salvando PDF anotado…',
   'pdfViewer.saved': 'Cópia anotada salva',
   'pdfViewer.saveFailed': 'Não foi possível salvar o PDF anotado',
+  'pdfViewer.unsavedTitle': 'Salvar seus realces e comentários?',
+  'pdfViewer.unsavedBody':
+    'Eles ainda não estão no PDF. Se você os descartar, o PDF fica como estava.',
+  'pdfViewer.discard': 'Descartar',
+  'pdfViewer.keepReading': 'Continuar lendo',
   'pdfViewer.annotationBlocksFailed':
     'Realces e comentários salvos no PDF, mas não adicionados como blocos',
   'pdfViewer.source': '{{filename}} · p. {{page}}',

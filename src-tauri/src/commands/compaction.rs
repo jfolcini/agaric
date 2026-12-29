@@ -175,7 +175,7 @@ pub async fn save_engines_then_compact(
 /// A successful compaction that actually deleted ops enqueues
 /// `CleanupOrphanedAttachments` so attachments whose owning block was
 /// just purged get swept. The daily `cleanup_orphaned_attachments_tick`
-/// maintenance job in `lib.rs` covers the case where the user never triggers
+/// maintenance job covers the case where the user never triggers
 /// compaction.
 #[tauri::command]
 pub async fn compact_op_log_cmd(

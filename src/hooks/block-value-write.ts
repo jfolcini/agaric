@@ -30,7 +30,7 @@ import { notify } from '@/lib/notify'
 import { nextPriority } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
-import { isClosedTaskState, type TodoState } from '@/lib/task-states'
+import { isClosedTaskState, nextTaskState, type TodoState } from '@/lib/task-states'
 import { latestUndoEntry, MAX_REVERT_OPS, type UndoStackEntry, useUndoStore } from '@/stores/undo'
 
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
@@ -175,8 +175,9 @@ type DatedTask = Pick<BlockRow, 'id' | 'page_id' | 'content'>
 const nameOf = (task: Pick<BlockRow, 'content'>): string =>
   shownText(task.content ?? '') || t('common.empty')
 
-function taskStateMessage(task: RowTask, state: TodoState): UiCopy {
+function taskStateMessage(task: RowTask, state: TodoState | null): UiCopy {
   const text = nameOf(task)
+  if (state === null) return t('taskRow.noTask', { text })
   if (state === 'DONE') return t('taskRow.done', { text })
   if (state === 'TODO' && isClosedTaskState(task.todo_state)) return t('taskRow.reopened', { text })
   return t('taskRow.set', { text, state })
@@ -229,21 +230,22 @@ function inTurn(write: () => Promise<void>): Promise<void> {
   return lastWrite
 }
 
-/** Set the state of a task outside its page, as its checkbox and the menu there ask. */
-export function setRowTaskState(task: RowTask, state: TodoState): Promise<void> {
+/**
+ * Set the state of a task outside its page, as its checkbox and the menu there
+ * ask, or step it to the `'next'` one, as `cycleTaskState` does in the text.
+ */
+export function setRowTaskState(task: RowTask, to: TodoState | 'next'): Promise<void> {
   return inTurn(async () => {
     // A row shows its old state until its list is read again, so a double-click
-    // asks for the same one twice.
+    // asks for the same one twice, and a second key press steps on from the first.
     const now = await commands.getBlock(task.id)
-    if (now.status === 'ok' && now.data.todo_state === state) return
-    await writeBlockValue(
-      task,
-      { value: state },
-      {
-        done: taskStateMessage(task, state),
-        failed: t('blockTree.setTaskStateFailed'),
-      },
-    )
+    const current = now.status === 'ok' ? now.data.todo_state : task.todo_state
+    const state = to === 'next' ? nextTaskState(current) : to
+    if (now.status === 'ok' && current === state) return
+    await writeBlockValue(task, state === null ? {} : { value: state }, {
+      done: taskStateMessage(task, state),
+      failed: t('blockTree.setTaskStateFailed'),
+    })
   })
 }
 

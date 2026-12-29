@@ -16,7 +16,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -148,7 +148,7 @@ describe('SpaceNameEditor', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
   })
 
-  it('surfaces toast.error and reverts on IPC failure', async () => {
+  it('surfaces toast.error with a Retry of the typed name, and reverts, on IPC failure', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'edit_block') throw new Error('IPC offline')
       return null
@@ -161,11 +161,42 @@ describe('SpaceNameEditor', () => {
     await user.type(input, 'Home{Enter}')
 
     await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.renameFailed'))
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+        t('space.renameFailed'),
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
+      )
     })
     // Revert to canonical name.
     await waitFor(() => {
       expect(input.value).toBe('Personal')
+    })
+
+    const action = vi.mocked(toast.error).mock.lastCall?.[1]?.action as unknown as {
+      onClick: () => void
+    }
+    act(() => action.onClick())
+    await waitFor(() => {
+      const names = mockedInvoke.mock.calls
+        .filter(([cmd]) => cmd === 'edit_block')
+        .map(([, args]) => (args as { toText: string }).toText)
+      expect(names).toEqual(['Home', 'Home'])
+    })
+  })
+
+  it('offers no Retry of a name the backend refused', async () => {
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'edit_block') {
+        throw Object.assign(new Error('taken'), { kind: 'validation', code: 'DuplicatePageTitle' })
+      }
+      return null
+    })
+    const user = userEvent.setup()
+    render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={() => {}} />)
+    const input = screen.getByDisplayValue('Personal')
+    await user.clear(input)
+    await user.type(input, 'Work{Enter}')
+    await waitFor(() => {
+      expect(vi.mocked(toast.error).mock.calls).toEqual([[t('space.renameFailed')]])
     })
   })
 

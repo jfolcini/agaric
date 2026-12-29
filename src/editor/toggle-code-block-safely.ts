@@ -1,5 +1,9 @@
 import type { Editor } from '@tiptap/react'
 
+import { serialize } from '@/editor/markdown-serializer'
+import type { DocNode } from '@/editor/types'
+import { convertBlockContent } from '@/lib/block-type-convert'
+
 /**
  * Shared "toggle code block" chain used by the keyboard shortcut, toolbar
  * buttons, language picker, and slash command. Centralised so the
@@ -35,6 +39,7 @@ import type { Editor } from '@tiptap/react'
  * (where doc-end is no longer the toggled node's end).
  */
 export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: string }): void {
+  if (quoteToCode(editor, attributes)) return
   const chain = editor.chain().focus().toggleCodeBlock(attributes)
   // Single-node doc: doc-end is the toggled node's end, so the workaround is
   // safe. Multi-node doc: skip it — toggleCodeBlock keeps the caret inside
@@ -46,4 +51,35 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
     chain.focus('end')
   }
   chain.run()
+}
+
+/** Code and math, whose backslashes are their own, or a sign Markdown has to escape in other text. */
+const ESCAPED_RE =
+  /(`+)[\s\S]*?\1|\$\$[\s\S]*?\$\$|\$(?![\s\d])(?:\\.|[^$\\\n])+\$|\\([!-/:-@[-`{-~])/g
+
+/** Make the quote or callout the caret is in one code block of its source: toggled inside it, only the caret's line would be. */
+function quoteToCode(editor: Editor, attributes?: { language: string }): boolean {
+  const $from = editor.state?.selection?.$from
+  if (!$from || $from.parent.type.spec.code) return false
+  for (let depth = 1; depth < $from.depth; depth += 1) {
+    const quote = $from.node(depth)
+    if (quote.type.name !== 'blockquote') continue
+    const from = $from.before(depth)
+    const source = serialize({ type: 'doc', content: [quote.toJSON()] } as DocNode)
+    const lines = convertBlockContent(source, 'code').split('\n').slice(1, -1)
+    const text = lines.join('\n').replace(ESCAPED_RE, (all, _, sign) => sign ?? all)
+    return editor
+      .chain()
+      .focus()
+      .command(({ tr, state }) => {
+        const { codeBlock } = state.schema.nodes
+        if (!codeBlock) return false
+        const code = codeBlock.create(attributes, text === '' ? null : state.schema.text(text))
+        tr.replaceWith(from, from + quote.nodeSize, code)
+        return true
+      })
+      .setTextSelection(from + 1 + text.length)
+      .run()
+  }
+  return false
 }

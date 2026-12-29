@@ -446,8 +446,16 @@ test('an undated task gets a date from its row in the Agenda @journal @editor', 
   await calendar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   await expect(calendar).toHaveCSS('opacity', '1')
   await activePopover(page).locator('[role="gridcell"][data-today]').getByRole('button').click()
-  await expect(row.getByRole('button', { name: /\bDue / })).toBeVisible()
   await expect(activePopover(page)).toHaveCount(0)
-  // The button went with the missing date, so the row takes the focus back.
+  // Under Today, whose heading says the date for the row.
+  await expect(page.getByTestId('agenda-group-header').filter({ hasText: 'No date' })).toHaveCount(
+    0,
+  )
+  const { due_date } = await ipc<{ due_date: string | null }>(page, 'get_block', {
+    blockId: SEED_IDS.BLOCK_GS_2,
+  })
+  expect(due_date).toBe(new Date().toLocaleDateString('sv'))
+  await expect(row.getByRole('button', { name: /\bDue / })).toHaveCount(0)
+  // The row has moved, and takes the focus back.
   await expect(row).toBeFocused()
 })

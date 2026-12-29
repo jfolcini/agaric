@@ -5,7 +5,7 @@ Architectural contracts at the language / process boundaries. Workflow + catalog
 
 ## Type-safe IPC bindings
 
-The `agaric_commands!` macro in `src-tauri/src/lib.rs` is the **single source of truth** for the Tauri command surface. It expands to `tauri_specta::collect_commands!`, which feeds both:
+The `agaric_commands!` macro in `src-tauri/src/command_list.rs` is the **single source of truth** for the Tauri command surface. It expands to `tauri_specta::collect_commands!`, which feeds both:
 
 1. The production invoke handler (`Builder::invoke_handler`, real runtime).
 2. The TypeScript bindings export.

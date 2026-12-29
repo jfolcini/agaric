@@ -1013,6 +1013,31 @@ describe('PairingDialog', () => {
     })
   })
 
+  it('takes the four words as a soft keyboard types them, a space after each', async () => {
+    const user = userEvent.setup()
+    mockInvokeByCommand({
+      list_peer_refs: [],
+    })
+
+    render(<PairingDialog open onOpenChange={vi.fn()} />)
+    await selectJoinerRole(user)
+    await user.click(await screen.findByLabelText('Passphrase word 1'))
+
+    // Its keys name nothing (`Unidentified`), so only the text of the field tells.
+    const type = (text: string) => {
+      const field = document.activeElement as HTMLInputElement
+      fireEvent.change(field, { target: { value: field.value + text } })
+    }
+    for (const char of ' echo foxtrot golf hotel ') type(char)
+
+    expect(screen.getAllByRole<HTMLInputElement>('textbox').map((field) => field.value)).toEqual([
+      'echo',
+      'foxtrot',
+      'golf',
+      'hotel',
+    ])
+  })
+
   it('Enter key submits when all words filled (#279 enter)', async () => {
     const user = userEvent.setup()
     mockInvokeByCommand({

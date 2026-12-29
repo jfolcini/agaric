@@ -7,6 +7,7 @@
 import { fireEvent } from '@testing-library/react'
 import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
+import { TextSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -325,6 +326,47 @@ describe('the heading chords', () => {
     ])
   })
 
+  it('take the signs of a quote, a callout and a list off, and leave the caret after the last', () => {
+    const ed = build([
+      [A, 0, '> a'],
+      [B, 1, '> [!TIP] b'],
+      [C, 0, '- c'],
+      [D, 0, '1. d'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: posIn(ed, 3, 3) })
+
+    press(ed, ...heading(3))
+    expect(ed.state.selection.eq(TextSelection.atEnd(ed.state.doc))).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '### a'],
+      [B, 1, '### b'],
+      [C, 0, '### c'],
+      [D, 0, '### d'],
+    ])
+  })
+
+  it('keep the words of the block after a quote, which a heading makes shorter', () => {
+    const ed = build([
+      [A, 0, '> a\n> b\n> c'],
+      [B, 0, 'd'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: ed.state.doc.content.size - 2 })
+    press(ed, ...heading(1))
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '# d'])
+  })
+
+  it('leave the caret at the end of a quote made a heading', () => {
+    const ed = build([
+      [A, 0, '> a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 0, 1)
+    press(ed, ...heading(1))
+    type(ed, '!')
+    expect(rowsOf(ed.state.doc)[0]).toEqual([A, 0, '# a!'])
+  })
+
   it('take a list block out of its list, as a heading does', () => {
     const rows: Row[] = [[A, 0, 'a']]
     const bullet: PropertyRow = {
@@ -365,6 +407,44 @@ describe('keys inside a block', () => {
     press(ed, 'Enter')
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\ncode\n\n```']])
+  })
+
+  it('Tab in a code block indents its line by two spaces, Shift+Tab takes them off, and the block stays put', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '```\ncode\n```'],
+    ])
+    caret(ed, 1, 0)
+
+    press(ed, 'Tab')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, '```\n  code\n```'],
+    ])
+    press(ed, 'Tab', { shiftKey: true })
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '```\ncode\n```'])
+
+    writePreference(PREFERENCES.tabIndentsBlocks, false)
+    expect(press(ed, 'Tab')).toBe(false)
+    expect(press(ed, 'Tab', { shiftKey: true })).toBe(false)
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '```\ncode\n```'])
+  })
+
+  it('Tab over a code block and the block after it indents the blocks', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '```\ncode\n```'],
+      [C, 0, 'c'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 1), to: posIn(ed, 2, 1) })
+
+    press(ed, 'Tab')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 1, '```\ncode\n```'],
+      [C, 1, 'c'],
+    ])
   })
 
   it('Backspace at the start of a block’s second paragraph joins it within the block', () => {
@@ -471,6 +551,16 @@ describe('Enter splitting a block', () => {
       [A, 0, '# hea'],
       [idMinter()(), 0, '# ding'],
     ])
+  })
+
+  it('after a typed fence makes the block code, and Ctrl+Z gives the fence back', () => {
+    const ed = build([[A, 0, '\\`\\`\\`js']])
+    caret(ed, 0, 5)
+
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```js\n\n```']])
+    ed.commands.undo()
+    expect(ed.state.doc.textContent).toBe('```js')
   })
 
   it('asked without a dispatch, as a check, splits nothing', () => {

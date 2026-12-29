@@ -459,6 +459,76 @@ describe('usePageAliases — undo', () => {
 })
 
 describe('usePageAliases — editing flag', () => {
+  describe('an alias typed and not added', () => {
+    async function typeAlias(pageId = 'PAGE_1') {
+      mockedGet.mockResolvedValue(['kept'])
+      const view = renderHook(({ id }) => usePageAliases(id, t), { initialProps: { id: pageId } })
+      await waitFor(() => expect(view.result.current.aliases).toEqual(['kept']))
+      act(() => view.result.current.startEditing())
+      act(() => view.result.current.setAliasInput(' typed '))
+      return view
+    }
+
+    it('is added by Done, which closes the editor once it is saved', async () => {
+      const { result } = await typeAlias()
+      mockedSet.mockResolvedValue({ aliases: ['kept', 'typed'], op_refs: [] })
+      act(() => result.current.stopEditing())
+      expect(result.current.editingAliases).toBe(true)
+      await waitFor(() => expect(result.current.editingAliases).toBe(false))
+      expect(mockedSet.mock.calls).toEqual([['PAGE_1', ['kept', 'typed']]])
+      expect(result.current.aliases).toEqual(['kept', 'typed'])
+      expect(result.current.aliasInput).toBe('')
+    })
+
+    it('stays in the open editor when Done could not save it', async () => {
+      const { result } = await typeAlias()
+      mockedSet.mockRejectedValue(new Error('disk full'))
+      act(() => result.current.stopEditing())
+      await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledOnce())
+      expect(result.current.editingAliases).toBe(true)
+      expect(result.current.aliasInput).toBe(' typed ')
+      expect(result.current.aliases).toEqual(['kept'])
+    })
+
+    it('is saved once when Done follows an Add that has not answered', async () => {
+      const { result } = await typeAlias()
+      mockedSet.mockResolvedValue({ aliases: ['kept', 'typed'], op_refs: [] })
+      act(() => result.current.handleAddAlias())
+      act(() => result.current.stopEditing())
+      expect(result.current.editingAliases).toBe(false)
+      await waitFor(() => expect(mockedAnnounce).toHaveBeenCalledWith('announce.aliasAdded'))
+      expect(mockedSet).toHaveBeenCalledOnce()
+    })
+
+    it('is dropped by a cancel', async () => {
+      const { result } = await typeAlias()
+      act(() => result.current.cancelEditing())
+      expect(result.current.editingAliases).toBe(false)
+      expect(result.current.aliasInput).toBe('')
+      expect(mockedSet).not.toHaveBeenCalled()
+    })
+
+    it('does not go along to another page, nor does its late answer close the editor there', async () => {
+      const { result, rerender } = await typeAlias()
+      let answer = (_saved: { aliases: string[]; op_refs: never[] }) => {}
+      mockedSet.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
+      act(() => result.current.stopEditing())
+      rerender({ id: 'PAGE_2' })
+      expect(result.current.editingAliases).toBe(false)
+      expect(result.current.aliasInput).toBe('')
+
+      act(() => result.current.startEditing())
+      act(() => result.current.setAliasInput('other'))
+      await act(async () => answer({ aliases: ['kept', 'typed'], op_refs: [] }))
+      expect(result.current.editingAliases).toBe(true)
+      expect(result.current.aliasInput).toBe('other')
+    })
+  })
+
   it('startEditing / stopEditing flip the flag', () => {
     const { result } = renderHook(() => usePageAliases('page-1', t))
     expect(result.current.editingAliases).toBe(false)

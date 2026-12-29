@@ -231,7 +231,7 @@ function crossMarkerBeside(view: EditorView, side: 'before' | 'after'): boolean 
   const { mark } = marker.run
   const typed = marksTypedAt(state, marker.pos)
   const next = mark.isInSet(typed) ? mark.removeFromSet(typed) : mark.addToSet(typed)
-  // A mark the typed marks exclude (code excludes all others) cannot be added: let the arrow move on.
+  // A mark the typed marks exclude (code excludes all but a link) cannot be added: let the arrow move on.
   if (Mark.sameSet(next, typed)) return false
   view.dispatch(state.tr.setStoredMarks(next))
   return true

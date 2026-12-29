@@ -16,7 +16,7 @@
 //! tick and the materializer's 5 min metrics log keep firing — harmless
 //! per-tick but preventing long idle-task-park windows.
 //!
-//! The [`LifecycleHooks`] value is shared between `lib.rs`'s window-event
+//! The [`LifecycleHooks`] value is shared between `wiring.rs`'s window-event
 //! listener and the background tasks. When the app is focused, tasks
 //! behave normally; when unfocused (`is_foreground == false`) they skip
 //! their periodic work bodies. Foreground transitions wake waiters via

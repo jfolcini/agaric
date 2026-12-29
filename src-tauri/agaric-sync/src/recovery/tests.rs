@@ -41,7 +41,7 @@ async fn recover_at_boot_test(
 /// Variant of [`recover_at_boot_test`] that also wires an
 /// app-data directory onto the `Materializer` via `set_app_data_dir` BEFORE
 /// calling `recover_at_boot` — the one thing every other caller in this
-/// suite (and `integration_tests.rs`) skips. Production sets it in `lib.rs`
+/// suite (and `integration_tests.rs`) skips. Production sets it in `boot_vault.rs`
 /// once `app.path().app_data_dir()` resolves, so `recover_at_boot`'s Step 3
 /// attachment-backfill `match materializer.app_data_dir()` takes the
 /// `Some(dir)` arm in real boots; every OTHER test wrapper here leaves it

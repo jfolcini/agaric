@@ -1,6 +1,6 @@
 /**
- * The table's own row and column edits (move, sort, add at the end) on the
- * schema both editors run (`contentExtensions`). Each is one transaction, so one undo
+ * The table's own row and column edits (move, sort, add at the end), Enter and the arrows in
+ * a cell, and cells pasted into one, on the schema both editors run (`contentExtensions`). Each is one transaction, so one undo
  * takes it back; the header row stays first; the result is the Markdown the block
  * saves, and that Markdown parses back to the same table.
  */
@@ -15,11 +15,13 @@ import {
   addTableRowAtEnd,
   moveTableColumnTo,
   moveTableRowTo,
+  pastesCells,
   sortTableByColumn,
   tableCaret,
 } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
+import type { PasteInput } from '@/lib/bindings'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -304,5 +306,179 @@ describe('the move chords', () => {
   it('are left to the editor outside a table', () => {
     const ed = setup('plain text')
     expect(press(ed, 'ArrowUp')).toBe(false)
+  })
+})
+
+const key = (ed: Editor, name: string, init: KeyboardEventInit = {}): boolean => {
+  const event = new KeyboardEvent('keydown', { key: name, ...init })
+  return ed.view.someProp('handleKeyDown', (f) => f(ed.view, event)) ?? false
+}
+
+/** Selects all the text of the cell holding `text`, as Tab into it does. */
+function selectCell(ed: Editor, text: string): void {
+  caretInCell(ed, text)
+  const { from } = ed.state.selection
+  ed.commands.setTextSelection({ from, to: from + text.length })
+}
+
+describe('Enter in a cell', () => {
+  it('goes to the cell below, Shift+Enter too, and from the last row to a new one', () => {
+    const ed = setup()
+    caretInCell(ed, '10')
+    expect(key(ed, 'Enter')).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 2, col: 1 })
+    expect(key(ed, 'Enter', { shiftKey: true })).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 3, col: 1 })
+    expect(saved(ed)).toBe(TABLE)
+
+    expect(key(ed, 'Enter')).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 4, col: 1 })
+    ed.commands.insertContent('7')
+    expect(saved(ed)).toBe(rows(TABLE, '|  | 7 |  |'))
+  })
+
+  it('replaces none of the text Tab selected', () => {
+    const ed = setup()
+    selectCell(ed, 'pear')
+    expect(key(ed, 'Enter')).toBe(true)
+    expect(saved(ed)).toBe(TABLE)
+  })
+
+  it('is a line break outside a table', () => {
+    const ed = setup('plain')
+    ed.commands.setTextSelection(3)
+    expect(key(ed, 'Enter', { shiftKey: true })).toBe(true)
+    expect(saved(ed)).toBe('pl\nain')
+  })
+})
+
+describe('Up and Down with the text of a cell selected', () => {
+  it('go to the same column of the row above or below', () => {
+    const ed = setup()
+    selectCell(ed, 'apple')
+    expect(key(ed, 'ArrowDown')).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 3, col: 0 })
+    expect(ed.state.selection.empty).toBe(true)
+    selectCell(ed, 'apple')
+    expect(key(ed, 'ArrowUp')).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 1, col: 0 })
+  })
+
+  it('at the edge of the table become a caret at that end of the text', () => {
+    const ed = setup()
+    selectCell(ed, 'Name')
+    const { from } = ed.state.selection
+    expect(key(ed, 'ArrowUp')).toBe(true)
+    expect(ed.state.selection.toJSON()).toEqual({ type: 'text', anchor: from, head: from })
+    selectCell(ed, 'fig')
+    const { to } = ed.state.selection
+    expect(key(ed, 'ArrowDown')).toBe(true)
+    expect(ed.state.selection.toJSON()).toEqual({ type: 'text', anchor: to, head: to })
+  })
+
+  it('leave Shift+Down, and a selection over several cells, as they are', () => {
+    const ed = setup()
+    selectCell(ed, 'apple')
+    const { to } = ed.state.selection
+    key(ed, 'ArrowDown', { shiftKey: true })
+    // prosemirror-tables' own selection of cells.
+    expect('$headCell' in ed.state.selection).toBe(true)
+
+    caretInCell(ed, 'pear')
+    ed.commands.setTextSelection({ from: ed.state.selection.from, to })
+    const over = ed.state.selection.toJSON()
+    key(ed, 'ArrowDown')
+    expect(ed.state.selection.toJSON()).toEqual(over)
+  })
+})
+
+describe('cells pasted in a cell', () => {
+  const clipboard = (html: string, text: string) =>
+    Object.assign(new Event('paste'), {
+      clipboardData: {
+        getData: (type: string) => ({ 'text/html': html, 'text/plain': text })[type] ?? '',
+      },
+    }) as unknown as ClipboardEvent
+  const CELLS =
+    '<table><tbody><tr><td>x</td><td>y</td></tr><tr><td>z</td><td>w</td></tr></tbody></table>'
+  const FILLED = rows(
+    HEAD,
+    '| x | y | 2026-03-01 |',
+    '| z | w | 2025-12-24 |',
+    '| fig |  | 2026-01-15 |',
+  )
+
+  it('fill the table from there, the caret at the end of the last one', () => {
+    const ed = setup()
+    caretInCell(ed, 'pear')
+    ed.view.pasteHTML(CELLS, clipboard(CELLS, 'x\ty\nz\tw'))
+    expect(saved(ed)).toBe(FILLED)
+    expect(caretCell(ed)).toEqual({ row: 2, col: 1 })
+    ed.commands.insertContent('!')
+    expect(saved(ed)).toBe(FILLED.replace('| w |', '| w! |'))
+  })
+
+  it('as text in columns split by tabs do the same, an empty cell included', () => {
+    const ed = setup()
+    caretInCell(ed, 'pear')
+    ed.view.pasteText('x\t\r\nz\tw\r\n', clipboard('', 'x\t\r\nz\tw\r\n'))
+    expect(saved(ed)).toBe(FILLED.replace('| y |', '|  |'))
+    ed.commands.insertContent('!')
+    expect(saved(ed)).toContain('| z | w! |')
+  })
+
+  it('past the last row and column add those they need', () => {
+    const ed = setup('| a | b |\n| --- | --- |\n| 1 | 2 |')
+    caretInCell(ed, '2')
+    ed.view.pasteText('x\ty\nz\tw', clipboard('', 'x\ty\nz\tw'))
+    expect(saved(ed)).toBe('| a | b |  |\n| --- | --- | --- |\n| 1 | x | y |\n|  | z | w |')
+  })
+})
+
+describe('pastesCells', () => {
+  const holdsCells = (html: string, text: string, at = 'pear', own: PasteInput | null = null) => {
+    editor?.destroy()
+    const ed = setup(`outside\n\n${TABLE}`)
+    caretInCell(ed, at)
+    return pastesCells(ed.state.selection.$from, own, html, text)
+  }
+
+  const table = (cells: string) => `<table><tr>${cells}</tr></table>`
+
+  it('is a table and nothing beside it, Google Sheets’ styles aside', () => {
+    expect(holdsCells(table('<td>a</td><td>b</td>'), 'a\tb')).toBe(true)
+    const sheets = `<style>td { color: red }</style>${table('<td>a</td><td>b</td>')}`
+    expect(holdsCells(`<google-sheets-html-origin>${sheets}</google-sheets-html-origin>`, '')).toBe(
+      true,
+    )
+    expect(holdsCells(`<p>before</p>${table('<td>a</td><td>b</td>')}`, 'before\na\tb')).toBe(false)
+    expect(holdsCells('<p>words</p>', 'a\tb')).toBe(false)
+  })
+
+  it('is only in a table', () => {
+    expect(holdsCells(table('<td>a</td><td>b</td>'), 'a\tb', 'outside')).toBe(false)
+    expect(holdsCells('', 'a\tb', 'outside')).toBe(false)
+  })
+
+  it('is not blocks copied in Agaric, though their text has tabs', () => {
+    const own = { kind: 'blocks' as const, text: 'a\tb\n', cut: [] }
+    expect(holdsCells('', 'a\tb', 'pear', own)).toBe(false)
+    expect(holdsCells('', 'a\tb', 'pear', { kind: 'text', text: 'a\tb' })).toBe(true)
+  })
+
+  it('is not one cell, whose words go in the text', () => {
+    expect(holdsCells(table('<td>a</td>'), 'a')).toBe(false)
+  })
+
+  it('is, with no HTML, lines of as many columns each', () => {
+    expect(holdsCells('', 'a\tb\nc\td')).toBe(true)
+    expect(holdsCells('', 'a\tb')).toBe(true)
+    expect(holdsCells('', 'a\tb\nc')).toBe(false)
+    expect(holdsCells('', 'a\nb')).toBe(false)
+    expect(holdsCells('', '\tindented\nline')).toBe(false)
+    // Indented lines, but not cells whose first column is empty in some rows.
+    expect(holdsCells('', '\tnote')).toBe(false)
+    expect(holdsCells('', '\tone\n\ttwo')).toBe(false)
+    expect(holdsCells('', '\tb\nc\td')).toBe(true)
   })
 })

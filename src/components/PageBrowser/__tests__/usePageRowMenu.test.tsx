@@ -231,6 +231,20 @@ describe('usePageRowMenu', () => {
       expect(useTabsStore.getState().tabs[0]?.label).toBe('Work/Plans')
     })
 
+    it('saves the typed title by the Retry of a failure that was no refusal', async () => {
+      stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('locked')) })
+      const user = userEvent.setup()
+      await user.type(await openRename(user), 'Home{Enter}')
+      await waitFor(() => expect(messagesOf(toast.error)).toEqual(['Failed to rename page']))
+
+      const action = vi.mocked(toast.error).mock.lastCall?.[1]?.action as unknown as {
+        onClick: () => void
+      }
+      act(() => action.onClick())
+      const save = { blockId: 'P1', toText: 'Home', baseText: null }
+      await waitFor(() => expect(callsOf('edit_block')).toEqual([save, save]))
+    })
+
     it('writes nothing when the title stays as it was', async () => {
       const user = userEvent.setup()
       await user.type(await openRename(user), 'Work/Plans{Enter}')

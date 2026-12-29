@@ -221,7 +221,7 @@ nothing a well-behaved sender does can be assumed of a hostile one.
 When it is `None` the responder keeps whatever name it already had. `None` is
 what a peer sends when its OS reports no hostname that names it in
 particular — stock Android reports `localhost` for every device, so that value
-is filtered at the boot refresh (`identifying_hostname` in `lib.rs`) rather
+is filtered at the boot refresh (`identifying_hostname` in `wiring.rs`) rather
 than advertised, and every consumer falls through to the truncated id.
 
 Initiator-only, because `HeadExchange` is: the responder has no equivalent

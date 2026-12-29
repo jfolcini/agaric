@@ -49,7 +49,7 @@
 //!
 //! [`build_file_exporter`] returns `None` when `<log_dir>/traces/` cannot be
 //! created or opened (read-only / full disk), exactly like
-//! `build_log_file_appender` in `lib.rs`. The caller then skips the whole
+//! `build_log_file_appender` in `logging.rs`. The caller then skips the whole
 //! trace pipeline and the app keeps running with normal logging.
 
 use std::io::Write;
@@ -96,7 +96,7 @@ pub(crate) struct RollingFileSink {
 impl RollingFileSink {
     /// Build a sink writing daily-rotated `<log_dir>/<subdir>/<prefix>*` files,
     /// or `None` when the subdir cannot be created or opened (read-only / full
-    /// disk). Degrades exactly like `build_log_file_appender` in `lib.rs` —
+    /// disk). Degrades exactly like `build_log_file_appender` in `logging.rs` —
     /// writes the failure to stderr (never silent) and never panics.
     pub(crate) fn build(log_dir: &Path, subdir: &str, filename_prefix: &str) -> Option<Self> {
         let dir = log_dir.join(subdir);
