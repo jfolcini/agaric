@@ -1,4 +1,4 @@
-# Session 5454 — Paste and drop keep links, code, cells and files
+# Session 5458 — Paste and drop keep links, code, cells and files
 
 Issue #8033: ten faults where what was copied or dragged did not arrive as it was. The clipboard content in the tests is as the programs write it (`src/editor/__tests__/clipboard-html/`), and `e2e/paste-from-programs.spec.ts` pastes each into block mode, page mode and a table cell on the real commands.
 
@@ -8,6 +8,9 @@ Issue #8033: ten faults where what was copied or dragged did not arrive as it wa
 - **The line break after a copied line is dropped, one alone is kept**: a paste of nothing but a line break still splits the line.
 - **A file goes to the line it is dropped on**, at rest or open. A drop beside or below the text is still refused; making a last line for it is the issue's optional second step.
 - **On Linux a paste, a drop and a middle click are caught at the window and sent again** with what the backend read from GTK (`src/lib/gtk-clipboard.ts`, `commands/gtk_clipboard.rs`), so block mode, page mode and the title keep the one path they have. The commands take no path: they read what is on the clipboard or was last dragged, nothing else.
+- **A picture dragged inside the window lands nowhere.** Chromium gives such a drag the picture as a file, so the line it was let go on attached it a second time. Moving a picture by dragging was never offered.
+- **Text wins over a file only when it comes as HTML**: Excel puts a picture of the cells beside them. A copied file has no HTML, and a browser's copied picture has HTML without words.
+- **Code pasted in a table's cell or a list's item is its lines in that place**, not a block of its own: a block there cuts the table in two.
 
 ## What WebKitGTK gives a page (2.52, measured in the app)
 
@@ -19,6 +22,8 @@ Issue #8033: ten faults where what was copied or dragged did not arrive as it wa
 
 ## Traps
 
+- Playwright's mouse drag gives no `Files` type for a picture; a drag by `xdotool` in a headed browser does. The page test for it is therefore a unit test with the types of the real drag.
+- `Uint8Array.from` over the text of a large file takes seconds; `base64ToBytes` is a loop.
 - `npm run format` reformats HTML and with it the spaces the fixtures are about; the folder is in `.oxfmtrc.json`'s ignore list.
 - An upright 10-inch tablet is a phone layout, so the message over the toolbar shows only when it lies on its side.
 
