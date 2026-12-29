@@ -26,6 +26,7 @@ import { pageDocContent, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-d
 import {
   blockDeleteJoins,
   indentBlocks,
+  isUnderEdge,
   joinBackward,
   outdentBlocks,
   pickerOpen,
@@ -329,6 +330,26 @@ describe('Enter', () => {
     splitPageBlock(ed.state, () => undefined, ed.view)
     expect(clear).toHaveBeenCalledOnce()
   })
+})
+
+it('a block is under an edge below a divider alone, not below text nor as the page’s first', () => {
+  const ed = build([
+    [A, 0, 'a'],
+    [B, 0, 'b'],
+    [C, 0, 'c\n\n---'],
+    [D, 0, 'd'],
+  ])
+  const under = [0, 1, 3].map((index) => {
+    caret(ed, index, 0)
+    return isUnderEdge(ed.state)
+  })
+  expect(under).toEqual([false, false, true])
+  const divided = build([
+    [A, 0, '---'],
+    [B, 0, 'b'],
+  ])
+  divided.commands.setNodeSelection(1)
+  expect(isUnderEdge(divided.state)).toBe(false)
 })
 
 describe('the block Delete joins', () => {

@@ -992,3 +992,4 @@ frontend	src/editor/page-mode/page-gutter.ts	OptionalChaining	34	1	const onNode 
 frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	38	1	if (!onBlock && !(selection.empty && view?.endOfTextblock('down') === true)) return false
 # #8031 page-keys: a key named by the mutant's text is one no keyboard sends
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),
+frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
