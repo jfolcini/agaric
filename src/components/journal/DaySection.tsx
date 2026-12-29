@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
+import { PageLoadGate } from '@/components/editor/PageLoadGate'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { WriteBelow } from '@/components/editor/WriteBelow'
 import { DayMenu } from '@/components/journal/DayMenu'
@@ -478,25 +479,33 @@ function DaySectionInner({
                   editor, which must then leave as on any page change, saving what was typed once.
                   Not the day itself, which stays in the mode chosen for it. */}
                   <PageBlockStoreProvider pageId={entry.pageId}>
-                    {mode === 'daily' ? (
-                      <DayPageEditor
-                        pageId={entry.pageId}
-                        date={entry.date}
-                        onDeleteRequest={
-                          dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
-                        }
-                        onNavigateToPage={onNavigateToPage}
-                        onAddBlock={() => void onAddBlock(entry.dateStr)}
-                        onZoomChange={setZoomedBlockId}
-                      />
-                    ) : (
-                      <BlockTree
-                        key={entry.pageId}
-                        parentId={entry.pageId}
-                        onNavigateToPage={onNavigateToPage}
-                        autoCreateFirstBlock={firstBlockRequested}
-                      />
-                    )}
+                    <PageLoadGate>
+                      {mode === 'daily' ? (
+                        <DayPageEditor
+                          pageId={entry.pageId}
+                          date={entry.date}
+                          onDeleteRequest={
+                            dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
+                          }
+                          onNavigateToPage={onNavigateToPage}
+                          onAddBlock={() => void onAddBlock(entry.dateStr)}
+                          onZoomChange={setZoomedBlockId}
+                        />
+                      ) : (
+                        <>
+                          <BlockTree
+                            key={entry.pageId}
+                            parentId={entry.pageId}
+                            onNavigateToPage={onNavigateToPage}
+                            autoCreateFirstBlock={firstBlockRequested}
+                          />
+                          {/* The daily view's day page has its own. */}
+                          <div className="mt-1">
+                            <AddBlockButton onClick={() => void onAddBlock(entry.dateStr)} />
+                          </div>
+                        </>
+                      )}
+                    </PageLoadGate>
                   </PageBlockStoreProvider>
                 </RestingDayContext>
               </div>
@@ -542,14 +551,6 @@ function DaySectionInner({
                 </>
               }
             />
-          )}
-
-          {/* "Add block" button — only shown when there IS content (otherwise the empty state has
-          the CTA); the daily view's day page has its own. */}
-          {entry.pageId && mode !== 'daily' && (
-            <div className="mt-1">
-              <AddBlockButton onClick={() => void onAddBlock(entry.dateStr)} />
-            </div>
           )}
 
           {otherTasks && (

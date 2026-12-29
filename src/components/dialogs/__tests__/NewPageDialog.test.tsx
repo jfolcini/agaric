@@ -33,6 +33,7 @@ const SPACE = SEED_IDS.SPACE_PERSONAL
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   seedBlocks()
   // The seed starts the op numbers again, which the entries of earlier tests hold.
   useUndoStore.setState({ pages: new Map() })
@@ -310,6 +311,11 @@ describe('NewPageDialog', () => {
     expect(onOpenPage).not.toHaveBeenCalled()
     expect(await spacePageTitles()).toEqual(before)
     expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
+    // The keys are the title's again, no longer kept for a page that is not coming.
+    act(() => input.focus())
+    await user.keyboard('?')
+    expect(input).toHaveValue('Doomed page?')
+    await user.keyboard('{Backspace}')
 
     // The same window makes the page once the create goes through.
     mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args))
@@ -368,6 +374,41 @@ describe('NewPageDialog', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Opener' })).toHaveFocus()
+  })
+
+  it('a title typed is there when it opens again after Escape, until Cancel', async () => {
+    const { user, input } = await openDialog()
+    await user.type(input, 'Garden')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Opener' }))
+    expect(screen.getByRole('textbox')).toHaveValue('Garden')
+    await user.keyboard('Shopping')
+    expect(screen.getByRole('textbox')).toHaveValue('Shopping')
+    // Another window, and back.
+    act(() => screen.getByRole('textbox').blur())
+    act(() => screen.getByRole('textbox').focus())
+    await user.keyboard(' list')
+    expect(screen.getByRole('textbox')).toHaveValue('Shopping list')
+    await settleSearch()
+
+    await user.click(screen.getByRole('button', { name: t('newPageDialog.cancel') }))
+    await user.click(screen.getByRole('button', { name: 'Opener' }))
+    expect(screen.getByRole('textbox')).toHaveValue('')
+  })
+
+  it('a title asked for comes first, and making a page forgets the one typed', async () => {
+    const { user, view, input } = await openDialog()
+    await user.type(input, 'Garden')
+    await user.keyboard('{Escape}')
+    view.unmount()
+
+    const asked = await openDialog({ initialTitle: 'Projects/' })
+    expect(asked.input).toHaveValue('Projects/')
+    await asked.user.type(asked.input, 'Alpha{Enter}')
+    await settleSearch()
+    asked.view.unmount()
+
+    expect((await openDialog()).input).toHaveValue('')
   })
 
   it('a newer keystroke cancels the pending search', async () => {

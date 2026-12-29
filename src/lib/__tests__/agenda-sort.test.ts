@@ -1,24 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import * as agendaSort from '@/lib/agenda-sort'
 import {
   type AgendaGroup,
+  type AgendaSortBy,
   compareGroupSortKeys,
   getAgendaGroupKey,
   GROUP_RANK,
-  groupByDate,
   groupByPage,
   groupByPriority,
   groupByState,
-  sortAgendaBlocks,
-  sortAgendaBlocksBy,
-  sortByPage,
-  sortByPriority,
-  sortByState,
 } from '@/lib/agenda-sort'
 import type { BlockRow } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
+import { formatDate } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
+
+// These tests sort and group by the day they are given; which day a task is given
+// is `taskOnDay`'s, in `task-buckets.test.ts`.
+const dayOf = (block: BlockRow) => block.due_date ?? block.scheduled_date
+const sortAgendaBlocks = (blocks: BlockRow[]) => agendaSort.sortAgendaBlocks(blocks, dayOf)
+const sortByPriority = (blocks: BlockRow[]) => agendaSort.sortByPriority(blocks, dayOf)
+const sortByState = (blocks: BlockRow[]) => agendaSort.sortByState(blocks, dayOf)
+const sortByPage = (blocks: BlockRow[], pageTitles: Map<string, string>) =>
+  agendaSort.sortByPage(blocks, pageTitles, dayOf)
+const sortAgendaBlocksBy = (
+  blocks: BlockRow[],
+  sortBy?: AgendaSortBy,
+  pageTitles = new Map<string, string>(),
+) => agendaSort.sortAgendaBlocksBy(blocks, sortBy, pageTitles, dayOf)
+const groupByDate = (blocks: BlockRow[]) =>
+  agendaSort.groupByDate(blocks, dayOf, formatDate(new Date()))
 
 describe('sortAgendaBlocks', () => {
   it('sorts by date ascending', () => {
@@ -117,17 +130,6 @@ describe('sortAgendaBlocks', () => {
     expect(sorted.map((b) => b.id)).toEqual(['p1', 'p2', 'p3', 'pn'])
   })
 
-  it('prefers due_date over scheduled_date when both present', () => {
-    const blocks = [
-      makeBlock({ id: 'B1', due_date: '2025-06-20', scheduled_date: '2025-06-10' }),
-      makeBlock({ id: 'B2', due_date: '2025-06-15' }),
-    ]
-    const sorted = sortAgendaBlocks(blocks)
-    // B2 (due 06-15) should come before B1 (due 06-20, not sched 06-10)
-    expect(sorted[0]?.id).toBe('B2')
-    expect(sorted[1]?.id).toBe('B1')
-  })
-
   it('does not mutate input array', () => {
     const blocks = [
       makeBlock({ id: 'B2', due_date: '2025-06-20' }),
@@ -195,34 +197,6 @@ describe('groupByDate', () => {
     const lastGroup = groups.at(-1)
     expect(lastGroup?.label).toBe('No date')
     expect(lastGroup?.blocks[0]?.id).toBe('B1')
-  })
-
-  it('treats an empty-string due_date as no date, not as an overdue one', () => {
-    // `''` is falsy but not nullish, so `effectiveDate`'s old `??` chain
-    // accepted it as a date — and `'' < todayStr` holds for every real today,
-    // so a blank due_date bucketed as OVERDUE and rendered in the destructive
-    // style. `validate_date_format` rejects `''`, so this is hand-edited or
-    // imported data (the same class as '0000-00-00'), but it was the last
-    // not-a-date value that could still reach the date half of a sort key.
-    const blocks = [
-      makeBlock({ id: 'emptyDue', due_date: '', todo_state: 'TODO' }),
-      makeBlock({ id: 'realOverdue', due_date: '2020-01-01', todo_state: 'TODO' }),
-    ]
-    const groups = groupByDate(blocks)
-    expect(groups.find((g) => g.label === 'Overdue')?.blocks.map((b) => b.id)).toEqual([
-      'realOverdue',
-    ])
-    expect(groups.at(-1)?.label).toBe('No date')
-    expect(groups.at(-1)?.blocks.map((b) => b.id)).toEqual(['emptyDue'])
-  })
-
-  it('falls through an empty-string due_date to scheduled_date', () => {
-    // The fallback chain must SKIP a blank due_date rather than stop at it:
-    // `''` means "absent", not "due, date unknown".
-    const blocks = [makeBlock({ id: 'blankDue', due_date: '', scheduled_date: '2025-01-15' })]
-    const groups = groupByDate(blocks)
-    expect(groups.map((g) => g.label)).toEqual(['Today'])
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['blankDue'])
   })
 
   it('does not merge a due_date that literally spells "Today" into the real Today group (#3814)', () => {

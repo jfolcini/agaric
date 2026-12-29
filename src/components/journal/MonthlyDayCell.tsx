@@ -29,7 +29,7 @@ export interface MonthTask {
 export interface MonthDayDetail {
   /** The first block of the day's page; its text is '' when it has no words. */
   firstBlock: { id: string; text: string } | undefined
-  /** The open tasks due or scheduled that day. */
+  /** The open tasks that stand under that day. */
   tasks: MonthTask[]
   /** The day's count of each agenda source, without `tasks`. */
   otherCounts: Record<string, number>

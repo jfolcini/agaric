@@ -10,8 +10,8 @@
  *  - Empty / whitespace-only submissions are blocked (button disabled).
  *  - IPC rejection path: shows error toast, keeps dialog open, re-enables
  * Inputs (IPC error-path coverage).
- *  - Escape, the × and a press outside keep the text for the next open; a
- *    capture and Cancel clear it.
+ *  - Escape, the × and a press outside keep the text for the next open, and so
+ *    does a restart; a capture and Cancel clear it, and Cancel's toast undoes that.
  *  - axe(container) accessibility audit.
  */
 
@@ -60,6 +60,7 @@ const mockedUseIsMobile = vi.mocked(useIsMobile)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   _resetGraphStructureEventsForTest()
   // Default to the desktop path so existing test bodies keep their semantics.
   mockedUseIsMobile.mockReturnValue(false)
@@ -429,6 +430,48 @@ describe('QuickCaptureDialog — text left when it closes', () => {
     await closed()
     await user.click(screen.getByText('open again'))
     expect(field()).toHaveValue('')
+  })
+
+  it('a restart keeps it, until it is captured', async () => {
+    const user = userEvent.setup()
+    const first = render(<Host />)
+    await user.type(field(), 'before the phone rang')
+    first.unmount()
+
+    const second = render(<Host />)
+    expect(field()).toHaveValue('before the phone rang')
+    await user.click(screen.getByTestId('quick-capture-save'))
+    await closed()
+    second.unmount()
+
+    render(<Host />)
+    expect(field()).toHaveValue('')
+  })
+
+  it('Undo on the toast of Cancel opens it with the note again, below a newer one', async () => {
+    const user = userEvent.setup()
+    render(<Host />)
+    await user.type(field(), 'nine lines')
+    await user.click(screen.getByTestId('quick-capture-cancel'))
+    await closed()
+    const [message, options] = vi.mocked(toast).mock.lastCall ?? []
+    expect(message).toBe(t('quickCapture.discarded'))
+    await user.click(screen.getByText('open again'))
+    await user.type(field(), 'newer')
+    await user.keyboard('{Escape}')
+    await closed()
+
+    const undo = options?.action as unknown as { onClick: () => void }
+    act(() => undo.onClick())
+    expect(field()).toHaveValue('newer\nnine lines')
+  })
+
+  it('Cancel on an empty field says nothing', async () => {
+    const user = userEvent.setup()
+    render(<Host />)
+    await user.click(screen.getByTestId('quick-capture-cancel'))
+    await closed()
+    expect(vi.mocked(toast)).not.toHaveBeenCalled()
   })
 
   it("asks Android for the keyboard once the field has the page's focus", async () => {

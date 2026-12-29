@@ -5,7 +5,7 @@
  * Today · This week · Later · No date (`task-buckets.ts`), each with its count;
  * a coming day's own tab is named after it ("Tomorrow"). All shows every tab's
  * rows under its name.
- * A past day lists the open tasks dated that day. Each list runs by date then
+ * A past day lists the open tasks under that day. Each list runs by date then
  * priority, flat or (the Group choice) under one heading per page, and every
  * row keeps its due or scheduled chip and its page. Uses cursor-based pagination for the day's own
  * rows with a `t('duePanel.loadMore')` button.
@@ -27,9 +27,10 @@ import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import {
   bucketTasks,
   byDateThenPriority,
-  taskDate,
   groupByPage,
+  listsOn,
   placedInPanel,
+  taskDate,
   TASK_BUCKETS,
   type TaskBucket,
 } from '@/components/agenda/task-buckets'
@@ -156,18 +157,24 @@ export function DuePanel({
     return { day: date, today: todayStr, weekEnd }
   }, [fromToday, date, todayStr, weekStartsOn])
   const buckets = useMemo(
-    () => dates && bucketTasks(blocks, openTasks, dates),
-    [dates, blocks, openTasks],
+    () => dates && bucketTasks(blocks, openTasks, dates, pageTitles),
+    [dates, blocks, openTasks, pageTitles],
   )
+  const days = useMemo(() => ({ today: todayStr, titles: pageTitles }), [todayStr, pageTitles])
   const placed = useMemo(
     () =>
-      new Map([...blocks, ...openTasks].map((row) => [row.id, placedInPanel(row, date, dates)])),
-    [blocks, openTasks, date, dates],
+      new Map(
+        [...blocks, ...openTasks].map((row) => [row.id, placedInPanel(row, date, dates, days)]),
+      ),
+    [blocks, openTasks, date, dates, days],
   )
 
   const dayRows = useMemo(
-    () => blocks.toSorted(byDateThenPriority((row) => taskDate(row) ?? date)),
-    [blocks, date],
+    () =>
+      blocks
+        .filter((row) => listsOn(row, date, days))
+        .toSorted(byDateThenPriority((row) => taskDate(row) ?? date)),
+    [blocks, date, days],
   )
 
   // A projected occurrence of one of the day's own rows is that row. An open task
@@ -266,7 +273,7 @@ export function DuePanel({
   // only to vanish when they come back empty blinks under the page.
   const rowCount =
     buckets === null
-      ? blocks.length
+      ? dayRows.length
       : TASK_BUCKETS.reduce((sum, bucket) => sum + buckets[bucket].length, 0)
   if (rowCount + uniqueProjected.length === 0) {
     return anyLoading || readFailed ? <PanelUnread /> : null

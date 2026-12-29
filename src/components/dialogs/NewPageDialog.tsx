@@ -40,6 +40,7 @@ import {
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { templateCaretBlock } from '@/hooks/useJournalBlockCreation'
@@ -49,6 +50,7 @@ import { type BlockRow, commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { insertTemplateBlocks, loadTemplatePages } from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
@@ -149,7 +151,10 @@ export function NewPageDialog({
   const Body = isMobile ? SheetBody : DialogBody
   const formId = useId()
   const headingId = useId()
-  const [title, setTitle] = useState(initialTitle)
+  // The title a slip closed the dialog on, unless this opening brings its own.
+  const [startTitle] = useState(() => initialTitle || readPreference(PREFERENCES.newPageDraft))
+  const [title, setTitle] = useState(startTitle)
+  const selectKeptRef = useRef(initialTitle === '')
   const [result, setResult] = useState<SearchResult>(NO_RESULT)
   const { createError, clearCreateError, createPage } = usePageCreation()
   // From Enter until the page opens: a second Enter must not create twice.
@@ -229,8 +234,8 @@ export function NewPageDialog({
   }, SEARCH_DEBOUNCE_MS)
 
   useEffect(() => {
-    if (initialTitle.trim() !== '') search.schedule(initialTitle)
-  }, [initialTitle, search])
+    if (startTitle.trim() !== '') search.schedule(startTitle)
+  }, [startTitle, search])
 
   const name = title.trim()
   const existing = result.name === name ? result.existing : undefined
@@ -239,19 +244,21 @@ export function NewPageDialog({
 
   const openPage: typeof onOpenPage = (...page) => {
     search.cancel()
+    removePreference(PREFERENCES.newPageDraft)
     openedPageRef.current = true
     onOpenPage(...page)
     onOpenChange(false)
   }
 
-  async function create() {
+  /** Whether it made and opened a page. */
+  async function create(): Promise<boolean> {
     search.cancel()
     // Re-check the name as it stands now: Enter can land inside the debounce.
     const fresh = name === '' ? NO_RESULT : await runSearch(name)
     // Superseded by newer typing, or now showing "already exists".
-    if (fresh === null || fresh.existing) return
+    if (fresh === null || fresh.existing) return false
     const page = await createPage(name)
-    if (!page) return
+    if (!page) return false
     let cursorBlockId: string | undefined
     let firstBlockId: string | undefined
     if (page.isNew && template) {
@@ -273,6 +280,7 @@ export function NewPageDialog({
       firstBlockId = await journalDayCaret(page.id, page.title, spaceId)
     }
     openPage(page.id, page.title, cursorBlockId ?? firstBlockId)
+    return page.isNew
   }
 
   async function handleSubmit() {
@@ -283,7 +291,10 @@ export function NewPageDialog({
     }
     submittingRef.current = true
     setSubmitting(true)
-    await create()
+    // Whoever does not pause after the title is already writing the page's first line.
+    const typeAhead = startTypeAhead()
+    if (await create()) typeAhead.handOver()
+    else typeAhead.drop()
     submittingRef.current = false
     setSubmitting(false)
   }
@@ -311,8 +322,14 @@ export function NewPageDialog({
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value)
+                writePreference(PREFERENCES.newPageDraft, e.target.value)
                 clearCreateError()
                 search.schedule(e.target.value)
+              }}
+              onFocus={({ target }) => {
+                // As it opens, typing replaces the title kept from before.
+                if (selectKeptRef.current) target.select()
+                selectKeptRef.current = false
               }}
               placeholder={t('newPageDialog.placeholder')}
               aria-invalid={createError ? true : undefined}
@@ -396,7 +413,13 @@ export function NewPageDialog({
           )}
         </Body>
         <Footer>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              removePreference(PREFERENCES.newPageDraft)
+              onOpenChange(false)
+            }}
+          >
             {t('newPageDialog.cancel')}
           </Button>
           {existing ? (

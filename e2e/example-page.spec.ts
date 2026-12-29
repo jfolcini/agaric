@@ -18,6 +18,7 @@ import {
   pageTitle,
   settleBackend,
   test,
+  ungroupAgenda,
   waitForBoot,
 } from './helpers'
 
@@ -79,6 +80,7 @@ test.describe('the example page on a desktop @boot @pages @journal', () => {
     // The task due today is in the Agenda.
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: 'Agenda view' }).click()
+    await ungroupAgenda(page)
     const due = page
       .getByTestId('agenda-results-item')
       .filter({ hasText: 'This one is due today.' })

@@ -23,11 +23,24 @@ export const tags: Record<string, string> = {
   'tags.renamePlaceholder': 'Tag name',
 
   // Translators: Tags view: delete confirmation dialog (ConfirmDialog): title, body and confirm
-  // button. {{name}} = tag name; {{count}} = blocks that carry the tag.
+  // button. {{name}} = tag name; {{count}} = blocks that carry the tag; the third body is for a tag
+  // no block carries.
   'tags.deleteTitle': 'Delete the tag “{{name}}”?',
-  'tags.deleteDescription_one': "It comes off {{count}} block. You can't undo this.",
-  'tags.deleteDescription_other': "It comes off {{count}} blocks. You can't undo this.",
+  'tags.deleteDescription_one':
+    'It goes to the Trash and comes off {{count}} block. Restoring it puts it back.',
+  'tags.deleteDescription_other':
+    'It goes to the Trash and comes off {{count}} blocks. Restoring it puts it back.',
+  'tags.deleteDescriptionUnused': 'It goes to the Trash.',
   'tags.deleteConfirm': 'Delete tag',
+
+  // Translators: Tags view: toasts after a tag is deleted, with an Undo button, and after that
+  // Undo. {{name}} = the tag, as in #design; {{count}} = blocks that carried it. The third is for a
+  // tag no block carried.
+  'tags.deleted_one': 'Deleted {{name}} from {{count}} block',
+  'tags.deleted_other': 'Deleted {{name}} from {{count}} blocks',
+  'tags.deletedUnused': 'Deleted {{name}}',
+  'tags.restored': 'Tag restored',
+  'tags.restoreFailed': 'Failed to restore tag',
 
   // Translators: Tags view: empty state of the tag list; "above" is the new-tag field at the top of
   // the view.
@@ -96,11 +109,9 @@ export const tags: Record<string, string> = {
     'A tag and its notes page are renamed together, and another page or tag already has that name. Rename or delete it first.',
 
   // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; the deleted tag could only be moved to the Trash, not
-  // deleted permanently; creating a tag failed.
+  // deleting a tag in the Tags view, failed; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
   'tags.deleteFailed': 'Failed to delete tag',
-  'tags.purgeFailed': 'The tag is in the Trash: it could not be deleted for good',
   'tags.createFailed': 'Failed to create tag',
 
   // Translators: Tags view, a tag row: the delete and rename entries of its ⋮ menu, the rename

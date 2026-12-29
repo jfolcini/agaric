@@ -332,6 +332,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   *Save* is available as soon as there is a highlight or a comment has text.
+  `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
   A link to it copied into another block still names the original.
 - **A PDF highlight or comment becomes a block**.
   *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.
@@ -340,6 +341,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
 - **Audio attachments** play inline.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
@@ -398,6 +400,11 @@ The divider, the code block, and a quote or callout of several lines rewrite the
 ### Instant block edits
 
 Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
+
+### A page that cannot be read
+
+When its blocks fail to load, a page, a journal day, a canvas or the side pane says so where they would be, with *Retry*, and nothing can be added to it until they are read.
+A reload that fails keeps the blocks on screen and says so in a message at the bottom, with the same *Retry*.
 
 ### Empty blocks tidy away
 

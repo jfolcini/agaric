@@ -1,6 +1,8 @@
+import { addDays } from 'date-fns'
+
 import type { BlockRow } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
-import { displayPageTitle } from '@/lib/date-utils'
+import { displayPageTitle, formatDate } from '@/lib/date-utils'
 import type { AgendaGroupBy, AgendaSortBy } from '@/lib/preferences'
 import { PRIORITY_LEVELS, priorityRank } from '@/lib/priority-levels'
 import {
@@ -13,24 +15,11 @@ import {
 export type { AgendaGroupBy, AgendaSortBy }
 
 /**
- * Effective date for a block: prefer due_date, then scheduled_date.
- *
- * Returns `null` — NOT a far-future date string — when the block has neither.
- * A far-future date such as `'9999-12-31'` is calendar-valid and
- * `set_due_date` accepts it, so a block genuinely due that day would be
- * indistinguishable from an undated one. "Undated" lives in a value that no
- * date can occupy.
- *
- * `||`, not `??`: both columns are `string | null`, so the only falsy value
- * besides `null` is `''` — which is not a date and must bucket as "No date",
- * not as an Overdue one (`'' < todayStr`). `validate_date_format` rejects `''`
- * on every write path, so this is the same hand-edited/imported-data class as
- * `'0000-00-00'`, and the same rule applies: nothing that is not a date may
- * enter the date half of a sort key.
+ * The day a block is listed under (`taskOnDay`), `YYYY-MM-DD`; `null` for one
+ * under *No date*, not a far-future date string: `'9999-12-31'` is a valid due
+ * date, and a block due that day is not undated.
  */
-function effectiveDate(block: BlockRow): string | null {
-  return block.due_date || block.scheduled_date || null
-}
+export type DayOf = (block: BlockRow) => string | null
 
 /**
  * Chronological compare of two `YYYY-MM-DD` strings.
@@ -62,19 +51,19 @@ function compareNullableDateStrings(a: string | null, b: string | null): number 
   return compareDateStrings(a, b)
 }
 
-/** Compare two blocks by effective date ascending, undated last. */
-function compareByDate(a: BlockRow, b: BlockRow): number {
-  return compareNullableDateStrings(effectiveDate(a), effectiveDate(b))
+/** Compare two blocks by day ascending, undated last. */
+function compareByDate(a: BlockRow, b: BlockRow, dayOf: DayOf): number {
+  return compareNullableDateStrings(dayOf(a), dayOf(b))
 }
 
 /**
  * Sort agenda blocks using the key chain: date ASC → state (DOING > TODO > DONE > CANCELLED > null) → priority (1 > 2 > 3 > null).
  * Pure function, does not mutate input.
  */
-export function sortAgendaBlocks(blocks: BlockRow[]): BlockRow[] {
+export function sortAgendaBlocks(blocks: BlockRow[], dayOf: DayOf): BlockRow[] {
   return [...blocks].toSorted((a, b) => {
     // 1. Date ascending (undated last)
-    const byDate = compareByDate(a, b)
+    const byDate = compareByDate(a, b, dayOf)
     if (byDate !== 0) return byDate
 
     // 2. State: DOING > TODO > DONE > CANCELLED > null
@@ -179,25 +168,20 @@ export function compareGroupSortKeys(a: GroupSortKey, b: GroupSortKey): number {
  * distinct type rather than folding into the same `string` space as a raw
  * YYYY-MM-DD key. This is latent, not live: `validate_date_format`
  * rejects a non-ISO string like `'Today'` at every validated write path, so
- * reaching a collision needs a hand-edited database or a sync-protocol bug
- * — the same reachability class as the `effectiveDate` fix above.
+ * reaching a collision needs a hand-edited database or a sync-protocol bug.
  */
 export type SpecialLabel = 'Overdue' | 'Today' | 'Tomorrow' | 'No date'
 
 /**
- * Group blocks by effective date. Returns groups in date order, each in the
- * order `blocks` came in, as the other `groupBy*` functions do: that is the
- * sort the user chose.
+ * Group blocks by the day `dayOf` lists them under, seen from `today`. Returns
+ * groups in date order, each in the order `blocks` came in, as the other
+ * `groupBy*` functions do: that is the sort the user chose.
  * Special group keys (renderer maps to t('agenda.overdue') / t('agenda.today') /
  * t('agenda.tomorrow') / t('agenda.noDate')): `Overdue` (pinned first),
  * `Today`, `Tomorrow`, then date strings, then `No date` last.
  */
-export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
-  const now = new Date()
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  const tomorrow = new Date(now)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
+export function groupByDate(blocks: BlockRow[], dayOf: DayOf, today: string): AgendaGroup[] {
+  const tomorrow = formatDate(addDays(new Date(`${today}T00:00:00`), 1))
 
   // Two maps, not one: `specialGroups` is keyed by the fixed `SpecialLabel`
   // union, `dateGroups` by a raw YYYY-MM-DD string. A block lands in exactly
@@ -215,14 +199,14 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
   }
 
   for (const block of blocks) {
-    const date = effectiveDate(block)
+    const date = dayOf(block)
     if (date === null) {
       pushTo(specialGroups, 'No date', block)
-    } else if (date < todayStr && !isClosedTaskState(block.todo_state)) {
+    } else if (date < today && !isClosedTaskState(block.todo_state)) {
       pushTo(specialGroups, 'Overdue', block)
-    } else if (date === todayStr) {
+    } else if (date === today) {
       pushTo(specialGroups, 'Today', block)
-    } else if (date === tomorrowStr) {
+    } else if (date === tomorrow) {
       pushTo(specialGroups, 'Tomorrow', block)
     } else {
       // Raw-date keys keep lexicographic order == chronological order
@@ -255,8 +239,8 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
   // it needs to be a Map again.
   const specialSortKey: Record<SpecialLabel, GroupSortKey> = {
     Overdue: [GROUP_RANK.beforeDates, null],
-    Today: [GROUP_RANK.dated, todayStr],
-    Tomorrow: [GROUP_RANK.dated, tomorrowStr],
+    Today: [GROUP_RANK.dated, today],
+    Tomorrow: [GROUP_RANK.dated, tomorrow],
     'No date': [GROUP_RANK.afterDates, null],
   }
 
@@ -354,7 +338,7 @@ export function groupByState(blocks: BlockRow[]): AgendaGroup[] {
  * Sort agenda blocks using the key chain: priority ASC → date ASC → state.
  * Pure function, does not mutate input.
  */
-export function sortByPriority(blocks: BlockRow[]): BlockRow[] {
+export function sortByPriority(blocks: BlockRow[], dayOf: DayOf): BlockRow[] {
   return [...blocks].toSorted((a, b) => {
     // 1. Priority: 1 > 2 > 3 > null
     const prioA = priorityRank(a.priority)
@@ -362,7 +346,7 @@ export function sortByPriority(blocks: BlockRow[]): BlockRow[] {
     if (prioA !== prioB) return prioA - prioB
 
     // 2. Date ascending (undated last)
-    const byDate = compareByDate(a, b)
+    const byDate = compareByDate(a, b, dayOf)
     if (byDate !== 0) return byDate
 
     // 3. State: DOING > TODO > DONE > CANCELLED > null
@@ -376,7 +360,7 @@ export function sortByPriority(blocks: BlockRow[]): BlockRow[] {
  * Sort agenda blocks using the key chain: state (DOING>TODO>DONE>CANCELLED>null) → date ASC → priority.
  * Pure function, does not mutate input.
  */
-export function sortByState(blocks: BlockRow[]): BlockRow[] {
+export function sortByState(blocks: BlockRow[], dayOf: DayOf): BlockRow[] {
   return [...blocks].toSorted((a, b) => {
     // 1. State: DOING > TODO > DONE > CANCELLED > null
     const stateA = taskStateRank(a.todo_state)
@@ -384,7 +368,7 @@ export function sortByState(blocks: BlockRow[]): BlockRow[] {
     if (stateA !== stateB) return stateA - stateB
 
     // 2. Date ascending (undated last)
-    const byDate = compareByDate(a, b)
+    const byDate = compareByDate(a, b, dayOf)
     if (byDate !== 0) return byDate
 
     // 3. Priority: 1 > 2 > 3 > null
@@ -449,7 +433,11 @@ export function groupByPage(blocks: BlockRow[], pageTitles: Map<string, string>)
  * Blocks with no page_id sort to the end.
  * Pure function, does not mutate input.
  */
-export function sortByPage(blocks: BlockRow[], pageTitles: Map<string, string>): BlockRow[] {
+export function sortByPage(
+  blocks: BlockRow[],
+  pageTitles: Map<string, string>,
+  dayOf: DayOf,
+): BlockRow[] {
   return [...blocks].toSorted((a, b) => {
     const titleA = a.page_id ? (pageTitles.get(a.page_id) ?? a.page_id) : null
     const titleB = b.page_id ? (pageTitles.get(b.page_id) ?? b.page_id) : null
@@ -470,7 +458,7 @@ export function sortByPage(blocks: BlockRow[], pageTitles: Map<string, string>):
     const prioB = priorityRank(b.priority)
     if (prioA !== prioB) return prioA - prioB
 
-    return compareByDate(a, b)
+    return compareByDate(a, b, dayOf)
   })
 }
 
@@ -480,22 +468,23 @@ export function sortByPage(blocks: BlockRow[], pageTitles: Map<string, string>):
  */
 export function sortAgendaBlocksBy(
   blocks: BlockRow[],
-  sortBy?: AgendaSortBy,
-  pageTitles?: Map<string, string>,
+  sortBy: AgendaSortBy | undefined,
+  pageTitles: Map<string, string>,
+  dayOf: DayOf,
 ): BlockRow[] {
   switch (sortBy) {
     case 'priority': {
-      return sortByPriority(blocks)
+      return sortByPriority(blocks, dayOf)
     }
     case 'state': {
-      return sortByState(blocks)
+      return sortByState(blocks, dayOf)
     }
     case 'page': {
-      return sortByPage(blocks, pageTitles ?? new Map())
+      return sortByPage(blocks, pageTitles, dayOf)
     }
     case 'date':
     case undefined: {
-      return sortAgendaBlocks(blocks)
+      return sortAgendaBlocks(blocks, dayOf)
     }
   }
 }

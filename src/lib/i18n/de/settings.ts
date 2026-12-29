@@ -158,6 +158,7 @@ export const settings: Record<string, string> = {
   'quickCapture.saveButton': 'Erfassen',
   'quickCapture.successToast': 'Im heutigen Journal erfasst',
   'quickCapture.failureToast': 'Schnellerfassung konnte nicht gespeichert werden',
+  'quickCapture.discarded': 'Notiz verworfen',
   'quickCapture.linkTooLong':
     'Der Linktext ist länger, als ein Block aufnehmen kann, daher wurde die Schnellerfassung nicht geöffnet.',
   'settings.tabHelp': 'Über',

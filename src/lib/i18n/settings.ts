@@ -249,7 +249,7 @@ export const settings: Record<string, string> = {
   // title; the line under it, which says where the text goes (with two or more spaces it names the
   // space, {{space}}) and, where a keyboard is in use, the key that saves (<keys/> is drawn as a key
   // chip: keep the tag); screen-reader label and placeholder of the text box, the submit button (a
-  // verb), and the toasts after saving or failing.
+  // verb), and the toasts after saving, failing, or Cancel with a text (its button is Undo).
   'quickCapture.dialogTitle': 'Quick capture',
   'quickCapture.landsInJournal': "Lands in today's journal.",
   'quickCapture.landsInSpaceJournal': "Lands in today's journal in {{space}}.",
@@ -259,6 +259,7 @@ export const settings: Record<string, string> = {
   'quickCapture.saveButton': 'Capture',
   'quickCapture.successToast': "Captured to today's journal",
   'quickCapture.failureToast': "Couldn't save quick capture",
+  'quickCapture.discarded': 'Note discarded',
   // Translators: Error toast when an agaric://capture link (an address that opens Quick capture
   // with some text) carries more text than fits.
   'quickCapture.linkTooLong':

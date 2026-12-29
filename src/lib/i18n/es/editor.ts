@@ -263,6 +263,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Guardando el PDF anotado…',
   'pdfViewer.saved': 'Se ha guardado la copia anotada',
   'pdfViewer.saveFailed': 'No se ha podido guardar el PDF anotado',
+  'pdfViewer.unsavedTitle': '¿Guardar los resaltados y comentarios?',
+  'pdfViewer.unsavedBody':
+    'Todavía no están en el PDF. Si los descartas, el PDF se queda como estaba.',
+  'pdfViewer.discard': 'Descartar',
+  'pdfViewer.keepReading': 'Seguir leyendo',
   'pdfViewer.annotationBlocksFailed':
     'Los resaltados y comentarios se han guardado en el PDF, pero no se han añadido como bloques',
   'pdfViewer.source': '{{filename}} · pág. {{page}}',

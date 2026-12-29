@@ -67,6 +67,7 @@ export const block: Record<string, string> = {
   'taskRow.tasksNoDate_one': '{{count}} Aufgabe: kein Datum',
   'taskRow.tasksNoDate_other': '{{count}} Aufgaben: kein Datum',
   'taskRow.priority': '„{{text}}“: Priorität {{priority}}',
+  'taskRow.noTask': '„{{text}}“: keine Aufgabe mehr',
   'taskRow.noPriority': '„{{text}}“: keine Priorität',
   'taskRow.menuDueToday': 'Heute fällig',
   'taskRow.menuPickDate': 'Datum wählen…',

@@ -155,6 +155,7 @@ export const settings: Record<string, string> = {
   'quickCapture.saveButton': 'Capturar',
   'quickCapture.successToast': 'Capturado en el diario de hoy',
   'quickCapture.failureToast': 'No se ha podido guardar la captura rápida',
+  'quickCapture.discarded': 'Nota descartada',
   'quickCapture.linkTooLong':
     'El texto del enlace es más largo de lo que cabe en un bloque, así que la captura rápida no se ha abierto.',
   'settings.tabHelp': 'Acerca de',

@@ -229,7 +229,9 @@ export function JournalPage({
       className={cn(
         'space-y-4 outline-none',
         // Through the panel below too.
-        fillsPane ? 'flex flex-1 flex-col' : 'outline-column w-full max-w-reading mx-auto',
+        fillsPane ? 'flex flex-1 flex-col' : 'w-full max-w-reading mx-auto',
+        // The Agenda has no outline: its rows' edge is its filter bar's.
+        !fillsPane && mode !== 'agenda' && 'outline-column',
       )}
     >
       {/* The view's `<h1>`, in the header outlet. The Agenda's sits above its filter
