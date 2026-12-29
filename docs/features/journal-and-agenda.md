@@ -217,7 +217,7 @@ Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
 A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.
-Escape, the × and a click outside keep what you typed for the next time you open it; *Cancel* clears it.
+Escape, the × and a click outside keep what you typed for the next time you open it, also after the app was closed; *Cancel* throws it away, and *Undo* on its message brings it back.
 
 ## Reminders
 

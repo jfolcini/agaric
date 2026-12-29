@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BlockTree } from '@/components/editor/BlockTree'
+import { PageLoadGate } from '@/components/editor/PageLoadGate'
 import { Button } from '@/components/ui/button'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { unwrap } from '@/lib/app-error'
@@ -77,7 +78,9 @@ function TagNotesTree({
   )
   return (
     <PageBlockStoreProvider pageId={pageId}>
-      <BlockTree parentId={pageId} autoCreateFirstBlock onNavigateToPage={onNavigateToPage} />
+      <PageLoadGate>
+        <BlockTree parentId={pageId} autoCreateFirstBlock onNavigateToPage={onNavigateToPage} />
+      </PageLoadGate>
     </PageBlockStoreProvider>
   )
 }

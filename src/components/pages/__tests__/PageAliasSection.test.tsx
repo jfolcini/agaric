@@ -19,6 +19,7 @@ const defaultProps = {
   onRemoveAlias: vi.fn(),
   onStartEditing: vi.fn(),
   onStopEditing: vi.fn(),
+  onCancelEditing: vi.fn(),
 }
 
 beforeEach(() => {
@@ -102,6 +103,14 @@ describe('PageAliasSection interaction', () => {
     rerender(<PageAliasSection {...defaultProps} aliases={['my-alias']} editingAliases />)
 
     expect(screen.getByLabelText('New alias input')).toHaveFocus()
+  })
+
+  it('cancels on Escape', async () => {
+    const onCancelEditing = vi.fn()
+    const user = userEvent.setup()
+    render(<PageAliasSection {...defaultProps} editingAliases onCancelEditing={onCancelEditing} />)
+    await user.keyboard('typed{Escape}')
+    expect(onCancelEditing).toHaveBeenCalledOnce()
   })
 
   it('calls onStopEditing when Done button clicked', async () => {

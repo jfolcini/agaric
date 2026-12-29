@@ -3,11 +3,13 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { finishSyncSession } from './domain'
 import {
+  childIds,
   clearConsoleErrors,
   emitMockEvent,
   expect,
   expectViewLoaded,
   failNext,
+  ipc,
   keepSyncChannels,
   navigateToView,
   openPage,
@@ -21,13 +23,18 @@ import {
 
 /**
  * The buttons on toasts that report what happened out of sight: a sync
- * that failed, sync changes the boot set aside, text a sync kept in the Trash, pages a
- * sync renamed, and a page that failed to load. Each is clicked by its name, and what
- * it does is read back from the app.
+ * that failed, sync changes the boot set aside, text a sync kept in the Trash and pages a
+ * sync renamed. Each is clicked by its name, and what it does is read back from the app.
+ * A page that failed to load says so in its own place, with the same *Retry*.
  */
 
 function toast(page: Page, text: string) {
   return page.locator('[data-sonner-toast]').filter({ hasText: text })
+}
+
+interface MockErrorWindow {
+  __injectMockError: (command: string, message: string) => void
+  __clearMockErrors: () => void
 }
 
 test('Retry sync on a failed sync starts a session again, which ends synced @sync', async ({
@@ -135,23 +142,110 @@ test('Open History on pages a sync renamed opens History @sync @pages', async ({
   await expect(notice).toHaveCount(0)
 })
 
-test('Retry on a page that failed to load loads its blocks @pages', async ({ page }) => {
-  await waitForBoot(page)
-  await failNext(page, 'load_page_subtree', 'database is locked')
-  const block = page.locator(
-    '[data-block-id="0000000000000000000B10CK08"] [data-testid="block-static"]',
-  )
+/** The page's blocks cannot be read until the returned function is called. */
+async function failPageLoads(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    ;(window as unknown as MockErrorWindow).__injectMockError(
+      'load_page_subtree',
+      'database is locked',
+    )
+  })
+  return () => page.evaluate(() => (window as unknown as MockErrorWindow).__clearMockErrors())
+}
 
-  await openPage(page, 'Quick Notes')
-  const failed = toast(page, 'Failed to load blocks')
-  await expect(failed).toBeVisible()
-  await expect(block).toHaveCount(0)
+for (const mode of ['blocks', 'one text', 'a canvas'] as const) {
+  test(`a page shown as ${mode} that failed to load says so in its place, and Retry loads it @pages @editor`, async ({
+    page,
+  }) => {
+    const pageId = SEED_IDS.PAGE_QUICK_NOTES
+    const text = 'Jot down quick thoughts and ideas here.'
+    await waitForBoot(page)
+    if (mode === 'one text') {
+      await page.evaluate(() => localStorage.setItem('agaric-edit-mode', 'page'))
+    }
+    if (mode === 'a canvas') {
+      await ipc(page, 'set_property', {
+        blockId: pageId,
+        key: 'canvas',
+        value: { value_text: 'true' },
+      })
+    }
+    const before = await childIds(page, pageId)
+    const readable = await failPageLoads(page)
+
+    await openPage(page, 'Quick Notes')
+    const main = page.locator('#main-content')
+    const failed = main.getByRole('alert').filter({ hasText: 'Failed to load blocks' })
+    await expect(failed).toBeVisible()
+    await expect(main.getByText(text)).toHaveCount(0)
+    // It is not taken for an empty page, which gets a first line and offers another.
+    await expect(main.getByRole('button', { name: 'Add block', exact: true })).toHaveCount(0)
+    await expect(main.locator('.ProseMirror')).toHaveCount(0)
+    await expect(main.getByText('0 words')).toHaveCount(0)
+    await expect(toast(page, 'Failed to load blocks')).toHaveCount(0)
+    expect(await childIds(page, pageId)).toEqual(before)
+    clearConsoleErrors(page)
+    await readable()
+
+    await failed.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(main.getByText(text)).toBeVisible()
+    await expect(failed).toHaveCount(0)
+
+    await navigateToView(page, 'Journal')
+    await openPage(page, 'Quick Notes')
+    await expect(main.getByText(text)).toBeVisible()
+    expect(await childIds(page, pageId)).toEqual(before)
+  })
+}
+
+for (const mode of ['blocks', 'one text'] as const) {
+  test(`a reload that fails leaves a new page being written as ${mode} open @pages @editor`, async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    if (mode === 'one text') {
+      await page.evaluate(() => localStorage.setItem('agaric-edit-mode', 'page'))
+    }
+    await page.keyboard.press('Control+n')
+    await expect(page.getByRole('textbox', { name: 'New page title' })).toBeFocused()
+    await page.keyboard.type('Trip')
+    await page.keyboard.press('Enter')
+    const editor = page.locator('#main-content .ProseMirror')
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('Pack')
+
+    const readable = await failPageLoads(page)
+    await emitMockEvent(page, 'sync:complete', {
+      type: 'complete',
+      ops_received: 1,
+      ops_sent: 0,
+      changed_blocks: 1,
+    })
+    await expect(toast(page, 'Failed to load blocks')).toBeVisible()
+    await page.keyboard.type(' the bag')
+    await expect(editor).toHaveText('Pack the bag')
+    clearConsoleErrors(page)
+    await readable()
+  })
+}
+
+test('a day of the week that failed to load says so in its place, and Retry loads it @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const readable = await failPageLoads(page)
+  await page.getByRole('tab', { name: 'Weekly view', exact: true }).click()
+  const main = page.locator('#main-content')
+  const failed = main.getByRole('alert').filter({ hasText: 'Failed to load blocks' })
+  await expect(failed).toHaveCount(1)
+  await expect(main.getByTestId('sortable-block')).toHaveCount(0)
+  const adding = main.getByRole('button', { name: 'Add block', exact: true })
+  const without = await adding.count()
   clearConsoleErrors(page)
+  await readable()
 
   await failed.getByRole('button', { name: 'Retry', exact: true }).click()
-  await expect(block).toHaveText('These notes complement the Getting Started guide.')
-
-  await navigateToView(page, 'Journal')
-  await openPage(page, 'Quick Notes')
-  await expect(block).toHaveText('These notes complement the Getting Started guide.')
+  await expect(failed).toHaveCount(0)
+  await expect(main.getByText('Buy groceries')).toBeVisible()
+  await expect(adding).toHaveCount(without + 1)
 })

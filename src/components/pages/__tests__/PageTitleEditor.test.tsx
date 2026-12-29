@@ -25,6 +25,7 @@ vi.mock('lucide-react', async (original) => ({
 const defaultProps = {
   title: 'My Page',
   editableTitle: 'My Page',
+  invalid: false,
   titleRef: createRef<HTMLDivElement>() as RefObject<HTMLDivElement | null>,
   onInput: vi.fn(),
   onBlur: vi.fn(),

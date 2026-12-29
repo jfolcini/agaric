@@ -202,7 +202,10 @@ describe('SpacesTab', () => {
     await user.type(input, 'Home{Enter}')
 
     await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.renameFailed'))
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+        t('space.renameFailed'),
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
+      )
     })
     expect(input).toHaveValue('Personal')
     expect(listedSpaces().map((s) => s.name)).toEqual(['Personal', 'Work'])

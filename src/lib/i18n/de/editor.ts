@@ -261,6 +261,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Kommentiertes PDF wird gespeichert…',
   'pdfViewer.saved': 'Kommentierte Kopie gespeichert',
   'pdfViewer.saveFailed': 'Das kommentierte PDF konnte nicht gespeichert werden',
+  'pdfViewer.unsavedTitle': 'Hervorhebungen und Kommentare speichern?',
+  'pdfViewer.unsavedBody':
+    'Sie sind noch nicht im PDF. Wenn du sie verwirfst, bleibt das PDF, wie es war.',
+  'pdfViewer.discard': 'Verwerfen',
+  'pdfViewer.keepReading': 'Weiterlesen',
   'pdfViewer.annotationBlocksFailed':
     'Hervorhebungen und Kommentare wurden im PDF gespeichert, aber nicht als Blöcke hinzugefügt',
   'pdfViewer.source': '{{filename}} · S. {{page}}',
