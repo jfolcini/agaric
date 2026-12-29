@@ -33,8 +33,13 @@ const listRowVariants = cva(
         true: 'hover:bg-accent/50 active:bg-accent focus-ring-visible',
         false: '',
       },
+      /** Ticked: fuller than the row under the pointer, which it keeps there. */
+      selected: {
+        true: 'bg-accent hover:bg-accent',
+        false: '',
+      },
     },
-    defaultVariants: { density: 'default', interactive: true },
+    defaultVariants: { density: 'default', interactive: true, selected: false },
   },
 )
 

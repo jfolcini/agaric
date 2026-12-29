@@ -6,6 +6,7 @@ import {
   expect,
   ipc,
   navigateToView,
+  seedBulkPages,
   test,
   typeDate,
   waitForBoot,
@@ -130,4 +131,26 @@ test('Set property writes a to-do state, a priority and a due date to every sele
       due_date: '2026-03-14',
     })
   }
+})
+
+test('Select all takes every page, loaded or not, and a selected row is filled @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedBulkPages(page, 120)
+  await navigateToView(page, 'Pages')
+  const row = page.locator('[data-page-item]').filter({ hasText: 'Bulk Page 001' })
+  const fill = () => row.evaluate((el) => getComputedStyle(el).backgroundColor)
+  const plain = await fill()
+  await row.hover()
+  await expect.poll(fill).not.toBe(plain)
+  const hovered = await fill()
+  await row.getByText('Bulk Page 001', { exact: true }).click({ modifiers: ['ControlOrMeta'] })
+  await page.mouse.move(0, 0)
+  await expect.poll(fill).not.toBe(plain)
+  expect(await fill()).not.toBe(hovered)
+
+  await page.getByRole('button', { name: 'Select all', exact: true }).click()
+  // The seed's five outside the journal, and the 120.
+  await expect(page.getByRole('toolbar', { name: '125 selected', exact: true })).toBeVisible()
 })
