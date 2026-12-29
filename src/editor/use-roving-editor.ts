@@ -347,7 +347,14 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
     return {
       ...parent,
       Tab: indents('Tab'),
-      'Shift-Tab': indents('Shift-Tab'),
+      'Shift-Tab': (props) => {
+        // TipTap would put back an empty text node, which throws: take the line's indent off.
+        const { doc, selection } = this.editor.state
+        const { $from, from, to } = selection
+        const onlySpaces = $from.parent.type === this.type && /^ +$/.test(doc.textBetween(from, to))
+        if (onlySpaces && isTabIndentEnabled()) this.editor.commands.setTextSelection(from)
+        return indents('Shift-Tab')(props)
+      },
       ...tipTapShortcutMap('codeBlock', () => {
         toggleCodeBlockSafely(this.editor as Editor)
         return true

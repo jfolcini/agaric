@@ -17,6 +17,7 @@ Issue #8021: eleven faults of tables, equations, code and diagrams in block and 
 - **Only a click opens an equation, not an arrow into it** (`textPointAtLine`). The independent review found that the click's mapping, shared with the arrows, had made Arrow Up and Down open the LaTeX.
 - **Lines that all start with a tab are indented text, not cells** (`tabRows`), also from the review: one such line pasted in a cell overwrote two.
 - **A touch tablet keeps its handles**, though the column's reaches over the line above the table: the issue decides for a phone and a mouse only.
+- **Shift+Tab with only spaces selected acts on the line, as with a caret.** TipTap's handler puts the rest of the selected text back, and throws when nothing is left; the review found it.
 
 ## Traps
 
@@ -25,7 +26,7 @@ Issue #8021: eleven faults of tables, equations, code and diagrams in block and 
 
 ## What ran
 
-- `e2e/table-math-code-edit.spec.ts` against `main`'s sources: 27 of 32 fail. *One click on an equation opens its LaTeX* passes there in page mode, where only block mode had the fault; the four on the arrows guard against a regression of this branch.
+- `e2e/table-math-code-edit.spec.ts` against `main`'s sources: 29 of 34 fail. *One click on an equation opens its LaTeX* passes there in page mode, where only block mode had the fault; the four on the arrows guard against a regression of this branch.
 - vitest over `src/editor`, `src/components/editor`, `editor-toolbar`, `canvas`, `RichContentRenderer`, `src/lib/i18n` and `src/lib/__tests__`: green.
 - The editor, table, paste and page-mode specs on the built app: green after three repairs. `math-katex.spec.ts` found the Enter fault above; `table-cell-paragraphs-6530.spec.ts` asserted the old Enter in a cell; the new spec blurred the editor before it had the focus back from the LaTeX field, which now has its own wait (`closeSource`), five repeats green.
 - Stryker on the changed lines of `html-paste`, `page-keys` and `page-paste`: no survivor. One on `page-paste` showed that a special case for a file beside the cells could never run, so it was deleted.

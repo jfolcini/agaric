@@ -189,6 +189,23 @@ for (const mode of MODES) {
       expect(parent.block_type).toBe('page')
     })
 
+    test('Shift+Tab with only the indent of a line of code selected takes it off', async ({
+      page,
+    }) => {
+      const { id, row } = await open(page, mode, '```js\n  ab\n```')
+      await clickInto(page, row.locator('pre'))
+      await page.keyboard.press('Home')
+      await page.keyboard.press('Shift+ArrowRight')
+      await page.keyboard.press('Shift+ArrowRight')
+      await page.keyboard.press('Shift+Tab')
+      // Before the letter, which would replace spaces left selected.
+      await expect.poll(() => row.locator('pre code').textContent()).toBe('ab')
+      await expect(page.locator('.ProseMirror-focused')).toBeVisible()
+      await page.keyboard.type('x')
+      await blurEditors(page)
+      await expect.poll(() => stored(page, id)).toBe('```js\nxab\n```')
+    })
+
     for (const key of ['Enter', 'Shift+Enter']) {
       test(`${key} in a cell goes to the cell below, and in the last row adds a row`, async ({
         page,
