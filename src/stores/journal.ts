@@ -21,6 +21,8 @@ interface JournalStore {
   currentDateBySpace: Record<string, string>
   /** Last-active mode per space. */
   modeBySpace: Record<string, JournalMode>
+  /** The mode each space went to its Agenda from, where *Journal* in the sidebar returns. */
+  modeBeforeAgendaBySpace: Record<string, JournalMode>
   /** Date string (YYYY-MM-DD) to scroll into view after render, or null. */
   scrollToDate: string | null
   /** Panel to scroll to after navigating to daily view, or null. */
@@ -99,7 +101,7 @@ function coerceModeBySpace(raw: unknown): Record<string, JournalMode> {
  */
 function coercePersistedJournal(
   persisted: unknown,
-): Pick<JournalStore, 'currentDateBySpace' | 'modeBySpace'> {
+): Pick<JournalStore, 'currentDateBySpace' | 'modeBySpace' | 'modeBeforeAgendaBySpace'> {
   const blob = (persisted != null && typeof persisted === 'object' ? persisted : {}) as Record<
     string,
     unknown
@@ -107,7 +109,15 @@ function coercePersistedJournal(
   return {
     currentDateBySpace: coerceDateBySpace(blob['currentDateBySpace']),
     modeBySpace: coerceModeBySpace(blob['modeBySpace']),
+    modeBeforeAgendaBySpace: coerceModeBySpace(blob['modeBeforeAgendaBySpace']),
   }
+}
+
+function beforeAgenda(state: JournalStore, key: string): Record<string, JournalMode> {
+  const mode = state.modeBySpace[key]
+  return mode === undefined || mode === 'agenda'
+    ? state.modeBeforeAgendaBySpace
+    : { ...state.modeBeforeAgendaBySpace, [key]: mode }
 }
 
 /**
@@ -133,6 +143,9 @@ const journalSlice = createPerSpaceSlice<JournalStore, { date: Date; mode: Journ
   setSlice: (state, key, value) => ({
     currentDateBySpace: { ...state.currentDateBySpace, [key]: dateToISO(value.date) },
     modeBySpace: { ...state.modeBySpace, [key]: value.mode },
+    ...(value.mode === 'agenda' && {
+      modeBeforeAgendaBySpace: beforeAgenda(state, key),
+    }),
   }),
   fallback: () => ({ date: new Date(), mode: 'daily' }),
   seedOnSwitch: true,
@@ -149,6 +162,7 @@ export const useJournalStore = create<JournalStore>()(
       currentDate: new Date(),
       currentDateBySpace: {},
       modeBySpace: {},
+      modeBeforeAgendaBySpace: {},
       scrollToDate: null,
       scrollToPanel: null,
       setMode: (mode) =>
@@ -185,6 +199,7 @@ export const useJournalStore = create<JournalStore>()(
       partialize: (state) => ({
         currentDateBySpace: state.currentDateBySpace,
         modeBySpace: state.modeBySpace,
+        modeBeforeAgendaBySpace: state.modeBeforeAgendaBySpace,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and
       // hands a same-version blob straight to `merge`. Without

@@ -194,6 +194,7 @@ describe('journal persist migrate', () => {
   interface PersistedJournal {
     currentDateBySpace: Record<string, string>
     modeBySpace: Record<string, string>
+    modeBeforeAgendaBySpace: Record<string, string>
   }
   const run = (blob: unknown): PersistedJournal => migrate?.(blob, 0) as PersistedJournal
 
@@ -202,14 +203,23 @@ describe('journal persist migrate', () => {
   })
 
   it('returns empty slices for a null/undefined or non-object blob', () => {
-    expect(run(undefined)).toEqual({ currentDateBySpace: {}, modeBySpace: {} })
-    expect(run('corrupt')).toEqual({ currentDateBySpace: {}, modeBySpace: {} })
+    expect(run(undefined)).toEqual({
+      currentDateBySpace: {},
+      modeBySpace: {},
+      modeBeforeAgendaBySpace: {},
+    })
+    expect(run('corrupt')).toEqual({
+      currentDateBySpace: {},
+      modeBySpace: {},
+      modeBeforeAgendaBySpace: {},
+    })
   })
 
   it('preserves valid per-space dates and modes', () => {
     const blob = {
       currentDateBySpace: { SPACE_A: '2026-05-25', SPACE_B: '2026-01-01' },
       modeBySpace: { SPACE_A: 'weekly', SPACE_B: 'agenda' },
+      modeBeforeAgendaBySpace: { SPACE_B: 'monthly' },
     }
     expect(run(blob)).toEqual(blob)
   })
@@ -230,6 +240,7 @@ describe('journal persist migrate', () => {
     const blob = {
       currentDateBySpace: { SPACE_A: '2026-05-25', SPACE_B: '2026-01-01' },
       modeBySpace: { SPACE_A: 'weekly', SPACE_B: 'agenda' },
+      modeBeforeAgendaBySpace: { SPACE_B: 'monthly' },
     }
     const once = run(blob)
     const twice = run(once)
