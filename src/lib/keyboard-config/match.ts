@@ -44,10 +44,12 @@ function isSymbolKey(canonical: string): boolean {
  * modifier combo their layout uses.
  */
 export function matchesShortcutBinding(e: ChordEvent, shortcutId: string): boolean {
-  const binding = getShortcutKeys(shortcutId)
-  if (!binding) return false
-  const alternatives = binding.split(' / ')
-  return alternatives.some((alt) => matchesSingleBinding(e, alt))
+  return matchesKeys(e, getShortcutKeys(shortcutId))
+}
+
+/** `matchesShortcutBinding` for keys that are not in the catalog. */
+export function matchesKeys(e: ChordEvent, keys: string): boolean {
+  return keys.split(' / ').some((alt) => matchesSingleBinding(e, alt))
 }
 
 /** The level of the heading chord (`heading1`–`heading6`) `e` matches, or null. */

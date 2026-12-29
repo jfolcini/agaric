@@ -774,6 +774,11 @@ export const commands = {
 	 * the new words on the menu.
 	 */
 	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
+	/**
+	 * Whether this is a Wayland session, which shows a system-wide shortcut's keys only to the app in
+	 * front: the shortcut plugin knows X11 alone on Linux.
+	 */
+	getOnWayland: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_on_wayland", undefined, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),

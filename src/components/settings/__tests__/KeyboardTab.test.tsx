@@ -15,12 +15,14 @@
  *  - axe a11y audit
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { KeyboardTab } from '@/components/settings/KeyboardTab'
 import { t } from '@/lib/i18n'
 import type { ShortcutBinding } from '@/lib/keyboard-config'
@@ -98,6 +100,7 @@ beforeEach(() => {
   mockFindConflicts.mockReturnValue([])
   mockShortcutRegister.mockResolvedValue(undefined)
   mockShortcutUnregister.mockResolvedValue(undefined)
+  stubInvoke(vi.mocked(invoke), { get_on_wayland: () => false })
   localStorage.removeItem('agaric:quickCaptureShortcut')
 })
 

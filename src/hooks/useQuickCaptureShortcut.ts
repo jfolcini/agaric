@@ -19,15 +19,20 @@
  * (`opChain`) so the OS sees them strictly in mount order. A failed op
  * logs and the chain continues (the `.catch` resolves the link).
  *
- * Desktop-only: `registerGlobalShortcut` itself short-circuits on mobile,
- * so there is no platform gate here.
+ * The window hears the same chord: under Wayland the system hands it to no
+ * app, and another app may hold it.
+ *
+ * Desktop-only: `registerGlobalShortcut` itself short-circuits on mobile.
  */
 
 import { useEffect, useRef, useState } from 'react'
 
+import { matchesKeys } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
+import { isMobilePlatform } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
 import {
+  acceleratorToKeys,
   loadQuickCaptureShortcut,
   QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
 } from '@/lib/quick-capture-shortcut'
@@ -57,6 +62,18 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
+
+  useEffect(() => {
+    if (isMobilePlatform()) return
+    const keys = acceleratorToKeys(quickCaptureChord)
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.repeat || !matchesKeys(e, keys)) return
+      e.preventDefault()
+      setQuickCaptureOpen(true)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [quickCaptureChord, setQuickCaptureOpen])
 
   // Register / re-register the global chord whenever it changes.
   // Cleanup unregisters the previous chord before the new one is

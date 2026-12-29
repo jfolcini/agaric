@@ -145,13 +145,15 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Capture rapide (dans tout le système)',
   'settings.quickCapture.description':
     'Appuyez sur cette combinaison de touches depuis n’importe où pour ajouter une ligne au journal du jour.',
+  'settings.quickCapture.descriptionWayland':
+    'Appuyez sur cette combinaison de touches pour ajouter une ligne au journal du jour. Sous Wayland, elle ne fonctionne que lorsque Agaric est au premier plan.',
   'settings.quickCapture.editButton': 'Modifier le raccourci',
   'settings.quickCapture.saveFailed':
     'Impossible d’enregistrer le raccourci. Il est peut-être en conflit avec une autre application.',
   'quickCapture.dialogTitle': 'Capture rapide',
-  'quickCapture.descriptionShortcut':
-    'Appuyez sur <keys/> depuis n’importe où pour ajouter une ligne au journal du jour.',
-  'quickCapture.descriptionTouch': 'Notez une ligne\u00A0; elle ira dans le journal du jour.',
+  'quickCapture.landsInJournal': 'Ira dans le journal du jour.',
+  'quickCapture.landsInSpaceJournal': 'Ira dans le journal du jour de {{space}}.',
+  'quickCapture.saveKey': '<keys/> enregistre.',
   'quickCapture.captureInputLabel': 'Contenu de la capture rapide',
   'quickCapture.placeholder': 'À quoi pensez-vous\u00A0?',
   'quickCapture.saveButton': 'Capturer',

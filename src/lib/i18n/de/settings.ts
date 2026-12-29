@@ -144,13 +144,15 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Schnellerfassung (systemweit)',
   'settings.quickCapture.description':
     'Drücke diese Tastenkombination von überall, um eine Zeile im heutigen Journal festzuhalten.',
+  'settings.quickCapture.descriptionWayland':
+    'Drücke diese Tastenkombination, um eine Zeile im heutigen Journal festzuhalten. Unter Wayland geht das nur, solange Agaric im Vordergrund ist.',
   'settings.quickCapture.editButton': 'Tastenkürzel bearbeiten',
   'settings.quickCapture.saveFailed':
     'Das Tastenkürzel konnte nicht registriert werden. Es kollidiert möglicherweise mit einer anderen App.',
   'quickCapture.dialogTitle': 'Schnellerfassung',
-  'quickCapture.descriptionShortcut':
-    'Drücke <keys/> von überall, um eine Zeile im heutigen Journal festzuhalten.',
-  'quickCapture.descriptionTouch': 'Notiere eine Zeile; sie landet im heutigen Journal.',
+  'quickCapture.landsInJournal': 'Landet im heutigen Journal.',
+  'quickCapture.landsInSpaceJournal': 'Landet im heutigen Journal im Bereich {{space}}.',
+  'quickCapture.saveKey': '<keys/> speichert.',
   'quickCapture.captureInputLabel': 'Inhalt der Schnellerfassung',
   'quickCapture.placeholder': 'Was geht dir durch den Kopf?',
   'quickCapture.saveButton': 'Erfassen',

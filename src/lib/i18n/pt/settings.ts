@@ -144,13 +144,15 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Captura rápida (em todo o sistema)',
   'settings.quickCapture.description':
     'Pressione esta combinação de teclas de qualquer lugar para anotar uma linha no diário de hoje.',
+  'settings.quickCapture.descriptionWayland':
+    'Pressione esta combinação de teclas para anotar uma linha no diário de hoje. No Wayland, ela só funciona com o Agaric em primeiro plano.',
   'settings.quickCapture.editButton': 'Editar atalho',
   'settings.quickCapture.saveFailed':
     'Não foi possível registrar o atalho. Ele pode entrar em conflito com outro aplicativo.',
   'quickCapture.dialogTitle': 'Captura rápida',
-  'quickCapture.descriptionShortcut':
-    'Pressione <keys/> de qualquer lugar para anotar uma linha no diário de hoje.',
-  'quickCapture.descriptionTouch': 'Anote uma linha; ela vai para o diário de hoje.',
+  'quickCapture.landsInJournal': 'Vai para o diário de hoje.',
+  'quickCapture.landsInSpaceJournal': 'Vai para o diário de hoje em {{space}}.',
+  'quickCapture.saveKey': '<keys/> salva.',
   'quickCapture.captureInputLabel': 'Conteúdo da captura rápida',
   'quickCapture.placeholder': 'No que você está pensando?',
   'quickCapture.saveButton': 'Capturar',

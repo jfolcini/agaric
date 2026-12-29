@@ -36,7 +36,6 @@ import {
   getGraphStructureKey,
 } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
-import { QUICK_CAPTURE_SHORTCUT_STORAGE_KEY } from '@/lib/quick-capture-shortcut'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -342,48 +341,36 @@ describe('QuickCaptureDialog', () => {
       expect(screen.getByPlaceholderText(t('quickCapture.placeholder'))).toBeInTheDocument()
     })
 
-    // Opened from the bottom bar, a phone has no key combination to press.
-    it('names no key on a touch phone', () => {
+    /** The line under the title, as it reads. */
+    const description = () =>
+      screen
+        .getByTestId('quick-capture-dialog')
+        .querySelector('[data-slot$="-description"]')
+        ?.textContent?.trim()
+
+    it('says where the line goes, and the key that saves', () => {
+      render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+      expect(description()).toBe("Lands in today's journal. Ctrl+Enter saves.")
+      expect(screen.getByText('Ctrl+Enter').tagName).toBe('KBD')
+    })
+
+    it('names the space once there are two', () => {
+      useSpaceStore.setState({
+        availableSpaces: [
+          { id: 'SPACE_WORK', name: 'Work', accent_color: null },
+          { id: SEED_IDS.SPACE_PERSONAL, name: 'Personal', accent_color: null },
+        ],
+      })
+      render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+      expect(description()).toBe("Lands in today's journal in Personal. Ctrl+Enter saves.")
+    })
+
+    it('names no key on a phone without a keyboard', () => {
       mockedUseIsMobile.mockReturnValue(true)
       mockedUseKeyboardHints.mockReturnValue(false)
       render(<QuickCaptureDialog open onOpenChange={() => {}} />)
-
-      const sheet = screen.getByTestId('quick-capture-dialog')
-      expect(sheet).toHaveTextContent("today's journal")
-      expect(sheet.textContent).not.toMatch(/Press|Ctrl|key combination/)
-      expect(sheet.querySelector('kbd')).toBeNull()
-    })
-
-    // The description named "this key combination" and showed none.
-    it('names the key combination that opens it, as the user set it', () => {
-      localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'CommandOrControl+Shift+Space')
-      try {
-        render(<QuickCaptureDialog open onOpenChange={() => {}} />)
-
-        const kbd = screen.getByTestId('quick-capture-dialog').querySelector('kbd')
-        expect(kbd).toHaveTextContent(/^Ctrl\+Shift\+Space$/)
-        expect(kbd?.closest('[data-slot="dialog-description"]')).toHaveTextContent(
-          t('quickCapture.descriptionShortcut').replace('<keys/>', 'Ctrl+Shift+Space'),
-        )
-      } finally {
-        localStorage.removeItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY)
-      }
-    })
-
-    // A phone or tablet registers no system-wide shortcut, whatever keyboard it has.
-    it('names no key on a mobile platform with a hardware keyboard', () => {
-      const userAgent = vi
-        .spyOn(navigator, 'userAgent', 'get')
-        .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7) Mobile')
-      try {
-        render(<QuickCaptureDialog open onOpenChange={() => {}} />)
-
-        const dialog = screen.getByTestId('quick-capture-dialog')
-        expect(dialog.querySelector('kbd')).toBeNull()
-        expect(dialog).toHaveTextContent(t('quickCapture.descriptionTouch'))
-      } finally {
-        userAgent.mockRestore()
-      }
+      expect(description()).toBe("Lands in today's journal.")
+      expect(screen.getByTestId('quick-capture-dialog').querySelector('kbd')).toBeNull()
     })
   })
 })

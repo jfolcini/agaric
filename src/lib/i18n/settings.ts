@@ -233,23 +233,27 @@ export const settings: Record<string, string> = {
   'settings.tabKeyboard': 'Keyboard',
 
   // Translators: Settings › Keyboard, first row: the system-wide Quick capture key combination
-  // (works from any app). Label, description (the combination shows beside it), edit button,
-  // and the error toast when the system refuses the combination.
+  // (works from any app). Label, description (the combination shows beside it), the description on
+  // Wayland (a Linux display system, a name to keep), edit button, and the error toast when the
+  // system refuses the combination.
   'settings.quickCapture.label': 'Quick capture (system-wide)',
   'settings.quickCapture.description':
     "Press this key combination from anywhere to drop a line into today's journal.",
+  'settings.quickCapture.descriptionWayland':
+    "Press this key combination to drop a line into today's journal. On Wayland it works only while Agaric is in front.",
   'settings.quickCapture.editButton': 'Edit shortcut',
   'settings.quickCapture.saveFailed':
     "Couldn't register shortcut. It may conflict with another app.",
 
   // Translators: Quick capture window (small dialog that adds one line to today's journal):
-  // title, subtitle on computers (<keys/> is the system-wide key combination, drawn as a key
-  // chip: keep the tag), subtitle on phones, screen-reader label and placeholder of the text box,
-  // the submit button (a verb), and the toasts after saving or failing.
+  // title; the line under it, which says where the text goes (with two or more spaces it names the
+  // space, {{space}}) and, where a keyboard is in use, the key that saves (<keys/> is drawn as a key
+  // chip: keep the tag); screen-reader label and placeholder of the text box, the submit button (a
+  // verb), and the toasts after saving or failing.
   'quickCapture.dialogTitle': 'Quick capture',
-  'quickCapture.descriptionShortcut':
-    "Press <keys/> from anywhere to drop a line into today's journal.",
-  'quickCapture.descriptionTouch': "Jot a line down; it lands in today's journal.",
+  'quickCapture.landsInJournal': "Lands in today's journal.",
+  'quickCapture.landsInSpaceJournal': "Lands in today's journal in {{space}}.",
+  'quickCapture.saveKey': '<keys/> saves.',
   'quickCapture.captureInputLabel': 'Quick capture content',
   'quickCapture.placeholder': "What's on your mind?",
   'quickCapture.saveButton': 'Capture',
