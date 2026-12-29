@@ -22,13 +22,14 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { isOverdue, placedOn, tasksByDay } from '@/components/agenda/task-buckets'
+import { dailyTasks, isOverdue, placedOn, tasksByDay } from '@/components/agenda/task-buckets'
 import { type MonthDayDetail, MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useProjectedByDay } from '@/hooks/useProjectedByDay'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import type { BlockRow } from '@/lib/bindings'
@@ -87,11 +88,15 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   const phoneLayout = usePhoneLayout()
   const wide = usePaneAtLeast(WORDS_MIN_PANE_WIDTH) && !phoneLayout
   const { tasks: openTasks } = useOpenTasks(wide)
+  const days = useMemo(() => entries.map((e) => e.dateStr), [entries])
+  const projected = useProjectedByDay(days, openTasks)
   const firstBlocks = useFirstBlocks(wide ? entries.flatMap((e) => e.pageId ?? []) : [])
   const resolveTitle = useResolveStore((s) => s.resolveTitle)
   const resolveVersion = useResolveStore((s) => s.version)
   const details = useMemo(() => {
     const byDay = tasksByDay(openTasks)
+    // They would fill every day.
+    const daily = dailyTasks(projected)
     const textOf = (content: string | null) =>
       firstLineText(content ?? '', { title: resolveTitle, tagName: resolveTitle })
     return new Map(
@@ -110,6 +115,9 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
               text: untitledOr(textOf(task.content)),
               late: isOverdue(task, todayStr),
             })),
+            projected: (projected.get(dateStr) ?? [])
+              .filter(({ block }) => !daily.has(block.id))
+              .map(({ block }) => ({ id: block.id, text: untitledOr(textOf(block.content)) })),
             otherCounts: countsWithout(tasks, dateStr, agendaCountsBySource[dateStr]),
           },
         ]
@@ -119,6 +127,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   }, [
     entries,
     openTasks,
+    projected,
     firstBlocks,
     agendaCountsBySource,
     todayStr,

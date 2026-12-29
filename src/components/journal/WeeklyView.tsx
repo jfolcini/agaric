@@ -22,6 +22,7 @@ import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
+import { useProjectedByDay } from '@/hooks/useProjectedByDay'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { getWeekDays } from '@/lib/date-utils'
@@ -83,11 +84,11 @@ export function WeeklyView({
     [currentDate, makeDayEntry],
   )
   const { tasks, titles, loading, failed } = useOpenTasks(true)
-  const lists = useMemo(
-    () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
-    [tasks, entries, today],
-  )
-  const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
+  const days = useMemo(() => entries.map((e) => e.dateStr), [entries])
+  const lists = useMemo(() => weekTasks(tasks, { days, today }), [tasks, days, today])
+  const projected = useProjectedByDay(days, tasks)
+  const anyTasks = tasks.length > 0
+  const shared = { entries, today, titles, anyTasks, projected, ...lists, ...handlers }
   return columns ? (
     <WeekColumns {...shared} tasksRead={!loading && !failed} />
   ) : (
@@ -100,6 +101,7 @@ function WeekList({
   today,
   titles,
   byDay,
+  projected,
   overdue,
   noDate,
   anyTasks,
@@ -126,6 +128,7 @@ function WeekList({
         const dayTasks = (byDay.get(dateStr) ?? []).filter(
           ({ task }) => pageId == null || task.page_id !== pageId,
         )
+        const toCome = projected.get(dateStr) ?? []
         return (
           <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
             <DaySection
@@ -140,9 +143,10 @@ function WeekList({
               onPageDeleted={onPageDeleted}
               lazyMount
               otherTasks={
-                dayTasks.length > 0 ? (
+                dayTasks.length + toCome.length > 0 ? (
                   <DayTaskList
                     tasks={dayTasks}
+                    projected={toCome}
                     titles={titles}
                     label={t('journal.dayTasks', { date: displayDate })}
                     // On a day gone by the chip says that the task is late.

@@ -324,6 +324,34 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
   )
 
   test(
+    'Week and Month list a repeating task on the days it comes back on, and Month leaves out a daily one',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const [today, inAWeek] = [localDay(0), localDay(7)]
+      await seedTasks(page, 'Bins page', [
+        { task: 'put the bins out', due: today, repeat: 'weekly' },
+        { task: 'take the pills', due: today, repeat: 'daily' },
+      ])
+      const repeats = (day: string) =>
+        page.locator(`[data-drop-date="${day}"]`).getByTestId('projected-entry')
+      await navigateToView(page, 'Journal')
+      await page.getByRole('button', { name: 'Go to today' }).click()
+
+      await page.getByRole('tab', { name: 'Weekly view' }).click()
+      await page.getByRole('button', { name: 'Next week' }).click()
+      await expect(repeats(inAWeek)).toHaveCount(2)
+      const bins = repeats(inAWeek).filter({ hasText: 'put the bins out' })
+      await expect(bins).toBeVisible()
+      await expect(bins.getByRole('button')).toHaveCount(0)
+
+      // The month of that week, which has its day.
+      await page.getByRole('tab', { name: 'Monthly view' }).click()
+      await expect(repeats(inAWeek)).toHaveCount(1)
+      await expect(repeats(inAWeek)).toHaveText('put the bins out')
+    },
+  )
+
+  test(
     'a Due panel projects again after a reschedule made while the journal was away',
     { tag: '@real-only' },
     async ({ page }) => {

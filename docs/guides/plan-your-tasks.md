@@ -25,7 +25,7 @@ Most tasks need neither. Give a date only to what a date would change.
 
 **Monday.** You open *Journal* and choose *Week*. "Order seed potatoes" is on Wednesday, but the shop is closed then. You drag the task onto Thursday. A message confirms the new day and offers *Undo*. With a finger, hold the task until it lifts, then drag.
 
-**Tuesday.** The compost heap needs turning every week. The task has a scheduled day, which a repeat needs. At its end you type a space and `/repeat`, and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. A task that repeats every day also shows its next days in the Agenda, marked *Projected*.
+**Tuesday.** The compost heap needs turning every week. The task has a scheduled day, which a repeat needs. At its end you type a space and `/repeat`, and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. Until then the days it comes back on show it too, dashed, in Week, in Month and in the Agenda.
 
 **Wednesday.** Two things are late. In the Agenda, right-click one, or hold it on a phone, and choose *Tomorrow*. For the rest press *Move to today*, beside *Overdue*. It leaves tasks that repeat where they are: finish those, or move them one by one.
 

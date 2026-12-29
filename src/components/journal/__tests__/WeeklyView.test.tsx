@@ -20,7 +20,7 @@ import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
@@ -59,6 +59,15 @@ vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
   moveToToday: mockedMoveToToday,
 }))
 const movedTasks = () => mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((row) => row.id))
+
+// ── Repeating tasks to come ─────────────────────────────────────────
+let projected: ReturnType<typeof makeProjectedEntry>[] = []
+const listProjectedAgenda = () => ({
+  items: projected,
+  next_cursor: null,
+  has_more: false,
+  total_count: null,
+})
 
 // ── Mock DaySection ─────────────────────────────────────────────────
 // Also surfaces `useRescheduleDragSourceEnabled()`, which in production is read
@@ -129,6 +138,7 @@ function makeDayEntry(d: Date): DayEntry {
 beforeEach(() => {
   vi.clearAllMocks()
   Object.assign(openTasks, { tasks: [], loading: false, failed: false })
+  projected = []
   mockBatchCounts.agendaCounts = {}
   mockBatchCounts.agendaCountsBySource = {}
   mockBatchCounts.backlinkCounts = {}
@@ -324,6 +334,45 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     expect(screen.queryByText('In its own notes')).not.toBeInTheDocument()
   })
 
+  it('lists a repeating task on the days it comes back on, with no checkbox and no drag (#8023)', async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({ list_projected_agenda: listProjectedAgenda }),
+    )
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_REPEAT' })
+    const bins = task('Put the bins out', '2025-01-15')
+    openTasks.tasks = [bins, task('Call Ana', '2025-01-17')]
+    projected = ['2025-01-17', '2025-01-19'].map((projected_date) =>
+      makeProjectedEntry({ block: bins, projected_date, source: 'due_date' }),
+    )
+    const onNavigateToPage = vi.fn()
+    const { container } = render(
+      <WeeklyView
+        makeDayEntry={makeDayEntry}
+        onAddBlock={async () => true}
+        onNavigateToPage={onNavigateToPage}
+      />,
+    )
+    const user = userEvent.setup()
+    const friday = screen.getByTestId('day-section-2025-01-17')
+    const repeat = await within(friday).findByTestId('projected-entry')
+    expect(repeat).toHaveTextContent(/^Put the bins outProjected$/)
+    expect(repeat).toHaveClass('border-dashed', 'text-muted-foreground')
+    expect(within(repeat).queryByRole('button')).not.toBeInTheDocument()
+    // On Sunday it is the only thing there; on Wednesday it is the task itself.
+    expect(within(screen.getByTestId('day-section-2025-01-19')).getAllByRole('list')).toHaveLength(
+      1,
+    )
+    expect(screen.getAllByTestId('projected-entry')).toHaveLength(2)
+    expect(await axe(container)).toHaveNoViolations()
+
+    // The arrow keys go from the task on to the repeat, and Enter opens it once.
+    act(() => rowsIn(friday)[0]?.focus())
+    await user.keyboard('{ArrowDown}')
+    expect(repeat).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onNavigateToPage).toHaveBeenCalledExactlyOnceWith('OTHER', 'Projects', bins.id)
+  })
+
   it('says a date only on a day gone by, where it is late', () => {
     openTasks.tasks = [
       task('Late', '2025-01-14'),
@@ -418,6 +467,7 @@ describe('WeeklyView — seven columns (#7591)', () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         first_child_for_blocks: () => firstBlocks,
+        list_projected_agenda: listProjectedAgenda,
         batch_resolve: () => [{ id: LINKED, title: 'Ana', block_type: 'page', deleted: false }],
       }),
     )
@@ -512,6 +562,20 @@ describe('WeeklyView — seven columns (#7591)', () => {
     expect(
       within(column('16')).getByRole('list', { name: 'Tasks for Thu, Jan 16, 2025' }),
     ).toBeInTheDocument()
+  })
+
+  it('has a repeating task in the column of each day it comes back on (#8023)', async () => {
+    const bins = task('BINS', '2025-01-15')
+    openTasks.tasks = [bins, task('ANA', '2025-01-17')]
+    projected = ['2025-01-17', '2025-01-19'].map((projected_date) =>
+      makeProjectedEntry({ block: bins, projected_date, source: 'due_date' }),
+    )
+    renderColumns()
+    const sunday = await within(column('19')).findByTestId('projected-entry')
+    expect(sunday).toHaveTextContent('Task BINS')
+    expect(textsIn(column('17'))).toHaveLength(1)
+    expect(within(column('17')).getByTestId('projected-entry')).toHaveTextContent('Task BINS')
+    expect(screen.getAllByTestId('projected-entry')).toHaveLength(2)
   })
 
   it('has what is overdue and undated at the side, those of the week’s notes too', async () => {

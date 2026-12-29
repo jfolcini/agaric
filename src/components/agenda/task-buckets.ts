@@ -4,8 +4,11 @@
  * that day on, sorted by the date that put it there, then priority.
  */
 
+import { addDays, parseISO } from 'date-fns'
+
 import { type PlacedTask, RESCHEDULE_FIELDS, type RescheduleField } from '@/hooks/task-dates'
-import type { BlockRow } from '@/lib/bindings'
+import type { ActiveProjectedAgendaEntry, BlockRow } from '@/lib/bindings'
+import { formatDate } from '@/lib/date-utils'
 import { priorityRank } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'
 
@@ -149,6 +152,42 @@ export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
   }
   for (const [day, rows] of days) rows.sort(byDateThenPriority(() => day))
   return days
+}
+
+/**
+ * The occurrences to come of each day that has any, by priority: of the open
+ * tasks, once a day each, and not on a day the task itself is on.
+ */
+export function projectedByDay(
+  entries: ActiveProjectedAgendaEntry[],
+  openTasks: BlockRow[],
+): Map<string, ActiveProjectedAgendaEntry[]> {
+  const open = new Set(openTasks.map((task) => task.id))
+  const days = new Map<string, ActiveProjectedAgendaEntry[]>()
+  for (const entry of entries) {
+    const { block, projected_date: day } = entry
+    if (!open.has(block.id) || block.due_date === day || block.scheduled_date === day) continue
+    const listed = days.get(day) ?? []
+    if (listed.some((other) => other.block.id === block.id)) continue
+    days.set(day, [...listed, entry])
+  }
+  for (const listed of days.values()) {
+    listed.sort((a, b) => priorityRank(a.block.priority) - priorityRank(b.block.priority))
+  }
+  return days
+}
+
+/** The tasks of `byDay` that come back the very next day. */
+export function dailyTasks(byDay: Map<string, ActiveProjectedAgendaEntry[]>): Set<string> {
+  const daily = new Set<string>()
+  for (const [day, entries] of byDay) {
+    const next = byDay.get(formatDate(addDays(parseISO(day), 1))) ?? []
+    for (const { block, source } of entries) {
+      // Due one day and scheduled the day before, a weekly task is on both.
+      if (next.some((e) => e.block.id === block.id && e.source === source)) daily.add(block.id)
+    }
+  }
+  return daily
 }
 
 /** A task on a calendar's `day`. */
