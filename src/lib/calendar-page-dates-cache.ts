@@ -6,7 +6,7 @@
  */
 
 import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { type BlockRow, commands } from '@/lib/bindings'
 
 const inflightByKey = new Map<string, Promise<Map<string, string>>>()
 
@@ -56,6 +56,7 @@ export const PAGE_DATES_TTL_MS = 60_000
 export function __resetCalendarPageDatesForTests(): void {
   inflightByKey.clear()
   resultByKey.clear()
+  namedPages.clear()
   cacheEpoch += 1
 }
 
@@ -118,6 +119,22 @@ export function claimSettled(spaceId: string, startDate: string, endDate: string
   return true
 }
 
+/**
+ * Pages a map has named for their day. While a day has two, which two devices
+ * made apart and the sync's merge has yet to join, it stays on the one shown.
+ */
+const namedPages = new Set<string>()
+
+/** The page of each day in `rows`. */
+export function journalPageMap(rows: readonly BlockRow[]): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const { id, content } of rows) {
+    if (content && (!map.has(content) || namedPages.has(id))) map.set(content, id)
+  }
+  for (const id of map.values()) namedPages.add(id)
+  return map
+}
+
 async function doFetch(
   spaceId: string,
   startDate: string,
@@ -129,11 +146,7 @@ async function doFetch(
       space_id: spaceId,
     }),
   )
-  const map = new Map<string, string>()
-  for (const b of rows) {
-    if (b.content) map.set(b.content, b.id)
-  }
-  return map
+  return journalPageMap(rows)
 }
 
 /**
@@ -149,6 +162,7 @@ async function doFetch(
  * a chronological one.
  */
 export function mergeIntoCache(spaceId: string, dateStr: string, pageId: string): void {
+  namedPages.add(pageId)
   for (const [key, entry] of resultByKey) {
     if (entry.spaceId !== spaceId) continue
     if (dateStr < entry.startDate || dateStr > entry.endDate) continue

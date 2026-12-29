@@ -375,6 +375,28 @@ describe('useJournalBlockCreation', () => {
     expect(createPageCallsAfterSecond).toBe(1)
   })
 
+  // After a sync merged the created page onto another device's page for the day.
+  it('adds to the page the map names once it differs from the created one', async () => {
+    stubInvoke({
+      create_page_in_space: () => 'PNEW',
+      first_child_for_blocks: () => ({}),
+      create_block: () => createdBlock('POLDER', 0),
+    })
+    const { result, rerender } = setup()
+    await act(async () => {
+      await result.current.handleAddBlock('2025-06-15')
+    })
+
+    rerender({ pageMap: new Map([['2025-06-15', 'POLDER']]), onPageCreated: () => {} })
+    await act(async () => {
+      await result.current.handleAddBlock('2025-06-15')
+    })
+
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_block')).toEqual([
+      ['create_block', expect.objectContaining({ parentId: 'POLDER' })],
+    ])
+  })
+
   // The journal stays mounted across a space switch: the day page created in
   // one space is not the next space's, which gets its own.
   it('creates the day again after a space switch instead of reusing the old space’s page', async () => {

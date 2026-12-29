@@ -33,6 +33,7 @@ import { samePageMap, useCalendarPageDatesEpoch } from '@/hooks/useCalendarPageD
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { journalPageMap } from '@/lib/calendar-page-dates-cache'
 import { formatDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -170,10 +171,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       .then(unwrap)
       .then((rows) => {
         if (cancelled || !mountedRef.current) return
-        const map = new Map<string, string>()
-        for (const b of rows) {
-          if (b.content) map.set(b.content, b.id)
-        }
+        const map = journalPageMap(rows)
         loadedRef.current = { basis, oldestOffset }
         batchDaysRef.current =
           growOnly && map.size === 0 ? batchDaysRef.current * 2 : STREAM_BATCH_DAYS

@@ -11,6 +11,7 @@ import type { StoreApi } from 'zustand'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { BlockRow } from '@/lib/bindings'
+import { useBlockStore } from '@/stores/blocks'
 import {
   type PageBlockState,
   PageBlockStoreProvider,
@@ -97,6 +98,7 @@ describe('trackPageFlush', () => {
   beforeEach(() => {
     mockedInvoke.mockReset()
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    useBlockStore.setState({ focusedBlockId: null })
   })
 
   it('reads the page again once a flush writing as the load read has landed', async () => {
@@ -207,5 +209,40 @@ describe('trackPageFlush', () => {
 
     await vi.waitFor(() => expect(contentOf(store)).toBe('call the plumber'))
     expect(reads()).toBe(2)
+  })
+  it('opens a page a sync moved the edited block to with the text saved on leaving the old one', async () => {
+    let stored = ''
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        load_page_subtree: () => ({ blocks: [row(stored)], truncated: false, total: 1 }),
+      }),
+    )
+    useBlockStore.setState({ focusedBlockId: 'B1' })
+    const write = deferred<boolean>()
+    trackPageFlush('MERGED_AWAY', write.promise)
+    const store = mountPage()
+
+    await act(async () => {
+      const loading = store.getState().load()
+      await Promise.resolve()
+      stored = TYPED
+      write.resolve(true)
+      await loading
+    })
+
+    expect(contentOf(store)).toBe(TYPED)
+  })
+  it('reloads for a flush that waits for the reload, with a block in edit mode', async () => {
+    stubLoads([Promise.resolve(TYPED)])
+    useBlockStore.setState({ focusedBlockId: 'B1' })
+    const store = mountPage()
+    await act(() => store.getState().load())
+    const flush = deferred<boolean>()
+    trackPageFlush(PAGE, flush.promise)
+
+    await act(() => store.getState().load())
+
+    expect(store.getState().completedLoads).toBe(2)
+    await act(async () => flush.resolve(true))
   })
 })

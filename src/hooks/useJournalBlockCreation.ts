@@ -18,12 +18,13 @@
  * Returns:
  *  - `createdPages` — locally-tracked dateStr→pageId for pages this
  *    hook just created in the active space (so `JournalPage.makeDayEntry` can render the
- *    BlockTree immediately, before any refetch lands).
+ *    BlockTree immediately, before any refetch lands). `pageMap` wins where it has the
+ *    day: a sync can merge the created page onto another device's.
  *  - `handleAddBlock(dateStr)` — the orchestrator; idempotent against
  *    `pageMap`/`createdPages`, surface-level error reporting via notify.
  *    Resolves false when it added nothing.
  *  - `forgetCreatedPage(dateStr)` — drop a deleted page from `createdPages`,
- *    which would otherwise keep rendering it over the re-fetched `pageMap`.
+ *    which would otherwise keep rendering it where the re-fetched `pageMap` has no page.
  */
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -133,7 +134,7 @@ export function useJournalBlockCreation({
     async (dateStr: string) => {
       const currentSpaceId = useSpaceStore.getState().currentSpaceId
       const day = `${currentSpaceId}|${dateStr}`
-      let pageId = createdPages.get(dateStr) ?? pageMap.get(dateStr) ?? null
+      let pageId = pageMap.get(dateStr) ?? createdPages.get(dateStr) ?? null
       if (inFlightRef.current.has(day) && !lastBlockHasText(pageId)) return false
       inFlightRef.current.add(day)
       try {

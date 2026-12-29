@@ -390,6 +390,24 @@ describe('DaySection', () => {
     expect(tree).toHaveAttribute('data-parent-id', 'PAGE_1')
   })
 
+  // A tree kept across the move holds an editor whose text its rows' unmount
+  // already saved, and writes that text a second time.
+  it.each(['daily', 'weekly'] as const)(
+    'gives the page a sync moves the day to a new tree in the %s view',
+    (mode) => {
+      const section = (pageId: string) => (
+        <DaySection entry={makeDayEntry({ pageId })} mode={mode} onAddBlock={noop} />
+      )
+      const { rerender } = render(section('PAGE_1'))
+      const left = screen.getByTestId('block-tree')
+
+      rerender(section('PAGE_2'))
+
+      expect(screen.getByTestId('block-tree')).toHaveAttribute('data-parent-id', 'PAGE_2')
+      expect(left).not.toBeInTheDocument()
+    },
+  )
+
   // 7b. BlockTree gets autoCreateFirstBlock=true in daily mode
   it('BlockTree gets autoCreateFirstBlock=true in daily mode', () => {
     const entry = makeDayEntry({ pageId: 'PAGE_1' })

@@ -48,6 +48,7 @@ import {
   blockStaticByMarker,
   caretToEnd,
   chooseSelectOption,
+  clickUncovered,
   enterBlankSibling,
   expectAbsent,
   expectImageRendered,
@@ -128,6 +129,9 @@ const TODAY_TASK = runScopedMarker('wdio-peer-today-task')
 const LATE_TASK = runScopedMarker('wdio-peer-late-task')
 const TAGGED = runScopedMarker('wdio-peer-tagged')
 const DAY_ENTRY = runScopedMarker('wdio-peer-day-entry')
+const PEER_HALF = runScopedMarker('wdio-peer-half-day')
+const APP_HALF = runScopedMarker('wdio-own-half-day')
+const APP_MORE = runScopedMarker('wdio-own-more-day')
 const LATE_BLOCK = runScopedMarker('wdio-peer-late-block')
 const TASKS_PAGE = 'peer tasks'
 const LATE_PAGE = 'peer late tasks'
@@ -1417,6 +1421,73 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
           return hasPage && !seen.includes('Nothing written on')
         },
         () => `the open week still shows ${date} without its page: ${seen}`,
+      )
+    })
+
+    // As on a first pairing, where each device has made today's page for itself: the
+    // sync merges the younger page, here the app's, onto the older one.
+    it('a day both devices made shows the blocks of both and takes more', async () => {
+      if (peer === undefined) throw new Error('the pairing test failed')
+      const device = peer
+      await openJournalMode('weekly')
+      const date = await emptyWeekDay(await localDate(0))
+      const day = `section[id="journal-${date}"]`
+      await holdPeer(device)
+      const older = await device.createInSpace('page', date)
+      await device.createBlock(older, PEER_HALF)
+
+      const openDay = $(day).$('button[aria-label^="Go to daily view"]')
+      await openDay.waitForClickable({ timeout: ACTION_TIMEOUT })
+      await openDay.click()
+      const addFirst = $(day).$('button*=Add your first block')
+      await addFirst.waitForClickable({ timeout: ACTION_TIMEOUT })
+      await addFirst.click()
+      await $(EDITOR).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+      await typeMarkerVerified(APP_HALF)
+
+      // The merge lands mid-word: the editor moves to the surviving page with its block.
+      await device.releaseSync()
+      let seen = ''
+      let keys = 0
+      await browser
+        .waitUntil(
+          async () => {
+            // Not one letter over and over, which reads the same stored once or twice.
+            await browser.keys(['abcdefghij'.charAt(keys++ % 10)])
+            seen = await textOf(day)
+            if (seen.includes(PEER_HALF) && seen.includes(APP_HALF)) return true
+            // Not `click()`, which takes the focus out of the editor.
+            await browser.execute((selector: string) => {
+              const button = document.querySelector<HTMLElement>(selector)
+              if (button?.getAttribute('aria-disabled') === 'false') button.click()
+            }, SYNC_BUTTON)
+            return false
+          },
+          { timeout: NAV_TIMEOUT, interval: 100 },
+        )
+        .catch(() => {
+          throw new Error(`the open day never showed both devices' blocks: ${seen}`)
+        })
+      await browser.keys(['-', 'e', 'n', 'd'])
+      const typed = await textOf(`${day} ${EDITOR}`)
+      await browser.keys(['Escape'])
+      await blockStaticByMarker(APP_HALF).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+
+      await clickUncovered($(day).$('button*=Add block'), 'Add block')
+      await $(EDITOR).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+      await typeMarkerVerified(APP_MORE)
+      await browser.keys(['Escape'])
+      await openJournalMode('weekly')
+      // What was typed while the page changed is stored once.
+      for (const text of [PEER_HALF, typed, APP_MORE]) {
+        await $(day)
+          .$(`[data-testid="block-static"]=${text}`)
+          .waitForExist({ timeout: NAV_TIMEOUT })
+      }
+      await waitPeerHolds(
+        device,
+        (await blockStaticByMarker(APP_MORE).getAttribute('data-block-id')) ?? '',
+        APP_MORE,
       )
     })
 
