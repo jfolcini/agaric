@@ -106,6 +106,16 @@ describe('useToday', () => {
     expect(result.current).toBe('2027-01-01')
   })
 
+  it('corrects on the first press after a sleep that sent no other event', () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 18, 5))
+    const { result } = renderHook(() => useToday())
+    vi.setSystemTime(new Date(2027, 0, 1, 8, 0))
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown'))
+    })
+    expect(result.current).toBe('2027-01-01')
+  })
+
   it('does not change on visibilitychange while still hidden', () => {
     vi.setSystemTime(new Date(2026, 5, 13, 10, 0, 0))
     const { result } = renderHook(() => useToday())

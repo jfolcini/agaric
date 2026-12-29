@@ -315,7 +315,7 @@ describe('Calendar', () => {
     })
 
     it('names the month, the weekdays, the days and its buttons in German', async () => {
-      const day = new Date(2027, 7, 3)
+      const day = new Date(2027, 4, 4)
       const { container } = render(
         <Calendar
           mode="single"
@@ -337,17 +337,17 @@ describe('Calendar', () => {
         'Sa',
       ])
       for (const name of [
-        'Heute, Dienstag, 3. August 2027, ausgewählt',
-        'Mittwoch, 4. August 2027',
-        'August · Monat wählen',
+        'Heute, Dienstag, 4. Mai 2027, ausgewählt',
+        'Mittwoch, 5. Mai 2027',
+        'Mai · Monat wählen',
         'Zum vorigen Monat',
         'Zum nächsten Monat',
       ]) {
         expect(screen.getByRole('button', { name })).toBeInTheDocument()
       }
-      expect(screen.getByRole('rowheader', { name: 'Woche 31' })).toBeInTheDocument()
+      expect(screen.getByRole('rowheader', { name: 'Woche 18' })).toBeInTheDocument()
 
-      await userEvent.click(screen.getByRole('button', { name: 'August · Monat wählen' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Mai · Monat wählen' }))
       const months = within(screen.getByRole('group', { name: 'Monat wählen' }))
       expect(months.getByRole('button', { name: 'Dez' })).toBeInTheDocument()
     })

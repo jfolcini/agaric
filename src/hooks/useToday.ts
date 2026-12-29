@@ -12,7 +12,8 @@
  * `visibilitychange` and on the window's `focus` so an app that wakes after
  * midnight corrects immediately (background timers are throttled/coalesced and
  * can fire late). A timer does not count the time a machine sleeps, so none
- * waits longer than a minute. The timeout is recomputed after each fire. The
+ * waits longer than a minute, and a press of the pointer looks at once: a
+ * machine can wake without either event. The timeout is recomputed after each fire. The
  * timer and listeners are cleaned up on unmount.
  */
 
@@ -68,11 +69,13 @@ export function useToday(): string {
     scheduleNextCheck()
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('focus', syncAndRearm)
+    window.addEventListener('pointerdown', syncAndRearm, true)
 
     return () => {
       if (timeoutId !== undefined) clearTimeout(timeoutId)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('focus', syncAndRearm)
+      window.removeEventListener('pointerdown', syncAndRearm, true)
     }
   }, [])
 

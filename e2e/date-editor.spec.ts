@@ -323,6 +323,21 @@ test.describe('on a phone @mobile @search @pages', () => {
     await expect(date).toHaveText('Mar 31')
   })
 
+  test('nor does a date in a query’s table bring the keyboard up', async ({ page }) => {
+    await seedBlock(page, '2026-03-10')
+    await seedSearchBlocks(page, [
+      {
+        content: '{{query type:property key:due_date table:true}}',
+        parentId: SEED_IDS.PAGE_QUICK_NOTES,
+      },
+    ])
+    await openPageMobile(page, PAGE)
+    const row = page.getByTestId('query-result').getByRole('row').filter({ hasText: 'Dated block' })
+    await row.getByRole('button', { name: /^Edit Due/ }).tap()
+    await expect(typeADate(page)).toBeVisible()
+    await expect(activeSheet(page)).toBeFocused()
+  })
+
   test('a date in a sheet opens over it, not in a sheet of its own', async ({ page }) => {
     await navigateToView(page, 'Search')
     await pickFilterRow(page, 'Due date', await openFiltersSheet(page))

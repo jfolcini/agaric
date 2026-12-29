@@ -1,6 +1,6 @@
 /**
  * ProjectedEntries -- the projected future occurrences of repeating tasks
- * (`list_projected_agenda`), shared by the Due panel and Agenda mode so a
+ * (`list_projected_agenda`), shared by the Due panel, Agenda mode and Week so a
  * projection looks the same wherever it shows: a dashed row, its text, then a
  * "Projected" label, its priority and the date chip of the date it falls on,
  * listed after the host's committed tasks. A projected row is not a block of
@@ -62,7 +62,7 @@ function ProjectedEntryContentInner({
     () =>
       // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
       renderRichContent(content, {
-        // The row's tag chips ARE meant to be clickable: `ProjectedEntriesSection`
+        // The row's tag chips ARE meant to be clickable: `ProjectedEntriesList`
         // wires `useTagClickHandler()` down to this component explicitly, and the
         // chips `stopPropagation` so a tag click navigates to the tag rather
         // than to the entry's page. (Block-link chips stay inert regardless —
