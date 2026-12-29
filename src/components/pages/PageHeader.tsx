@@ -207,6 +207,7 @@ export function PageHeader({
     setAliasInput,
     startEditing: startEditingAliases,
     stopEditing: stopEditingAliases,
+    cancelEditing: cancelEditingAliases,
     handleAddAlias,
     handleRemoveAlias,
   } = usePageAliases(pageId, t)
@@ -675,6 +676,7 @@ export function PageHeader({
             onRemoveAlias={handleRemoveAlias}
             onStartEditing={startEditingAliases}
             onStopEditing={stopEditingAliases}
+            onCancelEditing={cancelEditingAliases}
           />
 
           {/* Tag badges row, ending in the Properties chip (#7155 R13) */}

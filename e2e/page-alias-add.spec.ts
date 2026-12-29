@@ -141,6 +141,31 @@ test('Ctrl+Z removes the alias just added, and the page keeps only the other one
   await expect(badge('Undone')).toHaveCount(0)
 })
 
+test('an alias typed and not added is kept by Done, and does not go along to another page @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, PAGE)
+  await pageActions(page).click()
+  await addAliasItem(page).click()
+  await expect(aliasInput(page)).toBeFocused()
+  await page.keyboard.type('Inbox')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(aliasInput(page)).toHaveCount(0)
+  await expect(aliasChip(page, 'Inbox')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(aliasInput(page)).toBeFocused()
+  await page.keyboard.type('for this page')
+  await openPage(page, 'Projects')
+  await expect(aliasChip(page, 'proj')).toBeVisible()
+  await expect(aliasInput(page)).toHaveCount(0)
+
+  await openPage(page, PAGE)
+  await expect(aliasChip(page, 'Inbox')).toBeVisible()
+  await expect(aliasInput(page)).toHaveCount(0)
+})
+
 test('Edit shows a remove button on each alias; one removed and Done keep the other @pages', async ({
   page,
 }) => {
