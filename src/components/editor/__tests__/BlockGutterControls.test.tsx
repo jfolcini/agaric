@@ -193,7 +193,9 @@ describe('BlockGutterControls tooltip visibility', () => {
     await user.hover(screen.getByTestId('drag-handle'))
 
     await waitFor(() => {
-      expect(screen.getByRole('tooltip')).toHaveTextContent('ReorderCtrl+Shift+↑/Ctrl+Shift+↓')
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'Click for the menu, drag to moveCtrl+Shift+↑/Ctrl+Shift+↓',
+      )
     })
     expect(screen.getByTestId('drag-handle')).toHaveAttribute(
       'aria-keyshortcuts',
