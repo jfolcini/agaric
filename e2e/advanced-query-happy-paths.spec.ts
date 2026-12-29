@@ -84,6 +84,30 @@ test('a nested AND / OR / NOT tree returns exactly the blocks it selects @search
   ])
 })
 
+test('a group just added to an Any query changes nothing until it has a condition @search', async ({
+  page,
+}) => {
+  await navigateToView(page, 'Advanced query')
+  const root = page.getByRole('group', { name: 'Filter', exact: true })
+  await root.getByRole('radio', { name: 'Any', exact: true }).click()
+  await addTagLeaf(page, root, 'work')
+  const work = [/Weekly standup/, /Fix login bug/, /Ship v2\.0 release/, /Try tagging blocks/]
+  await expect(resultRows(page)).toHaveText(work)
+
+  await root.getByRole('button', { name: 'Add group', exact: true }).click()
+  const group = root.getByRole('group', { name: 'Filter group', exact: true })
+  // The next answer to arrive: with the sort it is the group's, had it asked for one.
+  await page.getByRole('button', { name: 'Add sort', exact: true }).click()
+  await chooseSelectOption(page, 'Sort field', 'Created')
+  await expect(page.getByTestId('advanced-query-summary')).toContainText('sorted by')
+  await expect(page.locator('.advanced-query-results [aria-busy="true"]')).toHaveCount(0)
+  await expect(resultRows(page)).toHaveCount(work.length)
+  await expect(group).toContainText('No conditions yet: this group changes nothing')
+
+  await addTagLeaf(page, group, 'personal')
+  await expect(resultRows(page).filter({ hasText: 'Buy groceries' })).toHaveCount(1)
+})
+
 test('a full-text term narrows the results and a sort key orders them @search', async ({
   page,
 }) => {

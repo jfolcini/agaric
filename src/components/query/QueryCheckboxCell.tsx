@@ -1,0 +1,54 @@
+/**
+ * A yes/no cell of a query table: the checkbox itself, ticked by a click
+ * anywhere in the cell, with no editor to open. A block that holds no value has
+ * a fainter box. One write per click, with the table's Undo toast.
+ */
+
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { readCurrentValue } from '@/components/properties/PropertyRowEditor/shared'
+import { QUERY_CELL_PRESS_CLASS } from '@/components/query/QueryTableCell'
+import { Checkbox } from '@/components/ui/checkbox'
+import { recordBlockWrite } from '@/hooks/block-value-write'
+import { usePropertySave } from '@/hooks/usePropertySave'
+import type { BlockRow, PropertyRow } from '@/lib/bindings'
+
+export interface QueryCheckboxCellProps {
+  block: BlockRow
+  /** The column's header, which names the checkbox and its toast. */
+  label: string
+  /** The cell's value as the block holds it; every slot null when it holds none. */
+  prop: PropertyRow
+}
+
+export function QueryCheckboxCell({
+  block,
+  label,
+  prop,
+}: QueryCheckboxCellProps): React.ReactElement {
+  const { t } = useTranslation()
+  const { handleSave } = usePropertySave({
+    blockId: block.id,
+    // No `setProperties`: the row is read again by the refetch a write starts.
+    logTag: 'QueryCheckboxCell',
+    onWritten: (refs) =>
+      recordBlockWrite(block, refs, t('queryResult.cell.updated', { column: label })),
+  })
+  return (
+    // The cell is the touch target, so the box keeps its own size and place.
+    <div className="flex items-center gap-2 text-muted-foreground [&>[data-slot=checkbox-hitbox]]:min-h-0 [&>[data-slot=checkbox-hitbox]]:min-w-0">
+      <Checkbox
+        checked={prop.value_bool === null ? 'indeterminate' : prop.value_bool === 1}
+        className={`${QUERY_CELL_PRESS_CLASS} data-[state=indeterminate]:border-muted-foreground/40 data-[state=indeterminate]:[&_svg]:hidden`}
+        onClick={(e) => e.stopPropagation()}
+        onCheckedChange={(checked) =>
+          void handleSave(prop.key, checked === true ? 'true' : 'false', 'boolean')
+        }
+        aria-label={label}
+      />
+      {/* A value that is no yes or no stays readable beside the box. */}
+      {prop.value_bool === null && readCurrentValue(prop)}
+    </div>
+  )
+}

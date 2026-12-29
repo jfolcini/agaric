@@ -4,6 +4,7 @@ import {
   expect,
   focusBlock,
   openPage,
+  pageTitle,
   reopenPage,
   replaceEditorText,
   saveBlock,
@@ -11,6 +12,7 @@ import {
   test,
   typeSlashCommand,
   waitForBoot,
+  writeQueryBlock,
 } from './helpers'
 
 /**
@@ -490,11 +492,50 @@ test.describe('Query result interactions @editor @search', () => {
     // Results should be visible initially
     await expect(queryResult.locator('[data-testid="query-result-item"]').first()).toBeVisible()
 
-    // Click the header to collapse
+    // Click the chevron to collapse
     await queryResult.locator('button').first().click()
 
     // Results should be hidden after collapse
     await expect(queryResult.locator('[data-testid="query-result-item"]')).not.toBeVisible()
+  })
+
+  test('a press on a result opens it, not the query', async ({ page }) => {
+    const query = await writeQueryBlock(page, 'tag:work')
+    const result = query.getByTestId('query-result-item').filter({ hasText: 'Projects' }).first()
+    // The text, which is no control of its own.
+    await result.click({ position: { x: 80, y: 10 } })
+    await expect(pageTitle(page)).toHaveText('Projects')
+  })
+
+  test('a press beside a short title in a table opens the result too', async ({ page }) => {
+    const query = await writeQueryBlock(page, 'tag:work table:true')
+    const title = query.getByRole('cell').filter({ hasText: 'Fix login bug' })
+    const box = await title.boundingBox()
+    await title.click({ position: { x: (box?.width ?? 0) - 6, y: 3 } })
+    await expect(pageTitle(page)).toHaveText('Projects')
+  })
+
+  test('in a narrow pane a table’s titles leave room for its values', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await seedSearchBlocks(page, [
+      {
+        content: 'A long title that would take more than the whole pane if it could',
+        todo: 'TODO',
+      },
+    ])
+    const query = await writeQueryBlock(page, 'state:TODO table:true')
+    await query
+      .getByRole('button', {
+        name: 'A long title that would take more than the whole pane if it could',
+        exact: true,
+      })
+      .click({ modifiers: ['Shift'] })
+    await expect(page.getByRole('complementary', { name: /^Side pane/ })).toBeVisible()
+    const share = await query.locator('table').evaluate((table) => {
+      const box = table.closest('[data-slot="scroll-area-viewport"]')?.clientWidth ?? 0
+      return (table.querySelector('tbody td')?.clientWidth ?? 0) / box
+    })
+    expect(share).toBeLessThan(0.5)
   })
 
   test('query result shows the task checkbox for task blocks', async ({ page }) => {
@@ -544,8 +585,8 @@ test.describe('Query result reactivity @editor @search', () => {
     // Should show 4 results for tag:work (one names it inline)
     await expect(queryResult).toContainText('4 result', { timeout: 5000 })
 
-    // Now click to re-enter edit mode and change to tag:personal
-    await firstBlock.locator('[data-testid="block-static"]').click()
+    // Now click the header to re-enter edit mode and change to tag:personal
+    await queryResult.getByText('tag: work', { exact: true }).click()
     const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
     await expect(editor).toBeFocused()
 

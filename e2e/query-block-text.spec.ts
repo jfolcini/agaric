@@ -53,8 +53,8 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await reopenPage(page, PAGE)
     await expect(result).toContainText('1 result')
     await expect(items).toHaveText([/Ship v2\.0 release/])
-    // A click on a result row (not the header, which collapses) edits the block.
-    await items.first().getByText('Ship v2.0 release').click()
+    // A click on the header edits the block.
+    await result.getByText('state:TODO', { exact: true }).click()
     await expect(page.locator('[data-testid="block-editor"] [contenteditable="true"]')).toHaveText(
       '{{query tag:#work state:TODO}}',
     )
@@ -90,7 +90,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
 
     await reopenPage(page, PAGE)
     await expect(items).toHaveText([/Weekly standup notes/])
-    await items.first().click()
+    await result.getByText('path:Meetings', { exact: true }).click()
     await expect(page.locator('[data-testid="block-editor"] [contenteditable="true"]')).toHaveText(
       '{{query path:Meetings standup}}',
     )
@@ -176,7 +176,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
     // The block holds the text, its tag a chip (which draws its own `#`).
-    await items.first().getByText('Ship v2.0 release').click()
+    await result.getByText('state:TODO', { exact: true }).click()
     await expect(page.locator('[data-testid="block-editor"] [contenteditable="true"]')).toHaveText(
       '{{query state:TODO work}}',
     )

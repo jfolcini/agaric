@@ -73,6 +73,7 @@ function resetStore(): void {
     filtersBySpace: {},
     buildersBySpace: {},
     controlsBySpace: {},
+    viewBySpace: {},
     nextAddId: 0,
   })
 }
@@ -203,6 +204,68 @@ describe('SavedViews', () => {
 
     rerender(<SavedViews spaceKey={SPACE_ID} spec={OTHER_SPEC} />)
     expect(trigger()).toHaveTextContent(t('pageBrowser.savedViews.trigger'))
+  })
+
+  it('saves the changes to an opened view in it, and offers that for no other query', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderPicker()
+    const saveChanges = t('pageBrowser.savedViews.saveChanges', { name: 'My view' })
+    let menu = await openMenu(user)
+    const open = t('pageBrowser.savedViews.apply', { name: 'My view' })
+    const row = await within(menu).findByRole('button', { name: open })
+    expect(within(menu).queryByRole('button', { name: saveChanges })).not.toBeInTheDocument()
+    await user.click(row)
+
+    rerender(<SavedViews spaceKey={SPACE_ID} spec={SAMPLE_SPEC} />)
+    menu = await openMenu(user)
+    expect(within(menu).queryByRole('button', { name: saveChanges })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    rerender(<SavedViews spaceKey={SPACE_ID} spec={TODO_SPEC} />)
+    menu = await openMenu(user)
+    expect(within(menu).getAllByRole('button')[0]).toHaveAccessibleName(saveChanges)
+    expect(await axe(menu)).toHaveNoViolations()
+    await user.click(within(menu).getByRole('button', { name: saveChanges }))
+    await waitFor(() => expect(trigger()).toHaveTextContent('My view'))
+    const stored = await loadSavedViews(SPACE_ID)
+    expect(stored.map(({ name, payload }) => [name, payload])).toEqual([
+      ['My view', { kind: 'query', spec: TODO_SPEC }],
+    ])
+    // The query it had is nowhere else, so the toast gives it back.
+    const [message, options] = mockedToastSuccess.mock.calls[0] ?? []
+    expect(message).toBe(t('pageBrowser.savedViews.changesSaved', { name: 'My view' }))
+    const { action } = options as unknown as { action: { onClick: () => void } }
+    act(() => action.onClick())
+    await waitFor(async () => {
+      const [view] = await loadSavedViews(SPACE_ID)
+      expect(view?.payload).toEqual({ kind: 'query', spec: SAMPLE_SPEC })
+    })
+  })
+
+  it('keeps a refused name in the dialog with the reason, and offers changes to the view it saves', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderPicker()
+    await user.click(within(await openMenu(user)).getByTestId('saved-views-save-current'))
+    const dialog = await screen.findByTestId('save-view-dialog')
+    const field = within(dialog).getByRole('textbox')
+    await user.type(field, 'My view{Enter}')
+    const reason = t('advancedQuery.savedViews.nameTaken', { name: 'My view' })
+    await waitFor(() => expect(field).toHaveAccessibleDescription(reason))
+    expect(field).toHaveValue('My view')
+    expect(mockedToastError).not.toHaveBeenCalled()
+
+    await user.type(field, ' 2')
+    expect(field).not.toHaveAccessibleDescription(reason)
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(await storedNames()).toEqual(['My view', 'My view 2'])
+
+    rerender(<SavedViews spaceKey={SPACE_ID} spec={TODO_SPEC} />)
+    expect(
+      await within(await openMenu(user)).findByRole('button', {
+        name: t('pageBrowser.savedViews.saveChanges', { name: 'My view 2' }),
+      }),
+    ).toBeInTheDocument()
   })
 
   it('surfaces a toast error and leaves the builder alone when the spec is invalid', async () => {
