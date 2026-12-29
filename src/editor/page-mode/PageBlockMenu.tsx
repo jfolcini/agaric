@@ -41,6 +41,7 @@ import {
   mergeBlock,
   moveBlocks,
   selectedBlockIds,
+  shownOf,
 } from '@/editor/page-mode/page-block-actions'
 import { type Fold, foldOf, toggleFold } from '@/editor/page-mode/page-collapse'
 import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
@@ -315,10 +316,14 @@ function menuActions(
   const run = (command: Command) => command(view.state, view.dispatch, view)
   const mergeable = menu.selectedIds.length === 1 && canMerge(view.state, menu.blockId)
   const bag: BlockActions = {
-    onToggleTodo: (id) => actions.current.cycle(id),
-    onBatchSetTodo: (state) => actions.current.setTodo(menu.selectedIds, state),
+    // Called for each block selected.
+    onToggleTodo: (id) => {
+      if (shownOf(view.state, [id]).length > 0) actions.current.cycle(id)
+    },
+    onBatchSetTodo: (state) =>
+      actions.current.setTodo(shownOf(view.state, menu.selectedIds), state),
     onTogglePriority: (id) => actions.current.cyclePriority(id),
-    onBatchCyclePriority: (ids) => actions.current.cyclePriorities(ids),
+    onBatchCyclePriority: (ids) => actions.current.cyclePriorities(shownOf(view.state, ids)),
     onOpenDatePicker: (id, mode) => actions.current.openDatePicker(id, mode),
     onShowProperties: (id) => actions.current.openPropertyDrawer(id),
     onShowHistory: (id) => actions.current.openHistory(id),

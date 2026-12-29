@@ -36,7 +36,7 @@ import { type StoreApi, useStore } from 'zustand'
 import { FormattingToolbar } from '@/components/FormattingToolbar'
 import { useViewToolbar, VIEW_TOOLBAR_CLASS } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
-import { selectedBlockIds } from '@/editor/page-mode/page-block-actions'
+import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentBlocks, outdentBlocks } from '@/editor/page-mode/page-keys'
 import type { PageLists } from '@/editor/page-mode/page-lists'
@@ -104,7 +104,7 @@ export function pageToolbarCommands(
     INSERT_CALLOUT: (_id, detail) => onSelected(`callout-${typeOf(detail) ?? 'info'}`),
     INSERT_DIVIDER: onCaret('divider'),
     TOGGLE_TODO_STATE: () => {
-      const ids = selectedBlockIds(editor.state)
+      const ids = shownOf(editor.state, selectedBlockIds(editor.state))
       const { blocksById } = pageStore.getState()
       actions.current.setTodo(
         ids,
@@ -112,7 +112,7 @@ export function pageToolbarCommands(
       )
     },
     CYCLE_PRIORITY: (id) => {
-      const ids = selectedBlockIds(editor.state)
+      const ids = shownOf(editor.state, selectedBlockIds(editor.state))
       if (ids.length > 1) actions.current.cyclePriorities(ids)
       else actions.current.cyclePriority(id)
     },

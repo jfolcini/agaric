@@ -42,8 +42,8 @@ export interface Drop {
  * Where a drag of the block at `pressed` (`draggedRun`) lands when dropped on
  * the block at `over` (`after`: on its lower half), `dx` pixels right of where
  * the drag started. After a collapsed block is after what it hides; among the
- * dragged blocks, or just past them, is where they are. The depth follows the
- * pointer one level per `indentWidth`, past block mode's dead zone, and is
+ * dragged blocks, or just past them, is where they are. The depth starts from the
+ * pressed block's, follows the pointer one level per `indentWidth`, past block mode's dead zone, and is
  * held as block mode's projection holds it: at most one deeper than the block
  * shown before, at least as deep as the block after, so that block stays where
  * it is, and shallow enough for the deepest dragged block to stay within
@@ -61,7 +61,7 @@ export function dropTarget(
   const { doc } = state
   const hidden = hiddenBlocks(state)
   const shown = (index: number): boolean => !hidden.has(blockIdOf(doc.child(index)) ?? '')
-  const { from, end, roots } = draggedRun(state, pressed)
+  const { from, end, roots, depth: activeDepth } = draggedRun(state, pressed)
   let slot = over
   if (after) {
     slot = over + 1
@@ -91,7 +91,7 @@ export function dropTarget(
       projectedIndex: 0,
       previousItem: previous < 0 ? undefined : item(previous),
       nextItem: next < doc.childCount ? item(next) : undefined,
-      activeItem: item(from),
+      activeItem: { ...item(from), depth: activeDepth },
       depthCeiling: Math.max(0, MAX_BLOCK_DEPTH - 1 - height),
       rootParentId: null,
     },

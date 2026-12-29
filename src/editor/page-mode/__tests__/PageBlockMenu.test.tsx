@@ -25,6 +25,7 @@ import {
   renderPageMode,
   SCOPE,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { writeCopy, writeText } from '@/lib/clipboard'
@@ -1076,6 +1077,32 @@ describe('PageBlockMenu: a selection of several blocks', () => {
         null,
         null,
       ]),
+    )
+  })
+
+  it('sets no task and no priority on what a collapsed block in the selection hides', async () => {
+    const view = await open([
+      [0, 'parent'],
+      [1, 'hidden'],
+      [0, 'last'],
+    ])
+    selectBlocks(view.editor, 2, 2)
+    act(() => {
+      toggleFold(view.ids[0] as string)(view.editor.state, view.editor.view.dispatch)
+    })
+    selectBlocks(view.editor, 0, 2)
+    await rightClick(view, view.ids[2] as string)
+    fireEvent.click(row(t('contextMenu.cycleTodoSelected')))
+    await settled(view)
+    await waitFor(() =>
+      expect(view.ids.map((id) => backendBlock(id).todo_state)).toEqual(['TODO', null, 'TODO']),
+    )
+
+    await rightClick(view, view.ids[2] as string)
+    fireEvent.click(row(t('contextMenu.cyclePrioritySelected')))
+    await settled(view)
+    await waitFor(() =>
+      expect(view.ids.map((id) => backendBlock(id).priority)).toEqual(['1', null, '1']),
     )
   })
 

@@ -11,7 +11,13 @@ import { Extension } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { type Command, type EditorState, Plugin, TextSelection } from '@tiptap/pm/state'
 
-import { carriedEnd, moveStep, unfoldLanded, withSections } from '@/editor/page-mode/page-collapse'
+import {
+  carriedEnd,
+  hiddenBlocks,
+  moveStep,
+  unfoldLanded,
+  withSections,
+} from '@/editor/page-mode/page-collapse'
 import {
   blockIndex,
   depthOf,
@@ -118,11 +124,17 @@ export const moveBlocks =
     return true
   }
 
-/** The blocks a drag carries, from index `from` to before `end`; `roots` are those under no other of them. */
+/**
+ * The blocks a drag carries, from index `from` to before `end`; `roots` are those under no other
+ * of them, `depth` is that of the root the pressed block is or is under, and `several` says that
+ * they are the blocks selected.
+ */
 export interface DraggedRun {
   from: number
   end: number
   roots: ReadonlySet<string>
+  depth: number
+  several: boolean
 }
 
 /**
@@ -136,7 +148,14 @@ export function draggedRun(state: EditorState, index: number): DraggedRun {
   const several = selected.length > 1 && selected.includes(id)
   const roots = several ? selectedRoots(state, treeRows(state.doc)) : [id]
   const at = (root: string | undefined) => blockIndex(state.doc, root as string) as number
-  return { from: at(roots[0]), end: carriedEnd(state, at(roots.at(-1))), roots: new Set(roots) }
+  const pressed = roots.findLast((root) => at(root) <= index)
+  return {
+    from: at(roots[0]),
+    end: carriedEnd(state, at(roots.at(-1))),
+    roots: new Set(roots),
+    depth: depthOf(state.doc.child(at(pressed))),
+    several,
+  }
 }
 
 /** `rows` with each of `roots` at `depth`, and the blocks under one as deep against it as they were. */
@@ -155,18 +174,17 @@ function rerooted(
 /**
  * The page with a drag's blocks moved to `slot`, the index of the block they then go before
  * (the page's length for its end), its top blocks at `depth`. A slot among them, or just past
- * them, is where they are. Null where nothing changes.
+ * them, is where they are. Null where the pressed block neither moves nor changes its depth.
  */
 function droppedRows(
   rows: readonly TreeItem[],
-  { from, end, roots }: DraggedRun,
+  { from, end, roots, depth: was }: DraggedRun,
   slot: number,
   depth: number,
 ): TreeItem[] | null {
   const at = slot > from && slot <= end ? from : slot
-  const carried = rows.slice(from, end)
-  const moved = rerooted(carried, roots, depth)
-  if (at === from && moved.every((row, i) => row.depth === carried[i]?.depth)) return null
+  if (at === from && depth === was) return null
+  const moved = rerooted(rows.slice(from, end), roots, depth)
   const rest = [...rows.slice(0, from), ...rows.slice(end)]
   const into = at <= from ? at : at - moved.length
   return [...rest.slice(0, into), ...moved, ...rest.slice(into)]
@@ -189,7 +207,7 @@ export const dropBlock =
       const tr = state.tr
       const ends = selectionEnds(state.doc, state.selection)
       applyRows(tr, rows)
-      if (run.roots.size > 1) {
+      if (run.several) {
         dispatch(unfoldLanded(state, restoreSelection(tr, ends).scrollIntoView()))
         return true
       }
@@ -296,10 +314,17 @@ export function selectedBlockIds({ doc, selection }: EditorState): string[] {
   return ids
 }
 
+/** Those of `ids` no collapsed block hides: a task or a priority is set on what can be seen. */
+export function shownOf(state: EditorState, ids: readonly string[]): string[] {
+  const hidden = hiddenBlocks(state)
+  return ids.filter((id) => !hidden.has(id))
+}
+
 /**
  * Block mode's move and duplicate chords: the selected blocks a place up or
- * down, and a copy of them after the last, as the block menu's rows do. Here,
- * not in `PageKeys`, which these commands build on.
+ * down, and a copy of them after the last, as the block menu's rows do; after
+ * Ctrl+A no copy, as no task key acts then. Here, not in `PageKeys`, which
+ * these commands build on.
  */
 export const PageBlockKeys = Extension.create({
   name: 'pageBlockKeys',
@@ -315,7 +340,10 @@ export const PageBlockKeys = Extension.create({
               command = moveBlocks(selectedRoots(state, treeRows(state.doc)), -1)
             } else if (matchesShortcutBinding(event, 'moveBlockDown')) {
               command = moveBlocks(selectedRoots(state, treeRows(state.doc)), 1)
-            } else if (matchesShortcutBinding(event, 'duplicateBlock')) {
+            } else if (
+              matchesShortcutBinding(event, 'duplicateBlock') &&
+              state.selection.$head.depth > 0
+            ) {
               command = duplicateBlocks(selectedRoots(state, treeRows(state.doc)))
             }
             return command !== null && command(state, view.dispatch, view)

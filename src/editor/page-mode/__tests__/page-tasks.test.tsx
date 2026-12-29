@@ -49,6 +49,7 @@ import {
   seedPage,
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
@@ -1273,7 +1274,30 @@ describe('the task keys', () => {
     expect(tasks.blocks.get(B)).toMatchObject({ todo_state: 'TODO', priority: '2' })
   })
 
-  it('with the whole page selected, no key acts on a block: each is left to the editor', () => {
+  it('over a collapsed block leave the ones it hides alone, wherever the selection ends', () => {
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 1, 'hidden'],
+        [C, 0, 'three'],
+      ],
+      tasks,
+    )
+    act(() => {
+      toggleFold(A)(editor.state, editor.view.dispatch)
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 0), to: posIn(editor, 2, 5) })
+    })
+    for (const id of [A, C]) tasks.setBlock(id, { todo_state: 'TODO' })
+    const states = () => [A, B, C].map((id) => tasks.blocks.get(id)?.todo_state ?? null)
+
+    expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
+    expect(states()).toEqual([null, null, null])
+    expect(pressIn(editor, '1', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect([A, B, C].map((id) => tasks.blocks.get(id)?.priority ?? null)).toEqual(['1', null, '1'])
+  })
+
+  it('with the whole page selected, no key acts on a block, and the text stays', () => {
     const tasks = new FakeTasks()
     const { editor } = mount([[A, 0, 'one']], tasks)
     const selectAll = () =>
@@ -1284,9 +1308,11 @@ describe('the task keys', () => {
     selectAll()
     expect(pressIn(editor, 'P', { ctrlKey: true, shiftKey: true })).toBe(false)
     expect(pressIn(editor, '1', { ctrlKey: true, shiftKey: true })).toBe(false)
-    // The editor's own Ctrl+Enter, a hard break in place of the page's text.
+    pressIn(editor, 'J', { ctrlKey: true, shiftKey: true })
+    // Not the hard break of the editor's own Ctrl+Enter, in place of the page's text.
     expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
-    expect(rowsOf(editor.state.doc).map(([, , markdown]) => markdown)).toEqual(['\\\n'])
+    expect(rowsOf(editor.state.doc)).toEqual([[A, 0, 'one']])
+    expect(tasks.setTodo).not.toHaveBeenCalled()
     expect(tasks.cycle).not.toHaveBeenCalled()
     expect(tasks.openPropertyDrawer).not.toHaveBeenCalled()
     expect(tasks.setPriority).not.toHaveBeenCalled()

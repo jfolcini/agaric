@@ -55,7 +55,7 @@ import {
 } from '@/components/editor/BlockInlineControls'
 import { StaticBlock, type StaticBlockProps } from '@/components/editor/StaticBlock'
 import { serialize } from '@/editor/markdown-serializer'
-import { selectedBlockIds } from '@/editor/page-mode/page-block-actions'
+import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
 import { blockDocJson, PageBlock } from '@/editor/page-mode/page-document'
@@ -747,7 +747,7 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       ({ editor }: { editor: Editor }): boolean => {
         const id = caretBlockId(editor.state)
         if (id === null) return false
-        const ids = selectedBlockIds(editor.state)
+        const ids = shownOf(editor.state, selectedBlockIds(editor.state))
         if (ids.length > 1) tasks.setPriorities(ids, level)
         else tasks.setPriority(id, level)
         return true
@@ -798,9 +798,10 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
         props: {
           handleKeyDown(view, event) {
             const id = caretBlockId(view.state)
-            if (id === null) return false
+            // After Ctrl+A no key acts on a block, and the hard break's would replace the page.
+            if (id === null) return matchesShortcutBinding(event, 'cycleTaskState')
             if (matchesShortcutBinding(event, 'cycleTaskState')) {
-              const ids = selectedBlockIds(view.state)
+              const ids = shownOf(view.state, selectedBlockIds(view.state))
               if (ids.length > 1) {
                 tasks.setTodo(
                   ids,

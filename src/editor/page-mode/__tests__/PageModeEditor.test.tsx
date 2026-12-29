@@ -218,6 +218,18 @@ describe('PageModeEditor', () => {
     },
   )
 
+  it('a tap on the frame of a page that ends in a table starts a line under it', async () => {
+    touch = true
+    const { pageId } = seedPage(['first', '| x |\n| --- |\n| 1 |'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    fireEvent.mouseDown(container.querySelector('.page-mode-frame') as HTMLElement)
+
+    expect(editor.state.doc.childCount).toBe(3)
+    expect(editor.state.selection.$head.index(0)).toBe(2)
+  })
+
   it.each([
     [true, true, true],
     [true, false, false],

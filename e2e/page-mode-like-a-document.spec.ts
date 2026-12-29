@@ -299,6 +299,48 @@ test.describe('page mode takes a selection of several lines as a whole @editor @
       .toEqual(['aaa', 'bbb', 'under', 'aaa', 'bbb', 'under', 'ccc', 'ddd'])
   })
 
+  test('with the whole page selected, Ctrl+Enter and the duplicate chord leave the page as it is', async ({
+    page,
+  }) => {
+    const { pageId } = await open(page, 'Keys on all', LINES)
+    await caret(page, 0, 1)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+Enter')
+    await page.keyboard.press('Control+Shift+j')
+    // Saved after them, so they had their chance.
+    await caret(page, 4, 3)
+    await page.keyboard.type('!')
+    await expect
+      .poll(() => backendTexts(page, pageId))
+      .toEqual(['aaa', 'bbb', 'under', 'ccc', 'ddd!'])
+  })
+
+  test('lines of two depths dragged straight down by the shallower stay at its depth', async ({
+    page,
+  }) => {
+    const { pageId } = await open(page, 'Drag by the second', LINES)
+    // `under` and `ccc`.
+    await caret(page, 2, 0, { index: 3, offset: 3 })
+    const over = await spot(page, 'ccc')
+    await page.mouse.move(over.x, over.y, { steps: 4 })
+    const grip = await page.locator('.page-grip').boundingBox()
+    if (grip === null) throw new Error('no grip')
+    const x = grip.x + grip.width / 2
+    await page.mouse.move(x, grip.y + grip.height / 2, { steps: 4 })
+    await page.mouse.down()
+    await page.mouse.move(x, (await spot(page, 'ddd')).bottom + 2, { steps: 15 })
+    await page.mouse.up()
+    await expect
+      .poll(async () => (await backendBlocks(page, pageId)).map(({ text, depth }) => [text, depth]))
+      .toEqual([
+        ['aaa', 0],
+        ['bbb', 0],
+        ['ddd', 0],
+        ['under', 0],
+        ['ccc', 0],
+      ])
+  })
+
   test('the grip of a selected line drags every selected line, which stay selected', async ({
     page,
   }) => {
