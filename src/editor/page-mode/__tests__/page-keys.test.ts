@@ -572,7 +572,314 @@ describe('Enter splitting a block', () => {
   })
 })
 
+const TABLE = '| x | y |\n| --- | --- |\n| 1 | 2 |'
+const EQUATION = '$$\nx^2\n$$'
+const IMAGE = '![pic](https://example.org/a.png)'
+const texts = (ed: Editor) => rowsOf(ed.state.doc).map(([, , text]) => text)
+const nodeSelected = (ed: Editor) =>
+  'node' in ed.state.selection ? (ed.state.selection as NodeSelection).node.type.name : null
+
+describe('Enter at the end of a block', () => {
+  it('whose sub-lines show makes the first of them; in its middle, or with them collapsed, a block beside it', () => {
+    const rows: Row[] = [
+      [A, 0, 'parent'],
+      [B, 1, 'child'],
+      [C, 0, 'next'],
+    ]
+    const shape = (ed: Editor) => rowsOf(ed.state.doc).map(([, depth, text]) => [depth, text])
+    let ed = build(rows)
+    caret(ed, 0, 'parent'.length)
+    press(ed, 'Enter')
+    expect(shape(ed)).toEqual([
+      [0, 'parent'],
+      [1, ''],
+      [1, 'child'],
+      [0, 'next'],
+    ])
+    expect(ed.state.selection.$from.index(0)).toBe(1)
+    ed.destroy()
+
+    ed = build(rows)
+    caret(ed, 0, 3)
+    press(ed, 'Enter')
+    expect(shape(ed).slice(0, 3)).toEqual([
+      [0, 'par'],
+      [0, 'ent'],
+      [1, 'child'],
+    ])
+    ed.destroy()
+
+    ed = build(rows)
+    toggleFold(A)(ed.state, ed.view.dispatch)
+    caret(ed, 0, 'parent'.length)
+    press(ed, 'Enter')
+    expect(shape(ed)).toEqual([
+      [0, 'parent'],
+      [1, 'child'],
+      [0, ''],
+      [0, 'next'],
+    ])
+  })
+
+  it('at the end of its first paragraph of two keeps the depth of the rest', () => {
+    const ed = build([
+      [A, 0, 'one\n\ntwo'],
+      [B, 1, 'child'],
+    ])
+    caret(ed, 0, 3)
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)[1]?.[1]).toBe(0)
+  })
+
+  it('leaves a quote from its empty last line for a block of its own, and no other line of it', () => {
+    const ed = build([
+      [A, 0, 'top'],
+      [B, 1, '> said'],
+      [C, 0, 'next'],
+    ])
+    ed.commands.setTextSelection(posIn(ed, 1, 1 + 'said'.length))
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toHaveLength(3)
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc).map(([, depth, text]) => [depth, text])).toEqual([
+      [0, 'top'],
+      [1, '> said'],
+      [1, ''],
+      [0, 'next'],
+    ])
+    expect(ed.state.selection.$from.index(0)).toBe(2)
+  })
+
+  it.each([
+    ['> a\n>\n> b\n\nafter', 'a quote with text after it in the block'],
+    ['> only', 'a quote of one line, once empty'],
+  ])('keeps %j in its block: %s', (markdown) => {
+    const ed = build([[A, 0, markdown]])
+    const quote = ed.state.doc.child(0).child(0)
+    const last = quote.lastChild?.content.size ?? 0
+    const end = 1 + quote.nodeSize - 2
+    ed.view.dispatch(ed.state.tr.delete(end - last, end))
+    expect(ed.state.selection.$from.depth).toBe(3)
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toHaveLength(1)
+  })
+
+  it('leaves a code block after two blank lines for a block of its own, without them', () => {
+    const ed = build([
+      [A, 0, '```js\nlet a\n```'],
+      [B, 0, 'next'],
+    ])
+    caret(ed, 0, 'let a'.length)
+    press(ed, 'Enter')
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
+    press(ed, 'Enter')
+    expect(texts(ed)).toEqual(['```js\nlet a\n```', '', 'next'])
+    expect(ed.state.selection.$from.index(0)).toBe(1)
+  })
+
+  it('stays in code whose caret is not after its two last blank lines', () => {
+    const ed = build([[A, 0, '```js\na\n\n\n```']])
+    caret(ed, 0, 1)
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toHaveLength(1)
+  })
+})
+
+describe('a selected divider or image', () => {
+  const at = (ed: Editor, name: string): number => {
+    let found = -1
+    ed.state.doc.descendants((node, pos) => {
+      if (node.type.name === name) found = pos
+    })
+    return found
+  }
+  const select = (ed: Editor, name: string) =>
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, at(ed, name))))
+
+  it.each([
+    ['horizontalRule', '---'],
+    ['image', IMAGE],
+  ])('%s: Enter, or a letter, starts a line under it', (name, markdown) => {
+    const ed = build([
+      [A, 0, markdown],
+      [B, 1, 'child'],
+    ])
+    select(ed, name)
+    expect(press(ed, 'Enter')).toBe(true)
+    expect(rowsOf(ed.state.doc)[1]?.slice(1)).toEqual([1, ''])
+    type(ed, 'one')
+    select(ed, name)
+    type(ed, 'two')
+    expect(texts(ed)).toEqual([markdown, 'two', 'one', 'child'])
+  })
+
+  it('an equation keeps its own keys: a letter writes nowhere', () => {
+    const ed = build([[A, 0, EQUATION]])
+    select(ed, 'math_block')
+    type(ed, 'x')
+    expect(texts(ed)).toEqual([EQUATION])
+  })
+})
+
+describe('Down at the end of a page', () => {
+  const down = (ed: Editor, lastLine = true) => {
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(lastLine)
+    return press(ed, 'ArrowDown')
+  }
+  const inCell = (ed: Editor, text: string): number => {
+    let found = -1
+    ed.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === text) found = pos
+    })
+    return found
+  }
+
+  it('that ends in a table writes on under it from the last row alone', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 1, TABLE],
+    ])
+    const doc = ed.state.doc
+    ed.commands.setTextSelection(inCell(ed, 'x'))
+    down(ed)
+    ed.commands.setTextSelection(inCell(ed, '1'))
+    down(ed, false)
+    ed.commands.setTextSelection({ from: inCell(ed, '1'), to: inCell(ed, '1') + 1 })
+    down(ed)
+    expect(ed.state.doc).toBe(doc)
+
+    ed.commands.setTextSelection(inCell(ed, '1'))
+    expect(down(ed)).toBe(true)
+    type(ed, 'below')
+    expect(rowsOf(ed.state.doc).map(([, depth, text]) => [depth, text])).toEqual([
+      [0, 'above'],
+      [1, TABLE],
+      [0, 'below'],
+    ])
+  })
+
+  it('that ends in code writes on in a block of its own', () => {
+    const ed = build([[A, 0, '```js\nlet a\n```']])
+    caret(ed, 0, 'let a'.length)
+    expect(down(ed)).toBe(true)
+    expect(texts(ed)).toEqual(['```js\nlet a\n```', ''])
+  })
+
+  it('is the browser’s before the last block, before the last thing in it, and in text', () => {
+    const ed = build([
+      [A, 0, TABLE],
+      [B, 0, 'text\n\n---'],
+    ])
+    const doc = ed.state.doc
+    ed.commands.setTextSelection(inCell(ed, '1'))
+    down(ed)
+    ed.commands.setTextSelection(inCell(ed, 'text') + 4)
+    down(ed)
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
+    expect(ed.state.doc.eq(doc)).toBe(true)
+  })
+
+  it('under a table with collapsed sub-lines writes on after them', () => {
+    const ed = build([
+      [A, 0, TABLE],
+      [B, 1, 'hidden'],
+    ])
+    toggleFold(A)(ed.state, ed.view.dispatch)
+    ed.commands.setTextSelection(inCell(ed, '2'))
+    expect(down(ed)).toBe(true)
+    expect(texts(ed)).toEqual([TABLE, 'hidden', ''])
+  })
+})
+
+describe('Backspace and Delete at what holds no text', () => {
+  it.each([
+    ['---', 'horizontalRule'],
+    [EQUATION, 'math_block'],
+    [`pic ${IMAGE}`, 'image'],
+  ])('%j is selected, by Backspace under it and by Delete above it', (markdown, name) => {
+    const rows: Row[] = [
+      [A, 0, 'above'],
+      [B, 0, name === 'image' ? `${IMAGE} pic` : markdown],
+      [C, 0, 'mid'],
+      [D, 0, markdown],
+      [E, 0, 'under'],
+    ]
+    const ed = build(rows)
+    caret(ed, 4, 0)
+    expect(press(ed, 'Backspace')).toBe(true)
+    expect([nodeSelected(ed), ed.state.selection.$from.index(0)]).toEqual([name, 3])
+    caret(ed, 0, 'above'.length)
+    expect(press(ed, 'Delete')).toBe(true)
+    expect([nodeSelected(ed), ed.state.selection.$from.index(0)]).toEqual([name, 1])
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
+  })
+
+  it('a table is gone into: its last cell’s end by Backspace, its first’s start by Delete', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, TABLE],
+      [C, 0, 'under'],
+    ])
+    caret(ed, 2, 0)
+    press(ed, 'Backspace')
+    type(ed, '!')
+    caret(ed, 0, 'above'.length)
+    press(ed, 'Delete')
+    type(ed, '?')
+    expect(texts(ed)).toEqual(['above', '| ?x | y |\n| --- | --- |\n| 1 | 2! |', 'under'])
+  })
+
+  it('takes an empty line with it, but not one with sub-lines', () => {
+    const ed = build([
+      [A, 0, '---'],
+      [B, 0, ''],
+      [C, 0, '---'],
+      [D, 0, ''],
+      [E, 1, 'child'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Backspace')
+    expect([nodeSelected(ed), ed.state.selection.$from.index(0)]).toEqual(['horizontalRule', 0])
+    expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual([A, C, D, E])
+    caret(ed, 2, 0)
+    press(ed, 'Backspace')
+    expect(nodeSelected(ed)).toBe('horizontalRule')
+    expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual([A, C, D, E])
+  })
+
+  it('past what a collapsed block hides, Delete selects the divider after it', () => {
+    const ed = build([
+      [A, 0, 'top'],
+      [B, 1, 'hidden'],
+      [C, 0, '---'],
+    ])
+    toggleFold(A)(ed.state, ed.view.dispatch)
+    caret(ed, 0, 3)
+    press(ed, 'Delete')
+    expect([nodeSelected(ed), ed.state.selection.$from.index(0)]).toEqual(['horizontalRule', 2])
+  })
+})
+
 describe('Backspace and Delete joining blocks', () => {
+  it('join with Ctrl or Shift held too, which delete a word within a line', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+      [C, 0, 'c'],
+      [D, 0, 'd'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Backspace', { ctrlKey: true })
+    caret(ed, 1, 0)
+    press(ed, 'Backspace', { shiftKey: true })
+    caret(ed, 0, 3)
+    press(ed, 'Delete', { ctrlKey: true })
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'abcd']])
+    caret(ed, 0, 2)
+    expect(press(ed, 'Backspace', { ctrlKey: true })).toBe(false)
+  })
+
   it('at the page’s ends, Backspace at its first block’s start and Delete at its last one’s end are the browser’s', () => {
     const rows: Row[] = [
       [A, 0, 'a'],

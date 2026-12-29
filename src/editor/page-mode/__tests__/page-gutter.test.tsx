@@ -4,7 +4,7 @@
  * collapses the block; and the editor's one grip, outside its root however
  * many blocks the page has, placed on the block under the pointer and hidden
  * as the pointer leaves or the document changes. A press on either keeps the
- * editor's caret, and a block's chevron follows the blocks moved under it. The
+ * editor's caret, one beside them or between two blocks puts it on the nearest line, and a block's chevron follows the blocks moved under it. The
  * grip's menu is `PageBlockMenu.test.tsx`'s, its drag `page-drag.test.ts`'s
  * and Playwright's (`e2e/page-mode-gutter.spec.ts`), which also has where it
  * sits.
@@ -410,7 +410,7 @@ describe('the grip', () => {
     expect(frame(container).style.top).toBe('64px')
   })
 
-  it('a press in a block’s lane, left of the block, keeps the caret; one in the block, or left of anything else, is the editor’s', () => {
+  it('a press in a block’s lane, left of the block, is no press for the browser; one in the block, or left of anything else, is', () => {
     const { container } = mount(TREE)
     placeAt(container, A, 0)
     vi.spyOn(textOf(container, A), 'getBoundingClientRect').mockReturnValue(
@@ -528,6 +528,105 @@ describe('the grip', () => {
 
     expect(fireEvent.mouseDown(grip(container))).toBe(false)
     expect(fireEvent.mouseDown(chevron(container, A) as HTMLElement)).toBe(false)
+  })
+})
+
+describe('a press beside the text', () => {
+  /** Blocks A (its child B) and C, 32 tall and 18 apart from 0 down; their text from x 64 to 640, 10 pixels a letter. */
+  function layOut() {
+    const mounted = mount(TREE)
+    const { container, editor } = mounted
+    const lines = [A, B, C]
+    for (const [i, id] of lines.entries()) {
+      placeAt(container, id, i * 50)
+      const content = blockEl(container, id).querySelector('.page-block-content') as Element
+      vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(new DOMRect(64, i * 50, 576, 32))
+    }
+    vi.spyOn(editor.view, 'posAtCoords').mockImplementation(({ left, top }) => {
+      const index = Math.floor(top / 50)
+      const text = editor.state.doc.child(index).textContent
+      const inside = startOf(editor.state.doc, index) + 1
+      return { inside, pos: inside + 1 + Math.min(Math.floor((left - 64) / 10), text.length) }
+    })
+    const { dom } = editor.view
+    const at = (x: number, y: number, init: MouseEventInit = {}) =>
+      fireEvent.mouseDown(dom, { button: 0, buttons: 1, clientX: x, clientY: y, ...init })
+    /** The block and the letter of the selection's anchor and head. */
+    const ends = () =>
+      [editor.state.selection.$anchor, editor.state.selection.$head].map((end) => [
+        lines[end.index(0)],
+        end.parentOffset,
+      ])
+    return { ...mounted, at, ends }
+  }
+
+  it('between two blocks puts the caret on the nearer one’s line, under the pointer; past its ends, at its ends', () => {
+    const { at, ends } = layOut()
+    expect(at(76, 36)).toBe(false)
+    expect(ends()).toEqual([
+      [A, 1],
+      [A, 1],
+    ])
+    at(76, 46)
+    expect(ends()[1]).toEqual([B, 1])
+    at(10, 46)
+    expect(ends()[1]).toEqual([B, 0])
+    at(2000, 400)
+    expect(ends()[1]?.[0]).toBe(C)
+  })
+
+  it('passes over the blocks a collapsed one hides', () => {
+    const { container, at, ends } = layOut()
+    act(() => {
+      fireEvent.click(chevron(container, A) as HTMLElement)
+    })
+    at(76, 60)
+    expect(ends()[1]?.[0]).toBe(A)
+  })
+
+  it('with Shift held extends the selection, and another button moves nothing', () => {
+    const { editor, at, ends } = layOut()
+    act(() => caret(editor, 0, 0))
+    at(76, 46, { shiftKey: true })
+    expect(ends()).toEqual([
+      [A, 0],
+      [B, 1],
+    ])
+    at(76, 120, { button: 2 })
+    expect(ends()[1]).toEqual([B, 1])
+  })
+
+  it('drags a selection from there until it is let go, the button’s release unseen included', () => {
+    const { at, ends } = layOut()
+    const move = (y: number, buttons = 1) =>
+      fireEvent.mouseMove(window, { clientX: 76, clientY: y, buttons })
+    const selected = [
+      [A, 0],
+      [B, 1],
+    ]
+    at(64, 36)
+    move(55)
+    expect(ends()).toEqual(selected)
+    fireEvent.mouseUp(window)
+    move(110)
+    expect(ends()).toEqual(selected)
+
+    at(64, 36)
+    move(55)
+    move(110, 0)
+    move(110)
+    expect(ends()).toEqual(selected)
+  })
+
+  it('stops dragging once a change moves the text the press was on', () => {
+    const { editor, at, ends } = layOut()
+    at(64, 36)
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText('x', 2))
+    })
+    const before = ends()
+    fireEvent.mouseMove(window, { clientX: 76, clientY: 110, buttons: 1 })
+    expect(ends()).toEqual(before)
   })
 })
 
