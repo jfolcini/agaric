@@ -70,29 +70,17 @@ Markdown import and export
 No account, no ads, no telemetry
 ```
 
-## What's new in 1.1.1
+## What's new in 1.1.2
 
 At most 1,500 characters. Write it for each release and put its version in the heading, in every language: a release the heading does not name goes out without one.
 
 ```text
-Before you update: let your devices sync once, then update all of them. A device with 1.1.1 and one with 1.1.0 or older do not sync with each other. After the update, an older Agaric no longer opens your notes.
-
-NEW
-- Copy and paste as in other apps: highlight text over several blocks, then copy, cut or delete it, in block mode and in page mode. A block you cut and paste keeps its links, properties and history.
-- Tables: sort, filter, move and hide columns from their headings. Saved views have a table too.
-- Queries follow a link or a property to another page, look below a block, and group by two things.
-- A page lists where a property names it, such as the books of an author.
-- A property can offer the pages of a tag first.
-- A tag's table can include nested tags.
-
-BETTER
-- Moving pages between spaces is more reliable when several devices edit and sync.
-- A space deleted on one device comes back when another device put a page in it.
+Before you update from 1.1.0 or older: let your devices sync once, then update all of them. A device with this version and one with 1.1.0 or older do not sync with each other. After the update, an older Agaric no longer opens your notes. If you already have 1.1.1, just update.
 
 FIXED
-- Undo keeps what another device wrote in the same line.
-- Quitting, logging out and shutting down wait for your last changes.
-- A picture copied or moved with its text stays when you empty the Trash.
+- When two devices each start today's journal before they sync, both show the notes of both after the sync. Before, one device could stay on an empty day until you left the page.
+- A double-click selects the word under it, even while a large page is still loading. Before, the selection could disappear at once.
+- In page mode, a block that starts with an empty line keeps its links and properties when you cut it and paste it before another block.
 ```
 
 ## Screenshots
@@ -174,27 +162,15 @@ Import und Export von Markdown
 Kein Konto, keine Werbung, keine Telemetrie
 ```
 
-### What's new in 1.1.1
+### What's new in 1.1.2
 
 ```text
-Vor dem Update: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit 1.1.1 und eines mit 1.1.0 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr.
-
-NEU
-- Kopieren und Einfügen wie in anderen Apps: Markiere Text über mehrere Blöcke und kopiere, schneide aus oder lösche ihn, im Blockmodus und im Seitenmodus. Ein ausgeschnittener und eingefügter Block behält Links, Eigenschaften und Verlauf.
-- Tabellen: Sortiere, filtere, verschiebe und verstecke Spalten über ihre Überschriften. Auch gespeicherte Ansichten haben eine Tabelle.
-- Abfragen folgen einem Link oder einer Eigenschaft zu einer anderen Seite, suchen unterhalb eines Blocks und gruppieren nach zwei Kriterien.
-- Eine Seite zeigt, wo eine Eigenschaft sie nennt, etwa die Bücher einer Autorin.
-- Eine Eigenschaft kann die Seiten eines Tags zuerst anbieten.
-- Die Tabelle eines Tags kann verschachtelte Tags einbeziehen.
-
-BESSER
-- Seiten zwischen Bereichen zu verschieben ist zuverlässiger, wenn mehrere Geräte bearbeiten und synchronisieren.
-- Ein auf einem Gerät gelöschter Bereich kommt zurück, wenn ein anderes Gerät eine Seite hineingelegt hat.
+Vor dem Update von 1.1.0 oder älter: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit dieser Version und eines mit 1.1.0 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr. Wenn du schon 1.1.1 hast, aktualisiere einfach.
 
 BEHOBEN
-- „Rückgängig“ behält, was ein anderes Gerät in derselben Zeile geschrieben hat.
-- Beenden, Abmelden und Herunterfahren warten auf deine letzten Änderungen.
-- Bilder in verschobenem oder kopiertem Text überstehen das Leeren des Papierkorbs.
+- Wenn zwei Geräte das heutige Journal beginnen, bevor sie sich synchronisieren, zeigen danach beide die Notizen von beiden. Bisher konnte ein Gerät einen leeren Tag zeigen, bis du die Seite verlassen hast.
+- Ein Doppelklick markiert das Wort unter dem Zeiger, auch während eine große Seite noch lädt. Bisher konnte die Markierung sofort wieder verschwinden.
+- Im Seitenmodus behält ein Block, der mit einer leeren Zeile beginnt, seine Links und Eigenschaften, wenn du ihn ausschneidest und vor einem anderen Block einfügst.
 ```
 
 ### Screenshots
@@ -268,27 +244,15 @@ L’import et l’export en Markdown
 Pas de compte, pas de publicité, pas de télémétrie
 ```
 
-### What's new in 1.1.1
+### What's new in 1.1.2
 
 ```text
-Avant la mise à jour : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. La version 1.1.1 ne se synchronise ni avec la 1.1.0 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes.
-
-NOUVEAU
-- Copier-coller comme dans les autres applications : sélectionnez du texte sur plusieurs blocs, puis copiez-le, coupez-le ou supprimez-le, en mode blocs comme en mode page. Un bloc coupé puis collé garde ses liens, ses propriétés et son historique.
-- Tableaux : triez, filtrez, déplacez et masquez les colonnes depuis leurs en-têtes. Les vues enregistrées ont aussi un tableau.
-- Les requêtes suivent un lien ou une propriété vers une autre page, cherchent sous un bloc et groupent selon deux critères.
-- Une page montre où une propriété la cite, comme les livres d’un auteur.
-- Une propriété peut proposer d’abord les pages d’une étiquette.
-- Le tableau d’une étiquette peut inclure les étiquettes imbriquées.
-
-AMÉLIORÉ
-- Déplacer des pages entre espaces est plus fiable quand plusieurs appareils modifient et synchronisent.
-- Un espace supprimé sur un appareil revient si un autre appareil y a mis une page.
+Avant la mise à jour depuis la version 1.1.0 ou une version antérieure : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. Cette version ne se synchronise ni avec la 1.1.0 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes. Si vous avez déjà la 1.1.1, il suffit de mettre à jour.
 
 CORRIGÉ
-- Annuler conserve ce qu’un autre appareil a écrit sur la même ligne.
-- Quitter, fermer la session ou éteindre attend l’enregistrement de vos dernières modifications.
-- Une image copiée ou déplacée avec son texte survit au vidage de la corbeille.
+- Quand deux appareils commencent chacun le journal du jour avant de se synchroniser, les deux affichent ensuite les notes des deux. Auparavant, l’un des appareils pouvait afficher un jour vide jusqu’à ce que vous quittiez la page.
+- Un double-clic sélectionne le mot sous le pointeur, même pendant qu’une grande page se charge. Auparavant, la sélection pouvait disparaître aussitôt.
+- En mode page, un bloc qui commence par une ligne vide garde ses liens et ses propriétés quand vous le coupez et le collez avant un autre bloc.
 ```
 
 ### Screenshots
@@ -362,27 +326,15 @@ Importación y exportación en Markdown
 Sin cuenta, sin anuncios, sin telemetría
 ```
 
-### What's new in 1.1.1
+### What's new in 1.1.2
 
 ```text
-Antes de actualizar: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con la 1.1.1 y otro con la 1.1.0 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas.
-
-NUEVO
-- Copiar y pegar como en otras aplicaciones: selecciona texto de varios bloques y cópialo, córtalo o elimínalo, tanto en el modo de bloques como en el modo página. Un bloque cortado y pegado conserva sus enlaces, propiedades e historial.
-- Tablas: ordena, filtra, mueve y oculta columnas desde sus encabezados. Las vistas guardadas también tienen tabla.
-- Las consultas siguen un enlace o una propiedad hasta otra página, buscan debajo de un bloque y agrupan por dos criterios.
-- Una página muestra dónde la nombra una propiedad, como los libros de un autor.
-- Una propiedad puede ofrecer primero las páginas de una etiqueta.
-- La tabla de una etiqueta puede incluir etiquetas anidadas.
-
-MEJORADO
-- Mover páginas entre espacios es más fiable cuando varios dispositivos editan y sincronizan.
-- Un espacio eliminado en un dispositivo vuelve si otro dispositivo puso una página en él.
+Antes de actualizar desde la 1.1.0 o anterior: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con esta versión y otro con la 1.1.0 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas. Si ya tienes la 1.1.1, solo tienes que actualizar.
 
 CORREGIDO
-- Deshacer conserva lo que otro dispositivo escribió en la misma línea.
-- Salir, cerrar sesión y apagar esperan a que se guarden tus últimos cambios.
-- Una imagen copiada o movida con su texto sigue ahí al vaciar la papelera.
+- Cuando dos dispositivos empiezan el diario de hoy antes de sincronizarse, después ambos muestran las notas de los dos. Antes, un dispositivo podía quedarse en un día vacío hasta que salías de la página.
+- Un doble clic selecciona la palabra bajo el puntero, incluso mientras una página grande aún se está cargando. Antes, la selección podía desaparecer al instante.
+- En el modo página, un bloque que empieza con una línea vacía conserva sus enlaces y propiedades cuando lo cortas y lo pegas antes de otro bloque.
 ```
 
 ### Screenshots
