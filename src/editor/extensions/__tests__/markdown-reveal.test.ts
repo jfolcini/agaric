@@ -2113,6 +2113,22 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     },
   )
 
+  it.each([
+    ['on the word', 9],
+    ['on a marker drawn before the line’s first letter', 0.6],
+  ])(
+    'selects the line, and it alone, for a third press %s after a second it took itself',
+    (_, x) => {
+      const ed = createEditor(`${BOLD}\n\nnext`)
+      layOutLine(ed)
+      ed.commands.setTextSelection(2)
+      expect(doubleClick(ed, 9, 9)).toBe(true)
+      release()
+      expect(press(ed, x, 3)).toBe(true)
+      expect(range(ed)).toEqual([1, 15])
+    },
+  )
+
   it('keeps the word the browser selects when the editor writes its selection before reading it', () => {
     const ed = createEditor(BOLD)
     layOutLine(ed)

@@ -564,10 +564,12 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
           // third for no triple click, and the browser's own runs on into the next block.
           if (event.detail === 3) {
             const third = pressAt(view, event)
-            const $press = third && view.state.doc.resolve(third.char)
-            if (!$press?.parent.isTextblock) return
+            if (third === null) return
             const { tr, doc } = view.state
-            view.dispatch(tr.setSelection(TextSelection.create(doc, $press.start(), $press.end())))
+            // On a marker at the line's start the press is before its text.
+            const { $from } = Selection.near(doc.resolve(third.char))
+            if (!$from.parent.isTextblock) return
+            view.dispatch(tr.setSelection(TextSelection.create(doc, $from.start(), $from.end())))
             event.preventDefault()
             return
           }
