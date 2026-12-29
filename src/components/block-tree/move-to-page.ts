@@ -10,6 +10,7 @@
 import type { StoreApi } from 'zustand'
 
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
+import { offerUndo } from '@/hooks/undo-message'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { retryOnPoolBusy, unwrap, validationCode } from '@/lib/app-error'
@@ -114,18 +115,13 @@ export async function moveToPage({
   await load()
   reloadChangedPageStores([target.id], { reanchorUndo: false })
 
-  notify(t('moveToPage.moved', { count, title: displayPageTitle(target.title) }), {
-    cancel: {
-      label: t('moveToPage.openPage'),
-      onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
-    },
-    ...(entry !== undefined && {
-      action: {
-        label: t('action.undo'),
-        onClick: () => void takeBack(rootParentId, entry),
-      },
-    }),
-  })
+  const message = t('moveToPage.moved', { count, title: displayPageTitle(target.title) })
+  const cancel = {
+    label: t('moveToPage.openPage'),
+    onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
+  }
+  if (entry === undefined) notify(message, { cancel })
+  else offerUndo(message, entry.refs ?? [], () => void takeBack(rootParentId, entry), { cancel })
   return true
 }
 

@@ -72,7 +72,11 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
     async (attachmentId: string, newFilename: string) => {
       if (!blockId) return
       try {
-        unwrap(await commands.renameAttachment(attachmentId, newFilename))
+        const refs = unwrap(await commands.renameAttachment(attachmentId, newFilename))
+        const { rootParentId } = pageStore.getState()
+        if (rootParentId) {
+          useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
+        }
         setAttachments((prev) =>
           prev.map((a) => (a.id === attachmentId ? { ...a, filename: newFilename } : a)),
         )
@@ -88,7 +92,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
         notify.error(i18n.t('attachments.renameFailed'))
       }
     },
-    [blockId, batchProvider],
+    [blockId, pageStore, batchProvider],
   )
 
   return {

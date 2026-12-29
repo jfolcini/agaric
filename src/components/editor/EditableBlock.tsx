@@ -18,6 +18,7 @@ import type { TextPoint, TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
 import { parse } from '@/editor/markdown-serializer'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { offerUndo } from '@/hooks/undo-message'
 import { useDebouncedContentCommit } from '@/hooks/useDebouncedContentCommit'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
@@ -482,15 +483,13 @@ function EditableBlockInner({
       )
         return
       const entry = rootParentId === null ? undefined : latestUndoEntry(rootParentId)
-      notify.success(t('editor.brokenLinkRemoved'), {
-        ...(rootParentId !== null &&
-          entry !== undefined && {
-            action: {
-              label: t('action.undo'),
-              onClick: () => void undoBrokenLinkRemoval(rootParentId, entry, t),
-            },
-          }),
-      })
+      const message = t('editor.brokenLinkRemoved')
+      if (rootParentId === null || entry === undefined) {
+        notify.success(message)
+        return
+      }
+      const undo = () => void undoBrokenLinkRemoval(rootParentId, entry, t)
+      offerUndo(message, entry.refs ?? [], undo, { kind: 'success' })
     },
     [blockId, content, rootParentId, t],
   )

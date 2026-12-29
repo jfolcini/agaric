@@ -189,7 +189,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
       .getByRole('button', { name: 'Undo' })
       .click()
     await expect(
-      page.getByLabel('Notifications alt+T').getByText('Undid delete', { exact: true }),
+      page.getByLabel('Notifications alt+T').getByText('Undone', { exact: true }),
     ).toBeVisible({ timeout: BULK_WRITE_MS })
     await reopenPage(page, title)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()

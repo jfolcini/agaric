@@ -16,9 +16,9 @@ import {
   writeDates,
   type WrittenDates,
 } from '@/hooks/task-dates'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { NO_DATE } from '@/hooks/useDropDay'
-import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
-import { performPageUndo, shownText } from '@/hooks/useUndoShortcuts'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { BlockRow, OpRef, TagCacheRow } from '@/lib/bindings'
@@ -31,7 +31,6 @@ import { nextPriority } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
-import { latestUndoEntry, MAX_REVERT_OPS, type UndoStackEntry, useUndoStore } from '@/stores/undo'
 
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
 export interface BlockValueTarget {
@@ -61,71 +60,33 @@ async function writeValue(blockId: string, target: BlockValueTarget): Promise<Op
 }
 
 /**
- * Reverse a write's own ops, and re-read its pages. Those ops are above each
- * page's undo stack, which does not hold them, so the stacks start over.
+ * Put a write from outside its pages, `refs`, on the undo stack of each as one step, re-read
+ * them and the queries, and say `message` with an Undo.
  */
-export async function takeBack(pageIds: readonly string[], refs: OpRef[]): Promise<void> {
-  try {
-    for (const newestFirst of inChunks(refs.toReversed(), MAX_REVERT_OPS)) {
-      unwrap(await commands.undoOps(newestFirst))
-    }
-    notify(t('undo.undoneMessage'), { duration: 1500 })
-  } catch (err) {
-    logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
-    notify.error(t('undo.undoFailedMessage'))
-    return
-  }
-  startPagesOver(pageIds)
-  refetchQueries()
-}
-
-function startPagesOver(pageIds: readonly string[]): void {
-  if (pageIds.length === 0) return
-  for (const pageId of pageIds) useUndoStore.getState().reanchorAfterRemoteOps(pageId)
-  reloadChangedPageStores([...pageIds], { reanchorUndo: false })
-}
-
-async function undoWrite(
-  pageId: string | null,
+function recordWrite(
+  pageIds: readonly string[],
   refs: OpRef[],
-  entry: UndoStackEntry | undefined,
-): Promise<void> {
-  if (pageId !== null && entry !== undefined && latestUndoEntry(pageId) === entry) {
-    await performPageUndo(pageId)
-    refetchQueries()
-  } else {
-    // A later change sits above the write on its page's stack.
-    await takeBack(pageId === null ? [] : [pageId], refs)
+  message: string,
+  kind?: 'error',
+): void {
+  recordOffPage(pageIds, refs)
+  refetchQueries()
+  // A write that appended nothing has nothing to take back.
+  if (refs.length === 0) notify(message)
+  else {
+    const undo = () => void takeBack(pageIds, refs).then(refetchQueries)
+    offerUndo(message, refs, undo, kind && { kind })
   }
 }
 
-/**
- * After a write of `block` that appended `refs`: put it on the page's undo
- * stack, re-read the queries, and `say` the message in a toast that offers Undo.
- */
+/** `recordWrite` of one `block`. */
 export function recordBlockWrite(
   block: Pick<BlockRow, 'page_id'>,
   refs: OpRef[],
   message: UiCopy,
-  say: typeof notify | typeof notify.error = notify,
+  kind?: 'error',
 ): void {
-  const pageId = block.page_id
-  let entry: UndoStackEntry | undefined
-  if (pageId !== null && refs.length > 0) {
-    useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
-    entry = latestUndoEntry(pageId)
-    reloadChangedPageStores([pageId], { reanchorUndo: false })
-  }
-  refetchQueries()
-  say(message, {
-    // A write that appended nothing has nothing to take back.
-    ...(refs.length > 0 && {
-      action: {
-        label: t('action.undo'),
-        onClick: () => void undoWrite(pageId, refs, entry),
-      },
-    }),
-  })
+  recordWrite(block.page_id === null ? [] : [block.page_id], refs, message, kind)
 }
 
 /**
@@ -148,7 +109,7 @@ async function undoableWrite(
     return false
   }
   const { refs, refused } = written
-  if (refused) recordBlockWrite(block, refs, refused, notify.error)
+  if (refused) recordBlockWrite(block, refs, refused, 'error')
   else recordBlockWrite(block, refs, toasts.done())
   return true
 }
@@ -306,16 +267,10 @@ export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> 
     failed = true
   }
   const pageIds = [...new Set(moving.flatMap((task) => task.page_id ?? []))]
-  const undo = refs.length > 0 && {
-    action: { label: t('action.undo'), onClick: () => void takeBack(pageIds, refs) },
-  }
-  if (undo) {
-    startPagesOver(pageIds)
-    refetchQueries()
-  }
   if (failed) {
     // One of the writes may be in: its Undo takes it back.
-    notify.error(t('taskRow.moveToTodayFailed'), { ...undo })
+    if (refs.length > 0) recordWrite(pageIds, refs, t('taskRow.moveToTodayFailed'), 'error')
+    else notify.error(t('taskRow.moveToTodayFailed'))
     return refs.length > 0
   }
   const kept = tasks.length - moving.length
@@ -323,7 +278,7 @@ export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> 
     moving.length > 0 && t('taskRow.movedToToday', { count: moving.length }),
     kept > 0 && t('taskRow.repeatingNotMoved', { count: kept }),
   ]
-  notify(message.filter(Boolean).join(', '), { ...undo })
+  recordWrite(pageIds, refs, message.filter(Boolean).join(', '))
   return refs.length > 0
 }
 

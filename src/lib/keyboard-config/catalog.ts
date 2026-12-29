@@ -494,7 +494,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.withSelection',
   },
 
-  // Undo/Redo — on the open page, or in the journal the day last worked in
+  // Undo/Redo: the newest change of the view, else the open page's or the journal day's last one
   {
     id: 'undoLastPageOp',
     keys: 'Ctrl + Z',

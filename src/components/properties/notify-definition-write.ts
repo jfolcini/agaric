@@ -4,6 +4,7 @@
  * already declared) offers none.
  */
 
+import { offerUndo } from '@/hooks/undo-message'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -26,9 +27,9 @@ export function notifyDefinitionWrite(
     notify.success(message)
     return
   }
-  notify.success(message, {
+  offerUndo(message, opRefs, () => void undoDefinitionWrite(opRefs, onUndone), {
+    kind: 'success',
     ...(id !== undefined && { id }),
-    action: { label: t('action.undo'), onClick: () => void undoDefinitionWrite(opRefs, onUndone) },
   })
 }
 

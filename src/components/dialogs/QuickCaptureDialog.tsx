@@ -49,10 +49,10 @@ import { Kbd } from '@/components/ui/kbd'
 import { SheetBody } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import type { QuickCapturePrefill } from '@/hooks/useAppDialogs'
 import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -132,10 +132,11 @@ export function QuickCaptureDialog({
       if (spaceId == null) {
         throw new Error('No active space; cannot quick-capture')
       }
-      const row = unwrap(await commands.quickCaptureBlock(trimmed, spaceId))
-      // An out-of-band write: its op shifts the page's positional undo, so re-anchor too.
-      reloadChangedPageStores(row.page_id == null ? undefined : [row.page_id])
-      notify.success(t('quickCapture.successToast'))
+      const { page_id, op_refs } = unwrap(await commands.quickCaptureBlock(trimmed, spaceId))
+      const pageIds = page_id === null ? [] : [page_id]
+      recordOffPage(pageIds, op_refs)
+      const undo = () => void takeBack(pageIds, op_refs)
+      offerUndo(t('quickCapture.successToast'), op_refs, undo, { kind: 'success' })
       setContent('')
       onOpenChange(false)
     } catch (err) {

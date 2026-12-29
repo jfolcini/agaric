@@ -35,7 +35,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
 /** The first day of the journal period `date` falls in; agenda and stream have none. */
-function periodStart(mode: JournalMode, date: Date): string {
+export function periodStart(mode: JournalMode, date: Date): string {
   if (mode === 'daily') return format(date, 'yyyy-MM-dd')
   if (mode === 'weekly') return format(getWeekRange(date).start, 'yyyy-MM-dd')
   if (mode === 'monthly') return format(date, 'yyyy-MM-01')

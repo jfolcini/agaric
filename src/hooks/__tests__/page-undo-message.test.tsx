@@ -214,7 +214,7 @@ describe('the message of a page undo or redo (#7599)', () => {
     await expectMessage('Undid property change')
   })
 
-  it('says only the kind of change for a block of a page that is not open', async () => {
+  it('names the block of a page that is not open too', async () => {
     const id = idOf('First idea')
     act(unmountPage)
     const { op_refs } = dispatch('edit_block', { blockId: id, toText: 'Reworded' }) as {
@@ -224,7 +224,7 @@ describe('the message of a page undo or redo (#7599)', () => {
     act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
 
     expect(await undo()).toBe(true)
-    await expectMessage('Undid edit')
+    await expectMessage('Undid edit: “First idea”')
     expect(stored()).toEqual(['First idea', 'Second idea', 'Third idea'])
   })
 

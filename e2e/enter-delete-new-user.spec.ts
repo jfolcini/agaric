@@ -196,7 +196,7 @@ test.describe('Deleting a block @editor @journal', () => {
 
     await deleteBlockViaContextMenu(page, rows(page).filter({ hasText: 'parent' }).first())
     await expect(rows(page)).toHaveCount(0)
-    const toast = toasts(page).filter({ hasText: 'Block deleted' })
+    const toast = toasts(page).filter({ hasText: 'Deleted “parent”' })
     await expect(toast).toHaveCount(1)
     await toast.getByRole('button', { name: 'Undo' }).click()
 

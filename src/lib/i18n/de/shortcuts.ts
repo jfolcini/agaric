@@ -107,8 +107,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.cutBlocks':
     'Ausgewählte Blöcke ausschneiden, oder den Block mit der Schreibmarke samt allem darunter',
   'keyboard.pasteBlocks': 'Unter den ausgewählten Blöcken einfügen',
-  'keyboard.undoLastPageOp': 'Letzte Seitenoperation rückgängig machen',
-  'keyboard.redoLastUndoneOp': 'Zuletzt rückgängig gemachte Operation wiederholen',
+  'keyboard.undoLastPageOp': 'Letzte Änderung rückgängig machen',
+  'keyboard.redoLastUndoneOp': 'Zuletzt Rückgängiggemachtes wiederholen',
   'keyboard.listToggleSelection': 'Auswahl des Eintrags umschalten',
   'keyboard.listSelectAll': 'Alle Einträge auswählen',
   'keyboard.listClearSelection': 'Auswahl aufheben',

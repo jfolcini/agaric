@@ -884,7 +884,7 @@ describe('BlockListItem — one task row (#7040)', () => {
       })
       badge.focus()
       await userEvent.setup().keyboard(key)
-      await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalledWith(message, expect.anything()))
+      await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalledWith(message))
       expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'priority', to]])
       // The row opens its block on a click, Enter and Space; these are the badge's.
       expect(onClick).not.toHaveBeenCalled()

@@ -13,7 +13,7 @@ use crate::materializer::Materializer;
 use agaric_core::base64_bytes::Base64Bytes;
 use agaric_core::error::AppError;
 use agaric_core::ulid::{AttachmentId, BlockId};
-use agaric_store::op::OpPayload;
+use agaric_store::op::{OpPayload, OpRef};
 use agaric_store::op_log;
 use agaric_store::pagination::{Cursor, PageRequest, PageResponse, build_page_response};
 
@@ -1121,21 +1121,23 @@ pub async fn delete_attachment<R: tauri::Runtime>(
     .map_err(sanitize_internal_error)
 }
 
-/// Tauri command: rename an attachment. Delegates to [`rename_attachment_inner`].
+/// Tauri command: rename an attachment, answering the op it appended. Delegates to
+/// [`rename_attachment_inner`].
 #[tauri::command]
 pub async fn rename_attachment(
     ctx: State<'_, WriteCtx>,
     attachment_id: AttachmentId,
     new_filename: String,
-) -> Result<(), AppError> {
-    rename_attachment_inner(
+) -> Result<Vec<OpRef>, AppError> {
+    capture_op_refs(rename_attachment_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),
         attachment_id,
         new_filename,
-    )
+    ))
     .await
+    .map(|renamed| renamed.op_refs)
     .map_err(sanitize_internal_error)
 }
 

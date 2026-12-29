@@ -275,14 +275,11 @@ export const history: Record<string, string> = {
   'trash.itemsInBatch_other': '+{{count}} blocks',
 
   // Translators: Brief pop-up messages (toasts) after undo (Ctrl+Z) or redo (Ctrl+Y) of page
-  // changes, outside text editing. journalNoDayMessage: shown in the Journal before any day's block
-  // was edited; agendaMessage in its Agenda, which has no days to click. nothingLeft: every change
-  // made since the page was opened is undone already; its button openHistory opens the page's
-  // history. batchUnavailable: an undo of several changes at once failed.
-  // The journal's Ctrl+Z / Ctrl+Y act on the day last worked in; this
-  // says so when no day was worked in yet.
-  'undo.journalNoDayMessage': "Click a day's block first — undo works on the day you last edited",
-  'undo.agendaMessage': "Nothing to undo here. Open the task's page to undo a change there.",
+  // changes, outside text editing. nothingInView: Ctrl+Z or Ctrl+Y in the Journal when nothing was
+  // changed, or undone, since that view was opened. nothingLeft: every change made since the page
+  // was opened is undone already; its button openHistory opens the page's history.
+  // batchUnavailable: an undo of several changes at once failed.
+  'undo.nothingInView': 'Nothing to undo or redo in this view.',
   'undo.nothingLeft': 'Nothing left to undo from this visit.',
   'undo.openHistory': 'Open history',
   'undo.undoneMessage': 'Undone',
@@ -301,6 +298,9 @@ export const history: Record<string, string> = {
   // `undo.named` puts the changed block's first line after it, also after a redo: {{what}} is one of
   // these texts.
   'undo.named': '{{what}}: “{{text}}”',
+  // Translators: undo.deleted is the message after one block or page is deleted, with an Undo button;
+  // {{text}} = its first line or its title.
+  'undo.deleted': 'Deleted “{{text}}”',
   // Translators: undo.stale answers a press of the message's Redo or Undo button that came after another change.
   'undo.stale': 'The page has changed since, so that is no longer possible',
   'undo.changes_one': 'Undid {{count}} change',
@@ -360,10 +360,13 @@ export const history: Record<string, string> = {
   'history.restoreToHereTouchLabel': 'Go back',
 
   // Translators: Confirmation dialog of "Go back to here": title and body; {{timestamp}} = the
-  // entry's date and time, e.g. "Jun 17, 2026, 2:05 PM". "That" = this point in time; "this" = going back.
+  // entry's date and time, e.g. "Jun 17, 2026, 2:05 PM"; {{page}} = the page whose history is shown.
+  // "That" = this point in time; "this" = going back.
   'history.restoreToTitle': 'Go back to {{timestamp}}?',
-  'history.restoreToDescription':
-    'Every change made after that is undone, except things deleted for good. You can undo this too.',
+  'history.restoreAllToDescription':
+    'Every change made after that is undone, on every page of all your spaces, except things deleted for good. To undo a single change, select it and revert it instead. You can undo this too.',
+  'history.restorePageToDescription':
+    'Every change made after that on the page “{{page}}” is undone, except things deleted for good. To undo a single change, select it and revert it instead. You can undo this too.',
 
   // Translators: Toasts after "Go back to here": {{count}} = changes reverted, or changes that
   // cannot be reverted and were skipped; then the failure message.

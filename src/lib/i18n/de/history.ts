@@ -150,10 +150,8 @@ export const history: Record<string, string> = {
   'trash.clearFilter': 'Filter löschen',
   'trash.itemsInBatch_one': '+{{count}} Block',
   'trash.itemsInBatch_other': '+{{count}} Blöcke',
-  'undo.journalNoDayMessage':
-    'Klicke zuerst auf einen Block eines Tages – Rückgängig wirkt auf den Tag, den du zuletzt bearbeitet hast',
-  'undo.agendaMessage':
-    'Hier gibt es nichts rückgängig zu machen. Öffne die Seite der Aufgabe, um dort eine Änderung rückgängig zu machen.',
+  'undo.nothingInView':
+    'In dieser Ansicht gibt es nichts rückgängig zu machen oder zu wiederholen.',
   'undo.nothingLeft': 'Aus diesem Besuch gibt es nichts mehr rückgängig zu machen.',
   'undo.openHistory': 'Verlauf öffnen',
   'undo.undoneMessage': 'Rückgängig gemacht',
@@ -163,6 +161,7 @@ export const history: Record<string, string> = {
   'undo.batchUnavailable': 'Rückgängig machen fehlgeschlagen; es wurde nichts rückgängig gemacht.',
   'undo.otherPageFirst': 'Mach zuerst die neuere Änderung auf der anderen Seite rückgängig',
   'undo.named': '{{what}}: „{{text}}“',
+  'undo.deleted': '„{{text}}“ gelöscht',
   'undo.stale': 'Die Seite wurde seitdem geändert, daher geht das nicht mehr',
   'undo.changes_one': '{{count}} Änderung rückgängig gemacht',
   'undo.changes_other': '{{count}} Änderungen rückgängig gemacht',
@@ -205,8 +204,10 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip': 'Macht jede Änderung nach dieser rückgängig.',
   'history.restoreToHereTouchLabel': 'Zurückgehen',
   'history.restoreToTitle': 'Zum Stand vom {{timestamp}} zurückgehen?',
-  'history.restoreToDescription':
-    'Jede spätere Änderung wird rückgängig gemacht, außer endgültig Gelöschtem. Auch das Zurückgehen kannst du rückgängig machen.',
+  'history.restoreAllToDescription':
+    'Jede spätere Änderung auf allen Seiten in allen deinen Bereichen wird rückgängig gemacht, außer endgültig Gelöschtem. Um nur eine Änderung rückgängig zu machen, wähle sie aus und setze sie zurück. Auch das Zurückgehen kannst du rückgängig machen.',
+  'history.restorePageToDescription':
+    'Jede spätere Änderung auf der Seite „{{page}}“ wird rückgängig gemacht, außer endgültig Gelöschtem. Um nur eine Änderung rückgängig zu machen, wähle sie aus und setze sie zurück. Auch das Zurückgehen kannst du rückgängig machen.',
   'history.restoreSuccess_one': '{{count}} Operation erfolgreich zurückgesetzt',
   'history.restoreSuccess_other': '{{count}} Operationen erfolgreich zurückgesetzt',
   'history.restoreSkipped_one': '{{count}} nicht umkehrbare Operation wurde übersprungen',

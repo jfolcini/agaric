@@ -4,7 +4,9 @@ import type { StoreApi } from 'zustand'
 
 import { setPriorityOnBlocks } from '@/components/block-tree/use-block-properties'
 import { moveTasks, tagBlocks } from '@/hooks/block-value-write'
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { NO_DATE } from '@/hooks/useDropDay'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
 import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
@@ -307,18 +309,15 @@ export function useBlockMultiSelect({
         )
       } else if (rootParentId) {
         // One Undo for the whole batch, as a single block's delete offers.
-        const pageId = rootParentId
-        notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }), {
-          duration: 5000,
-          action: {
-            label: t('action.undo'),
-            onClick: () => {
-              void useUndoStore
-                .getState()
-                .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load())
-            },
-          },
-        })
+        const [only] = deleted
+        const text =
+          deleted.length === 1 ? shownText(blocksById.get(only as string)?.content ?? '') : ''
+        const message =
+          text === ''
+            ? t('blockTree.deletedMessageUndo', { count: deleted.length })
+            : t('undo.deleted', { text })
+        const undo = () => void takeBack([rootParentId], opRefs)
+        offerUndo(message, opRefs, undo, { kind: 'success' })
       } else {
         notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }))
       }

@@ -149,10 +149,7 @@ export const history: Record<string, string> = {
   'trash.clearFilter': 'Limpar filtro',
   'trash.itemsInBatch_one': '+{{count}} bloco',
   'trash.itemsInBatch_other': '+{{count}} blocos',
-  'undo.journalNoDayMessage':
-    'Clique primeiro em um bloco de um dia — desfazer atua no dia que você editou por último',
-  'undo.agendaMessage':
-    'Nada para desfazer aqui. Abra a página da tarefa para desfazer uma alteração lá.',
+  'undo.nothingInView': 'Nada para desfazer nem refazer nesta visualização.',
   'undo.nothingLeft': 'Não há mais nada para desfazer desta visita.',
   'undo.openHistory': 'Abrir histórico',
   'undo.undoneMessage': 'Desfeito',
@@ -162,6 +159,7 @@ export const history: Record<string, string> = {
   'undo.batchUnavailable': 'Não foi possível desfazer; nada foi desfeito.',
   'undo.otherPageFirst': 'Desfaz primeiro a alteração mais recente na outra página',
   'undo.named': '{{what}}: “{{text}}”',
+  'undo.deleted': 'Excluído: “{{text}}”',
   'undo.stale': 'A página mudou desde então, por isso já não é possível',
   'undo.changes_one': '{{count}} alteração desfeita',
   'undo.changes_other': '{{count}} alterações desfeitas',
@@ -204,8 +202,10 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip': 'Desfaz todas as alterações feitas depois desta.',
   'history.restoreToHereTouchLabel': 'Voltar',
   'history.restoreToTitle': 'Voltar para {{timestamp}}?',
-  'history.restoreToDescription':
-    'Todas as alterações feitas depois são desfeitas, exceto o que foi excluído permanentemente. Você também pode desfazer essa volta.',
+  'history.restoreAllToDescription':
+    'Todas as alterações feitas depois são desfeitas, em todas as páginas de todos os seus espaços, exceto o que foi excluído permanentemente. Para desfazer uma só alteração, selecione-a e reverta-a. Você também pode desfazer essa volta.',
+  'history.restorePageToDescription':
+    'Todas as alterações feitas depois na página “{{page}}” são desfeitas, exceto o que foi excluído permanentemente. Para desfazer uma só alteração, selecione-a e reverta-a. Você também pode desfazer essa volta.',
   'history.restoreSuccess_one': '{{count}} operação revertida com sucesso',
   'history.restoreSuccess_other': '{{count}} operações revertidas com sucesso',
   'history.restoreSkipped_one': '{{count}} operação irreversível foi ignorada',

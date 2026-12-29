@@ -12,7 +12,7 @@
  * text as soon as the paste returns, before the reload (`onPasted`). For the
  * same reason a pending debounced commit is flushed first (`flushActiveDraft`,
  * as the slash commands do), and the toast's actions leave the pasted blocks
- * before they undo. After the reload the caret goes where a text editor leaves
+ * before they undo, and put the caret back in the block pasted into after it. After the reload the caret goes where a text editor leaves
  * it: at the end of what was pasted.
  *
  * A paste of several blocks from elsewhere raises a toast: **Undo** reverts the
@@ -28,6 +28,7 @@ import type { StoreApi } from 'zustand'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parse } from '@/editor/markdown-serializer'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { t } from '@/lib/i18n'
@@ -115,14 +116,18 @@ async function takeBack(
     notify(t('block.pasteUndoStale'))
     return
   }
-  const focus = useBlockStore.getState()
-  const focused = focus.focusedBlockId
-  if (focused === target.blockId || (focused !== null && pasted.includes(focused))) {
-    focus.setFocused(null)
+  const focused = useBlockStore.getState().focusedBlockId
+  const inPaste = focused === target.blockId || (focused !== null && pasted.includes(focused))
+  if (inPaste) useBlockStore.getState().setFocused(null)
+  if ((await performPageUndo(pageId)) && literal !== undefined) {
+    const { asText, baseText } = literal
+    await target.pageStore.getState().edit(target.blockId, asText, { baseText })
   }
-  if (!(await performPageUndo(pageId)) || literal === undefined) return
-  const { asText, baseText } = literal
-  await target.pageStore.getState().edit(target.blockId, asText, { baseText })
+  if (!inPaste || useBlockStore.getState().focusedBlockId !== null) return
+  const back = target.pageStore.getState().blocksById.get(target.blockId)
+  if (back === undefined) return
+  useBlockStore.getState().setFocused(back.id)
+  target.rovingEditor().mount(back.id, back.content ?? '', { cursorPlacement: 'end' })
 }
 
 /** Paste `payload` into the target block; see the module doc. */
@@ -155,8 +160,7 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
     notify(message)
     return
   }
-  notify(message, {
-    action: { label: t('action.undo'), onClick: () => void takeBack(target, pageId, entry, ids) },
+  offerUndo(message, entry.refs ?? [], () => void takeBack(target, pageId, entry, ids), {
     ...(asText !== undefined && {
       cancel: {
         label: t('block.pasteAsText'),

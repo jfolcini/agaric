@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import {
+  isUndone,
   isWithinUndoGroup,
   latestUndoEntry,
   MAX_COALESCED_UNDO_REFS,
   MAX_REDO_STACK,
   MAX_REVERT_OPS,
   MAX_UNDO_STACK,
+  newestInView,
   NOTHING_LEFT,
   useUndoStore,
 } from '@/stores/undo'
@@ -19,8 +21,6 @@ import { holdUndo } from '@/stores/undo-holds'
 // `onNewAction` time are reverted by exact ref instead (`undoOp` for a single
 // op, ONE atomic `undoOps` for a coalesced group); `undoPageGroup` remains
 // the positional fallback for ref-less entries and pre-tracking history.
-// `listPageHistory` backs `undoDeleteOf`, moved in from
-// SortableBlock's old `undoSwipeDelete`.
 // The store calls `commands.*` from `@/lib/bindings` directly; the
 // spies resolve the `{ status: 'ok', data }` envelope `unwrap` expects.
 const spies = vi.hoisted(() => ({
@@ -28,7 +28,6 @@ const spies = vi.hoisted(() => ({
   undoOp: vi.fn(),
   undoOps: vi.fn(),
   redoPageOp: vi.fn(),
-  listPageHistory: vi.fn(),
 }))
 
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -54,22 +53,17 @@ vi.mock('@/lib/announcer', () => ({
 
 import { toast } from 'sonner'
 
-import { announce } from '@/lib/announcer'
-import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
+import type { OpRef } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
-import { useSpaceStore } from '@/stores/space'
 
 const mockedUndoPageGroup = spies.undoPageGroup
 const mockedUndoOp = spies.undoOp
 const mockedUndoOps = spies.undoOps
 const mockedRedoPageOp = spies.redoPageOp
-const mockedListPageHistory = spies.listPageHistory
-const mockedAnnounce = vi.mocked(announce)
 
 const ok = <T>(data: T) => ({ status: 'ok' as const, data })
 const mockedLogger = vi.mocked(logger)
 const mockedToastWarning = vi.mocked(toast.warning)
-const mockedToastError = vi.mocked(toast.error)
 const mockedToastDefault = vi.mocked(toast)
 
 /** Helper — build a mock UndoResult. */
@@ -2244,398 +2238,115 @@ describe('useUndoStore', () => {
     })
   })
 
-  describe('undoDeleteOf (#2901, finding 42; #4328)', () => {
-    const DELETE_REF = { device_id: 'dev-1', seq: 5 }
-    // `undoDeleteOf` does not reach into `@/stores/page-blocks` itself (that
-    // would close an `undo.ts <-> page-blocks.ts` import cycle);
-    // the caller supplies the page reload as a callback, so tests pass this
-    // mock directly as the third argument instead of mocking `getPageStore`.
-    const mockLoad = vi.fn().mockResolvedValue(undefined)
-
-    function historyEntry(
-      opType: string,
-      blockId: string,
-      opRef: { device_id: string; seq: number },
-      isReplicated = false,
-    ): HistoryEntry {
-      return {
-        device_id: opRef.device_id,
-        seq: opRef.seq,
-        op_type: opType,
-        payload: JSON.stringify({ block_id: blockId }),
-        created_at: 1000 + opRef.seq,
-        is_replicated: isReplicated,
-        agent: null,
-      }
-    }
-
-    function historyPage(items: HistoryEntry[]): PageResponse<HistoryEntry> {
-      return { items, next_cursor: null, has_more: false, total_count: null }
-    }
-
+  describe('takeBack (a message’s Undo)', () => {
+    // A ref stays undone, so each test has a device of its own.
+    let device = 0
     beforeEach(() => {
-      mockLoad.mockClear()
-      // The history scan carries the active space.
-      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      device += 1
+    })
+    const refs = (...seqs: number[]): OpRef[] =>
+      seqs.map((seq) => ({ device_id: `take-back-${device}`, seq }))
+    const stackOf = (pageId: string) =>
+      useUndoStore
+        .getState()
+        .pages.get(pageId)
+        ?.undoStack.map((entry) => entry.refs)
+    const answer = () => {
+      mockedUndoOps.mockImplementation(async (chunk: OpRef[]) =>
+        ok(chunk.map((ref) => makeUndoResult({ seq: ref.seq }))),
+      )
+      mockedUndoOp.mockImplementation(async (ref: OpRef) => ok(makeUndoResult({ seq: ref.seq })))
+    }
+
+    it('undoes one op by its ref, and several in one call, newest first', async () => {
+      answer()
+      await useUndoStore.getState().takeBack(refs(5))
+      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(refs(5)[0])
+      await useUndoStore.getState().takeBack(refs(6, 7))
+      expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith(refs(7, 6))
+      expect(isUndone(refs(5, 6, 7))).toBe(true)
+      expect(isUndone(refs(5, 8))).toBe(false)
+      expect(isUndone([])).toBe(false)
     })
 
-    // No active space: the undo is refused before any IPC.
-    it('refuses without an active space: no history scan, no undo op', async () => {
-      useSpaceStore.setState({ currentSpaceId: null })
+    // `undo_ops` refuses more than `MAX_REVERT_OPS` refs in one call.
+    it('undoes more refs than one undoOps takes in chunks within the cap, newest chunk first', async () => {
+      answer()
+      const all = refs(...Array.from({ length: MAX_REVERT_OPS + 1 }, (_, i) => i + 1))
 
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
+      await useUndoStore.getState().takeBack(all)
 
-      expect(mockedListPageHistory).not.toHaveBeenCalled()
-      expect(mockedUndoOp).not.toHaveBeenCalled()
-      expect(mockLoad).not.toHaveBeenCalled()
+      const newestFirst = all.toReversed()
+      expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith(newestFirst.slice(0, MAX_REVERT_OPS))
+      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(newestFirst[MAX_REVERT_OPS])
     })
 
-    it('undoes the delete by its exact (device_id, seq) ref', async () => {
-      mockedListPageHistory.mockResolvedValue(
-        ok(historyPage([historyEntry('delete_block', 'BLOCK_SWIPE', DELETE_REF)])),
-      )
-      mockedUndoOp.mockResolvedValue(ok(makeUndoResult({ deviceId: 'dev-1', seq: 5 })))
+    it('takes what it undid off every page’s stack, so the next Ctrl+Z goes on below it (#7599)', async () => {
+      answer()
+      const { onNewAction, undo, takeBack } = useUndoStore.getState()
+      onNewAction('page1', refs(3), undefined, { merge: false })
+      // Its refs share an entry with an edit of the same moment, which stays.
+      onNewAction('page1', refs(6, 9, 7), undefined, { merge: false })
+      onNewAction('page2', refs(6, 7), undefined, { merge: false })
+      onNewAction('page1', refs(6), undefined, { merge: false })
 
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
+      await takeBack(refs(6, 7))
 
-      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(DELETE_REF)
-      expect(mockedRedoPageOp).not.toHaveBeenCalled()
+      expect(stackOf('page1')).toEqual([refs(9), refs(3)])
+      expect(stackOf('page2')).toEqual([])
+      await undo('page1')
+      await undo('page1')
+      mockedUndoPageGroup.mockResolvedValueOnce(ok([]))
+      expect(await undo('page1')).toBe(NOTHING_LEFT)
     })
 
-    it('targets the delete, not the op above it, when the tap-time flush landed an edit on top', async () => {
-      // Newest-first page history at tap time: the tap's own blur-flush edit
-      // of ANOTHER block sits above the delete.
-      mockedListPageHistory.mockResolvedValue(
-        ok(
-          historyPage([
-            historyEntry('edit_block', 'BLOCK_EDITED', { device_id: 'dev-1', seq: 6 }),
-            historyEntry('delete_block', 'BLOCK_SWIPE', DELETE_REF),
-          ]),
-        ),
-      )
-      mockedUndoOp.mockResolvedValue(ok(makeUndoResult({ deviceId: 'dev-1', seq: 5 })))
+    it('leaves an entry without refs where it is', async () => {
+      answer()
+      const { onNewAction, takeBack } = useUndoStore.getState()
+      onNewAction('page1')
+      onNewAction('page1', refs(6, 7), undefined, { merge: false })
 
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
+      await takeBack(refs(6, 7))
 
-      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(DELETE_REF)
+      expect(stackOf('page1')).toEqual([null])
     })
 
-    // ------------------------------------------------------------------
-    // The case the issue names: ONE prior undo.
-    //
-    // `listPageHistory` returns EVERY row (no `is_undo` filter), so the reverse
-    // op a prior Ctrl+Z appended sits in the list but not in the undo walk, and
-    // the delete's LIST index (1) would address the wrong row in the WALK (the
-    // older edit at seq 5). The ref-addressed undo reverses the delete itself.
-    // ------------------------------------------------------------------
-    it('targets the right op after a prior undo already appended a reverse row (#4328)', async () => {
-      const REVERSE_ROW = { device_id: 'dev-1', seq: 7 }
-      const SWIPE_DELETE = { device_id: 'dev-1', seq: 6 }
-      const OLDER_EDIT = { device_id: 'dev-1', seq: 5 }
+    it('takes only what Ctrl+Z has not taken back already', async () => {
+      answer()
+      const { onNewAction, undo, takeBack } = useUndoStore.getState()
+      onNewAction('page1', refs(6), undefined, { merge: false })
+      onNewAction('page1', refs(7), undefined, { merge: false })
+      await undo('page1')
+      mockedUndoOp.mockClear()
 
-      // Newest-first, exactly as `list_page_history` returns it.
-      mockedListPageHistory.mockResolvedValue(
-        ok(
-          historyPage([
-            // The reverse op a prior Ctrl+Z appended (`is_undo = 1` in the
-            // op-log). `HistoryEntry` does not expose that flag — which is
-            // precisely why the old client-side index could not compensate.
-            historyEntry('edit_block', 'BLOCK_EDITED', REVERSE_ROW),
-            historyEntry('delete_block', 'BLOCK_SWIPE', SWIPE_DELETE),
-            historyEntry('edit_block', 'BLOCK_EDITED', OLDER_EDIT),
-          ]),
-        ),
-      )
+      await takeBack(refs(6, 7))
 
-      // Seqs left reversed at the end of the interaction — the NET effect, so
-      // a mis-undo that gets rolled back does not count. `new_op_ref.seq` is
-      // `100 + seq`, which is how `redoPageOp` finds what to un-reverse.
-      const reversed: number[] = []
-
-      mockedUndoOp.mockImplementation((opRef: OpRef) => {
-        reversed.push(opRef.seq)
-        return Promise.resolve(
-          ok(
-            makeUndoResult({ deviceId: opRef.device_id, seq: opRef.seq, newSeq: 100 + opRef.seq }),
-          ),
-        )
-      })
-      mockedRedoPageOp.mockImplementation((_undoDeviceId: string, undoSeq: number) => {
-        const at = reversed.indexOf(undoSeq - 100)
-        if (at >= 0) reversed.splice(at, 1)
-        return Promise.resolve(
-          ok(makeUndoResult({ deviceId: 'dev-1', seq: undoSeq, isRedo: true })),
-        )
-      })
-
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
-
-      // The substantive claim: the swipe's own delete (seq 6) is what ends up
-      // reversed, and nothing else does.
-      expect(reversed).toEqual([SWIPE_DELETE.seq])
-      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(SWIPE_DELETE)
-      expect(mockedRedoPageOp).not.toHaveBeenCalled()
-      expect(mockedToastError).not.toHaveBeenCalled()
-      expect(mockLoad).toHaveBeenCalledTimes(1)
+      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(refs(6)[0])
+      await takeBack(refs(6, 7))
+      expect(mockedUndoOp).toHaveBeenCalledTimes(1)
     })
 
-    // A peer's delete of the same block lands as an append-only AUDIT
-    // row (`is_replicated = 1`, migration 0099): listed, never applied here,
-    // and rejected outright by `undo_op`. Selecting it would make the toast a
-    // guaranteed error (and, pre-#4328, shifted the positional index by one).
-    // Non-tautology: dropping the `!entry.is_replicated` guard picks seq 9.
-    it('skips a replicated foreign delete of the same block and undoes the local one', async () => {
-      const FOREIGN_DELETE = { device_id: 'peer-9', seq: 9 }
-      const LOCAL_DELETE = { device_id: 'dev-1', seq: 4 }
-      mockedListPageHistory.mockResolvedValue(
-        ok(
-          historyPage([
-            historyEntry('delete_block', 'BLOCK_SWIPE', FOREIGN_DELETE, true),
-            historyEntry('delete_block', 'BLOCK_SWIPE', LOCAL_DELETE),
-          ]),
-        ),
-      )
-      mockedUndoOp.mockResolvedValue(ok(makeUndoResult({ deviceId: 'dev-1', seq: 4 })))
+    it('counts an op undone in History as done', async () => {
+      const error = { kind: 'validation', message: 'x', code: 'AlreadyReversed' } as const
+      mockedUndoOp.mockResolvedValueOnce({ status: 'error', error })
+      useUndoStore.getState().onNewAction('page1', refs(6))
 
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
+      await useUndoStore.getState().takeBack(refs(6))
 
-      expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(LOCAL_DELETE)
+      expect(isUndone(refs(6))).toBe(true)
+      expect(stackOf('page1')).toEqual([])
     })
 
-    it('on success: clears the redo, notifies, and refreshes the page store', async () => {
-      mockedListPageHistory.mockResolvedValue(
-        ok(historyPage([historyEntry('delete_block', 'BLOCK_SWIPE', DELETE_REF)])),
-      )
-      mockedUndoOp.mockResolvedValue(ok(makeUndoResult({ deviceId: 'dev-1', seq: 5 })))
+    it('a refused later chunk rejects and leaves its own refs on the stack', async () => {
+      const all = refs(...Array.from({ length: MAX_REVERT_OPS + 2 }, (_, i) => i + 1))
+      useUndoStore.getState().onNewAction('page1', all)
+      mockedUndoOps
+        .mockResolvedValueOnce(ok([makeUndoResult({ seq: 1 })]))
+        .mockRejectedValueOnce(new Error('refused'))
 
-      // What a prior Ctrl+Z leaves to redo. This undo bypasses the stacks, so it has to clear it.
-      useUndoStore.setState({
-        pages: new Map([
-          [
-            'page1',
-            {
-              undoStack: [],
-              redoStack: [{ device_id: 'dev-1', seq: 99 }],
-              redoGroupSizes: [1],
-            },
-          ],
-        ]),
-      })
+      await expect(useUndoStore.getState().takeBack(all)).rejects.toThrow('refused')
 
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
-
-      const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.redoStack).toEqual([])
-      expect(pageState?.redoGroupSizes).toEqual([])
-
-      expect(mockedToastDefault).toHaveBeenCalledExactlyOnceWith('Undid delete', { duration: 1500 })
-      expect(mockedAnnounce).not.toHaveBeenCalled()
-      expect(mockedToastError).not.toHaveBeenCalled()
-      expect(mockLoad).toHaveBeenCalledTimes(1)
-    })
-
-    it('surfaces an error (and does not undo) when the delete op cannot be found', async () => {
-      mockedListPageHistory.mockResolvedValue(
-        ok(
-          historyPage([historyEntry('edit_block', 'BLOCK_OTHER', { device_id: 'dev-1', seq: 9 })]),
-        ),
-      )
-
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
-
-      expect(mockedUndoOp).not.toHaveBeenCalled()
-      expect(mockedToastError).toHaveBeenCalledTimes(1)
-      expect(mockedLogger.warn).toHaveBeenCalledWith(
-        'UndoStore',
-        'swipe-delete undo: delete op not found in page history',
-        { pageId: 'page1', blockId: 'BLOCK_SWIPE' },
-      )
-      expect(mockedToastDefault).not.toHaveBeenCalled()
-    })
-
-    it('surfaces an error when the history read rejects (IPC failure path)', async () => {
-      const err = new Error('backend down')
-      mockedListPageHistory.mockRejectedValue(err)
-
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
-
-      expect(mockedUndoOp).not.toHaveBeenCalled()
-      expect(mockedToastError).toHaveBeenCalledTimes(1)
-      expect(mockedLogger.error).toHaveBeenCalledWith(
-        'UndoStore',
-        'swipe-delete undo failed',
-        { pageId: 'page1', blockId: 'BLOCK_SWIPE' },
-        err,
-      )
-    })
-
-    // Restoring the swiped block would revive a taken name: the
-    // toast says so instead of "Undo failed".
-    it('shows the refusal in its own words when undoOp refuses a taken name', async () => {
-      mockedListPageHistory.mockResolvedValue(
-        ok(historyPage([historyEntry('delete_block', 'BLOCK_SWIPE', DELETE_REF)])),
-      )
-      const message = "a page titled 'Home' already exists in this space"
-      mockedUndoOp.mockRejectedValue({ kind: 'validation', code: 'DuplicatePageTitle', message })
-
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
-
-      expect(mockedToastError).toHaveBeenCalledWith(message)
-    })
-
-    // The backend's reject rules now land on the exact row the toast
-    // promised (replicated / already-reversed / is-an-undo-op). Nothing is
-    // retried and nothing is rolled back: `undoOp` is atomic, so a rejection
-    // means nothing was applied.
-    it('surfaces an error, without any rollback, when undoOp rejects the target', async () => {
-      mockedListPageHistory.mockResolvedValue(
-        ok(historyPage([historyEntry('delete_block', 'BLOCK_SWIPE', DELETE_REF)])),
-      )
-      const err = new Error('already reversed')
-      mockedUndoOp.mockRejectedValue(err)
-
-      await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
-
-      expect(mockedRedoPageOp).not.toHaveBeenCalled()
-      expect(mockLoad).not.toHaveBeenCalled()
-      expect(mockedToastError).toHaveBeenCalledTimes(1)
-      expect(mockedLogger.error).toHaveBeenCalledWith(
-        'UndoStore',
-        'swipe-delete undo failed',
-        { pageId: 'page1', blockId: 'BLOCK_SWIPE' },
-        err,
-      )
-    })
-
-    // The batch bar's Undo: the refs one batch delete returned, undone
-    // as they are, with no history scan.
-    describe('a batch delete', () => {
-      const ROOT_A = { device_id: 'dev-1', seq: 6 }
-      const ROOT_B = { device_id: 'dev-1', seq: 7 }
-
-      it('undoes the refs in one undoOps, newest first, without a history scan', async () => {
-        mockedUndoOps.mockResolvedValue(
-          ok([makeUndoResult({ seq: 7 }), makeUndoResult({ seq: 6 })]),
-        )
-
-        await useUndoStore.getState().undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
-
-        expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith([ROOT_B, ROOT_A])
-        expect(mockedListPageHistory).not.toHaveBeenCalled()
-        expect(mockedUndoOp).not.toHaveBeenCalled()
-        expect(mockedToastError).not.toHaveBeenCalled()
-        expect(mockedToastDefault).toHaveBeenCalledExactlyOnceWith('Undid delete', {
-          duration: 1500,
-        })
-        expect(mockLoad).toHaveBeenCalledTimes(1)
-      })
-
-      // `undo_ops` refuses more than `MAX_REVERT_OPS` refs in one call.
-      it('undoes more refs than one undoOps takes in chunks within the cap, newest chunk first', async () => {
-        const refs = Array.from({ length: MAX_REVERT_OPS + 1 }, (_, i) => ({
-          device_id: 'dev-1',
-          seq: i + 1,
-        }))
-        mockedUndoOps.mockImplementation(async (chunk: OpRef[]) =>
-          chunk.length > MAX_REVERT_OPS
-            ? Promise.reject(new Error('more than one undo can take back'))
-            : ok(chunk.map((ref) => makeUndoResult({ seq: ref.seq }))),
-        )
-        mockedUndoOp.mockImplementation(async (ref: OpRef) => ok(makeUndoResult({ seq: ref.seq })))
-
-        await useUndoStore.getState().undoDeleteOf('page1', refs, mockLoad)
-
-        const newestFirst = refs.toReversed()
-        expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith(newestFirst.slice(0, MAX_REVERT_OPS))
-        expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(newestFirst[MAX_REVERT_OPS])
-        expect(mockedToastError).not.toHaveBeenCalled()
-        expect(mockLoad).toHaveBeenCalledTimes(1)
-      })
-
-      it('takes what it undid off the stack, so the next Ctrl+Z goes on below it (#7599)', async () => {
-        const TYPED = { device_id: 'dev-1', seq: 3 }
-        const { onNewAction, undo, undoDeleteOf } = useUndoStore.getState()
-        onNewAction('page1', [TYPED], undefined, { merge: false })
-        // The delete's refs share an entry with an edit of the same moment, which stays.
-        onNewAction('page1', [ROOT_A, { device_id: 'dev-1', seq: 9 }, ROOT_B], undefined, {
-          merge: false,
-        })
-        onNewAction('page1', [ROOT_A], undefined, { merge: false })
-        mockedUndoOps.mockResolvedValue(ok([makeUndoResult({ seq: 5 }), makeUndoResult()]))
-
-        await undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
-
-        expect(
-          useUndoStore
-            .getState()
-            .pages.get('page1')
-            ?.undoStack.map((entry) => entry.refs),
-        ).toEqual([[{ device_id: 'dev-1', seq: 9 }], [TYPED]])
-
-        mockedUndoOp.mockImplementation(async (ref: OpRef) => ok(makeUndoResult({ seq: ref.seq })))
-        await undo('page1')
-        await undo('page1')
-        mockedUndoPageGroup.mockResolvedValueOnce(ok([]))
-        expect(await undo('page1')).toBe(NOTHING_LEFT)
-        expect(mockedToastWarning).not.toHaveBeenCalled()
-      })
-
-      it('leaves an entry without refs where it is', async () => {
-        const { onNewAction, undoDeleteOf } = useUndoStore.getState()
-        onNewAction('page1')
-        onNewAction('page1', [ROOT_A, ROOT_B], undefined, { merge: false })
-        mockedUndoOps.mockResolvedValue(ok([makeUndoResult({ seq: 5 }), makeUndoResult()]))
-
-        await undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
-
-        expect(useUndoStore.getState().pages.get('page1')?.undoStack).toMatchObject([
-          { refs: null },
-        ])
-      })
-
-      it('a refused later chunk leaves its own refs on the stack', async () => {
-        const refs = Array.from({ length: MAX_REVERT_OPS + 2 }, (_, i) => ({
-          device_id: 'dev-1',
-          seq: i + 1,
-        }))
-        useUndoStore.getState().onNewAction('page1', refs)
-        mockedUndoOps
-          .mockResolvedValueOnce(ok([makeUndoResult({ seq: 1 })]))
-          .mockRejectedValueOnce(new Error('already reversed'))
-
-        await useUndoStore.getState().undoDeleteOf('page1', refs, mockLoad)
-
-        expect(useUndoStore.getState().pages.get('page1')?.undoStack[0]?.refs).toEqual(
-          refs.slice(0, 2),
-        )
-      })
-
-      it('a refused later chunk reports failure and reloads what the earlier chunk restored', async () => {
-        const refs = Array.from({ length: MAX_REVERT_OPS + 2 }, (_, i) => ({
-          device_id: 'dev-1',
-          seq: i + 1,
-        }))
-        mockedUndoOps
-          .mockResolvedValueOnce(ok([makeUndoResult({ seq: 1 })]))
-          .mockRejectedValueOnce(new Error('already reversed'))
-
-        await useUndoStore.getState().undoDeleteOf('page1', refs, mockLoad)
-
-        expect(mockedUndoOps).toHaveBeenCalledTimes(2)
-        expect(mockedToastError).toHaveBeenCalledTimes(1)
-        expect(mockedToastDefault).not.toHaveBeenCalled()
-        expect(mockLoad).toHaveBeenCalledTimes(1)
-      })
-
-      it('surfaces an error and reloads nothing when undoOps rejects', async () => {
-        mockedUndoOps.mockRejectedValue(new Error('already reversed'))
-
-        await useUndoStore.getState().undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
-
-        expect(mockedToastError).toHaveBeenCalledTimes(1)
-        expect(mockedToastDefault).not.toHaveBeenCalled()
-        expect(mockLoad).not.toHaveBeenCalled()
-      })
+      expect(stackOf('page1')).toEqual([all.slice(0, 2)])
     })
   })
 })
@@ -2711,5 +2422,122 @@ describe('latestUndoEntry', () => {
 
     expect(latestUndoEntry('page1')).toBeUndefined()
     expect(latestUndoEntry('page2')).toBeUndefined()
+  })
+})
+
+describe('newestInView', () => {
+  const at = (ms: number) => vi.setSystemTime(VISIT_START + ms)
+  const store = useUndoStore.getState
+  const write = (pageId: string, seq: number, opts?: Parameters<typeof onNewAction>[3]) =>
+    onNewAction(pageId, [{ device_id: 'd', seq }], undefined, { merge: false, ...opts })
+  const { onNewAction } = store()
+  const depth = (pageId: string) => store().pages.get(pageId)?.undoStack.length
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    useUndoStore.setState({ pages: new Map(), viewStart: Infinity })
+    spies.undoOp.mockImplementation(async ({ device_id, seq }) => ({
+      status: 'ok',
+      data: makeUndoResult({ deviceId: device_id, seq, newSeq: seq + 1000 }),
+    }))
+    spies.redoPageOp.mockImplementation(async (device_id, seq) => ({
+      status: 'ok',
+      data: makeUndoResult({ deviceId: device_id, seq, newSeq: seq + 1000 }),
+    }))
+    at(0)
+    store().beginVisit('open')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('names no page until a view came up, and none for what was done before it', () => {
+    write('open', 1)
+    expect(newestInView('undo')).toBeNull()
+    at(10)
+    store().beginView()
+    expect(newestInView('undo')).toBeNull()
+    expect(depth('open')).toBe(1)
+  })
+
+  it('follows the newest change from page to page, down and up again', async () => {
+    store().beginView()
+    for (const [i, pageId] of ['open', 'list', 'open'].entries()) {
+      at(1000 * (i + 1))
+      write(pageId, i + 1, { offPage: true })
+    }
+    const taken: (string | null)[] = []
+    for (const direction of ['undo', 'undo', 'undo', 'redo', 'redo', 'redo', 'undo'] as const) {
+      at(10_000 + 1000 * taken.length)
+      const pageId = newestInView(direction)
+      taken.push(pageId)
+      if (pageId !== null) await store()[direction](pageId)
+      if (taken.length === 3) expect(newestInView('undo')).toBeNull()
+    }
+    expect(taken).toEqual(['open', 'list', 'open', 'open', 'list', 'open', 'open'])
+    expect(spies.undoOp.mock.calls.map(([ref]) => ref.seq)).toEqual([3, 2, 1, 2003])
+  })
+
+  it('has nothing to redo once something was changed on another page', async () => {
+    store().beginView()
+    write('list', 1, { offPage: true })
+    at(1000)
+    await store().undo('list')
+    expect(newestInView('redo')).toBe('list')
+    at(2000)
+    write('open', 2)
+    expect(newestInView('redo')).toBeNull()
+  })
+
+  it('leaves out the text saved as its page is left', () => {
+    at(1000)
+    store().beginView()
+    store().endVisit('open')
+    at(1001)
+    write('open', 1)
+    expect(newestInView('undo')).toBeNull()
+  })
+
+  it('keeps a day’s history while it is scrolled away, and lets it go with the view', () => {
+    store().beginView()
+    at(1000)
+    write('open', 1)
+    store().clearPage('open')
+    store().endVisit('open')
+    expect(newestInView('undo')).toBe('open')
+    at(2000)
+    store().beginVisit('open')
+    expect(depth('open')).toBe(1)
+    // Its visit goes on, for what the backend finds by age.
+    expect(store().pages.get('open')?.visitStart).toBe(VISIT_START)
+
+    store().endVisit('open')
+    at(3000)
+    store().beginView()
+    expect(depth('open')).toBeUndefined()
+  })
+
+  it('keeps what a list wrote on a page that opens in the same view', () => {
+    store().beginView()
+    write('list', 1, { offPage: true })
+    at(1000)
+    store().beginVisit('list')
+    expect(newestInView('undo')).toBe('list')
+    expect(store().pages.get('list')?.visitStart).toBe(VISIT_START + 1000)
+  })
+
+  it('starts a step of its own for a block edited again after a change elsewhere', () => {
+    const edit = (seq: number) => onNewAction('open', [{ device_id: 'd', seq }], 'edit:B')
+    store().beginView()
+    edit(1)
+    at(1000)
+    edit(2)
+    expect(depth('open')).toBe(1)
+    at(2000)
+    write('list', 3, { offPage: true })
+    at(3000)
+    edit(4)
+    expect(depth('open')).toBe(2)
   })
 })

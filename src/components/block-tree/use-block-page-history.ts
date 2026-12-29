@@ -6,7 +6,8 @@
  * (the next flush would write it back over the undo). Focus is cleared for
  * the undo because a reload keeps the focused block's old text, then the
  * editor goes back on the same block with its reloaded text, or, when the
- * undo removed that block, on the row above it (the one Enter came from).
+ * undo removed that block, on the nearest row above it still there (the one
+ * Enter came from, or a paste was made in).
  * The page is the tree's own, so in the journal it is the block's day.
  */
 
@@ -46,8 +47,10 @@ export function useBlockPageHistory({
   const run = useCallback(
     async (handle: RovingEditorHandle, blockId: string, pageId: string, redo: boolean) => {
       const ids = visibleIdsRef.current
-      const at = ids.indexOf(blockId)
-      const above = at > 0 ? ids[at - 1] : undefined
+      const upward = ids.slice(0, ids.indexOf(blockId) + 1).toReversed()
+      // Unmounting ends the editor's own redo, so what it took back is typed again and becomes
+      // the page's step, for the page's redo to bring back.
+      if (!redo) while (handle.editor?.commands.redo());
       const loaded = handle.originalMarkdown
       const base = handle.storedMarkdown
       const changed = handle.unmount()
@@ -75,8 +78,7 @@ export function useBlockPageHistory({
       }
       await (redo ? performPageRedo(pageId) : performPageUndo(pageId))
       const { blocksById } = pageStore.getState()
-      const target =
-        blocksById.get(blockId) ?? (above === undefined ? undefined : blocksById.get(above))
+      const target = blocksById.get([blockId, ...upward].find((id) => blocksById.has(id)) ?? '')
       if (!target || useBlockStore.getState().focusedBlockId !== null) return
       useBlockStore.getState().setFocused(target.id)
       handle.mount(target.id, target.content ?? '')

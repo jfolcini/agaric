@@ -120,12 +120,12 @@ interface MenuGroupContext {
   isBulk: boolean
   bulkIds: string[] | null
   dispatch: (
-    action: ((blockId: string) => void | Promise<void>) | undefined,
+    action: ((blockId: string) => void | Promise<unknown>) | undefined,
     batch?: (ids: string[]) => void | Promise<void>,
   ) => void
-  handleAction: (action: ((blockId: string) => void | Promise<void>) | undefined) => void
+  handleAction: (action: ((blockId: string) => void | Promise<unknown>) | undefined) => void
   handleBulkAction: (
-    action: ((blockId: string) => void | Promise<void>) | undefined,
+    action: ((blockId: string) => void | Promise<unknown>) | undefined,
     ids: string[],
   ) => void
   hasChildren: boolean | undefined
@@ -1080,7 +1080,7 @@ export function BlockContextMenu({
   const readAloudRow = useReadAloudRow(blockId, bulkIds, blocks, onClose)
 
   const handleAction = useCallback(
-    (action: ((blockId: string) => void | Promise<void>) | undefined) => {
+    (action: ((blockId: string) => void | Promise<unknown>) | undefined) => {
       if (!action) return
       // Wrap in try/catch so sync throws and async rejections both surface
       // as a toast + log instead of silently closing the menu (the user's
@@ -1105,7 +1105,7 @@ export function BlockContextMenu({
   // batch action for: the TODO cycle, whose single form runs recurrence on DONE
   // and the batch write does not, and any op a surface wires no batch for.
   const handleBulkAction = useCallback(
-    (action: ((blockId: string) => void | Promise<void>) | undefined, ids: string[]) => {
+    (action: ((blockId: string) => void | Promise<unknown>) | undefined, ids: string[]) => {
       if (!action) return
       void (async () => {
         let anyFailed = false
@@ -1130,7 +1130,7 @@ export function BlockContextMenu({
   // one, runs once on the whole selection instead of looping `action`.
   const dispatch = useCallback(
     (
-      action: ((blockId: string) => void | Promise<void>) | undefined,
+      action: ((blockId: string) => void | Promise<unknown>) | undefined,
       batch?: (ids: string[]) => void | Promise<void>,
     ) =>
       !isBulk

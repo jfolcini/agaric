@@ -2798,10 +2798,13 @@ export function resolveUndoTarget(opRef: { device_id: string; seq: number }): Mo
   const reApplied = (JSON.parse(entry.payload) as { re_applied?: MockOpLogEntry }).re_applied
   const effective = reApplied ?? entry
   if (timesReversedNet(effective) > 0) {
-    throw validationRejection(
-      `op (${effective.device_id}, ${effective.seq}) is already reversed — ` +
+    throw appErrorRejection({
+      kind: 'validation',
+      message:
+        `op (${effective.device_id}, ${effective.seq}) is already reversed — ` +
         'refusing to undo it twice',
-    )
+      code: 'AlreadyReversed',
+    })
   }
   return effective
 }

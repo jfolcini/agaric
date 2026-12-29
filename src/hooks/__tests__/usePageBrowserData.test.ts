@@ -11,7 +11,8 @@ import { createElement, StrictMode, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { invalidatePageBrowserData, usePageBrowserData } from '@/hooks/usePageBrowserData'
+import { invalidatePageBrowserData } from '@/hooks/derived-caches'
+import { usePageBrowserData } from '@/hooks/usePageBrowserData'
 import type { SortOption } from '@/hooks/usePageBrowserSort'
 import type { BlockRow, FilterPrimitive, PageWithMetadataRow } from '@/lib/bindings'
 

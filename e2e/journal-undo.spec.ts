@@ -5,8 +5,6 @@ import {
   blurEditors,
   expect,
   focusBlockById,
-  getInvokeCalls,
-  installIpcRecorder,
   ipc,
   navigateToView,
   replaceEditorText,
@@ -16,14 +14,12 @@ import {
 } from './helpers'
 
 /**
- * Ctrl+Z / Ctrl+Y in the journal act on the page of the day the user
- * worked in: the focused block's day, or with none focused the day last worked
- * in. A press never reaches another day's page.
+ * Ctrl+Z / Ctrl+Y in the journal: in a focused block they act on its day, and with
+ * none focused on the newest change made since the view came up, whichever day it is on.
  *
  * Seed: today's journal page, PAGE03, holds BLOCK06 (src/lib/tauri-mock/seed.ts).
  */
 
-const TODAY_PAGE = SEED_IDS.PAGE_DAILY
 const TODAY_BLOCK = SEED_IDS.BLOCK_DAILY_1
 const TODAY_TEXT = 'Morning standup notes go here'
 const EDITED = 'Edited in the journal'
@@ -88,11 +84,7 @@ test.describe('Journal day view: undo and redo act on the day @editor @journal',
   })
 })
 
-/**
- * The rule across days: a press acts on the page of the day last worked in,
- * and keeps to it; reaching an earlier day's edit takes working in that day.
- */
-test.describe('Journal week view: undo keeps to the day last worked in @editor @journal', () => {
+test.describe('Journal week view: undo goes from day to day, newest first @editor @journal', () => {
   test.beforeEach(async ({ page }) => {
     // Mount every day's tree at once instead of on scroll (DaySection).
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -100,7 +92,7 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     await page.getByRole('tab', { name: 'Weekly view' }).click()
   })
 
-  test('Ctrl+Z and Ctrl+Y act on the later day’s edit, and a press past it stays on that day', async ({
+  test('Ctrl+Z takes back the later day’s edit, then the earlier one, and Ctrl+Y redoes them', async ({
     page,
   }) => {
     // The earlier edit: a block added to another day of the week.
@@ -124,24 +116,14 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     await expect.poll(() => stored(page, TODAY_BLOCK)).toBe(TODAY_TEXT)
     expect(await stored(page, otherBlock)).toBe(OTHER_TEXT)
 
+    await page.keyboard.press('Control+z')
+    await expect(otherRow).toHaveCount(0)
+    await page.keyboard.press('Control+y')
+    await expect(otherRow).toHaveText(OTHER_TEXT)
+    expect(await stored(page, TODAY_BLOCK)).toBe(TODAY_TEXT)
     await page.keyboard.press('Control+y')
     await expect(row(page, TODAY_BLOCK)).toHaveText(EDITED)
     await expect.poll(() => stored(page, TODAY_BLOCK)).toBe(EDITED)
-    expect(await stored(page, otherBlock)).toBe(OTHER_TEXT)
-
-    // Past today's edit, the next press looks for more of this visit on today's page, finds
-    // none, and stays off the other day's.
-    await page.keyboard.press('Control+z')
-    await expect(row(page, TODAY_BLOCK)).toHaveText(TODAY_TEXT)
-    await expect.poll(() => stored(page, TODAY_BLOCK)).toBe(TODAY_TEXT)
-    await installIpcRecorder(page)
-    await page.keyboard.press('Control+z')
-    await expect
-      .poll(async () => (await getInvokeCalls(page, 'undo_page_group')).map((a) => a['pageId']))
-      .toEqual([TODAY_PAGE])
-    await expect(page.getByText('Nothing left to undo from this visit.')).toBeVisible()
-    expect(await getInvokeCalls(page, 'undo_op')).toEqual([])
-    await expect(otherRow).toHaveText(OTHER_TEXT)
     expect(await stored(page, otherBlock)).toBe(OTHER_TEXT)
   })
 
@@ -167,8 +149,8 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
   test('it does while the day is open in the side pane too', async ({ page }) => {
     await ipc(page, 'create_block', {
       blockType: 'content',
-      content: `Back to [[${TODAY_PAGE}]]`,
-      parentId: TODAY_PAGE,
+      content: `Back to [[${SEED_IDS.PAGE_DAILY}]]`,
+      parentId: SEED_IDS.PAGE_DAILY,
       index: null,
       scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
     })
@@ -195,11 +177,9 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     expect(await stored(page, TODAY_BLOCK)).toBe(EDITED)
   })
 
-  test('the Agenda, which shows no day, says where a change can be undone', async ({ page }) => {
+  test('the Agenda, with nothing changed there, says so', async ({ page }) => {
     await page.getByRole('tab', { name: 'Agenda view' }).click()
     await page.keyboard.press('Control+z')
-    await expect(
-      page.getByText("Nothing to undo here. Open the task's page to undo a change there."),
-    ).toBeVisible()
+    await expect(page.getByText('Nothing to undo or redo in this view.')).toBeVisible()
   })
 })

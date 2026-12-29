@@ -1571,11 +1571,12 @@ export function BlockTree({
   const handleDeleteRow = useCallback(
     async (blockId: string) => {
       const before = pageStore.getState().blocksById
-      await remove(blockId)
+      const refs = await remove(blockId)
       const after = pageStore.getState().blocksById
       const selected = useBlockStore.getState().selectedBlockIds
       const left = selected.filter((id) => after.has(id) || !before.has(id))
       if (left.length < selected.length) setSelected(left)
+      return refs
     },
     [remove, pageStore, setSelected],
   )

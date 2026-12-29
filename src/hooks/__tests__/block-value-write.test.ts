@@ -92,7 +92,7 @@ function shown(say: typeof toast | typeof toast.error = toast): {
 }
 
 beforeEach(async () => {
-  useUndoStore.setState({ pages: new Map() })
+  useUndoStore.setState({ pages: new Map(), undone: new Set() })
   vi.clearAllMocks()
   await answerInvokeFromMock(vi.mocked(invoke))
 })
@@ -288,20 +288,24 @@ describe('setRowTaskDates', () => {
     await setRowTaskDates(row, { due_date: LATER })
     const { undo } = shown()
     await cycleRowTaskPriority(read())
+    const later = latestUndoEntry(PAGE)
     expect(read().priority).toBe('1')
 
     undo()
     await vi.waitFor(() => expect(read().due_date).toBeNull())
     expect(read().priority).toBe('1')
-    // The undo's own op is above the page's stack, which starts over.
-    await vi.waitFor(() => expect(latestUndoEntry(PAGE)).toBeUndefined())
+    // The later change is still the page's to undo.
+    expect(later).toBeDefined()
+    await vi.waitFor(() =>
+      expect(useUndoStore.getState().pages.get(PAGE)?.undoStack).toEqual([later]),
+    )
   })
 
   it('says an Undo that was refused failed', async () => {
     await setRowTaskDates(task('TODO'), { due_date: LATER })
     const { undo } = shown()
     await cycleRowTaskPriority(read())
-    refuseInvoke(vi.mocked(invoke), ['undo_ops'])
+    refuseInvoke(vi.mocked(invoke), ['undo_op'])
     undo()
     await vi.waitFor(() =>
       expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('undo.undoFailedMessage')),
@@ -548,27 +552,32 @@ describe('moveToToday', () => {
     await vi.waitFor(() =>
       expect(before.map(([id]) => datesOf(id))).toEqual(before.map(([, ...dates]) => dates)),
     )
-    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('undo.undoneMessage'), { duration: 1500 })
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(
+      'Undid 4 changes',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Redo' }) }),
+    )
   })
 
-  it('starts the undo of each task’s page over, whose older step is no longer the newest', async () => {
+  it('is the newest step of each task’s page, above the one before it', async () => {
     const row = late(BLOCK, PAST, null)
     await setRowTaskDates(row, { due_date: dayFromToday(-1) })
-    expect(latestUndoEntry(PAGE)).toBeDefined()
+    const older = latestUndoEntry(PAGE)
+    expect(older).toBeDefined()
     vi.clearAllMocks()
     const reread = vi.spyOn(queryClient, 'invalidateQueries')
     await moveToToday([read()])
     const { message, undo } = shown()
     expect(message).toBe('1 task moved to today')
-    expect(latestUndoEntry(PAGE)).toBeUndefined()
+    const steps = () => useUndoStore.getState().pages.get(PAGE)?.undoStack
+    expect(steps()).toHaveLength(2)
     expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
 
-    // Its Undo comes from outside the page as well.
+    // Its Undo takes it from under a later one.
     await cycleRowTaskPriority(read())
-    expect(latestUndoEntry(PAGE)).toBeDefined()
+    const later = latestUndoEntry(PAGE)
     reread.mockClear()
     undo()
-    await vi.waitFor(() => expect(latestUndoEntry(PAGE)).toBeUndefined())
+    await vi.waitFor(() => expect(steps()).toEqual([later, older]))
     expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
   })
 
@@ -600,7 +609,7 @@ describe('moveToToday', () => {
 
   it('with repeating tasks alone says so, and has nothing to undo', async () => {
     await moveToToday([repeating(SEED_IDS.BLOCK_GS_1), repeating(SEED_IDS.BLOCK_QN_1)])
-    expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith('2 repeating tasks not moved', {})
+    expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith('2 repeating tasks not moved')
   })
 
   it('says it failed when the second write is refused, and offers Undo for the first', async () => {
@@ -629,10 +638,7 @@ describe('moveToToday', () => {
       const row = late(BLOCK, PAST, null)
       refuseInvoke(vi.mocked(invoke), [command])
       expect(await moveToToday([row])).toBe(false)
-      expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(
-        t('taskRow.moveToTodayFailed'),
-        {},
-      )
+      expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('taskRow.moveToTodayFailed'))
       expect(vi.mocked(toast)).not.toHaveBeenCalled()
       expect(datesOf(BLOCK)).toEqual([PAST, null])
     },
@@ -731,18 +737,18 @@ function openPages(pageIds: string[]) {
   })
 }
 
-it.each<[string, boolean, (row: BlockRow) => Promise<boolean>]>([
-  ['a row', true, (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
-  ['*Move to today*', false, (row) => moveToToday([row])],
+it.each<[string, (row: BlockRow) => Promise<boolean>]>([
+  ['a row', (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
+  ['*Move to today*', (row) => moveToToday([row])],
 ])(
-  'a date set from %s reads the task’s page again, and no other (a step of its undo: %s)',
-  async (_from, isStep, write) => {
+  'a date set from %s reads the task’s page again, and no other, and is a step of its undo',
+  async (_from, write) => {
     const loads = openPages([PAGE, SEED_IDS.PAGE_QUICK_NOTES])
     task('TODO')
     dispatch('set_due_date', { blockId: BLOCK, date: dayFromToday(-3) })
     expect(await write(read())).toBe(true)
     expect(loads.map((load) => load.mock.calls.length)).toEqual([1, 0])
-    expect(latestUndoEntry(PAGE) !== undefined).toBe(isStep)
+    expect(latestUndoEntry(PAGE)).toBeDefined()
   },
 )
 
@@ -760,7 +766,7 @@ it('the Undo of a block on no page takes its write back and reads no page again'
 it('a write that appended nothing offers no Undo and leaves its page alone', () => {
   const loads = openPages([PAGE])
   recordBlockWrite({ page_id: PAGE }, [], t('common.empty'))
-  expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith(t('common.empty'), {})
+  expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith(t('common.empty'))
   expect(latestUndoEntry(PAGE)).toBeUndefined()
   expect(loads[0]).not.toHaveBeenCalled()
 })

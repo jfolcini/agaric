@@ -11,16 +11,15 @@
  * `performPageRedo` for the tree's page (in the journal, the block's day),
  * then puts the caret back. This listener never acts while a block is focused.
  *
- * Outside a block the shortcuts act on `historyPageId()`: the page
- * open in the page editor, or in the journal, which mounts one page per day,
- * the day last worked in (`last-interacted-tree`). A press never crosses into
- * another day's page.
+ * Outside a block the shortcuts act on `historyPageId()`: they take back, or
+ * redo, the newest change made since the view on screen came up, whichever page
+ * it was written on.
  */
 
 import { useEffect } from 'react'
 
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
-import { unwrap } from '@/lib/app-error'
+import { isNotFound, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { t as translate } from '@/lib/i18n'
 import { blockFindText } from '@/lib/in-page-find/block-text'
@@ -32,12 +31,19 @@ import { clampText } from '@/lib/text-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
+import { periodStart } from '@/stores/navigation-history'
 import { forEachLivePageStoreGroup, getPageStore } from '@/stores/page-blocks'
 import { refreshTitles, renamePage } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
-import { type HistoryStep, latestUndoEntry, NOTHING_LEFT, useUndoStore } from '@/stores/undo'
+import {
+  type HistoryStep,
+  latestUndoEntry,
+  newestInView,
+  NOTHING_LEFT,
+  useUndoStore,
+} from '@/stores/undo'
 
 /**
  * Reload block store and refresh page title in nav store after undo/redo.
@@ -81,6 +87,9 @@ export async function refreshAfterUndoRedo(pageId: string, spaceId: string | nul
   })
   await Promise.all(loads)
   invalidateDerivedCaches()
+  const { markDeleted, refreshDeleted } = useResolveStore.getState()
+  // A page deleted with others under it: the chips to all of them are live again.
+  void refreshDeleted(spaceId)
   try {
     const pageBlock = unwrap(await commands.getBlock(pageId))
     if (pageBlock.content) {
@@ -89,6 +98,8 @@ export async function refreshAfterUndoRedo(pageId: string, spaceId: string | nul
       renamePage(pageId, pageBlock.content, spaceId)
     }
   } catch (err) {
+    // The page's own delete was redone.
+    if (isNotFound(err)) return markDeleted(spaceId, [pageId])
     logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
   }
 }
@@ -150,6 +161,9 @@ function notifyNothingLeft(pageId: string): void {
 
 type Direction = 'undo' | 'redo'
 
+/** The step whose IPC is out, however it was asked for. */
+let stepRunning: Promise<void> | null = null
+
 let presses = 0
 /** The newest press that found nothing left and said so; one before it that finishes later says nothing. */
 let nothingLeftPress = 0
@@ -173,6 +187,17 @@ function stepMessage(step: HistoryStep, direction: Direction, text: string): str
   return text === '' ? what : translate('undo.named', { what, text })
 }
 
+/** The text of the step's block where it is on none of the page's stores: a task ticked in a list. */
+async function textElsewhere({ block_id: id }: HistoryStep, elsewhere: string[]): Promise<string> {
+  if (id === null || !elsewhere.includes(id)) return ''
+  try {
+    return shownText(unwrap(await commands.getBlock(id)).content ?? '')
+  } catch (err) {
+    logger.warn('useUndoShortcuts', 'no text to name the undone change by', { id }, err)
+    return ''
+  }
+}
+
 /** The first line a block shows, as it reads on screen, shortened to fit a message. */
 export function shownText(content: string): string {
   const { resolveTitle } = useResolveStore.getState()
@@ -193,7 +218,13 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   const spaceId = useSpaceStore.getState().currentSpaceId
   const press = ++presses
   const before = blocksOf(pageId)
-  const step = await useUndoStore.getState()[direction](pageId)
+  const stepped = useUndoStore.getState()[direction](pageId)
+  const settle = () => {
+    if (stepRunning === running) stepRunning = null
+  }
+  const running = stepped.then(settle, settle)
+  stepRunning = running
+  const step = await stepped
   if (step === NOTHING_LEFT) {
     nothingLeftPress = press
     notifyNothingLeft(pageId)
@@ -206,13 +237,14 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
     (id) => id !== pageId && !before?.has(id) && !blocksOf(pageId)?.has(id),
   )
   if (elsewhere.length > 0) await refreshTitles(elsewhere, spaceId)
-  const stands = () => buttonTarget(pageId, direction) === target
-  if (target === undefined || press < nothingLeftPress || !stands()) return true
-
   // The step may have taken the block off the page, or emptied it.
   const textIn = (blocks: typeof before) =>
     shownText(blocks?.get(step.block_id ?? '')?.content ?? '')
-  const message = stepMessage(step, direction, textIn(blocksOf(pageId)) || textIn(before))
+  const text = textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(step, elsewhere))
+  const stands = () => buttonTarget(pageId, direction) === target
+  if (target === undefined || press < nothingLeftPress || !stands()) return true
+
+  const message = stepMessage(step, direction, text)
   const goBack = () => {
     // The press itself can save what was typed in a block, a newer change than this step.
     if (!stands()) notify(translate('undo.stale'))
@@ -268,12 +300,9 @@ export async function performPageRedo(pageId: string): Promise<boolean> {
   }
 }
 
-/** A journal no day of which was worked in yet, or that shows none: say where undo acts. */
-function notifyNoJournalDay(): void {
-  const inAgenda = useJournalStore.getState().mode === 'agenda'
-  notify(translate(inAgenda ? 'undo.agendaMessage' : 'undo.journalNoDayMessage'), {
-    duration: 2500,
-  })
+/** A journal nothing was changed in, and no day of which was worked in. */
+function notifyNothingInView(): void {
+  notify(translate('undo.nothingInView'), { duration: 2500 })
 }
 
 /** The page of the journal day last worked in, while its tree is mounted. */
@@ -287,11 +316,14 @@ function lastInteractedPageId(): string | null {
 }
 
 /**
- * The page undo and redo act on outside a block: the page open in the page
- * editor, or the journal day last worked in. `null` in any other view, and in
- * a journal no day of which was worked in yet.
+ * The page undo and redo act on outside a block: the one changed, or undone,
+ * last since this view came up, whichever page that is. With none, the page
+ * open in the page editor, or the journal day last worked in; `null` in any
+ * other view, and in a journal no day of which was worked in yet.
  */
-function historyPageId(): string | null {
+function historyPageId(direction: Direction): string | null {
+  const newest = newestInView(direction)
+  if (newest !== null) return newest
   const { currentView } = useNavigationStore.getState()
   if (currentView === 'journal') return lastInteractedPageId()
   if (currentView !== 'page-editor') return null
@@ -299,21 +331,61 @@ function historyPageId(): string | null {
 }
 
 /**
- * Undo the last op of `historyPageId()`, the swipe-to-delete toast's fallback
- * outside a page store (`SortableBlock.tsx`). Returns `false` when there is no
- * page to act on, after the journal's feedback for that.
+ * Undo or redo one step of `historyPageId()`, for a press outside a block, once the step pressed
+ * before it is done. `false` with no page to act on, after the journal's message for that.
  */
-export async function performActivePageUndo(): Promise<boolean> {
-  const pageId = historyPageId()
+async function stepInView(direction: Direction): Promise<boolean> {
+  const { viewStart } = useUndoStore.getState()
+  // Which page is next is known only once the step before has come off its own.
+  while (stepRunning) await stepRunning
+  // As a press still queued for a page that is left: it belongs to the view before.
+  if (useUndoStore.getState().viewStart !== viewStart) return false
+  const pageId = historyPageId(direction)
   if (pageId === null) {
-    if (useNavigationStore.getState().currentView === 'journal') notifyNoJournalDay()
+    if (useNavigationStore.getState().currentView === 'journal') notifyNothingInView()
     return false
   }
-  await performPageUndo(pageId)
+  await (direction === 'undo' ? performPageUndo(pageId) : performPageRedo(pageId))
   return true
 }
 
+/** The view on screen, the page or the journal's day or period it shows included. */
+function shownView(): string {
+  const { currentView } = useNavigationStore.getState()
+  const space = useSpaceStore.getState().currentSpaceId
+  if (currentView === 'journal') {
+    const { mode, currentDate } = useJournalStore.getState()
+    return `${space} ${mode} ${periodStart(mode, currentDate)}`
+  }
+  const page = selectPageStack(useTabsStore.getState()).at(-1)?.pageId
+  return `${space} ${currentView} ${currentView === 'page-editor' ? page : ''}`
+}
+
+/** Tell the undo store of each view that comes up; returns the way to stop. */
+function followViews(): () => void {
+  let shown = shownView()
+  useUndoStore.getState().beginView()
+  const follow = () => {
+    const now = shownView()
+    if (now === shown) return
+    shown = now
+    useUndoStore.getState().beginView()
+  }
+  const stops = [useNavigationStore, useTabsStore, useJournalStore, useSpaceStore].map((store) =>
+    store.subscribe(follow),
+  )
+  return () => {
+    for (const stop of stops) stop()
+  }
+}
+
+/** An open question or dialog, in either of a dialog's forms. */
+const COVERING_PAGE =
+  ':is([data-question], [data-dialog], [data-slot="dialog-content"])[data-state="open"]'
+
 export function useUndoShortcuts(): void {
+  useEffect(followViews, [])
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (isEditableTarget(e.target)) return
@@ -325,9 +397,10 @@ export function useUndoShortcuts(): void {
       const undo = matchesShortcutBinding(e, 'undoLastPageOp')
       if (!undo && !matchesShortcutBinding(e, 'redoLastUndoneOp')) return
 
-      // An open question can be about the change an undo would take back. The
+      // An open question can be about the change an undo would take back, and a
+      // dialog hides the page it would change (a side panel does not). The
       // browser's own undo is stopped too: it would take back the page title.
-      if ((e.target as Element).closest?.('[data-question][data-state="open"]')) {
+      if (document.querySelector(COVERING_PAGE)) {
         e.preventDefault()
         return
       }
@@ -345,16 +418,11 @@ export function useUndoShortcuts(): void {
         return
       }
 
-      const pageId = historyPageId()
-      if (pageId === null) {
-        if (useNavigationStore.getState().currentView !== 'journal') return
-        e.preventDefault()
-        notifyNoJournalDay()
-        return
-      }
+      const direction = undo ? 'undo' : 'redo'
+      const inJournal = useNavigationStore.getState().currentView === 'journal'
+      if (historyPageId(direction) === null && !inJournal && stepRunning === null) return
       e.preventDefault()
-      // The swipe-to-delete "Undo" toast shares `performPageUndo`.
-      void (undo ? performPageUndo(pageId) : performPageRedo(pageId))
+      void stepInView(direction)
     }
 
     document.addEventListener('keydown', handleKeyDown)

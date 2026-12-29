@@ -233,6 +233,33 @@ describe('useBlockAttachments loading state', () => {
 // handleDeleteAttachment
 // ---------------------------------------------------------------------------
 
+describe('useBlockAttachments handleRenameAttachment', () => {
+  it('is a step to undo, unless the rename fails', async () => {
+    const onNewActionSpy = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction: onNewActionSpy })
+    const refs = [{ device_id: 'dev', seq: 7 }]
+    const rename = vi.fn(() => refs)
+    stubInvoke({
+      list_attachments_batch: () => ({
+        BLOCK_1: [makeAttachmentRow('ATT_1', 'BLOCK_1', 'file1.pdf')],
+      }),
+      rename_attachment: rename,
+    })
+    const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
+    await waitFor(() => expect(result.current.attachments).toHaveLength(1))
+
+    rename.mockImplementationOnce(() => {
+      throw new Error('disk full')
+    })
+    await act(() => result.current.handleRenameAttachment('ATT_1', 'notes.pdf'))
+    expect(onNewActionSpy).not.toHaveBeenCalled()
+    await act(() => result.current.handleRenameAttachment('ATT_1', 'notes.pdf'))
+    expect(onNewActionSpy).toHaveBeenCalledExactlyOnceWith('PAGE_1', refs, undefined, {
+      merge: false,
+    })
+  })
+})
+
 describe('useBlockAttachments handleDeleteAttachment', () => {
   it('calls deleteAttachment IPC and notifies undo store', async () => {
     const onNewActionSpy = vi.fn()

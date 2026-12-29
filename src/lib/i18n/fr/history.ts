@@ -150,10 +150,7 @@ export const history: Record<string, string> = {
   'trash.clearFilter': 'Effacer le filtre',
   'trash.itemsInBatch_one': '+{{count}} bloc',
   'trash.itemsInBatch_other': '+{{count}} blocs',
-  'undo.journalNoDayMessage':
-    'Cliquez d’abord sur un bloc d’un jour — l’annulation porte sur le dernier jour que vous avez modifié',
-  'undo.agendaMessage':
-    'Rien à annuler ici. Ouvrez la page de la tâche pour y annuler une modification.',
+  'undo.nothingInView': 'Rien à annuler ni à rétablir dans cette vue.',
   'undo.nothingLeft': 'Il n’y a plus rien à annuler pour cette visite.',
   'undo.openHistory': 'Ouvrir l’historique',
   'undo.undoneMessage': 'Annulé',
@@ -163,6 +160,7 @@ export const history: Record<string, string> = {
   'undo.batchUnavailable': 'Échec de l’annulation\u00A0; rien n’a été annulé.',
   'undo.otherPageFirst': 'Annulez d’abord la modification plus récente sur l’autre page',
   'undo.named': '{{what}}\u00A0: «\u00A0{{text}}\u00A0»',
+  'undo.deleted': 'Supprimé\u00A0: «\u00A0{{text}}\u00A0»',
   'undo.stale': 'La page a changé depuis, ce n’est donc plus possible',
   'undo.changes_one': '{{count}} modification annulée',
   'undo.changes_other': '{{count}} modifications annulées',
@@ -204,8 +202,10 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip': 'Annule toutes les modifications faites après celle-ci.',
   'history.restoreToHereTouchLabel': 'Revenir',
   'history.restoreToTitle': 'Revenir au {{timestamp}}\u00A0?',
-  'history.restoreToDescription':
-    'Toutes les modifications faites ensuite sont annulées, sauf les suppressions définitives. Vous pourrez aussi annuler ce retour.',
+  'history.restoreAllToDescription':
+    'Toutes les modifications faites ensuite sont annulées, sur toutes les pages de tous vos espaces, sauf les suppressions définitives. Pour n’annuler qu’une modification, sélectionnez-la et revenez dessus. Vous pourrez aussi annuler ce retour.',
+  'history.restorePageToDescription':
+    'Toutes les modifications faites ensuite sur la page «\u00A0{{page}}\u00A0» sont annulées, sauf les suppressions définitives. Pour n’annuler qu’une modification, sélectionnez-la et revenez dessus. Vous pourrez aussi annuler ce retour.',
   'history.restoreSuccess_one': '{{count}} opération annulée avec succès',
   'history.restoreSuccess_other': '{{count}} opérations annulées avec succès',
   'history.restoreSkipped_one': '{{count}} opération irréversible a été ignorée',

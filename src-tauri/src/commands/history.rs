@@ -7,7 +7,7 @@ use tauri::State;
 
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_delete_block_via_loro,
@@ -1317,7 +1317,7 @@ async fn apply_reverse_add_page_alias(
         .is_some()
     {
         return Err(AppError::validation_coded(
-            agaric_core::error::ValidationCode::DuplicatePageAlias,
+            ValidationCode::DuplicatePageAlias,
             format!("alias '{}' is already used by another page", p.alias),
         ));
     }
@@ -3140,11 +3140,14 @@ async fn verify_undo_targets_in_tx(tx: &mut CommandTx, ops: &[OpRef]) -> Result<
             )));
         }
         if row.currently_reversed != 0 {
-            return Err(AppError::validation(format!(
-                "undo target ({}, {}) ('{}') is already reversed — refusing \
-                 to apply the same inverse twice (#2468)",
-                row.device_id, row.seq, row.op_type
-            )));
+            return Err(AppError::validation_coded(
+                ValidationCode::AlreadyReversed,
+                format!(
+                    "undo target ({}, {}) ('{}') is already reversed — refusing \
+                     to apply the same inverse twice (#2468)",
+                    row.device_id, row.seq, row.op_type
+                ),
+            ));
         }
     }
 

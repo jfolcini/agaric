@@ -58,14 +58,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { takeBack } from '@/hooks/block-value-write'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
-import type { TagCacheRow } from '@/lib/bindings'
+import type { OpRef, TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { takenNameReason } from '@/lib/error-display'
-import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -228,29 +226,18 @@ export function PageBrowserBatchToolbar({
     setPropertyValue('')
   }, [])
 
-  // Undo for the batch trash. The selection is cleared as soon as the trash
-  // succeeds, so the id list is captured at call time rather than read back off
-  // `selectedIds`. `restoreBlocksByIds` is the same list-accepting IPC
-  // `usePageDeleteAction.handleUndo` uses; it cascade-restores each root's
-  // subtree, which is exactly what `deleteBlocksByIds` cascaded away.
-  const handleUndoTrash = useCallback(
-    (ids: string[], spaceId: string | null, count: number) => {
-      commands
-        .restoreBlocksByIds(ids)
-        .then(unwrap)
-        .then(() => {
-          onMutated()
-          // The chips the trash struck through go live again.
-          void useResolveStore.getState().refreshDeleted(spaceId)
-          recordGraphStructureChange()
-          notify.success(t('pageBrowser.batch.trashUndone', { count }))
-        })
-        .catch((err: unknown) => {
-          logger.error('PageBrowserBatchToolbar', 'bulk trash undo failed', { ids }, err)
-          notify.error(takenNameReason(err) ?? t('pageBrowser.batch.trashUndoFailed'))
-        })
+  /** Record a change of the selected pages as one step, held by the first, and say `message`. */
+  const offerPageUndo = useCallback(
+    (message: string, refs: OpRef[]) => {
+      const holder = selectedIds.slice(0, 1)
+      recordOffPage(holder, refs)
+      if (refs.length === 0) notify.success(message)
+      else {
+        const undo = () => void takeBack(holder, refs).then(onMutated)
+        offerUndo(message, refs, undo, { kind: 'success' })
+      }
     },
-    [onMutated, t],
+    [selectedIds, onMutated],
   )
 
   const handleTrash = useCallback(async () => {
@@ -266,7 +253,9 @@ export function PageBrowserBatchToolbar({
     // rendered at click time, and freezes it for the duration of the await.
     setBusy(true)
     try {
-      const { affected_page_ids: cascadedPageIds } = unwrap(await commands.deleteBlocksByIds(ids))
+      const { affected_page_ids: cascadedPageIds, op_refs } = unwrap(
+        await commands.deleteBlocksByIds(ids),
+      )
       // Drop every trashed page from the `[[` picker's name cache;
       // it is filled once per space and has no other delete signal.
       // One event per id is O(ids x listeners x pages)
@@ -305,12 +294,7 @@ export function PageBrowserBatchToolbar({
       onMutated()
       // Pages, not `deleted_count`: that counts every block the cascade trashed.
       const count = new Set([...ids, ...cascadedPageIds]).size
-      notify.success(t('pageBrowser.batch.trashed', { count }), {
-        action: {
-          label: t('action.undo'),
-          onClick: () => handleUndoTrash(ids, currentSpaceId, count),
-        },
-      })
+      offerPageUndo(t('pageBrowser.batch.trashed', { count }), op_refs)
     } catch (err) {
       logger.error('PageBrowserBatchToolbar', 'bulk trash failed', { count: ids.length }, err)
       // Retry re-opens the confirm rather than re-firing `ids` directly: the
@@ -333,7 +317,7 @@ export function PageBrowserBatchToolbar({
     } finally {
       setBusy(false)
     }
-  }, [selectedIds, busy, currentSpaceId, onClearSelection, onMutated, handleUndoTrash, t])
+  }, [selectedIds, busy, currentSpaceId, onClearSelection, onMutated, offerPageUndo, t])
 
   const handleAddTag = useCallback(async () => {
     if (selectedIds.length === 0 || selectedTagId === '' || busy) return
@@ -343,14 +327,7 @@ export function PageBrowserBatchToolbar({
       closePickers()
       onClearSelection()
       onMutated()
-      notify.success(t('pageBrowser.batch.tagged', { count: tagged }), {
-        ...(op_refs.length > 0 && {
-          action: {
-            label: t('action.undo'),
-            onClick: () => void takeBack([], op_refs).then(onMutated),
-          },
-        }),
-      })
+      offerPageUndo(t('pageBrowser.batch.tagged', { count: tagged }), op_refs)
     } catch (err) {
       logger.error(
         'PageBrowserBatchToolbar',
@@ -362,7 +339,16 @@ export function PageBrowserBatchToolbar({
     } finally {
       setBusy(false)
     }
-  }, [selectedIds, selectedTagId, busy, closePickers, onClearSelection, onMutated, t])
+  }, [
+    selectedIds,
+    selectedTagId,
+    busy,
+    closePickers,
+    onClearSelection,
+    onMutated,
+    offerPageUndo,
+    t,
+  ])
 
   // The move previews the properties the target space defines
   // differently and asks before dropping them (`useSpaceMove`).

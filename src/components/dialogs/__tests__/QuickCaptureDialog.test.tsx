@@ -136,7 +136,10 @@ describe('QuickCaptureDialog', () => {
       })
     })
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(mockedToastSuccess).toHaveBeenCalledWith(t('quickCapture.successToast'))
+    expect(mockedToastSuccess).toHaveBeenCalledWith(
+      t('quickCapture.successToast'),
+      expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
+    )
     // A captured `[[Page]]` is a new graph edge; the open Graph must refetch.
     await waitFor(() => {
       expect(getGraphStructureKey()).toBe(1)
@@ -217,9 +220,10 @@ describe('QuickCaptureDialog', () => {
     })
 
     // Settle the pending promise so the component finishes cleanly.
-    capture.resolve(
-      makeBlockRow({ id: 'BLK_PENDING', content: 'pending capture', parent_id: 'PARENT' }),
-    )
+    capture.resolve({
+      ...makeBlockRow({ id: 'BLK_PENDING', content: 'pending capture', parent_id: 'PARENT' }),
+      op_refs: [],
+    })
   })
 
   describe('after the capture settles (#5291)', () => {

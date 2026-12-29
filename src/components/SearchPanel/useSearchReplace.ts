@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { SearchToggleState } from '@/components/search/SearchToggleRow'
+import { offerUndo } from '@/hooks/undo-message'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -316,9 +317,7 @@ export function useSearchReplace({
       if (written.length === 0) {
         notify.info(message)
       } else {
-        notify.success(message, {
-          action: { label: t('action.undo'), onClick: () => void undo(op_refs, pageIds) },
-        })
+        offerUndo(message, op_refs, () => void undo(op_refs, pageIds), { kind: 'success' })
         reloadChangedPageStores(pageIds)
       }
       reload()

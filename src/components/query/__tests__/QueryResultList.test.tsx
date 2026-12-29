@@ -371,10 +371,7 @@ describe('QueryResultList', () => {
         await user.keyboard(how === 'Enter' ? '{Enter}' : ' ')
       }
       await waitFor(() =>
-        expect(vi.mocked(toast)).toHaveBeenCalledWith(
-          t('taskRow.done', { text: 'Task A' }),
-          expect.anything(),
-        ),
+        expect(vi.mocked(toast)).toHaveBeenCalledWith(t('taskRow.done', { text: 'Task A' })),
       )
       expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
@@ -419,9 +416,7 @@ describe('QueryResultList', () => {
     const badge = within(rowA).getByTestId('priority-badge')
     expect(badge).toHaveFocus()
     await user.keyboard('{Enter}')
-    await waitFor(() =>
-      expect(vi.mocked(toast)).toHaveBeenCalledWith('“Task A” is priority 2', expect.anything()),
-    )
+    await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalledWith('“Task A” is priority 2'))
     await user.tab()
     expect(within(rowA).getByRole('button', { name: /Aug/ })).toHaveFocus()
     await user.keyboard('{Enter}')

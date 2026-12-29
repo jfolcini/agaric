@@ -9,12 +9,19 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { asPageWithMetadataRow, emptyPage, makePage, withOps } from '@/__tests__/fixtures'
+import {
+  asPageWithMetadataRow,
+  emptyPage,
+  makeBlockRow,
+  makePage,
+  withOps,
+} from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { PageBrowser } from '@/components/PageBrowser'
 import { useAppDialogs } from '@/hooks/useAppDialogs'
+import type { OpRef } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
 import { useResolveStore } from '@/stores/resolve'
@@ -285,12 +292,24 @@ describe('PageBrowser', () => {
             deleted_at: 1767225600000,
             descendants_affected: 0,
             affected_page_ids: [],
+            op_refs: [{ device_id: 'dev', seq: 7 }],
           })
         },
-        restore_blocks_by_ids: () => {
+        undo_op: ({ opRef }) => {
           deleted = false
-          return { affected_count: 1 }
+          return {
+            reversed_op: opRef as OpRef,
+            reversed_op_type: 'delete_block',
+            block_id: 'P1',
+            new_op_ref: { device_id: 'dev', seq: 8 },
+            new_op_type: 'restore_block',
+            is_redo: false,
+          }
         },
+        get_block: () => makeBlockRow({ id: 'P1', content: 'Undo this deletion' }),
+        batch_resolve: () => [],
+        list_all_tags_in_space: () => [],
+        list_spaces: () => useSpaceStore.getState().availableSpaces,
       })
 
       render(<PageBrowser />)
@@ -304,7 +323,7 @@ describe('PageBrowser', () => {
       })
 
       const deleteToast = mockedToastSuccess.mock.calls.find(
-        ([message]) => message === 'Page deleted',
+        ([message]) => message === 'Deleted “Undo this deletion”',
       )
       const options = deleteToast?.[1] as { action?: { onClick?: () => void } } | undefined
       if (!options?.action?.onClick) throw new Error('Expected delete toast to expose Undo')
@@ -314,12 +333,7 @@ describe('PageBrowser', () => {
 
       expect(await screen.findByText('Undo this deletion')).toBeInTheDocument()
       expect(await screen.findByTestId('page-browser-count')).toHaveTextContent('1 page')
-      expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', {
-        blockIds: ['P1'],
-      })
-      expect(
-        mockedInvoke.mock.calls.filter(([command]) => command === 'list_pages_with_metadata'),
-      ).toHaveLength(2)
+      expect(mockedInvoke).toHaveBeenCalledWith('undo_op', { opRef: { device_id: 'dev', seq: 7 } })
     })
   })
   // The inline create form became the New page dialog. These drive

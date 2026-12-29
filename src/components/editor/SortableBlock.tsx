@@ -61,6 +61,7 @@ import { UnsavedMark } from '@/components/editor/UnsavedMark'
 import { textPointAtClick } from '@/editor/click-caret'
 import { takesEmoji } from '@/editor/insert-emoji'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { useBlockRefCount } from '@/hooks/useBlockRefCounts'
 import { isOnBlockRefChip } from '@/hooks/useBlockRefPeek'
@@ -71,16 +72,14 @@ import { useBlockTagChips } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertyDefForEdit } from '@/hooks/usePropertyDefForEdit'
 import { useIsBlockBeingRead } from '@/hooks/useReadAloud'
-import { performActivePageUndo } from '@/hooks/useUndoShortcuts'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
-import { notify } from '@/lib/notify'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
-import { useUndoStore } from '@/stores/undo'
 
 /** Pixels of left padding per depth level. */
 export const INDENT_WIDTH = 24
@@ -723,34 +722,25 @@ function SortableBlockInner({
   // destructive. Surface a Gmail-style "Undo" toast as the recoverability net;
   // the context menu's Delete, which removes a whole subtree, takes the same
   // toast.
-  // The toast's Undo is pinned to the delete op it promises to
-  // reverse (`useUndoStore.getState().undoDeleteOf`) — a positional
-  // depth-0 undo could instead revert the edit op that the tap's own editor
-  // blur-flush lands on top of the delete. Outside a page store (no pageId)
-  // it falls back to the shared active-page undo the keyboard Ctrl+Z uses.
+  // The toast's Undo is pinned to the delete's own ops: a tap on it blurs the
+  // editor, whose flush can land an edit on top of the delete.
   const deleteWithUndo = useCallback(
-    (id: string) => {
+    async (id: string) => {
       if (!onDelete) return
-      void onDelete(id)
-      notify(t('block.swipe.deleted'), {
-        duration: 5000,
-        action: {
-          label: t('action.undo'),
-          onClick: () => {
-            if (pageId) {
-              void useUndoStore
-                .getState()
-                .undoDeleteOf(pageId, id, () => getPageStore(pageId)?.getState().load())
-            } else {
-              void performActivePageUndo()
-            }
-          },
-        },
-      })
+      const page = pageId ? getPageStore(pageId)?.getState() : undefined
+      const text = shownText((id === blockId ? content : page?.blocksById.get(id)?.content) ?? '')
+      const refs = await onDelete(id)
+      // None when it failed, which the store said.
+      if (!refs || refs.length === 0) return
+      const undo = () => void takeBack(pageId ? [pageId] : [], refs)
+      offerUndo(text === '' ? t('block.swipe.deleted') : t('undo.deleted', { text }), refs, undo)
     },
-    [onDelete, t, pageId],
+    [onDelete, t, pageId, blockId, content],
   )
-  const handleSwipeDelete = useCallback(() => deleteWithUndo(blockId), [deleteWithUndo, blockId])
+  const handleSwipeDelete = useCallback(
+    () => void deleteWithUndo(blockId),
+    [deleteWithUndo, blockId],
+  )
   const menuActions = useMemo(
     () => (onDelete ? { ...actions, onDelete: deleteWithUndo } : actions),
     [actions, onDelete, deleteWithUndo],
@@ -918,7 +908,7 @@ function SortableBlockInner({
       {isTouchDevice && (
         <SwipeAffordances
           blockId={blockId}
-          onDelete={onDelete && deleteWithUndo}
+          onDelete={onDelete && ((id) => void deleteWithUndo(id))}
           onIndent={onIndent}
           onDedent={onDedent}
           gestureIntent={swipeGestureIntent}

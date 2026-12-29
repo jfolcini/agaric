@@ -65,8 +65,8 @@ export function useDeleteSavedView(): (view: { id: string; name: string }) => vo
       }
       deleteSavedView(id)
         .then((deletedAt) => {
-          notify.success(t('pageBrowser.savedViews.deleted', { name }), {
-            action: { label: t('action.undo'), onClick: () => undo(deletedAt) },
+          notify.undo(t('pageBrowser.savedViews.deleted', { name }), () => undo(deletedAt), {
+            kind: 'success',
           })
         })
         .catch((err: unknown) => {

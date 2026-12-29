@@ -153,9 +153,10 @@ export function MeetingDialog({
       const created = unwrap(await commands.addMeeting(input))
       onCreated(created)
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
-      notify.success(
+      notify.undo(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
-        { action: { label: t('action.undo'), onClick: () => void undo(created) } },
+        () => void undo(created),
+        { kind: 'success' },
       )
       onClose()
     } catch (err) {

@@ -367,6 +367,40 @@ async fn quick_capture_block_creates_today_journal_and_block() {
     mat.shutdown();
 }
 
+/// Undoing a capture's `op_refs` takes the captured task and nothing else: the day page it
+/// was the first line of can hold something newer by then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quick_capture_block_undo_leaves_the_day_it_made() {
+    let (pool, _dir) = test_pool().await;
+    let mat = test_materializer(&pool);
+    let space = test_space(&pool, "Personal").await;
+
+    let captured = capture_op_refs(quick_capture_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "[ ] call the dentist".into(),
+        &space,
+    ))
+    .await
+    .unwrap();
+    settle(&mat).await;
+    let newest_first = captured.op_refs.iter().rev().cloned().collect();
+    undo_ops_inner(&pool, DEV, &mat, newest_first)
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    let block = get_block_inner(&pool, captured.inner.id).await.unwrap();
+    assert!(block.deleted_at.is_some(), "the captured task is undone");
+    let day = get_block_inner(&pool, captured.inner.parent_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(day.deleted_at, None, "its day stays");
+
+    mat.shutdown();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quick_capture_block_reuses_existing_journal_page() {
     let (pool, _dir) = test_pool().await;

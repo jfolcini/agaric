@@ -15,16 +15,17 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makePageHeading } from '@/__tests__/fixtures'
+import { makeBlockRow, makePageHeading } from '@/__tests__/fixtures'
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import {
+  answerInvokeFromMock,
   type CommandReturns,
   mockInvokeCommands,
   type TypedInvokeHandlers,
@@ -32,6 +33,7 @@ import {
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { PageBrowserBatchToolbar } from '@/components/pages/PageBrowserBatchToolbar'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
+import type { OpRef } from '@/lib/bindings'
 import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
@@ -39,10 +41,13 @@ import {
 import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { NAME_CACHE_FANOUT_MAX_IDS, subscribeToNameChanges } from '@/lib/name-change-bus'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { blocks, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 // Partial-mock the generated bindings so the bulk set-property path can be
 // asserted directly (ids/key/value) without threading through `invoke`. All
@@ -195,12 +200,7 @@ describe('PageBrowserBatchToolbar', () => {
     })
     expect(onClearSelection).toHaveBeenCalledTimes(1)
     expect(onMutated).toHaveBeenCalledTimes(1)
-    expect(mockedToastSuccess).toHaveBeenCalledWith(
-      t('pageBrowser.batch.trashed', { count: 3 }),
-      expect.objectContaining({
-        action: expect.objectContaining({ label: t('action.undo') }),
-      }),
-    )
+    expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.trashed', { count: 3 }))
   })
 
   it('Trash closes the trashed pages and their cascaded nested pages in every tab', async () => {
@@ -234,124 +234,74 @@ describe('PageBrowserBatchToolbar', () => {
     expect(useNavigationStore.getState().currentView).toBe('pages')
   })
 
-  // The success toast's Undo must restore the SAME id list, via the
-  // list-accepting IPC `usePageDeleteAction` already uses.
-  it('the success toast exposes an Undo that restores the trashed ids', async () => {
-    const user = userEvent.setup()
-    // The undo used to be stubbed `{ restored: n }`, a shape
-    // `restore_blocks_by_ids` cannot send: it replies `BulkTrashResponse`,
-    // i.e. `{ affected_count }`.
-    stubInvoke({
-      delete_blocks_by_ids: () => trashReply(SELECTED),
-      restore_blocks_by_ids: () => ({ affected_count: SELECTED.length }),
+  describe('the Undo of a batch trash', () => {
+    const PAGES = [SEED_IDS.PAGE_GETTING_STARTED, SEED_IDS.PAGE_QUICK_NOTES]
+    const live = () => PAGES.map((id) => blocks.get(id)?.['deleted_at'] === null)
+
+    /** Trash `PAGES` on the mock backend; the message's *Undo*. */
+    async function trashPages() {
+      await answerInvokeFromMock(mockedInvoke)
+      useUndoStore.setState({ pages: new Map(), undone: new Set() })
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
+      const user = userEvent.setup()
+      const { onMutated } = renderToolbar({
+        selectedIds: PAGES,
+        currentSpaceId: SEED_IDS.SPACE_PERSONAL,
+      })
+      await user.click(screen.getByTestId('page-batch-trash-btn'))
+      await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
+      await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
+      const [message, options] = mockedToastSuccess.mock.lastCall ?? []
+      expect(message).toBe(t('pageBrowser.batch.trashed', { count: 2 }))
+      expect(live()).toEqual([false, false])
+      return {
+        onMutated,
+        undo: (options as unknown as { action: { onClick: () => void } }).action.onClick,
+      }
+    }
+
+    it('brings back all of them, and refreshes the list and the graph', async () => {
+      const { onMutated, undo } = await trashPages()
+      // After the trash, so what is counted below is the undo's own.
+      _resetGraphStructureEventsForTest()
+      act(undo)
+      await waitFor(() => expect(onMutated).toHaveBeenCalledTimes(2))
+      expect(live()).toEqual([true, true])
+      await waitFor(() => expect(getGraphStructureKey()).toBe(1))
+      const { resolveStatus } = useResolveStore.getState()
+      await waitFor(() => expect(PAGES.map(resolveStatus)).toEqual(['active', 'active']))
     })
-    const { onMutated } = renderToolbar()
 
-    await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
-    await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalled()
-    })
-
-    const call = mockedToastSuccess.mock.calls.at(-1)
-    const undo = (call?.[1] as { action?: { label?: string; onClick?: () => void } } | undefined)
-      ?.action
-    expect(undo?.label).toBe(t('action.undo'))
-
-    undo?.onClick?.()
-
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', { blockIds: SELECTED })
-    })
-    // The list refreshes again so the restored pages reappear.
-    await waitFor(() => {
-      expect(onMutated).toHaveBeenCalledTimes(2)
+    it('refused for a taken title, says which', async () => {
+      const { undo } = await trashPages()
+      dispatch('create_page_in_space', {
+        parentId: null,
+        content: 'Quick Notes',
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+      })
+      act(undo)
+      await waitFor(() =>
+        expect(toast.warning).toHaveBeenCalledWith(
+          "a page titled 'Quick Notes' already exists in this space",
+        ),
+      )
+      expect(live()).toEqual([false, false])
     })
   })
 
-  it('the trashed and undone toasts count pages, including a cascaded nested page', async () => {
+  it('the trashed message counts pages, including a cascaded nested page', async () => {
     const user = userEvent.setup()
+    // One selected page, its nested page, and their content blocks.
     stubInvoke({
-      // One selected page, its nested page, and their content blocks.
       delete_blocks_by_ids: () => ({ ...trashReply(['P1'], ['NESTED_PAGE']), deleted_count: 5 }),
-      restore_blocks_by_ids: () => ({ affected_count: 5 }),
     })
     renderToolbar({ selectedIds: ['P1'] })
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
     await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
-    await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalled()
-    })
-    const call = mockedToastSuccess.mock.calls.at(-1)
-    expect(call?.[0]).toBe(t('pageBrowser.batch.trashed', { count: 2 }))
-
-    ;(call?.[1] as { action?: { onClick?: () => void } } | undefined)?.action?.onClick?.()
-    await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
-        t('pageBrowser.batch.trashUndone', { count: 2 }),
-      )
-    })
-  })
-
-  // The Undo is refused whole when a page it revives finds its title
-  // taken: the toast names the title. Any other failure keeps the generic copy.
-  const takenTitle = "a page titled 'P1' already exists in this space"
-  it.each([
-    [
-      'a taken title',
-      { kind: 'validation', code: 'DuplicatePageTitle', message: takenTitle },
-      takenTitle,
-    ],
-    ['any other failure', new Error('backend boom'), t('pageBrowser.batch.trashUndoFailed')],
-  ])('an Undo refused for %s says so', async (_, rejection, toastText) => {
-    const user = userEvent.setup()
-    stubInvoke({
-      delete_blocks_by_ids: () => trashReply(SELECTED),
-      restore_blocks_by_ids: () => Promise.reject(rejection),
-    })
-    renderToolbar()
-
-    await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
-    await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalled()
-    })
-    const call = mockedToastSuccess.mock.calls.at(-1)
-    ;(call?.[1] as { action?: { onClick?: () => void } } | undefined)?.action?.onClick?.()
-
-    await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith(toastText)
-    })
-  })
-
-  // `onMutated` refreshes THIS list; the graph, the reference panels
-  // and the journal badge counts read the structure counter instead, and the
-  // trash bumps it through `notifyPagesRemoved` while the undo has no such
-  // shared publisher.
-  it('the Undo bumps the graph-structure counter', async () => {
-    const user = userEvent.setup()
-    stubInvoke({
-      delete_blocks_by_ids: () => trashReply(SELECTED),
-      restore_blocks_by_ids: () => ({ affected_count: SELECTED.length }),
-    })
-    renderToolbar()
-
-    await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
-    await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalled()
-    })
-
-    // Reset AFTER the trash: it drops the trash's own bump and its pending
-    // debounce, so the count below can only have come from the restore.
-    _resetGraphStructureEventsForTest()
-    const call = mockedToastSuccess.mock.calls.at(-1)
-    ;(call?.[1] as { action?: { onClick?: () => void } } | undefined)?.action?.onClick?.()
-
-    await waitFor(() => {
-      expect(getGraphStructureKey()).toBe(1)
-    })
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.trashed', { count: 2 })),
+    )
   })
 
   it('Trash surfaces an error toast with Retry and does NOT clear on failure', async () => {
@@ -449,7 +399,19 @@ describe('PageBrowserBatchToolbar', () => {
           { device_id: 'D', seq: 2 },
         ],
       }),
-      undo_ops: () => [],
+      undo_ops: ({ ops }) =>
+        (ops as OpRef[]).map((ref) => ({
+          reversed_op: ref,
+          reversed_op_type: 'add_tag',
+          block_id: 'P1',
+          new_op_ref: { device_id: 'D', seq: ref.seq + 10 },
+          new_op_type: 'remove_tag',
+          is_redo: false,
+        })),
+      get_block: () => makeBlockRow({ id: 'P1', content: 'One' }),
+      batch_resolve: () => [],
+      list_spaces: () => [],
+      list_all_pages_in_space: () => [],
     })
     const { onClearSelection, onMutated } = renderToolbar()
 
@@ -506,10 +468,7 @@ describe('PageBrowserBatchToolbar', () => {
     )
     await user.click(screen.getByTestId('page-batch-tag-confirm'))
     await waitFor(() =>
-      expect(mockedToastSuccess).toHaveBeenCalledWith(
-        t('pageBrowser.batch.tagged', { count: 0 }),
-        {},
-      ),
+      expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.tagged', { count: 0 })),
     )
   })
 
@@ -1180,18 +1139,10 @@ describe('batch actions — resolve cache and graph', () => {
     })
   }
 
-  it('Trash renders the trashed and cascaded pages deleted; Undo brings them back', async () => {
+  it('Trash renders the trashed and cascaded pages deleted', async () => {
     const user = userEvent.setup()
     stubInvoke({
       delete_blocks_by_ids: () => trashReply(['P1', 'P2'], ['NESTED']),
-      restore_blocks_by_ids: () => ({ affected_count: 3 }),
-      batch_resolve: (args) =>
-        ((args['ids'] as string[] | undefined) ?? []).map((id) => ({
-          id,
-          title: `Page ${id}`,
-          block_type: 'page',
-          deleted: false,
-        })),
     })
     renderToolbar({ selectedIds: ['P1', 'P2'] })
 
@@ -1204,13 +1155,6 @@ describe('batch actions — resolve cache and graph', () => {
       'deleted',
       'active',
     ])
-
-    const call = mockedToastSuccess.mock.calls.at(-1)
-    ;(call?.[1] as { action?: { onClick?: () => void } } | undefined)?.action?.onClick?.()
-
-    await waitFor(() => {
-      expect(['P1', 'P2', 'NESTED'].map(status)).toEqual(['active', 'active', 'active'])
-    })
   })
 
   it('Move to space renders the moved pages broken in the origin space', async () => {

@@ -877,8 +877,11 @@ export const commands = {
 	readAttachmentMeta: (attachmentId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("read_attachment_meta", { attachmentId }, options)),
 	/** Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`]. */
 	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
-	/** Tauri command: rename an attachment. Delegates to [`rename_attachment_inner`]. */
-	renameAttachment: (attachmentId: BlockId, newFilename: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_attachment", { attachmentId, newFilename }, options)),
+	/**
+	 * Tauri command: rename an attachment, answering the op it appended. Delegates to
+	 * [`rename_attachment_inner`].
+	 */
+	renameAttachment: (attachmentId: BlockId, newFilename: string, options?: InvokeOptions) => typedError<OpRef[], AppError>(__TAURI_INVOKE("rename_attachment", { attachmentId, newFilename }, options)),
 	/** Tauri command: list attachments for a block. Delegates to [`list_attachments_inner`]. */
 	listAttachments: (blockId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow[], AppError>(__TAURI_INVOKE("list_attachments", { blockId }, options)),
 	/** Tauri command: batch-fetch full attachment lists. Delegates to [`list_attachments_batch_inner`]. */
@@ -1148,7 +1151,7 @@ export const commands = {
 	 * Tauri command: quick-capture a single content block onto today's
 	 * journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
 	 */
-	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
+	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
 	/**
 	 * Tauri command: look up a journal page by date. Delegates to
 	 * [`get_journal_page_by_date_inner`].
@@ -6008,7 +6011,12 @@ export type ValidationCode =
  */
 "MoveUnderItself" | 
 /**  A move that would nest a block past `MAX_BLOCK_DEPTH`. */
-"MoveTooDeep";
+"MoveTooDeep" | 
+/**
+ *  Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
+ *  message's *Undo* can take it for done, not for a failure.
+ */
+"AlreadyReversed";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

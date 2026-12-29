@@ -86,6 +86,7 @@ export const references: Record<string, string> = {
   'unlinkedRefs.loading': 'Cargando…',
   'unlinkedRefs.loadFailed': 'No se han podido cargar las menciones',
   'unlinkedRefs.linkFailed': 'No se ha podido enlazar la mención',
+  'unlinkedRefs.linked': 'Enlazado en «{{text}}»',
   'unlinkedRefs.noResults': 'No se han encontrado menciones.',
   'unlinkedRefs.untitled': 'Sin título',
   'unlinkedRefs.empty': '(vacío)',
