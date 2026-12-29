@@ -11,7 +11,21 @@
 
 import { useEffect } from 'react'
 
+import {
+  caretRoom,
+  pinnedToolbarCover,
+  viewToolbarCover,
+} from '@/components/FormattingToolbar/pinned-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
+
+/** Scroll `row` into view with the room its caret keeps (`caret-props.ts`). */
+function reveal(row: HTMLElement): void {
+  const { margin } = caretRoom()
+  // The scroller adds the recent pages' row itself (`scroll-padding-top`, views.css).
+  row.style.scrollMarginTop = `calc(${viewToolbarCover() + margin}px - var(--recents-h, 0px))`
+  row.style.scrollMarginBottom = `${pinnedToolbarCover() + margin}px`
+  row.scrollIntoView({ block: 'nearest' })
+}
 
 export function useScrollIntoViewOnFocus(
   ref: React.RefObject<HTMLElement | null>,
@@ -19,7 +33,9 @@ export function useScrollIntoViewOnFocus(
 ): void {
   useEffect(() => {
     if (!focused) return
-    const raf = requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'nearest' }))
+    const raf = requestAnimationFrame(() => {
+      if (ref.current) reveal(ref.current)
+    })
     const revealCaret = () => getActiveEditor()?.commands.scrollIntoView()
     window.addEventListener('resize', revealCaret)
     return () => {

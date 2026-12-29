@@ -3,7 +3,8 @@
  * text and mapped into the editor's document after the mount. Each case
  * renders the content the way `StaticBlock` does, takes a DOM point in that
  * render, and inserts a marker where the mapped position is, so the expected
- * Markdown shows where the caret would be.
+ * Markdown shows where the caret would be. A selection held while the document is
+ * replaced (`held-selection.ts`) is marked the same way.
  */
 
 // axe-exempt: the static render is only a mapping's input; StaticBlock's and RichContentRenderer's tests audit it.
@@ -22,9 +23,11 @@ import {
   posAtTextPoint,
   posOfSpan,
   type TextPoint,
+  onLineOfText,
   textPointAt,
   textPointAtLine,
 } from '@/editor/click-caret'
+import { heldIn, holdSelection } from '@/editor/held-selection'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
@@ -326,5 +329,90 @@ describe('a highlight on the static render maps into the editor document (#7964)
         getSelection()?.selectAllChildren(other)
       }),
     ).toBeNull()
+  })
+})
+
+/** `from`'s selection, `a` to `b` in its document, marked `‹` and `›` (a caret `|`) where `to`'s holds it. */
+function held(from: string, [anchor, head]: [number, number], to: string): string | null {
+  const selection = holdSelection(editorWith(from).state.doc, { anchor, head })
+  if (selection === null) return null
+  const next = editorWith(to)
+  const at = heldIn(next.state.doc, selection)
+  if (at === null) return null
+  const { tr } = next.state
+  const marks =
+    at.from === at.to
+      ? ([[at.from, '|']] as const)
+      : ([
+          [at.from, '‹'],
+          [at.to, '›'],
+        ] as const)
+  for (const [pos, mark] of marks.toSorted(([a], [b]) => b - a)) tr.insertText(mark, pos)
+  next.view.dispatch(tr)
+  return serialize(next.getJSON() as DocNode)
+}
+
+describe('a selection held over a change of the document', () => {
+  it.each<[string, string, [number, number], string, string]>([
+    ['stays in the same text', 'one two', [5, 8], 'one two', 'one ‹two›'],
+    ['stays backwards', 'one two', [8, 5], 'one two', 'one ›two‹'],
+    ['is not moved by a heading', 'one two', [5, 8], '## one two', '## one ‹two›'],
+    ['is not moved by a quote', 'one two', [5, 8], '> one two', '> one ‹two›'],
+    ['leaves a quote', '> one two', [6, 9], 'one two', 'one ‹two›'],
+    ['is not moved by a list', 'one two', [5, 8], '- one two', '- one ‹two›'],
+    [
+      'tells the sides of a chip apart',
+      `#[${TAG}]#[${TAG}]`,
+      [2, 2],
+      `# #[${TAG}]#[${TAG}]`,
+      `# #[${TAG}]|#[${TAG}]`,
+    ],
+    ['ends with a text that got shorter', 'one two', [5, 8], 'one', 'one|'],
+    ['is at the end once its paragraph is gone', 'one\n\ntwo', [7, 8], 'one', 'one|'],
+  ])('%s', (_what, from, at, to, expected) => {
+    expect(held(from, at, to)).toBe(expected)
+  })
+
+  it('is none outside the text, or where there is none', () => {
+    const { doc } = editorWith('one').state
+    expect(holdSelection(doc, { anchor: -3, head: 1 })).toBeNull()
+    expect(holdSelection(doc, { anchor: 1, head: 9 })).toBeNull()
+    expect(holdSelection(editorWith('---').state.doc, { anchor: 0, head: 1 })).toBeNull()
+  })
+
+  it('is nowhere in a document without text', () => {
+    const selection = holdSelection(editorWith('one').state.doc, { anchor: 1, head: 1 })
+    expect(selection).not.toBeNull()
+    if (selection) expect(heldIn(editorWith('---').state.doc, selection)).toBeNull()
+  })
+})
+
+describe('the line of text a press is on', () => {
+  /** Two lines, 10 to 20 and 30 to 40. */
+  function twoLines(): HTMLElement {
+    const root = document.createElement('div')
+    root.innerHTML = '<p>one</p><p>two</p>'
+    vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function (this: Range) {
+      const top = this.toString() === 'one' ? 10 : 30
+      return [new DOMRect(0, top, 50, 10)] as unknown as DOMRectList
+    })
+    return root
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([
+    [0, 15],
+    [12, 12],
+    [20, 20],
+    [24, 15],
+    [26, 35],
+    [99, 35],
+  ])('for a press at %i is at %i', (y, expected) => {
+    expect(onLineOfText(twoLines(), y)).toBe(expected)
+  })
+
+  it('is where the press was when there is no text', () => {
+    expect(onLineOfText(document.createElement('div'), 7)).toBe(7)
   })
 })

@@ -170,6 +170,9 @@ function makeDefaultParams(
   }
 }
 
+/** What a restructured block remounts with here, where no editor holds a selection. */
+const NOTHING_HELD = { cursorPlacement: undefined }
+
 function deferredMerge() {
   let resolve!: (v: boolean) => void
   const promise = new Promise<boolean>((res) => {
@@ -666,7 +669,7 @@ describe('useBlockActionOrchestration remount baseline after a split flush (#495
       result.current.handleIndent()
     })
 
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1', NOTHING_HELD)
   })
 
   it('handleIndentById remounts the store line 1, not the pre-split capture', async () => {
@@ -677,7 +680,7 @@ describe('useBlockActionOrchestration remount baseline after a split flush (#495
       await result.current.handleIndentById('B')
     })
 
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1', NOTHING_HELD)
   })
 
   it('handleMoveUp remounts the store line 1, not the pre-split capture', async () => {
@@ -688,7 +691,7 @@ describe('useBlockActionOrchestration remount baseline after a split flush (#495
       result.current.handleMoveUp()
     })
 
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1', NOTHING_HELD)
   })
 
   it('remounts the capture verbatim when the flush did not split', async () => {
@@ -702,7 +705,7 @@ describe('useBlockActionOrchestration remount baseline after a split flush (#495
     // The store now holds 'line1' (the stand-in flush always writes it), so a
     // helper that ignored `shouldSplitOnBlur` and always read the store would
     // fail here.
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'just one line')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'just one line', NOTHING_HELD)
   })
 
   it('remounts the capture when the block is not in this page store (#4550 embed)', async () => {
@@ -719,7 +722,7 @@ describe('useBlockActionOrchestration remount baseline after a split flush (#495
       result.current.handleIndent()
     })
 
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', CAPTURE)
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', CAPTURE, NOTHING_HELD)
   })
 })
 
@@ -763,7 +766,11 @@ describe('useBlockActionOrchestration handleIndentById/handleDedentById', () => 
     })
 
     expect(params.dedent).toHaveBeenCalledWith('B')
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'Unsaved focused content')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith(
+      'B',
+      'Unsaved focused content',
+      NOTHING_HELD,
+    )
     expect(mockedAnnounce).toHaveBeenCalledWith('announce.blockDedented')
   })
 
@@ -879,7 +886,11 @@ describe('useBlockActionOrchestration handleMoveUpById/DownById', () => {
     expect(params.rovingEditor.getMarkdown).toHaveBeenCalled() // no-args by contract
     expect(params.handleFlush).toHaveBeenCalled() // no-args by contract
     expect(params.moveUp).toHaveBeenCalledWith('B')
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'Unsaved focused content')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith(
+      'B',
+      'Unsaved focused content',
+      NOTHING_HELD,
+    )
   })
 
   it('announces failure and retains logger metadata when move down by id rejects', async () => {
@@ -1657,7 +1668,7 @@ describe('useBlockActionOrchestration by-id handlers read focus at call time', (
     })
 
     expect(params[op]).toHaveBeenCalledWith('C')
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('C', 'Unsaved Charlie')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('C', 'Unsaved Charlie', NOTHING_HELD)
   })
 
   it('handleMergeById unmounts the block focused since it was created', async () => {

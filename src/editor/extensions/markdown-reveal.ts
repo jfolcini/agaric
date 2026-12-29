@@ -46,7 +46,8 @@
  * under the pointer mid-drag move the text the drag started in, and the
  * selection ends up elsewhere or empty. They are drawn once the press ends.
  * A double click whose first click drew markers selects the word that click
- * was on: by the second press the markers have moved it from under the pointer.
+ * was on: by the second press the markers have moved it from under the pointer. So does one whose
+ * first click opened the block.
  */
 
 import { Extension } from '@tiptap/core'
@@ -56,6 +57,7 @@ import { type EditorState, Plugin, PluginKey, Selection, TextSelection } from '@
 import type { Mappable } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
+import { pressedLine } from '@/editor/caret-props'
 import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
 import { isHiddenAt } from '@/editor/page-mode/page-collapse'
 import {
@@ -426,7 +428,7 @@ interface FirstPress {
 /** The press at the pointer, none off the editor's text. */
 function pressAt(view: EditorView, event: MouseEvent): FirstPress | null {
   const { doc } = view.state
-  const top = event.clientY
+  const top = pressedLine(view, event)
   let left = event.clientX
   let hit = view.posAtCoords({ left, top })
   if (hit && !doc.resolve(hit.pos).parent.inlineContent) {
@@ -571,14 +573,20 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
           // the word the first press was on. Not after the roving editor took another
           // block's document, where that press's position means nothing.
           const moved = firstPress?.doc === doc && firstPress.drawn !== drawnAt(view.state)
+          // The first press was on the block at rest, before this editor had its text, and put
+          // the caret on the word; the markers drawn since have moved the text here too.
+          const opened = firstPress?.doc !== doc && drawnAt(view.state) !== ''
+          const { head } = view.state.selection
           const press = moved ? firstPress : pressAt(view, event)
-          const word = press && wordAt(doc, press.char)
+          const word = opened
+            ? (wordAt(doc, head) ?? wordAt(doc, head - 1))
+            : press && wordAt(doc, press.char)
           if (!word) return
           // Null only in a frame that is not displayed, where nothing is pressed.
           const shown = getSelection() as globalThis.Selection
           const { anchorNode, anchorOffset } = shown
           view.dispatch(view.state.tr.setSelection(word))
-          if (moved) event.preventDefault()
+          if (moved || opened || pressedLine(view, event) !== event.clientY) event.preventDefault()
           // The browser selects the word itself, and a drag extends it by words, but only from
           // a caret: give it back. The editor holds the word already because ProseMirror writes
           // the editor's selection over the page's 20 ms after focus, which on a busy page is

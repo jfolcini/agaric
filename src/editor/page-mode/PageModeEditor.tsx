@@ -97,11 +97,11 @@ import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubble
 import { processFileAttachments } from '@/components/editor/EditableBlock'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
+import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
@@ -748,23 +748,7 @@ function PageModeDocument({
         'data-anchor-scope': '',
         class: 'page-mode-editor',
       },
-      // The cursor scrolls into view above the toolbar pinned on touch, not under it.
-      scrollThreshold: {
-        top: 0,
-        right: 0,
-        left: 0,
-        get bottom() {
-          return pinnedToolbarCover()
-        },
-      },
-      scrollMargin: {
-        top: 5,
-        right: 5,
-        left: 5,
-        get bottom() {
-          return 5 + pinnedToolbarCover()
-        },
-      },
+      ...CARET_PROPS,
     },
   }))
   const editor = useEditor(options)

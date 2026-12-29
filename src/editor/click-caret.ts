@@ -163,6 +163,28 @@ export function clickedNode(root: Element, element: Element | null): ClickedNode
   }
 }
 
+/**
+ * `y`, or the middle of the line of `root`'s text nearest to it when `y` is on none. Above and
+ * below its lines the browser puts the caret at an end of the block, not under the pointer.
+ */
+export function onLineOfText(root: Node, y: number): number {
+  let nearest = y
+  let distance = Infinity
+  const range = document.createRange()
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    range.selectNodeContents(node)
+    for (const { top, bottom } of range.getClientRects()) {
+      const off = Math.max(top - y, y - bottom)
+      if (off <= 0) return y
+      if (off >= distance) continue
+      distance = off
+      nearest = (top + bottom) / 2
+    }
+  }
+  return nearest
+}
+
 /** The point in `content`'s text under the click at `x, y` on `root`, its static render. */
 export function textPointAtClick(
   root: Element,
@@ -170,7 +192,11 @@ export function textPointAtClick(
   x: number,
   y: number,
 ): TextPoint | null {
-  return pointUnder(root, content, x, y, clickedNode(root, document.elementFromPoint(x, y)))
+  const pressed = document.elementFromPoint(x, y)
+  // A picture is no line of text, and a cell's lines are not its neighbours'.
+  const lines = pressed?.closest('td, th') ?? root
+  const line = pressed?.localName === 'img' ? y : onLineOfText(lines, y)
+  return pointUnder(root, content, x, line, clickedNode(root, pressed))
 }
 
 /** The point at `x, y`, which is `on` where that is a node without text. */

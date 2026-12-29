@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
+import {
+  caretRoom,
+  pinnedToolbarCover,
+  viewToolbarCover,
+} from '@/components/FormattingToolbar/pinned-toolbar'
 
 /** jsdom lays nothing out: the toolbar is 45 px at the window's foot, a row of chips 24 px. */
 function layOut(html: string): void {
@@ -50,5 +54,37 @@ describe('pinnedToolbarCover', () => {
     layOut(`<li data-block-id="B1"><p>task</p>${CHIPS}</li>`)
     placeCursor()
     expect(pinnedToolbarCover()).toBe(0)
+  })
+})
+
+describe('viewToolbarCover', () => {
+  const inScroller = (bar: string) => `<div style="overflow-y: auto">${bar}</div>`
+
+  it('is what the bar pinned at the top covers of what scrolls', () => {
+    document.body.innerHTML = inScroller('<div class="formatting-toolbar"></div>')
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.matches('.formatting-toolbar')
+        ? new DOMRect(0, 90, 400, 28)
+        : new DOMRect(0, 80, 400, 600)
+    })
+    expect(viewToolbarCover()).toBe(38)
+  })
+
+  it('is 0 without a bar, and with the one pinned to the foot on touch', () => {
+    expect(viewToolbarCover()).toBe(0)
+    layOut(inScroller(BAR))
+    expect(viewToolbarCover()).toBe(0)
+  })
+})
+
+describe('caretRoom', () => {
+  afterEach(() => document.documentElement.removeAttribute('data-pointer'))
+
+  it('is kept while keys are pressed, and not from a press, which would move the line pressed', () => {
+    expect(caretRoom()).toEqual({ threshold: 24, margin: 48 })
+    document.documentElement.setAttribute('data-pointer', '')
+    expect(caretRoom()).toEqual({ threshold: 0, margin: 5 })
   })
 })

@@ -7,6 +7,8 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { scrollParentY } from '@/lib/scroll-parent'
+
 let pinned = 0
 const listeners = new Set<() => void>()
 
@@ -53,4 +55,23 @@ export function pinnedToolbarCover(): number {
   const bar = document.querySelector('.formatting-toolbar[data-pinned]')
   if (!bar) return 0
   return Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) + editedChipsHeight()
+}
+
+/** How far down from the top of what scrolls the toolbar pinned there covers; 0 without one. */
+export function viewToolbarCover(): number {
+  const bar = document.querySelector<HTMLElement>('.formatting-toolbar:not([data-pinned])')
+  const scroller = bar && scrollParentY(bar)
+  if (!scroller) return 0
+  return Math.max(0, bar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top)
+}
+
+/**
+ * The room the caret keeps from an edge of the view, or from the toolbar covering it: nearer than
+ * `threshold` the view scrolls until `margin` is left. After a press only a caret out of sight
+ * scrolls, so the line pressed stays under the pointer.
+ */
+export function caretRoom(): { threshold: number; margin: number } {
+  return document.documentElement.hasAttribute('data-pointer')
+    ? { threshold: 0, margin: 5 }
+    : { threshold: 24, margin: 48 }
 }
