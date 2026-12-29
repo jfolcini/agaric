@@ -72,6 +72,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { noteMenuOpener, rememberFocus, useGiveBackOnClose } from '@/hooks/useReturnFocus'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
@@ -938,32 +939,30 @@ export function BlockContextMenu({
   const [copyAsOpen, setCopyAsOpen] = useState(false)
   const copyAsGroupId = useId()
 
-  const handleCloseWithFocus = useCallback(() => {
-    // If the trigger element has been removed from the DOM during the menu's
-    // lifetime (e.g. block deleted via the menu itself, or via remote sync),
-    // `triggerRef.current.focus()` no-ops silently and focus drops to <body>.
-    // Fall back to the block's gutter button (marked with
-    // `data-context-trigger="true"`) so keyboard users keep a sane focus
-    // target near where the action took place. The marker is intentionally
-    // narrower than `[role="button"]`, which would also match inline date
-    // chips, property chips, etc.
-    const fallback = document.querySelector<HTMLElement>(
-      `[data-block-id="${blockId}"] [data-context-trigger="true"]`,
-    )
-    ;(triggerRef?.current ?? fallback)?.focus()
-    onClose()
-  }, [triggerRef, blockId, onClose])
+  // Closed, the focus goes back to the text being written, or the control or row that had it. After
+  // a picked row too, unless what that opened took it.
+  const [opener] = useState(rememberFocus)
+  const setMenu = useCallback(
+    (menu: HTMLDivElement | null) => {
+      menuRef.current = menu
+      if (menu) noteMenuOpener(menu, opener)
+    },
+    [opener],
+  )
+  useGiveBackOnClose(true, opener)
 
-  // ── Close on click outside ───────────────────────────────────────
+  // ── Close on a press outside ─────────────────────────────────────
+  // A primary press lands on the backdrop, which closes on its click. Any other closes at once, so
+  // that a right click's `contextmenu` reaches the block under it.
   // Defer registration by one animation frame so the same pointerdown
   // Event that opened the menu does not immediately close it (
   // mirrors `suggestion-renderer.ts` and `ChipPopup.tsx`).
+  const backdropRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (phoneLayout) return
     const handlePointerDown = (e: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        handleCloseWithFocus()
-      }
+      if (e.button === 0 && e.target === backdropRef.current) return
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
     }
     let frameId: number | null = requestAnimationFrame(() => {
       frameId = null
@@ -974,20 +973,22 @@ export function BlockContextMenu({
       if (frameId !== null) cancelAnimationFrame(frameId)
       document.removeEventListener('pointerdown', handlePointerDown, true)
     }
-  }, [handleCloseWithFocus, phoneLayout])
+  }, [onClose, phoneLayout])
 
   // ── Close on Escape ──────────────────────────────────────────────
+  // In the capture phase, and no further: the block tree's own Escape, which clears a selection and
+  // ends an edit, is the next press.
   useEffect(() => {
     if (phoneLayout) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        handleCloseWithFocus()
-      }
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
     }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [handleCloseWithFocus, phoneLayout])
+    document.addEventListener('keydown', handleKeyDown, true)
+    return () => document.removeEventListener('keydown', handleKeyDown, true)
+  }, [onClose, phoneLayout])
 
   // ── Compute position with floating-ui ─────────────────────────────
   // Uses `autoUpdate` so the menu reflows on scroll/resize while open,
@@ -1224,11 +1225,10 @@ export function BlockContextMenu({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // WAI-ARIA menu pattern: Tab (and Shift+Tab) in an open menu dismisses
-    // it rather than moving focus through its roving-tabindex items. Route
-    // through the shared close-with-focus so focus returns to the trigger.
+    // it rather than moving focus through its roving-tabindex items.
     if (e.key === 'Tab') {
       e.preventDefault()
-      handleCloseWithFocus()
+      onClose()
       return
     }
     if (!rowsEntered.current && ENTRY_KEYS.has(e.key)) {
@@ -1276,7 +1276,7 @@ export function BlockContextMenu({
 
   const menu = (
     <div
-      ref={menuRef}
+      ref={setMenu}
       role="menu"
       tabIndex={-1}
       aria-label={t('contextMenu.blockActions')}
@@ -1345,16 +1345,31 @@ export function BlockContextMenu({
       <MenuSheet
         open
         onOpenChange={(open) => {
-          if (!open) handleCloseWithFocus()
+          if (!open) onClose()
         }}
         title={t('contextMenu.blockActions')}
-        // Focus goes where `handleCloseWithFocus` or the chosen action puts it.
-        onCloseAutoFocus={(e) => e.preventDefault()}
         data-editor-portal=""
       >
         {menu}
       </MenuSheet>
     )
   }
-  return createPortal(menu, document.body)
+  return createPortal(
+    <>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the space beside a modal menu; Escape is its key */}
+      <div
+        ref={backdropRef}
+        className="fixed inset-0 z-50"
+        data-testid="block-menu-backdrop"
+        data-editor-portal=""
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
+      />
+      {menu}
+    </>,
+    document.body,
+  )
 }

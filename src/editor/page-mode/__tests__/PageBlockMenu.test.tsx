@@ -403,6 +403,8 @@ describe('PageBlockMenu: opening', () => {
     fireEvent.click(await gripOn(view, view.ids[0] as string))
     fireEvent.click(row(t('contextMenu.insertEmoji')))
     expect(cursor()).toBe(at)
+    // The menu closes once its row has run, and takes the Escape until then.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 

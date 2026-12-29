@@ -29,7 +29,6 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
 
 export const MAX_RENAME_LENGTH = 64
 
@@ -91,7 +90,6 @@ export function RenameDialog({
   const { t } = useTranslation()
   const [name, setName] = useState(currentName)
   const [touched, setTouched] = useState(false)
-  const returnFocus = useReturnFocus(open)
   const errorId = useId()
 
   // Reset when dialog opens with new name, in the same render: the field selects
@@ -170,7 +168,7 @@ export function RenameDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content className={className} onCloseAutoFocus={onCloseAutoFocus ?? returnFocus}>
+      <Content className={className} onCloseAutoFocus={onCloseAutoFocus}>
         <Header>
           <Title>{title ?? t('rename.title')}</Title>
           <Description>{description ?? t('rename.deviceName')}</Description>

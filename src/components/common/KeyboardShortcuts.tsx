@@ -23,10 +23,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { getCurrentShortcuts, getShortcutKeys } from '@/lib/keyboard-config'
 import { shortcutMatches } from '@/lib/keyboard-config/filter'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
@@ -169,7 +167,6 @@ export function KeyboardShortcuts({
 
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
-  useFocusOnClose(open, useReturnFocus(open))
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- rebuild from localStorage when sheet opens
   const shortcutGroups = useMemo(() => buildShortcutGroups(), [open])

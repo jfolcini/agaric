@@ -46,7 +46,6 @@ import { AlertDialogAction, AlertDialogBody, AlertDialogCancel } from '@/compone
 import { Button } from '@/components/ui/button'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { giveFocusTo } from '@/hooks/useFocusOnClose'
 import { cn } from '@/lib/utils'
 
 type ConfirmHandler = () => Promise<void> | void
@@ -194,17 +193,6 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): React.ReactElement {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
-  // No Trigger opens this dialog, so Radix would leave focus on `body` when it
-  // closes: hand it back to whatever had it when the dialog opened.
-  const [wasOpen, setWasOpen] = useState(open)
-  const [openedFrom, setOpenedFrom] = useState<HTMLElement | null>(null)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) {
-      setOpenedFrom(document.activeElement instanceof HTMLElement ? document.activeElement : null)
-    }
-  }
-
   const labels = useConfirmLabels({ titleKey, descriptionKey, confirmKey, cancelKey, values })
   // A sheet slides out with its question still on it, though the caller has let go of the thing
   // it named.
@@ -318,12 +306,14 @@ export function ConfirmDialog({
               }
             : undefined
         }
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          const moved = returnFocusRef?.current
-          if (moved) moved.focus({ focusVisible: true })
-          else if (openedFrom) giveFocusTo(openedFrom)
-        }}
+        onCloseAutoFocus={
+          returnFocusRef &&
+          ((event) => {
+            if (!returnFocusRef.current) return
+            event.preventDefault()
+            returnFocusRef.current.focus({ focusVisible: true })
+          })
+        }
       >
         <Header>
           {/* A sheet has a close button in the corner a long question would run into. */}

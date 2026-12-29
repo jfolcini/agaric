@@ -40,7 +40,7 @@ async function editA(text: string, caret: number) {
 }
 
 beforeEach(() => {
-  useBlockStore.setState({ focusedBlockId: null })
+  useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: [] })
 })
 
 afterEach(() => {
@@ -170,6 +170,16 @@ describe('holdCaret', () => {
     expect(reopen?.()).toBeNull()
     expect(roving.activeBlockId).toBeNull()
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  })
+
+  it('opens nothing over blocks selected since', async () => {
+    const { roving } = await editA('one two', 5)
+    const reopen = holdCaret()
+    roving.unmount()
+    useBlockStore.setState({ selectedBlockIds: ['A'] })
+
+    expect(reopen?.()).toBeNull()
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['A'])
   })
 
   it('does nothing while the editor is on a block, or once it is gone', async () => {

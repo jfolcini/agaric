@@ -22,11 +22,8 @@ import {
 } from '@/components/ui/command'
 import { Label } from '@/components/ui/label'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { getActiveEditor } from '@/editor/active-editor'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import { focusIsFree, useFocusOnClose } from '@/hooks/useFocusOnClose'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { untitledOr } from '@/lib/block-title'
 import { displayPageTitle } from '@/lib/date-utils'
 import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
@@ -67,7 +64,6 @@ export function MoveToPageDialog({
 }: MoveToPageRequest & { open: boolean }): React.ReactElement {
   const { t } = useTranslation()
   const { Root, Content, Header, Title, Description } = useDialogOrSheet('dialog')
-  const returnFocus = useReturnFocus(open)
   const checkboxId = useId()
   const [typed, setTyped] = useState('')
   const offered = (query: string, items: PickerItem[]) => ({
@@ -80,12 +76,6 @@ export function MoveToPageDialog({
   const [leaveLink, setLeaveLink] = useState(false)
   const query = typed.trim()
   const latestQuery = useRef('')
-
-  useFocusOnClose(open, () => {
-    returnFocus()
-    // The block menu's row that opened the window is gone, the editor under it is not.
-    if (focusIsFree()) getActiveEditor()?.commands.focus()
-  })
 
   const show = (wanted: string, answer: PickerItem[]) => {
     const next = offered(wanted, answer)

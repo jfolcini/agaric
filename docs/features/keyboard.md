@@ -41,6 +41,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | --- | --- |
 | `Enter` | Split block at the cursor |
 | `Escape` | Leave the block, keeping what you typed, and select it |
+| `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
 | `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` / `→` at the block's start / end go to the block above / below |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |

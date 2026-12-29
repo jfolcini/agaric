@@ -7,7 +7,7 @@ export function focusIsFree(): boolean {
   return (
     active === null ||
     active === document.body ||
-    active.closest('[role="dialog"][data-state="closed"]') !== null
+    active.closest('[role$="dialog"][data-state="closed"]') !== null
   )
 }
 

@@ -12,7 +12,7 @@
 - **Focus management.**
   Radix dialogs / sheets / popovers trap focus automatically.
   Lists with multiple items use roving tabindex via `useListKeyboardNavigation`.
-  Focus must be restored after a modal closes.
+  `Dialog`, `Sheet` and `AlertDialog` content gives the focus back to what had it, the block being written with its caret included (`src/hooks/useReturnFocus.ts`), so a call site adds nothing. One whose focus belongs elsewhere prevents the event in `onCloseAutoFocus`. An overlay of its own making calls `rememberFocus()` as it opens.
   Auto-focus the first input on dialog open.
 - **One focus ring.**
   Every focusable element, a bare `<button>`, a `tabIndex` row or a `role="link"` span included, draws `focus-ring-visible`: a 3 px outline of opaque `--ring` (each theme's `--primary`) 2 px off the control, the gap transparent so the ring stays apart from a control filled with the same ink (#7155).

@@ -742,46 +742,21 @@ describe('BlockContextMenu', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
-  it('restores focus to triggerRef element on Escape', () => {
-    const triggerEl = document.createElement('div')
-    triggerEl.tabIndex = -1
-    document.body.append(triggerEl)
-    const triggerRef = { current: triggerEl }
-    const focusSpy = vi.spyOn(triggerEl, 'focus')
+  it('gives the focus back to what had it, and keeps its Escape from the page', async () => {
+    const onPage = vi.fn()
+    document.addEventListener('keydown', onPage)
+    render(<button type="button">Written here</button>)
+    const opener = screen.getByRole('button', { name: 'Written here' })
+    opener.focus()
+    const { props, unmount } = renderMenu()
 
-    renderMenu({ triggerRef })
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
+    document.removeEventListener('keydown', onPage)
+    expect(props.onClose).toHaveBeenCalledTimes(1)
+    expect(onPage).not.toHaveBeenCalled()
+    unmount()
 
-    fireEvent.keyDown(document, { key: 'Escape' })
-
-    expect(focusSpy).toHaveBeenCalled()
-    document.body.removeChild(triggerEl)
-  })
-
-  it('falls back to the block gutter button when the trigger has been removed', () => {
-    // Simulate a block whose trigger element was removed during the menu's
-    // lifetime (e.g. block deleted by a remote sync). The menu should focus
-    // the matching `[data-block-id]` gutter button rather than letting focus
-    // Drop to <body>. the marker is `data-context-trigger="true"`
-    // on the gutter drag handle (intentionally narrower than `[role="button"]`,
-    // which would also match inline date chips, property chips, etc.).
-    const blockEl = document.createElement('div')
-    blockEl.setAttribute('data-block-id', 'BLOCK_01')
-    const fallbackBtn = document.createElement('button')
-    fallbackBtn.setAttribute('data-context-trigger', 'true')
-    blockEl.append(fallbackBtn)
-    document.body.append(blockEl)
-
-    const fallbackFocusSpy = vi.spyOn(fallbackBtn, 'focus')
-
-    // triggerRef.current === null simulates the trigger having been
-    // unmounted (React clears the ref to null on unmount).
-    const triggerRef = { current: null as HTMLElement | null }
-    renderMenu({ triggerRef })
-
-    fireEvent.keyDown(document, { key: 'Escape' })
-
-    expect(fallbackFocusSpy).toHaveBeenCalled()
-    document.body.removeChild(blockEl)
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 
   it('menu is rendered via portal into document.body', () => {
@@ -1544,40 +1519,6 @@ describe('BlockContextMenu', () => {
       const updatedItems = screen.getAllByRole('menuitem')
       expect(updatedItems[0]).toHaveTextContent(t('pageHeader.cut'))
       expect(updatedItems[0]).toHaveFocus()
-    })
-  })
-
-  describe('close-fallback selector', () => {
-    it('focuses the [data-context-trigger="true"] gutter button, not a [role="button"] sibling', () => {
-      // Same block has both a `[role="button"]` chip (e.g. an inline date
-      // chip) and a `[data-context-trigger="true"]` gutter button. The
-      // close-fallback must prefer the gutter marker.
-      const blockEl = document.createElement('div')
-      blockEl.setAttribute('data-block-id', 'BLOCK_01')
-
-      const chip = document.createElement('span')
-      chip.setAttribute('role', 'button')
-      chip.tabIndex = 0
-      blockEl.append(chip)
-
-      const gutterBtn = document.createElement('button')
-      gutterBtn.setAttribute('data-context-trigger', 'true')
-      blockEl.append(gutterBtn)
-
-      document.body.append(blockEl)
-
-      const chipFocusSpy = vi.spyOn(chip, 'focus')
-      const gutterFocusSpy = vi.spyOn(gutterBtn, 'focus')
-
-      const triggerRef = { current: null as HTMLElement | null }
-      renderMenu({ triggerRef })
-
-      fireEvent.keyDown(document, { key: 'Escape' })
-
-      expect(gutterFocusSpy).toHaveBeenCalledTimes(1)
-      expect(chipFocusSpy).not.toHaveBeenCalled()
-
-      document.body.removeChild(blockEl)
     })
   })
 
@@ -2612,18 +2553,18 @@ describe('BlockContextMenu on a phone', () => {
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
-  it('Escape closes it and returns focus to the trigger', async () => {
+  it('Escape closes it and gives the focus back to what had it', async () => {
     const user = userEvent.setup()
-    const triggerEl = document.createElement('button')
-    document.body.append(triggerEl)
-    const focusSpy = vi.spyOn(triggerEl, 'focus')
-    const { props } = renderMenu({ triggerRef: { current: triggerEl } })
+    render(<button type="button">Written here</button>)
+    const opener = screen.getByRole('button', { name: 'Written here' })
+    opener.focus()
+    const { props, unmount } = renderMenu()
 
     await user.keyboard('{Escape}')
-
     expect(props.onClose).toHaveBeenCalledTimes(1)
-    expect(focusSpy).toHaveBeenCalled()
-    triggerEl.remove()
+    unmount()
+
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 
   it('a row runs its action and closes the sheet', async () => {

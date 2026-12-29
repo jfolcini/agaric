@@ -185,7 +185,7 @@ export function BlockCollapseControl({
           )}
           data-testid="collapse-toggle"
           data-collapsed={isCollapsed}
-          // The context menu's `handleCloseWithFocus` falls back to this marker;
+          // Where the focus goes when a link's popover closes (`EditableBlock`);
           // on touch the chevron is the row's only persistent button.
           {...(isTouch ? { 'data-context-trigger': 'true' } : {})}
           // The gutter controls live OUTSIDE the contenteditable, so a
