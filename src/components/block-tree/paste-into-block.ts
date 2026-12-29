@@ -12,8 +12,8 @@
  * text as soon as the paste returns, before the reload (`onPasted`). For the
  * same reason a pending debounced commit is flushed first (`flushActiveDraft`,
  * as the slash commands do), and the toast's actions leave the pasted blocks
- * before they undo, and put the caret back in the block pasted into after it. After the reload the caret goes where a text editor leaves
- * it: at the end of what was pasted.
+ * before they undo and then open the block pasted into again. After the reload
+ * the caret goes where a text editor leaves it: at the end of what was pasted.
  *
  * A paste of several blocks from elsewhere raises a toast: **Undo** reverts the
  * paste, **Paste as text** reverts it and puts the text into the block as

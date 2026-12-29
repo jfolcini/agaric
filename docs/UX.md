@@ -195,7 +195,8 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **What `Escape` does**, one thing a press, the first that applies: end a drag; close the open menu, dialog, suggestion list or link preview, or the find bar or side pane the focus is in, or *Edit as Markdown*; leave the block (it stays selected); clear the selection; zoom out; in Focus mode, close the find bar, then leave the mode.
   A new handler takes its place in that order: it returns on `defaultPrevented`, prevents the default when it acts, and yields to `isPopupOpen` (`src/lib/overlay-events.ts`).
-- **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
+- **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor, in every view.
+  Outside the editor the newest change since the view came up goes first, whichever page it is on (`newestInView`, `src/stores/undo.ts`); a write made away from its page is put there by `recordOffPage` (`src/hooks/undo-message.ts`).
   The page level stops at the start of the visit to the page.
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
@@ -364,6 +365,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A toast that can recur passes a fixed `id`, so a burst updates one toast, and names one item or counts several, never lists them.
   Use `notify()` (wraps sonner) — never call sonner directly.
   Standard durations are defined in `src/lib/notify.ts` (short for ops feedback, longer for Undo / warnings).
+  A message with *Undo* is raised with `offerUndo` (`src/hooks/undo-message.ts`), or `notify.undo` for a change that is no op: it names the one thing (`shownText`) or counts several, stays 8 seconds, and goes once its change is undone.
   Partial-failure operations show a `Retry` action: `notify.error(msg, { action: { label: t('action.retry'), onClick: ... } })`.
 - **Confirmation dialogs.**
   Always Radix `AlertDialog` (via `ConfirmDialog`).

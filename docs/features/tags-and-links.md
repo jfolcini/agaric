@@ -297,7 +297,7 @@ In a list its priority and dates stand after the text and [change there](journal
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.
 The field fills the cell and the table keeps its place around it; several values, or a date with a time, open over the table, on a phone as a sheet.
-A toast offers Undo, and so does the block's own page when it was already open.
+A toast offers Undo, and `Ctrl+Z` takes the change back too.
 The content and page cells stay links, and keys the app keeps for itself are shown, not edited.
 
 ## Pitfalls to know

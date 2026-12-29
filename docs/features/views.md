@@ -123,7 +123,7 @@ A dedicated builder for queries too complex for the search box.
   A task card's checkbox, one `Shift+Tab` before the card, ticks it or sets any state.
   A card's *Move to…* button, one more Tab from the card, lists the other columns: picking one sets the task state or the property (*No value* clears it) and leaves the card where the sort puts it in that column.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
-  The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
+  The *Moved to …* toast offers Undo, and `Ctrl+Z` takes the move back too.
   A card cannot be moved into *Other values*.
   *Board* with nothing chosen to group by groups by state.
   A saved view remembers the layout, and a table's columns and filters.
@@ -169,7 +169,8 @@ Opened from the Trash's *Edit history* button.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first.
-- **Go back to here**: an entry's button (*Go back* on touch) undoes every operation after it, after a confirmation.
+- **Go back to here**: an entry's button (*Go back* on touch) undoes every operation after it, after a confirmation that says where: on the one page whose history is shown, or on every page of all your spaces.
+  To undo a single change, revert that entry instead. The message afterwards offers *Undo*.
 - **Blocks deleted for good** keep their history: *Deleted for good* is listed in the space its block was in, and in the history of the page it was deleted from, with the earlier operations of that block and of the blocks deleted with it.
   Those operations cannot be reverted: reverting one is refused, and *Go back to here* skips them.
   It also skips, and counts, an edit or move of a block another device has deleted, and a tag or link whose target was deleted for good.

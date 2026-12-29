@@ -65,7 +65,7 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
   Right-click it, hold it on touch, or press `Shift+F10` or the Menu key on it to pick any of the four states.
   The checkbox works the same wherever a task is listed: the *Tasks* and *Completed* panels, the week, the Agenda, a tag's page, *Incoming links*, query results and board cards.
-  There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; `Ctrl+Z` on the task's page does too while that page is open.
+  There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; so does `Ctrl+Z`, there or in any other list or table, as long as it is your newest change.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
@@ -133,7 +133,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
-| Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
+| Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out |
@@ -248,7 +248,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).
 - **Switching keeps your place** (cursor and scroll).
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
-- **Undo**: `Ctrl+Z` in the text undoes typing; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
+- **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
   Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode.
   A query or embed shows its text while the cursor is in it; an embed cannot be unlocked in place.
@@ -418,11 +418,20 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
 - **Block shortcuts work only at the start of a block.**
   `#`, `-` or `>` and a space, or a code fence, turn the block into a heading, list, quote or code at its start; typed mid-paragraph they stay text (a `#` there opens the tag picker instead).
 - **`Ctrl+Z` undoes typing first, then the page.**
-  In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret kept in place; outside the editor it undoes the page's last operation, in the journal the day you last worked in.
-  `Ctrl+Y` / `Ctrl+Shift+Z` redo.
-- **Page undo keeps to this visit.**
-  It takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
+  In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret kept in place.
+  A redo ends at the words you had: one `Ctrl+Z` too many costs none.
+  A pick from a popup and a pasted line are undone alone, without the words typed before them; what you typed to call the popup is left for the next `Ctrl+Z`.
+  A line you emptied and left comes back, with its text, in one press.
+- **Outside the text, `Ctrl+Z` takes back the last thing you did since this screen came up**, whichever page it was written on.
+  That includes a task ticked in a list, a value set in a table, a quick capture, *Link it*, a deleted page, and a picture's size or caption.
+  With no such change it undoes the open page's last operation, or in the journal that of the day you last worked in.
+  It never reaches back to what you did on an earlier screen.
+  `Ctrl+Y` / `Ctrl+Shift+Z` redo, in the order you undid.
+  Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
+- **Undo keeps to this visit.**
+  On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
   The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  A message that offered *Undo* for a change goes as soon as the change is undone.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
@@ -432,7 +441,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Plain paragraphs pasted inside a line split it there.
   With blocks selected they go below the selection.
   The cursor is then at the end of what was pasted, or the pasted blocks are the selection, so pasting again goes on after them.
-  One `Ctrl+Z`, or the toast's *Undo*, takes a paste back, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
+  One `Ctrl+Z`, or the toast's *Undo*, takes a paste back and leaves the cursor in the line it was made in, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
 - **Cut and paste moves blocks**: blocks cut and pasted, on the page, on another page or in another space, are the same blocks, with their links, history, properties, dates and attachments.
   Pasting them a second time makes copies.
   Until they are pasted they are in the Trash, and after a restart of the app a paste makes copies.

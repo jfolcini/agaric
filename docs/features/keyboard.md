@@ -75,7 +75,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+Z` | Undo (in a focused block, its typing first and then, on a page, the page's previous operation; page-level otherwise, back to when the page was opened) |
+| `Ctrl+Z` | Undo (in a focused block, its typing first and then the page's previous operation; otherwise [the last thing you did](editor.md#pitfalls-to-know) since this screen came up) |
 | `Ctrl+Y` / `Ctrl+Shift+Z` | Redo, the same way |
 | `Ctrl+Shift+E` | Copy the current page to the clipboard as Markdown |
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
