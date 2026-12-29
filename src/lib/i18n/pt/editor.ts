@@ -152,7 +152,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.table': 'Insira uma tabela.',
   'slashCommand.description.numberedList': 'Transforme o bloco em um item de lista numerada.',
   'slashCommand.description.bulletList': 'Transforme o bloco em um item de lista com marcadores.',
-  'slashCommand.description.divider': 'Substitua o bloco por uma linha horizontal.',
+  'slashCommand.description.divider': 'Adicione uma linha horizontal abaixo do texto.',
   'slashCommand.description.turn': 'Digite /turn para mudar o tipo do bloco.',
   'slashCommand.description.duplicate': 'Copie o bloco e tudo o que está abaixo dele.',
   'slashCommand.description.move': 'Mova o bloco e tudo o que está abaixo dele para outra página.',

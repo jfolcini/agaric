@@ -276,6 +276,16 @@ for (const mode of MODES) {
         .toEqual([bullet('milk'), bullet('eggs'), bullet('\\[bread\\]')])
     })
 
+    test('a list marker whose space comes with the next words is a list item', async ({ page }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('1.', PACE)
+      await compose(page, ' two eggs')
+      await page.keyboard.press('Enter')
+      await compose(page, 'milk')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => kinds(page, pageId)).toEqual([ordered('two eggs'), ordered('milk')])
+    })
+
     test('a number typed in front of a line numbers it', async ({ page }) => {
       const pageId = await edit(page, mode, ['one', 'two'])
       await page.keyboard.press('Home')

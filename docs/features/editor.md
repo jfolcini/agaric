@@ -44,8 +44,8 @@ Type, paste, or use the toolbar:
 | Underline | `Ctrl+U` (stored as `<u>…</u>`) |
 | Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, `/h1` … `/h6`, or the toolbar's *Turn into* for the first three |
 | Blockquote | Toolbar, or `/quote` |
-| Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, or `/code` |
-| Divider | `/divider` |
+| Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
+| Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
 | Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
@@ -53,6 +53,7 @@ Type, paste, or use the toolbar:
 | Table | `/table` |
 
 Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
@@ -60,6 +61,7 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
+  A typed `-` or `1.` makes the item on its space, and `Ctrl+Z` right after gives the sign back as text.
   Making a block a task takes its bullet or number off, and making a task bulleted or numbered takes its task state off; one page-level `Ctrl+Z` takes back the change with the kind it took off.
   A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter` and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
   A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
@@ -93,7 +95,7 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **Add a link**: select text and press `Ctrl+K` (or the bubble's link button), then enter the URL.
 - **Paste a URL** to make it a link: over selected text the text becomes its label, otherwise the URL is its own label.
-  A URL you type becomes a link too.
+  A URL you type becomes a link too, without the punctuation after it: at the next space, on `Enter`, and as you leave the block.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
 - **Open a link**: `Ctrl+click` (a plain click places the caret), or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
 - **Hover preview** (desktop): hovering or focusing a link shows the site's title and icon, fetched once and kept on this device.
@@ -381,7 +383,7 @@ On Android *Read aloud* shows once the system's text-to-speech engine has a voic
 
 Typing is saved after a short pause, not only when you leave the block, so edits to the same block from two devices merge character by character instead of one overwriting the other; those saves undo as one `Ctrl+Z`.
 An edit, a slash command or *Turn into* in a block whose remote change you have not seen yet keeps that change, unless both touched the same text.
-The divider, the code block, and a quote or callout of several lines rewrite the block from its first line to its last, so they replace it.
+The code block, and a quote or callout of several lines rewrite the block from its first line to its last, so they replace it.
 
 ### Instant block edits
 
@@ -400,7 +402,7 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 ## Code, diagrams and math
 
 Code blocks highlight the common languages.
-Pick the language in the toolbar's *Turn into* › *Code*, or type it after the opening fence; a language not on the list can still be named, and then shows unhighlighted.
+Pick the language in the toolbar's *Turn into* › *Code*, or type it right after the opening backticks; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
 
 Fence a code block as `mermaid` and it shows as a diagram.
