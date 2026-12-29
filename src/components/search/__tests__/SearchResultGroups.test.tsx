@@ -608,6 +608,26 @@ describe('SearchResultGroups (virtualized)', () => {
   })
 })
 
+describe('SearchResultGroups — tags', () => {
+  it('names the group without a link, and holds the keyboard on its rows', () => {
+    setup({
+      groups: [
+        {
+          pageId: '',
+          title: 'Tags',
+          rows: ['T1', 'T2'].map((id) => makeRow({ id, block_type: 'tag' })),
+        },
+      ],
+      focusedIndex: 1,
+    })
+    expect(screen.getByText('Tags')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
+    const listbox = screen.getByRole('listbox')
+    expect(listbox).toHaveAttribute('aria-activedescendant', 'search-result-T2')
+    expect(listbox).toHaveAttribute('tabindex', '0')
+  })
+})
+
 describe('groupResultsByPage', () => {
   it('buckets rows under their owning page, preserving order', () => {
     const rows = [
@@ -619,7 +639,7 @@ describe('groupResultsByPage', () => {
       ['PAGE_A', 'Alpha'],
       ['PAGE_B', 'Beta'],
     ])
-    const groups = groupResultsByPage(rows, titles)
+    const groups = groupResultsByPage(rows, titles, 'Tags')
     expect(groups.map((g) => g.page_id)).toEqual(['PAGE_A', 'PAGE_B'])
     expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['A1', 'A2'])
     expect(groups[0]?.page_title).toBe('Alpha')
@@ -627,11 +647,24 @@ describe('groupResultsByPage', () => {
 
   it('seeds a page-typed row as its own group titled by its content', () => {
     const rows = [makeRow({ id: 'P1', block_type: 'page', content: 'My Page', page_id: null })]
-    const groups = groupResultsByPage(rows, new Map())
+    const groups = groupResultsByPage(rows, new Map(), 'Tags')
     expect(groups).toHaveLength(1)
     expect(groups[0]?.page_id).toBe('P1')
     expect(groups[0]?.page_title).toBe('My Page')
     expect(groups[0]?.has_page_name_match).toBe(true)
+  })
+
+  it('gathers the tags in one group of their own', () => {
+    const rows = [
+      makeRow({ id: 'T1', block_type: 'tag', content: 'work' }),
+      makeRow({ id: 'A1', page_id: 'PAGE_A' }),
+      makeRow({ id: 'T2', block_type: 'tag', content: 'work/clients' }),
+    ]
+    const groups = groupResultsByPage(rows, new Map([['PAGE_A', 'Alpha']]), 'Tags')
+    expect(groups.map((g) => [g.page_id, g.page_title, g.blocks.map((b) => b.id)])).toEqual([
+      ['', 'Tags', ['T1', 'T2']],
+      ['PAGE_A', 'Alpha', ['A1']],
+    ])
   })
 
   it('adopts the in-band page name when a content row precedes the page row (#2276)', () => {
@@ -642,7 +675,7 @@ describe('groupResultsByPage', () => {
       makeRow({ id: 'C1', page_id: 'PAGE_X' }),
       makeRow({ id: 'PAGE_X', block_type: 'page', content: 'Resolved Name', page_id: 'PAGE_X' }),
     ]
-    const groups = groupResultsByPage(rows, new Map())
+    const groups = groupResultsByPage(rows, new Map(), 'Tags')
     expect(groups).toHaveLength(1)
     expect(groups[0]?.page_id).toBe('PAGE_X')
     expect(groups[0]?.has_page_name_match).toBe(true)

@@ -7,7 +7,9 @@ import type { Locator, Page } from '@playwright/test'
 
 import {
   expect,
+  focusBlock,
   navigateToView,
+  openPage,
   openSearchView,
   searchResultIds,
   seedSearchBlocks,
@@ -48,5 +50,45 @@ test.describe('Back to a list keeps its search @pages @search', () => {
 
     await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue('wombat')
     await expect.poll(() => searchResultIds(page)).toEqual([id])
+    // Back goes on with the search: typing adds to the words.
+    await page.keyboard.type(' nav')
+    await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue('wombat nav')
+  })
+})
+
+test.describe('A return to Search is ready for the next words @search @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await openSearchView(page)
+    await submitSearch(page, 'Welcome')
+    await openPage(page, 'Getting Started')
+  })
+
+  test('the shortcut selects the old words', async ({ page }) => {
+    await page.keyboard.press('Control+Shift+f')
+    const field = page.getByRole('combobox', { name: 'Search blocks' })
+    await expect(field).toHaveValue('Welcome')
+    await expect(field).toBeFocused()
+    await page.keyboard.type('bread')
+    await expect(field).toHaveValue('bread')
+  })
+
+  test('the sidebar selects the old words', async ({ page }) => {
+    await navigateToView(page, 'Search')
+    const field = page.getByRole('combobox', { name: 'Search blocks' })
+    await expect(field).toBeFocused()
+    await page.keyboard.type('bread')
+    await expect(field).toHaveValue('bread')
+  })
+
+  test('the shortcut searches for the text selected in a page', async ({ page }) => {
+    await focusBlock(page, 0)
+    await page.keyboard.press('Control+a')
+    const picked = await page.evaluate(() => String(getSelection()).trim())
+    expect(picked).toContain('Agaric')
+
+    await page.keyboard.press('Control+Shift+f')
+
+    await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue(picked)
+    await expect(page.getByTestId('search-result-count-summary')).toBeVisible()
   })
 })

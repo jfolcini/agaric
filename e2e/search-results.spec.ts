@@ -100,6 +100,58 @@ test.describe('Search results — grouping + interaction @search', () => {
     ).toBeVisible()
   })
 
+  test('ArrowDown goes from the field to the first result, and ArrowUp there comes back', async ({
+    page,
+  }) => {
+    const region = await runSearch(page, 'Review')
+    const field = page.getByRole('combobox', { name: 'Search blocks' })
+    const active = region.locator('[role="listbox"]:focus')
+    const first = await region.getByRole('option').first().getAttribute('id')
+
+    await field.press('ArrowDown')
+    await expect(active).toHaveAttribute('aria-activedescendant', String(first))
+    await page.keyboard.press('ArrowDown')
+    await expect(active).not.toHaveAttribute('aria-activedescendant', String(first))
+    await page.keyboard.press('ArrowUp')
+    await expect(active).toHaveAttribute('aria-activedescendant', String(first))
+
+    await page.keyboard.press('ArrowUp')
+    await expect(field).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(field).toHaveCount(0)
+  })
+
+  test('Ctrl+click opens a result, and a card’s page, in a tab behind the search', async ({
+    page,
+  }) => {
+    const region = await runSearch(page, 'Welcome')
+    const tabs = page.getByRole('tab')
+    const before = await tabs.count()
+
+    await region
+      .getByRole('option')
+      .first()
+      .click({ modifiers: ['Control'] })
+    await expect(tabs).toHaveCount(Math.max(before, 1) + 1)
+    await region.getByRole('link', { name: 'Getting Started' }).click({ modifiers: ['Control'] })
+    await expect(tabs).toHaveCount(Math.max(before, 1) + 2)
+
+    await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue('Welcome')
+    await expect(region).toBeVisible()
+  })
+
+  test('a tag among the results stands under Tags and opens its page', async ({ page }) => {
+    const region = await runSearch(page, 'personal')
+    const card = region.locator('.search-result-group').filter({ hasText: 'Tags' })
+    const row = card.getByRole('option')
+    await expect(row).toHaveText(/^personal/)
+
+    await row.click()
+
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('personal')
+  })
+
   // Load-More / pagination.
   //
   // The product paginates results via cursor + `PAGINATION_LIMIT` (50) and

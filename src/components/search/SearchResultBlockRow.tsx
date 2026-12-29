@@ -30,6 +30,7 @@ import { SnippetHighlight } from '@/components/search/SnippetHighlight'
 import { Badge } from '@/components/ui/badge'
 import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { Spinner } from '@/components/ui/spinner'
+import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { MatchOffset, SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
 import { cn } from '@/lib/utils'
@@ -38,7 +39,7 @@ export interface SearchResultBlockRowProps {
   row: SearchBlockRowT
   isFocused: boolean
   onClick: () => void
-  /** The page the row belongs to, which a middle click opens in a background tab. */
+  /** The page the row opens, which a middle click or Ctrl/Cmd+click opens in a background tab. */
   page?: { id: string; title: string } | undefined
   /** Whether the row is currently waiting on a navigation IPC. */
   loading?: boolean
@@ -117,6 +118,7 @@ function SearchResultBlockRowImpl({
 }: SearchResultBlockRowProps): React.ReactElement {
   const { t } = useTranslation()
   const richCallbacks = useRichContentCallbacks()
+  const openInBackgroundTab = useOpenInBackgroundTab()
   const hasOffsets =
     row.match_offsets != null && row.match_offsets.length > 0 && row.content != null
   const hasSnippet = !hasOffsets && row.snippet != null && row.snippet.length > 0
@@ -127,8 +129,12 @@ function SearchResultBlockRowImpl({
     return renderOffsetHighlights(row.content, row.match_offsets ?? [])
   }, [hasOffsets, row.content, row.match_offsets])
 
-  function handleClick() {
+  function handleClick(e: React.MouseEvent) {
     if (loading) return
+    if ((e.ctrlKey || e.metaKey) && page && openInBackgroundTab) {
+      openInBackgroundTab(page.id, page.title, row.id === page.id ? undefined : row.id)
+      return
+    }
     onClick()
   }
 

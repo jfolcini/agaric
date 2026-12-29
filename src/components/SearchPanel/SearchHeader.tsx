@@ -25,7 +25,7 @@ import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { cn } from '@/lib/utils'
 
 export interface SearchHeaderProps {
-  inputRef: React.RefObject<HTMLInputElement | null>
+  inputRef: React.Ref<HTMLInputElement>
   query: string
   onInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   onSubmit: (e: React.SubmitEvent<HTMLFormElement>) => void

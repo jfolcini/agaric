@@ -10,6 +10,11 @@ Agaric has three search surfaces:
 
 Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and results appear grouped by page.
 Matches are highlighted in each snippet, and a page header opens that page.
+Tags whose name matches stand together under *Tags*; one opens the tag's page.
+`Ctrl+click` (`Cmd+click` on macOS) on a result or a page header opens it in a background tab.
+`↓` goes from the box to the first result, and `↑` on the first result goes back to the box.
+Coming to the view again selects the words of the last search, so typing replaces them; text selected in a page when you press `Ctrl+Shift+F` is searched for instead.
+*Back* returns to the search as you left it.
 Case and accents are ignored: `cafe` finds *Café*, and `café` finds *cafe* ([Accents](#accents)).
 A block that is a task shows its checkbox, priority and dates; they change on the page, not here.
 A query that is exactly a page's alias also lists that page, marked *via alias*.

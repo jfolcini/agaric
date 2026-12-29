@@ -43,6 +43,7 @@ import { useEffect, useEffectEvent } from 'react'
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
+import { retainText } from '@/hooks/useRetainedText'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -219,6 +220,12 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   return true
 }
 
+/** The text selected in the page, for a search to start with; `undefined` when there is none. */
+function selectedText(): string | undefined {
+  const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
+  return (sel && !sel.isCollapsed && sel.toString().trim()) || undefined
+}
+
 /**
  * Open the in-page find toolbar from a global keyboard
  * shortcut. Captures the user's current text selection (if any) so it
@@ -229,10 +236,8 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
  * dispatcher stays within oxlint's eslint/complexity budget.
  */
 function openInPageFindFromShortcut(t: (key: string) => UiCopy, replace = false): void {
-  const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
-  const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : ''
   const find = useInPageFindStore.getState()
-  find.open$(selectedText.length > 0 ? selectedText : undefined)
+  find.open$(selectedText())
   if (replace) find.setReplaceOpen(true)
   announce(t('announce.findInPageOpened'))
 }
@@ -261,7 +266,7 @@ function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
 
 /**
  * `focusSearch` (Ctrl+Shift+F by default) opens the global
- * find-in-files view.
+ * find-in-files view, on the text selected in the page when there is any.
  *
  * The destination announcement is no longer inlined here; it was
  * the only one of the three `setView` routes (palette / sidebar /
@@ -272,7 +277,10 @@ function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
 function tryFocusSearch(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'focusSearch')) return false
   e.preventDefault()
-  useNavigationStore.getState().setView('search')
+  const { currentView, setView } = useNavigationStore.getState()
+  const text = selectedText()
+  if (text !== undefined && currentView !== 'search') retainText('search', text)
+  setView('search')
   return true
 }
 
