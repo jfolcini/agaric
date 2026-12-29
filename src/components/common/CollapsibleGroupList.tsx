@@ -74,11 +74,10 @@ export const GROUP_LIST_CLASS =
 
 /**
  * A reference row's text: two lines, so the link it is listed for shows where it stands
- * far into its line. With a mouse a block reference reaches a little below its line, which
- * the padding keeps from being clipped; more would show the top of one on a third line.
+ * far into its line. A block reference reaches a little below its line, which the padding
+ * keeps from being clipped; more would show the top of one on a third line.
  */
-export const REFERENCE_TEXT_CLASS =
-  'line-clamp-2 bidi-plaintext pb-[0.1em] -mb-[0.1em] coarse:pb-0 coarse:mb-0'
+export const REFERENCE_TEXT_CLASS = 'line-clamp-2 bidi-plaintext pb-[0.1em] -mb-[0.1em]'
 
 export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** The groups to render */

@@ -381,6 +381,8 @@ test.describe('A longer page title @pages', () => {
       await page.setViewportSize({ width, height: 800 })
       await waitForBoot(page)
       const id = await seedPage(page, 'Garden')
+      // An empty page is given a first line, which takes the cursor while the title is typed.
+      await seedLine(page, id, 'Compost')
       await ipc(page, 'set_property', {
         blockId: id,
         key: 'icon',
