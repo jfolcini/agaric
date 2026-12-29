@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { isValidation } from '@/lib/app-error'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 
@@ -70,6 +71,10 @@ export function reportIpcErrorWithReason(
   context?: Record<string, unknown>,
 ): void {
   logger.error(module, `${messageKey} (IPC error)`, context, err)
-  const reason = isValidation(err) && err.message.trim() !== '' ? formatErrorForDisplay(err) : null
-  notify.error(reason ?? t(messageKey))
+  notify.error(refusalReason(err) ?? t(messageKey))
+}
+
+/** The backend's own reason for a refusal ({@link reportIpcErrorWithReason}), or `null`. */
+export function refusalReason(err: unknown): UiCopy | null {
+  return isValidation(err) && err.message.trim() !== '' ? formatErrorForDisplay(err) : null
 }

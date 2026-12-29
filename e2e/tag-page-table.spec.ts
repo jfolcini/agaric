@@ -175,7 +175,7 @@ test('a value written or removed moves a block between the table and the list be
   await expect(alsoTagged(page)).toHaveCount(0)
 
   await table.getByRole('button', { name: 'Edit Rating: 3' }).press('Enter')
-  await table.getByRole('spinbutton').fill('')
+  await table.getByRole('textbox', { name: 'Rating value' }).fill('')
   await page.keyboard.press('Enter')
   await expect(titles(table)).toHaveText(['Bring one back', 'Dune'])
   await expect(alsoTagged(page).locator('[data-backlink-item]')).toHaveText([

@@ -761,6 +761,8 @@ export const properties: Record<string, string> = {
 
   // Translators: Property chip on a block ("key: value"): toast when renaming its key fails,
   // screen-reader label of the key button (renames the key), and the chip's screen-reader label.
+  'property.rename': 'Rename property',
+  'property.lineHasProperty': 'This line already has {{key}}.',
   'property.renameFailed': 'Failed to rename property',
   'property.editKeyLabel': 'Edit property {{key}}',
   'property.selectValue': '{{key}}: {{value}}',

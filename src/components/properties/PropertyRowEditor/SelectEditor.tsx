@@ -56,7 +56,7 @@ export function SelectEditor({ state, ariaLabel, unfitValue, onClose }: SelectEd
         if (!open) onClose?.()
       }}
     >
-      <SelectTrigger className="w-full" aria-label={ariaLabel}>
+      <SelectTrigger size="sm" className="w-full" aria-label={ariaLabel}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

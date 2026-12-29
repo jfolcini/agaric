@@ -9,7 +9,7 @@
  * the anchor scrolls or moves.
  *
  * Shared helper consolidates the
- * `BlockPropertyEditor` (kept popup at last position on failure)
+ * `ChipPopup` (kept popup at last position on failure)
  * and `suggestion-renderer` (off-screen fallback) call sites.
  */
 export function applySafePosition(

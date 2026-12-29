@@ -14,10 +14,12 @@ import { isSettableField, rowOf } from '@/components/pages/SetOnTaggedBlocks'
 import { TagFieldPages } from '@/components/pages/TagFieldPages'
 import { TODAY_DEFAULT, useTagDefaultWrite } from '@/components/pages/use-tag-fields'
 import { DateField } from '@/components/properties/DateField'
+import { PROPERTY_LABEL_WIDTH } from '@/components/properties/PropertyField'
 import { EditorSlot } from '@/components/properties/PropertyRowEditor'
 import { usePropertyRowEditor } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import { Button } from '@/components/ui/button'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { cn } from '@/lib/utils'
 
 export interface TagFieldDefaultProps {
   tagId: string
@@ -52,7 +54,7 @@ function DefaultEditor({ tagId, propKey, def, value }: TagFieldDefaultProps): Re
 
   return (
     <fieldset aria-label={label} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-      <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+      <span aria-hidden className={cn('text-xs text-muted-foreground', PROPERTY_LABEL_WIDTH)}>
         {t('tagProperties.default')}
       </span>
       <div className="min-w-32 max-w-64 flex-1">
