@@ -89,7 +89,8 @@ test.describe('list views at 1440 px @pages @search @editor', () => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
     await expect(headerOutlet(page).locator('.page-header')).toBeVisible()
-    await expectCappedAndCentred(viewHeader(page), headerOutlet(page), 'page header')
+    // In the pane, whose scrollbar the outlet ends at.
+    await expectCappedAndCentred(viewHeader(page), page.locator('#main-content'), 'page header')
     await expect(viewHeader(page)).toHaveCSS('border-bottom-width', '1px')
     await expect(headerOutlet(page)).toHaveCSS('border-bottom-width', '0px')
   })

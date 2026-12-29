@@ -177,7 +177,7 @@ test.describe('Block organization @editor', () => {
     await waitForBoot(page)
   })
 
-  test('Ctrl+Shift+ArrowRight indents block', async ({ page }) => {
+  test('Tab indents block', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
     // Use the third block (index 2, GS_3 — plain text, avoids link chips in GS_2)
@@ -189,8 +189,8 @@ test.describe('Block organization @editor', () => {
     // Focus the third block
     await focusBlock(page, 2)
 
-    // Press Ctrl+Shift+ArrowRight to indent
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    // Press Tab to indent
+    await page.keyboard.press('Tab')
 
     // Wait for indent to apply and verify the block now has increased paddingLeft
     await expect
@@ -201,7 +201,7 @@ test.describe('Block organization @editor', () => {
       .toBeGreaterThan(Number.parseInt(initialPadding, 10))
   })
 
-  test('Ctrl+Shift+ArrowLeft dedents block', async ({ page }) => {
+  test('Shift+Tab dedents block', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
     // Capture pre-indent padding for the third block
@@ -210,7 +210,7 @@ test.describe('Block organization @editor', () => {
 
     // Focus the third block (index 2, GS_3) and indent it first
     await focusBlock(page, 2)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
 
     // Wait for indent to apply (padding increases from base)
     await expect
@@ -225,8 +225,8 @@ test.describe('Block organization @editor', () => {
       (el) => window.getComputedStyle(el).paddingLeft,
     )
 
-    // Now press Ctrl+Shift+ArrowLeft to dedent (editor should still be open)
-    await page.keyboard.press('Control+Shift+ArrowLeft')
+    // Now press Shift+Tab to dedent (editor should still be open)
+    await page.keyboard.press('Shift+Tab')
 
     // Wait for dedent to apply and verify paddingLeft decreased
     await expect
@@ -323,7 +323,7 @@ test.describe('Task and priority shortcuts @editor', () => {
 
     // Indent the fourth block (index 3, GS_4) under the third (index 2, GS_3 plain text)
     await focusBlock(page, 3)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
 
     // Close the editor so only the document-level Ctrl+. handler fires
     // (Avoids double-toggle: both editor-level and document-level handlers
@@ -372,7 +372,7 @@ test.describe('Task and priority shortcuts @editor', () => {
     // parent with one child. focusBlock(page, 3) is safe here (no other block
     // focused yet), and the indent shortcut re-parents under the prev sibling.
     await focusBlock(page, 3)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
 
     // The third block (GS_3) now owns a collapse chevron (hasChildren).
     const parentBlock = page.locator('[data-testid="sortable-block"]').nth(2)
@@ -433,7 +433,7 @@ test.describe('Task and priority shortcuts @editor', () => {
 
     // Indent GS_4 (index 3) under GS_3 (index 2) so GS_3 is a zoomable parent.
     await focusBlock(page, 3)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
 
     // Confirm GS_3 gained a child (chevron appears).
     const parentBlock = rootBlocks.nth(2)

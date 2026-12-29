@@ -193,7 +193,12 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     // On its side the bottom bar is the furthest below the toolbar, so the toast has most to drop.
     await page.setViewportSize({ width: 844, height: 390 })
     const toast = page.locator('[data-sonner-toast]', { hasText: 'Moved to Porto' })
-    await expect.poll(async () => (await toast.boundingBox())?.y).toBe(390 - 80 - 58)
+    await expect
+      .poll(async () => {
+        const box = await toast.boundingBox()
+        return box && box.y + box.height
+      })
+      .toBe(390 - 80)
     await toast.getByRole('button', { name: 'Undo' }).tap()
 
     await expect(blocks).toHaveText(['one', 'two', 'three'])

@@ -73,7 +73,7 @@ function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
               <div className="flex min-w-0">
                 <FilterPill
                   tone="property"
-                  label={formatPropertyName(key)}
+                  label={formatPropertyName(key, t)}
                   removeAriaLabel={t('tagProperties.removeKey', { key })}
                   onRemove={() =>
                     void write(

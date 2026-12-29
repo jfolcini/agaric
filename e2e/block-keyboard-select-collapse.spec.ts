@@ -49,7 +49,7 @@ test.describe('Keyboard range selection across an ancestor collapse (#922) @edit
     // 1. Indent GS_2 (index 1) under GS_1 (index 0) so GS_1 becomes a parent
     //    with one child. GS_2 is now nested.
     await focusBlock(page, 1)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     // GS_1 now owns a collapse chevron (hasChildren).
     const parentRow = blocks.nth(0)
     const chevron = parentRow.locator('[data-testid="collapse-toggle"]')

@@ -42,6 +42,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
+import { getAppLocaleTag } from '@/lib/date-locale'
 import { cn } from '@/lib/utils'
 
 export interface PageRowProps {
@@ -139,27 +140,23 @@ export interface PageRowProps {
 }
 
 // ── Relative-time helper ────────────────────────────────────────────
-//
-// Sticks to pure JS so the helper is tree-shake-friendly and has zero
-// locale state. The format intentionally matches the design mock-up:
-// `now`, `2m`, `3h`, `5d`, `2w`, `4mo`, `2y`. Inputs are ISO strings
-// straight off the IPC; `null` collapses to the localised `never`
-// string at render time (handled by the caller).
-const SECOND_MS = 1000
-const MINUTE_MS = 60 * SECOND_MS
+
+const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
-const WEEK_MS = 7 * DAY_MS
-const MONTH_MS = 30 * DAY_MS
-const YEAR_MS = 365 * DAY_MS
+
+const AGE_UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
+  ['year', 365 * DAY_MS],
+  ['month', 30 * DAY_MS],
+  ['week', 7 * DAY_MS],
+  ['day', DAY_MS],
+  ['hour', HOUR_MS],
+  ['minute', MINUTE_MS],
+]
 
 /**
- * Compact relative-time formatter. Pure — only reads `Date.now()`. Not
- * locale-aware (the design mock uses ASCII shorthand) so this stays
- * outside the i18n catalog.
- *
- * Exported for the test file's deterministic assertions; callers should
- * not import it elsewhere.
+ * How long ago a page changed, in short, as the app's language writes it:
+ * "3 days ago", "il y a 3 j", "now". '' without a date.
  */
 export function formatRelativeShort(
   // `lastModifiedAt` is INTEGER epoch-ms; still accept ISO
@@ -171,13 +168,14 @@ export function formatRelativeShort(
   const t = typeof value === 'number' ? value : Date.parse(value)
   if (Number.isNaN(t)) return ''
   const diff = Math.max(0, now - t)
-  if (diff < MINUTE_MS) return 'now'
-  if (diff < HOUR_MS) return `${Math.floor(diff / MINUTE_MS)}m`
-  if (diff < DAY_MS) return `${Math.floor(diff / HOUR_MS)}h`
-  if (diff < WEEK_MS) return `${Math.floor(diff / DAY_MS)}d`
-  if (diff < MONTH_MS) return `${Math.floor(diff / WEEK_MS)}w`
-  if (diff < YEAR_MS) return `${Math.floor(diff / MONTH_MS)}mo`
-  return `${Math.floor(diff / YEAR_MS)}y`
+  const [unit, ms] = AGE_UNITS.find(([, size]) => diff >= size) ?? ['second', Infinity]
+  const words = new Intl.RelativeTimeFormat(getAppLocaleTag(), {
+    // "in 0 seconds" is "now"; a day is a span of 24 hours here, never "yesterday".
+    numeric: unit === 'second' ? 'auto' : 'always',
+    // Not `narrow`: in French that writes "-3 j".
+    style: 'short',
+  })
+  return words.format(-Math.floor(diff / ms), unit)
 }
 
 /** One metadata value: shown short, named in full in a tooltip and to screen readers. */
@@ -204,6 +202,9 @@ function MetadataValue({
 
 /** A metadata column's fixed width, so a value's absence or length moves no other column. */
 const METADATA_SLOT = 'flex w-12 shrink-0 justify-end'
+
+/** The age's, which holds "vor 11 Monaten". On a phone it is the only column, so its text sets it. */
+const AGE_SLOT = 'flex w-24 shrink-0 justify-end whitespace-nowrap max-sm:w-auto'
 
 function PageRowInner(props: PageRowProps): React.ReactElement {
   const { t } = useTranslation()
@@ -410,7 +411,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
               </span>
               <MetadataValue
                 data-metadata-relative
-                className={METADATA_SLOT}
+                className={AGE_SLOT}
                 label={t('pageBrowser.metadata.lastModified', { relative: relativeLabel })}
               >
                 {relativeLabel}

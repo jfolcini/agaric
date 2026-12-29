@@ -46,6 +46,7 @@ import {
 } from '@/hooks/useReconciliationReport'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { dispatchBugReport } from '@/lib/bug-report-events'
+import { marksBack } from '@/lib/mark-above'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
@@ -313,6 +314,7 @@ export function SettingsView(): React.ReactElement {
           {/* The margin hangs the button's padding outside, so the arrow sits on
                 the section's text edge. */}
           <IconButton
+            ref={marksBack}
             data-bar-back
             variant="ghost"
             size="icon-sm"

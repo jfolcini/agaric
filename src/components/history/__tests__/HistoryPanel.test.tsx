@@ -676,7 +676,7 @@ describe('HistoryPanel', () => {
         makeHistoryEntry(
           1,
           'set_property',
-          { key: 'due_date', value_date: '2026-04-15' },
+          { key: 'due_date', value_date: '2020-04-15' },
           1736942400000,
         ),
       ],
@@ -690,7 +690,7 @@ describe('HistoryPanel', () => {
 
     expect(await screen.findByText(t('history.opTypeSetProperty'), BADGE)).toBeInTheDocument()
     expect(screen.getByText(/Due Date/)).toBeInTheDocument()
-    expect(screen.getByText(/2026-04-15/)).toBeInTheDocument()
+    expect(screen.getByText('Due Date → Apr 15, 2020')).toBeInTheDocument()
   })
 
   it('renders delete_property with formatted property name without value', async () => {

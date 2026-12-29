@@ -25,6 +25,7 @@ import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
 import { SidePaneProvider } from '@/hooks/useSidePane'
 import { applyStoredTheme } from '@/hooks/useTheme'
 import { useTooltipDelay } from '@/hooks/useTooltipDelay'
+import { withholdBrowserMenu } from '@/lib/browser-menu'
 import { resolveLocale } from '@/lib/i18n/locales'
 // i18next initialises as a side effect of importing this module. Import
 // order here does not matter — every module that resolves a string imports
@@ -94,6 +95,9 @@ window.addEventListener('unhandledrejection', (event) => {
 })
 
 window.addEventListener('keydown', fillKeyCode, true)
+
+// Development keeps the menu, with its Inspect.
+if (import.meta.env.PROD) document.addEventListener('contextmenu', withholdBrowserMenu)
 
 // A file or link dropped where nothing takes it would open in place of the app:
 // the webview handles drops itself (`dragDropEnabled` in `tauri.conf.json`).

@@ -87,6 +87,7 @@ function makeCallbacks(overrides: { isLastBlock?: () => boolean } = {}): BlockKe
       return null
     },
     onMergeWithPrev: track('onMergeWithPrev'),
+    onMergeWithNext: track('onMergeWithNext'),
     onEnterSave: track('onEnterSave'),
     onEscapeSave: track('onEscapeSave'),
     onMoveUp: track('onMoveUp'),
@@ -324,54 +325,54 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  describe('Ctrl+Shift+ArrowRight / ArrowLeft (indent / dedent)', () => {
-    it('Ctrl+Shift+ArrowRight calls onIndent WITHOUT flushing first', () => {
-      const editor = makeEditor({})
-      const cbs = makeCallbacks()
-      const event = makeEvent('ArrowRight', { ctrlKey: true, shiftKey: true })
+  describe('indent / dedent', () => {
+    afterEach(resetAllShortcuts)
 
-      handleBlockKeyDown(event, editor, cbs)
+    // Word selection, as in any text field.
+    it.each(['ArrowRight', 'ArrowLeft'])(
+      'Ctrl+Shift+%s and its Meta twin are left alone',
+      (key) => {
+        for (const mod of [{ ctrlKey: true }, { metaKey: true }]) {
+          const cbs = makeCallbacks()
+          const event = makeEvent(key, { ...mod, shiftKey: true })
+
+          handleBlockKeyDown(event, makeEditor({}), cbs)
+
+          expect(event.preventDefault).not.toHaveBeenCalled()
+          expect(cbs._calls).toEqual({})
+        }
+      },
+    )
+
+    it.each([
+      ['indentBlock', 'onIndent'],
+      ['dedentBlock', 'onDedent'],
+    ])('a key set for %s calls %s WITHOUT flushing first', (id, callback) => {
+      setCustomShortcut(id, 'Ctrl + Alt + J')
+      const cbs = makeCallbacks()
+      const event = makeEvent('j', { ctrlKey: true, altKey: true })
+
+      handleBlockKeyDown(event, makeEditor({}), cbs)
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onFlush']).toBeUndefined()
-      expect(cbs._calls['onIndent']).toBe(1)
-      expect(cbs._calls['onDedent']).toBeUndefined()
+      expect(cbs._calls).toEqual({ [callback]: 1 })
     })
 
-    it('Ctrl+Shift+ArrowLeft calls onDedent WITHOUT flushing first', () => {
-      const editor = makeEditor({})
-      const cbs = makeCallbacks()
-      const event = makeEvent('ArrowLeft', { ctrlKey: true, shiftKey: true })
+    // Ctrl+Tab goes to the next tab; Alt+Tab and Meta+Tab are the system's.
+    it.each([{ ctrlKey: true }, { metaKey: true }, { altKey: true }])(
+      'Tab and Shift+Tab with %o are left alone',
+      (mod) => {
+        for (const shiftKey of [false, true]) {
+          const cbs = makeCallbacks()
+          const event = makeEvent('Tab', { ...mod, shiftKey })
 
-      handleBlockKeyDown(event, editor, cbs)
+          handleBlockKeyDown(event, makeEditor({}), cbs)
 
-      expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onFlush']).toBeUndefined()
-      expect(cbs._calls['onDedent']).toBe(1)
-      expect(cbs._calls['onIndent']).toBeUndefined()
-    })
-
-    it('Meta+Shift+ArrowRight calls onIndent (macOS)', () => {
-      const editor = makeEditor({})
-      const cbs = makeCallbacks()
-      const event = makeEvent('ArrowRight', { metaKey: true, shiftKey: true })
-
-      handleBlockKeyDown(event, editor, cbs)
-
-      expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onIndent']).toBe(1)
-    })
-
-    it('Meta+Shift+ArrowLeft calls onDedent (macOS)', () => {
-      const editor = makeEditor({})
-      const cbs = makeCallbacks()
-      const event = makeEvent('ArrowLeft', { metaKey: true, shiftKey: true })
-
-      handleBlockKeyDown(event, editor, cbs)
-
-      expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onDedent']).toBe(1)
-    })
+          expect(event.preventDefault).not.toHaveBeenCalled()
+          expect(cbs._calls).toEqual({})
+        }
+      },
+    )
 
     // Tab / Shift+Tab are now the primary outliner indent/dedent keys.
     it('Tab calls onIndent WITHOUT flushing first', () => {
@@ -823,6 +824,25 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
+  describe('Delete at the end of a block', () => {
+    const end = { from: 19, to: 19, docSize: 20 }
+    function press(editor: Parameters<typeof makeEditor>[0], init: KeyboardEventInit = {}) {
+      const cbs = makeCallbacks()
+      handleBlockKeyDown(makeEvent('Delete', init), makeEditor(editor), cbs)
+      return cbs._calls
+    }
+
+    it('joins the next block', () => {
+      expect(press(end)).toEqual({ onMergeWithNext: 1 })
+    })
+
+    it('is the editor’s inside the text, over a selection and with Shift', () => {
+      expect(press({ ...end, from: 5, to: 5 })).toEqual({})
+      expect(press({ ...end, from: 5, selectionEmpty: false })).toEqual({})
+      expect(press(end, { shiftKey: true })).toEqual({})
+    })
+  })
+
   describe('Ctrl+Enter (toggle todo)', () => {
     it('Ctrl+Enter calls onToggleTodo', () => {
       const editor = makeEditor({})
@@ -1100,9 +1120,25 @@ describe('handleBlockKeyDown', () => {
       return { editor, callbacks, target, cleanup }
     }
 
+    it('Enter goes to the block when the visible popup has nothing to choose', () => {
+      addVisiblePopup()
+      const { callbacks, target, editor, cleanup } = setupHookWithRealEditor()
+      editor.view.dom.setAttribute('aria-expanded', 'false')
+
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      )
+
+      expect(callbacks._calls['onEnterSave']).toBe(1)
+
+      cleanup()
+    })
+
     it('Enter does NOT trigger onEnterSave when popup is visible (hook-level yield)', () => {
       addVisiblePopup()
-      const { callbacks, target, cleanup } = setupHookWithRealEditor()
+      const { callbacks, target, editor, cleanup } = setupHookWithRealEditor()
+      // As the renderer marks an editor whose popup holds a row.
+      editor.view.dom.setAttribute('aria-expanded', 'true')
 
       const event = new KeyboardEvent('keydown', {
         key: 'Enter',

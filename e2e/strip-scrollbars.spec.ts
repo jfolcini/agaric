@@ -2,22 +2,11 @@
  * The tab bar and the recent pages strip
  * scroll sideways only when they overflow, so while they fit they keep no
  * empty native scrollbar under them, and Agenda's list keeps its own beside
- * the card, in the page's margin. The app turns the native bars back
- * on (index.css), so the browser's must stay visible here.
+ * the card, in the page's margin, where the page's own bar stands too.
  */
 import type { Locator } from '@playwright/test'
 
-import { expect, navigateToView, openPageInNewTab, test, waitForBoot } from './helpers'
-
-// Merged into the config's launch options, which carry a cloud session's Chromium path.
-test.use({
-  launchOptions: [
-    async ({ launchOptions }, use) => {
-      await use({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] })
-    },
-    { scope: 'worker' },
-  ],
-})
+import { expect, navigateToView, openPage, openPageInNewTab, test, waitForBoot } from './helpers'
 
 /** The scroll viewport around `content`: its horizontal scrollbar's box, and its overflow. */
 function bars(content: Locator) {
@@ -70,4 +59,17 @@ test("Agenda's card ends where the View button does @journal", async ({ page }) 
   const row = card.getByTestId('agenda-results-item').first()
   await expect(row).toBeFocused()
   await expect(row).toHaveCSS('outline-offset', '-3px')
+})
+
+test('a page’s own scrollbar is 10 px wide, in the margin beside the text @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  const pane = await page.locator('#main-content').evaluate((el: HTMLElement) => {
+    const { paddingLeft, paddingRight } = getComputedStyle(el)
+    const bar = el.offsetWidth - el.clientWidth
+    return { bar, left: parseFloat(paddingLeft), right: parseFloat(paddingRight) + bar }
+  })
+  expect(pane).toEqual({ bar: 10, left: 24, right: 24 })
 })

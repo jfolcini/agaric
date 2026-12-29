@@ -122,7 +122,7 @@ function ReferencingSection({
   if (rows.length === 0 && !query.isLoadingError) return null
 
   const tags = held.tags.map((name) => tagText(name, '', ' ')).join(', ')
-  const title = [tags, formatPropertyName(held.key)].filter(Boolean).join(' · ')
+  const title = [tags, formatPropertyName(held.key, t)].filter(Boolean).join(' · ')
   return (
     <section aria-label={title} data-testid={`referencing-${held.key}`}>
       <CollapsiblePanelHeader isCollapsed={collapsed} onToggle={() => setCollapsed((c) => !c)}>

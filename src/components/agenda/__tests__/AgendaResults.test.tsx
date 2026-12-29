@@ -114,9 +114,9 @@ import {
   type AgendaResultsProps,
   groupI18nKey,
 } from '@/components/agenda/AgendaResults'
-import type { AgendaGroup } from '@/lib/agenda-sort'
+import type { AgendaGroup, SpecialLabel } from '@/lib/agenda-sort'
 import { dayFromToday, formatJournalTitle } from '@/lib/date-utils'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -641,6 +641,33 @@ describe('AgendaResults', () => {
     const header = screen.getByTestId('agenda-group-header')
     expect(header).toHaveTextContent('constructor')
   })
+
+  it.each([
+    ['page', 'No page', 'agenda.noPage'],
+    ['priority', 'No priority', 'agenda.noPriority'],
+    ['state', 'No state', 'agenda.noState'],
+  ] as const)(
+    'by %s, translates the "%s" group and no page of that title',
+    (groupBy, words, key) => {
+      const blocks = [
+        makeBlock({ id: 'B1', page_id: null, todo_state: null, priority: null }),
+        makeBlock({ id: 'B2', page_id: 'P2', todo_state: 'TODO', priority: '1' }),
+      ]
+      const props = defaultProps({ blocks, pageTitles: new Map([['P2', words]]) })
+      const headers = () =>
+        screen.getAllByTestId('agenda-group-header').map((h) => h.textContent?.replace(/ \d+$/, ''))
+      i18n.addResource('en', 'translation', key, 'Translated')
+      try {
+        const { unmount } = render(<AgendaResults {...props} groupBy={groupBy} />)
+        expect(headers()).toContain('Translated')
+        unmount()
+        render(<AgendaResults {...props} groupBy="page" />)
+        expect(headers()).toContain(words)
+      } finally {
+        i18n.addResource('en', 'translation', key, words)
+      }
+    },
+  )
 
   it('renders flat list when groupBy=none', () => {
     const overdueDate = format(subDays(new Date(), 30), 'yyyy-MM-dd')
@@ -1179,7 +1206,7 @@ describe('groupI18nKey (#3845)', () => {
   // Testing the decision directly is what makes it covered rather than
   // merely written. (An earlier draft of this PR asserted the rendered
   // text instead; that test passed with the fix reverted.)
-  const LOOKUP = new Map([
+  const LOOKUP = new Map<SpecialLabel, string>([
     ['Overdue', 'agenda.overdue'],
     ['Today', 'agenda.today'],
     ['No page', 'agenda.noPage'],
@@ -1197,12 +1224,7 @@ describe('groupI18nKey (#3845)', () => {
     expect(groupI18nKey(group({ label: 'Today', special: null }), LOOKUP)).toBeUndefined()
   })
 
-  it('falls back to the label when there is no discriminant', () => {
-    // groupByPage/Priority/State set no `special`; the label IS the key.
-    expect(groupI18nKey(group({ label: 'No page' }), LOOKUP)).toBe('agenda.noPage')
-  })
-
-  it('returns undefined for an unknown label with no discriminant', () => {
-    expect(groupI18nKey(group({ label: 'Mon, Jun 15' }), LOOKUP)).toBeUndefined()
+  it('never translates a label without a discriminant: it is the user’s own', () => {
+    expect(groupI18nKey(group({ label: 'No page' }), LOOKUP)).toBeUndefined()
   })
 })

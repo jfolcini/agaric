@@ -3,16 +3,28 @@ import type { LucideIcon } from 'lucide-react'
 import { CalendarPlus, CheckCircle2, Clock, MapPin, Repeat, User } from 'lucide-react'
 
 import { DATE_ICONS } from '@/lib/date-icons'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 
 /**
  * Human-friendly display name for a property key.
  *
- * Built-in keys (underscore/hyphen-separated) are title-cased with spaces.
- * User-created keys pass through the same transform so `my_custom_prop`
- * becomes "My Custom Prop".
+ * A built-in's comes from the catalog. A user's own key is title-cased with
+ * spaces, so `my_custom_prop` becomes "My Custom Prop".
  */
-export function formatPropertyName(key: string): string {
+export function formatPropertyName(key: string, t: TFunction): string {
+  if (NON_DELETABLE_PROPERTIES.has(key)) return t(`propertiesView.builtinName.${catalogName(key)}`)
   return key.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+/** Whether `typed` is part of the property's key or of the name it shows under. */
+export function matchesPropertyName(key: string, typed: string, t: TFunction): boolean {
+  return matchesSearchFolded(key, typed) || matchesSearchFolded(formatPropertyName(key, t), typed)
+}
+
+/** Catalog keys are camelCase: `repeat-until` and `due_date` read `repeatUntil` and `dueDate`. */
+function catalogName(key: string): string {
+  return key.replace(/[-_](\w)/g, (_, c: string) => c.toUpperCase())
 }
 
 /** The `value_type`s a definition can have. */
@@ -47,9 +59,7 @@ export function propertyDescription(
   t: TFunction,
 ): string | null {
   if (def.builtin) {
-    // Catalog keys are camelCase: `repeat-until` and `due_date` read `repeatUntil` and `dueDate`.
-    const name = def.key.replace(/[-_](\w)/g, (_, c: string) => c.toUpperCase())
-    return t(`propertiesView.builtinDescription.${name}`)
+    return t(`propertiesView.builtinDescription.${catalogName(def.key)}`)
   }
   return def.description ?? null
 }

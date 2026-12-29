@@ -1430,7 +1430,7 @@ describe('PropertyRowEditor ref picker', () => {
 describe("PropertyRowEditor values that don't fit", () => {
   const mark = (key: string, value: string) =>
     screen.queryByRole('button', {
-      name: t('property.unfitReview', { key: formatPropertyName(key), value }),
+      name: t('property.unfitReview', { key: formatPropertyName(key, t), value }),
     })
 
   it("shows a boolean key's text beside the indeterminate checkbox, and a toggle saves a boolean", async () => {

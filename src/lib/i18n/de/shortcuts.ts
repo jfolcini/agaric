@@ -202,6 +202,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.resetAllAction': 'Alle zurücksetzen',
   'keyboard.settings.conflictWarning': 'Konflikt mit: {{shortcuts}}',
   'keyboard.settings.customized': 'Angepasst',
+  'keyboard.settings.noKey': 'Keine Taste',
   'keyboard.settings.typeNewBinding': 'Neue Tastenkombination eingeben...',
   'keyboard.settings.formatHint': 'Eingabeformat: Ctrl + Shift + E',
   'keyboard.settings.emptyBinding': 'Die Tastenkombination darf nicht leer sein',

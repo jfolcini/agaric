@@ -257,7 +257,8 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
   // Enter inside a listItem now splits the item (a pasted multi-item
   // list must be able to gain items) instead of flushing the block. Specs
   // that end with the caret inside a list commit via Escape — the universal
-  // exit gesture for container nodes (code blocks, tables, lists).
+  // exit gesture for container nodes (code blocks, tables, lists) — and so do
+  // those that end with text selected, which Enter replaces.
   await page.keyboard.press(via)
   if (blockId) {
     await expect(

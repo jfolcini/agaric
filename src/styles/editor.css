@@ -151,34 +151,34 @@
   display: flow-root;
 }
 
+/* The room above and below a block's text. On touch it makes a 24 px line a
+   44 px target, and is the same around a wrapped line as around a short one. */
+:root {
+  --block-pad: 0.25rem;
+  @variant coarse {
+    --block-pad: 0.625rem;
+  }
+}
+
 /* Match static block padding and min-height so text doesn't jump on focus/blur.
    On touch a shorter editor made a tap that blurred it grow the block, and the
    rows below slid from under the finger before the release. */
 .ProseMirror {
-  @apply px-(--block-inset) py-1 outline-none;
+  @apply px-(--block-inset) py-(--block-pad) outline-none;
   font-size: var(--agaric-font-size, 1rem);
   min-height: 1.75rem;
   line-height: 1.5;
   overflow-wrap: break-word;
   word-break: break-word;
 }
-.ProseMirror {
-  @variant coarse {
-    min-height: var(--touch-target);
-  }
-}
 
 /* A block's chips sit just under its text and clearly apart from the next
    block, so they read as that block's (#5928): its text box drops its bottom
    padding, and the chips row takes that space below itself. Static and
-   editing boxes alike, so focus does not move the chips. A row with chips is
-   44 px tall without the text box's touch minimum. */
-.block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror) {
+   editing boxes alike, so focus does not move the chips. */
+.block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror),
+.embed-row-text:has(+ .block-metadata-row) {
   padding-bottom: 0;
-
-  @variant coarse {
-    min-height: 1.75rem;
-  }
 }
 .block-tree .block-metadata-row {
   padding-bottom: 0.375rem;
@@ -239,24 +239,24 @@
   }
 }
 /* A task's checkbox (`page-tasks.ts`) starts the block's edge, centred on its
-   first line: its box (`min-h-block-line`) counts block mode's `py-1`, which
-   page mode's text lacks, so it starts that much (`-top-1`) above the text. */
+   first line: its box (`min-h-block-line`) counts block mode's `--block-pad`, which
+   page mode's text lacks, so it starts that much above the text. */
 .page-mode-editor .page-block-controls {
-  @apply absolute -top-1 -left-(--block-controls-lead) select-none;
+  @apply absolute -top-(--block-pad) -left-(--block-controls-lead) select-none;
 }
 .page-mode-editor [data-page-block][data-todo-state] {
   padding-left: var(--block-task-shift);
 }
 /* A block's chevron (`page-gutter.ts`) ends `--chevron-clearance` left of its edge, on the first line. */
 .page-mode-editor .page-block-gutter {
-  @apply absolute -top-1 right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
+  @apply absolute -top-(--block-pad) right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
 }
 /* The editor's one grip (`page-gutter.ts`), outside its text, placed at the top
    left corner of the block under the pointer and moved from there into that
    block's lane, left of the gap and the inset the chevron sits in. The text's
    font size, as the lane's. */
 .page-grip {
-  @apply absolute -mt-1 -ml-[calc(var(--block-gap)+var(--block-inset))] flex min-h-block-line -translate-x-full items-center select-none;
+  @apply absolute -mt-(--block-pad) -ml-[calc(var(--block-gap)+var(--block-inset))] flex min-h-block-line -translate-x-full items-center select-none;
   font-size: var(--agaric-font-size, 1rem);
 }
 /* Its block's chevron stays shown while the pointer is on the grip, outside the
@@ -430,6 +430,13 @@
 :is(.block-static, .ProseMirror),
 :is(.block-static, .ProseMirror) :is(p, h1, h2, h3, h4, h5, h6, li, th, td, [data-source-line]) {
   unicode-bidi: plaintext;
+}
+/* WebKit's own rule for a list item turns the inherited `start` into the list's
+   left, so an Arabic paragraph stood away from its bullet. */
+@layer base {
+  li {
+    text-align: inherit;
+  }
 }
 
 /* The same for block text shown in a row (search, the palette, the references,
