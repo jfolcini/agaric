@@ -212,7 +212,6 @@ export const search: Record<string, string> = {
   'search.replace.changedSince_other':
     '{{count}} blocos foram alterados desde a pesquisa e foram mantidos como estavam',
   'search.replace.failed': 'A substituição falhou. Nada foi alterado.',
-  'search.replace.undoFailed': 'Não foi possível desfazer a substituição',
   'search.history.title': 'Pesquisas recentes',
   'search.history.empty': 'Nenhuma pesquisa recente',
   'search.history.clear': 'Limpar histórico',

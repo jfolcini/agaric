@@ -45,13 +45,11 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.actions': 'Acciones de {{name}}',
   'pageBrowser.savedViews.back': 'Volver a las vistas guardadas',
   'pageBrowser.savedViews.deleted': 'Vista "{{name}}" eliminada',
-  'pageBrowser.savedViews.restored': 'Vista "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
     'Ya existe una página o vista llamada "{{name}}" en este espacio',
   'pageBrowser.savedViews.nameIsDate': 'Una vista no puede llamarse como una fecha: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'No se ha podido guardar la vista',
   'pageBrowser.savedViews.deleteFailed': 'No se ha podido eliminar la vista',
-  'pageBrowser.savedViews.restoreFailed': 'No se ha podido restaurar la vista',
   'pageBrowser.savedViews.dialogTitle': 'Guardar la vista actual',
   'pageBrowser.savedViews.dialogDescription':
     'Guarda la vista actual para que puedas volver a ella más tarde.',

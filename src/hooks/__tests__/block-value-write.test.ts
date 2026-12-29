@@ -40,7 +40,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { allUndoHolds, holdUndo } from '@/stores/undo-holds'
 
 // PageBlockStoreProvider declares `children` as required; there are none to give.
 const Provider = PageBlockStoreProvider as unknown as (props: {
@@ -793,4 +793,25 @@ it('a write and each way to take it back read the boards and inline queries agai
   rest()
   undo()
   await vi.waitFor(() => expect(reread()).toEqual([true, true, false]))
+})
+
+it.each<[string, (row: BlockRow) => Promise<unknown>]>([
+  ['a state', (row) => setRowTaskState(row, 'DONE')],
+  ['a priority', cycleRowTaskPriority],
+  ['a date', (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
+  ['*Move to today*', (row) => moveToToday([row])],
+])('%s holds every undo from the click until it is a step', async (_what, write) => {
+  task('TODO')
+  dispatch('set_due_date', { blockId: BLOCK, date: dayFromToday(-3) })
+  const writing = write(read())
+  let held = true
+  // Bounded, so a write that never gets there fails instead of hanging.
+  for (let i = 0; i < 1000 && !useUndoStore.getState().pages.has(PAGE); i++) {
+    held &&= allUndoHolds().length > 0
+    await Promise.resolve()
+  }
+  expect(held).toBe(true)
+  expect(useUndoStore.getState().pages.has(PAGE)).toBe(true)
+  await writing
+  expect(allUndoHolds()).toEqual([])
 })

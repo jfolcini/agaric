@@ -45,13 +45,11 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.actions': 'Ações de {{name}}',
   'pageBrowser.savedViews.back': 'Voltar às visualizações salvas',
   'pageBrowser.savedViews.deleted': 'Visualização "{{name}}" excluída',
-  'pageBrowser.savedViews.restored': 'Visualização "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
     'Já existe uma página ou visualização chamada "{{name}}" neste espaço',
   'pageBrowser.savedViews.nameIsDate': 'Uma visualização não pode ter nome de data: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Não foi possível salvar a visualização',
   'pageBrowser.savedViews.deleteFailed': 'Não foi possível excluir a visualização',
-  'pageBrowser.savedViews.restoreFailed': 'Não foi possível restaurar a visualização',
   'pageBrowser.savedViews.dialogTitle': 'Salvar visualização atual',
   'pageBrowser.savedViews.dialogDescription':
     'Salva a visualização atual para você voltar a ela depois.',

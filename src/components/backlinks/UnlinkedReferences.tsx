@@ -58,6 +58,7 @@ import { queryClient } from '@/lib/query-client'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** Stable, unique DOM id for an unlinked-reference row (aria-activedescendant target). */
 function unlinkedRowDomId(blockId: string): string {
@@ -357,6 +358,8 @@ export function UnlinkedReferences({
         notify.error(t('unlinkedRefs.linkFailed'))
         return
       }
+      // The edit can reach the view, and the row go, before its answer is here.
+      const recorded = holdUndo(null)
       try {
         const { page_id, op_refs } = unwrap(await editBlock(blockId, newContent, { base: content }))
         const pageIds = page_id === null ? [] : [page_id]
@@ -423,6 +426,8 @@ export function UnlinkedReferences({
       } catch (err) {
         logger.error('UnlinkedReferences', 'Failed to link block to page', { blockId, pageId }, err)
         notify.error(t('unlinkedRefs.linkFailed'))
+      } finally {
+        recorded()
       }
     },
     [pageId, pageTitle, t, queryKeyPrefix],

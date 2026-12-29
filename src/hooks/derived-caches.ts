@@ -28,6 +28,7 @@ export const TRASH_QUERY_ROOT = 'trash'
 export const TRASH_COUNT_QUERY_ROOT = 'trashCount'
 export const BLOCK_REF_PEEK_QUERY_ROOT = 'blockRefPeek'
 export const SUGGESTED_PROPERTIES_QUERY_ROOT = 'suggestedProperties'
+export const TAG_FIELDS_QUERY_ROOT = 'tagProperties'
 
 /**
  * Mark the Pages list stale: after any local write (the change feed's
@@ -38,6 +39,11 @@ export const SUGGESTED_PROPERTIES_QUERY_ROOT = 'suggestedProperties'
  */
 export function invalidatePageBrowserData(): void {
   void queryClient.invalidateQueries({ queryKey: [PAGE_BROWSER_QUERY_ROOT] })
+}
+
+/** The fields and defaults a tag gives, which are properties of the tag. */
+function invalidateTagFields(): void {
+  void queryClient.invalidateQueries({ queryKey: [TAG_FIELDS_QUERY_ROOT] })
 }
 
 function invalidateBlockQueries(): void {
@@ -69,7 +75,12 @@ const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
   ],
   // Task state and dates: the agenda, Due, Done and Unfinished panels, search;
   // and the property key and value lists, and the open page's own properties.
-  properties: [recordBlockPropertyChange, invalidatePropertyCaches, invalidatePageBrowserData],
+  properties: [
+    recordBlockPropertyChange,
+    invalidatePropertyCaches,
+    invalidatePageBrowserData,
+    invalidateTagFields,
+  ],
   // The space's definitions, which `invalidatePropertyCaches` also drops.
   property_defs: [invalidatePropertyCaches],
   // Page and tag names: the `[[` and `#` pickers, tag views, and the bookmark

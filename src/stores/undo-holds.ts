@@ -73,3 +73,10 @@ export function openAction(pageId: string): OpenAction | undefined {
 export function undoHolds(pageId: string | null): readonly Promise<void>[] {
   return [...(held.get(pageId) ?? [])]
 }
+
+/** The holds on every page: which of them changed last is known only once these are let go. */
+export function allUndoHolds(): readonly Promise<void>[] {
+  const all: Promise<void>[] = []
+  for (const page of held.values()) all.push(...page)
+  return all
+}

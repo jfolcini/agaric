@@ -45,13 +45,11 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.actions': 'Aktionen für {{name}}',
   'pageBrowser.savedViews.back': 'Zurück zu den gespeicherten Ansichten',
   'pageBrowser.savedViews.deleted': 'Ansicht "{{name}}" gelöscht',
-  'pageBrowser.savedViews.restored': 'Ansicht "{{name}}" wiederhergestellt',
   'pageBrowser.savedViews.nameTaken':
     'In diesem Bereich gibt es bereits eine Seite oder Ansicht namens "{{name}}"',
   'pageBrowser.savedViews.nameIsDate': 'Eine Ansicht darf nicht wie ein Datum heißen: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Die Ansicht konnte nicht gespeichert werden',
   'pageBrowser.savedViews.deleteFailed': 'Die Ansicht konnte nicht gelöscht werden',
-  'pageBrowser.savedViews.restoreFailed': 'Die Ansicht konnte nicht wiederhergestellt werden',
   'pageBrowser.savedViews.dialogTitle': 'Aktuelle Ansicht speichern',
   'pageBrowser.savedViews.dialogDescription':
     'Speichert die aktuelle Ansicht, damit du später zu ihr zurückkehren kannst.',

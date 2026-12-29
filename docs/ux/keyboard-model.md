@@ -15,6 +15,7 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
   A new handler takes its place in that order: it returns on `defaultPrevented`, prevents the default when it acts, and yields to `isPopupOpen` (`src/lib/overlay-events.ts`).
 - **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor, in every view.
   Outside the editor the newest change since the view came up goes first, whichever page it is on (`newestInView`, `src/stores/undo.ts`); a write made away from its page is put there by `recordOffPage` (`src/hooks/undo-message.ts`).
+  A write that can show before its answer is here holds the press meanwhile (`holdUndo`, `src/stores/undo-holds.ts`), and one that is no step of undo calls `beginView`, so nothing older is taken in its place.
   The page level stops at the start of the visit to the page.
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).

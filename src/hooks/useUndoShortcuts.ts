@@ -44,6 +44,7 @@ import {
   NOTHING_LEFT,
   useUndoStore,
 } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 /**
  * Reload block store and refresh page title in nav store after undo/redo.
@@ -324,6 +325,8 @@ function lastInteractedPageId(): string | null {
 function historyPageId(direction: Direction): string | null {
   const newest = newestInView(direction)
   if (newest !== null) return newest
+  // What the page below could still redo was undone before the change that left nothing to redo.
+  if (newestInView('undo') !== null) return null
   const { currentView } = useNavigationStore.getState()
   if (currentView === 'journal') return lastInteractedPageId()
   if (currentView !== 'page-editor') return null
@@ -331,18 +334,24 @@ function historyPageId(direction: Direction): string | null {
 }
 
 /**
- * Undo or redo one step of `historyPageId()`, for a press outside a block, once the step pressed
- * before it is done. The journal says so with no page to act on.
+ * What `historyPageId` has to wait for: the step pressed before is on its page's stack until it is
+ * done, and a write that shows is on none until it is recorded.
+ */
+const pendingSteps = () => [...(stepRunning ? [stepRunning] : []), ...allUndoHolds()]
+
+/**
+ * Undo or redo one step of `historyPageId()`, for a press outside a block, once nothing is
+ * pending. The journal says so with no page to act on.
  */
 async function stepInView(direction: Direction): Promise<void> {
   const { viewStart } = useUndoStore.getState()
-  // Which page is next is known only once the step before has come off its own.
-  while (stepRunning) await stepRunning
+  while (pendingSteps().length > 0) await Promise.all(pendingSteps())
   // As a press still queued for a page that is left: it belongs to the view before.
   if (useUndoStore.getState().viewStart !== viewStart) return
   const pageId = historyPageId(direction)
   if (pageId === null) {
-    if (useNavigationStore.getState().currentView === 'journal') notifyNothingInView()
+    const inJournal = useNavigationStore.getState().currentView === 'journal'
+    if (inJournal && newestInView('undo') === null) notifyNothingInView()
     return
   }
   await (direction === 'undo' ? performPageUndo(pageId) : performPageRedo(pageId))
@@ -419,7 +428,7 @@ export function useUndoShortcuts(): void {
 
       const direction = undo ? 'undo' : 'redo'
       const inJournal = useNavigationStore.getState().currentView === 'journal'
-      if (historyPageId(direction) === null && !inJournal && stepRunning === null) return
+      if (historyPageId(direction) === null && !inJournal && pendingSteps().length === 0) return
       e.preventDefault()
       void stepInView(direction)
     }

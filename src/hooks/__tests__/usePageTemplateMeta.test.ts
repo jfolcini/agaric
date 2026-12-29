@@ -68,6 +68,7 @@ import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 const mockedGet = mockGetProperties
 const mockedDelete = mockDeleteProperty
@@ -85,7 +86,7 @@ const makeProps = (entries: Prop[]) => ({ status: 'ok' as const, data: entries }
 
 // The hook ignores `setProperty`'s `BlockRow` return value; an empty object
 // is enough to keep the assertion focused on call args.
-const fakeSetPropertyResult = { status: 'ok' as const, data: {} }
+const fakeSetPropertyResult = { status: 'ok' as const, data: { op_refs: [] } }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -245,6 +246,10 @@ describe('usePageTemplateMeta — toggle handlers', () => {
 
       const pages = [SEED_IDS.PAGE_PROJECTS, SEED_IDS.PAGE_QUICK_NOTES]
       expect(Object.fromEntries(pages.map((id) => [id, stored(id)]))).toEqual(isJournalTemplate)
+
+      // One step of the page's undo, the mark another page lost with it included.
+      await act(() => useUndoStore.getState().undo(SEED_IDS.PAGE_QUICK_NOTES))
+      expect(pages.map(stored)).toEqual([true, false])
     },
   )
 

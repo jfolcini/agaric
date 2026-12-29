@@ -18,6 +18,7 @@ import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { newestInView, useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 const SPACE = SEED_IDS.SPACE_PERSONAL
@@ -73,6 +74,7 @@ const findField = () =>
 beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.clear()
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
   useSpaceStore.setState({
     currentSpaceId: SPACE,
     availableSpaces: [{ id: SPACE, name: 'Personal', accent_color: null }],
@@ -134,7 +136,7 @@ describe('NewTaggedPage', () => {
 
   it('tags the page that has the title, and Undo takes the tag back', async () => {
     const user = userEvent.setup()
-    await createPage('Dune')
+    const dune = await createPage('Dune')
     show()
 
     await user.type(await findField(), 'Amber{Enter}')
@@ -150,6 +152,7 @@ describe('NewTaggedPage', () => {
     const options = vi.mocked(toast.success).mock.lastCall?.[1] as unknown as {
       action: { onClick: () => void }
     }
+    expect(newestInView('undo')).toBe(dune)
     options.action.onClick()
     await waitFor(() => expect(titles()).toEqual(['Amber']))
   })

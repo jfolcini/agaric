@@ -402,7 +402,6 @@ export const search: Record<string, string> = {
   'search.replace.changedSince_other':
     '{{count}} blocks changed since the search and were left as they were',
   'search.replace.failed': 'Replace failed. Nothing was changed.',
-  'search.replace.undoFailed': 'Could not undo the replace',
 
   // Translators: Search history dropdown under the input: heading, empty state, buttons, and an
   // entry's screen-reader label and remove tooltip ({{query}} = a past search).

@@ -27,7 +27,7 @@
 
 import { unwrap, validationCode } from '@/lib/app-error'
 import { base64UrlToUtf8, utf8ToBase64Url } from '@/lib/base64url'
-import { commands, type FilterPrimitive } from '@/lib/bindings'
+import { commands, type FilterPrimitive, type OpRef } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
@@ -184,30 +184,29 @@ export async function saveView(
   return view
 }
 
-/** Rename view `id` of `spaceId`; `false` when the name is taken there or is a date. */
-export async function renameSavedView(spaceId: string, id: string, name: string): Promise<boolean> {
-  if (await nameRefused(spaceId, id, name)) return false
+/** Rename view `id` of `spaceId`: the ops it took, or `null` when the name is taken there or is a date. */
+export async function renameSavedView(
+  spaceId: string,
+  id: string,
+  name: string,
+): Promise<OpRef[] | null> {
+  if (await nameRefused(spaceId, id, name)) return null
   try {
-    unwrap(await editBlock(id, name, { replaceAll: true }))
+    const { op_refs } = unwrap(await editBlock(id, name, { replaceAll: true }))
+    invalidateSavedViews()
+    return op_refs
   } catch (err) {
     // An alias another page holds, or a title that arrived since the check.
-    if (validationCode(err) === ValidationCode.DuplicatePageTitle) return false
+    if (validationCode(err) === ValidationCode.DuplicatePageTitle) return null
     throw err
   }
-  invalidateSavedViews()
-  return true
 }
 
-/** Move view `id` to the Trash; resolves to the stamp {@link restoreSavedView} takes. */
-export async function deleteSavedView(id: string): Promise<number> {
-  const { deleted_at } = unwrap(await commands.deleteBlock(id))
+/** Move view `id` to the Trash; resolves to the ops it took. */
+export async function deleteSavedView(id: string): Promise<OpRef[]> {
+  const { op_refs } = unwrap(await commands.deleteBlock(id))
   invalidateSavedViews()
-  return deleted_at
-}
-
-export async function restoreSavedView(id: string, deletedAt: number): Promise<void> {
-  unwrap(await commands.restoreBlock(id, deletedAt))
-  invalidateSavedViews()
+  return op_refs
 }
 
 /** `name`, or `name (2)`, `name (3)`, … whichever `taken` does not hold; a date counts as held. */

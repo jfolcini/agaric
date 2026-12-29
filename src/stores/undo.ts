@@ -3,7 +3,9 @@
  *
  * A visit begins when the page's first store mounts (`beginVisit`) and ends
  * when the page leaves the main area (`clearPage`) or its last store unmounts
- * (`endVisit`). Undo takes back nothing older than the visit's start.
+ * (`endVisit`). Undo takes back nothing older than the visit's start. What was changed since the
+ * view on screen came up (`beginView`) stays past the end of its page's visit, until another view
+ * does.
  *
  * Undo is ref-addressed: mutating commands return the `OpRef`s they
  * appended, the call site passes them to `onNewAction`, and Ctrl+Z reverts
@@ -728,6 +730,9 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
+      // What follows a change at once joins it, unless one of them was made outside the page.
+      const inTime = (top: UndoStackEntry) =>
+        !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
       const action = merge ? openAction(writtenPageId) : undefined
       const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
       const joined = action?.entry
@@ -745,7 +750,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           const growable = top !== undefined && !topIsInFlightUndo && !changedElsewhere
           const sameKeyGroup =
             growable && coalesceKey !== undefined && top.coalesceKey === coalesceKey
-          const withinWindow = growable && now - top.at <= UNDO_GROUP_WINDOW_MS && now >= top.at
+          const withinWindow = growable && inTime(top)
           const sameAction = !topIsInFlightUndo && action?.entry === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
           const withinCoalesceCap =
@@ -851,7 +856,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         try {
           await revertNewestFirst(chunk.toReversed())
         } catch (err) {
-          // Undone where this store does not see it, in History: done, for one op.
+          // Undone where this store does not see it, in History: done, for one op. The backend
+          // refuses a longer list whole, and does not say how much of it is undone.
           if (validationCode(err) !== 'AlreadyReversed' || chunk.length > 1) throw err
         }
         markUndone(chunk)

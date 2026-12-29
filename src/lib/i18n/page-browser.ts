@@ -81,7 +81,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.actions': 'Actions for {{name}}',
   'pageBrowser.savedViews.back': 'Back to saved views',
   'pageBrowser.savedViews.deleted': 'Deleted view "{{name}}"',
-  'pageBrowser.savedViews.restored': 'Restored view "{{name}}"',
 
   // Translators: Saved view errors (toasts). A view cannot be named like a date because dates
   // (YYYY-MM-DD) are journal page titles. {{name}} = the view name the user typed.
@@ -90,7 +89,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.nameIsDate': 'A view cannot be named like a date: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Could not save the view',
   'pageBrowser.savedViews.deleteFailed': 'Could not delete the view',
-  'pageBrowser.savedViews.restoreFailed': 'Could not restore the view',
 
   // Translators: "Save current view" dialog: title, description, name field (placeholder and
   // label), validation errors ({{max}} = the maximum number of characters), and its Save / Cancel

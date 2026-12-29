@@ -8,6 +8,7 @@ import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
+import { TAG_FIELDS_QUERY_ROOT } from '@/hooks/derived-caches'
 import { useSpaceTags } from '@/hooks/useSpaceTags'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
@@ -19,9 +20,10 @@ import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error
 import { requireActiveScope } from '@/lib/space-scope'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { useSpaceStore } from '@/stores/space'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** Every query about a tag's fields starts with this. */
-export const TAG_FIELDS_KEY = ['tagProperties'] as const
+export const TAG_FIELDS_KEY = [TAG_FIELDS_QUERY_ROOT] as const
 
 const KEY = 'tag_properties'
 const DEFAULTS_KEY = 'tag_defaults'
@@ -133,12 +135,15 @@ export function useTagKeysWrite(tagId: string): (next: string[], message: UiCopy
   // Every tag's: a nested tag reads its parents' lists too.
   const refresh = () => void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
   return async (next, message) => {
+    const recorded = holdUndo(null)
     try {
       const refs = await savePropertyList(tagId, KEY, next)
-      notifyDefinitionWrite(message, refs, refresh, `${KEY}:${tagId}`)
+      notifyDefinitionWrite(message, refs, refresh, { id: `${KEY}:${tagId}`, pageId: tagId })
       refresh()
     } catch (err) {
       reportIpcErrorWithReason('useTagKeysWrite', 'tagProperties.saveFailed', err, t, { tagId })
+    } finally {
+      recorded()
     }
   }
 }
@@ -179,12 +184,16 @@ export function useTagDefaultWrite(
         value === null
           ? t('tagProperties.defaultRemoved', { key })
           : t('tagProperties.defaultSaved', { key })
-      notifyDefinitionWrite(message, refs, refresh, `${DEFAULTS_KEY}:${tagId}`)
+      notifyDefinitionWrite(message, refs, refresh, {
+        id: `${DEFAULTS_KEY}:${tagId}`,
+        pageId: tagId,
+      })
     } catch (err) {
       reportIpcErrorWithReason('useTagDefaultWrite', 'tagProperties.saveFailed', err, t, { tagId })
     } finally {
       refresh()
     }
   }
-  return (key, value) => (lastDefaultWrite = lastDefaultWrite.then(() => write(key, value)))
+  return (key, value) =>
+    (lastDefaultWrite = lastDefaultWrite.then(() => write(key, value)).finally(holdUndo(null)))
 }

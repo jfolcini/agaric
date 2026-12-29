@@ -73,6 +73,7 @@ import { announcePagesMovedOut } from '@/stores/page-move'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface PageBrowserBatchToolbarProps {
   /** Ids of the currently-selected pages (≥1 — parent gates render). */
@@ -322,6 +323,7 @@ export function PageBrowserBatchToolbar({
   const handleAddTag = useCallback(async () => {
     if (selectedIds.length === 0 || selectedTagId === '' || busy) return
     setBusy(true)
+    const recorded = holdUndo(null)
     try {
       const { tagged, op_refs } = unwrap(await commands.addTagsByIds(selectedIds, selectedTagId))
       closePickers()
@@ -337,6 +339,7 @@ export function PageBrowserBatchToolbar({
       )
       notify.error(t('pageBrowser.batch.addTagFailed'))
     } finally {
+      recorded()
       setBusy(false)
     }
   }, [
@@ -437,15 +440,16 @@ export function PageBrowserBatchToolbar({
         ? null
         : propertyValue
     setBusy(true)
+    const recorded = holdUndo(null)
     try {
-      const count =
+      const { updated, op_refs } =
         propertyKey === 'todo_state'
-          ? (await setTodoStateBatch(selectedIds, value)).updated
-          : unwrap(await commands.setPropertyBatch(selectedIds, propertyKey, value)).updated
+          ? await setTodoStateBatch(selectedIds, value)
+          : unwrap(await commands.setPropertyBatch(selectedIds, propertyKey, value))
       closePickers()
       onClearSelection()
       onMutated()
-      notify.success(t('pageBrowser.batch.propertySet', { count }))
+      offerPageUndo(t('pageBrowser.batch.propertySet', { count: updated }), op_refs)
     } catch (err) {
       logger.error(
         'PageBrowserBatchToolbar',
@@ -455,6 +459,7 @@ export function PageBrowserBatchToolbar({
       )
       notify.error(t('pageBrowser.batch.setPropertyFailed'))
     } finally {
+      recorded()
       setBusy(false)
     }
   }, [
@@ -466,6 +471,7 @@ export function PageBrowserBatchToolbar({
     closePickers,
     onClearSelection,
     onMutated,
+    offerPageUndo,
     t,
   ])
 

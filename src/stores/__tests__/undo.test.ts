@@ -2110,25 +2110,6 @@ describe('useUndoStore', () => {
     })
   })
 
-  // ---------------------------------------------------------------------------
-  // undoDeleteOf (finding 42; #4328)
-  //
-  // Moved wholesale from SortableBlock's `undoSwipeDelete`: the swipe-delete
-  // toast's Undo is pinned to the delete op it promises to reverse, not a
-  // positional group undo. Tapping the toast first blurs any dirty
-  // roving editor, whose flush lands a fresh `edit_block` op ON TOP of the
-  // delete — a naive positional undo would reverse that edit (or group it with
-  // the delete) instead.
-  //
-  // "pinned" used to mean "at the delete's INDEX in
-  // `listPageHistory`", fed into a positional undo depth. The two queries do
-  // not admit the same op-log rows (`list_page_history` has no
-  // `is_undo = 0` / `is_replicated = 0` filter; the undo queries have both),
-  // so the mapping skewed by one per reverse op and per foreign audit row.
-  // It now means "at the delete's `(device_id, seq)`", submitted to `undoOp`.
-  // The `[index, index + 1]` probe window and its `redoPageOp` rollback are
-  // gone with it: there is nothing left to probe.
-  // ---------------------------------------------------------------------------
   describe('discard (#7214)', () => {
     const ref = (seq: number) => ({ device_id: 'dev1', seq })
     const page = () => useUndoStore.getState().pages.get('page1')
@@ -2477,6 +2458,21 @@ describe('newestInView', () => {
     }
     expect(taken).toEqual(['open', 'list', 'open', 'open', 'list', 'open', 'open'])
     expect(spies.undoOp.mock.calls.map(([ref]) => ref.seq)).toEqual([3, 2, 1, 2003])
+  })
+
+  it('keeps a write from outside the page out of the words typed just before it', () => {
+    const [typed, tagged, typedOn] = [1, 2, 3].map((seq) => [{ device_id: 'd', seq }])
+    store().beginView()
+    onNewAction('open', typed)
+    at(100)
+    onNewAction('open', tagged, undefined, { offPage: true })
+    at(200)
+    onNewAction('open', typedOn)
+    expect(
+      store()
+        .pages.get('open')
+        ?.undoStack.map(({ refs }) => refs),
+    ).toEqual([typedOn, tagged, typed])
   })
 
   it('has nothing to redo once something was changed on another page', async () => {

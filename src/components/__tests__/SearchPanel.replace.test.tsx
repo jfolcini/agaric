@@ -300,8 +300,8 @@ describe('SearchPanel replace across pages', () => {
     expect(callsOf('undo_ops')).toEqual([
       {
         ops: [
-          { device_id: 'DEV', seq: 1 },
           { device_id: 'DEV', seq: 2 },
+          { device_id: 'DEV', seq: 1 },
         ],
       },
     ])

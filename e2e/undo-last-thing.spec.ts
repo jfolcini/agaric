@@ -129,10 +129,32 @@ test('a task ticked on today comes back before the words typed there @journal @e
   }
 })
 
-test.describe('with room for columns', () => {
+test('words typed on today go first when Ctrl+Z follows Escape at once @journal @editor', async ({
+  page,
+}) => {
+  const [id] = await seedTwo(page)
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  const due = page.getByTestId('due-panel-item').filter({ hasText: TASK })
+  await due.getByTestId('task-marker').click()
+  await expect(due).toHaveCount(0)
+  const day = SEED_IDS.BLOCK_DAILY_1
+  await page.locator(`li[data-block-id="${day}"]`).scrollIntoViewIfNeeded()
+  await focusBlockById(page, day)
+  await replaceEditorText(page, 'Typed after the tick')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+z')
+  await expect(toast(page, 'Undid edit')).toBeVisible()
+  expect([await textOf(page, day), await stateOf(page, id)]).toEqual([
+    'Morning standup notes go here',
+    'DONE',
+  ])
+})
+
+test.describe('with room for columns @journal', () => {
   test.use({ viewport: { width: 1680, height: 1200 } })
 
-  test('a tick in Week and a date given in Month come back @journal', async ({ page }) => {
+  test('a tick in Week and a date given in Month come back', async ({ page }) => {
     // A day of this month away from today, whose cell the seed's tasks fill.
     const today = new Date().getDate()
     const free = Math.abs(15 - today) > 5 ? 15 : 6

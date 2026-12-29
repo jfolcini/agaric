@@ -10,19 +10,24 @@ import type { Locator, Page } from '@playwright/test'
 
 import type { BlockRow } from '../src/lib/bindings'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { pageRow, pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
+  activeDialog,
   attachFile,
   deleteBlockViaContextMenu,
   emitMockEvent,
   expect,
   focusBlockById,
   ipc,
+  navigateToView,
   openPage,
+  openSearchView,
   outlastUndoGroup,
   replaceEditorText,
   saveBlock,
   settleBackend,
+  submitSearch,
   test,
   waitForBoot,
 } from './helpers'
@@ -214,4 +219,84 @@ test('a deleted block’s message names it in short, and goes once Ctrl+Z brough
   await expect(message).toHaveCount(0, SOON)
   await expect(toast(page, 'Undo failed')).toHaveCount(0)
   expect(await texts()).toEqual([TYPED, long])
+})
+
+test('a bookmark, a property and a move of the Pages list come before a page deleted there @pages', async ({
+  page,
+}) => {
+  await seedPage(page, 'Old pier', [[0, 'Rotten planks']])
+  const { pageId, texts } = await openEdited(page)
+  await navigateToView(page, 'Pages')
+  const row = (title: string) => pageRow(page, title)
+  const read = async () => {
+    const props = await ipc<{ key: string }[]>(page, 'get_properties', { blockId: pageId })
+    const { priority } = await ipc<BlockRow>(page, 'get_block', { blockId: pageId })
+    const bookmarked = props.some((prop) => prop.key === 'bookmark')
+    return { bookmarked, priority, trash: await trashed(page) }
+  }
+  const select = () => row(TITLE).getByRole('checkbox', { name: 'Select page' }).click()
+
+  await row('Old pier').getByRole('checkbox', { name: 'Select page' }).click()
+  await page.getByTestId('page-batch-trash-btn').click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash' }).click()
+  await row(TITLE).getByRole('button', { name: 'Bookmark page' }).click()
+  await expect.poll(read).toMatchObject({ bookmarked: true })
+  await select()
+  await page.getByTestId('page-batch-set-property-btn').click()
+  await page.getByTestId('page-batch-property-select').click()
+  await page.getByRole('option', { name: 'Priority', exact: true }).click()
+  await page.getByTestId('page-batch-property-value-select').click()
+  await page.getByRole('option', { name: /high/i }).click()
+  await page.getByTestId('page-batch-property-confirm').click()
+
+  const steps = [
+    { bookmarked: false, priority: null, trash: [] },
+    { bookmarked: false, priority: null, trash: ['Old pier'] },
+    { bookmarked: true, priority: null, trash: ['Old pier'] },
+    { bookmarked: true, priority: '1', trash: ['Old pier'] },
+  ]
+  await expect.poll(read).toEqual(steps[3])
+  await expect(undoIn(toast(page, 'Updated 1 page'))).toBeVisible()
+  for (const step of [steps[2], steps[1], steps[0]]) {
+    await page.keyboard.press('Control+z')
+    await expect.poll(read).toEqual(step)
+  }
+  for (const step of [steps[1], steps[2], steps[3]]) {
+    await page.keyboard.press('Control+y')
+    await expect.poll(read).toEqual(step)
+  }
+  expect(await texts()).toEqual([TYPED, 'Tail'])
+
+  // A move cannot be undone, so it leaves nothing to take in its place.
+  await pickInPageMenu(page, TITLE, 'Move to space…')
+  await activeDialog(page).getByRole('button', { name: 'Work', exact: true }).click()
+  await expect(row(TITLE)).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await outlastUndoGroup()
+  expect(await read()).toEqual(steps[3])
+})
+
+test('a replace across pages comes back by Ctrl+Z, on both pages at once @search @pages', async ({
+  page,
+}) => {
+  const other = await seedPage(page, 'Old pier', [[0, 'The quay, seen from the pier']])
+  await settleBackend(page)
+  const { texts } = await openEdited(page, 'The quay wall')
+  await openSearchView(page)
+  await submitSearch(page, 'quay')
+  await page.getByRole('button', { name: 'Replace across pages' }).click()
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('wharf')
+  await page.getByRole('button', { name: 'Replace in 3 blocks across 2 pages' }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Replace', exact: true }).click()
+  const read = async () => [...(await texts()), ...(await backendTexts(page, other.pageId))]
+  const words = [TYPED, 'The quay wall', 'The quay, seen from the pier']
+  const replaced = words.map((text) => text.replace('quay', 'wharf'))
+  await expect.poll(read).toEqual(replaced)
+  const message = toast(page, 'Replaced in 3 blocks')
+  await expect(message).toBeVisible()
+  await page.locator('body').press('Control+z')
+  await expect.poll(read).toEqual(words)
+  await expect(message).toHaveCount(0, SOON)
+  await page.locator('body').press('Control+y')
+  await expect.poll(read).toEqual(replaced)
 })

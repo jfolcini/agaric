@@ -612,13 +612,13 @@ pub async fn quick_capture_block(
     // malformed id here rather than letting a never-matching filter reach the
     // space-existence check with an opaque error.
     space_id.validate_shape()?;
-    capture_op_refs(quick_capture_block_inner(
+    capture_op_refs(Box::pin(quick_capture_block_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),
         content,
         space_id.as_str(),
-    ))
+    )))
     .await
     .map_err(sanitize_internal_error)
 }

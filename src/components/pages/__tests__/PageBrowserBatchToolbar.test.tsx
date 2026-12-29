@@ -30,6 +30,7 @@ import {
   mockInvokeCommands,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { PageBrowserBatchToolbar } from '@/components/pages/PageBrowserBatchToolbar'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
@@ -47,7 +48,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
-import { useUndoStore } from '@/stores/undo'
+import { newestInView, useUndoStore } from '@/stores/undo'
 
 // Partial-mock the generated bindings so the bulk set-property path can be
 // asserted directly (ids/key/value) without threading through `invoke`. All
@@ -132,10 +133,13 @@ function renderToolbar(overrides: Partial<Parameters<typeof PageBrowserBatchTool
   return { ...utils, onSelectAll, onClearSelection, onMutated }
 }
 
+const REFS = [{ device_id: 'DEV', seq: 7 }]
+
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   held.clear()
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
   useSpaceStore.setState({
     currentSpaceId: 'SPACE_TEST',
     availableSpaces: [
@@ -241,7 +245,7 @@ describe('PageBrowserBatchToolbar', () => {
     /** Trash `PAGES` on the mock backend; the message's *Undo*. */
     async function trashPages() {
       await answerInvokeFromMock(mockedInvoke)
-      useUndoStore.setState({ pages: new Map(), undone: new Set() })
+      useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
       useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
       const user = userEvent.setup()
       const { onMutated } = renderToolbar({
@@ -413,6 +417,7 @@ describe('PageBrowserBatchToolbar', () => {
       list_spaces: () => [],
       list_all_pages_in_space: () => [],
     })
+    const undoHeld = heldDuring(mockedInvoke, 'add_tags_by_ids')
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-add-tag-btn'))
@@ -434,6 +439,7 @@ describe('PageBrowserBatchToolbar', () => {
         tagId: 'TAG_A',
       })
     })
+    expect(undoHeld).toEqual([true])
     expect(mockedInvoke).toHaveBeenCalledWith('list_all_tags_in_space', {
       scope: { kind: 'active', space_id: 'SPACE_TEST' },
     })
@@ -506,11 +512,17 @@ describe('PageBrowserBatchToolbar', () => {
     const user = userEvent.setup()
     const setTo: unknown[] = []
     stubInvoke({
+      // What the pages shown are read again with.
+      batch_resolve: () => [],
+      list_all_pages_in_space: () => [],
+      list_all_tags_in_space: () => [],
+      list_spaces: () => [],
       set_todo_state_batch: ({ blockIds, state }) => {
         setTo.push([blockIds, state])
-        return { updated: 3, repeats_skipped: 2, op_refs: [] }
+        return { updated: 3, repeats_skipped: 2, op_refs: REFS }
       },
     })
+    const undoHeld = heldDuring(mockedInvoke, 'set_todo_state_batch')
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-set-property-btn'))
@@ -530,6 +542,7 @@ describe('PageBrowserBatchToolbar', () => {
     await waitFor(() => {
       expect(setTo).toEqual([[SELECTED, 'DONE']])
     })
+    expect(undoHeld).toEqual([true])
     expect(vi.mocked(toast.warning)).toHaveBeenCalledExactlyOnceWith(
       t('repeat.batchSkipped', { count: 2 }),
     )
@@ -537,7 +550,11 @@ describe('PageBrowserBatchToolbar', () => {
     expect(onMutated).toHaveBeenCalledTimes(1)
     expect(mockedToastSuccess).toHaveBeenCalledWith(
       t('pageBrowser.batch.propertySet', { count: 3 }),
+      expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
     )
+    // Ctrl+Z takes it, and not what was changed before it.
+    const holder = newestInView('undo') ?? ''
+    expect(useUndoStore.getState().pages.get(holder)?.undoStack[0]?.refs).toEqual(REFS)
   })
 
   it('Set property: a date key routes a date value through setPropertyBatch', async () => {

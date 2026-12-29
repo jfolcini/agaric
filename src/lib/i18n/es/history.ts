@@ -206,7 +206,7 @@ export const history: Record<string, string> = {
   'history.restoreAllToDescription':
     'Se deshacen todos los cambios posteriores, en todas las páginas de todos tus espacios, salvo lo eliminado definitivamente. Para deshacer un solo cambio, selecciónalo y reviértelo. También puedes deshacer esto.',
   'history.restorePageToDescription':
-    'Se deshacen todos los cambios posteriores de la página “{{page}}”, salvo lo eliminado definitivamente. Para deshacer un solo cambio, selecciónalo y reviértelo. También puedes deshacer esto.',
+    'Se deshacen todos los cambios posteriores de la página «{{page}}», salvo lo eliminado definitivamente. Para deshacer un solo cambio, selecciónalo y reviértelo. También puedes deshacer esto.',
   'history.restoreSuccess_one': '{{count}} operación revertida correctamente',
   'history.restoreSuccess_other': '{{count}} operaciones revertidas correctamente',
   'history.restoreSkipped_one': 'Se ha omitido {{count}} operación irreversible',

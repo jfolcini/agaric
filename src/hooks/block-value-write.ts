@@ -31,6 +31,7 @@ import { nextPriority } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
 export interface BlockValueTarget {
@@ -99,19 +100,20 @@ async function undoableWrite(
   write: () => Promise<{ refs: OpRef[]; refused?: UiCopy }>,
   toasts: { done: () => UiCopy; failed: UiCopy },
 ): Promise<boolean> {
-  let written: Awaited<ReturnType<typeof write>>
+  const recorded = holdUndo(block.page_id)
   try {
-    written = await write()
+    const { refs, refused } = await write()
+    if (refused) recordBlockWrite(block, refs, refused, 'error')
+    else recordBlockWrite(block, refs, toasts.done())
+    return true
   } catch (err) {
     if (err instanceof TaskStateKept) return false
     logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
     notify.error(toasts.failed)
     return false
+  } finally {
+    recorded()
   }
-  const { refs, refused } = written
-  if (refused) recordBlockWrite(block, refs, refused, 'error')
-  else recordBlockWrite(block, refs, toasts.done())
-  return true
 }
 
 /** Give `block` the target's value, then `recordBlockWrite`; a failure is the `failed` toast. */
@@ -184,9 +186,12 @@ function undoableDates(
 
 let lastWrite: Promise<void> = Promise.resolve()
 
-/** Run `write` after the row write before it, which it may repeat or step on from. */
+/**
+ * Run `write` after the row write before it, which it may repeat or step on from. An undo pressed
+ * meanwhile waits for it, or it would take the change before.
+ */
 function inTurn(write: () => Promise<void>): Promise<void> {
-  lastWrite = lastWrite.then(write, write)
+  lastWrite = lastWrite.then(write, write).finally(holdUndo(null))
   return lastWrite
 }
 
@@ -247,7 +252,11 @@ export function setRowTaskDates(task: DatedTask, dates: TaskDates): Promise<bool
  * says how many moved and how many stayed, and its Undo takes all of them back.
  * Whether any moved.
  */
-export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> {
+export function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> {
+  return moveLateDates(tasks).finally(holdUndo(null))
+}
+
+async function moveLateDates(tasks: readonly BlockRow[]): Promise<boolean> {
   const today = dayFromToday(0)
   const refs: OpRef[] = []
   let moving: BlockRow[] = []

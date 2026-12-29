@@ -30,6 +30,7 @@ import {
 } from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 const LOG_MODULE = 'JournalTemplateRow'
 const CONTROL_ID = 'journal-template-select'
@@ -80,6 +81,8 @@ export function JournalTemplateRow(): React.ReactElement {
   const { template, pages } = choices ?? { template: null, pages: [] }
 
   async function pick(value: string): Promise<void> {
+    // Not a step of undo, so Ctrl+Z must not take what was done before it instead.
+    useUndoStore.getState().beginView()
     try {
       if (value !== NONE) await setFlag(value, 'journal-template')
       // `NONE` is no page's id, so it keeps none.

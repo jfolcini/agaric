@@ -296,7 +296,7 @@ test('Undo on a deleted saved view brings it back to the list of views @pages', 
   await savedViews.click()
   await activePopover(page).getByRole('button', { name: 'Delete view By size' }).click()
   await toast(page, 'Deleted view "By size"').getByRole('button', { name: 'Undo' }).click()
-  await expect(toast(page, 'Restored view "By size"')).toBeVisible()
+  await expect(toast(page, 'Undid delete')).toBeVisible()
 
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item').filter({ hasText: 'By size' })).toHaveCount(0)

@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
 import { writeText } from '@/lib/clipboard'
 import { i18n, t } from '@/lib/i18n'
@@ -27,6 +28,7 @@ import {
   useAdvancedQueryStore,
 } from '@/stores/advancedQuery'
 import { useSpaceStore } from '@/stores/space'
+import { newestInView, useUndoStore } from '@/stores/undo'
 
 const device = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
@@ -126,6 +128,7 @@ beforeEach(async () => {
     dispatch(cmd, args),
   )
   useSpaceStore.setState({ currentSpaceId: SPACE_ID })
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
   resetStore()
   await saveView(SPACE_ID, 'My view', { kind: 'query', spec: SAMPLE_SPEC })
 })
@@ -224,6 +227,7 @@ describe('SavedViews', () => {
   })
 
   it('renames a view and keeps the new name, with no toast to repeat it', async () => {
+    const held = heldDuring(vi.mocked(invoke), 'edit_block')
     renderPicker()
     const user = userEvent.setup()
     // Rename dialog (portal) — clear + type the new name, confirm via Save.
@@ -236,6 +240,8 @@ describe('SavedViews', () => {
 
     await waitFor(async () => expect(await storedNames()).toEqual(['Renamed view']))
     expect(await rowNames(await openMenu(user))).toEqual(['Renamed view'])
+    expect(blocks.get(newestInView('undo') ?? '')?.['content']).toBe('Renamed view')
+    expect(held).toEqual([true])
     expect(mockedToastSuccess).not.toHaveBeenCalled()
     expect(mockedToastError).not.toHaveBeenCalled()
   })
@@ -285,6 +291,7 @@ describe('SavedViews', () => {
   })
 
   it('deletes a view to the Trash, and Undo in the toast brings it back', async () => {
+    const held = heldDuring(vi.mocked(invoke), 'delete_block')
     renderPicker()
     const user = userEvent.setup()
     const menu = await openActions(user, 'My view')
@@ -304,13 +311,10 @@ describe('SavedViews', () => {
     const options = mockedToastSuccess.mock.calls[0]?.[1] as unknown as {
       action: { onClick: () => void }
     }
+    expect(newestInView('undo')).toBe(page?.['id'])
+    expect(held).toEqual([true])
     act(() => options.action.onClick())
     await waitFor(async () => expect(await storedNames()).toEqual(['My view']))
-    await waitFor(() =>
-      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
-        t('pageBrowser.savedViews.restored', { name: 'My view' }),
-      ),
-    )
   })
 
   it('says a view is deleted in the language the app has by then', async () => {
@@ -341,7 +345,7 @@ describe('SavedViews', () => {
     await user.click(within(menu).getByRole('button', { name: t('action.delete') }))
     await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
     vi.mocked(invoke).mockImplementation((cmd: string, args?: InvokeArgs) =>
-      cmd === 'restore_block'
+      cmd === 'undo_op'
         ? Promise.reject({ kind: 'database', message: 'disk I/O error' })
         : Promise.resolve(dispatch(cmd, args)),
     )
@@ -351,7 +355,7 @@ describe('SavedViews', () => {
     }
     act(() => options.action.onClick())
     await waitFor(() =>
-      expect(mockedToastError).toHaveBeenCalledWith(t('pageBrowser.savedViews.restoreFailed')),
+      expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(t('undo.batchUnavailable')),
     )
     expect(await storedNames()).toEqual([])
   })

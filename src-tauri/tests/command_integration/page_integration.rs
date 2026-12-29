@@ -375,13 +375,13 @@ async fn quick_capture_block_undo_leaves_the_day_it_made() {
     let mat = test_materializer(&pool);
     let space = test_space(&pool, "Personal").await;
 
-    let captured = capture_op_refs(quick_capture_block_inner(
+    let captured = capture_op_refs(Box::pin(quick_capture_block_inner(
         &pool,
         DEV,
         &mat,
         "[ ] call the dentist".into(),
         &space,
-    ))
+    )))
     .await
     .unwrap();
     settle(&mat).await;

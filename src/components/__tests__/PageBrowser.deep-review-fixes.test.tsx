@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands, pageRowInvokeFallback } from '@/__tests__/helpers/invoke'
 import { type HeldView, savedViewInvokeHandlers } from '@/__tests__/helpers/saved-views'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
@@ -242,6 +243,11 @@ describe('PageBrowser', () => {
         mockInvokeCommands(
           {
             ...savedViewInvokeHandlers(held),
+            // What an undo reads again.
+            batch_resolve: () => [],
+            get_block: () => makeBlockRow({ id: 'VIEW_1', block_type: 'page', content: 'My view' }),
+            list_all_tags_in_space: () => [],
+            list_spaces: () => useSpaceStore.getState().availableSpaces,
             resolve_page_by_alias: () => null,
             list_pages_with_metadata: () => ({
               items: [metaPage('P1', 'Apple')],
@@ -282,11 +288,7 @@ describe('PageBrowser', () => {
       undo?.onClick?.()
 
       await waitFor(() => expect(held.get('VIEW_1')?.deletedAt).toBeNull())
-      await waitFor(() =>
-        expect(mockedToastSuccess).toHaveBeenCalledWith(
-          t('pageBrowser.savedViews.restored', { name: 'My view' }),
-        ),
-      )
+      expect(await screen.findByTestId('saved-views-trigger')).toBeInTheDocument()
     })
 
     it('a saved view the space already names is refused with a toast', async () => {

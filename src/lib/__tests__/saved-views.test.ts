@@ -20,7 +20,6 @@ import {
   loadSavedViews,
   migrateDeviceSavedViews,
   renameSavedView,
-  restoreSavedView,
   type SavedViewPayload,
   saveView,
 } from '@/lib/saved-views'
@@ -175,17 +174,17 @@ describe('renameSavedView', () => {
     const view = await saveView(PERSONAL, 'Draft', ORPHANS)
     const id = view?.id ?? ''
 
-    expect(await renameSavedView(PERSONAL, id, 'Final')).toBe(true)
+    expect(await renameSavedView(PERSONAL, id, 'Final')).toHaveLength(1)
     expect(invoke).toHaveBeenCalledWith('edit_block', {
       blockId: id,
       toText: 'Final',
       baseText: null,
     })
     expect(blocks.get(id)?.['content']).toBe('Final')
-    expect(await renameSavedView(PERSONAL, id, 'Quick Notes')).toBe(false)
+    expect(await renameSavedView(PERSONAL, id, 'Quick Notes')).toBeNull()
     expect(blocks.get(id)?.['content']).toBe('Final')
     // Its own title respelled is not taken.
-    expect(await renameSavedView(PERSONAL, id, 'FINAL')).toBe(true)
+    expect(await renameSavedView(PERSONAL, id, 'FINAL')).toHaveLength(1)
     expect(blocks.get(id)?.['content']).toBe('FINAL')
   })
 })
@@ -195,7 +194,7 @@ describe('renameSavedView onto a journal date', () => {
     const view = await saveView(PERSONAL, 'Draft', ORPHANS)
     const id = view?.id ?? ''
 
-    expect(await renameSavedView(PERSONAL, id, DATE_NAME)).toBe(false)
+    expect(await renameSavedView(PERSONAL, id, DATE_NAME)).toBeNull()
 
     expect(blocks.get(id)?.['content']).toBe('Draft')
     expect(await pageTitles(PERSONAL)).not.toContain(DATE_NAME)
@@ -203,17 +202,17 @@ describe('renameSavedView onto a journal date', () => {
   })
 })
 
-describe('deleteSavedView / restoreSavedView', () => {
-  it('moves the view page to the Trash, and a restore lists it again', async () => {
+describe('deleteSavedView', () => {
+  it('moves the view page to the Trash, and an undo of its ops lists it again', async () => {
     const view = await saveView(PERSONAL, 'Doomed', ORPHANS)
     const id = view?.id ?? ''
 
-    const deletedAt = await deleteSavedView(id)
+    const [op] = await deleteSavedView(id)
 
     expect(blocks.get(id)?.['deleted_at']).not.toBeNull()
     expect(await loadSavedViews(PERSONAL)).toEqual([])
 
-    await restoreSavedView(id, deletedAt)
+    dispatch('undo_op', { opRef: op })
 
     expect(blocks.get(id)?.['deleted_at']).toBeNull()
     expect((await loadSavedViews(PERSONAL)).map((v) => v.name)).toEqual(['Doomed'])

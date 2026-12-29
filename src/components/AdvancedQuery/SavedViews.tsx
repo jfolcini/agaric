@@ -22,6 +22,7 @@ import {
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { recordOffPage } from '@/hooks/undo-message'
 import { useDeleteSavedView, useSavedViews } from '@/hooks/useSavedViews'
 import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
@@ -30,6 +31,7 @@ import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { renameSavedView, saveView } from '@/lib/saved-views'
 import { parseQuerySpec, type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** A saved query: its view page's id, its name, and its unchecked spec. */
 interface SavedQueryView {
@@ -177,13 +179,15 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     if (renameTarget == null || spaceId == null) return
     const { id } = renameTarget
     renameSavedView(spaceId, id, name)
-      .then((renamed) => {
+      .then((refs) => {
         // The row shows the new name; only a refusal needs saying.
-        if (!renamed) refuseName(name)
+        if (refs) recordOffPage([id], refs)
+        else refuseName(name)
       })
       .catch((err: unknown) => {
         reportIpcError('SavedViews', 'advancedQuery.savedViews.renameError', err, t, { id })
       })
+      .finally(holdUndo(null))
   }
 
   return (

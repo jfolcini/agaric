@@ -51,9 +51,10 @@ export function NewTaggedPage({
       const { op_refs } = unwrap(await commands.addTag(page.id, tagId))
       settle(page.id, true)
       if (!page.isNew) {
-        notifyDefinitionWrite(t('taggedItems.pageTagged', names), op_refs, () =>
-          settle(page.id, false),
-        )
+        const untagged = () => settle(page.id, false)
+        notifyDefinitionWrite(t('taggedItems.pageTagged', names), op_refs, untagged, {
+          pageId: page.id,
+        })
       }
     } catch (err) {
       if (!page.isNew && isInvalidOperation(err)) {
