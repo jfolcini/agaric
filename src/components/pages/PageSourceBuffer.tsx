@@ -39,8 +39,7 @@ export interface PageSourceBufferProps {
   readOnly: boolean
   /** Out of sight, as while Preview or Changes shows in its place; its text and history are kept. */
   hidden: boolean
-  /** The toolbar's Save, on touch: its label, and whether it is off with nothing to save. */
-  saveLabel: string
+  /** Whether the toolbar's Save, on touch, is off with nothing to save. */
   nothingToSave: boolean
   label: string
   describedBy: string
@@ -59,7 +58,6 @@ export function PageSourceBuffer({
   pageIds,
   readOnly,
   hidden,
-  saveLabel,
   nothingToSave,
   label,
   describedBy,
@@ -175,7 +173,6 @@ export function PageSourceBuffer({
           editor={editor}
           pageId={pageId}
           saving={readOnly}
-          saveLabel={saveLabel}
           nothingToSave={nothingToSave}
           onSave={onSave}
           onCancel={onCancel}

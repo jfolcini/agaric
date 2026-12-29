@@ -136,3 +136,72 @@ test.describe('Incoming links rows @pages', () => {
     })
   })
 })
+
+test.describe('Edit as Markdown on a phone @pages @markdown @mobile', () => {
+  test.use(pixel)
+  const toolbar = (page: Page) => page.getByTestId('page-source-toolbar')
+
+  async function openMarkdown(page: Page, title: string) {
+    await openPageMobile(page, title)
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).tap()
+    await expect(page.getByTestId('page-source-editor')).toBeVisible()
+  }
+
+  /** *Long source*, forty lines and the first of them `alpha one`, with `text` typed after it. */
+  async function typeInLongSource(page: Page, text: string) {
+    const id = await seedPage(page, 'Long source')
+    for (const line of ['alpha one', ...Array.from({ length: 40 }, (_, i) => `row ${i}`)]) {
+      await seedLine(page, id, line)
+    }
+    await openMarkdown(page, 'Long source')
+    await page.getByTestId('page-source-editor').getByText('alpha one').tap()
+    await page.keyboard.press('End')
+    await page.keyboard.insertText(text)
+  }
+
+  test('a refused save says why where you are, above the bar', async ({ page }) => {
+    await waitForBoot(page)
+    await typeInLongSource(page, '')
+    await toolbar(page).getByRole('button', { name: 'New line', exact: true }).tap()
+    await page.keyboard.insertText('due_date:: soon')
+    await toolbar(page).getByRole('button', { name: 'Save' }).tap()
+
+    const reason = page.getByRole('alert').filter({ hasText: 'cannot be saved' })
+    await expect(reason).toBeInViewport({ ratio: 1 })
+    expect((await boxOf(reason)).bottom).toBeLessThanOrEqual((await boxOf(toolbar(page))).y + 1)
+  })
+
+  test('Save, Cancel and More are whole on the bar before and after a change', async ({ page }) => {
+    await waitForBoot(page)
+    await typeInLongSource(page, '')
+    const names = [/^Save/, 'Cancel', 'New line', 'More']
+    const whole = async () => {
+      for (const name of names) {
+        const button = toolbar(page).getByRole('button', { name, exact: true })
+        await expect(button, String(name)).toBeInViewport({ ratio: 1 })
+      }
+    }
+    await whole()
+    await page.keyboard.insertText(' and more')
+    await expect(toolbar(page).getByRole('button', { name: /^Save/ })).toBeEnabled()
+    // Opening Changes counts the change at once, where the buffer waits for a typing pause.
+    await page.getByRole('tab', { name: 'Changes' }).tap()
+    await expect(page.getByText('alpha one and more').last()).toBeVisible()
+    await page.getByRole('tab', { name: 'Edit' }).tap()
+    await whole()
+  })
+
+  test('Preview gives a dated task its row, the chips below', async ({ page }) => {
+    await waitForBoot(page)
+    const text = 'Define the spacing and type scale tokens'
+    const blockId = await seedLine(page, await seedPage(page, 'Dated task'), text)
+    await ipc(page, 'set_todo_state', { blockId, state: 'TODO' })
+    await ipc(page, 'set_priority', { blockId, level: '2' })
+    await ipc(page, 'set_scheduled_date', { blockId, date: '2026-11-25' })
+    await openMarkdown(page, 'Dated task')
+    await page.getByRole('tab', { name: 'Preview' }).tap()
+    const words = page.getByTestId('page-source-preview-block').getByText(text)
+    expect((await boxOf(words)).width).toBeGreaterThan(200)
+  })
+})

@@ -124,6 +124,17 @@ describe('computeOverflow', () => {
     expect(result.overflowed.map((i) => i.key)).toEqual(['mid', 'lo'])
   })
 
+  it('counts the gap between two items, and the one before the trigger', () => {
+    const items = [btn('a', 50, 0), btn('b', 50, 0), btn('c', 50, 0)]
+    const widths = new Map(items.map(({ key }) => [key, 30]))
+    const visible = (width: number) =>
+      computeOverflow(items, width, widths, 44, 4).visible.map((i) => i.key)
+    // 3 × 30 and two gaps.
+    expect(visible(98)).toEqual(['a', 'b', 'c'])
+    // Two of them need 2 × 30, two gaps and the 44 px trigger: 112.
+    expect(visible(97)).toEqual(['a'])
+  })
+
   it('within ties: drops the later-positioned item first', () => {
     // 3 buttons same priority 50. Container forces 1 drop.
     const items = [btn('first', 50, 0), btn('second', 50, 0), btn('third', 50, 0)]

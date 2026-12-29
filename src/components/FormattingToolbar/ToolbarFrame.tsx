@@ -30,7 +30,12 @@ import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRovingTabindex } from '@/hooks/useRovingTabindex'
-import { type ToolbarItem, useToolbarOverflow } from '@/hooks/useToolbarOverflow'
+import {
+  OVERFLOW_TRIGGER_WIDTH_PX,
+  TOUCH_OVERFLOW_TRIGGER_WIDTH_PX,
+  type ToolbarItem,
+  useToolbarOverflow,
+} from '@/hooks/useToolbarOverflow'
 import { cn } from '@/lib/utils'
 
 export interface ToolbarFrameProps {
@@ -86,7 +91,14 @@ export function ToolbarFrame({
     roving.containerRef(node)
   }
 
-  const { visible, overflowed } = useToolbarOverflow(containerRef, sentinelRef, items)
+  const { visible, overflowed } = useToolbarOverflow(
+    containerRef,
+    sentinelRef,
+    items,
+    isTouch ? TOUCH_OVERFLOW_TRIGGER_WIDTH_PX : OVERFLOW_TRIGGER_WIDTH_PX,
+    // The bar's `gap-1` on touch, `gap-0.5` beside its editor.
+    isTouch ? 4 : 2,
+  )
 
   const closeOverflow = () => setOverflowPopoverOpen(false)
 
