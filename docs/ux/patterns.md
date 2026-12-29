@@ -20,6 +20,7 @@
   A change the user can already see where they are looking needs none; one that is off-screen, invisible (clipboard, a saved file), destructive or undoable does.
   Ongoing state (syncing, offline, last synced) belongs to its status indicator, never a toast (#6870).
   A toast that can recur passes a fixed `id`, so a burst updates one toast, and names one item or counts several, never lists them.
+  It covers neither the line being written nor the toolbar over the keyboard: `Toaster`'s `onShown` scrolls the caret clear (`uncoverCursor`).
   Use `notify()` (wraps sonner) — never call sonner directly.
   Standard durations are defined in `src/lib/notify.ts` (short for ops feedback, longer for Undo / warnings).
   Partial-failure operations show a `Retry` action: `notify.error(msg, { action: { label: t('action.retry'), onClick: ... } })`.
