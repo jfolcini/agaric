@@ -1,8 +1,8 @@
 /**
  * ImageLightbox — fullscreen image viewer using Radix Dialog.
  *
- * Displays an image centered on a dark overlay.
- * Closes on Escape, click outside, or the top-right close button
+ * Displays an image centered on a black ground that fills the window.
+ * Closes on Escape, a click on the ground, or the top-right close button
  * (provided by DialogContent via CloseButtonIcon).
  *
  * When the surrounding block contains more than one image,
@@ -15,16 +15,24 @@
  */
 
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import type React from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useZoomPan } from '@/hooks/useZoomPan'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
+
+/** How far a press may move and still be a click, in CSS px. */
+const CLICK_SLOP = 5
+
+/** Opaque in the dark theme too: the buttons lie on a picture of any colour. */
+const ON_PICTURE = 'dark:bg-background dark:hover:bg-accent dark:active:bg-accent'
 
 export interface LightboxImage {
   src: string
@@ -55,6 +63,7 @@ export function ImageLightbox({
   onOpenExternal,
 }: ImageLightboxProps): React.ReactElement | null {
   const { t } = useTranslation()
+  const isTouch = useIsTouch()
   // Respect reduced-motion: skip the cross-fade transition.
   const reducedMotion = shouldReduceMotion()
 
@@ -97,14 +106,9 @@ export function ImageLightbox({
   )
   const zoomPan = useZoomPan({ active: open, resetKey: safeIndex, onUnzoomedArrow })
   const { zoom, zoomed, dragging, setNode, setGestureNode, style, gestureHandlers } = zoomPan
-  // The image is both what zooms and what takes the gestures.
-  const setImage = useCallback(
-    (img: HTMLImageElement | null) => {
-      setNode(img)
-      setGestureNode(img)
-    },
-    [setNode, setGestureNode],
-  )
+  // A press on the ground, until it moves. A drag that ends there is no click on it, and its
+  // captured pointer makes the ground the click's target wherever the press was.
+  const groundPress = useRef<{ x: number; y: number } | null>(null)
 
   if (!current) return null
 
@@ -112,8 +116,8 @@ export function ImageLightbox({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          'bg-black/80 border-0 shadow-none rounded-none p-0',
-          'max-w-[90vw] sm:max-w-[90vw] max-h-[90vh]',
+          'bg-black border-0 shadow-none rounded-none p-0',
+          'h-dvh max-h-none w-screen max-w-none sm:max-w-none',
           'flex items-center justify-center',
           '[&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:hover:text-white/80',
         )}
@@ -159,22 +163,43 @@ export function ImageLightbox({
             )}
           </div>
         ) : (
-          <img
-            key={current.src}
-            ref={setImage}
-            src={current.src}
-            alt={current.alt}
+          // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- the ground: Escape and the close button are its keyboard way out
+          <div
+            ref={setGestureNode}
             className={cn(
-              'max-w-[90vw] max-h-[90vh] object-contain touch-none select-none',
-              !reducedMotion && !dragging && 'transition-transform',
+              'absolute inset-0 flex touch-none items-center justify-center select-none',
               zoomed && (dragging ? 'cursor-grabbing' : 'cursor-grab'),
             )}
-            style={style}
             {...gestureHandlers}
-            onError={() => setImgError(true)}
-            draggable={false}
-            data-testid="lightbox-image"
-          />
+            onPointerDown={(e) => {
+              const onGround = e.target === e.currentTarget
+              groundPress.current = onGround ? { x: e.clientX, y: e.clientY } : null
+              gestureHandlers.onPointerDown(e)
+            }}
+            onClick={(e) => {
+              const press = groundPress.current
+              if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < CLICK_SLOP) {
+                onOpenChange(false)
+              }
+            }}
+            data-testid="lightbox-ground"
+          >
+            <img
+              key={current.src}
+              ref={setNode}
+              src={current.src}
+              alt={current.alt}
+              // As large as it is drawn, so the pan stops at the picture's own edges.
+              className={cn(
+                'max-h-dvh max-w-[100vw] object-contain',
+                !reducedMotion && !dragging && 'transition-transform',
+              )}
+              style={style}
+              onError={() => setImgError(true)}
+              draggable={false}
+              data-testid="lightbox-image"
+            />
+          </div>
         )}
 
         {!imgError && zoomed && (
@@ -189,20 +214,21 @@ export function ImageLightbox({
 
         {!imgError && current.caption && (
           <p
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[80vw] truncate rounded-md bg-black/60 px-3 py-1.5 text-center text-sm text-white/90"
+            className="absolute bottom-20 left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 line-clamp-6 not-coarse:max-w-[calc(100%-10rem)] rounded-md bg-black/60 px-3 py-1.5 text-center text-sm text-white/90"
             data-testid="lightbox-caption"
           >
             {current.caption}
           </p>
         )}
 
-        {/* #1104 — on-screen zoom cluster, hidden when there is no image to act on. */}
-        {!imgError && (
+        {/* #1104 — on-screen zoom cluster, hidden when there is no image to act on, and where two
+            fingers zoom. */}
+        {!imgError && !isTouch && (
           <ZoomControls
             zoomPan={zoomPan}
             resetLabel={t('lightbox.zoomReset')}
             testIdPrefix="lightbox"
-            className="absolute bottom-4 left-4"
+            className="absolute bottom-4 left-4 dark:[&>button:not(:hover)]:bg-background"
           />
         )}
 
@@ -213,7 +239,7 @@ export function ImageLightbox({
               disabled={!canPrev}
               ariaLabel={t('lightbox.previous')}
               tooltip={t('lightbox.previous')}
-              className="absolute top-1/2 left-4 -translate-y-1/2 rounded-full"
+              className={cn('absolute top-1/2 left-4 -translate-y-1/2 rounded-full', ON_PICTURE)}
               onClick={(e) => {
                 e.stopPropagation()
                 goPrev()
@@ -228,7 +254,7 @@ export function ImageLightbox({
               disabled={!canNext}
               ariaLabel={t('lightbox.next')}
               tooltip={t('lightbox.next')}
-              className="absolute top-1/2 right-4 -translate-y-1/2 rounded-full"
+              className={cn('absolute top-1/2 right-4 -translate-y-1/2 rounded-full', ON_PICTURE)}
               onClick={(e) => {
                 e.stopPropagation()
                 goNext()
@@ -252,7 +278,7 @@ export function ImageLightbox({
           <Button
             variant="outline"
             size="sm"
-            className="absolute bottom-4 right-4"
+            className={cn('absolute right-4 bottom-4', ON_PICTURE)}
             onClick={(e) => {
               e.stopPropagation()
               onOpenExternal()

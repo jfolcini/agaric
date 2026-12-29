@@ -97,6 +97,8 @@ export const SOURCE_MARKS: Readonly<Record<string, readonly [open: string, close
 export const SOURCE_TOOLBAR_EXCLUDED: Readonly<Record<string, string>> = {
   'toolbar.insertTable':
     'The grid inserts a table node; in the buffer a table is the `|` rows it reads as, typed as text.',
+  'toolbar.attachFile':
+    'It attaches to the saved block; the buffer has no way to show or undo an attachment.',
   'toolbar.tableOps': 'It acts on the table node the caret is in, and the buffer has none.',
   'toolbar.properties':
     'The drawer writes the saved block behind the buffer; there a property is its `key:: value` line.',

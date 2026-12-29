@@ -589,15 +589,16 @@ describe('useSlashCommandProperty — attach', () => {
     }
   }
 
-  /** Picks `file` in the dialog `/attach` opens. */
-  async function attach(file: File): Promise<void> {
+  /** Picks `files` in the dialog `/attach` opens. */
+  async function attach(...files: File[]): Promise<void> {
     const input = interceptFileInput()
     try {
       const { result } = renderHook(() => useSlashCommandProperty())
       const { ctx } = makeSyntheticCtx()
       await result.current.exact['attach']?.(ctx, { id: 'attach', label: 'ATTACH' })
       const el = input.get()
-      Object.defineProperty(el, 'files', { value: [file] })
+      expect(el.multiple).toBe(true)
+      Object.defineProperty(el, 'files', { value: files })
       el.dispatchEvent(new Event('change'))
     } finally {
       input.restore()
@@ -616,6 +617,7 @@ describe('useSlashCommandProperty — attach', () => {
         size_bytes: 4,
         fs_path: 'attachments/att-1',
         created_at: 1_735_689_600_000,
+        op_refs: [],
       }),
     })
   }
@@ -649,6 +651,21 @@ describe('useSlashCommandProperty — attach', () => {
         expect.objectContaining({ filename: 'note.webm', mimeType: 'audio/webm' }),
       )
     })
+  })
+
+  it('attaches every file picked, past one that is refused', async () => {
+    stubAttach()
+    await attach(
+      new File(['a'], 'a.txt', { type: 'text/plain' }),
+      new File(['MZ'], 'setup.exe', { type: 'application/x-msdownload' }),
+      new File(['b'], 'b.txt', { type: 'text/plain' }),
+    )
+    const stored = () =>
+      mockedInvoke.mock.calls
+        .filter(([command]) => command === 'add_attachment_with_bytes')
+        .map(([, args]) => (args as { filename: string }).filename)
+    await waitFor(() => expect(stored()).toEqual(['a.txt', 'b.txt']))
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1)
   })
 
   it('a failed attach toasts the failure', async () => {

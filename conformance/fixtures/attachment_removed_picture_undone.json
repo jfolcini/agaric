@@ -1,0 +1,145 @@
+{
+  "description": "The undo of a `delete_removed_pictures` brings the picture's row back to its block.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Trip",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "gone",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 3,
+      "ops": [
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "delete_attachment"
+        },
+        {
+          "op_type": "add_attachment"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "add_a_picture",
+      "returns": [
+        "add_attachment_with_bytes#block_id=B2#filename=a.png#mime_type=image/png#size_bytes=5"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "leave_the_block",
+      "returns": ["delete_removed_pictures"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_delete",
+      "returns": [
+        "undo_ops#reversed_op_type=delete_attachment#new_op_type=add_attachment#is_redo=false#block_id=B2"
+      ]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "back_on_its_block",
+      "rows": ["A1#block_id=B2#filename=a.png#mime_type=image/png#size_bytes=5"],
+      "total_count": null
+    }
+  ],
+  "name": "attachment_removed_picture_undone",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "bytes": "AQIDBAU=",
+        "filename": "a.png",
+        "mimeType": "image/png"
+      },
+      "command": "add_attachment_with_bytes",
+      "name": "add_a_picture",
+      "via": "command"
+    },
+    {
+      "args": {
+        "attachmentIds": ["A1"],
+        "blockId": "S2"
+      },
+      "command": "delete_removed_pictures",
+      "name": "leave_the_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O2"]
+      },
+      "command": "undo_ops",
+      "name": "undo_the_delete",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "list_attachments",
+      "name": "back_on_its_block"
+    }
+  ],
+  "seed": {
+    "attachments": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Trip",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "gone",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

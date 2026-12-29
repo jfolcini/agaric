@@ -1,0 +1,259 @@
+{
+  "description": "`delete_removed_pictures` takes a picture its block's text named and no longer does. Of the ids it is handed for S2 only A1 goes: A2 is attached to S3, and ATT1 has no `add_attachment` op an undo could bring it back from. A3 stays because S4 has a caption for it. The undo of the delete brings A1 back. A text that still names a picture carries an id each stack mints, so that rule is pinned by `removed_picture_tests.rs` and `attachment-undo-redo.test.ts` instead.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Trip",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "gone",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "beach",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "captioned",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 5,
+      "ops": [
+        {
+          "key": "image_caption",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "delete_attachment"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B4",
+        "key": "image_caption",
+        "value": "The beach",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "add_to_the_left_block",
+      "returns": [
+        "add_attachment_with_bytes#block_id=B2#filename=a.png#mime_type=image/png#size_bytes=5"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "add_to_another_block",
+      "returns": [
+        "add_attachment_with_bytes#block_id=B3#filename=b.png#mime_type=image/png#size_bytes=5"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "add_to_a_captioned_block",
+      "returns": [
+        "add_attachment_with_bytes#block_id=B4#filename=c.png#mime_type=image/png#size_bytes=5"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "leave_s2_without_its_pictures",
+      "returns": ["delete_removed_pictures"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "leave_s4_without_its_picture",
+      "returns": ["delete_removed_pictures"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "a1_alone_is_gone",
+      "rows": [
+        "B2->ATT1#block_id=B2#filename=old.png#mime_type=image/png#size_bytes=5#fs_path=attachments/ATT1.png#created_at=1000#content_hash=blake3-of-old",
+        "B3->A2#block_id=B3#filename=b.png#mime_type=image/png#size_bytes=5",
+        "B4->A3#block_id=B4#filename=c.png#mime_type=image/png#size_bytes=5"
+      ],
+      "total_count": null
+    }
+  ],
+  "name": "attachment_removed_pictures",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "bytes": "AQIDBAU=",
+        "filename": "a.png",
+        "mimeType": "image/png"
+      },
+      "command": "add_attachment_with_bytes",
+      "name": "add_to_the_left_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "bytes": "AQIDBAU=",
+        "filename": "b.png",
+        "mimeType": "image/png"
+      },
+      "command": "add_attachment_with_bytes",
+      "name": "add_to_another_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "bytes": "AQIDBAU=",
+        "filename": "c.png",
+        "mimeType": "image/png"
+      },
+      "command": "add_attachment_with_bytes",
+      "name": "add_to_a_captioned_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "attachmentIds": ["A1", "A2", "ATT1"],
+        "blockId": "S2"
+      },
+      "command": "delete_removed_pictures",
+      "name": "leave_s2_without_its_pictures",
+      "via": "command"
+    },
+    {
+      "args": {
+        "attachmentIds": ["A3"],
+        "blockId": "S4"
+      },
+      "command": "delete_removed_pictures",
+      "name": "leave_s4_without_its_picture",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "blockIds": ["S2", "S3", "S4"]
+      },
+      "command": "list_attachments_batch",
+      "name": "a1_alone_is_gone"
+    }
+  ],
+  "seed": {
+    "attachments": [
+      {
+        "block_id": "S2",
+        "content_hash": "blake3-of-old",
+        "created_at": 1000,
+        "filename": "old.png",
+        "fs_path": "attachments/ATT1.png",
+        "id": "ATT1",
+        "mime_type": "image/png",
+        "size_bytes": 5
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Trip",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "gone",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "beach",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "captioned",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "S4",
+        "key": "image_caption",
+        "value": {
+          "value_text": "The beach"
+        }
+      }
+    ],
+    "tags": []
+  }
+}

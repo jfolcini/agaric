@@ -873,7 +873,7 @@ export const commands = {
 	 * Tauri command: add an attachment from raw bytes. Delegates to
 	 * [`add_attachment_with_bytes_inner`].
 	 */
-	addAttachmentWithBytes: (blockId: BlockId, filename: string, mimeType: string, bytes: Base64Bytes, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("add_attachment_with_bytes", { blockId, filename, mimeType, bytes }, options)),
+	addAttachmentWithBytes: (blockId: BlockId, filename: string, mimeType: string, bytes: Base64Bytes, options?: InvokeOptions) => typedError<WithOps<AttachmentRow>, AppError>(__TAURI_INVOKE("add_attachment_with_bytes", { blockId, filename, mimeType, bytes }, options)),
 	/**
 	 * Tauri command: the app's *New meeting* (#5364). Delegates to
 	 * [`add_meeting_inner`], and returns the ops it wrote so one Undo reverts
@@ -889,6 +889,11 @@ export const commands = {
 	readAttachmentMeta: (attachmentId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("read_attachment_meta", { attachmentId }, options)),
 	/** Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`]. */
 	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
+	/**
+	 * Tauri command: delete pictures taken out of a block's text. Delegates to
+	 * [`delete_removed_pictures_inner`].
+	 */
+	deleteRemovedPictures: (blockId: BlockId, attachmentIds: BlockId[], options?: InvokeOptions) => typedError<RemovedPictures, AppError>(__TAURI_INVOKE("delete_removed_pictures", { blockId, attachmentIds }, options)),
 	/** Tauri command: rename an attachment. Delegates to [`rename_attachment_inner`]. */
 	renameAttachment: (attachmentId: BlockId, newFilename: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_attachment", { attachmentId, newFilename }, options)),
 	/** Tauri command: list attachments for a block. Delegates to [`list_attachments_inner`]. */
@@ -4552,6 +4557,14 @@ export type ReminderText = {
 	channelName: string,
 	/**  Body of the notification for a task due today. */
 	dueToday: string,
+};
+
+/**
+ *  The deletes [`delete_removed_pictures`] made, for the undo step of the edit
+ *  that took the pictures out of the text; empty when it deleted none.
+ */
+export type RemovedPictures = {
+	op_refs: OpRef[],
 };
 
 /**  Lightweight metadata returned by [`batch_resolve_inner`]. */

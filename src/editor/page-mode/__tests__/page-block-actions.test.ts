@@ -11,17 +11,18 @@ import {
   caret,
   idMinter,
   openPage,
+  posIn,
   press,
   type Row,
   rowsOf,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
-  blockIdsBetween,
   canMerge,
   deleteBlocks,
-  duplicateBlock,
+  duplicateBlocks,
   mergeBlock,
   moveBlocks,
+  selectedBlockIds,
 } from '@/editor/page-mode/page-block-actions'
 import { indentIds, outdentIds } from '@/editor/page-mode/page-keys'
 
@@ -168,7 +169,7 @@ describe('indentIds and outdentIds', () => {
   })
 })
 
-describe('duplicateBlock', () => {
+describe('duplicateBlocks', () => {
   it('copies the block and the blocks under it after them, each with a new id', () => {
     const ed = build([
       [A, 0, 'a'],
@@ -177,7 +178,7 @@ describe('duplicateBlock', () => {
       [D, 0, 'd'],
     ])
 
-    expect(duplicateBlock(B)(ed.state, ed.view.dispatch)).toBe(true)
+    expect(duplicateBlocks([B])(ed.state, ed.view.dispatch)).toBe(true)
 
     const rows = rowsOf(ed.state.doc)
     expect(rows.map(([, depth, text]) => [depth, text])).toEqual([
@@ -196,13 +197,37 @@ describe('duplicateBlock', () => {
   it('is refused for a block the page does not hold', () => {
     const ed = build([[A, 0, 'a']])
 
-    expect(duplicateBlock(E)(ed.state, ed.view.dispatch)).toBe(false)
+    expect(duplicateBlocks([E])(ed.state, ed.view.dispatch)).toBe(false)
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a']])
   })
 })
 
 describe('the move and duplicate shortcuts (PageBlockKeys)', () => {
   const CHORD = { ctrlKey: true, shiftKey: true }
+
+  it('duplicate copies each selected block, with the blocks under it, after the last, at the last’s depth', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+      [C, 0, 'c'],
+      [D, 1, 'd'],
+      [E, 0, 'e'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 2, 1) })
+
+    expect(press(ed, 'j', CHORD)).toBe(true)
+    expect(rowsOf(ed.state.doc).map(([, depth, text]) => [depth, text])).toEqual([
+      [0, 'a'],
+      [1, 'b'],
+      [0, 'c'],
+      [1, 'd'],
+      [0, 'b'],
+      [0, 'c'],
+      [1, 'd'],
+      [0, 'e'],
+    ])
+    expect(selectedBlockIds(ed.state)).toEqual([B, C])
+  })
 
   it('move the block at the cursor and the blocks under it past a sibling, as block mode’s do', () => {
     const ed = build([
@@ -321,9 +346,20 @@ describe('mergeBlock', () => {
     expect(canMerge(ed.state, A)).toBe(false)
     expect(mergeBlock(A)(ed.state, ed.view.dispatch)).toBe(false)
   })
+
+  it('is not offered under a divider, which holds no text', () => {
+    const ed = build([
+      [A, 0, '---'],
+      [B, 0, 'two'],
+      [C, 0, 'three'],
+    ])
+
+    expect(canMerge(ed.state, B)).toBe(false)
+    expect(canMerge(ed.state, C)).toBe(true)
+  })
 })
 
-describe('blockIdsBetween', () => {
+describe('selectedBlockIds', () => {
   it('names the blocks a selection spans, in order', () => {
     const ed = build([
       [A, 0, 'a'],
@@ -331,7 +367,11 @@ describe('blockIdsBetween', () => {
       [C, 0, 'c'],
     ])
 
-    expect(blockIdsBetween(ed.state.doc, 4, ed.state.doc.content.size - 2)).toEqual([A, B, C])
-    expect(blockIdsBetween(ed.state.doc, 4, 4)).toEqual([A])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: posIn(ed, 2, 0) })
+    expect(selectedBlockIds(ed.state)).toEqual([A, B, C])
+    caret(ed, 1, 1)
+    expect(selectedBlockIds(ed.state)).toEqual([B])
+    ed.commands.selectAll()
+    expect(selectedBlockIds(ed.state)).toEqual([A, B, C])
   })
 })

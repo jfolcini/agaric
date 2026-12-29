@@ -88,6 +88,7 @@ import { useBlockNavigateToLink } from '@/components/block-tree/use-block-naviga
 import {
   cyclePriorityOnBlocks,
   setBlockPriority,
+  setPriorityOnBlocks,
   useBlockProperties,
 } from '@/components/block-tree/use-block-properties'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
@@ -104,11 +105,10 @@ import { pageAnchors } from '@/editor/anchor-block'
 import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
 import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
-import { SURFACE } from '@/editor/page-mode/page-keys'
+import { endsClosed, SURFACE, writeAtEnd } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import { type PageModeBlocker, readPageFit } from '@/editor/page-mode/page-mode-fit'
@@ -169,6 +169,7 @@ import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { isNotFound, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import { type AttachmentRow, commands, type OpRef, type PropertyRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { newBlockId } from '@/lib/block-id'
@@ -190,8 +191,9 @@ import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { clearTaskStates, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
+import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { useSpaceStore } from '@/stores/space'
-import { holdUndoWhile } from '@/stores/undo-holds'
+import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 
 const BlockDatePicker = lazy(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
@@ -595,8 +597,6 @@ function PageModeDocument({
       attachPicked: (id: string, files: File[]) => void
       /** The block menu's Turn into: a slash command, run on the block once it is saved. */
       turnInto: (id: string, item: PickerItem) => void
-      /** The block menu's task state set on a selection, once its blocks are saved. */
-      setTodo: (ids: string[], state: string | null) => void
       /** The block menu's priority cycle on a selection, once its blocks are saved. */
       cyclePriorities: (ids: string[]) => void
       /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
@@ -612,6 +612,7 @@ function PageModeDocument({
     cyclePriorities: () => {},
     cyclePriority: () => {},
     setPriority: () => {},
+    setPriorities: () => {},
     openDatePicker: () => {},
     openDateLinkPicker: () => {},
     openPropertyDrawer: () => {},
@@ -686,6 +687,7 @@ function PageModeDocument({
         blockOf: (id: string) => pageStore.getState().blocksById.get(id),
         propertiesOf: (id: string) => properties.of(id),
         attachmentsOf: (id: string) => attachments.of(id),
+        picturesDrawn: (id: string, now: readonly string[]) => attachments.drawnIn(id, now),
         refCountOf: (id: string) => refCountsRef.current[id] ?? 0,
         tagsOf: (id: string) =>
           tagsBesideText(
@@ -709,6 +711,9 @@ function PageModeDocument({
         setTask: (id: string, state: TodoState | null) => actions.current.setTask(id, state),
         cyclePriority: (id: string) => actions.current.cyclePriority(id),
         setPriority: (id: string, level: '1' | '2' | '3') => actions.current.setPriority(id, level),
+        setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
+        setPriorities: (ids: string[], level: '1' | '2' | '3') =>
+          actions.current.setPriorities(ids, level),
         openDatePicker: (id: string, mode: 'due' | 'schedule') =>
           actions.current.openDatePicker(id, mode),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
@@ -1132,6 +1137,10 @@ function PageModeDocument({
         }),
       setPriority: (id, level) =>
         void afterSave(id, () => setBlockPriority(pageStore, pageId, id, level)),
+      setPriorities: (ids, level) =>
+        void afterSaveAll(ids, async (saved) => {
+          await setPriorityOnBlocks(pageStore, pageId, saved, () => level)
+        }),
       openDatePicker,
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.
@@ -1404,7 +1413,15 @@ function PageModeDocument({
       // Leaving the page: the save outlives the editor, and the page's next
       // page-mode session waits for it before it reads the page.
       pageLeft = true
-      const left = { saved: flush(true), caret: caretAtLeave.current }
+      const recorded = holdUndo(save.pageId)
+      const saved = flush(true).then(async () => {
+        const named = new Set(inlineImageIds(docToSave().toJSON()))
+        for (const [id, pictures] of attachments.removed(named)) {
+          await deleteRemovedPictures(save.pageId, id, pictures)
+        }
+      })
+      void saved.finally(recorded)
+      const left = { saved, caret: caretAtLeave.current }
       savesInFlight.set(pageId, left)
       void left.saved.then(() => {
         if (savesInFlight.get(pageId) === left) savesInFlight.delete(pageId)
@@ -1442,16 +1459,8 @@ function PageModeDocument({
       writeAtEnd: () => {
         const current = editorRef.current
         if (current === null) return
-        const { doc, schema } = current.state
-        const blank = schema.nodeFromJSON({
-          type: PAGE_BLOCK,
-          attrs: { depth: 0 },
-          content: [{ type: 'paragraph' }],
-        })
-        if (doc.lastChild?.content.eq(blank.content) !== true) {
-          current.view.dispatch(current.state.tr.insert(doc.content.size, blank))
-        }
-        current.commands.focus('end')
+        writeAtEnd(current.state, current.view.dispatch)
+        current.commands.focus()
       },
     }),
     [],
@@ -1491,7 +1500,9 @@ function PageModeDocument({
           if (!e.currentTarget.contains(target)) return
           // Kept, the focus does not leave and come back.
           e.preventDefault()
-          editor?.commands.focus('end')
+          if (editor === null) return
+          if (endsClosed(editor.state)) writeAtEnd(editor.state, editor.view.dispatch)
+          editor.commands.focus('end')
         }}
         className={cn(
           'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',

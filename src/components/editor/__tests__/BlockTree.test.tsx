@@ -557,6 +557,7 @@ const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
     size_bytes: atob((args['bytes'] as string | undefined) ?? '').length,
     fs_path: '/files/file.bin',
     created_at: 1_735_689_600_000,
+    op_refs: [],
   }),
 }
 
@@ -5311,6 +5312,7 @@ describe('BlockTree /attach slash command', () => {
         fs_path: 'attachments/att-1',
         // Epoch-ms since migration 0081, not the ISO string this stub had.
         created_at: 1_735_689_600_000,
+        op_refs: [],
       }),
     })
 
@@ -5401,6 +5403,7 @@ describe('BlockTree /attach slash command', () => {
         size_bytes: 2048,
         fs_path: '/tmp/photo.png',
         created_at: 1_735_689_600_000,
+        op_refs: [],
       }),
     })
 

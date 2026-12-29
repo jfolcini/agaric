@@ -39,6 +39,7 @@ import {
   readCurrentContent,
 } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
+import { handleAttach } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import {
   handleCallout,
   handleDivider,
@@ -312,6 +313,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       OPEN_BLOCK_PROPERTIES: onShowProperties,
       OPEN_QUERY_BUILDER: onOpenQueryBuilder,
       OPEN_EMOJI_PICKER: onOpenEmojiPicker,
+      ATTACH_FILE: (blockId) => handleAttach(buildCtx(blockId)),
       INSERT_DIVIDER: onDivider,
       INSERT_CALLOUT: onCallout,
       TURN_INTO_BLOCK: onTurnInto,
