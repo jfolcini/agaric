@@ -1311,19 +1311,18 @@ async fn plus_plus_cap_exceeded_propagates_through_handle_recurrence() {
 /// not invented behaviour.
 ///
 /// The pure per-step entry point is [`shift_date_once`] — the same function
-/// `compute.rs` calls once per recurrence step (each step uses the previous
-/// shifted date as the next base, which is what makes the month-end clamp
-/// "sticky"). The full [`shift_date`] entry point is also exercised for the
+/// `compute.rs` calls once per recurrence step, here without a first task's
+/// day to go back to. The full [`shift_date`] entry point is also exercised for the
 /// `++` end-condition (it consults `chrono::Local::now()`, so those
 /// properties assert termination + the documented bound, not an exact date).
 ///
 /// Invariants asserted (one `#[test] fn` per property):
 /// * `shift_once_strictly_monotonic` — every computed occurrence is strictly
 ///   after its base date, for all supported intervals/modes (Monotonicity).
-/// * `shift_once_month_end_sticky_clamp` — `monthly`/`+Nm`/`+Ny` clamp the
+/// * `shift_once_month_end_clamp` — `monthly`/`+Nm`/`+Ny` clamp the
 ///   day-of-month against the destination month length; the result day is
 ///   exactly `min(anchor_day, days_in_destination_month)` and is always a
-///   valid calendar date (Month-end / sticky clamp).
+///   valid calendar date (Month-end clamp).
 /// * `leap_day_anchor_clamps_per_year` — Feb-29 anchors shifted by whole
 ///   years land on Feb-29 in leap target years and Feb-28 otherwise
 ///   (Leap-day handling).
@@ -1412,12 +1411,12 @@ mod parser_proptest {
             }
         }
 
-        /// Month-end / sticky clamp: for `monthly`/`+Nm`/`+Ny`, the result is
+        /// Month-end clamp: for `monthly`/`+Nm`/`+Ny`, the result is
         /// a valid calendar date whose day equals
         /// `min(anchor_day, days_in_destination_month)`. e.g. Jan-31 + 1m →
         /// Feb-28/29, never an overflow into March.
         #[test]
-        fn shift_once_month_end_sticky_clamp(
+        fn shift_once_month_end_clamp(
             base in arb_date_in_rail(),
             interval in arb_interval(),
         ) {

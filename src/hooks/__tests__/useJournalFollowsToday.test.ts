@@ -4,6 +4,7 @@
  */
 
 import { act, fireEvent, renderHook } from '@testing-library/react'
+import { addDays } from 'date-fns'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useJournalFollowsToday } from '@/hooks/useJournalFollowsToday'
@@ -29,6 +30,21 @@ describe('useJournalFollowsToday', () => {
     act(() => void vi.advanceTimersByTime(59_000))
     expect(shownDay()).toBe('2026-12-31')
     act(() => void vi.advanceTimersByTime(1000))
+    expect(shownDay()).toBe('2027-01-01')
+  })
+
+  it('lets the first click after a sleep do its own work: the next day is today', () => {
+    renderHook(() => useJournalFollowsToday())
+    vi.setSystemTime(new Date(2027, 0, 1, 8, 0))
+    const nextDay = document.createElement('button')
+    document.body.append(nextDay)
+    nextDay.addEventListener('click', () => {
+      const { currentDate, setCurrentDate } = useJournalStore.getState()
+      setCurrentDate(addDays(currentDate, 1))
+    })
+    fireEvent.pointerDown(nextDay)
+    fireEvent.click(nextDay)
+    nextDay.remove()
     expect(shownDay()).toBe('2027-01-01')
   })
 

@@ -4,7 +4,7 @@
  * caret still stands in yesterday's line then, so it does not hold the move;
  * writing within the last minute does, until the next pause. Leaving the page
  * saves the line, as any view change does. A machine that wakes with no focus
- * event and no press, straight into typing, still writes on yesterday until
+ * event and no click, straight into typing, still writes on yesterday until
  * that pause: moving at the key would drop the words being typed.
  */
 

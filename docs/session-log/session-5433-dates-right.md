@@ -4,7 +4,7 @@ Issue #8023, from the third UX review: twelve faults in how the app knows, reads
 
 ## What the app does now
 
-- **The journal follows the day.** Left open overnight on today, it stands on the new today in the morning (`followToday`, in every space). Someone writing across midnight keeps the page until a minute without a key; a day they stepped to stays. `useToday` also checks once a minute and when the window takes the focus: a timer does not count the time a machine sleeps.
+- **The journal follows the day.** Left open overnight on today, it stands on the new today in the morning (`followToday`, in every space). Someone writing across midnight keeps the page until a minute without a key; a day they stepped to stays. `useToday` also checks once a minute, when the window takes the focus and after a click: a timer does not count the time a machine sleeps.
 - **A dotted date is day, month, year.** Slashes read as before. `1.12.` and `1.12.26` are taken by the date field only (`parseDottedDay`), for in a query `1.12` is a number.
 - **A monthly repeat begun on the 31st goes back to it.** Each step takes the day of the series' first task, or the month's last day.
 - **Group by week is keyed by the week's Monday**, and headed *This week*, *Next week* or *4 – 10 Jan*.
@@ -37,4 +37,6 @@ Each fix had a test that was red before it, or went red when the fix was taken o
 
 Two tests of mine could not fail at first. "The calendar follows a typed date" typed a day the old month already showed in its outside row, and "nothing moves" opened the editor below its chip, where more height moves nothing. The date tests also ran in the time zones of Auckland and Los Angeles.
 
-Run in full: vitest, nextest over the workspace, clippy. On the mock, the 127 specs that touch the journal, dates, tasks, queries and phones; on the real backend, the two specs above.
+## Review
+
+An independent review found a spec of the real backend that still read the date editor's old line (the mock run does not list it), a query table's cell that took the focus back from the phone's date sheet, a German calendar test in a month that English spells the same, and five stale comments; all are fixed. The fix for a wake with no focus event first looked at the day as the pointer went down: the journal moved to today, and the same press of *Next day* went on to tomorrow. It looks after the click. A machine that wakes with no focus event and no click, straight into typing, still writes on yesterday for up to a minute: moving at the key would drop the words being typed.

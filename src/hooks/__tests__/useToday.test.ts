@@ -106,12 +106,12 @@ describe('useToday', () => {
     expect(result.current).toBe('2027-01-01')
   })
 
-  it('corrects on the first press after a sleep that sent no other event', () => {
+  it('corrects on the first click after a sleep that sent no other event', () => {
     vi.setSystemTime(new Date(2026, 11, 31, 18, 5))
     const { result } = renderHook(() => useToday())
     vi.setSystemTime(new Date(2027, 0, 1, 8, 0))
     act(() => {
-      document.body.dispatchEvent(new Event('pointerdown'))
+      document.body.click()
     })
     expect(result.current).toBe('2027-01-01')
   })
