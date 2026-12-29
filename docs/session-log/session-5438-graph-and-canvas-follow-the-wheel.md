@@ -36,3 +36,9 @@ Every canvas and graph spec passed on the mock or, where it is listed, on the re
 ## Review
 
 An independent review reproduced three faults on the real commands, all fixed here with a test red first: the pan that opened a link, *+N nested* pressed while a card is edited opening the outline at no block, and rows too low for headings, task marks and the nested count, which the first guess left out. It also found that the tablet tests passed without the formatting bar's height; at 520 px they fail without it. Its fifth note needed no change: on the mock alone, a second canvas opened from the palette does not get the focus; on the real commands it did every time.
+
+## A print reaches an editor still opening
+
+CI on this branch went red once in `Page: Print… waits for an embed further down` (#8061), which nothing here touches. The trace showed why: *Print…* asks everything on the page to fill in with one event, `PRINT_FILL`, and page mode's editor, a chunk of its own, opened after it. Its controls gate then waited for a scroll that a print never makes, so embeds, query results, checkboxes and chips further down were missing on paper.
+
+`ControlsGate.watch` now asks `isPrintFilling()`, as `useEnteredViewport` already did. `useViewportObserver`, block mode's rows, had the same gap and starts out printing when it mounts during the wait. The new e2e test holds the editor's chunk back until the print waits; it and two unit tests were red on `main` (no "Weekly standup notes" on paper, no task marker, a row still off-screen).
