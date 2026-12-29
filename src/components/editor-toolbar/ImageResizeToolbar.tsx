@@ -1,14 +1,16 @@
 import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react'
 import type React from 'react'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { cn } from '@/lib/utils'
 
 /** Width presets for image resize controls. */
 export const IMAGE_WIDTH_PRESETS = [
@@ -70,6 +72,15 @@ export function ImageResizeToolbar({
   // mode hears of the write no other way.
   const batchProperties = useBatchPropertyRows()
 
+  // Inside the picture where it fits, clear of the line's words. A finger opens the bar with the
+  // arrows in the picture's corner, which it would cover there. The place is chosen once: a smaller
+  // size would else take the bar from under the mouse that chose it.
+  const [above, setAbove] = useState(useIsTouch())
+  const place = useCallback((bar: HTMLDivElement | null) => {
+    const picture = bar?.parentElement
+    if (picture && bar.offsetWidth > picture.clientWidth) setAbove(true)
+  }, [])
+
   const handleWidth = useCallback(
     (value: string) => {
       onWidthChange(value)
@@ -117,50 +128,60 @@ export function ImageResizeToolbar({
   )
 
   return (
+    // Above the picture, padding and no margin bridges the gap: the bar goes when the mouse leaves
+    // the picture and everything in it.
     <div
-      className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-10 flex items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
-      data-testid="image-resize-toolbar"
+      ref={place}
+      className={cn(
+        'absolute left-1/2 z-10 -translate-x-1/2',
+        above ? 'bottom-full pb-2' : 'top-2',
+      )}
     >
-      <ToggleGroup
-        type="single"
-        size="sm"
-        aria-label={t('imageResize.toolbar')}
-        value={currentWidth}
-        onValueChange={(value: string) => {
-          if (value) handleWidth(value)
-        }}
+      <div
+        className="flex items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
+        data-testid="image-resize-toolbar"
       >
-        {IMAGE_WIDTH_PRESETS.map((preset) => (
-          <ToggleGroupItem
-            key={preset.value}
-            value={preset.value}
-            aria-label={t(preset.label)}
-            data-testid={`image-resize-${preset.value}`}
-          >
-            {`${preset.value}%`}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <ToggleGroup
-        type="single"
-        size="sm"
-        aria-label={t('imageAlign.toolbar')}
-        value={currentAlignment}
-        onValueChange={(value: string) => {
-          if (value) handleAlign(value as ImageAlignment)
-        }}
-      >
-        {IMAGE_ALIGNMENTS.map(({ label, value, Icon }) => (
-          <ToggleGroupItem
-            key={value}
-            value={value}
-            aria-label={t(label)}
-            data-testid={`image-align-${value}`}
-          >
-            <Icon className="size-4" aria-hidden="true" />
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        <ToggleGroup
+          type="single"
+          size="sm"
+          aria-label={t('imageResize.toolbar')}
+          value={currentWidth}
+          onValueChange={(value: string) => {
+            if (value) handleWidth(value)
+          }}
+        >
+          {IMAGE_WIDTH_PRESETS.map((preset) => (
+            <ToggleGroupItem
+              key={preset.value}
+              value={preset.value}
+              aria-label={t(preset.label)}
+              data-testid={`image-resize-${preset.value}`}
+            >
+              {`${preset.value}%`}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <ToggleGroup
+          type="single"
+          size="sm"
+          aria-label={t('imageAlign.toolbar')}
+          value={currentAlignment}
+          onValueChange={(value: string) => {
+            if (value) handleAlign(value as ImageAlignment)
+          }}
+        >
+          {IMAGE_ALIGNMENTS.map(({ label, value, Icon }) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              aria-label={t(label)}
+              data-testid={`image-align-${value}`}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
     </div>
   )
 }
