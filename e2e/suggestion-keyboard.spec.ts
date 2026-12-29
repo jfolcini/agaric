@@ -162,6 +162,19 @@ test.describe('Enter key with suggestion popup @editor', () => {
     await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
   })
 
+  test('# picker: Enter on a new tag that others only hold writes the tag typed', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    // "work" holds it.
+    await page.keyboard.type(' #ork', { delay: 30 })
+    const options = activeSuggestionPopup(page).getByRole('option')
+    await expect(options).toHaveText([/^Create/, 'work'])
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('block-editor').getByTestId('tag-ref-chip')).toHaveText('ork')
+  })
+
   test('@ picker: Enter selects highlighted tag', async ({ page }) => {
     await focusBlock(page)
     await openTagPicker(page)

@@ -354,6 +354,33 @@ describe('searchTags', () => {
     )
   })
 
+  it.each([
+    ['ai', 'Create first: "email" only holds the letters', ['__create__', 'EMAIL']],
+    ['ork', 'Create first: no word of "work/homework" starts so', ['__create__', 'WORK']],
+    ['wo', 'the tag it starts first', ['WORK', '__create__']],
+    ['home', 'a word after a slash counts', ['WORK', '__create__']],
+    ['notes', 'a word after a dash counts', ['QUICK', '__create__']],
+    ['qn', 'initials count', ['QUICK', '__create__']],
+    ['ideen', 'accents do not', ['IDEEN', '__create__']],
+    ['न', 'Create first: a vowel sign ends no word', ['__create__', 'HINDI']],
+  ])('#%s: %s', async (query, _why, ids) => {
+    mockedListAllTagsInSpace.mockResolvedValueOnce(
+      [
+        ['EMAIL', 'email'],
+        ['WORK', 'work/homework'],
+        ['QUICK', 'quick-notes'],
+        ['IDEEN', 'große-Idéen'],
+        ['HINDI', 'हिन्दी'],
+      ].map(([tag_id, name]) => ({ tag_id, name, usage_count: 1, updated_at: '2024-01-01' })),
+    )
+    const { result } = renderHook(() => useBlockResolve())
+    let items: Awaited<ReturnType<typeof result.current.searchTags>> = []
+    await act(async () => {
+      items = await result.current.searchTags(query)
+    })
+    expect(items.map((i) => i.id)).toEqual(ids)
+  })
+
   it('returns only "Create new tag" option when no tags match', async () => {
     mockedListAllTagsInSpace.mockResolvedValueOnce([])
 
