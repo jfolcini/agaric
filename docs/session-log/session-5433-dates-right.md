@@ -17,6 +17,7 @@ Issue #8023, from the third UX review: twelve faults in how the app knows, reads
 
 - **Where the 31st is kept.** No column and no property: the `repeat-origin` a repeated task already has names the first task, whose dates are read. A task whose own day is later than the first one's keeps its own, so a date moved by hand to a month's end is never pulled back. Only a task on its month's last day looks at the first one's day, so a date moved to the 15th stays there. A `.+` repeat counts from the day of finishing and ignores it.
 - **The month rule exists five times**: completion, the projection cache, the on-the-fly agenda, the reconciliation oracle and the mock. The first four share `shift_by_months` and differ in how they find the first task; a test on each, and the conformance fixture for the mock, hold them together. Editing the first task's date refreshes the projections of the tasks that came from it.
+- **A repeat to come is under one day, as its task is** (`taskOnDay`, from #8024, merged while this waited): the first of its two dates (`isUnderItsDay`), in Week, Month, a day's *Tasks* and the Agenda without a date filter. *Tasks* listed a task due and scheduled the same coming day twice before.
 - **One rule for every host of the date editor.** It gives the focus to the sheet it stands in. A date of a form that is a sheet itself opens as a popover over it, where the field keeps the focus as before.
 - **A calendar of six weeks is higher than one of five**, so an editor standing above its chip jumped as the month turned: `fixedWeeks`.
 - **"Tue, Oct 13" fits a phone from 361 to 399 px and above 430**, measured in five languages: at 400 px the bookmark comes into the bar and takes the room. In Portuguese it is longer (*ter., 13 de out.*) and never fits a phone.
@@ -31,7 +32,7 @@ Each fix had a test that was red before it, or went red when the fix was taken o
 - **The 31st:** the conformance fixture `recurrence_done_creates_sibling`, two tests of the engine, and one each for the cache, the on-the-fly agenda and the oracle. With the first task's day ignored in `shift_by_months` all six are red.
 - **Weeks:** `GroupedResults.test.tsx`, the store's query tests, and `e2e/advanced-query-group.spec.ts` on the real backend.
 - **Calendars:** `calendar.test.tsx`, `e2e/journal-calendar-nav.spec.ts`.
-- **Repeats in Week and Month:** `task-buckets.test.ts`, the view tests, and `e2e/agenda-projected-repeat.spec.ts` on the real backend.
+- **Repeats in Week and Month:** `task-buckets.test.ts`, `agenda-projection.test.ts`, the view tests, and `e2e/agenda-projected-repeat.spec.ts` on the real backend.
 - **The date editor:** `DateEditor.test.tsx` and `e2e/date-editor.spec.ts`. Without `fixedWeeks` the field moves by 40 px.
 - **The bar and the table:** `e2e/phone-top-bar.spec.ts` at 320, 360 and 412 px in five languages, `JournalControls.test.tsx`, `QueryResultTable.test.tsx`.
 

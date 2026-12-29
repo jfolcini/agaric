@@ -16,6 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import {
+  clickedNode,
+  equationAt,
   highlightIn,
   posAtTextPoint,
   posOfSpan,
@@ -136,6 +138,43 @@ describe('a click on the static render maps into the editor document (#6562)', (
     expect(clickIn(TABLE, 'two', 0)).toBe('| A | B |\n| --- | --- |\n| one | Qtwo |')
     expect(clickIn(TABLE, 'one', 3)).toBe('| A | B |\n| --- | --- |\n| oneQ | two |')
     expect(clickIn(TABLE, 'B', 1)).toBe('| A | BQ |\n| --- | --- |\n| one | two |')
+  })
+
+  it('in a cell with no text, by its row and column', () => {
+    const empty = '| A | B |\n| --- | --- |\n| one |  |\n|  | two |'
+    const content = `${TABLE}\n\n${empty}`
+    const root = staticRender(content)
+    const at = (table: number, row: number, col: number) => {
+      const cell = root.querySelectorAll('table')[table]?.rows[row]?.cells[col] ?? null
+      const on = clickedNode(root, cell)
+      return on === null ? null : markAt(content, { textOffset: 0, bias: 'after', on })
+    }
+    expect(at(1, 1, 1)).toBe(content.replace('| one |  |', '| one | Q |'))
+    editor?.destroy()
+    expect(at(1, 2, 0)).toBe(content.replace('|  | two |', '| Q | two |'))
+    // A cell with text is placed by that text.
+    expect(at(1, 2, 1)).toBeNull()
+    expect(clickedNode(root, root)).toBeNull()
+    expect(clickedNode(root, document.body)).toBeNull()
+  })
+
+  it('on an equation, which it names by its place among the block’s', () => {
+    const content = 'say $a$ and $b$\n\n$$\nc\n$$'
+    const root = document.createElement('div')
+    root.innerHTML =
+      'say <span class="katex-inline-wrapper"><i>a</i></span> and <code class="katex-error-fallback">b</code><div class="katex-display-wrapper"><i>c</i></div>'
+    editor = editorWith(content)
+    const { doc } = editor.state
+    const latex = (element: Element | null) => {
+      const on = clickedNode(root, element)
+      const pos = on === null ? null : equationAt(doc, { textOffset: 0, bias: 'after', on })
+      return pos === null ? null : doc.nodeAt(pos)?.attrs['latex']
+    }
+    expect(latex(root.querySelector('.katex-inline-wrapper i'))).toBe('a')
+    expect(latex(root.querySelector('.katex-error-fallback'))).toBe('b')
+    expect(latex(root.querySelector('.katex-display-wrapper i'))).toBe('c')
+    expect(latex(root)).toBeNull()
+    expect(equationAt(doc, { textOffset: 2, bias: 'after' })).toBeNull()
   })
 
   it('in a code block whose highlighting splits its text over several nodes', () => {

@@ -14,7 +14,6 @@ import { useSpaceStore } from '@/stores/space'
 export function useBatchCounts(entries: DayEntry[]) {
   const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const [agendaCounts, setAgendaCounts] = useState<Record<string, number>>({})
   const [agendaCountsBySource, setAgendaCountsBySource] = useState<
     Record<string, Record<string, number>>
   >({})
@@ -60,12 +59,6 @@ export function useBatchCounts(entries: DayEntry[]) {
       ])
       if (!cancelled) {
         setAgendaCountsBySource(bySource)
-        // Compute total counts per date for backward compat
-        const totals: Record<string, number> = {}
-        for (const [date, sources] of Object.entries(bySource)) {
-          totals[date] = Object.values(sources).reduce((sum, n) => sum + n, 0)
-        }
-        setAgendaCounts(totals)
         setBacklinkCounts(backlinks)
       }
     }
@@ -79,5 +72,5 @@ export function useBatchCounts(entries: DayEntry[]) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `dates`/`pageIds` arrive as their serialized keys, so a new `entries` array with the same dates does not re-run the effect
   }, [datesKey, pageIdsKey, t, currentSpaceId, structureKey, invalidationKey])
 
-  return { agendaCounts, agendaCountsBySource, backlinkCounts }
+  return { agendaCountsBySource, backlinkCounts }
 }

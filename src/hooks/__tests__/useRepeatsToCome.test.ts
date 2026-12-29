@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { projectedByDay, useProjectedByDay } from '@/hooks/useProjectedByDay'
+import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
@@ -30,43 +30,16 @@ beforeEach(() => {
   return () => vi.useRealTimers()
 })
 
-describe('projectedByDay', () => {
-  const entry = (
-    id: string,
-    projected_date: string,
-    source: 'due_date' | 'scheduled_date',
-    block = {},
-  ) => makeProjectedEntry({ projected_date, source, block: { id, ...block } })
-  const idsByDay = (days: ReturnType<typeof projectedByDay>) =>
-    Object.fromEntries([...days].map(([day, entries]) => [day, entries.map((e) => e.block.id)]))
-  const open = [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })]
-
-  it('has each open task once a day, by priority, and none on a day it is on already', () => {
-    const days = projectedByDay(
-      [
-        entry('A', '2026-12-02', 'due_date', { priority: '3' }),
-        entry('A', '2026-12-02', 'scheduled_date', { priority: '3' }),
-        entry('B', '2026-12-02', 'due_date', { priority: '1' }),
-        entry('NOT_OPEN', '2026-12-02', 'due_date'),
-        // Its due date's next turn, on the day it is scheduled for.
-        entry('A', '2026-12-09', 'due_date', { scheduled_date: '2026-12-09' }),
-        entry('B', '2026-12-10', 'scheduled_date', { due_date: '2026-12-10' }),
-      ],
-      open,
-    )
-    expect(idsByDay(days)).toEqual({ '2026-12-02': ['B', 'A'] })
-  })
-})
-
-describe('useProjectedByDay', () => {
+describe('useRepeatsToCome', () => {
   it('reads from today to the last day, every page of it', async () => {
     useSpaceStore.setState({ currentSpaceId: 'SPACE_PAGES' })
     read
       .mockReturnValueOnce(pageOf('2026-12-30', 'C'))
       .mockReturnValueOnce(pageOf('2027-01-01', null))
-    const tasks = [TASK]
-    const { result } = renderHook(() => useProjectedByDay(WEEK, tasks))
-    await waitFor(() => expect([...result.current.keys()]).toEqual(['2026-12-30', '2027-01-01']))
+    const { result } = renderHook(() => useRepeatsToCome(WEEK, true))
+    await waitFor(() =>
+      expect(result.current.map((e) => e.projected_date)).toEqual(['2026-12-30', '2027-01-01']),
+    )
     const asked = { startDate: '2026-12-29', endDate: '2027-01-01', limit: 500 }
     expect(read.mock.calls).toEqual([
       [expect.objectContaining({ ...asked, cursor: null })],
@@ -74,11 +47,10 @@ describe('useProjectedByDay', () => {
     ])
   })
 
-  it('reads nothing for days gone by, or with no open task', () => {
+  it('reads nothing for days gone by, or when not wanted', () => {
     useSpaceStore.setState({ currentSpaceId: 'SPACE_NONE' })
-    const tasks = [TASK]
-    renderHook(() => useProjectedByDay(['2026-12-27', '2026-12-28'], tasks))
-    renderHook(() => useProjectedByDay(WEEK, []))
+    renderHook(() => useRepeatsToCome(['2026-12-27', '2026-12-28'], true))
+    renderHook(() => useRepeatsToCome(WEEK, false))
     expect(read).not.toHaveBeenCalled()
   })
 
@@ -87,13 +59,12 @@ describe('useProjectedByDay', () => {
     read.mockImplementationOnce(() => {
       throw new Error('no such table')
     })
-    const tasks = [TASK]
-    const { result } = renderHook(() => useProjectedByDay(WEEK, tasks))
+    const { result } = renderHook(() => useRepeatsToCome(WEEK, true))
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledExactlyOnceWith(t('duePanel.loadAgendaFailed'), {
         id: 'due-panel-load-failed',
       }),
     )
-    expect(result.current.size).toBe(0)
+    expect(result.current).toEqual([])
   })
 })

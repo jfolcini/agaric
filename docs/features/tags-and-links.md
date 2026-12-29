@@ -28,6 +28,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   `Enter` opens the tag of the name you typed, else the first match, and creates the tag when nothing matches.
   The list sorts by name (*Alphabetical*) or by use (*Most used*), and keeps your choice on this device.
   A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
+  A deleted tag goes to the Trash, with *Undo*: it comes off its blocks, shows struck through where it is written in their text, and is back on all of them once restored.
+  It is not restored while another tag has its name.
 - **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
 - **Notes on a tag**: *Add notes about this tag*, under the title, starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.
@@ -153,6 +155,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   A plain hover opens nothing; there is no keyboard chord and no touch version.
 - **Aliases**: *Add alias* in the page's *Page actions* menu (⋮) gives a page other names, shown under its title as *Also known as:*.
   Typing an alias in the page picker finds the page, and the result shows the alias.
+  *Done* adds the one you are typing too; `Esc` drops it.
   An alias another page already holds, or that is another page's title in the space (in any case), is refused.
 
 ## Embeds

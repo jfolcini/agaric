@@ -39,7 +39,6 @@ const TEST_LOCALE_TAG = 'xx'
 
 // ── Mock useBatchCounts ─────────────────────────────────────────────
 const mockBatchCounts = vi.hoisted(() => ({
-  agendaCounts: {} as Record<string, number>,
   agendaCountsBySource: {} as Record<string, Record<string, number>>,
   backlinkCounts: {} as Record<string, number>,
 }))
@@ -77,6 +76,7 @@ vi.mock('@/components/journal/MonthlyDayCell', () => ({
         data-is-current-month={String(isCurrentMonth)}
         data-agenda-count={String(props['agendaCount'])}
         data-backlink-count={String(props['backlinkCount'])}
+        data-sources={Object.keys(props['agendaCountsBySource'] ?? {}).join()}
         data-detail={JSON.stringify(props['detail'])}
         aria-label={entry.displayDate}
         tabIndex={!isCurrentMonth ? -1 : (tabIndex ?? 0)}
@@ -115,7 +115,6 @@ function makeDayEntry(d: Date): DayEntry {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockBatchCounts.agendaCounts = {}
   mockBatchCounts.agendaCountsBySource = {}
   mockBatchCounts.backlinkCounts = {}
   mockWeekStart.weekStartsOn = 1
@@ -189,7 +188,9 @@ describe('MonthlyView', () => {
   })
 
   it('passes correct counts to cells', () => {
-    mockBatchCounts.agendaCounts = { '2025-01-15': 3 }
+    mockBatchCounts.agendaCountsBySource = {
+      '2025-01-15': { 'column:due_date': 2, 'property:birthday': 1 },
+    }
     mockBatchCounts.backlinkCounts = { 'page-2025-01-15': 5 }
 
     render(<MonthlyView makeDayEntry={makeDayEntry} />)
@@ -403,7 +404,6 @@ describe('MonthlyView', () => {
 
   // ── Edge-case: empty month (no agenda / backlink data) ──────────────
   it('renders all cells with zero counts when no pages have data', () => {
-    mockBatchCounts.agendaCounts = {}
     mockBatchCounts.agendaCountsBySource = {}
     mockBatchCounts.backlinkCounts = {}
 
@@ -505,19 +505,31 @@ describe('MonthlyView', () => {
       expect(detailOf('2025-01-11').firstBlock).toEqual({ id: 'EMPTY', text: '' })
       expect(detailOf('2025-01-08').firstBlock).toEqual({ id: 'QUERY', text: '' })
       expect(detailOf('2025-01-12')).toEqual({ tasks: [], projected: [], otherCounts: {} })
-      // On each day it is there by that day's date, the one that dragging it moves.
-      const call = (field: string) => ({
-        placed: { task: expect.objectContaining({ id: 'TASK' }), fields: [field] },
-        text: 'Call Ana',
-        late: true,
-      })
-      await waitFor(() => expect(detailOf('2025-01-13').tasks).toEqual([call('scheduled_date')]))
-      expect(detailOf('2025-01-14').tasks).toEqual([call('due_date')])
+      // Late, so under the day it was due and not also under the one it was planned for.
+      await waitFor(() =>
+        expect(detailOf('2025-01-14').tasks).toEqual([
+          {
+            placed: {
+              task: expect.objectContaining({ id: 'TASK' }),
+              date: '2025-01-14',
+              // A drag moves both of the dates gone by.
+              fields: ['due_date', 'scheduled_date'],
+            },
+            text: 'Call Ana',
+            late: true,
+          },
+        ]),
+      )
+      expect(detailOf('2025-01-13').tasks).toEqual([])
       // Nothing is left of counts that are not in yet.
       expect(detailOf('2025-01-14').otherCounts).toEqual({})
       expect(detailOf('2025-01-15').tasks).toEqual([
         {
-          placed: { task: expect.objectContaining({ id: 'BLANK' }), fields: ['due_date'] },
+          placed: {
+            task: expect.objectContaining({ id: 'BLANK' }),
+            date: '2025-01-15',
+            fields: ['due_date'],
+          },
           text: 'Untitled',
           late: false,
         },
@@ -546,6 +558,12 @@ describe('MonthlyView', () => {
         'property:birthday': 1,
       })
       expect(detailOf('2025-01-13').otherCounts).toEqual({ 'column:due_date': 1 })
+      // Each cell's count is what stands there: the late task is the 14th's alone.
+      const countOf = (day: string) =>
+        screen.getByTestId(`monthly-cell-${day}`).dataset['agendaCount']
+      expect(countOf('2025-01-13')).toBe('1')
+      expect(countOf('2025-01-14')).toBe('4')
+      expect(countOf('2025-01-15')).toBe('1')
     })
 
     it('counts a task due and scheduled on one day once, as due', async () => {
@@ -596,6 +614,30 @@ describe('MonthlyView', () => {
       expect(detailOf('2025-01-29').projected).toEqual([])
     })
 
+    it('counts a task without a date on its page’s day, under neither date', async () => {
+      const day = '2025-01-20'
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          first_child_for_blocks: () => ({}),
+          list_template_page_ids_in_space: () => [],
+          query_by_property: () => ({
+            items: [
+              makeBlockRow({ id: 'BARE', content: 'Pack', todo_state: 'TODO', page_id: 'DAY' }),
+            ],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
+          batch_resolve: () => [{ id: 'DAY', title: day, block_type: 'page', deleted: false }],
+        }),
+      )
+      mountPane(600)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      const cell = screen.getByTestId(`monthly-cell-${day}`)
+      await waitFor(() => expect(cell).toHaveAttribute('data-agenda-count', '1'))
+      expect(cell).toHaveAttribute('data-sources', 'page')
+    })
+
     it('asks for no page that is not there', async () => {
       mountPane(1000)
       render(
@@ -616,22 +658,35 @@ describe('MonthlyView', () => {
     it.each([
       ['a pane too narrow for words', 767, false],
       ['a phone on its side', 900, true],
-    ])('reads nothing in %s, and gives its cells no words', async (_, width, phone) => {
-      if (phone) {
-        const match = (query: string) => ({
-          matches: query.includes('max-device-height') || query.includes('coarse'),
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        })
-        vi.stubGlobal('matchMedia', match)
-        vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
-      }
-      mountPane(width)
-      render(<MonthlyView makeDayEntry={makeDayEntry} />)
-      await act(async () => {})
-      expect(reads()).toEqual([])
-      expect(detailOf('2025-01-10')).toBeNull()
-    })
+    ])(
+      'reads no first blocks in %s, and gives its cells their counts and no words',
+      async (_, width, phone) => {
+        if (phone) {
+          const match = (query: string) => ({
+            matches: query.includes('max-device-height') || query.includes('coarse'),
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          })
+          vi.stubGlobal('matchMedia', match)
+          vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
+        }
+        mountPane(width)
+        render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        // The late task is counted under the day it was due, as a wide cell lists it.
+        await waitFor(() =>
+          expect(screen.getByTestId('monthly-cell-2025-01-14')).toHaveAttribute(
+            'data-agenda-count',
+            '1',
+          ),
+        )
+        expect(screen.getByTestId('monthly-cell-2025-01-13')).toHaveAttribute(
+          'data-agenda-count',
+          '0',
+        )
+        expect(reads().map(([command]) => command)).not.toContain('first_child_for_blocks')
+        expect(detailOf('2025-01-10')).toBeNull()
+      },
+    )
   })
 })

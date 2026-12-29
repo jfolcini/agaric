@@ -22,6 +22,7 @@ import {
   seedLinksTo,
   seedSearchBlocks,
   test,
+  ungroupAgenda,
   waitForBoot,
   withTouch,
 } from './helpers'
@@ -67,6 +68,7 @@ async function taskRow(page: Page): Promise<Shown> {
     await page.getByRole('tab', { name: 'Agenda view' }).click()
   }
   await openAgenda()
+  await ungroupAgenda(page)
   return {
     date: page
       .getByTestId('agenda-results-item')

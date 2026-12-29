@@ -125,7 +125,7 @@ export const journal: Record<string, string> = {
   // Translators: Journal Month view: screen-reader suffix after a day cell's full date, e.g.
   // "Monday, June 17, 2026, has notes, 2 agenda items, 1 reference". Starts lowercase; joined
   // with commas. "has notes" = the day has a journal page.
-  // Agenda items = tasks dated that day; references = links to that day.
+  // Agenda items = tasks for that day and other lines dated that day; references = links to that day.
   'journal.dayCellHasNotes': 'has notes',
   'journal.dayCellAgendaCount_one': '{{count}} agenda item',
   'journal.dayCellAgendaCount_other': '{{count}} agenda items',

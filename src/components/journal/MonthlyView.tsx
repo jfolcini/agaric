@@ -22,14 +22,14 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { dailyTasks, isOverdue, placedOn, tasksByDay } from '@/components/agenda/task-buckets'
+import { dailyTasks, projectedByDay, tasksByDay } from '@/components/agenda/task-buckets'
 import { type MonthDayDetail, MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { useProjectedByDay } from '@/hooks/useProjectedByDay'
+import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import type { BlockRow } from '@/lib/bindings'
@@ -46,21 +46,30 @@ import { useResolveStore } from '@/stores/resolve'
 const WORDS_MIN_PANE_WIDTH = 768
 
 /**
- * `counts`, the agenda's of `day` by source, without its written-out `tasks`: a
- * dated line that is no task stays counted. The agenda counts a task once a day,
- * by its due date, then its scheduled one, before any property or tag.
+ * The agenda counts a task once a day, by its due date, then its scheduled one, before any
+ * property or tag. One without a date is there by its page, and its dot has no date's colour.
  */
-function countsWithout(
-  tasks: BlockRow[],
-  day: string,
-  counts: Record<string, number> = {},
+function sourceOn(task: BlockRow, day: string): string {
+  if (task.due_date === day) return 'column:due_date'
+  return task.scheduled_date ? 'column:scheduled_date' : 'page'
+}
+
+/** `counts`, the agenda's of a day by source, with `change` more of each of `sources`. */
+function recount(
+  counts: Record<string, number>,
+  sources: string[],
+  change: 1 | -1,
 ): Record<string, number> {
-  const left = { ...counts }
-  for (const task of tasks) {
-    const source = task.due_date === day ? 'column:due_date' : 'column:scheduled_date'
-    left[source] = (left[source] ?? 0) - 1
-  }
-  return Object.fromEntries(Object.entries(left).filter(([, count]) => count > 0))
+  const next = { ...counts }
+  for (const source of sources) next[source] = (next[source] ?? 0) + change
+  return Object.fromEntries(Object.entries(next).filter(([, count]) => count > 0))
+}
+
+/** What the agenda has of a day. */
+interface DayContents {
+  detail: MonthDayDetail
+  /** By source, an open task once in the month. */
+  counts: Record<string, number>
 }
 
 interface MonthlyViewProps {
@@ -83,42 +92,58 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
     return eachDayOfInterval({ start: gridStart, end: gridEnd }).map(makeDayEntry)
   }, [currentDate, makeDayEntry, weekStartsOn])
 
-  const { agendaCounts, agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)
+  const { agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)
 
   const phoneLayout = usePhoneLayout()
   const wide = usePaneAtLeast(WORDS_MIN_PANE_WIDTH) && !phoneLayout
-  const { tasks: openTasks } = useOpenTasks(wide)
-  const days = useMemo(() => entries.map((e) => e.dateStr), [entries])
-  const projected = useProjectedByDay(days, openTasks)
+  const { tasks: openTasks, titles } = useOpenTasks(true)
+  const dates = useMemo(() => entries.map((e) => e.dateStr), [entries])
+  const repeats = useRepeatsToCome(dates, wide && openTasks.length > 0)
   const firstBlocks = useFirstBlocks(wide ? entries.flatMap((e) => e.pageId ?? []) : [])
   const resolveTitle = useResolveStore((s) => s.resolveTitle)
   const resolveVersion = useResolveStore((s) => s.version)
-  const details = useMemo(() => {
-    const byDay = tasksByDay(openTasks)
+  const days = useMemo(() => {
+    const byDay = tasksByDay(openTasks, { today: todayStr, titles })
+    const projected = projectedByDay(repeats, openTasks, { today: todayStr, titles })
     // They would fill every day.
     const daily = dailyTasks(projected)
     const textOf = (content: string | null) =>
       firstLineText(content ?? '', { title: resolveTitle, tagName: resolveTitle })
     return new Map(
-      entries.map(({ dateStr, pageId }): [string, MonthDayDetail] => {
+      entries.map(({ dateStr, pageId }): [string, DayContents] => {
         const first = pageId ? firstBlocks[pageId] : undefined
         const tasks = byDay.get(dateStr) ?? []
+        // Without the open tasks, which each count under one day: a dated line that is no task stays.
+        const otherCounts = recount(
+          agendaCountsBySource[dateStr] ?? {},
+          openTasks
+            .filter((task) => task.due_date === dateStr || task.scheduled_date === dateStr)
+            .map((task) => sourceOn(task, dateStr)),
+          -1,
+        )
         return [
           dateStr,
           {
-            firstBlock: first && {
-              id: first.id,
-              text: hasFindText(first.content) ? textOf(first.content) : '',
+            detail: {
+              firstBlock: first && {
+                id: first.id,
+                text: hasFindText(first.content) ? textOf(first.content) : '',
+              },
+              tasks: tasks.map((placed) => ({
+                placed,
+                text: untitledOr(textOf(placed.task.content)),
+                late: dateStr < todayStr,
+              })),
+              projected: (projected.get(dateStr) ?? [])
+                .filter(({ block }) => !daily.has(block.id))
+                .map(({ block }) => ({ id: block.id, text: untitledOr(textOf(block.content)) })),
+              otherCounts,
             },
-            tasks: tasks.map((task) => ({
-              placed: placedOn(task, dateStr),
-              text: untitledOr(textOf(task.content)),
-              late: isOverdue(task, todayStr),
-            })),
-            projected: (projected.get(dateStr) ?? [])
-              .filter(({ block }) => !daily.has(block.id))
-              .map(({ block }) => ({ id: block.id, text: untitledOr(textOf(block.content)) })),
-            otherCounts: countsWithout(tasks, dateStr, agendaCountsBySource[dateStr]),
+            counts: recount(
+              otherCounts,
+              tasks.map(({ task }) => sourceOn(task, dateStr)),
+              1,
+            ),
           },
         ]
       }),
@@ -127,7 +152,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   }, [
     entries,
     openTasks,
-    projected,
+    repeats,
     firstBlocks,
     agendaCountsBySource,
     todayStr,
@@ -324,8 +349,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
             {week.map((entry) => {
               const isToday = entry.dateStr === todayStr
               const isCurrentMonth = isSameMonth(entry.date, currentDate)
-              const agendaCount = agendaCounts[entry.dateStr] ?? 0
-              const entryAgendaBySource = agendaCountsBySource[entry.dateStr]
+              const { detail, counts = {} } = days.get(entry.dateStr) ?? {}
               const backlinkCount = entry.pageId ? (backlinkCounts[entry.pageId] ?? 0) : 0
 
               return (
@@ -335,12 +359,10 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
                   entry={entry}
                   isToday={isToday}
                   isCurrentMonth={isCurrentMonth}
-                  agendaCount={agendaCount}
-                  {...(entryAgendaBySource != null && {
-                    agendaCountsBySource: entryAgendaBySource,
-                  })}
+                  agendaCount={Object.values(counts).reduce((sum, count) => sum + count, 0)}
+                  agendaCountsBySource={counts}
                   backlinkCount={backlinkCount}
-                  detail={wide ? details.get(entry.dateStr) : undefined}
+                  detail={wide ? detail : undefined}
                   onNavigateToDate={handleNavigateToDate}
                   tabIndex={isCurrentMonth && entry.dateStr === focusedDate ? 0 : -1}
                   onFocus={() => setFocusedDate(entry.dateStr)}

@@ -71,9 +71,10 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   In block mode a reference typed into the block being edited shows its label until you leave the block.
 - **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts).
   A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box.
-  A cell holds text only.
-  With the cursor in a table, the handles on a row's edge and a column's top open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
-  *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations.
+  A cell holds one line of text only, so `Enter` and `Shift+Enter` go to the cell below, and in the last row to a new one.
+  Cells copied from a spreadsheet or a web page and pasted in a cell fill the table from there, adding the rows and columns they need.
+  With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
+  *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations; a phone has no handles, only that menu.
   The header row stays first; a sort compares numbers and ISO dates by value when the whole column holds them, and one `Ctrl+Z` takes back a sort or a move.
 
 ## Markdown syntax around the cursor
@@ -275,35 +276,42 @@ A page can be a canvas: a board on which each of its top-level blocks is a card,
 Every card stays a block, so search, tags, links, backlinks, the agenda, history and sync see it as one.
 
 - **Turning a page into a canvas**: the page header's *Page actions* menu has a checkable *Canvas* row, on any page but a journal day or a tag.
-  Checking it lays the page's top-level blocks out in a grid, as one undo step, so `Ctrl+Z` turns the page back.
+  Checking it lays the page's top-level blocks out in a grid, each row with room for its tallest card, as one undo step, so `Ctrl+Z` turns the page back.
   Unchecking it keeps where each card sits, so checking it again brings the layout back.
 - **Viewing**: a canvas page opens as a canvas on every device.
   The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.
   The page's references show under the outline only.
   Opening a card from search, a backlink or a link selects it, with the canvas centred on it; a block nested under a card is not drawn, so the outline goes to it once switched to.
   *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
-- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
-  Zoomed far out, a card shows only its first line.
+- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
+  The keys work as soon as the canvas has opened.
+  Zoomed far out, a card shows only its first line, and a task's checkbox beside it.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
   A click or tap on a link, block reference or tag in a card follows it, whether the card is being edited or not: another page opens there, and a card of the same canvas is selected and centred.
+  A middle click or `Ctrl+click` opens a link's page in a background tab and `Shift+click` in the side pane, the canvas staying, as in a block.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, `Ctrl+A` selects them all, and `Escape` clears the selection.
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader announces each card and each change.
   A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step), a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
   Each move, resize or restyle is one undo step.
-- **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards.
+- **Tasks on cards**: a card shows its block's checkbox, a done or cancelled one struck through, with its priority and dates under the text.
+  They are there to read: tick a task or change its date in the Blocks view.
+- **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
-  From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen; a card it already runs to is marked, and choosing it selects that connector.
+  From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen, the connector selected; a card it already runs to is marked, and choosing it selects that connector.
   A click selects a connector, and its toolbar sets its line, ends and colour, or deletes it.
   *Connections* in the card's `⋯` menu lists its connectors, to and from it, and selects the one chosen, so `F6` reaches its toolbar.
   A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
   The label shows in a chip at the middle of the connector, and hides when zoomed far out.
   A connector whose card is deleted disappears, and comes back if the card is restored.
 - **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
-  Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it.
+  Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it; it stays in sight as the keyboard comes up.
   On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
-- **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
+- **Nested blocks**: a nested block is not drawn on the canvas.
+  *+2 nested* in a card's corner says how many blocks lie under it, at any depth; a click or tap on it opens the Blocks view at that block.
+  Deleting such a card says how many blocks went to the Trash with it, with an *Undo*.
+- **Elsewhere**: the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
 
 ## File attachments
 
@@ -324,6 +332,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   *Save* is available as soon as there is a highlight or a comment has text.
+  `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
   A link to it copied into another block still names the original.
 - **A PDF highlight or comment becomes a block**.
   *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.
@@ -332,6 +341,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
 - **Audio attachments** play inline.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
@@ -391,6 +401,11 @@ The divider, the code block, and a quote or callout of several lines rewrite the
 
 Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
 
+### A page that cannot be read
+
+When its blocks fail to load, a page, a journal day, a canvas or the side pane says so where they would be, with *Retry*, and nothing can be added to it until they are read.
+A reload that fails keeps the blocks on screen and says so in a message at the bottom, with the same *Retry*.
+
 ### Empty blocks tidy away
 
 A block left blank and carrying nothing (no children, no task state or dates, no properties, tags or attachments, and unreferenced) is removed when you leave it, and never the last block of a page.
@@ -406,9 +421,13 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it after the opening fence; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
+A line longer than the column wraps, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
+
+An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
+A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.
 Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG*.

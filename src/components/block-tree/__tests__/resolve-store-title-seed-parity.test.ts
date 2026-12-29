@@ -607,9 +607,9 @@ const DECLARED_WRITERS: Record<
   { writes: number; seedWrites?: number; kind: 'seed' | 'echo'; note: string }
 > = {
   'src/components/TagList.tsx': {
-    writes: 2,
+    writes: 1,
     kind: 'echo',
-    note: 'tag create / delete (a rename goes through `renamePage`)',
+    note: 'tag create (a rename goes through `renamePage`, a delete through `markDeleted`)',
   },
   'src/components/TrashView.tsx': {
     writes: 2,

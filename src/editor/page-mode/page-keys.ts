@@ -345,8 +345,10 @@ export const PageKeys = Extension.create<PageKeysOptions>({
         if (pickerOpen(state) || !when(state)) return false
         return command(state, view.dispatch, view)
       }
-    const tabIndents = (state: EditorState) =>
-      !insideListOrTable(state.selection.$from) && isTabIndentEnabled()
+    const tabIndents = ({ selection: { $from, $to } }: EditorState) =>
+      !insideListOrTable($from) &&
+      !($from.parent.type.spec.code === true && $from.sameParent($to)) &&
+      isTabIndentEnabled()
     return {
       Enter: run(splitPageBlock),
       Backspace: run(joinBackward),

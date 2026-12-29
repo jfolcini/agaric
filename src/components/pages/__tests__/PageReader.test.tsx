@@ -13,7 +13,6 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SidePane } from '@/components/layout/SidePane'
 import { PageReader } from '@/components/pages/PageReader'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
-import { notify } from '@/lib/notify'
 import { getPageStore } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -108,7 +107,7 @@ describe('PageReader', () => {
   })
 
   it('a load that fails offers a retry, and does not call the page empty', async () => {
-    const retry = vi.spyOn(notify, 'retry').mockImplementation(() => '')
+    const user = userEvent.setup()
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_block_tags_in_page: () => [],
@@ -119,17 +118,14 @@ describe('PageReader', () => {
     )
     render(<PageReader pageId={PAGE} />)
 
-    await waitFor(() => {
-      expect(retry).toHaveBeenCalledWith(
-        'Failed to load blocks',
-        expect.any(Function),
-        expect.objectContaining({ id: 'load-blocks-failed' }),
-      )
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load blocks')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText('This page has no blocks.')).not.toBeInTheDocument()
+
+    servePage([row('B1', 'First block', PAGE, 0)])
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('First block')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it.each([

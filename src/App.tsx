@@ -928,7 +928,8 @@ function App() {
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the phone's bottom bar, the
           sidebar's row on a tablet, and `agaric://capture` links (#6555).
-          Mounted from its first open on: it holds the unsaved text. */}
+          Mounted from its first open on: a remount would take the last
+          link's text again. */}
       {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <QuickCaptureDialog

@@ -1,7 +1,10 @@
 /**
- * RefPageList — the pages a page-reference key can be set to: those with the
- * tag the key takes first (`list_reference_classes`), then every other, and
- * *Create* for a name no page has, which tags the new page.
+ * RefPageList — the pages a page-reference key can be set to, under the field
+ * that searches them: those with the tag the key takes first
+ * (`list_reference_classes`), then every other, and *Create* for a name no page
+ * has, which tags the new page. The arrows move a mark over them from the
+ * field, the first match (or the page of that very name) has it once something
+ * is typed, and Enter takes it.
  */
 
 import { FileSearch, Plus } from 'lucide-react'
@@ -10,9 +13,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
+import { useMatchMark } from '@/components/properties/use-match-mark'
 import { useReferenceClasses } from '@/components/properties/use-reference-classes'
 import { useRefTitles } from '@/components/properties/useRefTitle'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
@@ -30,10 +35,12 @@ export type RefPage = Pick<PageHeading, 'id' | 'content'>
 
 export interface RefPageListProps {
   propKey: string
-  pages: readonly RefPage[]
+  /** `null` until they are read: a name nobody has yet cannot be told, so nothing is offered. */
+  pages: readonly RefPage[] | null
   /** Those of `pages` a list already holds, which are not offered. */
   held?: PropertyList | null | undefined
   search: string
+  onSearch: (search: string) => void
   /** The page the key holds. */
   selectedId?: string | null
   /** The page being written, while it is. */
@@ -46,7 +53,7 @@ const titleOf = ({ content }: RefPage): string =>
   content?.includes('[') ? blockFirstLineOr(content) : (content ?? '')
 
 export function RefPageList(props: RefPageListProps): React.ReactElement {
-  const { propKey, pages, held, search, selectedId, savingId, onPick } = props
+  const { propKey, pages, held, search, onSearch, selectedId, savingId, onPick } = props
   const { t } = useTranslation()
   const classes = useReferenceClasses(propKey)
   const { createPage, createError, clearCreateError } = usePageCreation()
@@ -54,7 +61,10 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
   const name = search.trim()
   // What was refused is the name typed then.
   useEffect(clearCreateError, [name, clearCreateError])
-  const stored = useMemo(() => pages.map((page) => ({ ...page, title: titleOf(page) })), [pages])
+  const stored = useMemo(
+    () => pages?.map((page) => ({ ...page, title: titleOf(page) })) ?? [],
+    [pages],
+  )
   // Fetches the names the store lacks, and shows them once they are there.
   const inTitles = useRefTitles(
     useMemo(() => stored.flatMap(({ title }) => titleRefIds(title)), [stored]),
@@ -73,9 +83,27 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
       named: matching.some((page) => foldForSearch(page.title) === foldForSearch(name)),
     }
   }, [classes, titled, held, search, name])
-  if (classes === undefined) return <Spinner size="sm" label={t('common.loading')} />
+  const loaded = classes !== undefined && pages !== null
+  const rows = loaded ? [...ofClass, ...others] : []
+  const offersCreate = loaded && name !== '' && !named
+  const busy = savingId !== null || creating
+  // Nothing typed marks no page, so a first Enter picks none; a whole name marks its page.
+  const typed = foldForSearch(name)
+  const whole = rows.findIndex((page) => foldForSearch(page.title) === typed)
+  const { rowProps, fieldProps } = useMatchMark({
+    search,
+    itemCount: rows.length + (offersCreate ? 1 : 0),
+    start: name === '' ? -1 : Math.max(whole, 0),
+    onTake: (index) => {
+      if (busy) return
+      const page = rows[index]
+      if (page) pick(page)
+      else if (offersCreate && index === rows.length) void create()
+    },
+  })
 
-  const tag = classes[0]
+  const tag = classes?.[0]
+  const pick = ({ id, content }: RefPage): void => onPick({ id, content })
   const create = async (): Promise<void> => {
     setCreating(true)
     const page = await createPage(name)
@@ -89,23 +117,23 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
     setCreating(false)
     if (page) onPick({ id: page.id, content: page.title })
   }
-  const busy = savingId !== null || creating
-  const row = ({ title, ...page }: (typeof titled)[number]): React.ReactElement => (
+  const row = (page: (typeof titled)[number], index: number): React.ReactElement => (
     <button
       key={page.id}
+      {...rowProps(index)}
       type="button"
       className={menuRowVariants({ active: page.id === selectedId })}
-      onClick={() => onPick(page)}
+      onClick={() => pick(page)}
       disabled={busy}
       aria-busy={savingId === page.id}
     >
       {savingId === page.id && <Spinner size="sm" label={t('properties.savingRefValue')} />}
-      <span className="truncate">{title || t('block.untitled')}</span>
+      <span className="truncate">{page.title || t('block.untitled')}</span>
     </button>
   )
 
-  return (
-    <div className="flex flex-col gap-0.5" aria-busy={busy}>
+  const list = (
+    <div className="flex flex-col gap-0.5">
       <ScrollArea className="max-h-48" viewportClassName="[&>div]:!block">
         <div className="flex flex-col gap-0.5">
           {ofClass.length + others.length === 0 && (
@@ -118,23 +146,26 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
           )}
           {ofClass.length > 0 && (
             <SectionGroupHeader className="px-2">
-              {t('properties.refPagesTagged', { tag: classes.map((c) => `#${c.name}`).join(', ') })}
+              {t('properties.refPagesTagged', {
+                tag: classes?.map((c) => `#${c.name}`).join(', '),
+              })}
             </SectionGroupHeader>
           )}
-          {ofClass.map(row)}
+          {ofClass.map((page, i) => row(page, i))}
           {ofClass.length > 0 && others.length > 0 && (
             <SectionGroupHeader className="px-2">
               {t('properties.refOtherPages')}
             </SectionGroupHeader>
           )}
-          {others.map(row)}
+          {others.map((page, i) => row(page, ofClass.length + i))}
         </div>
       </ScrollArea>
-      {name !== '' && !named && (
+      {offersCreate && (
         <Button
+          {...rowProps(rows.length)}
           variant="ghost"
           size="xs"
-          className="h-auto justify-start text-left whitespace-normal"
+          className="h-auto justify-start text-left whitespace-normal data-highlighted:bg-accent data-highlighted:text-accent-foreground"
           onClick={() => void create()}
           disabled={busy}
           data-testid="ref-picker-create-page"
@@ -152,6 +183,23 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
           {createError}
         </p>
       )}
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col gap-1" aria-busy={busy}>
+      <Input
+        size="sm"
+        placeholder={t('block.searchPages')}
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        {...fieldProps}
+        aria-label={t('block.searchPages')}
+        data-testid="ref-search-input"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the first control of a picker that opens on demand: typing filters its pages at once
+        autoFocus
+      />
+      {loaded ? list : <Spinner size="sm" label={t('common.loading')} />}
     </div>
   )
 }

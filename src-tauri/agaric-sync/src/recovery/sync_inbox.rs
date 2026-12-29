@@ -1224,7 +1224,7 @@ mod tests {
     /// `replay_sync_inbox` + `flush_background`. Pre-fix, the changed set
     /// was discarded (`Ok(_changed)`) and the FTS row stayed stale forever —
     /// no other boot step reconciles it (`cache_refresh` covers recovered
-    /// drafts only; the `lib.rs` full rebuild fires only on an EMPTY index).
+    /// drafts only; the `cache_gating.rs` full rebuild fires only on an EMPTY index).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_fires_inbound_fts_fanout_for_changed_blocks_2541() {
         let (pool, _dir) = test_pool().await;

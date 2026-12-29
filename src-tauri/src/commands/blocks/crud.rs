@@ -2920,7 +2920,7 @@ pub async fn create_blocks_batch(
 /// channel is warn-logged and a full one sheds the task onto `bg_dropped`
 /// (`CleanupOrphanedAttachments` is deliberately not retry-queue persisted),
 /// with the daily `cleanup_orphaned_attachments_tick` maintenance job in
-/// `lib.rs` (first tick about a minute after boot) as the backstop in both
+/// `background_jobs.rs` (first tick about a minute after boot) as the backstop in both
 /// cases.
 fn enqueue_purged_attachment_gc(materializer: &Materializer, attachment_rows: u64) {
     if attachment_rows == 0 {

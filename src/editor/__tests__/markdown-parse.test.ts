@@ -566,14 +566,17 @@ describe('parse — the delimiter/data boundary at table row 1', () => {
     expect(parse('| Name | Value\n| --- | ---')).toEqual(doc(table(headerRow())))
   })
 
+  /** What an empty cell holds: the paragraph the editor's schema has it hold. */
+  const EMPTY_CELL = [{ type: 'paragraph' }]
+
   it('a row of EMPTY cells is data — no cell carries a dash, so no cell is a delimiter (#3274)', () => {
     const result = parse(`${HEADER}\n|  |  |`)
     const block = result.content?.[0]
     const rows = block?.type === 'table' ? block.content : undefined
     expect(rows).toHaveLength(2)
-    // An empty cell parses to `content: []`, which no builder emits, so this
-    // arm asserts the shape directly rather than via `toEqual(doc(…))`.
-    expect(rows?.[1]?.content?.map((cell) => cell.content)).toEqual([[], []])
+    // An empty cell parses to a paragraph with no `content` key, which no builder emits, so
+    // this arm asserts the shape directly rather than via `toEqual(doc(…))`.
+    expect(rows?.[1]?.content?.map((cell) => cell.content)).toEqual([EMPTY_CELL, EMPTY_CELL])
   })
 
   // An EMPTY cell alongside dash cells is a MALFORMED delimiter (GFM wants one
@@ -611,7 +614,10 @@ describe('parse — the delimiter/data boundary at table row 1', () => {
     const block = result.content?.[0]
     const rows = block?.type === 'table' ? block.content : undefined
     expect(rows).toHaveLength(2)
-    expect(rows?.[1]?.content?.map((cell) => cell.content)).toEqual([[paragraph(text('-'))], []])
+    expect(rows?.[1]?.content?.map((cell) => cell.content)).toEqual([
+      [paragraph(text('-'))],
+      EMPTY_CELL,
+    ])
   })
 
   it('a row of EMPTY cells stays data even when rows FOLLOW it (#3274)', () => {
@@ -619,7 +625,7 @@ describe('parse — the delimiter/data boundary at table row 1', () => {
     const block = result.content?.[0]
     const rows = block?.type === 'table' ? block.content : undefined
     expect(rows).toHaveLength(3)
-    expect(rows?.[1]?.content?.map((cell) => cell.content)).toEqual([[], []])
+    expect(rows?.[1]?.content?.map((cell) => cell.content)).toEqual([EMPTY_CELL, EMPTY_CELL])
   })
 })
 

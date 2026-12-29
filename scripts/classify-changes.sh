@@ -277,14 +277,15 @@ validate_lanes_routed_re='^\.github/actions/(playwright-setup|sqlx-offline-check
 # that compiles them in; the Tauri and plugin stack's manifests (a path cannot
 # see which dependency moved); the sync crate and the app's sync glue, with
 # the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
-# mirror; boot (`lib.rs`, `app_paths.rs`, recovery, snapshot restore); the
+# mirror; boot (`lib.rs` and the private modules it boots with, `app_paths.rs`,
+# recovery, snapshot restore); the
 # main-thread emit, whose deadlock needs the real runtime's webview lock; the
 # maintenance daemon and its notifier; the tray icon and the end of a Linux
 # session, with its stand-in portal; the AppImage launcher env; media
 # capture (the voice recorder with its WebKitGTK Ogg route, and the QR
 # scanner's camera); the lane's runner and this workflow. `e2e-tauri/` is
 # routed by the test-only classes below.
-real_backend_re='^(src-tauri/(capabilities/|tauri\.conf\.json$|build\.rs$|Cargo\.(toml|lock)$|agaric-sync/|src/(lib|main|main_thread|app_paths|sync_host|sync_event_sinks|maintenance|reminders|tray|linux_session|appimage_integration)\.rs$|src/(mcp|mirror)/|src/bin/agaric-mcp\.rs$|src/db/(recovery/|(snapshot_restore|daily_snapshot)\.rs$)|src/commands/(sync_cmds|mcp|mcp_agents|mirror|recovery|daily_snapshot|notifier|tray)\.rs$|diagnostics/src/bin/e2e_(sync_peer|session_portal)\.rs$|scripts/appimage-xdg-open\.sh$)|package(-lock)?\.json$|src/components/attachments/(voice-(recorder|recording|capture-worklet)|ogg-opus)\.ts$|src/components/peers/QrScanner\.tsx$|wdio\.conf\.ts$|\.github/workflows/e2e-tauri-weekly\.yml$)'
+real_backend_re='^(src-tauri/(capabilities/|tauri\.conf\.json$|build\.rs$|Cargo\.(toml|lock)$|agaric-sync/|src/(lib|background_jobs|boot_failure|boot_vault|cache_gating|command_list|logging|wiring|main|main_thread|app_paths|sync_host|sync_event_sinks|maintenance|reminders|tray|linux_session|appimage_integration)\.rs$|src/(mcp|mirror)/|src/bin/agaric-mcp\.rs$|src/db/(recovery/|(snapshot_restore|daily_snapshot)\.rs$)|src/commands/(sync_cmds|mcp|mcp_agents|mirror|recovery|daily_snapshot|notifier|tray)\.rs$|diagnostics/src/bin/e2e_(sync_peer|session_portal)\.rs$|scripts/appimage-xdg-open\.sh$)|package(-lock)?\.json$|src/components/attachments/(voice-(recorder|recording|capture-worklet)|ogg-opus)\.ts$|src/components/peers/QrScanner\.tsx$|wdio\.conf\.ts$|\.github/workflows/e2e-tauri-weekly\.yml$)'
 
 # Rust files that compile only into test targets, and the data only those
 # targets read, so they cannot change what `build`, `android-build` or the

@@ -176,4 +176,11 @@ describe('fieldsToMove', () => {
     }
     expect(fieldsToMove(placed, to).toSorted()).toEqual(moved)
   })
+
+  it('is none on the day it stands under, though no date of its own is that day', () => {
+    const onItsPage = { task: makeBlock({ todo_state: 'TODO' }), fields: [], date: TO }
+    expect(fieldsToMove(onItsPage, TO)).toEqual([])
+    expect(fieldsToMove(onItsPage, DUE)).toEqual(['due_date'])
+    expect(fieldsToMove(onItsPage, null)).toEqual([])
+  })
 })

@@ -6,7 +6,7 @@
  * via addToHistory:false on content replacement transactions.
  */
 
-import type { Content, Extensions } from '@tiptap/core'
+import type { Content, Extensions, KeyboardShortcutCommand } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import Code from '@tiptap/extension-code'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
@@ -27,7 +27,13 @@ import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tipta
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
-import { posAtTextPoint, posOfSpan, type TextPoint, type TextSpan } from '@/editor/click-caret'
+import {
+  equationAt,
+  posAtTextPoint,
+  posOfSpan,
+  type TextPoint,
+  type TextSpan,
+} from '@/editor/click-caret'
 import { computeContentDelta, computeLeaveDelta, shouldSplitOnBlur } from '@/editor/content-delta'
 import type { ContentDelta } from '@/editor/content-delta'
 import {
@@ -63,7 +69,7 @@ import {
 import { ListStyleInputRule } from '@/editor/extensions/list-style-input-rule'
 import { ListStyleUndo } from '@/editor/extensions/list-style-undo'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
-import { MathBlock, MathInline } from '@/editor/extensions/math'
+import { MathBlock, MathInline, MathKeys } from '@/editor/extensions/math'
 import { MermaidCodeBlockView } from '@/editor/extensions/MermaidCodeBlockView'
 import { PropertyPicker, propertyPickerPluginKey } from '@/editor/extensions/property-picker'
 import { QueryHint } from '@/editor/extensions/query-hint'
@@ -77,12 +83,14 @@ import { Underline } from '@/editor/extensions/underline'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
+import { openMathSource, selectedMath } from '@/editor/selected-math'
 import { cleanupOrphanedPopups } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
-import { TableMoveKeys } from '@/editor/table-edit'
+import { TableMoveKeys, toCellBelow } from '@/editor/table-edit'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import type { DocNode } from '@/editor/types'
 import { unresolvedBlockLabel, unresolvedBlockRefLabel } from '@/lib/block-title'
+import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { asHighlightColor } from '@/lib/highlight-colors'
 import { t } from '@/lib/i18n'
 import { tipTapShortcutMap } from '@/lib/keyboard-config'
@@ -327,8 +335,26 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
     ]
   },
   addKeyboardShortcuts() {
+    const parent = this.parent?.() ?? {}
+    // TipTap's indent reads the selection as one code block's text, and *Tab indents blocks* off
+    // leaves Tab to move focus here too.
+    const indents =
+      (key: string): KeyboardShortcutCommand =>
+      (props) => {
+        const { $from, $to } = this.editor.state.selection
+        return isTabIndentEnabled() && $from.sameParent($to) && (parent[key]?.(props) ?? false)
+      }
     return {
-      ...this.parent?.(),
+      ...parent,
+      Tab: indents('Tab'),
+      'Shift-Tab': (props) => {
+        // TipTap would put back an empty text node, which throws: take the line's indent off.
+        const { doc, selection } = this.editor.state
+        const { $from, from, to } = selection
+        const onlySpaces = $from.parent.type === this.type && /^ +$/.test(doc.textBetween(from, to))
+        if (onlySpaces && isTabIndentEnabled()) this.editor.commands.setTextSelection(from)
+        return indents('Shift-Tab')(props)
+      },
       ...tipTapShortcutMap('codeBlock', () => {
         toggleCodeBlockSafely(this.editor as Editor)
         return true
@@ -527,6 +553,26 @@ export const PriorityShortcuts = Extension.create({
 const ParagraphTableHeader = TableHeader.extend({ content: 'paragraph+' })
 const ParagraphTableCell = TableCell.extend({ content: 'paragraph+' })
 
+/**
+ * A line break, but in a table cell, whose text is one line in Markdown: there it, and Enter,
+ * go to the cell below (`toCellBelow`).
+ */
+const HardBreakOutsideCells = HardBreak.extend({
+  addCommands() {
+    const parent = this.parent?.()
+    return {
+      setHardBreak: () => (props) =>
+        toCellBelow(props.state, props.tr) || (parent?.setHardBreak?.()(props) ?? false),
+    }
+  },
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      Enter: () => this.editor.isActive('table') && this.editor.commands.setHardBreak(),
+    }
+  },
+})
+
 /** What the extensions both editors share call out to. */
 export interface ContentExtensionOptions {
   resolveTagName: (id: string) => string
@@ -595,9 +641,14 @@ export function contentExtensions(o: ContentExtensionOptions) {
     ParagraphTableCell,
     TableMoveKeys,
     // Code reads left to right in a right-to-left block too.
-    CodeBlockWithShortcut.configure({ lowlight, HTMLAttributes: { dir: 'ltr' } }),
+    CodeBlockWithShortcut.configure({
+      lowlight,
+      HTMLAttributes: { dir: 'ltr' },
+      enableTabIndentation: true,
+      tabSize: 2,
+    }),
     HeadingWithoutDefaultShortcuts.configure({ levels: [1, 2, 3, 4, 5, 6] }),
-    HardBreak,
+    HardBreakOutsideCells,
     UndoRedo,
     KeyEndsFocusReset,
   ]
@@ -607,6 +658,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     // KaTeX math: inline `$…$` and block `$$…$$` atoms (lazy KaTeX).
     MathInline,
     MathBlock,
+    MathKeys,
     // Markdown `![alt](url)` image (inline atom, broken-image fallback).
     Image,
     // A `[^label]` footnote reference, numbered by the page.
@@ -1180,16 +1232,34 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // Honour the caller's cursor-placement hint.
       const hadFocus = editor.view.hasFocus()
       const placement = opts?.cursorPlacement ?? null
+      let equation: number | null = null
       if (typeof placement !== 'object' || placement === null) editor.commands.focus(placement)
       else if ('from' in placement) {
         const span = posOfSpan(editor.state.doc, placement)
         editor.chain().focus(span.from).setTextSelection(span).run()
-      } else editor.commands.focus(posAtTextPoint(editor.state.doc, placement))
+      } else {
+        equation = equationAt(editor.state.doc, placement)
+        if (equation === null) editor.commands.focus(posAtTextPoint(editor.state.doc, placement))
+        else editor.chain().setNodeSelection(equation).focus().run()
+      }
       // `focus()` skips a view that already has focus, but the commit that
       // shows the new block moves the view's DOM into its row, which drops it.
       if (hadFocus) {
         requestAnimationFrame(() => {
           if (!editor.isDestroyed) editor.view.focus()
+        })
+      }
+      // Once the view is in its row and focused, as its LaTeX field takes that focus.
+      if (equation !== null) {
+        const at = equation
+        requestAnimationFrame(() => {
+          if (
+            !editor.isDestroyed &&
+            editor.state.selection.from === at &&
+            selectedMath(editor.state)
+          ) {
+            openMathSource(editor.view, at)
+          }
         })
       }
       // Reset the list marker to `none` so the freshly-mounted block does not

@@ -30,7 +30,7 @@ export interface MonthTask {
 export interface MonthDayDetail {
   /** The first block of the day's page; its text is '' when it has no words. */
   firstBlock: { id: string; text: string } | undefined
-  /** The open tasks due or scheduled that day. */
+  /** The open tasks that stand under that day. */
   tasks: MonthTask[]
   /** The repeating tasks to come that day. */
   projected: { id: string; text: string }[]

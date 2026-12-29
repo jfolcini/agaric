@@ -1,14 +1,15 @@
 /**
- * The time buckets of a journal day's task panel: every open task under at most
- * one tab, *Overdue* if it is late today, else the tab of its first date from
- * that day on, sorted by the date that put it there, then priority.
+ * The day every list has a task under (`taskOnDay`), and the lists it makes: the
+ * time buckets of a journal day's task panel, the days of a week and of a month.
+ * A task is in one place of each.
  */
 
 import { addDays, parseISO } from 'date-fns'
 
-import { type PlacedTask, RESCHEDULE_FIELDS, type RescheduleField } from '@/hooks/task-dates'
+import { type PlacedTask, RESCHEDULE_FIELDS } from '@/hooks/task-dates'
+import { isUnderItsDay } from '@/lib/agenda-projection'
 import type { ActiveProjectedAgendaEntry, BlockRow } from '@/lib/bindings'
-import { formatDate } from '@/lib/date-utils'
+import { formatDate, isDateFormattedPage } from '@/lib/date-utils'
 import { priorityRank } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'
 
@@ -28,10 +29,45 @@ export function byDateThenPriority(dateOf: (row: BlockRow) => string) {
     dateOf(a).localeCompare(dateOf(b)) || priorityRank(a.priority) - priorityRank(b.priority)
 }
 
-/** Whether a task's due date, or the scheduled date of one without a due date, has passed. */
-export function isOverdue(task: BlockRow, today: string): boolean {
-  const deadline = task.due_date ?? task.scheduled_date
-  return deadline != null && deadline < today
+/** What decides a task's day besides the task: the real today, and page names by id. */
+export interface TaskDays {
+  today: string
+  titles: ReadonlyMap<string, string>
+}
+
+/** A task with the one day every list has it under; `null` for *No date*. */
+export interface TaskOnDay extends PlacedTask {
+  date: string | null
+}
+
+/**
+ * The one rule for the day a task stands under, in the Agenda, a day's *Tasks*,
+ * Week and Month, and for the dates a drag from there moves. An open task is
+ * late by its due date, or its scheduled one without; else it is under the first
+ * of its dates from today on, and under today when its plan has passed. Without a
+ * date it is of the day whose page it is written on, from today on.
+ */
+export function taskOnDay(task: BlockRow, { today, titles }: TaskDays): TaskOnDay {
+  const open = !isClosedTaskState(task.todo_state)
+  const dates = RESCHEDULE_FIELDS.flatMap((field) => task[field] || [])
+  const [deadline] = dates
+  if (deadline === undefined) {
+    const page = titles.get(task.page_id ?? '') ?? ''
+    const isOfPage = open && task.todo_state !== null && isDateFormattedPage(page) && page >= today
+    return { task, date: isOfPage ? page : null, fields: [] }
+  }
+  const passed = (date: string) => open && date < today
+  const [next = deadline] = dates.filter((date) => date >= today).toSorted()
+  const date = passed(deadline) ? deadline : dates.some(passed) ? today : next
+  return {
+    task,
+    date,
+    fields: RESCHEDULE_FIELDS.filter((field) => {
+      const own = task[field]
+      // A passed date goes with it, or the task would still be late, or today's.
+      return own && (own === date || passed(own))
+    }),
+  }
 }
 
 interface BucketDates {
@@ -43,29 +79,25 @@ interface BucketDates {
   weekEnd: string
 }
 
+/** The bucket of a task under `date`; `null` for one between today and `day`, which is on its own day's page. */
+function bucketOf(date: string | null, { day, today, weekEnd }: BucketDates): TaskBucket | null {
+  if (date === null) return 'noDate'
+  if (date < today) return 'overdue'
+  if (date < day) return null
+  if (date === day) return 'today'
+  return date <= weekEnd ? 'thisWeek' : 'later'
+}
+
 /**
- * The bucket a task belongs in and the date that puts it there; `null` for one
- * dated between today and `day`, which is on its own day's page.
+ * Whether one of `day`'s agenda rows lists there: not a task that is there by its
+ * due or scheduled date and stands under another day.
  */
-function placeOf(
-  task: BlockRow,
-  { day, today, weekEnd }: BucketDates,
-): { bucket: TaskBucket; date: string } | null {
-  const { due_date: due, scheduled_date: scheduled } = task
-  const deadline = due ?? scheduled
-  if (deadline == null) return { bucket: 'noDate', date: '' }
-  if (isOverdue(task, today)) return { bucket: 'overdue', date: deadline }
-  // Planned for a day that has passed and due later: still to do, so it is today's.
-  if (day === today && scheduled != null && scheduled < today) {
-    return { bucket: 'today', date: scheduled }
-  }
-  const [date] = [due, scheduled]
-    .filter((d) => d != null)
-    .filter((d) => d >= day)
-    .toSorted((a, b) => a.localeCompare(b))
-  if (date === undefined) return null
-  if (date === day) return { bucket: 'today', date }
-  return { bucket: date <= weekEnd ? 'thisWeek' : 'later', date }
+export function listsOn(row: BlockRow, day: string, days: TaskDays): boolean {
+  return (
+    row.todo_state === null ||
+    RESCHEDULE_FIELDS.every((field) => row[field] !== day) ||
+    taskOnDay(row, days).date === day
+  )
 }
 
 /**
@@ -77,6 +109,7 @@ export function bucketTasks(
   dayRows: BlockRow[],
   openTasks: BlockRow[],
   dates: BucketDates,
+  titles: TaskDays['titles'],
 ): Record<TaskBucket, BlockRow[]> {
   const buckets: Record<TaskBucket, BlockRow[]> = {
     overdue: [],
@@ -85,73 +118,79 @@ export function bucketTasks(
     later: [],
     noDate: [],
   }
+  const days = { today: dates.today, titles }
   const placed = new Map<string, string>()
   for (const task of openTasks) {
-    const place = placeOf(task, dates)
-    if (place === null) continue
-    buckets[place.bucket].push(task)
-    placed.set(task.id, place.date)
+    const { date } = taskOnDay(task, days)
+    const bucket = bucketOf(date, dates)
+    if (bucket === null) continue
+    buckets[bucket].push(task)
+    placed.set(task.id, date ?? '')
   }
-  for (const row of dayRows) if (!placed.has(row.id)) buckets.today.push(row)
+  for (const row of dayRows) {
+    if (!placed.has(row.id) && listsOn(row, dates.day, days)) buckets.today.push(row)
+  }
   const order = byDateThenPriority((row) => placed.get(row.id) ?? dates.day)
   for (const bucket of TASK_BUCKETS) buckets[bucket].sort(order)
   return buckets
 }
 
-/** Its dates that are gone by: a task lifted out of *Overdue* moves them all, or it would still be late. */
-const passedFields = (task: BlockRow, today: string): RescheduleField[] =>
-  RESCHEDULE_FIELDS.filter((field) => task[field] && task[field] < today)
-
 /**
- * A row of the day's panel as dragging takes it; `undefined` for one that is no
+ * A row of the panel of `day` as dragging takes it; `undefined` for one that is no
  * task, or that another date lists. A past day (`dates` null) lists only its own.
  */
 export function placedInPanel(
   task: BlockRow,
   day: string,
   dates: BucketDates | null,
-): PlacedTask | undefined {
+  days: TaskDays,
+): TaskOnDay | undefined {
   if (task.todo_state === null) return undefined
-  const place = dates && placeOf(task, dates)
-  // Today's page also holds a plan gone by, so that moves with a due date of today.
-  const passed =
-    dates && (place?.bucket === 'overdue' || day === dates.today)
-      ? passedFields(task, dates.today)
-      : []
-  const date = place && place.bucket !== 'today' ? place.date : day
-  const fields = RESCHEDULE_FIELDS.filter((field) => task[field] === date || passed.includes(field))
-  return fields.length > 0 || place?.bucket === 'noDate' ? { task, fields } : undefined
+  const placed = taskOnDay(task, days)
+  const isHere = dates ? bucketOf(placed.date, dates) !== null : placed.date === day
+  return isHere ? placed : undefined
 }
 
-/** A row of the Agenda, which files a task under its due date, or its scheduled one without. */
-export function placedInAgenda(task: BlockRow, today: string): PlacedTask | undefined {
-  if (task.todo_state === null) return undefined
-  const date = task.due_date || task.scheduled_date
-  const late = !isClosedTaskState(task.todo_state) && isOverdue(task, today)
-  return {
-    task,
-    fields: late
-      ? passedFields(task, today)
-      : RESCHEDULE_FIELDS.filter((field) => date && task[field] === date),
+const byPlace = (a: TaskOnDay, b: TaskOnDay): number =>
+  (a.date ?? '').localeCompare(b.date ?? '') ||
+  priorityRank(a.task.priority) - priorityRank(b.task.priority)
+
+/** The tasks of each day that has any, by priority. */
+export function tasksByDay(tasks: BlockRow[], days: TaskDays): Map<string, TaskOnDay[]> {
+  const byDay = new Map<string, TaskOnDay[]>()
+  for (const task of tasks) {
+    const placed = taskOnDay(task, days)
+    if (placed.date === null) continue
+    const rows = byDay.get(placed.date)
+    if (rows) rows.push(placed)
+    else byDay.set(placed.date, [placed])
   }
+  for (const rows of byDay.values()) rows.sort(byPlace)
+  return byDay
 }
 
 /**
- * The tasks of each day that has any, by priority. A task due on one day and
- * scheduled on another is on both.
+ * The occurrences to come of each day that has any, by priority: of the open
+ * tasks, and not on the day the task itself is under.
  */
-export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
-  const days = new Map<string, BlockRow[]>()
-  for (const task of tasks) {
-    for (const day of new Set([task.due_date, task.scheduled_date])) {
-      if (day == null) continue
-      const rows = days.get(day)
-      if (rows) rows.push(task)
-      else days.set(day, [task])
-    }
+export function projectedByDay(
+  entries: ActiveProjectedAgendaEntry[],
+  openTasks: BlockRow[],
+  days: TaskDays,
+): Map<string, ActiveProjectedAgendaEntry[]> {
+  const ownDay = new Map(openTasks.map((task) => [task.id, taskOnDay(task, days).date]))
+  const byDay = new Map<string, ActiveProjectedAgendaEntry[]>()
+  for (const entry of entries) {
+    const { block, projected_date: day } = entry
+    if (!ownDay.has(block.id) || ownDay.get(block.id) === day || !isUnderItsDay(entry)) continue
+    const listed = byDay.get(day)
+    if (listed) listed.push(entry)
+    else byDay.set(day, [entry])
   }
-  for (const [day, rows] of days) rows.sort(byDateThenPriority(() => day))
-  return days
+  for (const listed of byDay.values()) {
+    listed.sort((a, b) => priorityRank(a.block.priority) - priorityRank(b.block.priority))
+  }
+  return byDay
 }
 
 /** The tasks of `byDay` that come back the very next day. */
@@ -159,67 +198,31 @@ export function dailyTasks(byDay: Map<string, ActiveProjectedAgendaEntry[]>): Se
   const daily = new Set<string>()
   for (const [day, entries] of byDay) {
     const next = byDay.get(formatDate(addDays(parseISO(day), 1))) ?? []
-    for (const { block, source } of entries) {
-      // Due one day and scheduled the day before, a weekly task is on both.
-      if (next.some((e) => e.block.id === block.id && e.source === source)) daily.add(block.id)
+    for (const { block } of entries) {
+      if (next.some((entry) => entry.block.id === block.id)) daily.add(block.id)
     }
   }
   return daily
 }
 
-/** A task on a calendar's `day`. */
-export const placedOn = (task: BlockRow, day: string): PlacedTask => ({
-  task,
-  fields: RESCHEDULE_FIELDS.filter((field) => task[field] === day),
-})
-
 interface WeekTasks {
-  /** By priority. A task due on one day and scheduled on another is on both. */
-  byDay: Map<string, PlacedTask[]>
+  /** By priority. */
+  byDay: Map<string, TaskOnDay[]>
   /** Late today, and since before the week: a task late within it is on its day. */
-  overdue: PlacedTask[]
-  noDate: PlacedTask[]
+  overdue: TaskOnDay[]
+  noDate: TaskOnDay[]
 }
 
-/** The open tasks of the week of `days` (ISO, in order), and those no day of it holds. */
+/** The open tasks of the week from `weekStart`, by day, and those no day of it holds. */
 export function weekTasks(
   tasks: BlockRow[],
-  { days, today }: { days: string[]; today: string },
+  { weekStart, ...days }: TaskDays & { weekStart: string },
 ): WeekTasks {
-  const weekStart = days[0] ?? today
-  const place = (isHere: (date: string, task: BlockRow) => boolean) =>
-    tasks.flatMap((task): PlacedTask[] => {
-      const fields = RESCHEDULE_FIELDS.filter((field) => {
-        const date = task[field]
-        return date != null && isHere(date, task)
-      })
-      return fields.length > 0 ? [{ task, fields }] : []
-    })
-  const sorted = (rows: PlacedTask[], dateOf: (task: BlockRow) => string) => {
-    const order = byDateThenPriority(dateOf)
-    return rows.toSorted((a, b) => order(a.task, b.task))
-  }
-  // Planned for a day before the week and not late yet: today's, or no day would have it.
-  const isPassedPlan = (date: string, task: BlockRow) => date < weekStart && !isOverdue(task, today)
-  const deadlineOf = (task: BlockRow) => task.due_date ?? task.scheduled_date ?? ''
+  const placed = tasks.map((task) => taskOnDay(task, days)).toSorted(byPlace)
   return {
-    byDay: new Map(
-      days.map((day) => [
-        day,
-        sorted(
-          place((date, task) => date === day || (day === today && isPassedPlan(date, task))),
-          () => day,
-        ),
-      ]),
-    ),
-    overdue: sorted(
-      place((date, task) => date < today && isOverdue(task, today) && deadlineOf(task) < weekStart),
-      deadlineOf,
-    ),
-    noDate: sorted(
-      tasks.filter((task) => taskDate(task) === null).map((task) => ({ task, fields: [] })),
-      () => '',
-    ),
+    byDay: tasksByDay(tasks, days),
+    overdue: placed.filter(({ date }) => date !== null && date < days.today && date < weekStart),
+    noDate: placed.filter(({ date }) => date === null),
   }
 }
 

@@ -21,6 +21,7 @@ import { useCanvasToggle } from '@/components/canvas/useCanvasToggle'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
+import { PageLoadGate } from '@/components/editor/PageLoadGate'
 import { WriteBelow } from '@/components/editor/WriteBelow'
 import { LinkPreviewTooltip } from '@/components/LinkPreviewTooltip'
 import { PageHeader } from '@/components/pages/PageHeader'
@@ -296,15 +297,14 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
-  // The card menu's *Open in Blocks view*: Blocks for this visit, then the outline goes to the
-  // block.
+  // A card's *Open in Blocks view* and *+N nested*: Blocks for this visit, then the outline goes to
+  // the block.
   const { leave } = canvas
   const openInOutline = useCallback(
     (blockId: string) => {
-      // One render: the card menu shows only while no card is edited, so `leave` has nothing to
-      // flush and switches at once, and the canvas is gone before it could spend the target.
-      leave('blocks')
-      useNavigationStore.getState().setSelectedBlockId(blockId)
+      // As the canvas goes, which with a card being edited is once that is saved: while it is
+      // shown it would spend the target itself.
+      leave('blocks', () => useNavigationStore.getState().setSelectedBlockId(blockId))
     },
     [leave],
   )
@@ -462,61 +462,67 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
           onSwitchToPage={handleSwitchToPage}
           pageModeBlocked={pageMode.blocked}
         />
-      ) : canvasShown ? (
-        <CanvasSlot
-          pageId={pageId}
-          pageTitle={title}
-          editorRef={pageMode.editorRef}
-          openInOutline={openInOutline}
-          onNavigateToPage={onNavigateToPage}
-        />
       ) : (
-        isTagPage !== true && (
-          <ModeSwap
-            pageId={pageId}
-            pageMode={pageMode.wanted}
-            page={
-              <>
-                <PageModeSlot
-                  pageId={pageId}
-                  ready={isTagPage === false}
-                  onBlocked={pageMode.onBlocked}
-                  editorRef={pageMode.editorRef}
-                  opening={pageMode.opening}
-                  onNavigateToPage={onNavigateToPage}
-                  onEditSource={handleEditSource}
-                  onOpenReferences={(blockId) => {
-                    setZoomOnMount(blockId)
-                    pageMode.changeMode('blocks')
-                  }}
-                />
-                <WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
-              </>
-            }
-            blocks={
-              // The page's own gap between the tree's parts and the Add block button.
-              <div className="flex flex-col gap-3">
-                {/* Block tree — loads children of pageId. */}
-                <BlockTree
-                  parentId={pageId}
-                  // Not before the marker is read: opening a canvas page writes nothing.
-                  autoCreateFirstBlock={isTagPage === false && canvas.markerRead}
-                  onNavigateToPage={onNavigateToPage}
-                  onRevealSettled={handleRevealSettled}
-                  revealNonce={revealNonce}
-                  onZoomChange={handleZoomChange}
-                  zoomOnMount={zoomOnMount}
-                  heldZoom={{ zoomedBlockId, setZoomedBlockId }}
-                />
+        <PageLoadGate>
+          {canvasShown ? (
+            <CanvasSlot
+              pageId={pageId}
+              pageTitle={title}
+              editorRef={pageMode.editorRef}
+              openInOutline={openInOutline}
+              onNavigateToPage={onNavigateToPage}
+            />
+          ) : (
+            isTagPage !== true && (
+              <ModeSwap
+                pageId={pageId}
+                pageMode={pageMode.wanted}
+                page={
+                  <>
+                    <PageModeSlot
+                      pageId={pageId}
+                      ready={isTagPage === false}
+                      onBlocked={pageMode.onBlocked}
+                      editorRef={pageMode.editorRef}
+                      opening={pageMode.opening}
+                      onNavigateToPage={onNavigateToPage}
+                      onEditSource={handleEditSource}
+                      onOpenReferences={(blockId) => {
+                        setZoomOnMount(blockId)
+                        pageMode.changeMode('blocks')
+                      }}
+                    />
+                    <WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
+                  </>
+                }
+                blocks={
+                  // The page's own gap between the tree's parts and the Add block button.
+                  <div className="flex flex-col gap-3">
+                    {/* Block tree — loads children of pageId. */}
+                    <BlockTree
+                      parentId={pageId}
+                      // Not before the marker is read: opening a canvas page writes nothing.
+                      autoCreateFirstBlock={isTagPage === false && canvas.markerRead}
+                      onNavigateToPage={onNavigateToPage}
+                      onRevealSettled={handleRevealSettled}
+                      revealNonce={revealNonce}
+                      onZoomChange={handleZoomChange}
+                      zoomOnMount={zoomOnMount}
+                      heldZoom={{ zoomedBlockId, setZoomedBlockId }}
+                    />
 
-                {/* Add block button — directly beneath the last block */}
-                <WriteBelow onWrite={zoomedBlockId === null ? () => void handleAddBlock() : null}>
-                  <AddBlockButton onClick={() => void handleAddBlock()} />
-                </WriteBelow>
-              </div>
-            }
-          />
-        )
+                    {/* Add block button — directly beneath the last block */}
+                    <WriteBelow
+                      onWrite={zoomedBlockId === null ? () => void handleAddBlock() : null}
+                    >
+                      <AddBlockButton onClick={() => void handleAddBlock()} />
+                    </WriteBelow>
+                  </div>
+                }
+              />
+            )
+          )}
+        </PageLoadGate>
       )}
 
       {/* Below a canvas there is nothing: it takes the height the view has left. */}
@@ -556,6 +562,7 @@ function PageOutlineFooter({
 }): React.ReactElement {
   const { t } = useTranslation()
   const blocks = usePageBlockStore((s) => s.blocks)
+  const loadFailed = usePageBlockStore((s) => s.loadFailed)
   return (
     <>
       {/* Due/Done panels — shown on date-formatted pages (mirrors DaySection daily view) */}
@@ -624,7 +631,7 @@ function PageOutlineFooter({
       </div>
 
       {/* Word count, block count, created date: the page's last line. */}
-      <PageMetadataBar blocks={blocks} pageId={pageId} />
+      {!loadFailed && <PageMetadataBar blocks={blocks} pageId={pageId} />}
     </>
   )
 }

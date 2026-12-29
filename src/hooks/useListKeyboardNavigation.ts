@@ -111,7 +111,13 @@ export function resolveNavOptions(options: UseListKeyboardNavigationOptions): Re
 // Dispatch infrastructure
 // ---------------------------------------------------------------------------
 
-interface KeyLike {
+type Modifiers = Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>
+
+/** Whether a key is pressed with a modifier: Ctrl+Enter is another key than Enter. */
+export const hasModifier = (e: Modifiers): boolean =>
+  e.ctrlKey || e.metaKey || e.altKey || e.shiftKey
+
+interface KeyLike extends Modifiers {
   key: string
   defaultPrevented: boolean
   preventDefault: () => void
@@ -197,7 +203,9 @@ const KEY_RULES: readonly KeyRule[] = [
   // on the key itself has prevented its default; selecting too would act twice.
   {
     matches: (e, o) =>
-      (e.key === 'Enter' || e.key === ' ') && o.onSelect !== undefined && !e.defaultPrevented,
+      ((e.key === 'Enter' && !hasModifier(e)) || e.key === ' ') &&
+      o.onSelect !== undefined &&
+      !e.defaultPrevented,
     apply: (_setIndex, o, focusedIndex) => o.onSelect?.(focusedIndex),
     selects: true,
   },

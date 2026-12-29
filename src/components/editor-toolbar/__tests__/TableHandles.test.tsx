@@ -19,6 +19,10 @@ import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
 
+const screenIs = { touch: false, phone: false }
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => screenIs.touch }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => screenIs.phone }))
+
 const TABLE = '| h1 | h2 |\n| --- | --- |\n| a | 1 |\n| b | 2 |\n| c | 3 |'
 
 let editor: Editor | undefined
@@ -28,6 +32,7 @@ afterEach(() => {
   editor?.destroy()
   editor = undefined
   host?.remove()
+  Object.assign(screenIs, { touch: false, phone: false })
   vi.restoreAllMocks()
 })
 
@@ -113,6 +118,18 @@ describe('TableHandles', () => {
       ed.view.dom.blur()
     })
     expect(screen.queryByTestId('table-handles')).toBeNull()
+  })
+
+  it.each([
+    ['none on a phone, whose toolbar lists the operations', { touch: true, phone: true }, 0],
+    ['them in a narrow window with a mouse', { touch: false, phone: true }, 1],
+    ['them on a touch tablet', { touch: true, phone: false }, 1],
+  ])('shows %s', (_, on, count) => {
+    Object.assign(screenIs, on)
+    const ed = setup()
+    render(<TableHandles editor={ed} />)
+    caretIn(ed, 'a')
+    expect(screen.queryAllByTestId('table-handles')).toHaveLength(count)
   })
 
   it('names its four controls and has no a11y violations', async () => {

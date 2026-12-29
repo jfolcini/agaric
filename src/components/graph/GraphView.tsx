@@ -635,6 +635,10 @@ export function GraphView(): React.ReactElement {
           aria-describedby="graph-keyboard-hint"
           tabIndex={0}
           data-testid="graph-svg"
+          // A tap on a node reaches here too, and a drag ends in no click.
+          onClick={(e) => {
+            if ((e.target as Element).closest('g.node') === null) setSelectedPageId(null)
+          }}
           onKeyDown={(e) => {
             if (selectedId === null || !matchesShortcutBinding(e, 'listClearSelection')) return
             e.preventDefault()

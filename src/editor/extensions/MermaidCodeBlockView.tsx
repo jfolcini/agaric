@@ -22,7 +22,7 @@
  */
 
 import { type NodeViewProps, NodeViewContent, NodeViewWrapper } from '@tiptap/react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // Lazy-load MermaidDiagram so mermaid.js stays out of the editor/index chunk
@@ -74,6 +74,14 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
       editor.off('selectionUpdate', syncToSelection)
     }
   }, [editor, getPos, language])
+
+  // The caret was set while the source was hidden, where the browser drops it.
+  // With no selection left, `focus` writes the editor's own back.
+  useLayoutEffect(() => {
+    if (!showSource || !editor.view.hasFocus()) return
+    document.getSelection()?.removeAllRanges()
+    editor.view.focus()
+  }, [showSource, editor])
 
   // Non-mermaid code blocks: render the standard editable code block. The
   // `language-<x>` class mirrors CodeBlockLowlight's default DOM so highlight

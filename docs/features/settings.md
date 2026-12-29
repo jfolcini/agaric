@@ -48,6 +48,7 @@ Settings reopens on the last-used tab; a phone left on its section list opens th
 ## Diagnostics and bug report
 
 *Report a bug* in Settings › About opens a bug-report dialog that shows the exact Markdown body before it is shared.
+What you wrote is kept when the dialog closes, until you open the issue or press *Cancel*.
 The dialog copies the body, opens a prefilled GitHub issue form, and with *Include diagnostic logs* saves a ZIP of the logs to attach.
 *Redact file paths and device ID* is on by default.
 If one panel fails, it alone is replaced by a card saying your data is safe, with *Retry* and *Report this crash*, which opens the same dialog, prefilled.
