@@ -9,7 +9,7 @@
  * in `App.test.tsx`.
  */
 
-import { act, renderHook } from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getPaletteCommand } from '@/hooks/palette-commands'
@@ -283,6 +283,19 @@ describe('useAppDialogs — showShortcuts keydown listener (#754)', () => {
     })
 
     expect(result.current.shortcutsOpen).toBe(true)
+  })
+
+  it('ignores "?" while a window is over the page', () => {
+    const { result } = renderHook(() => useAppDialogs())
+    const overlay = document.createElement('div')
+    overlay.dataset['slot'] = 'dialog-overlay'
+    overlay.dataset['state'] = 'open'
+    document.body.append(overlay)
+    act(() => {
+      fireEvent.keyDown(document.body, { key: '?' })
+    })
+    expect(result.current.shortcutsOpen).toBe(false)
+    overlay.remove()
   })
 
   it('ignores "?" while typing in an input', () => {

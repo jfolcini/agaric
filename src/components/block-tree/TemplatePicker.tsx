@@ -1,168 +1,143 @@
 /**
- * TemplatePicker — floating dialog for selecting a template page.
+ * TemplatePicker — `/template`'s list of template pages: a field to type a name
+ * in over the rows, at the caret, or in a bottom sheet on a phone.
  *
- * Extracted from BlockTree.tsx.  A well-isolated presentational component
- * that receives all data via props.
+ * `data-editor-portal` keeps the roving editor mounted while the field has the
+ * focus (`useEditorBlur`); without it the blur unmounts the editor and the
+ * template has no block to land after.
  */
 
+import type { Editor } from '@tiptap/react'
+import { matchSorter } from 'match-sorter'
 import type React from 'react'
-import { useEffect, useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { EmptyState } from '@/components/common/EmptyState'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { menuRowVariants } from '@/components/ui/menu-row'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
-import { isTabKey } from '@/lib/keyboard-config/keys'
+import { untitledOr } from '@/lib/block-title'
+import { foldForSearch } from '@/lib/fold-for-search'
 import { useNavigationStore } from '@/stores/navigation'
 
 export interface TemplatePickerProps {
+  /** The editor whose caret the list opens at. */
+  editor: Editor | null
   templatePages: Array<{ id: string; content: string; preview: string | null }>
   onSelect: (templatePageId: string) => void
   onClose: () => void
 }
 
-/**
- * Tab / Shift+Tab cycle focus *within* the picker so it honours its
- * aria-modal="true" claim. Without this, Tab escapes to the
- * rest of the document while the dialog still announces itself as modal — a
- * lie to assistive tech.
- */
-function trapTabFocus(dialog: HTMLElement, shiftKey: boolean): void {
-  const buttons = dialog.querySelectorAll<HTMLElement>('button')
-  if (buttons.length === 0) return
-  const first = buttons[0]
-  const last = [...buttons].at(-1)
-  const active = document.activeElement as HTMLElement | null
-  const atEdge = shiftKey ? active === first : active === last
-  if (atEdge || !dialog.contains(active)) {
-    ;(shiftKey ? last : first)?.focus()
-    return
-  }
-  const idx = Array.from(buttons).indexOf(active as HTMLElement)
-  buttons[shiftKey ? idx - 1 : idx + 1]?.focus()
-}
-
-/** ArrowUp/ArrowDown roving focus between the template buttons (wrapping). */
-function moveFocusWithArrows(dialog: HTMLElement, key: 'ArrowDown' | 'ArrowUp'): void {
-  const buttons = dialog.querySelectorAll<HTMLElement>('button')
-  if (buttons.length === 0) return
-  const current = document.activeElement as HTMLElement
-  const idx = Array.from(buttons).indexOf(current)
-  const next =
-    key === 'ArrowDown' ? (idx + 1) % buttons.length : (idx - 1 + buttons.length) % buttons.length
-  buttons[next]?.focus()
-}
+const MANAGE = 'manage-templates'
 
 export function TemplatePicker({
+  editor,
   templatePages,
   onSelect,
   onClose,
 }: TemplatePickerProps): React.ReactElement {
   const { t } = useTranslation()
   const richCallbacks = useRichContentCallbacks()
-  const dialogRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        onClose()
-        return
-      }
-      const dialog = dialogRef.current
-      if (!dialog) return
-      if (isTabKey(e)) {
-        e.preventDefault()
-        e.stopPropagation()
-        trapTabFocus(dialog, e.shiftKey)
-        return
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault()
-        e.stopPropagation()
-        moveFocusWithArrows(dialog, e.key)
-      }
-    }
-    // Capture phase so the picker sees Escape/Arrow keys BEFORE the TipTap
-    // editor's container-level capture listener (useBlockKeyboard attaches a
-    // capture-phase keydown listener on `editor.view.dom.parentElement` that
-    // calls stopPropagation()). A capture-phase listener on `document` fires
-    // before any element-level capture listener below it, so the picker
-    // dependably claims these keys whenever it is open — regardless of
-    // whether focus is still inside the editor (a separate race where the
-    // editor re-focuses itself after mount/auto-focus effects run).
-    document.addEventListener('keydown', handleKeyDown, true)
-    return () => document.removeEventListener('keydown', handleKeyDown, true)
-  }, [onClose])
-
-  useEffect(() => {
-    // Remember whoever was focused before the picker opened (typically the
-    // editor / trigger) so we can restore focus to it on close — the second
-    // half of a real focus trap.
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    const btn = dialogRef.current?.querySelector<HTMLElement>('button')
-    btn?.focus()
-    return () => {
-      previouslyFocused?.focus?.()
-    }
-  }, [])
+  const [typed, setTyped] = useState('')
+  const found =
+    typed.trim() === ''
+      ? templatePages
+      : matchSorter(templatePages, foldForSearch(typed.trim()), {
+          keys: [(page) => foldForSearch(untitledOr(page.content))],
+        })
+  // `null` is the first row, as after each letter.
+  const [highlighted, setHighlighted] = useState<string | null>(null)
+  // Stable: Radix re-anchors whenever this ref's object changes.
+  const caret = useRef({
+    getBoundingClientRect: () => {
+      if (!editor || editor.isDestroyed) return new DOMRect()
+      const c = editor.view.coordsAtPos(editor.state.selection.from)
+      return new DOMRect(c.left, c.top, 0, c.bottom - c.top)
+    },
+  })
 
   return (
-    <>
-      {/* Presentational backdrop: click-to-dismiss only. Keyboard users
-          dismiss via Escape (handled by the document keydown listener above);
-          role="presentation" marks it as non-interactive scenery. */}
-      <div role="presentation" className="fixed inset-0 z-40" onClick={onClose} />
-      <div
-        ref={dialogRef}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA dialog pattern; a native <dialog> needs showModal()/close() imperative control and provides its own backdrop/focus-trap, which would conflict with this custom positioned picker
-        role="dialog"
-        aria-modal="true"
+    <Popover
+      open
+      // A click beside it closes it and presses nothing under it.
+      modal
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      sheetTitle={t('slash.templatePicker')}
+    >
+      <PopoverAnchor virtualRef={caret} />
+      <PopoverContent
+        align="start"
+        className="p-0"
         aria-label={t('slash.templatePicker')}
-        // `data-editor-portal` tells `useEditorBlur` to keep the TipTap editor
-        // mounted while the picker is open (via EDITOR_PORTAL_SELECTORS).
-        // Without it the editor unmounts on button-focus, clearing
-        // `focusedBlockId`, so `handleTemplateSelect` bails out with no
-        // Template inserted and no toast. See -B.
         data-editor-portal=""
-        className="fixed z-50 rounded-md border bg-popover p-2 shadow-(--shadow-floating) left-1/2 top-1/3 -translate-x-1/2 min-w-[200px] max-w-[calc(100vw-2rem)] sm:max-w-[300px] max-sm:left-2 max-sm:right-2 max-sm:translate-x-0"
+        // There is no trigger to hand focus back to, so it goes to the editor,
+        // unless the pick already put it somewhere.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          if (focusIsFree() && editor && !editor.isDestroyed) editor.commands.focus()
+        }}
       >
-        <ScrollArea className="max-h-[60vh]">
-          <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-            {t('slash.selectTemplate')}
-          </p>
-          {templatePages.map((tp) => (
-            <button
-              key={tp.id}
-              type="button"
-              className={menuRowVariants()}
-              onClick={() => onSelect(tp.id)}
-            >
-              {/* One flex item, so the preview stacks under the title and truncates. */}
-              <span className="min-w-0">
-                <span className="font-medium">{tp.content || t('block.untitled')}</span>
-                {tp.preview && (
-                  <span className="block font-note text-xs text-muted-foreground truncate">
-                    {renderRichContent(tp.preview, { inline: true, ...richCallbacks })}
-                  </span>
-                )}
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className={menuRowVariants({ className: 'text-muted-foreground' })}
-            onClick={() => {
-              onClose()
-              useNavigationStore.getState().setView('templates')
+        <Command
+          shouldFilter={false}
+          loop
+          value={highlighted ?? found[0]?.id ?? MANAGE}
+          onValueChange={setHighlighted}
+          label={t('slash.templatePicker')}
+          className="h-auto"
+        >
+          <CommandInput
+            value={typed}
+            onValueChange={(value) => {
+              setTyped(value)
+              setHighlighted(null)
             }}
-          >
-            {t('slash.manageTemplates')}
-          </button>
-        </ScrollArea>
-      </div>
-    </>
+            placeholder={t('templates.search')}
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list opens to take a template's name
+            autoFocus
+          />
+          {found.length === 0 && (
+            <EmptyState compact headingLevel="p" message={t('templates.noSearchResults')} />
+          )}
+          <CommandList label={t('slash.templatePicker')}>
+            <CommandGroup>
+              {found.map((page) => (
+                <CommandItem key={page.id} value={page.id} onSelect={() => onSelect(page.id)}>
+                  {/* One flex item, so the preview stacks under the title and truncates. */}
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{untitledOr(page.content)}</span>
+                    {page.preview && (
+                      <span className="block truncate font-note text-xs text-muted-foreground">
+                        {renderRichContent(page.preview, { inline: true, ...richCallbacks })}
+                      </span>
+                    )}
+                  </span>
+                </CommandItem>
+              ))}
+              <CommandItem
+                value={MANAGE}
+                className="text-muted-foreground"
+                onSelect={() => {
+                  onClose()
+                  useNavigationStore.getState().setView('templates')
+                }}
+              >
+                {t('slash.manageTemplates')}
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }
