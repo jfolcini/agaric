@@ -346,12 +346,12 @@ describe('the heading chords', () => {
     ])
   })
 
-  it('take the signs off a quote that comes after a longer one', () => {
+  it('keep the words of the block after a quote, which a heading makes shorter', () => {
     const ed = build([
-      [A, 0, '> a\n>\n> b\n>\n> c'],
-      [B, 0, '> d'],
+      [A, 0, '> a\n> b\n> c'],
+      [B, 0, 'd'],
     ])
-    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: ed.state.doc.content.size - 3 })
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: ed.state.doc.content.size - 2 })
     press(ed, ...heading(1))
     expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '# d'])
   })

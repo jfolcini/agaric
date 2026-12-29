@@ -752,6 +752,26 @@ describe('LinkEditPopover', () => {
       expect(mockDispatch).toHaveBeenCalledWith(mockTr)
     })
 
+    it('leaves an edited link selected, with no caret put after it', () => {
+      mockCaretAtEnd.mockClear()
+      render(
+        <LinkEditPopover
+          editor={makeEditor()}
+          isEditing
+          initialUrl="https://old.example"
+          initialLabel="words"
+          onClose={onClose}
+          savedSelection={{ from: 5, to: 10 }}
+        />,
+      )
+      const input = screen.getByTestId('link-url-input')
+      fireEvent.change(input, { target: { value: 'https://new.example' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(mockSetLink).toHaveBeenCalledWith({ href: 'https://new.example' })
+      expect(mockCaretAtEnd).not.toHaveBeenCalled()
+    })
+
     it('does not restore selection when savedSelection is null', () => {
       render(
         <LinkEditPopover

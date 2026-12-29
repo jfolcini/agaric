@@ -353,8 +353,18 @@ for (const mode of MODES) {
         await focusBlock(page, 0)
         await page.keyboard.press('End')
       }
-      await page.keyboard.type('/plan now', PACE)
-      await expectStored(page, mode, pageId, ['see https://ab123.local/plan now'])
+      await page.keyboard.type('/plan', PACE)
+      await compose(page, ' and')
+      await compose(page, ' more')
+      await expectStored(page, mode, pageId, ['see https://ab123.local/plan and more'])
+      if (mode === 'Page') await caret(page, 0, 'end')
+      else await focusBlock(page, 0)
+      await page.keyboard.press('Home')
+      for (let n = 0; n < 'see https://ab123.local/plan'.length; n += 1) {
+        await page.keyboard.press('ArrowRight')
+      }
+      await compose(page, ' then')
+      await expectStored(page, mode, pageId, ['see https://ab123.local/plan then and more'])
     })
 
     test('the words composed after an address stay out of its link', async ({ page }) => {

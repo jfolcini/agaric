@@ -53,6 +53,9 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
   chain.run()
 }
 
+/** Code and math, whose backslashes are their own, or a sign Markdown has to escape in other text. */
+const ESCAPED_RE = /(`+)[\s\S]*?\1|\$(?![\s\d])[^$\n]+\$|\\([!-/:-@[-`{-~])/g
+
 /** Make the quote or callout the caret is in one code block of its source: toggled inside it, only the caret's line would be. */
 function quoteToCode(editor: Editor, attributes?: { language: string }): boolean {
   const $from = editor.state?.selection?.$from
@@ -62,7 +65,8 @@ function quoteToCode(editor: Editor, attributes?: { language: string }): boolean
     if (quote.type.name !== 'blockquote') continue
     const from = $from.before(depth)
     const source = serialize({ type: 'doc', content: [quote.toJSON()] } as DocNode)
-    const text = convertBlockContent(source, 'code').split('\n').slice(1, -1).join('\n')
+    const lines = convertBlockContent(source, 'code').split('\n').slice(1, -1)
+    const text = lines.join('\n').replace(ESCAPED_RE, (all, _, sign) => sign ?? all)
     return editor
       .chain()
       .focus()

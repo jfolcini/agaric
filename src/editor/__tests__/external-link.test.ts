@@ -12,6 +12,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import { closeHistory } from '@tiptap/pm/history'
+import { TextSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { ExternalLink, isValidHttpUrl } from '@/editor/extensions/external-link'
@@ -761,6 +762,21 @@ describe('ExternalLink typed addresses (#8020)', () => {
     view.dom.dispatchEvent(new CompositionEvent('compositionend'))
     await vi.waitFor(() => expect(links()).toEqual([address]))
     expect(editor.state.doc.textContent).toBe(typed + steps.at(-1))
+  })
+
+  it.each([
+    ['at the end of its line', ''],
+    ['in the middle of it', ' tail'],
+  ])('keeps a link for the words that come after it in one piece, %s', (_, tail) => {
+    typedIn(`https://a.example/b${tail}`)
+    blur()
+    expect(links()).toEqual(['https://a.example/b'])
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 20)))
+    editor.view.dispatch(editor.state.tr.insertText(' and'))
+    editor.view.dispatch(editor.state.tr.insertText(' more'))
+    blur()
+    expect(links()).toEqual(['https://a.example/b'])
+    expect(editor.state.doc.textContent).toBe(`https://a.example/b and more${tail}`)
   })
 
   it('does not link again what Ctrl+Z unlinked', () => {

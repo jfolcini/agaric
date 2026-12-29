@@ -154,7 +154,11 @@ function typedAddressPlugin(composing: () => boolean): Plugin<Typed | null> {
         const kept = last && { ...last, at: tr.mapping.map(last.at, -1) }
         // An address still to link comes before what is typed after it.
         if (linkTyped(state, kept)) return kept
-        return edited ? { at: state.selection.from, renames: inOwnAddress(old) } : null
+        if (!edited) return null
+        // In a link, where it was edited: the caret can be past the words that came with the edit.
+        const renames = inOwnAddress(old)
+        const at = renames ? tr.mapping.map(old.selection.from, -1) : state.selection.from
+        return { at, renames }
       },
     },
     appendTransaction: (_trs, _old, state) => (composing() ? null : linkLeftAddress(state)),
