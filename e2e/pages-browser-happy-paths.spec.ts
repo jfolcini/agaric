@@ -186,7 +186,7 @@ test('a saved view restores its sort and filter chips, stays out of the list, an
 })
 
 // A rename onto a free title is covered by `rename-invalidation.spec.ts`.
-test('renaming a page in its header onto an existing title is refused and keeps the old title @pages', async ({
+test('renaming a page in its header onto an existing title is refused and leaves the page its old title @pages', async ({
   page,
 }) => {
   const title = page.locator('[aria-label="Page title"]')
@@ -200,7 +200,8 @@ test('renaming a page in its header onto an existing title is refused and keeps 
       .locator('[data-sonner-toast]')
       .getByText('A page with this title already exists in this space', { exact: true }),
   ).toBeVisible()
-  await expect(title).toHaveText('Projects')
+  await expect(title).toHaveText('Meetings')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
   // The refusal is logged on purpose.
   await expect
     .poll(() => getConsoleErrors(page))
@@ -235,7 +236,8 @@ test('renaming a page in its header onto another case of a taken title is refuse
       .locator('[data-sonner-toast]')
       .getByText('A page with this title already exists in this space', { exact: true }),
   ).toBeVisible()
-  await expect(title).toHaveText('Projects')
+  await expect(title).toHaveText('MEETINGS')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
   await expect
     .poll(() => getConsoleErrors(page))
     .toEqual([expect.stringContaining('Failed to rename page')])
