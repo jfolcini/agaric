@@ -262,7 +262,7 @@ export function unfoldOver(
   const index = blockIndex(state.doc, id)
   if (index === null) return
   const above = collapsedAbove(state.doc, index, stateOf(state).collapsed)
-  if (above.size > 0) dispatch(state.tr.setMeta(pageCollapseKey, [...above]))
+  dispatch(state.tr.setMeta(pageCollapseKey, [...above]))
 }
 
 function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
