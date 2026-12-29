@@ -200,7 +200,7 @@ describe('formatBytes', () => {
   ])('writes the number and the unit as %s does', async (language, bytes, kilo, mega) => {
     await i18n.changeLanguage(language)
     try {
-      expect([512, 1536, 5_242_880].map(formatBytes)).toEqual([bytes, kilo, mega])
+      expect([512, 1536, 5_242_880].map((size) => formatBytes(size))).toEqual([bytes, kilo, mega])
     } finally {
       await i18n.changeLanguage('en')
     }

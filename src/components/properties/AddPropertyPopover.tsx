@@ -35,7 +35,12 @@ import { isInlinePropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inli
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
-import { formatPropertyName, selectOptionsJson, valueTypeLabel } from '@/lib/property-utils'
+import {
+  formatPropertyName,
+  matchesPropertyName,
+  selectOptionsJson,
+  valueTypeLabel,
+} from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
@@ -109,19 +114,22 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
-  // A name that is another spelling of a property's is that property.
-  const newKey = knownSpelling(typedPropertyKey(defSearch), [
-    ...definitions.map((d) => d.key),
-    ...heldKeys,
-    ...NON_DELETABLE_PROPERTIES,
-  ])
+  // A name that is another spelling of a property's, or the one a listed property
+  // shows under, is that property.
+  const knownKeys = [...definitions.map((d) => d.key), ...heldKeys, ...NON_DELETABLE_PROPERTIES]
+  const spelled = knownSpelling(typedPropertyKey(defSearch), knownKeys)
+  const typedName = foldForSearch(defSearch.trim())
+  const shown = definitions.find((d) => foldForSearch(formatPropertyName(d.key)) === typedName)
+  const newKey = shown && !knownKeys.includes(spelled) ? shown.key : spelled
 
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence
   // (`café-visits` matching `cafe`), otherwise the picker shows
   // the matching definition AND the `t('pageProperty.createButton')`
   // suggestion at the same time.
-  const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, newKey))
+  const filteredDefs = definitions.filter(
+    (d) => matchesSearchFolded(d.key, newKey) || matchesPropertyName(d.key, defSearch.trim()),
+  )
 
   const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)

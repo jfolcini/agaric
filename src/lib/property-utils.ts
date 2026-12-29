@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { CalendarPlus, CheckCircle2, Clock, MapPin, Repeat, User } from 'lucide-react'
 
 import { DATE_ICONS } from '@/lib/date-icons'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { i18n } from '@/lib/i18n'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 
@@ -16,6 +17,11 @@ export function formatPropertyName(key: string): string {
   if (NON_DELETABLE_PROPERTIES.has(key))
     return i18n.t(`propertiesView.builtinName.${catalogName(key)}`)
   return key.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+/** Whether `typed` is part of the property's key or of the name it shows under. */
+export function matchesPropertyName(key: string, typed: string): boolean {
+  return matchesSearchFolded(key, typed) || matchesSearchFolded(formatPropertyName(key), typed)
 }
 
 /** Catalog keys are camelCase: `repeat-until` and `due_date` read `repeatUntil` and `dueDate`. */

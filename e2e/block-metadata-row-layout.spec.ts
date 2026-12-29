@@ -16,6 +16,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
+  ipc,
   openPage,
   openPageMobile,
   replaceEditorText,
@@ -188,6 +189,27 @@ test.describe('Block metadata row layout, phone (#5332) @editor @mobile', () => 
     const editor = page.locator('[data-testid="block-editor"] .ProseMirror')
     await expect(editor).toBeVisible()
     expect((await box(editor)).height).toBe(before)
+  })
+
+  test('the checkbox of an embedded task stands on its first line, its chips under the last', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const { ids } = await seedPage(page, 'Embedded', [
+      [0, 'An embedded task with words enough to wrap onto a second row on a phone'],
+    ])
+    await ipc(page, 'set_todo_state', { blockId: ids[0], state: 'TODO' })
+    await ipc(page, 'set_priority', { blockId: ids[0], level: '1' })
+    await seedPage(page, 'Host', [[0, `{{embed ((${ids[0]}))}}`]])
+    await openPageMobile(page, 'Host')
+    const row = page.locator(`[data-embed-block-id="${ids[0]}"]`)
+    const lines = await lineCentres(row.locator('.embed-row-text'))
+    expect(lines).toHaveLength(2)
+    const checkbox = await box(row.getByTestId('task-marker'))
+    // An embed's smaller type has a line 4 px shorter than the one the checkbox centres on.
+    expect(Math.abs(checkbox.y + checkbox.height / 2 - (lines[0] as number))).toBeLessThanOrEqual(2)
+    const chips = await box(row.getByTestId('block-metadata-row'))
+    expect(chips.y - (lines[1] as number)).toBeLessThanOrEqual(16)
   })
 })
 

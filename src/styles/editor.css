@@ -176,7 +176,8 @@
    block, so they read as that block's (#5928): its text box drops its bottom
    padding, and the chips row takes that space below itself. Static and
    editing boxes alike, so focus does not move the chips. */
-.block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror) {
+.block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror),
+.embed-row-text:has(+ .block-metadata-row) {
   padding-bottom: 0;
 }
 .block-tree .block-metadata-row {

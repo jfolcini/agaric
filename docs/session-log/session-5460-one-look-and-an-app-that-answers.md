@@ -19,3 +19,12 @@ Traps:
 - sonner's stylesheet is outside every layer, so a utility needs `!` to win over it.
 - Right-to-left alignment and the ring on Page Down show only in WebKit: two `it`s in `e2e-tauri/smoke.e2e.ts`.
 - A mock op for a property holds no value, so History's date is a unit test, not a browser one.
+
+Review, all in what the fixes touched:
+
+- An embedded task's checkbox slot had grown on touch and its text had not: the row takes `--block-pad` too. Fixed.
+- Built-ins were shown by a translated name and searched by key: `matchesPropertyName` looks in both. A user can still create a property under the translated name of a built-in that the picker does not list. Fixed.
+- Sizes in a bug report followed the app's language, and the report is English. Fixed.
+- `formatSize` is a second name of `formatBytes`. Kept: it was there before, and its tests hold it.
+
+Suites: whole Vitest and mock Playwright, the changed areas on the bridge, the smoke spec on WebKitGTK, and mutation of `agenda-sort`, `date-utils` and `history-utils` without a survivor.

@@ -59,16 +59,16 @@ const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
  *   formatBytes(2048)      -> "2.0 KB"
  *   formatBytes(5_242_880) -> "5.0 MB"
  *
- * The number and the unit are the app language's: "5,0 MB", "5,0 Mo".
+ * The number and the unit are the app language's ("5,0 MB", "5,0 Mo"), or `locale`'s.
  */
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale = getAppLocaleTag()): string {
   const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0
   const i = Math.min(
     SIZE_UNITS.length - 1,
     Math.floor(Math.log(Math.max(size, 1)) / Math.log(1024)),
   )
   const digits = i === 0 ? 0 : 1
-  const parts = new Intl.NumberFormat(getAppLocaleTag(), {
+  const parts = new Intl.NumberFormat(locale, {
     style: 'unit',
     unit: SIZE_UNITS[i],
     unitDisplay: 'narrow',

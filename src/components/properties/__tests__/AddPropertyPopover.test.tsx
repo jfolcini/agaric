@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import type { PropertyDefinition } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
@@ -99,6 +99,41 @@ describe('AddPropertyPopover', () => {
     )
     await user.type(screen.getByLabelText(t('pageProperty.searchLabel')), `${typed}{Enter}`)
     expect(onAdd.mock.calls.map(([def]) => def.key)).toEqual(expected === null ? [] : [expected])
+  })
+
+  it('finds a built-in by the name the app’s language gives it, and by its key', async () => {
+    const english = t('propertiesView.builtinName.meetingDate')
+    i18n.addResource(
+      'en',
+      'translation',
+      'propertiesView.builtinName.meetingDate',
+      'Tag des Treffens',
+    )
+    try {
+      const user = userEvent.setup()
+      render(
+        <AddPropertyPopover
+          heldKeys={[]}
+          definitions={[makeDef('meeting_date'), makeDef('rate')]}
+          onAdd={vi.fn()}
+          open
+          onOpenChange={vi.fn()}
+        />,
+      )
+      const search = screen.getByLabelText(t('pageProperty.searchLabel'))
+      for (const typed of ['tag des', 'Tag des Treffens', 'meeting']) {
+        await user.clear(search)
+        await user.type(search, typed)
+        expect(screen.getByRole('button', { name: /Tag des Treffens/ })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Rate/ })).not.toBeInTheDocument()
+        // The whole name is that property, so there is none to create.
+        expect(screen.queryAllByRole('button', { name: /^Create/ })).toHaveLength(
+          typed === 'Tag des Treffens' ? 0 : 1,
+        )
+      }
+    } finally {
+      i18n.addResource('en', 'translation', 'propertiesView.builtinName.meetingDate', english)
+    }
   })
 
   it.each([
