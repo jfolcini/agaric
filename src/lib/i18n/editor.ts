@@ -433,6 +433,13 @@ export const editor: Record<string, string> = {
   'pdfViewer.saved': 'Saved annotated copy',
   'pdfViewer.saveFailed': 'Failed to save annotated PDF',
 
+  // Translators: question asked on closing the PDF viewer with highlights or comments not yet
+  // saved. Its buttons: pdfViewer.save, discard (drops them) and keepReading (stays in the viewer).
+  'pdfViewer.unsavedTitle': 'Save your highlights and comments?',
+  'pdfViewer.unsavedBody': 'They are not in the PDF yet. Discarding them leaves the PDF as it was.',
+  'pdfViewer.discard': 'Discard',
+  'pdfViewer.keepReading': 'Keep reading',
+
   // Translators: each saved highlight or comment also becomes a block. annotationBlocksFailed is
   // a toast. source and sourceUnknown = chip under such a block naming the PDF and page
   // ("p." = page, abbreviated), when the file name is known or not; …Label = their aria-labels.

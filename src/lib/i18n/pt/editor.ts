@@ -258,6 +258,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Salvando PDF anotado…',
   'pdfViewer.saved': 'Cópia anotada salva',
   'pdfViewer.saveFailed': 'Não foi possível salvar o PDF anotado',
+  'pdfViewer.unsavedTitle': 'Salvar seus realces e comentários?',
+  'pdfViewer.unsavedBody':
+    'Eles ainda não estão no PDF. Se você os descartar, o PDF fica como estava.',
+  'pdfViewer.discard': 'Descartar',
+  'pdfViewer.keepReading': 'Continuar lendo',
   'pdfViewer.annotationBlocksFailed':
     'Realces e comentários salvos no PDF, mas não adicionados como blocos',
   'pdfViewer.source': '{{filename}} · p. {{page}}',

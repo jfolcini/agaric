@@ -1,10 +1,13 @@
+import type { Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { attachFile, expect, openPage, test, waitForBoot } from './helpers'
+import { attachFile, expect, ipc, openPage, pinPdfComment, test, waitForBoot } from './helpers'
 
 /**
  * The PDF viewer's page keys (`PdfViewerDialog`): ArrowRight / PageDown go to
  * the next page, ArrowLeft / PageUp to the previous one, Home / End to the
- * first and last. The page indicator shows where the viewer is.
+ * first and last. The page indicator shows where the viewer is. Escape ends the
+ * tool in use first, and closing with marks that are not saved asks.
  *
  * Seed data (tauri-mock): BLOCK_GS_1, the first child of "Getting Started".
  */
@@ -66,4 +69,61 @@ test('PDF viewer: arrow, Page and Home / End keys move between pages @attachment
     await page.keyboard.press(key)
     await expect(indicator, `after ${key}`).toHaveText(expected)
   }
+})
+
+test.describe('Closing the PDF reader keeps what was marked in it @attachments', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'report.pdf', 'application/pdf', pdfOfPages(1))
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Open file report.pdf' }).click()
+    await expect(page.getByTestId('pdf-page-indicator')).toContainText('1 / 1', { timeout: 15000 })
+  })
+
+  const question = (page: Page) =>
+    page.getByRole('alertdialog', { name: 'Save your highlights and comments?' })
+
+  test('Escape ends the comment, then asks, and Save keeps it', async ({ page }) => {
+    await page.getByTestId('pdf-tool-comment').click()
+    await pinPdfComment(page, 1, 'Ask Ana')
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('pdf-tool-comment')).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('.freeTextEditor')).toHaveText('Ask Ana')
+    await expect(question(page)).toBeHidden()
+
+    await page.keyboard.press('Escape')
+    await question(page).getByRole('button', { name: 'Keep reading' }).click()
+    await expect(question(page)).toBeHidden()
+    await expect(page.locator('.freeTextEditor')).toHaveText('Ask Ana')
+
+    await page.keyboard.press('Escape')
+    await question(page).getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    const rows = await ipc<Array<{ filename: string }>>(page, 'list_attachments', {
+      blockId: BLOCK_GS_1,
+    })
+    expect(rows.map((r) => r.filename)).toEqual(['report (annotated).pdf'])
+
+    // The saved comment is no change of its own: nothing to ask about.
+    await page.getByRole('button', { name: 'Open file report (annotated).pdf' }).click()
+    await expect(page.getByTestId('pdf-page-indicator')).toContainText('1 / 1', { timeout: 15000 })
+    await page.getByTestId('pdf-tool-comment').click()
+    await expect(page.locator('.freeTextEditor')).toHaveText('Ask Ana')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+  })
+
+  test('a press beside the reader with a comment being typed asks', async ({ page }) => {
+    await page.getByTestId('pdf-tool-comment').click()
+    await pinPdfComment(page, 1, 'Ask Ana')
+    await page.mouse.click(5, 5)
+    await question(page).getByRole('button', { name: 'Discard' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    const rows = await ipc<Array<{ filename: string }>>(page, 'list_attachments', {
+      blockId: BLOCK_GS_1,
+    })
+    expect(rows.map((r) => r.filename)).toEqual(['report.pdf'])
+  })
 })

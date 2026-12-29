@@ -260,6 +260,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Enregistrement du PDF annoté…',
   'pdfViewer.saved': 'Copie annotée enregistrée',
   'pdfViewer.saveFailed': 'Impossible d’enregistrer le PDF annoté',
+  'pdfViewer.unsavedTitle': 'Enregistrer vos surlignages et commentaires\u00A0?',
+  'pdfViewer.unsavedBody':
+    'Ils ne sont pas encore dans le PDF. Si vous les abandonnez, le PDF reste tel qu’il était.',
+  'pdfViewer.discard': 'Abandonner',
+  'pdfViewer.keepReading': 'Continuer la lecture',
   'pdfViewer.annotationBlocksFailed':
     'Surlignages et commentaires enregistrés dans le PDF, mais non ajoutés en tant que blocs',
   'pdfViewer.source': '{{filename}} · p. {{page}}',
