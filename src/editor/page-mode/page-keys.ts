@@ -407,7 +407,7 @@ const joinForward: Command = (state, dispatch, view) => {
   const index = $from.index(0)
   const hides = isCollapsed(state, blockIdOf($from.node(1)) as string)
   const next = hides ? subtreeEnd(state.doc, index) : index + 1
-  const edge = next < state.doc.childCount ? edgeOf(state.doc, next, 1) : null
+  const edge = edgeOf(state.doc, next, 1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   if (next === index + 1) return joinTextblockForward(state, dispatch, view)
   if (next < state.doc.childCount) {

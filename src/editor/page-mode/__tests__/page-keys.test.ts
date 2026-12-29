@@ -26,6 +26,7 @@ import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { pageDocContent, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import {
   indentBlocks,
+  joinBackward,
   outdentBlocks,
   pickerOpen,
   splitPageBlock,
@@ -667,14 +668,16 @@ describe('Enter at the end of a block', () => {
   })
 
   it('keeps the text of the line it is pressed in: a quote’s last, one of three pieces, and one selected from', () => {
-    const listed = build([[A, 0, '> - a\n> - b']])
-    listed.commands.setTextSelection(listed.state.doc.content.size - 5)
-    listed.view.dispatch(
-      listed.state.tr.delete(listed.state.selection.from - 1, listed.state.selection.from),
-    )
-    press(listed, 'Enter')
-    expect(rowsOf(listed.state.doc)).toHaveLength(1)
-    listed.destroy()
+    const cells = build([[A, 0, '| x | y |\n| --- | --- |\n| 1 | |']])
+    cells.commands.setTextSelection(cells.state.doc.content.size - 5)
+    expect(cells.state.selection.$from.parent.childCount).toBe(0)
+    const table = cells.state.doc
+    press(cells, 'Enter')
+    expect(rowsOf(cells.state.doc)).toHaveLength(1)
+    expect(cells.state.doc.textContent).toBe(table.textContent)
+    expect(cells.state.doc.child(0).child(0).lastChild?.childCount).toBe(2)
+    expect(cells.state.doc.child(0).childCount).toBe(1)
+    cells.destroy()
 
     const quoted = build([[A, 0, '> a\n>\n> said']])
     quoted.commands.setTextSelection(quoted.state.doc.content.size - 3)
@@ -759,10 +762,11 @@ describe('a selected divider or image', () => {
     const ed = build([[A, 0, EQUATION]])
     select(ed, 'math_block')
     type(ed, 'x')
+    expect(splitPageBlock(ed.state, ed.view.dispatch)).toBe(false)
     expect(texts(ed)).toEqual([EQUATION])
   })
 
-  it('asked without a dispatch, as a check, Enter there and past a quote changes nothing', () => {
+  it('asked without a dispatch, as a check, the keys around it change nothing', () => {
     const ed = build([
       [A, 0, '---'],
       [B, 0, '> a\n>\n> b'],
@@ -773,7 +777,17 @@ describe('a selected divider or image', () => {
     expect(splitPageBlock(ed.state)).toBe(true)
     select(ed, 'horizontalRule')
     expect(splitPageBlock(ed.state)).toBe(true)
+    expect(writeAtEnd(ed.state)).toBe(true)
     expect(rowsOf(ed.state.doc)).toHaveLength(2)
+    ed.destroy()
+
+    const under = build([
+      [A, 0, '---'],
+      [B, 0, 'b'],
+    ])
+    caret(under, 1, 0)
+    expect(joinBackward(under.state)).toBe(true)
+    expect(nodeSelected(under)).toBeNull()
   })
 })
 

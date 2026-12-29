@@ -15,6 +15,7 @@ import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
 import Highlight from '@tiptap/extension-highlight'
+import HorizontalRule from '@tiptap/extension-horizontal-rule'
 import Italic from '@tiptap/extension-italic'
 import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
@@ -2130,17 +2131,17 @@ describe('MarkdownReveal and a double click (#6694)', () => {
   )
 
   it('leaves a third press on no line to the browser: on a divider, or where the editor finds no place', () => {
-    const ed = createEditor('---\n\nnext')
+    const ed = createEditor('---\n\nnext', [HorizontalRule])
     layOutLine(ed)
     ed.commands.setTextSelection(3)
     expect(doubleClick(ed, 0, 3)).toBe(false)
     release()
-    const before = range(ed)
     press(ed, 0, 3)
-    expect(range(ed)).toEqual(before)
+    // ProseMirror's own: the divider.
+    expect(ed.state.selection).toBeInstanceOf(NodeSelection)
     ed.view.posAtCoords = () => null
     press(ed, 3, 3)
-    expect(range(ed)).toEqual(before)
+    expect(range(ed)).toEqual([0, 1])
   })
 
   it('keeps the word the browser selects when the editor writes its selection before reading it', () => {

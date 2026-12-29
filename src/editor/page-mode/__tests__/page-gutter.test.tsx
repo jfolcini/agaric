@@ -628,6 +628,15 @@ describe('a press beside the text', () => {
     expect(editor.view.hasFocus()).toBe(true)
   })
 
+  it('beside a block whose text is not drawn, a query say, puts the caret at the start of it', () => {
+    const { container, at, ends, posAt } = layOut()
+    const content = blockEl(container, B).querySelector('.page-block-content') as Element
+    vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(new DOMRect(64, 60, 576, 0))
+    at(300, 60)
+    expect(ends()[1]).toEqual([B, 0])
+    expect(posAt).not.toHaveBeenCalled()
+  })
+
   it('passes over the blocks a collapsed one hides', () => {
     const { container, at, ends } = layOut()
     act(() => {
