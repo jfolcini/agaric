@@ -735,7 +735,10 @@ describe('KeyboardTab — quick capture shortcut', () => {
   })
 
   it('a chord the OS refuses toasts and is not stored', async () => {
-    mockShortcutRegister.mockRejectedValueOnce(new Error('shortcut conflict'))
+    // Twice: a chord the app itself still holds is released and tried again.
+    mockShortcutRegister
+      .mockRejectedValueOnce(new Error('shortcut conflict'))
+      .mockRejectedValueOnce(new Error('shortcut conflict'))
     const user = userEvent.setup()
     render(<KeyboardTab />)
 

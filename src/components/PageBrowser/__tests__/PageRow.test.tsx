@@ -152,7 +152,7 @@ describe('PageRow', () => {
   it.each([
     ['[data-metadata-inbound]', '5 inbound links'],
     ['[data-metadata-children]', '12 child blocks'],
-    ['[data-metadata-relative]', 'Last modified 3d'],
+    ['[data-metadata-relative]', 'Last modified 3 days ago'],
   ])('names the %s value in a tooltip', async (selector, label) => {
     const user = userEvent.setup()
     const { container } = render(<PageRow {...baseProps()} />)
@@ -583,8 +583,10 @@ describe('formatRelativeShort', () => {
   ])('writes the age in %s', async (language, days, months) => {
     await i18n.changeLanguage(language)
     try {
-      expect(formatRelativeShort('2026-05-18T12:00:00Z', NOW)).toBe(days)
-      expect(formatRelativeShort('2026-01-01T00:00:00Z', NOW)).toBe(months)
+      // Its spaces are no-break ones.
+      const age = (at: string) => formatRelativeShort(at, NOW).replace(/\s/g, ' ')
+      expect(age('2026-05-18T12:00:00Z')).toBe(days)
+      expect(age('2026-01-01T00:00:00Z')).toBe(months)
     } finally {
       await i18n.changeLanguage('en')
     }
