@@ -261,7 +261,7 @@ export function KeyboardTab(): React.ReactElement {
                           ) : (
                             <span className="inline-flex flex-wrap items-center gap-1">
                               {shortcut.keys === '' ? (
-                                <span className="text-muted-foreground">
+                                <span className="text-sm text-muted-foreground">
                                   {t('keyboard.settings.noKey')}
                                 </span>
                               ) : (

@@ -161,7 +161,7 @@ export function useBlockZoomEmptySeed({
         const dropIfEmpty = () =>
           void deleteBlockIfLeakedEmpty({
             blockId: result.id,
-            zoomedBlockId: null,
+            zoomedBlockId: currentContextRef.current?.zoomedBlockId ?? null,
             spaceId,
             remove: pageStore.getState().remove,
             readBlocks: () => pageStore.getState().blocks,

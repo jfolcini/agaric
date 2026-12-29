@@ -4686,7 +4686,7 @@ describe('BlockTree moves over a folded heading (#7040)', () => {
 })
 
 // =========================================================================
-// handleIndent / handleDedent (Ctrl+Shift+ArrowRight / ArrowLeft in block tree context)
+// handleIndent / handleDedent
 // =========================================================================
 
 describe('BlockTree handleIndent / handleDedent', () => {

@@ -180,6 +180,29 @@ for (const mode of MODES) {
       })
     })
 
+    test('Backspace takes back an Enter at the start: the line keeps its date and its links', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Pay rent']])
+      const link = `see ((${ids[0]}))`
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content: link,
+        parentId: pageId,
+        index: null,
+        scope: SCOPE,
+      })
+      await ipc(page, 'set_due_date', { blockId: ids[0], date: '2027-01-15' })
+      await show(page, mode)
+      await edit(page, mode, ids, 0, 0)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('Re')
+
+      await expectStored(page, pageId, ['RePay rent', link])
+      expect(await rowOf(page, pageId, ids[0] as string)).toMatchObject({ due_date: '2027-01-15' })
+    })
+
     test('Enter after a list with no result starts the next line and keeps the words', async ({
       page,
     }) => {
@@ -334,6 +357,56 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     })
     await page.keyboard.press('Escape')
     await expectStored(page, pageId, ['first', 'done', 'next thing'])
+  })
+
+  test('Backspace takes back an Enter at the start of a dated task', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Pay rent']])
+    await setTask(page, ids[0] as string)
+    await ipc(page, 'set_due_date', { blockId: ids[0], date: '2027-01-15' })
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.press('Enter')
+    await expectStored(page, pageId, [' {TODO}', 'Pay rent {TODO}'])
+    // The first takes the line's checkbox off, the second the empty task above, whose checkbox it gets.
+    await page.keyboard.press('Backspace')
+    await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
+    await outlastUndoGroup()
+    await page.keyboard.press('Backspace')
+
+    await expectStored(page, pageId, ['Pay rent {TODO}'])
+    expect(await rowOf(page, pageId, ids[0] as string)).toMatchObject({ due_date: '2027-01-15' })
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
+  })
+
+  test('Enter before a typed property shows what is stored of the line', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [[0, 'red']])
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.type('color:: ')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await expect(editor(page)).toHaveText('')
+    await page.keyboard.type('!')
+    await expectStored(page, pageId, ['', '!'])
+  })
+
+  test('zooming into an empty line leaves a line to write on', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [[0, 'Alpha']])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await settleBackend(page)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('hello words')
+    await expectStored(page, pageId, ['Alpha', '', '>hello words'])
+    // The same from the line the zoom made.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Alt+.')
+    await settleBackend(page)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('and more')
+    await expectStored(page, pageId, ['Alpha', '', '>hello words', '>', '>>and more'])
   })
 
   test('the arrows step from the end of a line to the start of the next and back', async ({

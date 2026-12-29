@@ -1436,7 +1436,7 @@ export function BlockTree({
     }
 
     // A block deliberately left blank by one step of an interaction that will
-    // write back into it: an Enter-at-line-start split's source (deleting it
+    // write back into it: the source of an Enter with all its text selected (deleting it
     // would make the keystroke a visible no-op), a block whose only text was a
     // `/query` / `/assignee` / `/voice` trigger a dialog consumed, one the editor
     // left to run the page's undo, or one Backspace is already deleting.

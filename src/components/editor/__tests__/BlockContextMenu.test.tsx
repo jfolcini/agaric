@@ -599,16 +599,16 @@ describe('BlockContextMenu', () => {
     })
 
     it('reflects a user rebind of a context-menu action', async () => {
-      // Rebind "indent" from the default Ctrl+Shift+→ to Alt+Shift+→.
+      // Indent block has no default key; its row shows Tab until it gets one.
       const user = userEvent.setup()
       setCustomShortcut('indentBlock', 'Alt + Shift + Arrow Right')
       renderMenu()
       const menu = screen.getByRole('menu')
       // Indent lives behind the "Move & arrange" disclosure; expand to reveal it.
       await expandMoveArrange(user)
-      // The remapped binding is shown; the stale default is gone.
+      // The key given to it is shown in Tab's place.
       expect(within(menu).getByText('Alt+Shift+→')).toBeInTheDocument()
-      expect(within(menu).queryByText('Ctrl+Shift+→')).not.toBeInTheDocument()
+      expect(within(menu).queryByText('Tab')).not.toBeInTheDocument()
     })
 
     it('uses the ⌘ glyph for the Ctrl modifier on macOS', () => {

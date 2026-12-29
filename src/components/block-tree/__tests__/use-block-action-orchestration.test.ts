@@ -18,6 +18,7 @@ import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/latency-sample', () => ({ logLatencySample: vi.fn() }))
@@ -1089,6 +1090,18 @@ describe('useBlockActionOrchestration handleMergeWithNext', () => {
     expect(params.setFocused).not.toHaveBeenCalled()
   })
 
+  it('joins the first sub-item to an empty line, which keeps the others', async () => {
+    const child = { parent_id: 'B', depth: 1 }
+    const { params, press } = atEndOfB('', page(child))
+
+    await press()
+
+    expect(params.remove).not.toHaveBeenCalled()
+    expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('C', 'B', 'Charlie', {
+      baseText: 'Beta',
+    })
+  })
+
   it('joins nothing to the page’s last line, nor code, a table, a divider or a folded line', async () => {
     const actual = await vi.importActual<typeof import('@/editor/markdown-serializer')>(
       '@/editor/markdown-serializer',
@@ -1178,6 +1191,82 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     // The delete is `merge_blocks`' own, not a second write from the hook.
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.setFocused).toHaveBeenCalledWith('A')
+  })
+
+  describe('under an empty line', () => {
+    /** B holds text under an empty A; `carries` is what the backend has on A. */
+    function underEmpty(
+      above: Partial<FlatBlock>,
+      carries: { properties?: string[]; tags?: string[] },
+    ) {
+      const none = { status: 'ok', data: [] } as never
+      vi.spyOn(commands, 'getProperties').mockResolvedValue({
+        status: 'ok',
+        data: (carries.properties ?? []).map((key) => ({ key })),
+      } as never)
+      vi.spyOn(commands, 'listTagsForBlock').mockResolvedValue({
+        status: 'ok',
+        data: carries.tags ?? [],
+      } as never)
+      vi.spyOn(commands, 'listAttachments').mockResolvedValue(none)
+      vi.spyOn(commands, 'getBacklinks').mockResolvedValue({
+        status: 'ok',
+        data: { items: [] },
+      } as never)
+      const setTodo = vi
+        .spyOn(commands, 'setTodoState')
+        .mockResolvedValue({ status: 'ok', data: { op_refs: [] } } as never)
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      const blocks = [
+        makeBlock({ id: 'A', depth: 0, content: '', ...above }),
+        makeBlock({ id: 'B', depth: 0, content: 'Beta', due_date: '2027-01-15' }),
+      ]
+      pageStore.setState({ blocks })
+      const params = makeDefaultParams({ blocks, collapsedVisible: blocks })
+      const { result } = renderHook(() => useBlockActionOrchestration(params))
+      return { params, setTodo, press: () => act(() => result.current.handleMergeWithPrev()) }
+    }
+
+    it('takes the line away and leaves the block and its editor as they are', async () => {
+      const { params, press } = underEmpty({}, {})
+      await press()
+      expect(params.remove).toHaveBeenCalledExactlyOnceWith('A')
+      expect(params.mergeInto).not.toHaveBeenCalled()
+      expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
+    })
+
+    it('gives the block the checkbox the line had', async () => {
+      const { params, press, setTodo } = underEmpty(
+        { todo_state: 'TODO' },
+        { properties: ['created_at'] },
+      )
+      await press()
+      expect(params.remove).toHaveBeenCalledExactlyOnceWith('A')
+      expect(setTodo.mock.calls.map(([id, state]) => [id, state])).toEqual([['B', 'TODO']])
+      expect(pageStore.getState().blocksById.get('B')).toMatchObject({
+        todo_state: 'TODO',
+        due_date: '2027-01-15',
+      })
+    })
+
+    it('gives the block the list style the line had', async () => {
+      shownStyles.set('A', 'ordered')
+      const { params, press } = underEmpty({}, { properties: ['listStyle'] })
+      await press()
+      expect(params.remove).toHaveBeenCalledExactlyOnceWith('A')
+      expect(shownStyles.get('B')).toBe('ordered')
+    })
+
+    it.each([
+      { what: 'a tag', above: {}, carries: { tags: ['T'] } },
+      { what: 'a property', above: {}, carries: { properties: ['author'] } },
+      { what: 'a date', above: { due_date: '2027-02-01' }, carries: {} },
+    ])('joins a line that holds $what, which stays', async ({ above, carries }) => {
+      const { params, press } = underEmpty(above, carries)
+      await press()
+      expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('B', 'A', 'Beta', { baseText: '' })
+      expect(params.remove).not.toHaveBeenCalled()
+    })
   })
 
   // #921 f2 — a plain string concat would re-parse the current block's leading

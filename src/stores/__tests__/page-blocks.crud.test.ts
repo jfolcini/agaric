@@ -1101,6 +1101,32 @@ describe('PageBlockStore', () => {
       ])
     })
 
+    it('sends a second block above the same anchor once the first is made, which its slot counts', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', position: 0 })] })
+      const answers: (() => void)[] = []
+      stubInvoke(mockedInvoke, {
+        create_block: (args) =>
+          new Promise((resolve) => {
+            const { blockId } = args as { blockId: string }
+            answers.push(() => resolve(withOps(makeBlockRow({ id: blockId, content: '' }))))
+          }),
+      })
+      const slots = () =>
+        mockedInvoke.mock.calls
+          .filter(([cmd]) => cmd === 'create_block')
+          .map(([, args]) => (args as { index: number }).index)
+
+      const first = store.getState().createAbove('A', 'NEW1')
+      const second = store.getState().createAbove('A', 'NEW2')
+      await vi.waitFor(() => expect(answers).toHaveLength(1))
+      expect(slots()).toEqual([0])
+      answers[0]?.()
+      await first
+      await vi.waitFor(() => expect(slots()).toEqual([0, 1]))
+      answers[1]?.()
+      await second
+    })
+
     it('takes the block back when the create fails', async () => {
       store.setState({ blocks: [makeBlock({ id: 'A', position: 0 })] })
       stubInvoke(mockedInvoke, { create_block: () => Promise.reject(new Error('fail')) })
