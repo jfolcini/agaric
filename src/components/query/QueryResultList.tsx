@@ -83,7 +83,7 @@ export function QueryResultList({
   const listId = useId()
   const listRef = useRef<HTMLUListElement>(null)
   useKeepListFocus(listRef)
-  const { focusedIndex, handleKeyDown } = useListKeyboardNavigation({
+  const { focusedIndex, setFocusedIndex, handleKeyDown } = useListKeyboardNavigation({
     itemCount: results.length,
     // One list: a task that leaves it, or a page more, clamps the cursor, not resets it.
     resetKey: listId,
@@ -146,6 +146,10 @@ export function QueryResultList({
               aria-label={rowLabel}
               // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focusable row itself, see above
               tabIndex={index === focusedIndex ? 0 : -1}
+              // A row focused from outside, as after *Show all*, is where the arrows go on from.
+              onFocus={(e) => {
+                if (e.target === e.currentTarget) setFocusedIndex(index)
+              }}
               onClick={(e) => {
                 e.stopPropagation()
                 // A tap that closes a date's sheet reaches the row through React's tree.

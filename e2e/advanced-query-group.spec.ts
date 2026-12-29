@@ -245,6 +245,8 @@ test(
     await group.first().getByRole('button', { name: 'Show all 12', exact: true }).press('Enter')
     await expect(rows).toHaveText(sorted)
     await expect(rows.nth(10)).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(11)).toBeFocused()
     await expect(group.getByRole('button', { name: /Show all|Load more/ })).toHaveCount(0)
 
     // A ticked task leaves the open group's rows as it leaves its count.
