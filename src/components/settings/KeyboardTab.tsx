@@ -260,7 +260,13 @@ export function KeyboardTab(): React.ReactElement {
                             </>
                           ) : (
                             <span className="inline-flex flex-wrap items-center gap-1">
-                              <Kbd keys={shortcut.keys} />
+                              {shortcut.keys === '' ? (
+                                <span className="text-muted-foreground">
+                                  {t('keyboard.settings.noKey')}
+                                </span>
+                              ) : (
+                                <Kbd keys={shortcut.keys} />
+                              )}
                               {shortcut.isCustom && (
                                 <Badge tone="secondary" className="ml-1">
                                   {t('keyboard.settings.customized')}

@@ -6,6 +6,7 @@
  * shortcut catalog, never back on the menu.
  */
 
+import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 
 // ── State-aware label helpers ─────────────────────────────────────────
@@ -69,6 +70,11 @@ export function getPriorityLabel(
  */
 export function shortcutHint(id: string): string {
   return getShortcutKeys(id)
+}
+
+/** Indent's and Dedent's own key if one was set; else Tab, while it indents. */
+export function indentHint(id: 'indentBlock' | 'dedentBlock'): string {
+  return shortcutHint(id) || (isTabIndentEnabled() ? shortcutHint(`${id}Tab`) : '')
 }
 
 /**
