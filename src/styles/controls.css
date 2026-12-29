@@ -297,7 +297,9 @@ body:has(
  * button). Radix's ScrollArea hides the native bar and draws its own
  * overlay, which has the same problem.
  *
- * Fix, applied once for every ScrollArea: suppress Radix's overlay and
+ * Fix, for every ScrollArea but the sidebar's, a dialog's and a sheet's (which
+ * name their own `data-slot`), and for the page's own (`main-content`) except
+ * on touch, where a finger scrolls the page: suppress Radix's overlay and
  * re-enable a *classic* (space-reserving) native scrollbar on the
  * viewport, styled to match the app. Radix sets the viewport to
  * `overflow: scroll` on every axis that has a scrollbar, overflowing or
@@ -309,33 +311,44 @@ body:has(
  * `.search-result-listbox` is the one virtualized list still on a bare
  * overflow container (not yet migrated to ScrollArea), so it's covered
  * here directly via the same selectors. */
-[data-slot='scroll-area'] [data-slot='scroll-area-scrollbar'] {
+:is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
+  > [data-slot='scroll-area-scrollbar'] {
   display: none;
 }
-[data-slot='scroll-area'] [data-slot='scroll-area-viewport'],
+:is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
+  > [data-slot='scroll-area-viewport'],
 .search-result-listbox {
   /* Override Radix's `scrollbar-width: none` so the native bar shows;
      `auto` (not `thin`) keeps ::-webkit-scrollbar styling effective. */
   scrollbar-width: auto;
 }
-[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar,
+/* The pane's bar stands in the page's margin: the text keeps its place under the
+   header, which is outside the scroller. */
+[data-slot='main-content']:not([data-touch] *) > [data-slot='scroll-area-viewport'] {
+  padding-right: calc(var(--pane-gutter) - 10px);
+}
+:is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
+  > [data-slot='scroll-area-viewport']::-webkit-scrollbar,
 .search-result-listbox::-webkit-scrollbar {
   display: block;
   width: 10px;
   height: 10px;
 }
-[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar-track,
+:is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
+  > [data-slot='scroll-area-viewport']::-webkit-scrollbar-track,
 .search-result-listbox::-webkit-scrollbar-track {
   background: transparent;
 }
-[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb,
+:is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
+  > [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb,
 .search-result-listbox::-webkit-scrollbar-thumb {
   background-color: var(--border);
   background-clip: padding-box;
   border: 2px solid transparent;
   border-radius: 9999px;
 }
-[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb:hover,
+:is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
+  > [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb:hover,
 .search-result-listbox::-webkit-scrollbar-thumb:hover {
   background-color: var(--muted-foreground);
 }
