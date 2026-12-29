@@ -144,7 +144,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   An Obsidian `^name` anchor never matches, since import drops those markers.
 - **Block reference**: renders as a one-line chip with the first line of the target block, its formatting left out and the pages, tags and blocks it links by name.
   It shows no children and no live content; to show a block's content on another page, use an **embed** (below).
-- **Peek a block reference**: hover a `((…))` chip for a moment, or focus it and press **Alt + ↓**, and a popover shows the target's full content, a *space › page* breadcrumb, its reference count, and **Open** / **Copy reference**.
+- **Peek a block reference**: hover a `((…))` chip for a moment, or focus it and press **Alt + ↓**, and a popover shows the target's full content, a *space › page* breadcrumb, its reference count, and **Open** / **Copy reference**; it stays while the pointer is in it.
   The pointer can move into it, and **Escape** closes it and returns focus to the chip.
   A target in the Trash or in another space says so instead.
   On a phone, a long press on the chip opens the same content as a bottom sheet, and a tap still follows the chip; other touch devices keep the chip's tooltip.
