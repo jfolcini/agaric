@@ -137,6 +137,25 @@ async function printFromMenu(page: Page): Promise<Paper> {
   return await paper
 }
 
+/** Open a page of `ROWS` plain rows with `last` under them, further down than its first screens. */
+async function openLongPage(page: Page, last: string): Promise<void> {
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'One part',
+    spaceId: SCOPE.space_id,
+  })
+  for (let n = 1; n <= ROWS + 1; n++) {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: n > ROWS ? last : `Block number ${n}`,
+      parentId: pageId,
+      index: null,
+      scope: SCOPE,
+    })
+  }
+  await openSeeded(page, 'One part')
+}
+
 /** The colour a `var(--token)` of the light palette has on paper. */
 function lightColour(page: Page, token: string): Promise<string> {
   return page.evaluate((name) => {
@@ -383,6 +402,21 @@ test.describe('printing a page @pages @editor', () => {
     })
   }
 
+  test('Page: Print… chosen before the editor is there still prints an embed further down', async ({
+    page,
+  }) => {
+    await page.route(/assets\/PageModeEditor-.*\.js/, async (route) => {
+      await page.getByText('Getting the page ready to print…').waitFor()
+      await route.continue()
+    })
+    await openLongPage(page, `{{embed ((${SEED_IDS.PAGE_MEETINGS}))}}`)
+    await page.getByRole('radio', { name: 'Page' }).click()
+
+    const { text } = await printFromMenu(page)
+
+    expect(text).toContain('Weekly standup notes')
+  })
+
   // Each on a page of its own: the wait for one part gives another the time to come too.
   for (const [part, content, words, notYet] of [
     [
@@ -403,21 +437,7 @@ test.describe('printing a page @pages @editor', () => {
           await new Promise((resolve) => setTimeout(resolve, 1500))
           await route.continue()
         })
-        const pageId = await ipc<string>(page, 'create_page_in_space', {
-          parentId: null,
-          content: 'One part',
-          spaceId: SCOPE.space_id,
-        })
-        for (let n = 1; n <= ROWS + 1; n++) {
-          await ipc(page, 'create_block', {
-            blockType: 'content',
-            content: n > ROWS ? content : `Block number ${n}`,
-            parentId: pageId,
-            index: null,
-            scope: SCOPE,
-          })
-        }
-        await openSeeded(page, 'One part')
+        await openLongPage(page, content)
         await page.getByRole('radio', { name: mode }).click()
         await expect(page.getByText('Block number 1', { exact: true })).toBeVisible()
         await setMockLatency(page, 200)
