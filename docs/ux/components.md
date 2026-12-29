@@ -7,7 +7,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Badge** (`src/components/ui/`) — a word or a number about the thing beside it: `tone="secondary"` for a plain one, `"tag"`, `"property"` and `"metadata"` for what they say, `"priority"` for a level.
 - **IconButton** (`src/components/ui/`) — mandates `tooltip` + `ariaLabel`.
   Use instead of `<Button size="icon">` + bare Lucide icon.
-- **InfoPopover** (`src/components/ui/`) — text the user must be able to read (an explanation, why a control is off, what blocks a task, a footnote no block defines) behind a trigger that opens it on a click, tap, Enter or Space; a tooltip opens on hover and focus only, so a phone never shows it.
+- **InfoPopover** (`src/components/ui/`) — text the user must be able to read (an explanation, why a control is off, what blocks a task, a footnote no block defines) behind a trigger that opens it on a click, tap, Enter or Space; a tooltip opens on hover and on a focus that Tab, an arrow, Home or End moved (not one a closing menu gives back), so a phone never shows it.
   `label` makes the text itself the trigger; `icon` is an ⓘ, or the glyph passed as `icon`, named by `ariaLabel`.
 - **`hover-reveal`** (utility, `src/index.css`) — a row's secondary control that a mouse finds by hovering the row (`group`): shown at rest on touch (`coarse`), otherwise revealed by hover or by keyboard focus in the row.
   A control that must show regardless (a set bookmark) leaves it off.
