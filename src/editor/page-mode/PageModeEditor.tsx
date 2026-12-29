@@ -59,6 +59,7 @@ import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Selection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
+import type { EditorView } from '@tiptap/pm/view'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { FileCode } from 'lucide-react'
 import type React from 'react'
@@ -108,6 +109,7 @@ import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { isBesideText } from '@/editor/page-mode/page-gutter'
 import { endsClosed, SURFACE, writeAtEnd } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
@@ -754,6 +756,12 @@ function PageModeDocument({
         class: 'page-mode-editor',
       },
       ...CARET_PROPS,
+      handleDOMEvents: {
+        // The press itself put the caret there, or on the line it started under a last table.
+        click(view: EditorView, event: MouseEvent) {
+          if (!isBesideText(view, event)) CARET_PROPS.handleDOMEvents.click(view, event)
+        },
+      },
     },
   }))
   const editor = useEditor(options)

@@ -3,7 +3,7 @@
  * keeps as it scrolls into view, and where a click beside a line of text puts it.
  */
 
-import { Selection, TextSelection } from '@tiptap/pm/state'
+import { TextSelection } from '@tiptap/pm/state'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
 import { onLineOfText } from '@/editor/click-caret'
@@ -17,7 +17,8 @@ export function pressedLine(view: EditorView, event: MouseEvent): number {
   if (cell !== null) return onLineOfText(cell, clientY)
   const hit = view.posAtCoords({ left, top: clientY })
   if (hit === null) return clientY
-  const { node } = view.domAtPos(Selection.near(view.state.doc.resolve(hit.pos)).from)
+  // Between two blocks this is what holds both, so the nearer one's line is found.
+  const { node } = view.domAtPos(hit.pos)
   const element = node instanceof Element ? node : node.parentElement
   return onLineOfText(element?.closest('p, h1, h2, h3, h4, h5, h6, pre') ?? node, clientY)
 }

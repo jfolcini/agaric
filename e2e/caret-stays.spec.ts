@@ -236,6 +236,39 @@ test.describe('The caret stays where it was put @editor @pages', () => {
     }
   })
 
+  test('in Page mode a click just under a last table writes under it', async ({ page }) => {
+    const { pageId } = await seedPage(page, TITLE, [[0, '| a | b |\n| --- | --- |\n| cc | dd |']])
+    await openInPageMode(page, TITLE, 1)
+    const table = await page.locator(`${PAGE_EDITOR} table`).boundingBox()
+    const block = await page.locator(`${PAGE_EDITOR} [data-page-block]`).boundingBox()
+    if (table === null || block === null) throw new Error('the table is not drawn')
+    await page.mouse.click(table.x + 20, block.y + block.height + 1)
+    await caretSettled(page)
+    await page.keyboard.type('under')
+    await expect
+      .poll(() => backendTexts(page, pageId))
+      .toEqual([expect.stringContaining('| cc | dd |'), 'under'])
+  })
+
+  test('a click between two paragraphs of a block goes to the nearer one', async ({ page }) => {
+    const { ids } = await open(page, ['one two three four\n\none two three four'])
+    await focusBlockById(page, ids[0] as string)
+    const above = await boxOf(editor(page).locator('p').nth(0), 'three')
+    const below = await boxOf(editor(page).locator('p').nth(1), 'three')
+    const bottom = above.y + above.height
+    for (const [share, line] of [
+      [0.25, 0],
+      [0.75, 1],
+    ] as const) {
+      await page.mouse.click(above.x, bottom + (below.y - bottom) * share)
+      await caretSettled(page)
+      await page.keyboard.type('X')
+      await expect(editor(page).locator('p').nth(line)).toHaveText('one two Xthree four')
+      await page.keyboard.press('Backspace')
+      await page.mouse.click(above.x + 200, below.y + below.height / 2)
+    }
+  })
+
   test('a click on a blank line of a block puts the caret on it', async ({ page }) => {
     const { ids } = await open(page, ['', 'Tail'])
     await focusBlockById(page, ids[0] as string)
