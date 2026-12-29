@@ -24,6 +24,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { type GroupedQuery, GroupedResults } from '@/components/AdvancedQuery/GroupedResults'
 import type { ActiveBlockRow, GroupSpec, QueryGroup } from '@/lib/bindings'
@@ -238,8 +239,14 @@ describe('GroupedResults header labels (#1447)', () => {
   it('asks for all the rows of a group inside a group by the key on each level', async () => {
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     const rows = ['one', 'two', 'three'].map((content) => makeRow({ id: content, content }))
-    const answer = { rows, nextCursor: null, hasMore: false, totalCount: 3 }
-    vi.mocked(invoke).mockRejectedValueOnce(new Error('busy')).mockResolvedValue(answer)
+    let busy = true
+    stubInvoke(vi.mocked(invoke), {
+      batch_resolve: () => [],
+      run_advanced_query: () =>
+        busy
+          ? Promise.reject(new Error('busy'))
+          : { rows, nextCursor: null, hasMore: false, totalCount: 3 },
+    })
     const inner = makeGroup({ key: '1', count: 3, members: rows.slice(0, 1) })
     const { container } = render(
       <GroupedResults
@@ -254,11 +261,12 @@ describe('GroupedResults header labels (#1447)', () => {
     await user.click(showAll)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getAllByTestId('query-result-item')).toHaveLength(1)
+    busy = false
     await user.click(screen.getByRole('button', { name: 'Show all 3' }))
     await waitFor(() => expect(screen.getAllByTestId('query-result-item')).toHaveLength(3))
     expect(screen.queryByRole('button', { name: 'Show all 3' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(invoke).toHaveBeenLastCalledWith('run_advanced_query', {
+    expect(invoke).toHaveBeenCalledWith('run_advanced_query', {
       request: expect.objectContaining({
         fulltext: 'budget',
         inGroups: [

@@ -4856,7 +4856,7 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     expect(blockEl(container, ids[1] as string)).toHaveTextContent('Buy groceries')
   })
 
-  it('a click on a query’s results puts the caret in its text; an embed’s Open source goes to its page', async () => {
+  it('a click on a query’s header puts the caret in its text, one on a result opens it; an embed’s Open source goes to its page', async () => {
     const onNavigateToPage = vi.fn()
     const { pageId, ids } = seedPage(['first', '{{query tag:work}}', embedOf(SEED_IDS.BLOCK_GS_1)])
     const { container } = renderPageMode(pageId, { onNavigateToPage })
@@ -4865,7 +4865,14 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
       expect(resultsIn(container, ids[1] as string)).toHaveLength(4)
     })
 
-    fireEvent.click(resultsIn(container, ids[1] as string)[0] as Element)
+    await act(async () => {
+      fireEvent.click(resultsIn(container, ids[1] as string)[0] as Element)
+    })
+    expect(onNavigateToPage).toHaveBeenCalledTimes(1)
+    expect(editor.state.selection.$head.index(0)).toBe(0)
+    onNavigateToPage.mockClear()
+
+    fireEvent.click(inBlock(container, ids[1] as string).getByText('tag: work'))
 
     expect(editor.state.selection.$head.index(0)).toBe(1)
     expect(onNavigateToPage).not.toHaveBeenCalled()
