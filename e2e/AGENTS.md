@@ -35,7 +35,7 @@ In CI, `scripts/classify-changes.sh` picks the lanes and, on a PR, the specs (`p
 
 ## The real backend, through the bridge (#6529)
 
-A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows are not one: `Bridge.backdate` writes them), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
+A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`: the specs whose first line is `// @real-backend`. Put it there when you write the spec, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows are not one: `Bridge.backdate` writes them), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
 
 The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRIDGE` names the `bridge` binary; with it set, each worker starts one bridge (`e2e/bridge.ts`), each test starts on a fresh copy of its template vault, and the page sends every app command to it (`src/lib/tauri-mock/bridge.ts`). Unset, nothing changes. `just e2e-bridge` builds the binary as `bridge-build` does, sets it, and runs the specs given, or every listed spec with none:
 
@@ -56,7 +56,7 @@ What a spec can rely on there differs from the mock:
 - **Not carried**: a `Channel` argument's messages (an import's progress).
 - **The mirror runs; MCP and sync do not**: each vault copy runs the Markdown mirror, which writes once a spec chooses a folder (`set_mirror_folder` with a temp directory of the spec's own). MCP and sync keep their state, so their Settings panels read it, but no server or peer runs behind them.
 
-Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`. The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project. Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
+Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job: the `real-backend` project, the `REAL_BACKEND_SPECS`, minus tests tagged `@mock-only`. The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project. Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
 
 ## The mock is a contract, not a convenience
 
@@ -90,7 +90,7 @@ test('edits a block', async ({ page }) => {
 
 - Replace a block editor's text with `replaceEditorText`, never `locator.fill`: `fill` selects all natively, ProseMirror reads that selection only later, and the text is appended or the block never empties.
 
-- No page objects: flat tests, shared behaviour in `e2e/helpers.ts`. Cross-test setup is a fixture on the exported `test`: a module-level `beforeEach` in a shared module binds only to the first spec file a worker loads.
+- No page objects: flat tests, shared behaviour in its area's file in `e2e/helpers/`, which `e2e/helpers.ts` re-exports. Cross-test setup is a fixture on the exported `test`: a module-level `beforeEach` in a shared module binds only to the first spec file a worker loads.
 - A spec reads as behaviour, not UI mechanics: a step two specs repeat becomes a domain operation in `e2e/domain.ts` (`runSlashCommand`, `pickDate`, `expectPersisted`), named by intent and built on `helpers.ts`. Reference: `slash-commands-happy-paths.spec.ts`.
 - Select with `data-testid` / `data-slot`, not CSS classes.
 - `installIpcRecorder` / `getInvokeCalls` / `clearInvokeCalls` assert on IPC traffic. The recorder sees only calls made after boot; counting boot IPC wraps the assignment instead (`boot-ipc-counts.spec.ts`).

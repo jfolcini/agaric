@@ -103,7 +103,7 @@ export interface ListViewStateProps<T> {
   error?: UiCopy | boolean | null | undefined
   /**
    * Re-run the failed load. Rendered as the Retry button on the error card —
-   * `docs/UX.md` § UI primitives requires that error states include a way to
+   * `docs/ux/components.md` requires that error states include a way to
    * retry or recover. Omit only when the surface genuinely has no re-fetch.
    */
   onRetry?: (() => void) | undefined

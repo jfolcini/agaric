@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode's keys that change the page's structure, against the mock
  * backend, each read back from it: Delete at a block's end, Enter at and inside

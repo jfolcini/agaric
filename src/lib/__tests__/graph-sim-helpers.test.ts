@@ -5,13 +5,11 @@
  * `<text>` tree directly.
  */
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { select } from 'd3-selection'
 import { zoomIdentity, zoomTransform } from 'd3-zoom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { readAppCss } from '@/__tests__/helpers/app-css'
 import { nodeRadius } from '@/lib/graph-forces'
 import {
   createZoomKeyHandler,
@@ -490,7 +488,7 @@ describe('renderGraphElements — neighbourhood highlight on hover and focus (#5
   // rendered nodes and edges, and its duration is a token that reduced motion
   // scales to zero.
   it('eases opacity with a token duration that reduced motion zeroes', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const css = readAppCss()
     const rule = /([^{}]+)\{([^}]*transition-property:\s*opacity[^}]*)\}/.exec(css)
     if (!rule) throw new Error('no opacity transition rule in index.css')
     const [, rawSelector, body] = rule as unknown as [string, string, string]

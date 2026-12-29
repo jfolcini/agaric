@@ -1,3 +1,4 @@
+// @real-backend
 import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
@@ -200,7 +201,7 @@ test.describe('Graph view @graph @pages', () => {
   // `status` / `priority` / `hasDueDate` / `hasScheduledDate` /
   // `hasBacklinks` / `excludeTemplates` / `excludeJournal`) or in
   // `GraphFilterBar.tsx` to drive.
-  // docs/features/views.md previously advertised a "by content match" filter
+  // docs/features/graph.md previously advertised a "by content match" filter
   // that never existed; that drift was corrected to describe the
   // real filter surface, so there is nothing left for this spec to cover.
   //

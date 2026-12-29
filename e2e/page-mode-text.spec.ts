@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Text typed in page mode, against the mock backend, each read back
  * from it: the mark chords, Markdown typed as text, the `@` picker and an `@`

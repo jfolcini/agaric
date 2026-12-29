@@ -11,18 +11,38 @@ import { i18n } from '@/lib/i18n'
 // Import every namespace individually so we can detect cross-namespace
 // key collisions that object spread silently overwrites.
 import { agenda } from '@/lib/i18n/agenda'
+import { announce } from '@/lib/i18n/announce'
 import { block } from '@/lib/i18n/block'
+import { boot } from '@/lib/i18n/boot'
+import { canvas } from '@/lib/i18n/canvas'
 import { common } from '@/lib/i18n/common'
+import { contextMenu } from '@/lib/i18n/context-menu'
+import { data } from '@/lib/i18n/data'
 import { editor } from '@/lib/i18n/editor'
+import { embed } from '@/lib/i18n/embed'
 import { errors } from '@/lib/i18n/errors'
+import { graph } from '@/lib/i18n/graph'
 import { history } from '@/lib/i18n/history'
+import { integrity } from '@/lib/i18n/integrity'
+import { journal } from '@/lib/i18n/journal'
 import { resolveLocale } from '@/lib/i18n/locales'
+import { pageBrowser } from '@/lib/i18n/page-browser'
+import { pageHeader } from '@/lib/i18n/page-header'
+import { pageProperty } from '@/lib/i18n/page-property'
+import { pageSource } from '@/lib/i18n/page-source'
 import { pages } from '@/lib/i18n/pages'
+import { palette } from '@/lib/i18n/palette'
 import { properties } from '@/lib/i18n/properties'
 import { references } from '@/lib/i18n/references'
+import { search } from '@/lib/i18n/search'
 import { settings } from '@/lib/i18n/settings'
 import { shortcuts } from '@/lib/i18n/shortcuts'
+import { sidebar } from '@/lib/i18n/sidebar'
+import { space } from '@/lib/i18n/space'
 import { sync } from '@/lib/i18n/sync'
+import { tabs } from '@/lib/i18n/tabs'
+import { tags } from '@/lib/i18n/tags'
+import { templates } from '@/lib/i18n/templates'
 import { toolbar } from '@/lib/i18n/toolbar'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
@@ -395,14 +415,34 @@ describe('no duplicate keys', () => {
   it('has no cross-namespace key collisions (spread-merge integrity)', () => {
     const namespaces = [
       common,
+      announce,
+      boot,
+      contextMenu,
+      data,
+      integrity,
+      search,
+      sidebar,
+      space,
+      tabs,
       errors,
       toolbar,
       block,
       agenda,
       editor,
       pages,
+      canvas,
+      journal,
+      pageBrowser,
+      pageHeader,
+      pageProperty,
+      pageSource,
+      templates,
       properties,
       references,
+      embed,
+      graph,
+      palette,
+      tags,
       history,
       sync,
       shortcuts,

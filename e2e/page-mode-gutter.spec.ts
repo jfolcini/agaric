@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode's gutter against the mock backend: the editor's one grip,
  * on the block under the pointer, and a block's chevron, left of its text on

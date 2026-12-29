@@ -709,7 +709,7 @@ async function main() {
         '  something drawn over the app rather than by a layout overlap.',
         '',
         '  Those markers are hardcoded English literals copied from `sidebar.settings`',
-        '  and `bookmarks.title` in src/lib/i18n/common.ts; renaming one there',
+        '  and `bookmarks.title` in src/lib/i18n/sidebar.ts; renaming one there',
         '  produces this message with a drawer that opened correctly.',
       ].join('\n'),
     )
