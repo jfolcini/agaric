@@ -61,7 +61,7 @@ import { type EditorState, Plugin } from '@tiptap/pm/state'
 import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { isValidHttpUrl } from '@/editor/extensions/external-link'
+import { isOneAddress } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import type { OutlineBlock } from '@/editor/html-to-blocks'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
@@ -306,7 +306,7 @@ function literalLines(view: EditorView, text: string, link?: boolean): Slice {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
   lines.forEach((line, index) => {
     if (index > 0 && hardBreak) nodes.push(hardBreak.create())
-    const href = link && isValidHttpUrl(line) ? line.trim() : null
+    const href = link && isOneAddress(line) ? line.trim() : null
     const marks = href === null ? null : schema.marks['link']?.create({ href })
     if (line.length > 0) nodes.push(schema.text(href ?? line, marks ? [marks] : []))
   })
@@ -417,7 +417,7 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  */
 export function pasteOneLine(view: EditorView, text: string, ours: boolean): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
-  if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
+  if (line === undefined || pastedTaskParagraph(text) !== null || isOneAddress(line)) return false
   const nodes = parseLine(line)
   const { schema } = view.state
   let fragment: Fragment

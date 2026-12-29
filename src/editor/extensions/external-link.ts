@@ -38,20 +38,25 @@ import { openUrl } from '@/lib/open-url'
 import { isAllowedUrl } from '@/lib/url-validation'
 
 /**
- * Validate that `text` is an absolute HTTP(S) URL and no more: `new URL` drops
- * line breaks and encodes spaces, so it takes several for one.
+ * Validate that `text` is an absolute HTTP(S) URL.
  *
  * Exported for testability — also used by the custom paste handler.
  */
 export function isValidHttpUrl(text: string): boolean {
-  const address = text.trim()
-  if (/\s/.test(address)) return false
   try {
-    const u = new URL(address)
+    const u = new URL(text.trim())
     return /^https?:$/.test(u.protocol)
   } catch {
     return false
   }
+}
+
+/**
+ * Whether pasted `text` is an HTTP(S) URL and no more: `new URL` drops line
+ * breaks and encodes spaces, so it takes several for one.
+ */
+export function isOneAddress(text: string): boolean {
+  return !/\s/.test(text.trim()) && isValidHttpUrl(text)
 }
 
 const pastePluginKey = new PluginKey('externalLinkPaste')
@@ -291,7 +296,7 @@ export const ExternalLink = Link.extend({
             if (!clipboardText) return false
 
             const url = clipboardText.trim()
-            if (!isValidHttpUrl(url)) return false
+            if (!isOneAddress(url)) return false
 
             // Insert the URL as a text node with the link mark applied.
             const mark = linkType.create({ href: url })

@@ -439,6 +439,13 @@ describe('htmlBodyToOutline — images (Phase 2)', () => {
     expect(blocks[0]?.content).toContain('bad') // alt text survives
   })
 
+  it('keeps the address of a link or an image that holds a space', () => {
+    const blocks = convert(
+      '<p><a href="https://x.com/a b">a</a> <img src="https://x.com/c d.png" alt="cat"></p>',
+    )
+    expect(blocks[0]?.content).toBe('[a](https://x.com/a b) ![cat](https://x.com/c d.png)')
+  })
+
   it('keeps an inline http(s) image as ![alt](src)', () => {
     const blocks = convert('<p><img src="https://x.com/c.png" alt="cat"></p>')
     expect(blocks[0]?.content).toBe('![cat](https://x.com/c.png)')
