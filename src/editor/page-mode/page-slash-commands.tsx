@@ -4,8 +4,8 @@
  * is in. The `{{` picker's query item runs through here too, as in block mode.
  * Two things differ, because page mode's document is the whole page:
  *
- * - A command that rewrites the block's text (a heading, a callout, a
- *   divider, *Turn into*) rewrites it in the document (`blockText`), which
+ * - A command that rewrites the block's text (a heading, a callout,
+ *   *Turn into*) or puts a divider below it (`page-divider.ts`) rewrites it in the document (`blockText`), which
  *   saves it; block mode writes it with `edit_block`. A heading, code, a quote
  *   or a callout clears the block's list style as page mode's list keys do
  *   (`clearListStyle`): at once on screen, written once the block is saved.
@@ -49,6 +49,7 @@ import type {
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
+import { insertDivider } from '@/editor/page-mode/page-divider'
 import { blockDocJson } from '@/editor/page-mode/page-document'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
@@ -222,6 +223,10 @@ export function usePageSlashCommands({
       blockText: blockText(editor, id),
       attachFiles: (files) => attach(id, files),
       clearListStyle: () => clearListStyle(id),
+      insertDivider: () => {
+        const tr = insertDivider(editor.state, id)
+        if (tr !== null) editor.view.dispatch(tr)
+      },
     }
     await runSlashCommand(handlers, ctx, item)
   }

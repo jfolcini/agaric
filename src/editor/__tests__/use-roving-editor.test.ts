@@ -1416,6 +1416,23 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
+  it('splitAtCaret() below a divider leaves the divider alone before the caret', async () => {
+    const { result, unmount: unmountHook } = await setup()
+
+    act(() => {
+      result.current.mount('block-split', '---\nbelow')
+    })
+    // Past the divider and the paragraph's opening.
+    act(() => {
+      ;(result.current.editor as Editor).commands.setTextSelection(2)
+    })
+
+    expect(result.current.splitAtCaret()).toEqual({ before: '---', after: 'below' })
+
+    result.current.editor?.destroy()
+    unmountHook()
+  })
+
   it('splitAtCaret() at the end returns the full content and an empty tail', async () => {
     const { result, unmount: unmountHook } = await setup()
 

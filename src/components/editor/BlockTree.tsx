@@ -626,6 +626,7 @@ export function BlockTree({
     onSlashCommand: dispatch.thunks.slashCommand,
     onCheckbox: dispatch.thunks.checkbox,
     onListStyle: dispatch.thunks.listStyle,
+    nextBlock: dispatch.thunks.nextBlock,
     searchPropertyKeys: (query: string) =>
       searchPropertyKeys(query, useSpaceStore.getState().currentSpaceId),
     onPropertySelect: dispatch.thunks.propertySelect,
@@ -1241,6 +1242,7 @@ export function BlockTree({
     if (focusedBlockId !== null) unfoldHeading(focusedBlockId)
     return handleEnterSave()
   }, [focusedBlockId, unfoldHeading, handleEnterSave])
+  dispatch.on('nextBlock', () => (ownsRovingBlock ? () => void handleEnter() : null))
 
   // ── Multi-selection handler (Ctrl+Click / Shift+Click) ──────────────
   const handleSelect = useCallback(

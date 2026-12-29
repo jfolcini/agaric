@@ -113,7 +113,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Der Hinweisblock konnte nicht eingefügt werden',
   'slash.numberedListFailed': 'Die nummerierte Liste konnte nicht eingefügt werden',
   'slash.bulletListFailed': 'Die Aufzählung konnte nicht eingefügt werden',
-  'slash.dividerFailed': 'Die Trennlinie konnte nicht eingefügt werden',
   'slash.turnIntoFailed': 'Der Blocktyp konnte nicht geändert werden',
   'slashCommand.categories.tasks': 'Aufgaben',
   'slashCommand.categories.dates': 'Datumsangaben',

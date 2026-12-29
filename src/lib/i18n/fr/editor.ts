@@ -111,7 +111,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Impossible d’insérer l’encadré',
   'slash.numberedListFailed': 'Impossible d’insérer la liste numérotée',
   'slash.bulletListFailed': 'Impossible d’insérer la liste à puces',
-  'slash.dividerFailed': 'Impossible d’insérer le séparateur',
   'slash.turnIntoFailed': 'Impossible de changer le type du bloc',
   'slashCommand.categories.tasks': 'Tâches',
   'slashCommand.categories.dates': 'Dates',

@@ -209,7 +209,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Failed to insert callout',
   'slash.numberedListFailed': 'Failed to insert numbered list',
   'slash.bulletListFailed': 'Failed to insert bullet list',
-  'slash.dividerFailed': 'Failed to insert divider',
   'slash.turnIntoFailed': 'Failed to change block type',
 
   // Translators: group headings in the slash (/) command menu and in the Slash commands

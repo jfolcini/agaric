@@ -113,7 +113,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'No se ha podido insertar el destacado',
   'slash.numberedListFailed': 'No se ha podido insertar la lista numerada',
   'slash.bulletListFailed': 'No se ha podido insertar la lista con viñetas',
-  'slash.dividerFailed': 'No se ha podido insertar el separador',
   'slash.turnIntoFailed': 'No se ha podido cambiar el tipo de bloque',
   'slashCommand.categories.tasks': 'Tareas',
   'slashCommand.categories.dates': 'Fechas',

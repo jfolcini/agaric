@@ -39,6 +39,7 @@ import {
   readCurrentContent,
 } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
+import { handleDivider } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import {
@@ -200,9 +201,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     })
 
     const onDivider: BlockCommandHandler = (blockId) => {
-      void holdUndoWhile(rootParentId, async () => {
-        await applyContentEdit(buildCtx(blockId), '---', 'slash.dividerFailed')
-      })
+      void handleDivider(buildCtx(blockId))
     }
     const onCallout: BlockCommandHandler = (blockId, detail) => {
       // The toolbar callout type picker sends the chosen variant in

@@ -47,6 +47,7 @@ import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { CopyForms } from '@/editor/extensions/copy-forms'
+import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import { ExternalLink } from '@/editor/extensions/external-link'
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
@@ -704,6 +705,8 @@ export interface RovingEditorOptions {
   onSlashCommand?: (item: PickerItem) => void
   /** Called when a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`, after `- ` or bare) is typed at the block's start. */
   onCheckbox?: ((state: TodoState) => void) | null
+  /** What makes the block below the focused one, as Enter does, once `---` made that a divider; null where none can. */
+  nextBlock?: (() => (() => void) | null) | undefined
   /** Called when the block-level `1. ` / `- ` list-marker syntax is detected during typing (#4552). */
   onListStyle?: ((style: 'bullet' | 'ordered') => void) | null
   /**
@@ -858,6 +861,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     onSlashCommand,
     onCheckbox,
     onListStyle,
+    nextBlock,
     listInputRules = true,
     searchPropertyKeys = () => [],
     onPropertySelect,
@@ -893,6 +897,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   const onPropertySelectRef = useRef(onPropertySelect)
   const onCheckboxRef = useRef(onCheckbox)
   const onListStyleRef = useRef(onListStyle)
+  const nextBlockRef = useRef(nextBlock)
   const searchBlockRefsRef = useRef(options.searchBlockRefs ?? noBlockRefs)
   const findAnchorRef = useRef(options.findAnchor)
   const searchHeadingsRef = useRef(options.searchHeadings)
@@ -918,6 +923,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     onPropertySelectRef.current = onPropertySelect
     onCheckboxRef.current = onCheckbox
     onListStyleRef.current = onListStyle
+    nextBlockRef.current = nextBlock
     searchBlockRefsRef.current = options.searchBlockRefs ?? noBlockRefs
     findAnchorRef.current = options.findAnchor
     searchHeadingsRef.current = options.searchHeadings
@@ -979,6 +985,8 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // Ctrl+Z here of a change that took the block's list style off gives it back.
       ListStyleUndo,
       ...content.blocks,
+      // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; see #4406
+      DividerInputRule.configure({ nextBlock: () => nextBlockRef.current?.() ?? null }),
       // Convert pasted clipboard HTML to Agaric markdown. MUST precede
       // ExternalLink and TaskPaste in the handlePaste chain: it only claims the
       // paste when there is usable `text/html`, otherwise returns false so those
@@ -1314,7 +1322,12 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     const { from, empty } = editor.state.selection
     if (!empty) return null
     const { doc } = editor.state
-    const before = serialize(doc.cut(0, from).toJSON() as DocNode, notifyUnknownNodeTypeToast)
+    // At the start of a paragraph below another block, all of that paragraph is after: the cut
+    // would keep an empty one, stored as a trailing line break.
+    const $from = doc.resolve(from)
+    const opensLaterBlock = $from.depth === 1 && $from.parentOffset === 0 && $from.index(0) > 0
+    const end = opensLaterBlock ? $from.before() : from
+    const before = serialize(doc.cut(0, end).toJSON() as DocNode, notifyUnknownNodeTypeToast)
     if (from === Selection.atEnd(doc).from) return { before, after: '' }
     const after = serialize(doc.cut(from).toJSON() as DocNode, notifyUnknownNodeTypeToast)
     return { before, after }
