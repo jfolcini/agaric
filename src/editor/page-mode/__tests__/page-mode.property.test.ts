@@ -944,7 +944,11 @@ function expectIdsKept(
     expect(after).toEqual(before.filter((_, i) => i !== dropped))
   } else if (action.kind === 'paste' || action.kind === 'pasteOutside') {
     expect(after.filter((id) => seen.has(id))).toEqual(before)
-  } else if (action.kind === 'shiftTab') {
+  } else if (
+    action.kind === 'shiftTab' ||
+    // Enter on an empty block under another moves it out too.
+    (action.kind === 'enter' && emptyBefore[index] === true)
+  ) {
     // Out to just after the parent's blocks, as block mode: the same ids, reordered.
     expect(after.toSorted()).toEqual(before.toSorted())
   } else if (action.kind === 'cutPaste') {

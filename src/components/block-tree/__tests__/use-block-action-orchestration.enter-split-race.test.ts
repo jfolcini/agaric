@@ -143,6 +143,7 @@ function renderOnA(handle: RovingEditorHandle, setFocused: (id: string | null) =
       moveUp: state.moveUp,
       moveDown: state.moveDown,
       createBelow: state.createBelow,
+      createAbove: state.createAbove,
       discardDraft: vi.fn(),
       t,
     })
@@ -322,7 +323,7 @@ describe('#5272 — a caret split is one split_block, all or nothing (#6531)', (
     await pageStore.getState().load()
     const idsBefore = pageStore.getState().blocks.map((b) => b.id)
     const handle = makeHandle(BLOCK_GS_1, PRE_SPLIT)
-    handle.splitAtCaret = vi.fn(() => ({ before: 'intro', after: AFTER }))
+    handle.splitAtCaret = vi.fn(() => ({ before: 'intro', after: AFTER, atStart: false }))
     const setFocused = vi.fn((id: string | null) => useBlockStore.getState().setFocused(id))
     const s = pageStore.getState()
     const { result } = renderHook(() =>
@@ -345,6 +346,7 @@ describe('#5272 — a caret split is one split_block, all or nothing (#6531)', (
         moveUp: s.moveUp,
         moveDown: s.moveDown,
         createBelow: s.createBelow,
+        createAbove: s.createAbove,
         discardDraft: vi.fn(),
         t,
       }),
@@ -483,6 +485,7 @@ describe('a block chord pressed while Enter is creating acts on the block Enter 
         dedent: s.dedent,
         moveUp: s.moveUp,
         moveDown: s.moveDown,
+        createAbove: s.createAbove,
         createBelow: async (afterBlockId, content, blockId) => {
           await createHeld
           created = (await s.createBelow(afterBlockId, content, blockId)) ?? ''

@@ -1319,6 +1319,112 @@ describe('the task keys', () => {
   })
 })
 
+describe('Backspace and Delete at a task', () => {
+  /** Plain block A, then `state` task B with a date, then plain block C. */
+  function taskBetween(state = 'TODO') {
+    const tasks = new FakeTasks()
+    tasks.setBlock(B, { todo_state: state, due_date: '2026-12-31', priority: '1' })
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 0, 'two'],
+        [C, 0, 'three'],
+      ],
+      tasks,
+    )
+    return { tasks, editor, texts: () => rowsOf(editor.state.doc).map(([, , text]) => text) }
+  }
+
+  it.each([
+    ['Backspace', {}, 1, 0],
+    ['Backspace', { ctrlKey: true }, 1, 0],
+    ['Delete', {}, 0, 3],
+    ['Delete', { ctrlKey: true }, 0, 3],
+  ])('%s %o takes the checkbox alone off, then joins the lines', (key, held, block, offset) => {
+    const { tasks, editor, texts } = taskBetween('DONE')
+    act(() => caret(editor, block, offset))
+
+    expect(pressIn(editor, key, held)).toBe(true)
+    expect(texts()).toEqual(['one', 'two', 'three'])
+    expect(tasks.blocks.get(B)).toMatchObject({
+      todo_state: null,
+      due_date: '2026-12-31',
+      priority: '1',
+    })
+
+    expect(pressIn(editor, key, held)).toBe(true)
+    expect(texts()).toEqual(['onetwo', 'three'])
+    expect(tasks.setTask).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['Backspace', ['---', 'two'], 1, 0],
+    ['Delete', ['one', '---'], 0, 3],
+  ] as const)(
+    '%s that goes to a divider leaves the task one',
+    (key, [above, below], block, offset) => {
+      const tasks = new FakeTasks()
+      tasks.setBlock(B, { todo_state: 'TODO' })
+      const { editor } = mount(
+        [
+          [A, 0, above],
+          [B, 0, below],
+        ],
+        tasks,
+      )
+      act(() => caret(editor, block, offset))
+
+      expect(pressIn(editor, key)).toBe(true)
+      expect(editor.state.selection).toHaveProperty('node.type.name', 'horizontalRule')
+      expect(tasks.setTask).not.toHaveBeenCalled()
+    },
+  )
+
+  it('inside the text, or with text selected, both are the editor’s', () => {
+    const { tasks, editor } = taskBetween()
+    act(() => caret(editor, 1, 1))
+    expect(pressIn(editor, 'Backspace')).toBe(false)
+    act(() => caret(editor, 0, 1))
+    expect(pressIn(editor, 'Delete')).toBe(false)
+    act(() => {
+      editor.commands.setTextSelection({ from: posIn(editor, 1, 0), to: posIn(editor, 1, 2) })
+    })
+    pressIn(editor, 'Backspace')
+
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('Backspace at the start of a task’s second paragraph joins its paragraphs', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { editor } = mount([[A, 0, 'one\n\ntwo']], tasks)
+    act(() => caret(editor, 0, 'one'.length + 2))
+
+    pressIn(editor, 'Backspace')
+
+    expect(rowsOf(editor.state.doc)).toEqual([[A, 0, 'onetwo']])
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('Delete on an empty line keeps the task under it', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(B, { todo_state: 'TODO' })
+    const { editor } = mount(
+      [
+        [A, 0, ''],
+        [B, 0, 'two'],
+      ],
+      tasks,
+    )
+    act(() => caret(editor, 0, 0))
+
+    pressIn(editor, 'Delete')
+
+    expect(rowsOf(editor.state.doc)).toEqual([[B, 0, 'two']])
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+})
+
 describe('Enter in a task', () => {
   /** Block A, a task in `state` holding `text`, then plain block B. */
   function taskPage(state: string, text: string) {

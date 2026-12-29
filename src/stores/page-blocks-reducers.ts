@@ -190,6 +190,7 @@ export function createReducers({
   PageBlockState,
   | 'optimisticWrite'
   | 'createBelow'
+  | 'createAbove'
   | 'edit'
   | 'sendText'
   | 'whenEditsSettle'
@@ -345,87 +346,100 @@ export function createReducers({
     }
   }
 
+  /** Create a block of `content` before `anchorId`, after its subtree, or as its first child. */
+  async function createBeside(
+    anchorId: string,
+    content: string,
+    newId: string,
+    place: 'before' | 'after' | 'under',
+  ): Promise<string | null> {
+    const { blocks, rootParentId } = get()
+    const idx = blocks.findIndex((b) => b.id === anchorId)
+    const anchor = blocks[idx]
+    if (!anchor) return null
+
+    const slot = place === 'under' ? 0 : siblingSlot(blocks, anchor) + (place === 'after' ? 1 : 0)
+
+    // The id is minted client-side and the backend uses it verbatim, so the
+    // row is spliced in before the IPC and focus never moves to a server id.
+    // `position: null` heals to the backend's dense rank on success.
+    const parentId = place === 'under' ? anchorId : anchor.parent_id
+
+    const handle = applyProvisionalMove(set, newId, (state) => {
+      const cur = state.blocks
+      const curIdx = cur.findIndex((b) => b.id === anchorId)
+      const curAnchor = cur[curIdx] as FlatBlock
+      // Right before the anchor, after it and all its descendants, or right under it.
+      const descendants = getDragDescendants(cur, anchorId)
+      let insertIdx = place === 'before' ? curIdx : curIdx + 1
+      while (
+        place === 'after' &&
+        insertIdx < cur.length &&
+        descendants.has((cur[insertIdx] as FlatBlock).id)
+      ) {
+        insertIdx++
+      }
+      const sibling = siblingOf(curAnchor, newId, content)
+      const newBlock =
+        place === 'under'
+          ? { ...sibling, parent_id: anchorId, depth: curAnchor.depth + 1 }
+          : sibling
+      const newBlocks = [...cur]
+      newBlocks.splice(insertIdx, 0, newBlock)
+      return { blocks: newBlocks }
+    })
+
+    const turn = inTurn([heldBlocks.get(anchorId)])
+    // The next block made above the anchor counts this one in its slot, so it waits for it.
+    const settle = hold(place === 'before' ? [newId, anchorId] : [newId])
+    const recorded = holdUndo(rootParentId)
+    try {
+      // The slot is the anchor's or counted from it, so the anchor's own create must land first.
+      if (turn) await turn
+      // No active space: refuse through the rollback below.
+      const spaceId = useSpaceStore.getState().currentSpaceId
+      if (spaceId == null) throw new Error('No active space; cannot create block')
+      // A transient pool_busy blip must not lose the block.
+      const result = await retryOnPoolBusy(() =>
+        commands
+          .createBlock(
+            'content',
+            content,
+            parentId ?? null,
+            slot,
+            requireActiveScope(spaceId),
+            newId,
+          )
+          .then(unwrap),
+      )
+      settle()
+
+      // Heal `position` to the backend's rank; a concurrent load() that
+      // dropped or moved the provisional row reconciles by reloading.
+      await reconcileProvisionalMoveSuccess(set, get, handle, result.position)
+      notifyUndoNewAction(rootParentId, result.op_refs)
+      return newId
+    } catch (err) {
+      settle()
+      // Exact restore when nothing landed since; otherwise reload, so a write
+      // built on the provisional block (an immediate indent) is not clobbered.
+      await rollbackProvisionalMove(set, get, handle)
+      logger.error('page-blocks', 'Failed to create block', { anchorId }, err)
+      notify.error(i18n.t('error.createBlockFailed'))
+      return null
+    } finally {
+      recorded()
+    }
+  }
+
   return {
     optimisticWrite,
 
-    createBelow: async (afterBlockId: string, content = '', newId = newBlockId(), firstChild) => {
-      const { blocks, rootParentId } = get()
-      const idx = blocks.findIndex((b) => b.id === afterBlockId)
-      const afterBlock = blocks[idx]
-      if (!afterBlock) return null
+    createBelow: (afterBlockId: string, content = '', newId = newBlockId(), firstChild) =>
+      createBeside(afterBlockId, content, newId, firstChild === true ? 'under' : 'after'),
 
-      const slot = firstChild === true ? 0 : siblingSlot(blocks, afterBlock) + 1
-
-      // The id is minted client-side and the backend uses it verbatim, so the
-      // row is spliced in before the IPC and focus never moves to a server id.
-      // `position: null` heals to the backend's dense rank on success.
-      const parentId = firstChild === true ? afterBlockId : afterBlock.parent_id
-
-      const handle = applyProvisionalMove(set, newId, (state) => {
-        const cur = state.blocks
-        const curIdx = cur.findIndex((b) => b.id === afterBlockId)
-        const curAfter = cur[curIdx] as FlatBlock
-        // After the anchor and all its descendants, or right under it.
-        const descendants = getDragDescendants(cur, afterBlockId)
-        let insertIdx = curIdx + 1
-        while (
-          firstChild !== true &&
-          insertIdx < cur.length &&
-          descendants.has((cur[insertIdx] as FlatBlock).id)
-        ) {
-          insertIdx++
-        }
-        const sibling = siblingOf(curAfter, newId, content)
-        const newBlock =
-          firstChild === true
-            ? { ...sibling, parent_id: afterBlockId, depth: curAfter.depth + 1 }
-            : sibling
-        const newBlocks = [...cur]
-        newBlocks.splice(insertIdx, 0, newBlock)
-        return { blocks: newBlocks }
-      })
-
-      const turn = inTurn([heldBlocks.get(afterBlockId)])
-      const settle = hold([newId])
-      const recorded = holdUndo(rootParentId)
-      try {
-        // The slot is the anchor's + 1 or under it, so the anchor's own create must land first.
-        if (turn) await turn
-        // No active space: refuse through the rollback below.
-        const spaceId = useSpaceStore.getState().currentSpaceId
-        if (spaceId == null) throw new Error('No active space; cannot create block')
-        // A transient pool_busy blip must not lose the block.
-        const result = await retryOnPoolBusy(() =>
-          commands
-            .createBlock(
-              'content',
-              content,
-              parentId ?? null,
-              slot,
-              requireActiveScope(spaceId),
-              newId,
-            )
-            .then(unwrap),
-        )
-        settle()
-
-        // Heal `position` to the backend's rank; a concurrent load() that
-        // dropped or moved the provisional row reconciles by reloading.
-        await reconcileProvisionalMoveSuccess(set, get, handle, result.position)
-        notifyUndoNewAction(rootParentId, result.op_refs)
-        return newId
-      } catch (err) {
-        settle()
-        // Exact restore when nothing landed since; otherwise reload, so a write
-        // built on the provisional block (an immediate indent) is not clobbered.
-        await rollbackProvisionalMove(set, get, handle)
-        logger.error('page-blocks', 'Failed to create block', { afterBlockId }, err)
-        notify.error(i18n.t('error.createBlockFailed'))
-        return null
-      } finally {
-        recorded()
-      }
-    },
+    createAbove: (beforeBlockId: string, newId: string) =>
+      createBeside(beforeBlockId, '', newId, 'before'),
 
     edit: async (
       blockId: string,

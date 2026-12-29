@@ -1024,6 +1024,8 @@ describe('editable-combobox ARIA wiring (#1102)', () => {
     }
   }
 
+  const ROW = { id: 'T1', label: 'tag' }
+
   /** The `onActiveDescendantChange` callback handed to the most recent SuggestionList. */
   function lastActiveDescendantCb(): (id: string | null) => void {
     const calls = mockReactRenderer.mock.calls
@@ -1043,7 +1045,7 @@ describe('editable-combobox ARIA wiring (#1102)', () => {
     const { editor, dom } = makeComboboxEditor()
     const renderer = createSuggestionRenderer('Tags')
 
-    renderer.onStart(makeProps(editor))
+    renderer.onStart({ ...makeProps(editor), items: [ROW] })
 
     expect(dom.getAttribute('role')).toBe('combobox')
     expect(dom.getAttribute('aria-expanded')).toBe('true')
@@ -1053,6 +1055,23 @@ describe('editable-combobox ARIA wiring (#1102)', () => {
     expect(dom.hasAttribute('aria-multiline')).toBe(false)
 
     renderer.onExit()
+  })
+
+  // Enter and Tab are the picker's only while it is expanded (`pickerHasChoice`).
+  it('is expanded while there is a row to choose, or may yet be', () => {
+    const { editor, dom } = makeComboboxEditor()
+    const renderer = createSuggestionRenderer('Tags')
+    const expanded = () => dom.getAttribute('aria-expanded')
+
+    renderer.onStart({ ...makeProps(editor), loading: true })
+    expect(expanded()).toBe('true')
+    renderer.onUpdate(makeProps(editor))
+    expect(expanded()).toBe('false')
+    renderer.onUpdate({ ...makeProps(editor), items: [ROW] })
+    expect(expanded()).toBe('true')
+
+    renderer.onExit()
+    expect(dom.hasAttribute('aria-expanded')).toBe(false)
   })
 
   it('passes a stable listboxId to the SuggestionList so aria-controls has a target', () => {

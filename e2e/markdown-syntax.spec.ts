@@ -162,7 +162,7 @@ test.describe('Keyboard shortcut formatting @editor @markdown', () => {
     await expect(boldEl).toHaveText('world')
 
     // Save and verify static render
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -186,7 +186,7 @@ test.describe('Keyboard shortcut formatting @editor @markdown', () => {
     await expect(italicEl).toBeVisible()
     await expect(italicEl).toHaveText('world')
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -212,7 +212,7 @@ test.describe('Keyboard shortcut formatting @editor @markdown', () => {
     await expect(codeEl).toBeVisible()
     await expect(codeEl).toHaveText('npm install')
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -251,7 +251,7 @@ test.describe('Combined marks @editor @markdown', () => {
     await expect(editor.locator('strong')).toBeVisible()
     await expect(editor.locator('em')).toBeVisible()
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -282,7 +282,7 @@ test.describe('Combined marks @editor @markdown', () => {
     await expect(editor.locator('code')).toBeVisible()
     await expect(editor.locator('code')).toHaveText('here')
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -317,7 +317,7 @@ test.describe('Round-trip persistence @editor @markdown', () => {
     await expect(editor.locator('strong')).toHaveText('bold')
 
     // Save (Enter closes editor)
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
 
     // Verify bold in static view
     const staticBlock = page
@@ -347,7 +347,7 @@ test.describe('Round-trip persistence @editor @markdown', () => {
 
     await expect(editor.locator('em')).toHaveText('italic')
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
 
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
@@ -374,7 +374,7 @@ test.describe('Round-trip persistence @editor @markdown', () => {
 
     await expect(editor.locator('code')).toHaveText('code')
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
 
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')

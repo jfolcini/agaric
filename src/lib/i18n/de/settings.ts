@@ -51,7 +51,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab und Shift+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
   'settings.editor.tabIndentInfo':
-    'Ist dies aus, rückst du mit {{keys}} ein. In beiden Fällen verlässt Escape den Editor.',
+    'Ist dies aus, rückst du über das Menü des Blocks ein oder gibst „Block einrücken“ unter Einstellungen › Tastatur eine Taste. In beiden Fällen verlässt Escape den Editor.',
   'settings.editor.revealMarkdownLabel': 'Markdown-Syntax um den Cursor anzeigen',
   'settings.editor.revealMarkdownHelp':
     'Zeigt die Markdown-Zeichen von formatiertem Text, einer Überschrift oder einem Link, solange der Cursor darin steht.',

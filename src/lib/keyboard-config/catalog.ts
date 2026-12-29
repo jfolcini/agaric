@@ -106,15 +106,17 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.atStartOfBlock',
     rebindable: false,
   },
+  // No default key: `Ctrl+Shift+←/→` selects a word, as in any text field, and
+  // Tab indents (below). A key set in Settings > Keyboard works in both modes.
   {
     id: 'indentBlock',
-    keys: 'Ctrl + Shift + Arrow Right',
+    keys: '',
     category: 'keyboard.category.editing',
     description: 'keyboard.indentBlock',
   },
   {
     id: 'dedentBlock',
-    keys: 'Ctrl + Shift + Arrow Left',
+    keys: '',
     category: 'keyboard.category.editing',
     description: 'keyboard.dedentBlock',
   },

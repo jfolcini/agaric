@@ -181,6 +181,22 @@ describe('KeyboardTab', () => {
     expect(screen.queryByPlaceholderText('Type new key binding...')).not.toBeInTheDocument()
   })
 
+  it('says so where an action has no key, and offers to set one', () => {
+    mockGetCurrentShortcuts.mockReturnValue(
+      MOCK_SHORTCUTS.map((s) =>
+        s.id === 'indentBlock' ? Object.assign({}, s, { keys: '', isCustom: false }) : s,
+      ),
+    )
+    render(<KeyboardTab />)
+
+    expect(screen.getByText(t('keyboard.settings.noKey'))).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.indentBlock') }),
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('reset single shortcut calls resetShortcut and updates UI', async () => {
     const user = userEvent.setup()
 

@@ -389,6 +389,7 @@ async function listKeysInBlockMode(): Promise<ListStyle[][]> {
     moveUp: state.moveUp,
     moveDown: state.moveDown,
     createBelow: state.createBelow,
+    createAbove: state.createAbove,
     discardDraft: vi.fn(),
     t,
   }

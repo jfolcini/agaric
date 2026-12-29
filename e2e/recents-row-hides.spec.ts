@@ -3,7 +3,6 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
-  afterFrame,
   expect,
   focusBlock,
   ipc,
@@ -408,8 +407,8 @@ test('the template picker covers the window: a click beside it closes it and not
   await page.keyboard.press('Enter')
   const picker = page.getByRole('dialog', { name: 'Select template' })
   await expect(picker).toBeVisible()
-  // It hears a click beside it from the tick after it opens.
-  await afterFrame(page)
+  // Radix listens for the outside click one timer after it opens.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
   await page.mouse.click(search.x + 20, search.y + search.height / 2)
   await expect(picker).toBeHidden()
   await expect(page.getByText('line 5', { exact: true })).toBeVisible()

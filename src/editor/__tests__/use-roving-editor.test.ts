@@ -1410,7 +1410,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     })
 
     const split = result.current.splitAtCaret()
-    expect(split).toEqual({ before: 'hello', after: 'world' })
+    expect(split).toMatchObject({ before: 'hello', after: 'world' })
 
     result.current.editor?.destroy()
     unmountHook()
@@ -1426,11 +1426,17 @@ describe('useRovingEditor integration (renderHook)', () => {
     }
 
     act(typeAddress)
-    expect(result.current.splitAtCaret()).toEqual({ before: 'at https://a.example.', after: '' })
+    expect(result.current.splitAtCaret()).toMatchObject({
+      before: 'at https://a.example.',
+      after: '',
+    })
     act(() => {
       result.current.editor?.commands.setTextSelection(14)
     })
-    expect(result.current.splitAtCaret()).toEqual({ before: 'at https://a.', after: 'example.' })
+    expect(result.current.splitAtCaret()).toMatchObject({
+      before: 'at https://a.',
+      after: 'example.',
+    })
     let left: string | null = null
     act(() => {
       left = result.current.unmount()
@@ -1452,7 +1458,7 @@ describe('useRovingEditor integration (renderHook)', () => {
       ;(result.current.editor as Editor).commands.setTextSelection(2)
     })
 
-    expect(result.current.splitAtCaret()).toEqual({ before: '---', after: 'below' })
+    expect(result.current.splitAtCaret()).toMatchObject({ before: '---', after: 'below' })
 
     result.current.editor?.destroy()
     unmountHook()
@@ -1492,7 +1498,7 @@ describe('useRovingEditor integration (renderHook)', () => {
       ;(result.current.editor as Editor).commands.focus('end')
     })
 
-    expect(result.current.splitAtCaret()).toEqual({ before: md, after: '' })
+    expect(result.current.splitAtCaret()).toMatchObject({ before: md, after: '' })
 
     result.current.editor?.destroy()
     unmountHook()
@@ -1509,13 +1515,13 @@ describe('useRovingEditor integration (renderHook)', () => {
       ;(result.current.editor as Editor).commands.setTextSelection(5)
     })
 
-    expect(result.current.splitAtCaret()).toEqual({ before: '# Head', after: '# line' })
+    expect(result.current.splitAtCaret()).toMatchObject({ before: '# Head', after: '# line' })
 
     result.current.editor?.destroy()
     unmountHook()
   })
 
-  it('splitAtCaret() returns null for a non-collapsed (range) selection', async () => {
+  it('splitAtCaret() splits around the selected text, which goes', async () => {
     const { result, unmount: unmountHook } = await setup()
 
     act(() => {
@@ -1525,7 +1531,7 @@ describe('useRovingEditor integration (renderHook)', () => {
       ;(result.current.editor as Editor).commands.setTextSelection({ from: 2, to: 6 })
     })
 
-    expect(result.current.splitAtCaret()).toBeNull()
+    expect(result.current.splitAtCaret()).toEqual({ before: 'h', after: 'world', atStart: false })
 
     result.current.editor?.destroy()
     unmountHook()
@@ -1550,7 +1556,7 @@ describe('useRovingEditor integration (renderHook)', () => {
 
     const split = result.current.splitAtCaret()
     // Before-half is the whole bold run; after-half is the plain run.
-    expect(split).toEqual({ before: '**bold**', after: 'plain' })
+    expect(split).toMatchObject({ before: '**bold**', after: 'plain' })
 
     result.current.editor?.destroy()
     unmountHook()
@@ -1576,7 +1582,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     // Both halves keep the bold mark across the seam. The second half starts
     // with the space, which a `**` cannot open onto, so the mark
     // opens after it.
-    expect(split).toEqual({ before: '**bold**', after: ' **text**' })
+    expect(split).toMatchObject({ before: '**bold**', after: ' **text**' })
 
     result.current.editor?.destroy()
     unmountHook()
