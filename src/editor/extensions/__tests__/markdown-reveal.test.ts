@@ -2128,6 +2128,21 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     expect(getSelection()?.toString()).toBe('plain')
   })
 
+  it('takes a press in the padding left of the text for one on the line’s first word', () => {
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    // The browser answers the block there, not a place in its text.
+    ed.view.posAtCoords = ({ left }) => ({ pos: left < 1 ? 0 : Math.round(left), inside: -1 })
+    expect(press(ed, -6, 2)).toBe(false)
+    expect(range(ed)).toEqual([1, 6])
+    release()
+
+    // The first click there draws the bold's markers.
+    ed.commands.setTextSelection(2)
+    expect(doubleClick(ed, -6, 9)).toBe(true)
+    expect(range(ed)).toEqual([1, 6])
+  })
+
   it('holds the word under the second press where the first was not on this document’s text', () => {
     // The first press was on the block's static render, which the editor then replaced.
     const ed = createEditor(BOLD)

@@ -6,10 +6,13 @@ ProseMirror writes the editor's own selection over the page's 20 ms after it get
 
 - Chromium leaves a range alone on a double press and then extends it by characters. Setting the word without giving the browser its caret back turned a double-press drag from `bravo charlie` into `bravo cha`, and selected nothing when dragged backwards. `copy-blocks.spec.ts` now drags on the second press.
 - Page mode has the same race on the click that first focuses its editor, so the rule covers every double click, not only a first press on the static render.
+- In the padding left of the text `posAtCoords` answers the block, position 0, on every line of it, which made the word lookup throw. `pressAt` reads such a press at the text's left edge, where the browser takes the line's first word. A double click in a quote's left padding in page mode now selects its first word too, where it selected nothing.
 - happy-dom fires `selectionchange` at once where a browser queues it, so the unit tests hold the event back.
 
-Reds: `npx vitest run src/editor/extensions/__tests__/markdown-reveal.test.ts` without the change fails three tests, one with the run's own `expected '' to be 'plain'`. Without the caret given back, `just e2e-bridge e2e/copy-blocks.spec.ts -g "words highlighted in a block"` gets `Second li` for `Second line`.
+Reds: `npx vitest run src/editor/extensions/__tests__/markdown-reveal.test.ts` without the change fails four tests, one with the run's own `expected '' to be 'plain'`. Without the caret given back, `just e2e-bridge e2e/copy-blocks.spec.ts -g "words highlighted in a block"` gets `Second li` for `Second line`.
 
-By hand, with the CPU throttled 16 times: a block lost the word in 15 of 42 double clicks before and 0 of 42 after; page mode's first double click after a load lost it in 5 of 8 loads before and 0 of 8 after.
+By hand, with the CPU throttled 16 times, double clicks that lost the word before and after: in a word 16 of 62 and 0 of 62, in the padding 5 of 20 and 0 of 20, in a wrapped line's padding 4 of 20 and 0 of 20. Page mode's first double click after a load lost it in 5 of 8 loads before and 0 of 8 after.
+
+The independent review found the padding case; nothing else was open.
 
 Ran: `just check-fe`; `copy-blocks`, `canvas-edit`, `canvas-create`, `page-mode-block-menu`, `palette-link-insert` and `insert-emoji` on the bridge; `markdown-reveal`, `page-mode-reveal`, `chip-reveal`, `block-syntax-reveal` and `click-caret` on the mock.
