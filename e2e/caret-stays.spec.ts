@@ -403,6 +403,7 @@ test.describe('A line looks the same at rest and edited @editor @pages @attachme
   })
 
   for (const [name, text] of [
+    ['an attachment', 'see [the map](attachment:0000ATTACHMENT) before noon'],
     ['a web link', `see [the map](${HOME}) before noon`],
     ['a link part bold', `see [the **old** map](${HOME}) before noon`],
     ['two links side by side', `see [one](${HOME}/1)[two](${HOME}/2) before noon`],

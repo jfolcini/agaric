@@ -269,7 +269,7 @@
    arrow of a link that leaves the app, unless the state of its issue is drawn, and an attachment's
    clip. A link is one `<a>` there, however many marks are in it. */
 @media not print {
-  .ProseMirror a.external-link:not([href^='#'], [href^='attachment:'], :has(.issue-state-link)) {
+  .ProseMirror a.external-link:not([href^='#'], :has(.issue-state-link)) {
     position: relative;
     padding-inline-end: calc(0.8em + 0.125rem);
     --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
@@ -286,6 +286,14 @@
       mask: var(--link-icon) center / contain no-repeat;
       @media (forced-colors: active) {
         background-color: LinkText;
+      }
+    }
+    &[href^='attachment:'] {
+      padding-inline: calc(0.8em + 0.125rem) 0;
+      --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551'/%3E%3C/svg%3E");
+      &::after {
+        inset-inline: 0 auto;
+        bottom: 0.19em;
       }
     }
   }
