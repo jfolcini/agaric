@@ -95,6 +95,8 @@ export interface PageBlockState {
   /** The root parent ID for this page. */
   rootParentId: string | null
   loading: boolean
+  /** The last load failed with no blocks held: the page is not known to be empty. */
+  loadFailed: boolean
   /**
    * Loads that brought a snapshot in (failed or superseded ones do not count).
    * A reload keeps rows mounted, so what the tree reads beside the

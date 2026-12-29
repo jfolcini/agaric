@@ -71,11 +71,11 @@ export const markdownReference: Record<string, string> = {
   // Translators: backticks are the ` character.
   'markdownReference.codeBlock.title': 'Code block',
   'markdownReference.codeBlock.description':
-    'Three backticks and a space start a code block, which keeps the lines exactly as typed.',
+    'Three backticks and Enter or a space start a code block, which keeps the lines exactly as typed.',
   // Translators: a programming language's name, such as "js", typed after the backticks.
   'markdownReference.codeLanguage.title': 'Code language',
   'markdownReference.codeLanguage.description':
-    'A language name after the backticks, before the space, colors the code.',
+    'A language name right after the backticks colors the code.',
   'markdownReference.diagram.title': 'Diagram',
   'markdownReference.diagram.description':
     'A mermaid code block draws a diagram from the text in it.',

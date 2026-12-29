@@ -579,7 +579,7 @@ test('under the notes a task is dropped on the rows of a day @journal', async ({
     .toEqual({ due_date: dayFromToday(0), scheduled_date: null })
 })
 
-test('in Month a task’s line goes to a dimmed day of the next month, by the date its cell shows @journal', async ({
+test('in Month a task’s line goes to a dimmed day of the next month, by the date that put it there @journal', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -593,9 +593,9 @@ test('in Month a task’s line goes to a dimmed day of the next month, by the da
   while (lastOf(shown).getDay() === 0 || lastOf(shown).getDay() === 6) shown++
   const last = lastOf(shown)
   const after = iso(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1))
-  const [due, plan] = [15, 12].map((d) =>
-    iso(new Date(last.getFullYear(), last.getMonth(), d)),
-  ) as [string, string]
+  const plan = iso(new Date(last.getFullYear(), last.getMonth(), 12))
+  // Later than either day it is planned for, or it would be under this one.
+  const due = iso(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 20))
   const [id] = (await seedSearchBlocks(page, [
     { content: 'Renew the visa', todo: 'TODO', due, scheduled: plan },
   ])) as [string]
@@ -611,7 +611,6 @@ test('in Month a task’s line goes to a dimmed day of the next month, by the da
   await letGo(page)
   await expect.poll(() => datesOf(page, id)).toEqual({ due_date: due, scheduled_date: after })
   await expect(cell(after)).toContainText('Renew the visa')
-  await expect(cell(due)).toContainText('Renew the visa')
   await expect(cell(plan)).not.toContainText('Renew the visa')
   await undo(page, /“Renew the visa” is scheduled for /)
   await expect(cell(plan)).toContainText('Renew the visa')
@@ -622,7 +621,7 @@ test('in Month a task’s line goes to a dimmed day of the next month, by the da
   expect(await page.getByRole('grid').locator('[tabindex="0"]').count()).toBe(1)
 
   // The line still opens its day.
-  await cell(due).getByText('Renew the visa').click()
+  await cell(plan).getByText('Renew the visa').click()
   await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
     'data-state',
     'active',

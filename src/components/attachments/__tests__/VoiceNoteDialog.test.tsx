@@ -12,7 +12,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -311,6 +311,66 @@ describe('VoiceNoteDialog', () => {
     expect(track.stop).toHaveBeenCalled()
     expect(recorder().state).toBe('inactive')
     expect(listedAttachments()).toEqual([])
+  })
+
+  it('the X while recording stops and saves', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<Harness onClose={onClose} />)
+    await startRecording(user)
+    act(() => recorder().emit(new Blob([new Uint8Array([1, 2, 3])])))
+    await user.click(screen.getByRole('button', { name: t('ui.close') }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(listedAttachments()).toHaveLength(1)
+    expect(track.stop).toHaveBeenCalledOnce()
+  })
+
+  it('the X after a failed save tries again, and closes once it is saved', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await startRecording(user)
+    act(() => recorder().emit(new Blob([new Uint8Array([1])])))
+    let full = true
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (full && cmd === 'add_attachment_with_bytes') throw new Error('disk full')
+      return dispatch(cmd, args)
+    })
+    await user.click(screen.getByRole('button', { name: t('voiceNote.stop') }))
+    await screen.findByRole('button', { name: t('voiceNote.retry') })
+    full = false
+    await user.click(screen.getByRole('button', { name: t('ui.close') }))
+
+    await waitFor(() => expect(screen.queryByTestId('voice-note-dialog')).not.toBeInTheDocument())
+    expect(listedAttachments()).toHaveLength(1)
+  })
+
+  it('keeps the screen awake while it records, and no longer', async () => {
+    const release = vi.fn(async () => {})
+    const request = vi.fn(async (_type: string) => ({
+      release,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } })
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'wakeLock'))
+    const user = userEvent.setup()
+    render(<Harness />)
+    await screen.findByRole('button', { name: t('voiceNote.record') })
+    expect(request).not.toHaveBeenCalled()
+    await startRecording(user)
+    expect(request).toHaveBeenCalledExactlyOnceWith('screen')
+    expect(release).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: t('voiceNote.stop') }))
+    await waitFor(() => expect(release).toHaveBeenCalledOnce())
+  })
+
+  it('is marked as holding unsaved work while it records, so no shortcut takes away its page', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('data-unsaved')
+    await startRecording(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-unsaved')
   })
 
   it('unmounting while recording releases the microphone and saves nothing', async () => {

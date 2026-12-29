@@ -139,6 +139,23 @@ describe('useBlockNavigation', () => {
     ).not.toThrow()
   })
 
+  it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'])(
+    'handleBlockKeyDown leaves Enter with %s alone',
+    (modifier) => {
+      const onNavigateToPage = vi.fn()
+      const { result } = renderHook(() =>
+        useBlockNavigation({ onNavigateToPage, pageTitles: new Map() }),
+      )
+      const event = { ...makeKeyboardEvent('Enter'), [modifier]: true }
+      result.current.handleBlockKeyDown(
+        event as unknown as React.KeyboardEvent,
+        makeBlock({ id: 'BLOCK_1', page_id: 'PAGE_1' }),
+      )
+      expect(onNavigateToPage).not.toHaveBeenCalled()
+      expect(event.preventDefault).not.toHaveBeenCalled()
+    },
+  )
+
   // 6. handleBlockKeyDown triggers click on Enter key
   it('handleBlockKeyDown triggers navigation on Enter', () => {
     const onNavigateToPage = vi.fn()

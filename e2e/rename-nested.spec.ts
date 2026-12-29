@@ -148,6 +148,20 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     expect(await titles(page, 'Health', 'Wellness')).toEqual(WELLNESS)
   })
 
+  test('typing in Rename in Pages gives the page a new name in its folder', async ({ page }) => {
+    await addPages(page, 'Health/Sleep')
+    await navigateToView(page, 'Pages')
+    await page.locator('[data-page-title="Health/Sleep"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused()
+    await page.keyboard.type('Rest')
+    await page.keyboard.press('Enter')
+
+    await expect(toast(page, 'Page renamed')).toBeVisible()
+    await expect(page.locator('[data-page-title="Health/Rest"]')).toBeVisible()
+    expect(await titles(page, 'Health')).toEqual(['Health/Rest'])
+  })
+
   for (const width of [1280, 600]) {
     test(`Ctrl+Z leaves the rename alone while the question is open, ${width} px wide`, async ({
       page,

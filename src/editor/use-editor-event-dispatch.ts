@@ -44,6 +44,7 @@ import type { RefObject } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 
 import type { PickerItem } from '@/editor/SuggestionList'
+import type { ListStyle } from '@/lib/list-style'
 import type { TodoState } from '@/lib/task-states'
 
 /** Maps each editor event name to its handler signature. */
@@ -53,7 +54,9 @@ export interface EditorEventHandlers {
   /** Persist the state of a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`) typed at the block's start. */
   checkbox: (state: TodoState) => void
   /** Persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
-  listStyle: (style: 'bullet' | 'ordered') => void
+  listStyle: (style: ListStyle) => void
+  /** What makes the block below the focused one; null for a block another page's store owns. */
+  nextBlock: () => (() => void) | null
   /** Write the property selected from the `::` picker. */
   propertySelect: (item: PickerItem) => void
   /** Rescue focus (flush + clear) before a subtree containing the focused block collapses. */
@@ -69,6 +72,7 @@ const DEFAULT_HANDLERS: EditorEventHandlers = {
   slashCommand: () => {},
   checkbox: () => {},
   listStyle: () => {},
+  nextBlock: () => null,
   propertySelect: () => {},
   beforeCollapse: () => {},
   flush: () => null,
@@ -128,6 +132,7 @@ export function useEditorEventDispatch(): EditorEventDispatch {
       slashCommand: (item) => refs.current.slashCommand(item),
       checkbox: (state) => refs.current.checkbox(state),
       listStyle: (style) => refs.current.listStyle(style),
+      nextBlock: () => refs.current.nextBlock(),
       propertySelect: (item) => refs.current.propertySelect(item),
       beforeCollapse: (blockId) => refs.current.beforeCollapse(blockId),
       flush: () => refs.current.flush(),
@@ -152,6 +157,7 @@ export function useEditorEventDispatch(): EditorEventDispatch {
     refs.current.slashCommand = next.slashCommand ?? DEFAULT_HANDLERS.slashCommand
     refs.current.checkbox = next.checkbox ?? DEFAULT_HANDLERS.checkbox
     refs.current.listStyle = next.listStyle ?? DEFAULT_HANDLERS.listStyle
+    refs.current.nextBlock = next.nextBlock ?? DEFAULT_HANDLERS.nextBlock
     refs.current.propertySelect = next.propertySelect ?? DEFAULT_HANDLERS.propertySelect
     refs.current.beforeCollapse = next.beforeCollapse ?? DEFAULT_HANDLERS.beforeCollapse
     refs.current.flush = next.flush ?? DEFAULT_HANDLERS.flush

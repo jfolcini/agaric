@@ -127,6 +127,7 @@ export const block: Record<string, string> = {
   'taskRow.tasksNoDate_one': '{{count}} task has no date',
   'taskRow.tasksNoDate_other': '{{count}} tasks have no date',
   'taskRow.priority': '“{{text}}” is priority {{priority}}',
+  'taskRow.noTask': '“{{text}}” is no longer a task',
   'taskRow.noPriority': '“{{text}}” has no priority',
   // Items of the menu a right-click on a task in a list opens.
   'taskRow.menuDueToday': 'Due today',

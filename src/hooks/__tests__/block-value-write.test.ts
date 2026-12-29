@@ -117,6 +117,22 @@ describe('setRowTaskState', () => {
     await vi.waitFor(() => expect(read().todo_state).toBe(from))
   })
 
+  it('steps to the next state from the one the task has, not the one its row still shows', async () => {
+    // A copy: the mock hands out the row it goes on writing to.
+    const drawn = { ...task('TODO') }
+    await Promise.all([setRowTaskState(drawn, 'next'), setRowTaskState(drawn, 'next')])
+    expect(read().todo_state).toBe('DONE')
+  })
+
+  it('steps a cancelled task to no task, says so, and Undo puts it back', async () => {
+    await setRowTaskState(task('CANCELLED'), 'next')
+    expect(read().todo_state).toBeNull()
+    const said = shown()
+    expect(said.message).toBe('“Submit report” is no longer a task')
+    said.undo()
+    await vi.waitFor(() => expect(read().todo_state).toBe('CANCELLED'))
+  })
+
   it('a second click before the row is drawn again changes nothing', async () => {
     const before = task('TODO')
     await Promise.all([setRowTaskState(before, 'DONE'), setRowTaskState(before, 'DONE')])

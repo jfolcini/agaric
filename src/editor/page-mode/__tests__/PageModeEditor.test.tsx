@@ -4530,7 +4530,7 @@ describe('PageModeEditor lists (#5743)', () => {
     expect(stored()).toEqual(['first', 'TODO', null])
   })
 
-  it('`- [` waits: a typed task marker stays one, as block mode’s rule leaves it', async () => {
+  it('`- [ ] ` makes the bullet a task, and leaves no list style', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container, handle } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -4538,8 +4538,8 @@ describe('PageModeEditor lists (#5743)', () => {
     caretTo(editor, 0)
     typeKeys(editor, '- [ ] ')
 
-    expect(docTexts(editor)).toEqual(['\\- \\[ \\] first'])
-    expect(markers(container)).toEqual([''])
+    expect(docTexts(editor)).toEqual(['\\[ \\] first'])
+    expect(markers(container)).toEqual(['•'])
     await act(async () => {
       await handle.current?.flush()
     })
@@ -4567,7 +4567,7 @@ describe('PageModeEditor lists (#5743)', () => {
     expect(markers(container)).toEqual(['1.', '2.'])
   })
 
-  it('`- ` then Enter splits the block: the Enter is no character for the bullet rule', async () => {
+  it('`- ` then Enter leaves the list, as on every empty item', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container, handle } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -4579,17 +4579,14 @@ describe('PageModeEditor lists (#5743)', () => {
     typeKeys(editor, '- ')
     expect(press(editor, 'Enter')).toBe(true)
 
-    expect(docTexts(editor)).toEqual(['first', '\\- ', ''])
-    expect(markers(container)).toEqual(['', '', ''])
+    expect(docTexts(editor)).toEqual(['first', ''])
+    expect(markers(container)).toEqual(['', ''])
     await act(async () => {
       await handle.current?.flush()
     })
-    const made = blockIdOf(editor.state.doc.child(1)) as string
-    expect(backendPage(pageId)).toEqual([
-      [ids[0], 'first'],
-      [made, '\\- '],
-    ])
-    expect(backendStyle(made)).toBeNull()
+    const [first, ...made] = backendPage(pageId)
+    expect(first).toEqual([ids[0], 'first'])
+    for (const [id] of made) expect(backendStyle(id as string)).toBeNull()
   })
 
   it('Enter continues the list into a new block, and Enter on that empty block leaves it', async () => {
@@ -4697,7 +4694,7 @@ describe('PageModeEditor lists (#5743)', () => {
     expect(backendStyle(ids[0] as string)).toBe('ordered')
   })
 
-  it('Ctrl+Z gives the prefix back, then the typing, and leaves the style, as block mode’s undo does', async () => {
+  it('Ctrl+Z gives the prefix back as text and takes the bullet off, and a redo gives it again', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -4710,14 +4707,18 @@ describe('PageModeEditor lists (#5743)', () => {
     act(() => {
       editor.commands.undo()
     })
-    expect(docTexts(editor)).toEqual(['\\- afirst'])
-    act(() => {
-      editor.commands.undo()
+    expect(docTexts(editor)).toEqual(['\\- first'])
+    expect(markers(container)).toEqual([''])
+    await waitFor(() => {
+      expect(backendStyle(ids[0] as string)).toBeNull()
     })
-
-    expect(docTexts(editor)).toEqual(['first'])
+    act(() => {
+      editor.commands.redo()
+    })
     expect(markers(container)).toEqual(['•'])
-    expect(backendStyle(ids[0] as string)).toBe('bullet')
+    await waitFor(() => {
+      expect(backendStyle(ids[0] as string)).toBe('bullet')
+    })
   })
 
   it('a peer’s list style, set or cleared, shows on reload, outside the document and its undo', async () => {

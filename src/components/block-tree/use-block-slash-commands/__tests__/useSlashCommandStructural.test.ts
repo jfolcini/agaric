@@ -18,11 +18,12 @@ import { useSlashCommandStructural } from '@/components/block-tree/use-block-sla
 import { openSlashPicker } from '@/editor/extensions/slash-command'
 import { serialize } from '@/editor/markdown-serializer'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
-import type { PropertyRow } from '@/lib/bindings'
+import type { PropertyRow, SplitBlockRequest } from '@/lib/bindings'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { useBlockStore } from '@/stores/blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
@@ -68,8 +69,20 @@ beforeEach(() => {
       const { toText } = args as { toText: string }
       return { id: 'BLOCK_1', content: toText, op_refs: [{ device_id: 'dev1', seq: 3 }] }
     }
+    if (cmd === 'create_block') {
+      const { blockId, content } = args as { blockId: string; content: string }
+      return withOps(makeBlockRow({ id: blockId, content }))
+    }
+    if (cmd === 'split_block') {
+      const { request: split } = args as { request: SplitBlockRequest }
+      return withOps({
+        block: makeBlockRow({ id: split.blockId, content: split.before }),
+        created: makeBlockRow({ id: split.newBlockId, content: split.after }),
+      })
+    }
     return undefined
   })
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
 })
 
 describe('useSlashCommandStructural — headings', () => {
@@ -101,7 +114,11 @@ describe('useSlashCommandStructural — headings', () => {
   it.each([
     ['### already-h3', '# already-h3'],
     ['Issue # 12', '# Issue # 12'],
-  ])('h1 replaces only a heading marker the block starts with: %s', async (content, toText) => {
+    ['> A quote', '# A quote'],
+    ['> [!TIP] A tip', '# A tip'],
+    ['- An item', '# An item'],
+    ['```js\nlet a\n```', '# let a'],
+  ])('h1 replaces only the marker the block starts with: %s', async (content, toText) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     ctx.pageStore.setState({
@@ -168,6 +185,19 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
       toText: expected,
       baseText: 'careful',
     })
+  })
+
+  it.each([
+    ['one\ntwo', '> [!INFO] one\n> two'],
+    ['> [!TIP] one\n> two', '> [!INFO] one\n> two'],
+    ['```js\nlet a\nlet b\n```', '> [!INFO] let a\n> let b'],
+  ])('/callout takes every line of %j', async (content, toText) => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx({
+      blocks: [{ id: 'BLOCK_1', content, parent_id: 'PAGE_1' }],
+    })
+    await result.current.exact['callout']?.(ctx, { id: 'callout', label: 'Callout' })
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe(toText)
   })
 
   // A heading or a callout is not a list: like every Turn into target but the two
@@ -556,15 +586,34 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe(kept)
   })
 
-  it('divider replaces content with `---`', async () => {
+  it('divider goes below the words of its block, with an empty block below it', async () => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx()
+    await result.current.exact['divider']?.(ctx, { id: 'divider', label: 'Divider' })
+    const { blocks } = pageStore.getState()
+    expect(blocks.map((b) => b.content)).toEqual(['hello', '---', ''])
+    expect(useBlockStore.getState().focusedBlockId).toBe(blocks[2]?.id)
+  })
+
+  it('divider in an empty block is that block', async () => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx({
+      blocks: [{ id: 'BLOCK_1', content: '', parent_id: 'PAGE_1' }],
+    })
+    await result.current.exact['divider']?.(ctx, { id: 'divider', label: 'Divider' })
+    const { blocks } = pageStore.getState()
+    expect(blocks.map((b) => b.content)).toEqual(['---', ''])
+    expect(blocks[0]?.id).toBe('BLOCK_1')
+    expect(useBlockStore.getState().focusedBlockId).toBe(blocks[1]?.id)
+  })
+
+  it('a refused divider leaves the caret in the block it was picked in', async () => {
+    const refuse = () => Promise.reject(new Error('refused'))
+    stubInvoke(mockedInvoke, { create_block: refuse, load_page_subtree: refuse })
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     await result.current.exact['divider']?.(ctx, { id: 'divider', label: 'Divider' })
-    expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
-      blockId: 'BLOCK_1',
-      toText: '---',
-      baseText: 'hello',
-    })
+    expect(useBlockStore.getState().focusedBlockId).toBe('BLOCK_1')
   })
 })
 

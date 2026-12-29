@@ -44,8 +44,8 @@ Type, paste, or use the toolbar:
 | Underline | `Ctrl+U` (stored as `<u>…</u>`) |
 | Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, `/h1` … `/h6`, or the toolbar's *Turn into* for the first three |
 | Blockquote | Toolbar, or `/quote` |
-| Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, or `/code` |
-| Divider | `/divider` |
+| Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
+| Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
 | Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
@@ -53,6 +53,7 @@ Type, paste, or use the toolbar:
 | Table | `/table` |
 
 Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
@@ -60,6 +61,7 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
+  A typed `-` or `1.` makes the item on its space, and `Ctrl+Z` right after gives the sign back as text.
   Making a block a task takes its bullet or number off, and making a task bulleted or numbered takes its task state off; one page-level `Ctrl+Z` takes back the change with the kind it took off.
   A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter` and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
   A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
@@ -94,7 +96,8 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **Add a link**: select text and press `Ctrl+K` (or the bubble's link button), then enter the URL.
 - **Paste a URL** to make it a link: over selected text the text becomes its label, otherwise the URL is its own label.
-  A URL you type becomes a link too.
+  A URL you type becomes a link too, without the punctuation after it, once the caret leaves it.
+  Correct a link that reads as its own address and it opens the corrected one.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
 - **Open a link**: `Ctrl+click` (a plain click places the caret), or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
 - **Hover preview** (desktop): hovering or focusing a link shows the site's title and icon, fetched once and kept on this device.
@@ -332,6 +335,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   *Save* is available as soon as there is a highlight or a comment has text.
+  `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
   A link to it copied into another block still names the original.
 - **A PDF highlight or comment becomes a block**.
   *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.
@@ -340,6 +344,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
 - **Audio attachments** play inline.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
@@ -393,11 +398,16 @@ On Android *Read aloud* shows once the system's text-to-speech engine has a voic
 
 Typing is saved after a short pause, not only when you leave the block, so edits to the same block from two devices merge character by character instead of one overwriting the other; those saves undo as one `Ctrl+Z`.
 An edit, a slash command or *Turn into* in a block whose remote change you have not seen yet keeps that change, unless both touched the same text.
-The divider, the code block, and a quote or callout of several lines rewrite the block from its first line to its last, so they replace it.
+The code block, and a quote or callout of several lines rewrite the block from its first line to its last, so they replace it.
 
 ### Instant block edits
 
 Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
+
+### A page that cannot be read
+
+When its blocks fail to load, a page, a journal day, a canvas or the side pane says so where they would be, with *Retry*, and nothing can be added to it until they are read.
+A reload that fails keeps the blocks on screen and says so in a message at the bottom, with the same *Retry*.
 
 ### Empty blocks tidy away
 
@@ -412,7 +422,7 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 ## Code, diagrams and math
 
 Code blocks highlight the common languages.
-Pick the language in the toolbar's *Turn into* › *Code*, or type it after the opening fence; a language not on the list can still be named, and then shows unhighlighted.
+Pick the language in the toolbar's *Turn into* › *Code*, or type it right after the opening backticks; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
 A line longer than the column wraps, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
 

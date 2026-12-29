@@ -1761,6 +1761,21 @@ const TAG_SORT_PREFERENCE: PreferenceDefinition<TagSort> = {
 }
 
 /**
+ * Text typed in a window and not sent yet. It outlives the window and the app,
+ * until it is sent or the window is left with *Cancel*.
+ */
+function textDraft(key: string): PreferenceDefinition<string> {
+  return {
+    key,
+    scope: 'device',
+    version: 1,
+    defaultValue: '',
+    parse: (raw) => raw,
+    serialize: identity,
+  }
+}
+
+/**
  * Central registry of every localStorage-backed app preference. New keys go
  * here (see module docstring) so preferences stay discoverable in one place.
  */
@@ -1822,4 +1837,10 @@ export const PREFERENCES = {
   agendaGroupBy: AGENDA_GROUP_BY_PREFERENCE,
   agendaSortBy: AGENDA_SORT_BY_PREFERENCE,
   agendaOldDefaultDropped: AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE,
+  quickCaptureDraft: textDraft('agaric:draft:quick-capture'),
+  newPageDraft: textDraft('agaric:draft:new-page'),
+  bugReportTitleDraft: textDraft('agaric:draft:bug-report-title'),
+  bugReportDescriptionDraft: textDraft('agaric:draft:bug-report-description'),
+  crashReportTitleDraft: textDraft('agaric:draft:crash-report-title'),
+  crashReportDescriptionDraft: textDraft('agaric:draft:crash-report-description'),
 } as const

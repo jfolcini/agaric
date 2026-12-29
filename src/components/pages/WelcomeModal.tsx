@@ -8,6 +8,8 @@ import { DialogBody } from '@/components/ui/dialog'
 import { listCardVariants, listRowVariants } from '@/components/ui/list-item'
 import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { startTypeAhead } from '@/editor/type-ahead'
+import { focusIsFree, useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
@@ -254,6 +256,29 @@ export function WelcomeModal() {
   }
   useEffect(() => useBlockStore.subscribe((state) => noteCaret(state.focusedBlockId)), [])
 
+  // As the welcome closes, and once more when its exit has ended, if nothing took the focus.
+  // Not when the close left the view that block is on (the example page, Settings),
+  // or an Android shortcut opened a sheet that has the focus.
+  const giveCaretBack = () => {
+    const blockId = caretBlock.current
+    let shown = false
+    forEachPageStore((_pageId, store) => {
+      shown ||= storeOwnsBlock(store, blockId)
+    })
+    if (!shown || isOverlayOpen()) return
+    // The line's editor may take a moment to open, and the first letters come sooner.
+    startTypeAhead().handOver()
+    useBlockStore.getState().setFocused(blockId)
+    // An editor that opened behind the welcome was refused the focus, so it is
+    // still open and the store already names its block.
+    document
+      .querySelector<HTMLElement>(
+        `[data-testid="block-editor"][data-block-id="${blockId}"] [contenteditable="true"]`,
+      )
+      ?.focus()
+  }
+  useFocusOnClose(open, giveCaretBack)
+
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description } = parts
 
@@ -308,23 +333,8 @@ export function WelcomeModal() {
           e.preventDefault()
           startRef.current?.focus({ focusVisible: false })
         }}
-        // Not when the close left the view that block is on (the example page, Settings),
-        // or an Android shortcut opened a sheet that has the focus.
         onCloseAutoFocus={() => {
-          const blockId = caretBlock.current
-          let shown = false
-          forEachPageStore((_pageId, store) => {
-            shown ||= storeOwnsBlock(store, blockId)
-          })
-          if (!shown || isOverlayOpen()) return
-          useBlockStore.getState().setFocused(blockId)
-          // An editor that opened behind the welcome was refused the focus, so it is
-          // still open and the store already names its block.
-          document
-            .querySelector<HTMLElement>(
-              `[data-testid="block-editor"][data-block-id="${blockId}"] [contenteditable="true"]`,
-            )
-            ?.focus()
+          if (focusIsFree()) giveCaretBack()
         }}
       >
         <Header>

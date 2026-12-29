@@ -17,11 +17,18 @@
  * - Save adds a child block per new highlight pointing at the copy, and points
  *   the older highlight blocks at it before the original goes
  * - `initialPage` opens the reader on that page
- * - Closes the dialog on close button click
+ * - Closes the dialog on close button click, and asks first when it holds marks that are not saved
  * - axe() accessibility audit
  */
 
-import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -526,14 +533,90 @@ describe('PdfViewerDialog', () => {
       expect(mockNotify.error).not.toHaveBeenCalled()
     })
 
-    it('closes on Escape again once the save failed', async () => {
+    it('asks on Escape again once the save failed', async () => {
       const { bytes, user } = await saveInHost()
       bytes.reject(new Error('disk full'))
       await waitFor(() => expect(screen.getByTestId('pdf-save')).toBeEnabled())
 
       await user.keyboard('{Escape}')
 
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    })
+  })
+
+  describe('closing with marks not saved', () => {
+    /** The dialog in a host that closes it when asked, holding a highlight that is not saved. */
+    async function markInHost() {
+      const onOpenChange = vi.fn()
+      function Host() {
+        const [open, setOpen] = useState(true)
+        return (
+          <PdfViewerDialog
+            open={open}
+            onOpenChange={(next) => {
+              onOpenChange(next)
+              setOpen(next)
+            }}
+            fileUrl="blob:t"
+            filename="report.pdf"
+            blockId="block-1"
+            attachmentId="att-1"
+          />
+        )
+      }
+      const user = userEvent.setup()
+      const view = render(<Host />)
+      await screen.findByTestId('pdf-save')
+      act(() => {
+        lastEventBus?.dispatch('editingstateschanged', { details: { isEmpty: false } })
+      })
+      return { onOpenChange, user, view }
+    }
+
+    const question = () => screen.findByRole('alertdialog', { name: t('pdfViewer.unsavedTitle') })
+
+    it.each(['the X', 'Escape'])('%s asks, and Keep reading keeps the reader', async (way) => {
+      const { onOpenChange, user, view } = await markInHost()
+      if (way === 'Escape') await user.keyboard('{Escape}')
+      else await user.click(screen.getByRole('button', { name: t('ui.close') }))
+
+      expect(await question()).toBeInTheDocument()
+      expect(await axe(view.baseElement)).toHaveNoViolations()
+      await user.click(screen.getByRole('button', { name: t('pdfViewer.keepReading') }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('Discard closes it with nothing written', async () => {
+      const { user } = await markInHost()
+      await user.keyboard('{Escape}')
+      await question()
+      await user.click(screen.getByRole('button', { name: t('pdfViewer.discard') }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(mockAddAttachmentWithBytes).not.toHaveBeenCalled()
+    })
+
+    it('Save in the question writes the copy and closes', async () => {
+      const { user } = await markInHost()
+      await user.keyboard('{Escape}')
+      await user.click(within(await question()).getByRole('button', { name: t('pdfViewer.save') }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(mockAddAttachmentWithBytes).toHaveBeenCalledTimes(1)
+    })
+
+    it('Escape first ends the tool in use', async () => {
+      const { onOpenChange, user } = await markInHost()
+      await user.click(screen.getByTestId('pdf-tool-comment'))
+      expect(lastViewer?.annotationEditorMode).toEqual({ mode: 3 })
+      await user.keyboard('{Escape}')
+
+      expect(lastViewer?.annotationEditorMode).toEqual({ mode: 0 })
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(onOpenChange).not.toHaveBeenCalled()
     })
   })
 

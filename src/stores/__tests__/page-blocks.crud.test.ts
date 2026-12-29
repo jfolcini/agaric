@@ -217,17 +217,44 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks).toEqual([])
     })
 
-    it('#2926 — a failed load shows a retry toast whose action re-invokes load()', async () => {
+    it('#2926 — a failed load keeps the page off as failed, says nothing itself, and a new load recovers it', async () => {
+      stubInvoke(mockedInvoke, {
+        load_page_subtree: () => Promise.reject(new Error('network')),
+      })
+      await store.getState().load()
+      expect(store.getState()).toMatchObject({ loading: false, loadFailed: true, blocks: [] })
+      expect(toast.error).not.toHaveBeenCalled()
+
+      stubInvoke(mockedInvoke, { load_page_subtree: () => subtreeResp([]) })
+      const again = store.getState().load()
+      expect(store.getState()).toMatchObject({ loading: true, loadFailed: false })
+      await again
+      expect(store.getState()).toMatchObject({ loading: false, loadFailed: false })
+    })
+
+    it('a failed reload of a page read as empty leaves it open: page mode may be writing in it', async () => {
+      stubInvoke(mockedInvoke, { load_page_subtree: () => subtreeResp([]) })
+      await store.getState().load()
+      stubInvoke(mockedInvoke, { load_page_subtree: () => Promise.reject(new Error('busy')) })
+      await store.getState().load()
+      expect(store.getState()).toMatchObject({ loading: false, loadFailed: false })
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('#2926 — a failed reload keeps the rows and shows a retry toast whose action re-invokes load()', async () => {
       let call = 0
-      // The ORDER is the subject: the first load fails, the toast's retry then
+      // The ORDER is the subject: the reload fails, the toast's retry then
       // has to issue a FRESH call that succeeds.
       stubInvoke(mockedInvoke, {
         load_page_subtree: () =>
           call++ === 0 ? Promise.reject(new Error('network')) : subtreeResp([]),
       })
+      store.setState({ blocks: [makeBlock({ id: 'A' })] })
 
       await store.getState().load()
 
+      expect(store.getState()).toMatchObject({ loading: false, loadFailed: false })
+      expect(store.getState().blocks).toHaveLength(1)
       expect(toast.error).toHaveBeenCalledWith(
         translate('error.loadBlocksFailed'),
         expect.objectContaining({
@@ -236,9 +263,6 @@ describe('PageBlockStore', () => {
         }),
       )
 
-      // Simulate the user clicking the toast's "Retry" action: it should
-      // re-invoke load(), issuing a fresh IPC call and (on success)
-      // recovering the tree.
       const [, opts] = vi.mocked(toast.error).mock.calls.at(-1) as unknown as [
         unknown,
         { action: { onClick: () => void } },
@@ -850,7 +874,7 @@ describe('PageBlockStore', () => {
       expect(useRecentPagesStore.getState().recentPagesBySpace[TEST_SPACE_ID]).toEqual([])
     })
 
-    it('keeps the generic error toast (and touches no nav state) for non-validation failures', async () => {
+    it('says it failed (and touches no nav state) for non-validation failures', async () => {
       useTabsStore.setState({
         tabs: [tab('0', [{ pageId: 'PAGE_1', title: 'Moved page' }])],
         activeTabIndex: 0,
@@ -864,17 +888,14 @@ describe('PageBlockStore', () => {
       await store.getState().load()
 
       expect(toast.info).not.toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith(
-        translate('error.loadBlocksFailed'),
-        expect.objectContaining({ id: 'load-blocks-failed' }),
-      )
+      expect(store.getState().loadFailed).toBe(true)
       expect(selectPageStack(useTabsStore.getState()).map((p) => p.pageId)).toEqual(['PAGE_1'])
       expect(
         useRecentPagesStore.getState().recentPagesBySpace[TEST_SPACE_ID]?.map((p) => p.pageId),
       ).toEqual(['PAGE_1'])
     })
 
-    it('#2810 — keeps the generic error toast (and touches no nav state) for a validation error that is NOT PageNotInSpace-coded', async () => {
+    it('#2810 — says it failed (and touches no nav state) for a validation error that is NOT PageNotInSpace-coded', async () => {
       useTabsStore.setState({
         tabs: [tab('0', [{ pageId: 'PAGE_1', title: 'Moved page' }])],
         activeTabIndex: 0,
@@ -893,10 +914,7 @@ describe('PageBlockStore', () => {
       // Discrimination proof: `kind: 'validation'` alone does NOT trigger
       // the heal — only the `PageNotInSpace` code does.
       expect(toast.info).not.toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith(
-        translate('error.loadBlocksFailed'),
-        expect.objectContaining({ id: 'load-blocks-failed' }),
-      )
+      expect(store.getState().loadFailed).toBe(true)
       expect(selectPageStack(useTabsStore.getState()).map((p) => p.pageId)).toEqual(['PAGE_1'])
       expect(
         useRecentPagesStore.getState().recentPagesBySpace[TEST_SPACE_ID]?.map((p) => p.pageId),

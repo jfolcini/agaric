@@ -21,7 +21,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
-import { renameFailureKey, savePageTitle } from '@/stores/page-rename'
+import { notifyRenameFailure, savePageTitle } from '@/stores/page-rename'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -109,7 +109,7 @@ export function usePageRowMenu({
       void renameNested(done)
     } catch (err) {
       logger.error('PageBrowser', 'Failed to rename page', { pageId: id }, err)
-      notify.error(t(renameFailureKey(err)))
+      notifyRenameFailure(err, t, () => void rename({ id, title }, to))
     }
   }
 
@@ -143,6 +143,7 @@ export function usePageRowMenu({
           placeholder={t('pageBrowser.untitled')}
           ariaLabel={t('pageHeader.pageTitle')}
           maxLength={null}
+          isPath
           onConfirm={(name) => {
             if (renaming) void rename(renaming, name)
           }}

@@ -17,6 +17,7 @@ import {
   navigateToView,
   openPage,
   replaceEditorText,
+  setMockLatency,
   test,
   waitForBoot,
 } from './helpers'
@@ -46,7 +47,7 @@ async function createInOpenDialog(page: Page, title: string): Promise<void> {
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
 }
 
-test.describe('New page dialog (desktop) @pages @mobile @search @settings', () => {
+test.describe('New page dialog (desktop) @pages @editor @mobile @search @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -169,6 +170,50 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Roadmap 2027')
 
     await expectOnePageTitled(page, 'Roadmap 2027')
+  })
+
+  for (const mode of ['blocks', 'one text'] as const) {
+    test(`what is typed straight after Enter is the first line, a page being ${mode} @mock-only`, async ({
+      page,
+    }) => {
+      const asText = mode === 'one text'
+      if (asText) await page.evaluate(() => localStorage.setItem('agaric-edit-mode', 'page'))
+      await setMockLatency(page, 60)
+      await page.keyboard.press('Control+n')
+      await expect(titleInput(page)).toBeFocused()
+      await page.keyboard.type('Weekend trip')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('Pack')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('the bag', { delay: 40 })
+      await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
+      const main = page.locator('#main-content')
+      await expect(main.getByText('Pack', { exact: true })).toBeVisible()
+      await expect(main.getByText('the bag', { exact: true })).toBeVisible()
+      await expect(page.getByTestId('page-mode-editor')).toHaveCount(asText ? 1 : 0)
+
+      await setMockLatency(page, 0)
+      await navigateToView(page, 'Pages')
+      await openPage(page, 'Weekend trip')
+      await expect(main.getByText('Pack', { exact: true })).toBeVisible()
+      await expect(main.getByText('the bag', { exact: true })).toBeVisible()
+    })
+  }
+
+  test('what is typed in the palette opened over the new page goes there @mock-only', async ({
+    page,
+  }) => {
+    await setMockLatency(page, 150)
+    await page.keyboard.press('Control+n')
+    await expect(titleInput(page)).toBeFocused()
+    await page.keyboard.type('Weekend trip')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
+    await page.keyboard.press('Control+k')
+    const search = page.getByRole('dialog').getByRole('combobox')
+    await expect(search).toBeFocused()
+    await page.keyboard.type('Quick')
+    await expect(search).toHaveValue('Quick')
   })
 
   test('Escape closes the dialog and returns focus to the button that opened it', async ({

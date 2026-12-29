@@ -21,7 +21,8 @@ import {
   type VoiceRecorder,
 } from '@/components/attachments/voice-recorder'
 import { Button } from '@/components/ui/button'
-import { type DialogOrSheetParts, useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { MAX_ATTACHMENT_BYTES, blobToBase64 } from '@/lib/file-utils'
@@ -79,30 +80,8 @@ export interface VoiceNoteDialogProps {
   onClose: () => void
 }
 
-/** Open while mounted: closing unmounts the recorder, whose cleanup releases the microphone. */
+/** Open while mounted: closing unmounts it, whose cleanup releases the microphone. */
 export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): React.ReactElement {
-  const parts = useDialogOrSheet('dialog')
-  return (
-    <parts.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <VoiceNoteRecorder blockId={blockId} onClose={onClose} parts={parts} />
-    </parts.Root>
-  )
-}
-
-function VoiceNoteRecorder({
-  blockId,
-  onClose,
-  parts,
-}: {
-  blockId: string
-  onClose: () => void
-  parts: DialogOrSheetParts
-}): React.ReactElement {
   const { t } = useTranslation()
   const [phase, setPhase] = useState<Phase>('idle')
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
@@ -111,6 +90,10 @@ function VoiceNoteRecorder({
   const mountedRef = useRef(false)
   const primaryButtonRef = useRef<HTMLButtonElement>(null)
   const busy = phase === 'starting' || phase === 'saving'
+  // Recorded audio that is not saved yet: only Cancel throws it away.
+  const holdsAudio = phase === 'recording' || phase === 'saving' || phase === 'failed'
+  // A screen that turns off takes the app out of the foreground, where Android restricts it.
+  useScreenWakeLock(phase === 'recording')
 
   useEffect(() => {
     mountedRef.current = true
@@ -260,55 +243,62 @@ function VoiceNoteRecorder({
     failed: t('voiceNote.saveFailed'),
   }[phase]
 
-  const { Content, Header, Title, Description, Footer } = parts
+  const { Root, Content, Header, Title, Description, Footer } = useDialogOrSheet('dialog')
   return (
-    <Content
-      data-testid="voice-note-dialog"
-      className="sm:max-w-sm"
-      onOpenAutoFocus={(e) => {
-        e.preventDefault()
-        primaryButtonRef.current?.focus()
-      }}
-      // A stray click outside or an Escape (the key that leaves a block) must
-      // not throw away a recording; Cancel is the explicit way out.
-      onInteractOutside={(e) => {
-        if (phase !== 'idle') e.preventDefault()
-      }}
-      onEscapeKeyDown={(e) => {
-        if (phase !== 'idle') e.preventDefault()
-      }}
+    <Root
+      open
+      // The X stops and saves, or tries again, as the main button does.
+      onOpenChange={() => (holdsAudio ? primary.onClick?.() : onClose())}
     >
-      <Header>
-        <Title>{t('voiceNote.title')}</Title>
-        <Description>{t('voiceNote.description')}</Description>
-      </Header>
-      <div className="flex flex-col items-center gap-1 py-2">
-        <span
-          role="timer"
-          aria-label={t('voiceNote.elapsed')}
-          className="font-mono text-2xl tabular-nums"
-        >
-          {formatElapsed(elapsedSeconds)}
-        </span>
-        <span
-          aria-live="polite"
-          className={cn(
-            'min-h-5 text-sm',
-            phase === 'failed' ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {status}
-        </span>
-      </div>
-      <Footer>
-        <Button variant="outline" onClick={onClose} disabled={phase === 'saving'}>
-          {t('action.cancel')}
-        </Button>
-        <Button ref={primaryButtonRef} onClick={primary.onClick} loading={busy}>
-          {primary.icon}
-          {primary.label}
-        </Button>
-      </Footer>
-    </Content>
+      <Content
+        data-testid="voice-note-dialog"
+        data-unsaved={holdsAudio || undefined}
+        className="sm:max-w-sm"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          primaryButtonRef.current?.focus()
+        }}
+        // A stray click outside or an Escape (the key that leaves a block) must
+        // not throw away a recording; Cancel is the explicit way out.
+        onInteractOutside={(e) => {
+          if (phase !== 'idle') e.preventDefault()
+        }}
+        onEscapeKeyDown={(e) => {
+          if (phase !== 'idle') e.preventDefault()
+        }}
+      >
+        <Header>
+          <Title>{t('voiceNote.title')}</Title>
+          <Description>{t('voiceNote.description')}</Description>
+        </Header>
+        <div className="flex flex-col items-center gap-1 py-2">
+          <span
+            role="timer"
+            aria-label={t('voiceNote.elapsed')}
+            className="font-mono text-2xl tabular-nums"
+          >
+            {formatElapsed(elapsedSeconds)}
+          </span>
+          <span
+            aria-live="polite"
+            className={cn(
+              'min-h-5 text-sm',
+              phase === 'failed' ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {status}
+          </span>
+        </div>
+        <Footer>
+          <Button variant="outline" onClick={onClose} disabled={phase === 'saving'}>
+            {t('action.cancel')}
+          </Button>
+          <Button ref={primaryButtonRef} onClick={primary.onClick} loading={busy}>
+            {primary.icon}
+            {primary.label}
+          </Button>
+        </Footer>
+      </Content>
+    </Root>
   )
 }

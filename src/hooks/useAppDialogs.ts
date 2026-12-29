@@ -73,7 +73,7 @@ export interface UseAppDialogsReturn {
   bugReportPrefill: BugReportEventDetail | null
   // Quick-capture
   quickCaptureOpen: boolean
-  /** Whether it has been open: from then on it stays mounted, holding its unsaved text. */
+  /** Whether it has been open: from then on it stays mounted, as a remount would take the last link's text again. */
   quickCaptureOpened: boolean
   setQuickCaptureOpen: React.Dispatch<React.SetStateAction<boolean>>
   quickCapturePrefill: QuickCapturePrefill | null
