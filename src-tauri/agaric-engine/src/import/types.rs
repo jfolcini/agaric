@@ -123,6 +123,9 @@ pub struct ParseOutput {
     /// no entry here either has no frontmatter value or arrived as a plain
     /// (non-sequence) scalar.
     pub frontmatter_list_items: std::collections::HashMap<String, Vec<String>>,
+    /// The front matter lines of a file no property can hold, which the import
+    /// keeps as text at the top of the page.
+    pub frontmatter_text: Vec<String>,
     /// Read for a source buffer only: the buffer line, counted
     /// from 1, each `frontmatter` key was read from.
     pub frontmatter_lines: std::collections::HashMap<String, usize>,

@@ -48,6 +48,7 @@ pub mod bug_report;
 pub mod canvas;
 pub mod compaction;
 pub mod daily_snapshot;
+pub mod desktop;
 pub mod downloads;
 pub mod drafts;
 pub mod file_save;
@@ -1142,6 +1143,9 @@ struct RepeatingBlockRow {
     repeat_until: Option<String>,
     repeat_count: Option<f64>,
     repeat_seq: Option<f64>,
+    /// The dates of the first task of the series, which may be this one.
+    first_due_date: Option<String>,
+    first_scheduled_date: Option<String>,
 }
 
 impl RepeatingBlockRow {

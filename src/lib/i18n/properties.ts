@@ -534,6 +534,8 @@ export const properties: Record<string, string> = {
   // app keeps for itself.
   'propertiesView.renameDescription':
     'Every block in this space that has {{key}}, the Trash included, gets the new key.',
+  'propertiesView.keySigns':
+    'A name holds only the letters a to z, digits, “-” and “_”, 64 at most',
   'propertiesView.reservedKey': '{{key}} is used by the app',
   'propertiesView.renamed': 'Renamed {{from}} to {{to}}',
   'propertiesView.renameFailed': 'Failed to rename the property',
@@ -701,10 +703,10 @@ export const properties: Record<string, string> = {
 
   // Translators: Settings › Properties, screen-reader label of the ⓘ beside the built-in task-state
   // property, and the explanation it opens. Keep TODO, DOING, DONE and CANCELLED as they are: they
-  // are the task states shown.
+  // are the task states shown. {{keys}} is a key combination.
   'propertiesView.taskCycleHelpLabel': 'Task cycle help',
   'propertiesView.taskCycleHelpContent':
-    'A click on a task’s checkbox marks it DONE, and opens a DONE or CANCELLED one again. Right-click the checkbox, or hold it on touch, to pick any state. Ctrl+Enter steps through a fixed order: TODO → DOING → DONE → CANCELLED → none. CANCELLED closes a task without completing it.',
+    'A click on a task’s checkbox marks it DONE, and opens a DONE or CANCELLED one again. Right-click the checkbox, or hold it on touch, to pick any state. {{keys}} steps through a fixed order: TODO → DOING → DONE → CANCELLED → none. CANCELLED closes a task without completing it.',
 
   // Translators: Page picker of a property that links to a page: empty state (title + hint) and a
   // button creating a page with the searched name ({{name}}).

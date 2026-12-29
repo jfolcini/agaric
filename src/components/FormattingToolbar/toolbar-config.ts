@@ -32,7 +32,6 @@ import {
 } from 'lucide-react'
 
 import { DATE_ICONS } from '@/lib/date-icons'
-import { getShortcutKeys } from '@/lib/keyboard-config'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
 
 // ── Shared constants ────────────────────────────────────────────────────
@@ -172,17 +171,6 @@ export const MARK_TOGGLE_SHORTCUT_IDS: Record<string, string> = {
   'toolbar.code': 'inlineCode',
   'toolbar.strikethrough': 'strikethrough',
   'toolbar.highlight': 'highlight',
-}
-
-/**
- * Append the current keyboard binding for `shortcutId` to `label` so tooltips
- * stay in sync with user customisations. Returns the plain label when the id
- * is undefined or has no binding, so we never render an empty `()`.
- */
-export function withShortcutHint(label: string, shortcutId: string | undefined): string {
-  if (!shortcutId) return label
-  const keys = getShortcutKeys(shortcutId)
-  return keys ? `${label} (${keys})` : label
 }
 
 export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {

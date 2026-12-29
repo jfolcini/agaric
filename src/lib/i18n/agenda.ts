@@ -218,10 +218,8 @@ export const agenda: Record<string, string> = {
   'donePanel.empty': 'No completed items yet.',
   'donePanel.noneYet': 'No completed items yet.',
 
-  // Translators: Preview line under a date input: "Parsed: <the understood date> (press Enter to
-  // apply)". The second part goes inside the parentheses, lower case.
-  'datePicker.parsed': 'Parsed:',
-  'datePicker.pressEnter': 'press Enter to apply',
+  // Translators: Line under a date input: the date it understood, then the key that applies it.
+  'datePicker.typed': '{{date}} · Enter',
 
   // Translators: Title of the date-picker dialog for a block's due date (deadline) or scheduled
   // date (planned start).

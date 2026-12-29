@@ -326,6 +326,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'Die Eigenschaftsdefinition konnte nicht kopiert werden',
   'propertiesView.renameDescription':
     'Jeder Block in diesem Bereich, der {{key}} hat, auch im Papierkorb, erhält den neuen Schlüssel.',
+  'propertiesView.keySigns':
+    'Ein Name besteht nur aus den Buchstaben a bis z, Ziffern, “-” und “_”, höchstens 64',
   'propertiesView.reservedKey': '{{key}} wird von der App verwendet',
   'propertiesView.renamed': '{{from}} in {{to}} umbenannt',
   'propertiesView.renameFailed': 'Die Eigenschaft konnte nicht umbenannt werden',
@@ -452,7 +454,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Keine Eigenschaften entsprechen deiner Suche',
   'propertiesView.taskCycleHelpLabel': 'Hilfe zum Aufgabenzyklus',
   'propertiesView.taskCycleHelpContent':
-    'Ein Klick auf das Kontrollkästchen einer Aufgabe setzt sie auf DONE und öffnet eine Aufgabe mit DONE oder CANCELLED wieder. Rechtsklick auf das Kästchen oder, bei Touch, Gedrückthalten bietet alle Status zur Wahl. Ctrl+Enter wechselt in fester Reihenfolge: TODO → DOING → DONE → CANCELLED → keiner. CANCELLED schließt eine Aufgabe, ohne sie zu erledigen.',
+    'Ein Klick auf das Kontrollkästchen einer Aufgabe setzt sie auf DONE und öffnet eine Aufgabe mit DONE oder CANCELLED wieder. Rechtsklick auf das Kästchen oder, bei Touch, Gedrückthalten bietet alle Status zur Wahl. {{keys}} wechselt in fester Reihenfolge: TODO → DOING → DONE → CANCELLED → keiner. CANCELLED schließt eine Aufgabe, ohne sie zu erledigen.',
   'properties.refPickerEmptyTitle': 'Keine Seiten gefunden',
   'properties.refPickerEmptyDescription': 'Versuche einen anderen Suchbegriff.',
   'properties.createNewPageAction': 'Neue Seite "{{name}}" erstellen',

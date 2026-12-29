@@ -7,11 +7,12 @@
  * interleave the async calls and leave the chord dead.
  */
 
-import { act, renderHook } from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { logger } from '@/lib/logger'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
 import { QUICK_CAPTURE_SHORTCUT_STORAGE_KEY } from '@/lib/quick-capture-shortcut'
 
@@ -48,6 +49,73 @@ beforeEach(() => {
   localStorage.clear()
   mockedRegister.mockResolvedValue(undefined)
   mockedUnregister.mockResolvedValue(undefined)
+})
+
+describe('the chord in the window, where the system does not send it (Wayland)', () => {
+  const chord = { key: 'n', code: 'KeyN', ctrlKey: true, altKey: true }
+
+  it('opens Quick capture once, also from a field', () => {
+    const setOpen = vi.fn()
+    renderHook(() => useQuickCaptureShortcut(setOpen))
+    const input = document.createElement('input')
+    document.body.append(input)
+
+    expect(fireEvent.keyDown(input, chord)).toBe(false)
+    fireEvent.keyDown(input, { ...chord, repeat: true })
+    expect(setOpen.mock.calls).toEqual([[true]])
+
+    input.remove()
+  })
+
+  it('is the chord that is set', () => {
+    localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'CommandOrControl+Shift+Space')
+    const setOpen = vi.fn()
+    renderHook(() => useQuickCaptureShortcut(setOpen))
+
+    fireEvent.keyDown(window, chord)
+    expect(setOpen).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: ' ', code: 'Space', ctrlKey: true, shiftKey: true })
+    expect(setOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves AltGr+N to a Polish keyboard on Windows, which types ń with it', () => {
+    const setOpen = vi.fn()
+    renderHook(() => useQuickCaptureShortcut(setOpen))
+
+    expect(fireEvent.keyDown(window, { ...chord, key: 'ń' })).toBe(true)
+    expect(setOpen).not.toHaveBeenCalled()
+  })
+
+  it('on a Mac, ⌃N is not ⌘N', () => {
+    const mac = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    __resetPlatformCacheForTests()
+    try {
+      localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'Ctrl+N')
+      const setOpen = vi.fn()
+      renderHook(() => useQuickCaptureShortcut(setOpen))
+      fireEvent.keyDown(window, { key: 'n', code: 'KeyN', metaKey: true })
+      expect(setOpen).not.toHaveBeenCalled()
+      fireEvent.keyDown(window, { key: 'n', code: 'KeyN', ctrlKey: true })
+      expect(setOpen).toHaveBeenCalledTimes(1)
+    } finally {
+      mac.mockRestore()
+      __resetPlatformCacheForTests()
+    }
+  })
+
+  it('is not heard on a phone or tablet, which has no such chord', () => {
+    const phone = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7) Mobile')
+    try {
+      const setOpen = vi.fn()
+      renderHook(() => useQuickCaptureShortcut(setOpen))
+      fireEvent.keyDown(window, chord)
+      expect(setOpen).not.toHaveBeenCalled()
+    } finally {
+      phone.mockRestore()
+    }
+  })
 })
 
 describe('useQuickCaptureShortcut', () => {

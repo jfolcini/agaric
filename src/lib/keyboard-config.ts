@@ -8,6 +8,7 @@
  */
 export type { ShortcutBinding } from '@/lib/keyboard-config/catalog'
 export { DEFAULT_SHORTCUTS } from '@/lib/keyboard-config/catalog'
+export { shortcutText } from '@/lib/keyboard-config/format'
 export {
   headingChordLevel,
   isEditableTarget,

@@ -27,6 +27,7 @@ import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColorPicker'
 import { LinkEditPopover } from '@/components/editor-toolbar/LinkEditPopover'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
@@ -34,7 +35,6 @@ import {
   bubbleMenuClass,
   createMarkToggles,
   MARK_TOGGLE_SHORTCUT_IDS,
-  withShortcutHint,
 } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -96,11 +96,20 @@ function ariaKeyshortcutsFor(label: string): string | undefined {
 // Hover and focus only, not `IconButton`'s press-and-hold: the bubble is a
 // portal of the block's editor, so a touch hold on it is also the block row's
 // hold, which lifts the row and opens the block menu.
-const Tip = ({ label, children }: { label: string; children: React.ReactElement }) => (
+const Tip = ({
+  label,
+  shortcutId,
+  children,
+}: {
+  label: string
+  shortcutId?: string | undefined
+  children: React.ReactElement
+}) => (
   <Tooltip>
     <TooltipTrigger asChild>{children}</TooltipTrigger>
     <TooltipContent side="top" sideOffset={6}>
       {label}
+      {shortcutId && <ShortcutHint ids={[shortcutId]} />}
     </TooltipContent>
   </Tooltip>
 )
@@ -402,7 +411,8 @@ export function SelectionBubbleMenu({
         return (
           <Tip
             key={btn.label}
-            label={withShortcutHint(t(btn.label), MARK_TOGGLE_SHORTCUT_IDS[btn.label])}
+            label={t(btn.label)}
+            shortcutId={MARK_TOGGLE_SHORTCUT_IDS[btn.label]}
           >
             <Button
               variant="ghost"
@@ -434,12 +444,13 @@ export function SelectionBubbleMenu({
 
       <Separator orientation="vertical" className="border-l border-border/40 mx-0.5 h-4" />
 
-      <Tip label={withShortcutHint(t('toolbar.link'), 'linkPopover')}>
+      <Tip label={t('toolbar.link')} shortcutId="linkPopover">
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label={t('toolbar.link')}
           aria-pressed={state.link}
+          aria-keyshortcuts={toAriaKeyshortcuts(getShortcutKeys('linkPopover'))}
           {...toolbarPressHandlers(() => {
             if (linkPopoverOpen) {
               setLinkPopoverOpen(false)

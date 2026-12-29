@@ -2,7 +2,7 @@
  * Mobile unified-search sheet: one touch Sheet in place of in-page find, the
  * palette and find-in-files, with `'in-page'` and `'all-pages'` segments.
  * `query` bridges the segments' own stores, so switching segment re-scopes the
- * same query; cleared on close.
+ * same query; cleared on close, and kept once when a result was opened.
  */
 
 import { create } from 'zustand'
@@ -23,10 +23,12 @@ interface SearchSheetState {
   mode: SearchSheetMode
   query: string
 
-  /** Open the sheet with the given default segment. Resets `query`. */
+  /** Open the sheet with the given default segment; all pages with the words `closeForResult` kept. */
   open$: (defaultMode: SearchSheetMode) => void
   /** Close the sheet. Resets `query`; preserves `mode` for the next open. */
   close: () => void
+  /** Close the sheet for a result of it to show, keeping `query`: the result may be the wrong one. */
+  closeForResult: () => void
   setMode: (mode: SearchSheetMode) => void
   setQuery: (q: string) => void
 }
@@ -37,10 +39,17 @@ export const useSearchSheetStore = create<SearchSheetState>((set) => ({
   query: '',
 
   open$: (defaultMode) => {
-    set({ open: true, mode: defaultMode, query: '' })
+    set((s) => ({
+      open: true,
+      mode: defaultMode,
+      query: defaultMode === 'all-pages' ? s.query : '',
+    }))
   },
   close: () => {
     set({ open: false, query: '' })
+  },
+  closeForResult: () => {
+    set({ open: false })
   },
   setMode: (mode) => {
     set({ mode })

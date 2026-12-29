@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import type { UiCopy } from '@/lib/i18n'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -275,6 +276,21 @@ describe('useAppKeyboardShortcuts — Ctrl+. collision (runLastCommand vs collap
   })
 })
 
+it('Ctrl+. that folded the ticked blocks runs no command', () => {
+  localStorage.setItem(
+    'recent_commands:SPACE_PERSONAL',
+    JSON.stringify([{ id: 'go-settings', runAt: '2026-05-19T00:00:00Z' }]),
+  )
+  renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+  const before = useNavigationStore.getState().currentView
+  expect(before).not.toBe('settings')
+  document.body.addEventListener('keydown', (e) => e.preventDefault(), { once: true })
+  fireEvent.keyDown(document.body, { key: '.', ctrlKey: true })
+  expect(useNavigationStore.getState().currentView).toBe(before)
+  fireEvent.keyDown(document.body, { key: '.', ctrlKey: true })
+  expect(useNavigationStore.getState().currentView).toBe('settings')
+})
+
 describe('useAppKeyboardShortcuts — journal nav (document listener)', () => {
   it('Alt+ArrowRight advances the journal date in daily mode', () => {
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
@@ -423,38 +439,60 @@ describe('useAppKeyboardShortcuts — space digit hotkeys', () => {
       expect(setCurrentSpace).not.toHaveBeenCalled()
     })
 
-    it('digit hotkey is suppressed while typing in a field', () => {
-      seedNineSpaces()
-      const setCurrentSpace = vi.fn()
-      useSpaceStore.setState({ setCurrentSpace })
-      renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    describe('while typing', () => {
+      /** Press Alt with a key in a field of `tag`, and say which space it went to. */
+      function press(tag: 'input' | 'div', init: { key: string; code: string }) {
+        seedNineSpaces()
+        const setCurrentSpace = vi.fn()
+        useSpaceStore.setState({ setCurrentSpace })
+        renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
 
-      const input = document.createElement('input')
-      document.body.append(input)
-      try {
-        fireEvent.keyDown(input, { key: '3', altKey: true })
-        expect(setCurrentSpace).not.toHaveBeenCalled()
-      } finally {
-        input.remove()
+        const field = document.createElement(tag)
+        if (tag === 'div') field.setAttribute('contenteditable', 'true')
+        document.body.append(field)
+        try {
+          const typed = fireEvent.keyDown(field, { ...init, altKey: true })
+          return { spaces: setCurrentSpace.mock.calls.flat(), typed }
+        } finally {
+          field.remove()
+        }
       }
-    })
+      const spaceId = (n: number) => useSpaceStore.getState().availableSpaces[n - 1]?.id
 
-    // On macOS, Option+digit in a block types a character, so the chord yields to it.
-    it('Alt+1 with a block (contenteditable) focused does not switch space', () => {
-      seedNineSpaces()
-      const setCurrentSpace = vi.fn()
-      useSpaceStore.setState({ setCurrentSpace })
-      renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+      it.each(['input', 'div'] as const)('Alt+3 switches from a focused %s', (tag) => {
+        const { spaces, typed } = press(tag, { key: '3', code: 'Digit3' })
+        expect(spaces).toEqual([spaceId(3)])
+        expect(typed).toBe(false)
+      })
 
-      const block = document.createElement('div')
-      block.setAttribute('contenteditable', 'true')
-      document.body.append(block)
-      try {
-        fireEvent.keyDown(block, { key: '1', altKey: true })
-        expect(setCurrentSpace).not.toHaveBeenCalled()
-      } finally {
-        block.remove()
-      }
+      it('Alt with the number pad types its character, as Windows does', () => {
+        expect(press('div', { key: '3', code: 'Numpad3' })).toEqual({ spaces: [], typed: true })
+      })
+
+      it('macOS types with Option+digit, so the chord yields to it', () => {
+        const mac = vi
+          .spyOn(navigator, 'userAgent', 'get')
+          .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15')
+        __resetPlatformCacheForTests()
+        try {
+          expect(press('div', { key: '£', code: 'Digit3' })).toEqual({ spaces: [], typed: true })
+        } finally {
+          mac.mockRestore()
+          __resetPlatformCacheForTests()
+        }
+      })
+
+      it('a field of an open window keeps the space, and with it the window', () => {
+        const dialog = document.createElement('div')
+        dialog.setAttribute('role', 'dialog')
+        dialog.dataset['state'] = 'open'
+        document.body.append(dialog)
+        try {
+          expect(press('input', { key: '3', code: 'Digit3' }).spaces).toEqual([])
+        } finally {
+          dialog.remove()
+        }
+      })
     })
   })
 

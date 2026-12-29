@@ -20,6 +20,20 @@ describe('planAgendaProjection', () => {
     expect(plan?.accepts(makeProjectedEntry({ projected_date: '2026-10-25' }))).toBe(false)
   })
 
+  it('lists an occurrence with two dates by the first of them, unless a date filter asks', () => {
+    const block = { scheduled_date: '2026-10-13', due_date: '2026-10-16' }
+    const planned = makeProjectedEntry({
+      projected_date: '2026-10-20',
+      source: 'scheduled_date',
+      block,
+    })
+    const due = makeProjectedEntry({ projected_date: '2026-10-23', source: 'due_date', block })
+    const week = planAgendaProjection(DEFAULT_FILTERS, TODAY)
+    expect([planned, due].map((entry) => week?.accepts(entry))).toEqual([true, false])
+    const byDue = planAgendaProjection([{ dimension: 'dueDate', values: ['This month'] }], TODAY)
+    expect([planned, due].map((entry) => byDue?.accepts(entry))).toEqual([false, true])
+  })
+
   it('takes a due filter span from today on and judges only due-date occurrences', () => {
     const plan = planAgendaProjection([{ dimension: 'dueDate', values: ['This month'] }], TODAY)
     expect(plan && { start: plan.start, end: plan.end }).toEqual({

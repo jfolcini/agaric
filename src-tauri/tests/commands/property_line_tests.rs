@@ -794,27 +794,56 @@ const NO_COLUMNS: &str = "columns todo=None priority=None scheduled=None due=Non
 /// (decision 1, #6277).
 const BULLET_ROW: &str = r#"listStyle text=Some("bullet") num=None date=None ref=None bool=None"#;
 
-/// A front-matter value its definition refuses is skipped with a warning
-/// naming it: front matter has no block to keep it in as text, and the
-/// rest of the file imports.
+/// The page titled `title`'s first block's text, and how many blocks it has.
+async fn top_of(pool: &SqlitePool, title: &str) -> (String, usize) {
+    let blocks = dup_children(pool, &page_titled(pool, title).await).await;
+    (blocks[0].1.clone(), blocks.len())
+}
+
+/// A front-matter value its definition refuses is kept as text in the page's
+/// first block, with a warning naming it, and the rest of the file imports. A
+/// key with no value has nothing to keep.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn import_markdown_skips_a_refused_front_matter_value_with_a_warning() {
+async fn import_markdown_keeps_a_refused_front_matter_value_as_text() {
     let (pool, dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     ensure_test_space(&pool).await;
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
     ensure_test_space_with_defs(&pool).await;
-    let md = "---\npriority: 99\nStatus: active\n---\n- body\n";
+    let md = "---\npriority: 99\nStatus: active\ndue_date:\neffort: [big, huge]\n\
+              reviewer: \"[[Nobody]]\"\n---\n- body\n";
+    create_test_property_def(&pool, "effort".into(), "number".into(), None)
+        .await
+        .unwrap();
+    create_test_property_def(&pool, "reviewer".into(), "ref".into(), None)
+        .await
+        .unwrap();
 
     let result = import(&pool, &mat, dir.path(), md, "Front.md").await;
 
-    assert_eq!(result.blocks_created, 1);
-    let skipped: Vec<&String> = result
+    assert_eq!(result.blocks_created, 2);
+    assert_eq!(
+        top_of(&pool, "Front").await,
+        (
+            "priority: 99\neffort: big, huge\nreviewer: \\[[Nobody]]".to_owned(),
+            2
+        )
+    );
+    let kept: Vec<&str> = result
         .warnings
         .iter()
-        .filter(|w| w.contains("`priority: 99`"))
+        .filter_map(|w| {
+            w.strip_prefix("front matter `")?
+                .split_once("` was kept as text: ")
+        })
+        .map(|(line, _)| line)
         .collect();
-    assert_eq!(skipped.len(), 1, "{:?}", result.warnings);
+    assert_eq!(
+        kept,
+        ["priority: 99", "effort: big, huge", "reviewer: [[Nobody]]"],
+        "{:?}",
+        result.warnings
+    );
     let page = page_titled(&pool, "Front").await;
     let stored = dup_storage(&pool, &page).await;
     assert_eq!(stored[0], NO_COLUMNS, "the page has no priority");
@@ -823,5 +852,115 @@ async fn import_markdown_skips_a_refused_front_matter_value_with_a_warning() {
             &r#"status text=Some("active") num=None date=None ref=None bool=None"#.to_owned()
         ),
         "a key folds in front matter too: {stored:?}"
+    );
+}
+
+/// A Logseq page's leading `key::` lines are its properties, so a refused one
+/// is kept at the top too, and the block a `collapsed::` line folds is still
+/// that block with the text before it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_logseq_pages_refused_property_is_kept_above_its_folded_block() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+    let md = "priority:: urgent\n\n- folded\n  collapsed:: true\n\t- child\n";
+
+    let result = import_markdown_with_progress(
+        &pool,
+        DEV,
+        &mat,
+        dir.path(),
+        md.into(),
+        Some("Graph.md".into()),
+        TEST_SPACE_ID.into(),
+        agaric_engine::import::ImportDialect::LogseqOrg,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    let page = page_titled(&pool, "Graph").await;
+    let blocks = dup_children(&pool, &page).await;
+    let texts: Vec<&str> = blocks.iter().map(|(_, text)| text.as_str()).collect();
+    assert_eq!(texts, ["priority: urgent", "folded"]);
+    assert_eq!(result.collapsed, [blocks[1].0.clone()]);
+}
+
+/// A value is one of its key's options whatever its case.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_option_is_read_ignoring_case() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+    ensure_test_space_with_defs(&pool).await;
+    let md = "---\nstatus: Done\n---\n- body\n  status:: ACTIVE\n";
+
+    let result = import(&pool, &mat, dir.path(), md, "Case.md").await;
+
+    assert_eq!(result.warnings, Vec::<String>::new());
+    let page = page_titled(&pool, "Case").await;
+    let body = child_ids(&pool, &page).await.remove(0);
+    for (block, value) in [(&page, "done"), (&body, "active")] {
+        let stored = dup_storage(&pool, block).await;
+        let row = format!(r#"status text=Some("{value}") num=None date=None ref=None bool=None"#);
+        assert!(stored.contains(&row), "{stored:?}");
+    }
+}
+
+/// A front-matter name with spaces is the key with hyphens, and a line no
+/// property can hold is kept as text at the top, its list with it, each named
+/// in a warning.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn front_matter_names_with_spaces_are_keys_and_unread_lines_are_text() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+    let md = "---\nwriter: Ana\naño: 2020\nReading  time: 12\nfecha límite:\n  - mayo\n\
+              - junio\nCreated at: Monday\nwriter: Eva\nmeta: {a: 1}\npriority: 99\n---\nbody\n";
+
+    let result = import(&pool, &mat, dir.path(), md, "Nota.md").await;
+
+    assert_eq!(
+        top_of(&pool, "Nota").await,
+        (
+            "año: 2020\nfecha límite:\n  - mayo\n- junio\nCreated at: Monday\nwriter: Eva\n\
+             meta: {a: 1}\npriority: 99"
+                .to_owned(),
+            2
+        )
+    );
+    let page = page_titled(&pool, "Nota").await;
+    let stored = dup_storage(&pool, &page).await;
+    for (key, value) in [("writer", "Ana"), ("Reading-time", "12")] {
+        let row = format!(r#"{key} text=Some("{value}") num=None date=None ref=None bool=None"#);
+        assert!(stored.contains(&row), "{stored:?}");
+    }
+    for line in [
+        "año: 2020",
+        "fecha límite:",
+        "Created at: Monday",
+        "meta: {a: 1}",
+        "priority: 99",
+    ] {
+        let named = result
+            .warnings
+            .iter()
+            .filter(|w| w.starts_with(&format!("front matter `{line}` was kept as text: ")));
+        assert_eq!(named.count(), 1, "`{line}` in {:?}", result.warnings);
+    }
+    assert!(
+        result.warnings.contains(
+            &"frontmatter key 'writer' appears more than once; keeping the first value, and the \
+              other as text"
+                .to_owned()
+        ),
+        "{:?}",
+        result.warnings
     );
 }

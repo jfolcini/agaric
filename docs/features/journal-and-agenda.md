@@ -10,8 +10,8 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | Mode | What you see |
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
-| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages. In a wide window, a column for each day. |
-| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
+| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day. |
+| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
@@ -23,7 +23,8 @@ The Day view is titled by its weekday, over its date in the *Journal date format
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
 Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
 The Week view is titled by its range and the Month view by its month.
-On a phone the top bar names the date instead, and has the day's bookmark and ⋮; on a narrow phone the bookmark is the first row of ⋮.
+On a phone the top bar names the date instead, *Wed 25* in this month and *Tue, Oct 13*, or *Oct 13* where that does not fit, in another; it has the day's bookmark and ⋮ too, and on a narrow phone the bookmark is the first row of ⋮.
+A window as narrow says *Wed, Nov 25*.
 In every look but Plain each day has a picture at its top right (see [appearance.md](appearance.md#look)).
 
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
@@ -42,6 +43,8 @@ In the list, after the seven days come *Overdue* (tasks from before the week and
 *No date* is there whenever the space has an open task, in either layout, so a task can go there.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
+A space left on today is on the new today the next day, in an app left open as after a start; a space left on another day stays there.
+If you are writing as midnight passes, the page stays until you have not typed for a minute.
 
 A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date typed as the title of a *New page*, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
@@ -62,9 +65,11 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 
 The date picker marks days that have content with coloured dots, one per kind (page, due, scheduled, property), explained by a legend beneath it.
 Clicking a week number in the picker opens that week.
+Opened with the keyboard, it starts on the chosen day: the arrow keys walk the days and `Enter` opens one. Choosing the day already chosen opens it too.
 
 In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
 On a touch screen, swiping left or right over the days changes the month.
+The names of the months and days are in the app's language.
 
 ## Which day a task is under
 
@@ -183,6 +188,7 @@ You can stack any combination of:
 ### Projected (future-occurrence) entries
 
 For repeating tasks, the Agenda lists their future occurrences in a *Projected* list below the tasks, as the *Tasks* panel does for its day.
+Week and Month list them on the days they come back on, from today on, a task with two dates by [the first of them](#which-day-a-task-is-under): Week under the day's tasks, Month where a day has room for words and without the tasks that come back every day.
 A task marked DONE or CANCELLED has none.
 Each row is dashed, labelled *Projected* and shows its date; the list keeps date order whatever the sort and grouping, has its own *Load more*, and stays out of the result count.
 A row opens its task's page; it has no task actions, since it is not a block of its own.
@@ -208,9 +214,10 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
+On a phone the keyboard stays away until you tap the field, so the whole month shows.
 A block's dates, a date property, a date in a query's table, the date of a filter, of *New meeting* and of the Pages selection's *Set property* open the same editor.
 
-The field takes `today`, `tom`, `fri`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15` and `2026-04-15`, and says which day it read; Enter applies it, Escape cancels.
+The field takes `today`, `tom`, `fri`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15`, `2026-04-15` and `15.4.2026` (with dots the day comes first; `15.4.` is the next one), and says which day it read, *Thu, Dec 24, 2026 · Enter*, as the calendar turns to it; Enter applies it, Escape cancels.
 A weekday or a day of the month is the next one, today included.
 An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
@@ -227,14 +234,15 @@ A repeating task with neither a due nor a scheduled date makes no next occurrenc
 Quick capture jots a note into today's journal of the active space without leaving what you are doing.
 Open it:
 
-- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
+- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background (on Linux under Wayland only while Agaric is in front); change the keys in the first row of Settings › Keyboard;
 - with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](settings.md) (desktop);
 - with the red pen button in the middle of a phone's bottom bar, or *Quick capture* under *New page* in a touch tablet's sidebar;
 - by holding Agaric's icon on Android and choosing *New note*;
 - with the *Quick capture* tile in Android's quick settings, once you have [added it](agent-access.md#what-you-can-do);
 - by sharing or selecting text in another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
 
-Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
+The line under the title says where the note goes, naming the space once you have two.
+Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
 A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.

@@ -24,7 +24,16 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
  * in GS_3 and "blocks" in GS_4. The "Add block" button below the tree and the
  * "Block refs" toggle in Linked References do not count.
  */
-import { emitMockEvent, expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
+import {
+  emitMockEvent,
+  expect,
+  focusBlock,
+  ipc,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 declare global {
   interface Window {
@@ -180,6 +189,43 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
 
     await input.press('Shift+Enter')
     await expect(counter).toHaveText('1 of 3')
+  })
+
+  test('Ctrl+H on the open bar keeps the matches, so Replace all can be pressed', async ({
+    page,
+  }) => {
+    await openFind(page)
+    const counter = page.getByTestId('in-page-find-counter')
+    await page.getByTestId('in-page-find-input').fill('block')
+    await expect(counter).toHaveText('1 of 3')
+    await page.getByTestId('in-page-find-next').click()
+    await page.keyboard.press('Control+h')
+    await expect(page.getByRole('button', { name: 'Replace all' })).toBeEnabled()
+    await expect(counter).toHaveText('2 of 3')
+    await page.keyboard.press('F3')
+    await expect(counter).toHaveText('3 of 3')
+  })
+
+  test('Ctrl+F on the open bar keeps the matches and selects the words', async ({ page }) => {
+    await openFind(page)
+    const input = page.getByTestId('in-page-find-input')
+    const counter = page.getByTestId('in-page-find-counter')
+    await input.fill('block')
+    await expect(counter).toHaveText('1 of 3')
+    await input.press('End')
+    await openFind(page)
+    await expect(counter).toHaveText('1 of 3')
+    await page.keyboard.type('sidebar')
+    await expect(input).toHaveValue('sidebar')
+  })
+
+  test('Ctrl+F finds the selected text with its spaces as they are', async ({ page }) => {
+    await focusBlock(page, 0)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('alpha needle   omega')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+f')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 1')
   })
 
   test('Escape closes the toolbar and clears highlights', async ({ page }) => {
@@ -455,5 +501,120 @@ test.describe('In-page find on a long page @pages @search', () => {
       changed_page_ids: [pageId],
     })
     await expect(counter).toHaveText('1 of 2')
+  })
+})
+
+const row = (page: import('@playwright/test').Page, text: string) =>
+  page.locator('li[data-block-id]').filter({ hasText: new RegExp(`^${text}$`) })
+
+/** Put row `n` of the long page at the top of what is visible. */
+async function scrollToRow(page: import('@playwright/test').Page, n: number) {
+  // By its place: a row that was never near the viewport is an empty placeholder.
+  // One more than `n`, for the child of row 2.
+  const place = page.locator('li[data-block-id]').nth(n + 1)
+  await expect(async () => {
+    await place.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+    await expect(place).toHaveText(new RegExp(`^row ${n}\\b`), { timeout: 500 })
+    await expect(place).toBeInViewport({ timeout: 500 })
+  }).toPass()
+}
+
+test.describe('In-page find starts and ends where you are @pages @editor @search', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await seedLongPage(page)
+    await openPage(page, LONG_PAGE)
+  })
+
+  test('starts at the first match in view, and goes back there when the words go', async ({
+    page,
+  }) => {
+    await scrollToRow(page, 91)
+    await openFind(page)
+    const input = page.getByTestId('in-page-find-input')
+    const counter = page.getByTestId('in-page-find-counter')
+    // Letter by letter: each one starts from the same place, not from the last match.
+    await input.pressSequentially('needle')
+    await expect(counter).toHaveText('19 of 40')
+    await expect(row(page, 'row 94 needle')).toBeInViewport()
+
+    await input.fill('zebraquartz')
+    await expect(row(page, 'row 199 needle zebraquartz')).toBeInViewport()
+    await input.fill('zebraquartzes')
+    await expect(counter).toHaveText('0 of 0')
+    await expect(row(page, 'row 91')).toBeInViewport()
+    await input.fill('needle zebra')
+    await expect(row(page, 'row 199 needle zebraquartz')).toBeInViewport()
+    await input.fill('')
+    await expect(row(page, 'row 91')).toBeInViewport()
+  })
+
+  test('starts at the caret, and goes on from a match stepped to', async ({ page }) => {
+    await focusBlock(page, 6)
+    await openFind(page)
+    const input = page.getByTestId('in-page-find-input')
+    const counter = page.getByTestId('in-page-find-counter')
+    await input.fill('need')
+    await expect(counter).toHaveText('2 of 40')
+    await input.press('Enter')
+    await expect(counter).toHaveText('3 of 40')
+    await input.fill('needle')
+    await expect(counter).toHaveText('3 of 40')
+  })
+
+  test('a caret scrolled out of view does not take find back to it', async ({ page }) => {
+    await focusBlock(page, 0)
+    await scrollToRow(page, 91)
+    await openFind(page)
+    await page.getByTestId('in-page-find-input').fill('needle')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('19 of 40')
+  })
+
+  for (const close of ['Escape', '×'] as const) {
+    test(`${close} leaves the match selected in its block`, async ({ page }) => {
+      await focusBlock(page, 0)
+      await openFind(page)
+      const input = page.getByTestId('in-page-find-input')
+      await input.fill('needle')
+      await input.press('Enter')
+      await expect(page.getByTestId('in-page-find-counter')).toHaveText('2 of 40')
+      if (close === 'Escape') await input.press('Escape')
+      else await page.getByTestId('in-page-find-close').click()
+      await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+      await page.keyboard.type('thread')
+      await expect(row(page, 'row 9 thread')).toBeVisible()
+    })
+  }
+
+  test('Escape without a match goes back to the caret', async ({ page }) => {
+    await focusBlock(page, 6)
+    await page.keyboard.press('Home')
+    await openFind(page)
+    await page.getByTestId('in-page-find-input').fill('nowhere')
+    await page.getByTestId('in-page-find-input').press('Escape')
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+    await page.keyboard.type('old ')
+    await expect(row(page, 'old row 5')).toBeVisible()
+  })
+
+  test('Escape in Page mode leaves the match selected and the page where it is', async ({
+    page,
+  }) => {
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page', exact: true })
+      .click()
+    const editor = page.getByTestId('page-mode-editor')
+    await editor.getByText('row 3', { exact: true }).click()
+    await openFind(page)
+    const input = page.getByTestId('in-page-find-input')
+    await input.fill('zebraquartz')
+    const last = editor.locator('[data-page-block]').last()
+    await expect(last).toBeInViewport()
+    await input.press('Escape')
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('thread')
+    await expect(last).toHaveText('row 199 needle thread')
+    await expect(last).toBeInViewport()
   })
 })

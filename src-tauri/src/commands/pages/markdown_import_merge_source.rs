@@ -100,7 +100,7 @@ pub(super) fn merge_source(
         named: Vec::new(),
         collapsed: Vec::new(),
     };
-    let fence = import::foreign_front_matter_fence(text)
+    let fence = import::foreign_front_matter_fence(text, true)
         .and_then(|(yaml, len)| Some((yaml, text.get(len..)?)));
     let body = match fence {
         Some((yaml, body)) => {

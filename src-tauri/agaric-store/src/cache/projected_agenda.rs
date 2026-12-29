@@ -99,6 +99,9 @@ struct CacheRepeatingRow {
     repeat_until: Option<String>,
     repeat_count: Option<f64>,
     repeat_seq: Option<f64>,
+    /// The dates of the first task of the series, which may be this one.
+    first_due_date: Option<String>,
+    first_scheduled_date: Option<String>,
 }
 
 /// Full recompute of `projected_agenda_cache`.
@@ -184,12 +187,16 @@ async fn rebuild_projected_agenda_cache_impl(
                 bp.value_text AS repeat_rule,
                 bp_until.value_date AS repeat_until,
                 bp_count.value_num AS repeat_count,
-                bp_seq.value_num AS repeat_seq
+                bp_seq.value_num AS repeat_seq,
+                origin.due_date AS "first_due_date?",
+                origin.scheduled_date AS "first_scheduled_date?"
          FROM blocks b
          JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'
          LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
+         LEFT JOIN block_properties bp_origin ON bp_origin.block_id = b.id AND bp_origin.key = 'repeat-origin'
+         LEFT JOIN blocks origin ON origin.id = COALESCE(bp_origin.value_text, b.id)
          WHERE b.deleted_at IS NULL
            AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
@@ -396,6 +403,10 @@ fn project_block_into(
         _ => None,
     };
 
+    let first_dates = [
+        block.first_due_date.as_deref(),
+        block.first_scheduled_date.as_deref(),
+    ];
     let block_id = block.id.as_str();
     let mut push = |projected: chrono::NaiveDate, source_name: &'static str| {
         out.push((
@@ -410,6 +421,7 @@ fn project_block_into(
     crate::recurrence_math::project_block_dates(
         block.due_date.as_deref(),
         block.scheduled_date.as_deref(),
+        first_dates,
         rule,
         until_date,
         remaining,
@@ -422,6 +434,7 @@ fn project_block_into(
     crate::recurrence_math::project_block_dates(
         block.due_date.as_deref(),
         block.scheduled_date.as_deref(),
+        first_dates,
         rule,
         until_date,
         remaining,
@@ -500,12 +513,16 @@ async fn rebuild_projected_agenda_cache_split_impl(
                 bp.value_text AS repeat_rule,
                 bp_until.value_date AS repeat_until,
                 bp_count.value_num AS repeat_count,
-                bp_seq.value_num AS repeat_seq
+                bp_seq.value_num AS repeat_seq,
+                origin.due_date AS "first_due_date?",
+                origin.scheduled_date AS "first_scheduled_date?"
          FROM blocks b
          JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'
          LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
+         LEFT JOIN block_properties bp_origin ON bp_origin.block_id = b.id AND bp_origin.key = 'repeat-origin'
+         LEFT JOIN blocks origin ON origin.id = COALESCE(bp_origin.value_text, b.id)
          WHERE b.deleted_at IS NULL
            AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
@@ -550,7 +567,8 @@ async fn rebuild_projected_agenda_cache_split_impl(
 // ---------------------------------------------------------------------------
 
 /// Recompute one block's `projected_agenda_cache` rows, after a property op on
-/// that block, instead of re-projecting every repeating block in the vault.
+/// that block, instead of re-projecting every repeating block in the vault. The
+/// later tasks of a series it began go with it: they keep its day of the month.
 ///
 /// The rows are projected from the horizon row's `rebuild_today`, the date
 /// every other block's rows and the advertised span were projected from. When
@@ -587,27 +605,40 @@ pub async fn update_projected_agenda_block_with_today(
     }
 
     sqlx::query!(
-        "DELETE FROM projected_agenda_cache WHERE block_id = ?",
+        "DELETE FROM projected_agenda_cache
+         WHERE block_id IN (
+             SELECT ?1 UNION ALL
+             SELECT block_id FROM block_properties
+             WHERE key = 'repeat-origin' AND value_text = ?1
+         )",
         block_id
     )
     .execute(&mut **tx)
     .await?;
 
-    // The full rebuild's qualifying predicate, narrowed to one block.
-    let row: Option<CacheRepeatingRow> = sqlx::query_as!(
+    // The full rebuild's qualifying predicate, narrowed to one block and its series.
+    let rows: Vec<CacheRepeatingRow> = sqlx::query_as!(
         CacheRepeatingRow,
         r#"SELECT b.id AS "id: agaric_core::ulid::BlockId",
                 b.due_date, b.scheduled_date,
                 bp.value_text AS repeat_rule,
                 bp_until.value_date AS repeat_until,
                 bp_count.value_num AS repeat_count,
-                bp_seq.value_num AS repeat_seq
+                bp_seq.value_num AS repeat_seq,
+                origin.due_date AS "first_due_date?",
+                origin.scheduled_date AS "first_scheduled_date?"
          FROM blocks b
          JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'
          LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
-         WHERE b.id = ?1
+         LEFT JOIN block_properties bp_origin ON bp_origin.block_id = b.id AND bp_origin.key = 'repeat-origin'
+         LEFT JOIN blocks origin ON origin.id = COALESCE(bp_origin.value_text, b.id)
+         WHERE b.id IN (
+               SELECT ?1 UNION ALL
+               SELECT block_id FROM block_properties
+               WHERE key = 'repeat-origin' AND value_text = ?1
+           )
            AND b.deleted_at IS NULL
            AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
@@ -619,14 +650,14 @@ pub async fn update_projected_agenda_block_with_today(
            )"#,
         block_id,
     )
-    .fetch_optional(&mut **tx)
+    .fetch_all(&mut **tx)
     .await?;
 
-    if let Some(row) = row {
-        let mut entries = Vec::new();
-        project_block_into(&row, today, &mut entries);
-        flush_projection_chunk(&mut tx, &entries).await?;
+    let mut entries = Vec::new();
+    for row in &rows {
+        project_block_into(row, today, &mut entries);
     }
+    flush_projection_chunk(&mut tx, &entries).await?;
 
     tx.commit().await?;
     Ok(())
@@ -1096,6 +1127,58 @@ mod tests {
             refreshed,
             dump_cache(&pool).await,
             "one block's refresh must equal a full rebuild at the same today"
+        );
+    }
+
+    /// A series of months keeps the day its first task has, over the shorter ones,
+    /// and a change of that task's date reaches the later one's rows.
+    #[tokio::test]
+    async fn month_end_series_keeps_the_day_of_its_first_task_8023() {
+        let (pool, _dir) = test_pool().await;
+        let today = chrono::NaiveDate::from_ymd_opt(2027, 2, 10).unwrap();
+        for (id, due) in [("FIRST", "2027-01-31"), ("NEXT", "2027-02-28")] {
+            insert_repeating_block(&pool, id, due, "monthly", Some(4.0)).await;
+        }
+        insert_repeating_block(&pool, "ORPHAN", "2027-02-28", "monthly", Some(4.0)).await;
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) \
+             VALUES ('NEXT', 'repeat-origin', 'FIRST'), ('ORPHAN', 'repeat-origin', 'PURGED')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let days_of = async |id: &str| -> Vec<String> {
+            let rows = dump_cache(&pool).await.into_iter();
+            rows.filter(|(block, _, _)| block == id)
+                .map(|(_, day, _)| day)
+                .collect()
+        };
+
+        rebuild_projected_agenda_cache_with_today(&pool, today)
+            .await
+            .unwrap();
+        assert_eq!(
+            days_of("FIRST").await,
+            ["2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]
+        );
+        assert_eq!(
+            days_of("NEXT").await,
+            ["2027-03-31", "2027-04-30", "2027-05-31", "2027-06-30"]
+        );
+        assert_eq!(
+            days_of("ORPHAN").await,
+            ["2027-03-28", "2027-04-28", "2027-05-28", "2027-06-28"]
+        );
+        sqlx::query("UPDATE blocks SET due_date = '2027-01-29' WHERE id = 'FIRST'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        update_projected_agenda_block_with_today(&pool, "FIRST", today)
+            .await
+            .unwrap();
+        assert_eq!(
+            days_of("NEXT").await,
+            ["2027-03-29", "2027-04-29", "2027-05-29", "2027-06-29"]
         );
     }
 

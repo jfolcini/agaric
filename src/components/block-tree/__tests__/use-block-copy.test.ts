@@ -197,6 +197,18 @@ describe('the keys on a highlight', () => {
     expect(copyHighlight).not.toHaveBeenCalled()
   })
 
+  it('leaves the keys to the ticked blocks', () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    highlight(day)
+    useBlockStore.setState({ selectedBlockIds: ['A'] })
+    expect(press('Delete')).toBe(false)
+    expect(removeHighlight).not.toHaveBeenCalled()
+    useBlockStore.setState({ selectedBlockIds: [] })
+    expect(press('Delete')).toBe(true)
+    expect(removeHighlight).toHaveBeenCalledOnce()
+  })
+
   it('Escape drops it, and removes nothing', () => {
     const day = dayOf('DAY_0', 'A', 'B')
     setup(day)

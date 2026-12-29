@@ -340,7 +340,11 @@ export function BlockListRenderer({
                 <DragIndentGuides levels={maxDepth + 1} activeDepth={projected?.depth ?? null} />
               )}
               <ul
-                className="block-tree relative z-10 list-none m-0 p-0"
+                className={cn(
+                  'block-tree relative z-10 list-none m-0 p-0',
+                  // The rows a drag passes over show no tooltip and no hover.
+                  activeId !== null && 'pointer-events-none',
+                )}
                 data-testid="block-tree"
                 aria-label={t('blockTree.treeLabel')}
                 onPointerDown={onContainerPointerDown}

@@ -27,8 +27,9 @@
  *  - Search's `SearchToggleRow` toggles case sensitivity, whole-word
  *    and regex.
  *  - `↑`/`↓` arrows and `Enter`/`Shift+Enter` cycle matches.
- *  - `Esc` closes the toolbar and restores editor focus to the
- *    previously-focused element captured on open.
+ *  - A new query starts at the first match from where you were (`place.ts`).
+ *  - `Esc` closes the toolbar and selects the current match in its editor;
+ *    without a match, the caret goes back to where it was on open.
  *  - The replace toggle or `Ctrl+H` shows the replace row
  *    (`InPageReplaceRow`, `use-in-page-replace.ts`).
  *
@@ -59,7 +60,9 @@ import { SearchToggleRow } from '@/components/search/SearchToggleRow'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
 import { useBlockFindVersion } from '@/hooks/useBlockFindVersion'
+import { giveFocusTo } from '@/hooks/useFocusOnClose'
 import {
   type BlockFindMatch,
   blockFindText,
@@ -82,11 +85,21 @@ import {
   runWalker,
   type WalkerHandle,
 } from '@/lib/in-page-find/matcher'
+import {
+  blockMatchSpan,
+  domIndexFrom,
+  type FindStart,
+  findStart,
+  keepScroll,
+  selectDomMatch,
+  startAtMatch,
+} from '@/lib/in-page-find/place'
 import { indexAfter } from '@/lib/in-page-find/replace'
 import { getShortcutKeys, matchesShortcutBinding, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 import { treeStoresIn } from '@/stores/block-command-bus'
+import { useBlockStore } from '@/stores/blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
@@ -107,6 +120,20 @@ function regexErrorText(t: TFunction, error: FindRegexError): string {
       return t('findInPage.regexInvalid', { message: error.message })
     }
   }
+}
+
+const resolveTitle = (id: string): string => useResolveStore.getState().resolveTitle(id)
+
+/** Edit the block of `match` with the match selected; false when the page no longer has it. */
+function editBlockMatch(container: Element, match: BlockFindMatch): boolean {
+  for (const store of treeStoresIn(container)) {
+    const content = store.getState().blocksById.get(match.blockId)?.content
+    if (content == null) continue
+    const span = blockMatchSpan(content, match, resolveTitle)
+    useBlockStore.getState().setFocused(match.blockId, span)
+    return true
+  }
+  return false
 }
 
 export type InPageFindVariant = 'header' | 'overlay' | 'embedded'
@@ -139,6 +166,7 @@ export function InPageFind({
   const { t } = useTranslation()
   const {
     open,
+    asked,
     query,
     toggles,
     totalMatches,
@@ -151,6 +179,7 @@ export function InPageFind({
   } = useInPageFindStore(
     useShallow((s) => ({
       open: s.open,
+      asked: s.asked,
       query: s.query,
       toggles: s.toggles,
       totalMatches: s.totalMatches,
@@ -165,13 +194,12 @@ export function InPageFind({
   const setQuery = useInPageFindStore((s) => s.setQuery)
   const setToggles = useInPageFindStore((s) => s.setToggles)
   const setResult = useInPageFindStore((s) => s.setResult)
-  const nextMatch = useInPageFindStore((s) => s.next)
-  const prevMatch = useInPageFindStore((s) => s.previous)
   const close = useInPageFindStore((s) => s.close)
   const setRevealBlockId = useInPageFindStore((s) => s.setRevealBlockId)
   const setReplaceOpen = useInPageFindStore((s) => s.setReplaceOpen)
   const setReplacement = useInPageFindStore((s) => s.setReplacement)
 
+  const toolbarRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const replaceInputRef = useRef<HTMLInputElement>(null)
   // Where the next run puts the current match after a replace, and a
@@ -186,8 +214,12 @@ export function InPageFind({
   // Active walker handle — abort when the user types again before the
   // previous walk completes.
   const walkerRef = useRef<WalkerHandle | null>(null)
-  // Element to refocus on close (saved when the toolbar opens).
-  const returnFocusRef = useRef<HTMLElement | null>(null)
+  // What had the focus when the toolbar opened, for a close without a match:
+  // the element, and the block being edited, which the toolbar's focus closes.
+  const returnFocusRef = useRef<{ element: Element | null; reopen: ReopenHeldCaret | null }>(null)
+  // Where a new query starts to look: the place find was opened from, then the
+  // last match stepped to.
+  const startRef = useRef<FindStart | null>(null)
   // Matches over the page store's block text; `null` while the
   // container holds no BlockTree and find walks its DOM instead.
   const blockMatchesRef = useRef<BlockFindMatch[] | null>(null)
@@ -195,8 +227,8 @@ export function InPageFind({
   // The match still to scroll to, and whether its placeholder row was already
   // scrolled in to make it hydrate.
   const pendingScrollRef = useRef<{ index: number; rowScrolled: boolean } | null>(null)
-  // Query + toggles of the last block run: a new one starts at the first match,
-  // a re-run for changed blocks keeps the position.
+  // Query + toggles of the last block run: a new one starts at the starting
+  // place, a re-run for changed blocks keeps the position.
   const blockRunKeyRef = useRef<string | null>(null)
   const textCacheRef = useRef(new Map<string, { content: string | null; text: string }>())
 
@@ -243,18 +275,41 @@ export function InPageFind({
     onTitlesChanged: forgetTexts,
   })
 
-  // ── Auto-focus the input on open + capture the return-focus target.
+  // ── Auto-focus the input when asked for + capture where that was from.
   // `useLayoutEffect` so the focus shift happens before paint, matching the
   // browser's native Ctrl+F snap.
   useLayoutEffect(() => {
     if (!open) {
       returnFocusRef.current = null
+      startRef.current = null
       return
     }
-    returnFocusRef.current = (document.activeElement as HTMLElement | null) ?? null
+    const element = document.activeElement
+    // Asked again from the toolbar itself, both stand.
+    if (!toolbarRef.current?.contains(element)) {
+      const { container: page } = useInPageFindStore.getState()
+      returnFocusRef.current = { element, reopen: holdCaret() }
+      startRef.current = page && findStart(page, treeStoresIn(page).length > 0)
+    }
     inputRef.current?.focus()
     inputRef.current?.select()
-  }, [open])
+  }, [open, asked])
+
+  const showFound = useCallback(
+    (found: boolean) => {
+      if (container && startRef.current) keepScroll(container, startRef.current, found)
+    },
+    [container],
+  )
+
+  const step = useCallback((direction: 'next' | 'previous') => {
+    useInPageFindStore.getState()[direction]()
+    const { currentIndex: index } = useInPageFindStore.getState()
+    const match = (blockMatchesRef.current ?? matchesRef.current)[index]
+    if (match !== undefined) startRef.current = startAtMatch(match)
+  }, [])
+  const nextMatch = useCallback(() => step('next'), [step])
+  const prevMatch = useCallback(() => step('previous'), [step])
 
   // ── Matcher driver. Re-runs every time the query, toggles, or container
   // change. Aborts the in-flight walker first so a fast-typing user never
@@ -278,6 +333,7 @@ export function InPageFind({
     if (compiled.kind === 'empty') {
       clearHighlights()
       matchesRef.current = []
+      showFound(false)
       setResult({ totalMatches: 0, currentIndex: -1, regexError: null, skippedLongNodes: 0 })
       return
     }
@@ -295,7 +351,7 @@ export function InPageFind({
     const sources = blockSources(treeStoresIn(container), (block: FlatBlock) => {
       const cached = textCacheRef.current.get(block.id)
       if (cached?.content === block.content) return cached.text
-      const text = blockFindText(block.content, (id) => useResolveStore.getState().resolveTitle(id))
+      const text = blockFindText(block.content, resolveTitle)
       textCacheRef.current.set(block.id, { content: block.content, text })
       return text
     })
@@ -309,14 +365,19 @@ export function InPageFind({
       const cursor = replaceCursorRef.current
       replaceCursorRef.current = null
       const order = new Map(sources.map((source, i) => [source.id, i]))
-      const index =
+      const from =
         cursor?.kind === 'block'
-          ? indexAfter(result.matches, order, cursor.blockId, cursor.offset)
+          ? cursor
+          : fresh
+            ? (startRef.current?.block ?? { blockId: '', offset: 0 })
+            : null
+      const index =
+        from !== null
+          ? indexAfter(result.matches, order, from.blockId, from.offset)
           : count === 0
             ? -1
-            : fresh
-              ? 0
-              : Math.min(Math.max(previous, 0), count - 1)
+            : Math.min(Math.max(previous, 0), count - 1)
+      if (fresh) showFound(count > 0)
       matchesRef.current = []
       blockMatchesRef.current = result.matches
       compiledRef.current = compiled
@@ -333,42 +394,51 @@ export function InPageFind({
     blockRunKeyRef.current = null
     const cursor = replaceCursorRef.current
     replaceCursorRef.current = null
-    const startAt = cursor?.kind === 'dom' ? cursor.index : 0
+    const startAt = cursor?.kind === 'dom' ? cursor.index : null
     const textNodes = collectTextNodes(container)
-    // Index this walk last published via `setResult`. A fresh walk always
-    // starts at the first match — but if the store's index has moved away
-    // from what we last published, the user pressed Enter/F3 mid-walk
-    // (chunked pages), and resetting to 0 on every chunk would throw their
+    // Index this walk last published via `setResult`. A fresh walk starts at
+    // the first match from the starting place (after a replace, the next one),
+    // -1 until the walk has come that far — but if the store's index has moved
+    // away from what we last published, the user pressed Enter/F3 mid-walk
+    // (chunked pages), and starting over on every chunk would throw their
     // position away. Preserve it instead, clamped to the still-growing
     // match list (matches append in document order, so indices are stable).
-    let publishedIndex: number | null = null
-    const indexFor = (matchCount: number): number => {
-      if (matchCount === 0) return -1
+    let publishedIndex = -1
+    let published = false
+    const indexFor = (matches: FindMatch[], complete: boolean): number => {
+      if (matches.length === 0) return -1
       const storeIndex = useInPageFindStore.getState().currentIndex
-      const desired =
-        publishedIndex !== null && storeIndex !== publishedIndex
-          ? storeIndex // user navigated since our last publish — keep it
-          : (publishedIndex ?? startAt) // fresh walk → first match (after a replace, the next); else hold position
-      const next = Math.min(Math.max(desired, 0), matchCount - 1)
+      const stepped = published && storeIndex !== publishedIndex
+      const desired = stepped
+        ? storeIndex
+        : publishedIndex >= 0
+          ? publishedIndex
+          : (startAt ?? domIndexFrom(matches, startRef.current?.point ?? null))
+      // Nothing from the starting place on: the first of the page.
+      const next = Math.min(complete ? Math.max(desired, 0) : desired, matches.length - 1)
+      published = true
       publishedIndex = next
       return next
     }
     const handle = runWalker(textNodes, compiled, {
       onProgress: (partial: FindResult) => {
         matchesRef.current = partial.matches
+        const index = indexFor(partial.matches, false)
+        if (index >= 0) showFound(true)
         // Mid-walk: surface the partial count but don't paint yet — the
         // final paint happens in onComplete so we don't pay N highlights
         // for each chunk on long pages.
         setResult({
           totalMatches: partial.matches.length,
-          currentIndex: indexFor(partial.matches.length),
+          currentIndex: index,
           regexError: null,
           skippedLongNodes: partial.skippedLongNodes,
         })
       },
       onComplete: (final: FindResult) => {
         matchesRef.current = final.matches
-        const startIndex = indexFor(final.matches.length)
+        const startIndex = indexFor(final.matches, true)
+        showFound(startIndex >= 0)
         setResult({
           totalMatches: final.matches.length,
           currentIndex: startIndex,
@@ -389,7 +459,17 @@ export function InPageFind({
     return () => {
       handle.cancel()
     }
-  }, [open, query, toggles, container, setResult, blocksVersion, replaceRun, syncBlockHighlights])
+  }, [
+    open,
+    query,
+    toggles,
+    container,
+    setResult,
+    blocksVersion,
+    replaceRun,
+    syncBlockHighlights,
+    showFound,
+  ])
 
   const blockMatches = useCallback(() => blockMatchesRef.current, [])
   const domMatches = useCallback(() => matchesRef.current, [])
@@ -476,15 +556,24 @@ export function InPageFind({
       onCloseRequest()
       return
     }
+    const blockMatch = blockMatchesRef.current?.[currentIndex]
+    const domMatch = matchesRef.current[currentIndex]
+    const back = returnFocusRef.current
     close()
-    // Restore focus to whatever the user was editing/reading before.
-    // `requestAnimationFrame` so the close transition completes
-    // before focus snaps back.
-    const target = returnFocusRef.current
-    if (target && document.contains(target)) {
-      requestAnimationFrame(() => target.focus())
+    if (container && blockMatch && editBlockMatch(container, blockMatch)) return
+    if (container && domMatch && selectDomMatch(container, domMatch)) return
+    const editor = back?.reopen?.()
+    if (editor) {
+      editor.commands.focus()
+      return
     }
-  }, [close, onCloseRequest])
+    const { element } = back ?? {}
+    if (element instanceof HTMLElement && element !== document.body && element.isConnected) {
+      giveFocusTo(element)
+    } else {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+    }
+  }, [close, container, currentIndex, onCloseRequest])
 
   const handleInputKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -520,6 +609,7 @@ export function InPageFind({
 
   return (
     <div
+      ref={toolbarRef}
       role="toolbar"
       aria-label={t('findInPage.toolbarLabel')}
       data-testid="in-page-find-toolbar"
@@ -573,7 +663,10 @@ export function InPageFind({
       <div className="flex items-center gap-1.5" data-testid="in-page-find-toggles">
         {/* Search's mode toggles, then Replace, which opens a row instead. */}
         <SearchToggleRow toggles={toggles} onChange={setToggles} size="icon-xs" />
-        <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
+        <Separator
+          orientation="vertical"
+          className="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+        />
         <IconButton
           type="button"
           variant="ghost"

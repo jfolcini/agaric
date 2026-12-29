@@ -398,6 +398,22 @@ describe('keyboard-config', () => {
     expect(c).toBeUndefined()
   })
 
+  it.each([
+    ['indentBlock', 'turnIntoBlock', 'keyboard.category.editing'],
+    ['indentBlock', 'inlineCode', 'keyboard.category.editing'],
+    ['duplicateBlock', 'strikethrough', 'keyboard.category.blockTree'],
+  ])(
+    'findConflicts flags %s on the keys of %s, another section of the editor',
+    (id, other, category) => {
+      const keys = getShortcutKeys(other)
+      setCustomShortcut(id, keys)
+
+      expect(findConflicts().filter((c) => c.ids.includes(id))).toEqual([
+        { ids: [id, other], keys, category },
+      ])
+    },
+  )
+
   // ── #754 Pass 3: cross-category conflicts between always-on listeners ──
 
   it('findConflicts flags a cross-category collision between two always-on listeners (#754)', () => {

@@ -51,6 +51,7 @@ import {
   copyBlocks,
   copyBlocksAs,
 } from '@/components/block-tree/copy-blocks'
+import { focusCursorRow } from '@/components/block-tree/use-ticked-block-keys'
 import {
   getPriorityLabel,
   getTodoLabel,
@@ -339,11 +340,11 @@ function buildMoveGroup(ctx: MenuGroupContext): MenuItem[] {
  * sense for a block with something to fold (children, or a heading's
  * section), but Zoom works on any block, including leaves, so it is NOT gated on
  * `hasChildren`. Zoom is the only path to focus a single block, so it must stay
- * reachable for leaves too.
+ * reachable for leaves too. A selection has no Zoom: there is one block to zoom into.
  */
 function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, handleAction, actions, hasChildren, isCollapsed } = ctx
-  const { onToggleCollapse, onZoomIn } = actions
+  const { t, dispatch, handleAction, isBulk, actions, hasChildren, isCollapsed } = ctx
+  const { onToggleCollapse, onZoomIn, onBatchToggleCollapse } = actions
   return [
     ...(hasChildren
       ? [
@@ -351,12 +352,18 @@ function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
             id: 'collapse' as const,
             label: isCollapsed ? t('contextMenu.expand') : t('contextMenu.collapse'),
             icon: isCollapsed ? <ChevronRight /> : <ChevronDown />,
-            action: onToggleCollapse ? () => handleAction(onToggleCollapse) : undefined,
+            action: onToggleCollapse
+              ? () =>
+                  dispatch(
+                    onToggleCollapse,
+                    onBatchToggleCollapse && ((ids) => onBatchToggleCollapse(ids, !isCollapsed)),
+                  )
+              : undefined,
             shortcut: shortcutHint('collapseExpand'),
           },
         ]
       : []),
-    ...(onZoomIn
+    ...(onZoomIn && !isBulk
       ? [
           {
             id: 'zoomIn' as const,
@@ -391,14 +398,20 @@ function buildSelectGroup(ctx: MenuGroupContext): MenuItem[] {
 /** Group 4: TODO cycle, on a selection one state set on all of it, a block's due date, Priority cycle. */
 function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, todoState, priority } = ctx
-  const { onToggleTodo, onTogglePriority, onBatchSetTodo, onBatchCyclePriority, onOpenDatePicker } =
-    actions
+  const {
+    onToggleTodo,
+    onTogglePriority,
+    onBatchSetTodo,
+    onBatchCycleTodo,
+    onBatchCyclePriority,
+    onOpenDatePicker,
+  } = actions
   return [
     {
       id: 'cycleTodo',
       label: isBulk ? t('contextMenu.cycleTodoSelected') : getTodoLabel(todoState, t),
       icon: <CheckSquare />,
-      action: onToggleTodo ? () => dispatch(onToggleTodo) : undefined,
+      action: onToggleTodo ? () => dispatch(onToggleTodo, onBatchCycleTodo) : undefined,
       shortcut: shortcutHint('cycleTaskState'),
     },
     ...(isBulk && onBatchSetTodo
@@ -433,10 +446,11 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
-/** Group 5: History, Properties. */
+/** Group 5: History, Properties, each a view of one block. */
 function buildHistoryGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, handleAction, actions } = ctx
+  const { t, handleAction, isBulk, actions } = ctx
   const { onShowHistory, onShowProperties } = actions
+  if (isBulk) return []
   return [
     ...(onShowHistory
       ? [
@@ -707,6 +721,18 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
+/** Convert the menu's block, or the selection it was opened on where the surface can as one step, and close. */
+function turnInto(
+  ctx: MenuGroupContext,
+  ...into: [blockType: BlockTypeToken, calloutType?: string]
+): void {
+  const { blockId, bulkIds, actions, onClose } = ctx
+  const { onTurnInto, onBatchTurnInto } = actions
+  if (bulkIds !== null && onBatchTurnInto) void onBatchTurnInto(bulkIds, ...into)
+  else void onTurnInto?.(blockId, ...into)
+  onClose()
+}
+
 /**
  * Turn into → Callout: a disclosure of its own, whose rows pick the variant, as
  * the toolbar's callout picker does. Stays a toggle on a callout, so its variant
@@ -717,7 +743,7 @@ function buildCalloutRows(
   isActive: boolean,
   CalloutIcon: React.ComponentType<{ className?: string | undefined }>,
 ): MenuItem[] {
-  const { t, blockId, onClose, actions, calloutOpen, setCalloutOpen, calloutGroupId } = ctx
+  const { t, calloutOpen, setCalloutOpen, calloutGroupId } = ctx
   const label = t(turnIntoTypeKey('callout'))
   const toggle: MenuItem = {
     id: 'turnInto',
@@ -742,10 +768,7 @@ function buildCalloutRows(
         nested: true,
         disclosureId: calloutGroupId,
         disclosureLabel: label,
-        action: () => {
-          void actions.onTurnInto?.(blockId, 'callout', type)
-          onClose()
-        },
+        action: () => turnInto(ctx, 'callout', type),
       }
     }),
   ]
@@ -770,8 +793,7 @@ function buildInsertGroup(ctx: MenuGroupContext): MenuItem[] {
 function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
   const {
     t,
-    blockId,
-    onClose,
+    isBulk,
     actions,
     activeBlockType,
     turnIntoOpen,
@@ -799,7 +821,8 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
       ? TURN_INTO_OPTIONS.flatMap((opt): MenuItem[] => {
           const Icon = opt.icon
           const blockType = opt.blockType as BlockTypeToken
-          const isActive = activeBlockType === blockType
+          // The other blocks it would convert can be of another type.
+          const isActive = !(isBulk && actions.onBatchTurnInto) && activeBlockType === blockType
           if (blockType === 'callout') return buildCalloutRows(ctx, isActive, Icon)
           const headingChord = /^h[1-6]$/.test(blockType)
             ? shortcutHint(`heading${blockType.slice(1)}`)
@@ -813,12 +836,7 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
             indented: true,
             disclosureId: turnIntoGroupId,
             disclosureLabel: t('contextMenu.turnInto'),
-            action: isActive
-              ? undefined
-              : () => {
-                  void onTurnInto(blockId, blockType)
-                  onClose()
-                },
+            action: isActive ? undefined : () => turnInto(ctx, blockType),
           }
           return [row]
         })
@@ -878,6 +896,7 @@ export function BlockContextMenu({
   activeBlockType,
   selectedBlockIds: selectedBlockIdsProp,
   actionIds,
+  opensTurnInto = false,
 }: BlockContextMenuProps): React.ReactElement | null {
   const { t } = useTranslation()
   // The sheet brings its own dismissal and placement: the outside-press and
@@ -915,7 +934,7 @@ export function BlockContextMenu({
   // The "Turn into" group is collapsed by default; expanding reveals
   // the block-type options inline (no nested floating popover, so the existing
   // single-list keyboard navigation keeps working).
-  const [turnIntoOpen, setTurnIntoOpen] = useState(false)
+  const [turnIntoOpen, setTurnIntoOpen] = useState(opensTurnInto)
   // Stable id linking the "Turn into" toggle (`aria-controls`) to the
   // inline-expanded options group, so screen readers announce the relationship.
   const turnIntoGroupId = useId()
@@ -938,6 +957,10 @@ export function BlockContextMenu({
   const [copyAsOpen, setCopyAsOpen] = useState(false)
   const copyAsGroupId = useId()
 
+  // A row chosen here goes with the focus on it: the keys go on from the selection.
+  // Without a scroll: the cursor can be far from the row the menu was opened on.
+  useEffect(() => () => focusCursorRow({ preventScroll: true }), [])
+
   const handleCloseWithFocus = useCallback(() => {
     // If the trigger element has been removed from the DOM during the menu's
     // lifetime (e.g. block deleted via the menu itself, or via remote sync),
@@ -950,8 +973,11 @@ export function BlockContextMenu({
     const fallback = document.querySelector<HTMLElement>(
       `[data-block-id="${blockId}"] [data-context-trigger="true"]`,
     )
-    // Page mode's trigger is its whole text, whose top the browser would scroll to.
-    ;(triggerRef?.current ?? fallback)?.focus({ preventScroll: true })
+    const trigger = triggerRef?.current ?? fallback
+    // A selected block's row, which had the focus for its keys, takes it back. Page mode's
+    // trigger is its whole text, whose top the browser would scroll to.
+    const target = trigger?.closest<HTMLElement>('li[data-block-id][tabindex]') ?? trigger
+    target?.focus({ preventScroll: true })
     onClose()
   }, [triggerRef, blockId, onClose])
 
@@ -1034,7 +1060,9 @@ export function BlockContextMenu({
         middleware: [
           offset(4),
           flip({ padding: 8 }),
-          shift({ padding: 8 }),
+          // Down the screen too: a menu taller than the room above and below the
+          // pointer covers it, and shows whole where the window has the height.
+          shift({ padding: 8, crossAxis: true }),
           // When the menu is taller than the viewport, flip/shift can't
           // resolve the overflow (both placements overrun) and the bottom of
           // the menu was clipped by the window. Cap the height to the space
@@ -1102,9 +1130,8 @@ export function BlockContextMenu({
 
   // Apply a per-block action across the whole selection. Each id is
   // awaited in turn so one failure surfaces a toast but doesn't abort the rest;
-  // the menu closes once the batch is dispatched. Used for an op the bag has no
-  // batch action for: the TODO cycle, whose single form runs recurrence on DONE
-  // and the batch write does not, and any op a surface wires no batch for.
+  // the menu closes once the batch is dispatched. Used for an op a surface wires
+  // no batch for.
   const handleBulkAction = useCallback(
     (action: ((blockId: string) => void | Promise<void>) | undefined, ids: string[]) => {
       if (!action) return

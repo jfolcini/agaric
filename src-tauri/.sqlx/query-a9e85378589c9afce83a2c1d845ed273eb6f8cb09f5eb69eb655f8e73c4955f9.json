@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM projected_agenda_cache\n         WHERE block_id IN (\n             SELECT ?1 UNION ALL\n             SELECT block_id FROM block_properties\n             WHERE key = 'repeat-origin' AND value_text = ?1\n         )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "a9e85378589c9afce83a2c1d845ed273eb6f8cb09f5eb69eb655f8e73c4955f9"
+}

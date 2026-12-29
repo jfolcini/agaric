@@ -38,6 +38,7 @@ import React, { use, useCallback, useEffect, useId, useMemo, useRef, useState } 
 import { useTranslation } from 'react-i18next'
 
 import { AttachmentList } from '@/components/attachments/AttachmentList'
+import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import { useBlockActions } from '@/components/block-tree/use-block-actions'
 import { useBlockContextMenu } from '@/components/block-tree/use-block-context-menu'
 import { type BlockResolvers, useBlockResolvers } from '@/components/block-tree/use-block-resolvers'
@@ -850,9 +851,8 @@ function SortableBlockInner({
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
-    // Fade the source row hard during drag so it reads as a "lifted"
-    // placeholder rather than competing with the new position.
-    opacity: isDragging ? 0.4 : 1,
+    // The row being dragged is an empty place of its own height: its text is on the ghost.
+    opacity: isDragging ? 0 : 1,
     paddingLeft:
       depth > 0
         ? `calc(var(--indent-width) * ${depth} + var(--block-tree-task-shift) * ${tasksAbove})`
@@ -882,9 +882,6 @@ function SortableBlockInner({
         // ancestor of the gutter buttons. The editing box is drawn on the
         // frame below (`block-editing`).
         isFocused && 'block-active',
-        // Lifted-placeholder affordance: dashed outline marks the
-        // source row's origin while the overlay floats elsewhere.
-        isDragging && 'outline-dashed outline-1 outline-border rounded-sm',
       )}
       onTouchStart={(e) => {
         // The touches in a viewer the block opened arrive here through the React tree.
@@ -931,7 +928,13 @@ function SortableBlockInner({
       }}
       onContextMenu={(e) => {
         // A viewer's, as the touches above: its picture has the webview's own menu.
-        if (e.currentTarget.contains(e.target as Element)) handleContextMenu(e)
+        if (!e.currentTarget.contains(e.target as Element)) return
+        const { nativeEvent } = e
+        if (nativeEvent instanceof BlockMenuRequest) {
+          e.preventDefault()
+          const { clientX, clientY, turnInto } = nativeEvent
+          openContextMenu(clientX, clientY, undefined, undefined, undefined, turnInto)
+        } else handleContextMenu(e)
       }}
       onClickCapture={handleClickCapture}
     >
@@ -1038,6 +1041,7 @@ function SortableBlockInner({
           pageLinkId={contextMenu.pageLinkId}
           // Resolved page-reference id for "Page reference".
           pageRefId={pageRefId}
+          opensTurnInto={contextMenu.turnInto}
         />
       )}
     </div>

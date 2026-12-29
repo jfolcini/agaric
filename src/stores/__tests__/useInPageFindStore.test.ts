@@ -54,6 +54,36 @@ describe('useInPageFindStore — open$', () => {
   })
 })
 
+describe('useInPageFindStore — open$ on the open bar', () => {
+  const counts = () => {
+    const { query, totalMatches, currentIndex } = useInPageFindStore.getState()
+    return { query, totalMatches, currentIndex }
+  }
+
+  it.each([undefined, 'alpha'])(
+    'keeps the count and the place for the same words (%s)',
+    (words) => {
+      useInPageFindStore.getState().open$('alpha')
+      useInPageFindStore.setState({ totalMatches: 3, currentIndex: 2 })
+      const { asked } = useInPageFindStore.getState()
+
+      useInPageFindStore.getState().open$(words)
+
+      expect(counts()).toEqual({ query: 'alpha', totalMatches: 3, currentIndex: 2 })
+      expect(useInPageFindStore.getState().asked).toBe(asked + 1)
+    },
+  )
+
+  it('starts over for other words', () => {
+    useInPageFindStore.getState().open$('alpha')
+    useInPageFindStore.setState({ totalMatches: 3, currentIndex: 2 })
+
+    useInPageFindStore.getState().open$('beta')
+
+    expect(counts()).toEqual({ query: 'beta', totalMatches: 0, currentIndex: 0 })
+  })
+})
+
 describe('useInPageFindStore — close + setQuery', () => {
   it('close persists query into lastQuery', () => {
     useInPageFindStore.getState().open$('gamma')

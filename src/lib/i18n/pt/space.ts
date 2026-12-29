@@ -57,6 +57,6 @@ export const space: Record<string, string> = {
   'space.cancelLabel': 'Cancelar',
   'space.accentBadge': 'Espaço {{name}} — clique para trocar',
 
-  'spaceSwitcher.shortcutHint': 'Dica: Alt+1–9 para trocar de espaço',
+  'spaceSwitcher.shortcutHint': 'Trocar de espaço pelo teclado:',
   'spaceSwitcher.createAnotherHint': 'Criar outro espaço…',
 }

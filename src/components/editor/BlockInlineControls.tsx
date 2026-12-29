@@ -3,6 +3,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip } from '@/components/common/DateChip'
+import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { BlockTagChip } from '@/components/editor/BlockTagChip'
 import { PdfSourceChip } from '@/components/editor/PdfSourceChip'
 import { PriorityBadge } from '@/components/editor/PriorityBadge'
@@ -16,6 +17,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import { dueDateColor, formatCompactDate } from '@/lib/date-utils'
+import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { isUnfit } from '@/lib/property-fit'
 import { formatRepeatLabel } from '@/lib/repeat-utils'
@@ -195,13 +197,14 @@ export function BlockCollapseControl({
           aria-label={isCollapsed ? t('block.expandChildren') : t('block.collapseChildren')}
           aria-expanded={!isCollapsed}
           // D4: expose the Ctrl+. collapse/expand shortcut to AT.
-          aria-keyshortcuts={t('block.collapseKeyshortcuts')}
+          aria-keyshortcuts={toAriaKeyshortcuts(getShortcutKeys('collapseExpand'))}
         >
           <ChevronToggle isExpanded={!isCollapsed} size="md" solidWhenCollapsed />
         </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={4}>
         {isCollapsed ? t('block.expandTip') : t('block.collapseTip')}
+        <ShortcutHint ids={['collapseExpand']} />
       </TooltipContent>
     </Tooltip>
   )
@@ -297,6 +300,7 @@ function InlineProperties({
               )}
               data-testid="property-overflow"
               aria-label={t('block.showAllProperties', { count: filteredProperties.length })}
+              aria-keyshortcuts={toAriaKeyshortcuts(getShortcutKeys('openPropertiesDrawer'))}
               // Keep editor focus on click (see collapse-toggle note).
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
@@ -313,6 +317,7 @@ function InlineProperties({
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>
             {t('block.showAllProperties', { count: filteredProperties.length })}
+            <ShortcutHint ids={['openPropertiesDrawer']} />
           </TooltipContent>
         </Tooltip>
       )}

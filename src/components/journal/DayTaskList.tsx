@@ -2,6 +2,7 @@
  * The open tasks under a day of the Week view, and those of its *Overdue* and
  * *No date*: the row of the day's *Tasks* panel, one tab stop with arrows
  * within, and a drag source that says which of the task's dates a drop moves.
+ * After them the repeating tasks to come that day.
  */
 
 import type React from 'react'
@@ -9,18 +10,23 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
+import { ProjectedEntriesList } from '@/components/agenda/ProjectedEntries'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import type { ActiveProjectedAgendaEntry } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 
 /** Rows drawn at once: a space can hold hundreds of undated tasks. */
 const STEP = 50
 
+const NO_OCCURRENCES: ActiveProjectedAgendaEntry[] = []
+
 interface DayTaskListProps {
   tasks: PlacedTask[]
+  projected?: ActiveProjectedAgendaEntry[] | undefined
   /** Page names by id. */
   titles: Map<string, string>
   /** The list's accessible name. */
@@ -34,6 +40,7 @@ interface DayTaskListProps {
 
 export function DayTaskList({
   tasks,
+  projected = NO_OCCURRENCES,
   titles,
   label,
   headingDate,
@@ -49,10 +56,10 @@ export function DayTaskList({
     untitledLabel: t('block.untitled'),
   })
   const { focusedIndex, handleKeyDown, listRef } = useKeyboardNavigableList<HTMLDivElement>(
-    shown.length,
+    shown.length + projected.length,
     (index) => {
-      const row = shown[index]
-      if (row) handleBlockClick(row.task)
+      const row = shown[index]?.task ?? projected[index - shown.length]?.block
+      if (row) handleBlockClick(row)
     },
     { homeEnd: true, pageUpDown: true, resetKey: label },
   )
@@ -65,33 +72,45 @@ export function DayTaskList({
         if (handleKeyDown(e)) e.preventDefault()
       }}
     >
-      <ul aria-label={label} className="-mx-3 list-none p-0">
-        {shown.map((placed, index) => {
-          const { task } = placed
-          return (
-            <BlockListItem
-              key={task.id}
-              blockId={task.id}
-              content={task.content}
-              emptyContentFallback={t('duePanel.emptyContent')}
-              taskState={task.todo_state}
-              priority={task.priority}
-              dueDate={task.due_date}
-              scheduledDate={task.scheduled_date}
-              placed={placed}
-              {...(headingDate !== undefined && { headingDate })}
-              pageId={task.page_id}
-              hideBreadcrumb={task.page_id === headingPageId}
-              pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
-              className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
-              testId="day-task"
-              isFocused={focusedIndex === index}
-              rowIndex={index}
-              {...getRowHandlers(task)}
-            />
-          )
-        })}
-      </ul>
+      {shown.length > 0 && (
+        <ul aria-label={label} className="-mx-3 list-none p-0">
+          {shown.map((placed, index) => {
+            const { task } = placed
+            return (
+              <BlockListItem
+                key={task.id}
+                blockId={task.id}
+                contentClassName="wrap-anywhere"
+                content={task.content}
+                emptyContentFallback={t('duePanel.emptyContent')}
+                taskState={task.todo_state}
+                priority={task.priority}
+                dueDate={task.due_date}
+                scheduledDate={task.scheduled_date}
+                placed={placed}
+                {...(headingDate !== undefined && { headingDate })}
+                pageId={task.page_id}
+                hideBreadcrumb={task.page_id === headingPageId}
+                pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
+                className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
+                testId="day-task"
+                isFocused={focusedIndex === index}
+                rowIndex={index}
+                {...getRowHandlers(task)}
+              />
+            )
+          })}
+        </ul>
+      )}
+      <ProjectedEntriesList
+        compact
+        entries={projected}
+        pageTitles={titles}
+        firstFlatIndex={shown.length}
+        focusedIndex={focusedIndex}
+        onNavigateToPage={onNavigateToPage}
+        headingDate={projected[0]?.projected_date}
+      />
       <LoadMoreButton
         hasMore={tasks.length > limit}
         loading={false}

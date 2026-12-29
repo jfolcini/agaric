@@ -29,9 +29,9 @@ A term shorter than `TRIGRAM_MIN_LEN` *Unicode scalars* (`chars().count()`, so a
 
 - **The predicate** (`shown_text_contains`, in `filter_builder.rs`) is `EXISTS (SELECT 1 FROM fts_blocks_content s WHERE s.c0 = b.id AND …)`, a `LIKE` on `s.c1` per term. It reads FTS5's content table by `block_id` through `idx_fts_blocks_content_block`, so one block is tested at a time. A `LIKE` on `fts_blocks` itself scans the whole index before the first row and leaves the result to be sorted.
 - **Beside a MATCH**, that predicate narrows the MATCH's rows. Order, cursor and snippet projection are the MATCH's.
-- **Alone**, the query has no MATCH. The same builder emits a walk of `blocks` instead, with the same structural filters, `ORDER BY b.id DESC`, a keyset on `b.id`, a constant `search_rank` and no snippet. The placeholder layout and row shape are the MATCH query's, so the cursor path, the toggle post-filter and the palette's partitioned scan page it unchanged. The scan is pinned to the primary key (`INDEXED BY sqlite_autoindex_blocks_1`): it stops at the page limit, so a term most blocks hold reads one page and no term reads more than one pass over the table. Left to the planner it took the space index and sorted every match.
+- **Alone**, the query has no MATCH. The same builder emits a walk of `blocks` instead, with the same structural filters, `ORDER BY b.id DESC`, a keyset on `b.id`, a constant `search_rank` and a `NULL` snippet. The placeholder layout and row shape are the MATCH query's, so the cursor path, the toggle post-filter and the palette's partitioned scan page it unchanged. The scan is pinned to the primary key (`INDEXED BY sqlite_autoindex_blocks_1`): it stops at the page limit, so a term most blocks hold reads one page and no term reads more than one pass over the table. Left to the planner it took the space index and sorted every match.
 - `LIKE` folds ASCII case only, where the trigram index folds every script, so a term with other spellings (an accented letter, a non-ASCII letter's other case) also gets a `GLOB` with a class per letter (`glob_spellings`). `GLOB` is many times slower, so it runs only on a text that is not all ASCII. In a vault where most blocks hold an accent, a two-letter term few blocks hold can pass the 200 ms target at 100K blocks; the probes below run on ASCII text and do not show it.
-- With every toggle off, `highlight_short_term_rows` (`toggle_filter.rs`) gives the rows of a query that has a short term `match_offsets` for all its terms, and a row they mark drops its snippet. The terms are matched in the text the editor shows, and `shown_text` (`strip.rs`), the strip the index runs, maps each match back to the raw content the offsets index: a copied byte maps to itself, so a term split by markup marks `foo**bar`, and a resolved name (a tag's, a link's page title, a block ref's first line) has no raw counterpart, so a match in it marks the whole token. With a toggle on, the post-filter already marks every row, on raw content.
+- With every toggle off, `highlight_short_term_rows` (`toggle_filter.rs`) gives the rows of a query that has a short term a snippet and `match_offsets` for all its terms. The terms are matched in the text the editor shows (`shown_text` in `strip.rs`, the strip the index runs), and the snippet is that text, so a match in a tag's or a linked page's name marks its letters. `match_offsets` map each match back to the raw content: a copied byte maps to itself, so a term split by markup marks `foo**bar`, and a match in a resolved name, which has no raw counterpart, marks the whole token.
 - A short term in a query with an `OR` anywhere, or after `NOT`, stays out of the query (`short_term_stands_alone`): FTS5 binds the implicit AND tighter than OR, so in `cats OR dogs ab` a required `ab` would drop the `cats` rows, and requiring the operand of a `NOT` would invert it. The query is the free text alone: an `OR` between filters goes to `filter_expr`, so it does not count. A bare `or` outside an operator position stays dropped; a quoted `"or"` is a short term.
 
 The backlink `Contains` filter (`resolve_contains`, `backlink/filters.rs`) and the query engine's text filter (`parse_fulltext`, `query/engine.rs`), which a query block's free text reaches, take the same split from `parse_query` and the same predicate. Beside a MATCH it narrows the MATCH's rows. Alone, the backlink filter walks `blocks` by id, pinned to the primary key, and stops at its row cap; the query engine runs on its structural path with the predicate AND-ed after the filter, so it has no rank, and a `Relevance` sort key, on which every row would tie, is dropped. A query left with nothing to search for (only operators, or only short terms beside an `OR`) is still refused there. Replace across pages sends its text to search as quoted phrases, so a phrase under three characters reaches the search path as a short term.
@@ -42,14 +42,14 @@ FTS5 addresses rows by rowid only, and `block_id` is `UNINDEXED`, so a writer re
 
 The synchronous primary-state writer does **not** maintain `fts_blocks`. The materializer rebuilds the FTS row asynchronously on every block insert / update / soft-delete, through its background queue (`UpdateFtsBlock` / `RemoveFtsBlock`); a failed `UpdateFtsBlock` persists to `materializer_retry_queue`. The search query therefore lags the write by one materializer flush, never zero — the same lag every materialized view in the app pays.
 
-### `snippet()` rendering
+### Snippets
 
-The search SQL projects `snippet(fts_blocks, 1, '\u{E000}', '\u{E001}', '…', N)` alongside the row (`SNIPPET_SQL_PROJECTION`), where:
+Every row a pattern found carries a `snippet`: the text the editor shows for the block, names in place of ids, with each match between the Private-Use-Area sentinels U+E000 / U+E001 (`SNIPPET_HL_OPEN` / `SNIPPET_HL_CLOSE`). They cannot occur in user content, so a literal `<mark>` typed into a block is never mistaken for a highlight boundary. The MCP `search` tool converts them to `<mark>` / `</mark>` for its agent-facing output.
 
-- `1` is the index of the `stripped` column (the only indexed column).
-- U+E000 / U+E001 (`SNIPPET_HL_OPEN` / `SNIPPET_HL_CLOSE`) are Private-Use-Area sentinels SQLite emits around each hit. They cannot occur in user content, so a literal `<mark>` typed into a block is never mistaken for a highlight boundary. The MCP `search` tool converts them to `<mark>` / `</mark>` for its agent-facing output.
-- `'…'` is the ellipsis that flags a truncated window on either end.
-- `N` is the window width measured in **trigrams**, not words — a tight context window of a few words, inlined in `SNIPPET_SQL_PROJECTION` (`src-tauri/agaric-store/src/fts/search/constants.rs`).
+A block of up to `SNIPPET_WHOLE_CHARS` letters is sent whole, and the row cuts what does not fit; a longer one is cut around its match, with `…` at each cut end. Two places make it:
+
+- **The FTS query** (`snippet_select_expr`): `highlight()` for a short text, `snippet()` for a long one, both over the `stripped` column. The window of `snippet()` is measured in **trigrams**, so about as many letters, and 64 is the most it takes.
+- **`mark_snippets`** (`toggle_filter.rs`), for short terms and the toggles, whose matches FTS5 cannot mark.
 
 For page-title-only hits (block with no content body), `snippet()` may return `NULL` on the SQL side; the frontend treats `snippet: None` as "render the page title verbatim, no highlight" and the row still navigates correctly on click.
 
@@ -89,9 +89,8 @@ pub struct SearchBlockRow {
     pub page_id: Option<String>,
     // Snippet field:
     pub snippet: Option<String>,  // U+E000 / U+E001 sentinel boundaries, never HTML-parsed
-    // UTF-16 match offsets from the toggle/regex post-filter pass or the
-    // short-term highlight; empty otherwise. Preferred over `snippet` by
-    // the renderer when populated.
+    // UTF-16 match offsets into `content` from the toggle/regex pass or the
+    // short-term highlight; empty otherwise.
     pub match_offsets: Vec<MatchOffset>,
     // Follow-ups append optional fields here with #[serde(default)].
 }
@@ -174,7 +173,7 @@ Brace expansion is hand-rolled (no `glob` crate dependency) and capped at `EXPAN
 
 The three search toggles (`case_sensitive`, `whole_word`, `is_regex`) all land as `#[serde(default)] bool` fields on `SearchFilter`. They drive one module — `src-tauri/agaric-store/src/fts/toggle_filter.rs` — that sits between `search_blocks_inner` and the candidate-set sources. A blank free-text query that carries at least one structural filter is handled first (see *Filter-only search* below); otherwise the dispatch is binary:
 
-- **`is_regex == false`** → `search_fts` (the FTS5 path) is called first; if `case_sensitive` or `whole_word` is on, the result rows are passed through `apply_post_filter` with a literal-escaped regex, both without accents (`Shown::without_accents` maps each match back to the raw letters): the toggles narrow by case and word edge alone. The filter narrows matches and attaches `match_offsets`; rows without a match are dropped.
+- **`is_regex == false`** → `search_fts` (the FTS5 path) is called first; if `case_sensitive` or `whole_word` is on, the result rows are passed through `apply_post_filter` with a literal-escaped regex, both without accents (`Shown::without_accents` maps each match back to the raw letters): the toggles narrow by case and word edge alone. The filter narrows matches and attaches `match_offsets`; rows without a match are dropped. `mark_toggle_rows` then maps each match of the kept rows to the shown text for the snippet: a match in an id marks the name shown for it, and one only in markup marks nothing.
 - **`is_regex == true`** → `search_fts` is **bypassed entirely** (FTS5 MATCH cannot accept a regex). A separate recency-ordered scan over `blocks` (filtered by tags / space / path globs and any structural metadata predicates) returns up to `REGEX_PRE_FILTER_CAP` candidates; each is matched against the user's regex.
 
 ### Filter-only search
@@ -221,7 +220,7 @@ Changing the scanned column (stripped vs raw) is a deliberate out-of-scope behav
 
 ### Frontend rendering
 
-`SearchResultBlockRow` prefers `row.match_offsets` over `row.snippet` when both are present (the toggle pipeline clears the snippet to avoid double-rendering). `renderOffsetHighlights` splits the content into alternating `<span>` and `<mark>` React nodes — never `dangerouslySetInnerHTML`. Defensive clamping handles malformed offsets (out-of-range / inverted / overlapping) without throwing.
+`SearchResultBlockRow` and the palette's `SearchModeGroups` draw `row.snippet` through `SnippetHighlight`, never `dangerouslySetInnerHTML`. A palette row is one line and a Search row two, so `maxLead` cuts a long text before the first match to its last words, which keeps the match in sight; a result list wide enough for the whole text shows it (`wholeWhenWide`), except beside a priority or a date, which take part of the row. `match_offsets` index the raw `content`, ids and markup included: they are for the MCP `search` tool, whose callers edit that text.
 
 ### History store
 

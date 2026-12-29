@@ -26,6 +26,7 @@ import { axe } from 'vitest-axe'
 
 import { SpaceSwitcher } from '@/components/layout/SpaceSwitcher'
 import type { SpaceRow } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -207,7 +208,7 @@ describe('SpaceSwitcher', () => {
 
     await waitFor(
       async () => {
-        const matches = await screen.findAllByText(/Tip: Alt\+1.+9/)
+        const matches = await screen.findAllByText(t('spaceSwitcher.shortcutHint'))
         expect(matches.length).toBeGreaterThanOrEqual(1)
       },
       { timeout: 3000 },
@@ -407,8 +408,8 @@ describe('SpaceSwitcher', () => {
   })
 
   // ── tooltip lists the first 5 space digit mappings ──
-  // The trigger tooltip used to surface only the generic
-  // "Tip: Alt+1..9" hint. Once the dropdown closed, the user had to
+  // The trigger tooltip used to surface only a generic
+  // hint. Once the dropdown closed, the user had to
   // Re-open it to see what each digit mapped to. stacks the hint
   // above a list of `Alt+N name` rows for the first five spaces so the
   // mappings stay discoverable on hover.

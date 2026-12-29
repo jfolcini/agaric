@@ -3,8 +3,8 @@
  *
  * Validates:
  *  - Cmd/Ctrl+B fires the toggle callback.
- *  - Toggle is NOT fired when the active target is an input, textarea,
- *    or contenteditable element (TipTap maps Ctrl+B to Bold).
+ *  - Toggle is NOT fired when the active target is a contenteditable element
+ *    (TipTap maps Ctrl+B to Bold); a plain field has no bold.
  *  - Removes its window listener on unmount.
  */
 
@@ -44,30 +44,32 @@ describe('useSidebarKeyboard', () => {
     expect(toggle).not.toHaveBeenCalled()
   })
 
-  it('skips toggle when target is an <input>', () => {
+  it.each(['input', 'textarea'])('fires toggle from a plain <%s>', (tag) => {
+    const toggle = vi.fn()
+    renderHook(() => useSidebarKeyboard(toggle))
+
+    const field = document.createElement(tag)
+    document.body.append(field)
+    field.focus()
+    fireEvent.keyDown(field, { key: 'b', ctrlKey: true })
+    expect(toggle).toHaveBeenCalledTimes(1)
+
+    field.remove()
+  })
+
+  it('leaves a plain field the key it types, when rebound to one without a modifier', () => {
+    setCustomShortcut('toggleSidebar', '\\')
     const toggle = vi.fn()
     renderHook(() => useSidebarKeyboard(toggle))
 
     const input = document.createElement('input')
     document.body.append(input)
-    input.focus()
-    fireEvent.keyDown(input, { key: 'b', ctrlKey: true })
+    expect(fireEvent.keyDown(input, { key: '\\' })).toBe(true)
     expect(toggle).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: '\\' })
+    expect(toggle).toHaveBeenCalledTimes(1)
 
-    document.body.removeChild(input)
-  })
-
-  it('skips toggle when target is a <textarea>', () => {
-    const toggle = vi.fn()
-    renderHook(() => useSidebarKeyboard(toggle))
-
-    const ta = document.createElement('textarea')
-    document.body.append(ta)
-    ta.focus()
-    fireEvent.keyDown(ta, { key: 'b', ctrlKey: true })
-    expect(toggle).not.toHaveBeenCalled()
-
-    document.body.removeChild(ta)
+    input.remove()
   })
 
   it('skips toggle when target is contenteditable', () => {

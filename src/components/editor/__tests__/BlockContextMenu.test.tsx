@@ -2252,6 +2252,80 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(onMoveToPage).toHaveBeenCalledExactlyOnceWith(ids)
   })
 
+  it.each([
+    ['cycles the task state', 'onToggleTodo', 'onBatchCycleTodo', 'cycleTodoSelected', false, []],
+    ['folds', 'onToggleCollapse', 'onBatchToggleCollapse', 'collapse', false, [true]],
+    ['unfolds', 'onToggleCollapse', 'onBatchToggleCollapse', 'expand', true, [false]],
+  ] as const)('%s of a selection once', async (_what, one, batch, label, isCollapsed, how) => {
+    const user = userEvent.setup()
+    const onOne = vi.fn()
+    const onBatch = vi.fn()
+    renderMenu(
+      {
+        selectedBlockIds: SELECTION,
+        hasChildren: true,
+        isCollapsed,
+        actions: { [one]: onOne, [batch]: onBatch },
+      },
+      onPage(),
+    )
+    await user.click(screen.getByText(t(`contextMenu.${label}`)))
+    expect(onBatch).toHaveBeenCalledExactlyOnceWith(SELECTION, ...how)
+    expect(onOne).not.toHaveBeenCalled()
+  })
+
+  it('Turn into and Callout convert the whole selection once, whatever the type of the block under the menu', async () => {
+    const user = userEvent.setup()
+    const onTurnInto = vi.fn()
+    const onBatchTurnInto = vi.fn()
+    const bulk = {
+      selectedBlockIds: SELECTION,
+      activeBlockType: 'h2',
+      opensTurnInto: true,
+      actions: { onTurnInto, onBatchTurnInto },
+    } as const
+    const { unmount } = renderMenu({ ...bulk, selectedBlockIds: [...SELECTION] }, onPage())
+    await user.click(screen.getByRole('menuitem', { name: /Heading 2/ }))
+    expect(onBatchTurnInto).toHaveBeenLastCalledWith(SELECTION, 'h2')
+    unmount()
+
+    renderMenu({ ...bulk, selectedBlockIds: [...SELECTION] }, onPage())
+    await user.click(screen.getByRole('menuitem', { name: 'Callout' }))
+    await user.click(screen.getByRole('menuitem', { name: t('callout.warning') }))
+    expect(onBatchTurnInto).toHaveBeenLastCalledWith(SELECTION, 'callout', 'warning')
+    expect(onTurnInto).not.toHaveBeenCalled()
+  })
+
+  it('Turn into marks the type of the menu’s block where only that one converts', () => {
+    renderMenu(
+      {
+        selectedBlockIds: SELECTION,
+        activeBlockType: 'h2',
+        opensTurnInto: true,
+        actions: { onTurnInto: vi.fn() },
+      },
+      onPage(),
+    )
+    expect(screen.getByRole('menuitem', { name: /Heading 2/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+
+  it('leaves Zoom in, History and Properties to one block', () => {
+    const actions = { onZoomIn: vi.fn(), onShowHistory: vi.fn(), onShowProperties: vi.fn() }
+    const rows = ['zoomIn', 'history', 'properties'] as const
+    const { unmount } = renderMenu({ actions }, onPage())
+    for (const row of rows) expect(screen.getByText(t(`contextMenu.${row}`))).toBeInTheDocument()
+    unmount()
+    renderMenu(
+      { actions: { ...actions, onDelete: vi.fn() }, selectedBlockIds: SELECTION },
+      onPage(),
+    )
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    for (const row of rows) expect(screen.queryByText(t(`contextMenu.${row}`))).toBeNull()
+  })
+
   it('offers Insert emoji on one block and not on a selection', () => {
     const onInsertEmoji = vi.fn()
     const { unmount } = renderMenu({ actions: { onInsertEmoji } }, onPage())

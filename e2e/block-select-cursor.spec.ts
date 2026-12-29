@@ -27,6 +27,7 @@ const PAGE = 'Getting Started'
 const GS1 = SEED_IDS.BLOCK_GS_1
 const GS2 = SEED_IDS.BLOCK_GS_2
 const GS3 = SEED_IDS.BLOCK_GS_3
+const GS4 = SEED_IDS.BLOCK_GS_4
 const GS5 = SEED_IDS.BLOCK_GS_5
 
 const row = (page: Page, id: string) => page.locator(`li[data-block-id="${id}"]`)
@@ -150,10 +151,10 @@ test.describe('The cursor ring marks keyboard use only (#7165) @editor', () => {
     await expect(ring(page, GS2)).toHaveCSS('box-shadow', 'none')
 
     await page.keyboard.press('ArrowDown')
-    await expect(ring(page, GS2)).toHaveCSS('box-shadow', /0px 0px 0px 3px/)
+    await expect(ring(page, GS3)).toHaveCSS('box-shadow', /0px 0px 0px 3px/)
 
     await page.keyboard.press('Control+ArrowDown')
-    await expectCursorOn(page, GS3, GS2)
+    await expectCursorOn(page, GS4, GS3)
     await page.keyboard.press('Shift+ArrowUp')
     await expect(page.locator('li[data-block-id]:focus').getByTestId('block-frame')).toHaveCSS(
       'box-shadow',

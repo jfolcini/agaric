@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { isEditableTarget } from '@/lib/keyboard-config/match'
 import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
 
 /**
@@ -9,8 +10,7 @@ import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
  * Extracted from `sidebar.tsx`. Binds the rebindable `toggleSidebar`
  * shortcut (`Cmd+B` / `Ctrl+B` by default — routed through
  * `matchesShortcutBinding`) to `toggleSidebar()` at the `window`
- * level, but bails out when the user is editing in an input/textarea or
- * any contenteditable surface (TipTap maps Ctrl+B to Bold).
+ * level, but bails out in a contenteditable surface (TipTap maps Ctrl+B to Bold).
  *
  * Also listens for `TOGGLE_SIDEBAR_EVENT`, the editor-agnostic
  * signal the command palette's "Toggle sidebar" entry dispatches
@@ -25,13 +25,10 @@ export function useSidebarKeyboard(toggleSidebar: () => void): void {
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!matchesShortcutBinding(event, 'toggleSidebar')) return
-      // Skip when user is editing — Ctrl+B is Bold in TipTap
       const target = event.target as HTMLElement | null
-      if (target) {
-        const tag = target.tagName?.toLowerCase()
-        if (tag === 'input' || tag === 'textarea') return
-        if (target.isContentEditable || target.getAttribute?.('contenteditable') === 'true') return
-      }
+      if (target?.isContentEditable || target?.getAttribute?.('contenteditable') === 'true') return
+      // A plain field has no bold, but types a key the shortcut was rebound to without a modifier.
+      if (isEditableTarget(target) && !event.ctrlKey && !event.metaKey) return
       event.preventDefault()
       toggle()
     }

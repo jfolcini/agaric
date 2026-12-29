@@ -1421,6 +1421,35 @@ describe('TrashView', () => {
     expect(within(screen.getByRole('toolbar')).getByText('2 selected')).toBeInTheDocument()
   })
 
+  it('Select all reads the pages that are not loaded yet, and selects them too', async () => {
+    const user = userEvent.setup()
+    const pageOf = (id: string, next: string | null) => ({
+      items: [makeBlock({ id, content: `item ${id}`, deleted_at: 1736899200000 })],
+      next_cursor: next,
+      has_more: next !== null,
+      total_count: null,
+    })
+    stubInvoke({
+      list_trash: ({ cursor }) =>
+        cursor == null
+          ? pageOf('B1', 'second')
+          : pageOf(
+              ...((cursor === 'second' ? ['B2', 'third'] : ['B3', null]) as [
+                string,
+                string | null,
+              ]),
+            ),
+      batch_resolve: () => [],
+      trash_descendant_counts: () => ({}),
+    })
+    render(<TrashView />)
+    await screen.findByText('item B1')
+    await user.click(screen.getByTestId('trash-item-checkbox'))
+    await user.click(screen.getByRole('button', { name: /^Select all$/i }))
+    expect(await screen.findByText('3 selected')).toBeInTheDocument()
+    for (const box of screen.getAllByTestId('trash-item-checkbox')) expect(box).toBeChecked()
+  })
+
   // ── Original location breadcrumbs ───────────────────────────────────
 
   it('renders breadcrumbs with owning page title', async () => {

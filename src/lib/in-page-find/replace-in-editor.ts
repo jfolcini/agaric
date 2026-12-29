@@ -21,7 +21,10 @@ export function pageModeEditorIn(container: Element): Editor | null {
  * The document range of a DOM match that is the document's own text; `null`
  * for one in a chip, a node view, or outside the editor (the page title).
  */
-function documentRange(editor: Editor, match: FindMatch): { from: number; to: number } | null {
+export function documentRange(
+  editor: Editor,
+  match: FindMatch,
+): { from: number; to: number } | null {
   const { view } = editor
   const from = view.posAtDOM(match.node, match.start)
   const to = view.posAtDOM(match.node, match.end)

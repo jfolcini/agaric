@@ -13,8 +13,8 @@
  * unit-testable in isolation.
  */
 
-import { FileSearch, Pin } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { FileSearch, Pin, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -24,6 +24,7 @@ import { PaletteBody } from '@/components/common/CommandPalette'
 import { EmptyState } from '@/components/common/EmptyState'
 import { InPageFind } from '@/components/query/InPageFind'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import {
   Sheet,
   SheetBody,
@@ -47,11 +48,12 @@ import { type SearchSheetMode, useSearchSheetStore } from '@/stores/useSearchShe
 
 export function SearchSheet(): React.ReactElement {
   const { t } = useTranslation()
-  const { open, mode, close, setMode } = useSearchSheetStore(
+  const { open, mode, close, closeForResult, setMode } = useSearchSheetStore(
     useShallow((s) => ({
       open: s.open,
       mode: s.mode,
       close: s.close,
+      closeForResult: s.closeForResult,
       setMode: s.setMode,
     })),
   )
@@ -74,6 +76,16 @@ export function SearchSheet(): React.ReactElement {
   )
 
   useSearchSheetBridge(open, mode)
+
+  // The words kept from the last result opened, selected for the next to type
+  // over; a frame later, once the bridge's seed is in the field.
+  useEffect(() => {
+    if (!open || useSearchSheetStore.getState().query === '') return
+    const id = requestAnimationFrame(() => {
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.select()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [open])
 
   // Long-press a scope segment to pin/unpin it as the default.
   // Toggling: long-pressing the already-pinned scope clears the pin.
@@ -112,6 +124,10 @@ export function SearchSheet(): React.ReactElement {
     useCommandPaletteStore.getState().close()
     close()
   }
+  const handleResultOpened = () => {
+    useCommandPaletteStore.getState().close()
+    closeForResult()
+  }
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -126,12 +142,21 @@ export function SearchSheet(): React.ReactElement {
         // Suppress Radix's default first-focus — both embedded
         // surfaces auto-focus their own inputs.
         onOpenAutoFocus={(e: Event) => e.preventDefault()}
+        // The menu row that opened find is gone, so the page takes the focus. The match is not
+        // selected in its block, as it is on a desktop: that would bring the keyboard up.
+        onCloseAutoFocus={(e: Event) => {
+          if (mode !== 'in-page') return
+          e.preventDefault()
+          document.getElementById('main-content')?.focus({ preventScroll: true })
+        }}
         // Preserve action-menu Escape semantics for the embedded
         // palette: when the menu is open, Escape goes to the menu,
         // not the sheet.
         onEscapeKeyDown={(e: KeyboardEvent) => {
           if (actionMenuOpenRef.current) e.preventDefault()
         }}
+        // Its × is in the row of the segments.
+        showCloseButton={false}
         data-testid="search-sheet"
       >
         <SheetHeader>
@@ -145,55 +170,64 @@ export function SearchSheet(): React.ReactElement {
           <SheetDescription className="sr-only">
             {t('searchSheet.dialogDescription')}
           </SheetDescription>
+          <div className="flex items-center gap-2">
+            <ToggleGroup
+              type="single"
+              value={mode}
+              onValueChange={handleSegmentChange}
+              aria-label={t('searchSheet.title')}
+              // Stretch the two segments over the row for thumb-friendly touch targets.
+              className="min-w-0 flex-1"
+            >
+              <ToggleGroupItem
+                value="in-page"
+                aria-label={t('searchSheet.segmentInPage')}
+                className="flex-1 gap-1.5"
+                data-testid="search-sheet-segment-in-page"
+                data-pinned={pinnedScope === 'in-page' ? 'true' : undefined}
+                {...inPagePinHandlers}
+              >
+                {pinnedScope === 'in-page' && (
+                  <Pin
+                    aria-label={t('searchSheet.scopePinnedBadge')}
+                    className="size-3 shrink-0"
+                    fill="currentColor"
+                    data-testid="search-sheet-segment-in-page-pin"
+                  />
+                )}
+                {t('searchSheet.segmentInPage')}
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="all-pages"
+                aria-label={t('searchSheet.segmentAllPages')}
+                className="flex-1 gap-1.5"
+                data-testid="search-sheet-segment-all-pages"
+                data-pinned={pinnedScope === 'all-pages' ? 'true' : undefined}
+                {...allPagesPinHandlers}
+              >
+                {pinnedScope === 'all-pages' && (
+                  <Pin
+                    aria-label={t('searchSheet.scopePinnedBadge')}
+                    className="size-3 shrink-0"
+                    fill="currentColor"
+                    data-testid="search-sheet-segment-all-pages-pin"
+                  />
+                )}
+                {t('searchSheet.segmentAllPages')}
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <IconButton
+              variant="ghost"
+              onClick={close}
+              // The segments set the row's height; its 44 px reach past them.
+              className="coarse:-my-1"
+              ariaLabel={t('ui.close')}
+              tooltip={t('ui.close')}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          </div>
         </SheetHeader>
-        <ToggleGroup
-          type="single"
-          value={mode}
-          onValueChange={handleSegmentChange}
-          aria-label={t('searchSheet.title')}
-          // Stretch the two segments edge-to-edge for thumb-friendly
-          // touch targets. `grow-0`: the phone group grows to fill a row, and
-          // in this column that grew it down the sheet, under the palette.
-          // `mr-10` ends it before the sheet's own ×.
-          className="mr-10 grow-0"
-        >
-          <ToggleGroupItem
-            value="in-page"
-            aria-label={t('searchSheet.segmentInPage')}
-            className="flex-1 gap-1.5"
-            data-testid="search-sheet-segment-in-page"
-            data-pinned={pinnedScope === 'in-page' ? 'true' : undefined}
-            {...inPagePinHandlers}
-          >
-            {pinnedScope === 'in-page' && (
-              <Pin
-                aria-label={t('searchSheet.scopePinnedBadge')}
-                className="size-3 shrink-0"
-                fill="currentColor"
-                data-testid="search-sheet-segment-in-page-pin"
-              />
-            )}
-            {t('searchSheet.segmentInPage')}
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="all-pages"
-            aria-label={t('searchSheet.segmentAllPages')}
-            className="flex-1 gap-1.5"
-            data-testid="search-sheet-segment-all-pages"
-            data-pinned={pinnedScope === 'all-pages' ? 'true' : undefined}
-            {...allPagesPinHandlers}
-          >
-            {pinnedScope === 'all-pages' && (
-              <Pin
-                aria-label={t('searchSheet.scopePinnedBadge')}
-                className="size-3 shrink-0"
-                fill="currentColor"
-                data-testid="search-sheet-segment-all-pages-pin"
-              />
-            )}
-            {t('searchSheet.segmentAllPages')}
-          </ToggleGroupItem>
-        </ToggleGroup>
         <SheetBody>
           {mode === 'in-page' ? (
             inPageContainer == null ? (
@@ -225,7 +259,11 @@ export function SearchSheet(): React.ReactElement {
             // footer it renders runs `setPendingViewQuery → onClose →
             // setView('search')`; our `handlePaletteClose` closes the
             // sheet too.
-            <PaletteBody onClose={handlePaletteClose} actionMenuOpenRef={actionMenuOpenRef} />
+            <PaletteBody
+              onClose={handlePaletteClose}
+              onResultOpened={handleResultOpened}
+              actionMenuOpenRef={actionMenuOpenRef}
+            />
           )}
         </SheetBody>
       </SheetContent>

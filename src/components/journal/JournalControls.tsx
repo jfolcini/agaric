@@ -14,6 +14,7 @@ import {
   isBefore,
   isSameMonth,
   isSameYear,
+  parseISO,
   subDays,
   subMonths,
   subWeeks,
@@ -89,6 +90,7 @@ export function JournalControls(): React.ReactElement {
       goToToday: s.goToToday,
     })),
   )
+  const today = useToday()
   const [calendarOpen, setCalendarOpen] = useState(false)
   // A dragged task opens the calendar for one drop.
   const openForDrop = useDropHold(() => {
@@ -135,27 +137,72 @@ export function JournalControls(): React.ReactElement {
     return dateFormatter({ month: 'short', year: 'numeric' }).format(currentDate)
   }
 
+  /**
+   * The day; under `md`, where no title says its weekday, "Wed, Nov 25". A phone says
+   * "Wed 25" in this month, and "Oct 13" in another where the weekday has no room:
+   * under 360 px, beside the bookmark from 400, and in Portuguese ("ter., 13 de out.").
+   */
+  function getDayTexts(): { text: string; className: string }[] {
+    const weekday = dateFormatter({ weekday: 'short' }).format(currentDate)
+    const long = dateFormatter({ ...SHORT_DAY, weekday: 'short' }).format(currentDate)
+    const day = getShortDate()
+    if (isSameMonth(currentDate, parseISO(today))) {
+      return [
+        { text: `${weekday} ${currentDate.getDate()}`, className: 'sm:hidden' },
+        { text: long, className: 'max-sm:hidden md:hidden' },
+        { text: day, className: 'max-md:hidden' },
+      ]
+    }
+    return long.length > 14
+      ? [
+          { text: long, className: 'coarse:max-sm:hidden md:hidden' },
+          { text: day, className: 'hidden coarse:max-sm:inline md:inline' },
+        ]
+      : [
+          {
+            text: long,
+            className: 'coarse:max-[360px]:hidden coarse:min-[400px]:max-[430px]:hidden md:hidden',
+          },
+          {
+            text: day,
+            className:
+              'hidden coarse:max-[360px]:inline coarse:min-[400px]:max-[430px]:inline md:inline',
+          },
+        ]
+  }
+
   /** The week's range where a touch phone has no room for it: its days, or two numeric dates. */
-  function getShortWeek(): { text: string; long: string; short: string } {
+  function getWeekTexts(): { text: string; className: string }[] {
+    const range = getShortDate()
+    const either = (text: string, long: string, short: string) => [
+      { text: range, className: long },
+      { text, className: short },
+    ]
     const { start, end } = getWeekRange(currentDate)
     if (isSameMonth(start, end)) {
-      const text = `${start.getDate()}–${end.getDate()}`
-      return {
-        text,
-        long: 'coarse:max-[360px]:hidden',
-        short: 'hidden coarse:max-[360px]:inline',
-      }
+      return either(
+        `${start.getDate()}–${end.getDate()}`,
+        'coarse:max-[360px]:hidden',
+        'hidden coarse:max-[360px]:inline',
+      )
     }
     const numeric = dateFormatter({ day: 'numeric', month: 'numeric' })
     const text = `${numeric.format(start)}–${numeric.format(end)}`
     // A range over two years names both of them, which no phone's bar has room for.
     return isSameYear(start, end)
-      ? { text, long: 'coarse:max-[412px]:hidden', short: 'hidden coarse:max-[412px]:inline' }
-      : { text, long: 'coarse:max-sm:hidden', short: 'hidden coarse:max-sm:inline' }
+      ? either(text, 'coarse:max-[412px]:hidden', 'hidden coarse:max-[412px]:inline')
+      : either(text, 'coarse:max-sm:hidden', 'hidden coarse:max-sm:inline')
   }
-  const shortWeek = mode === 'weekly' ? getShortWeek() : null
 
-  const onToday = useToday() === formatDate(currentDate) && mode === 'daily'
+  /** The date's texts, of which each width shows one. */
+  const dateTexts =
+    mode === 'daily'
+      ? getDayTexts()
+      : mode === 'weekly'
+        ? getWeekTexts()
+        : [{ text: getShortDate(), className: '' }]
+
+  const onToday = today === formatDate(currentDate) && mode === 'daily'
 
   const navLabels = {
     prev:
@@ -295,14 +342,11 @@ export function JournalControls(): React.ReactElement {
                     className="truncate text-center coarse:max-[360px]:text-xs lg:min-w-14"
                     data-testid="date-display"
                   >
-                    {shortWeek ? (
-                      <>
-                        <span className={shortWeek.long}>{getShortDate()}</span>
-                        <span className={shortWeek.short}>{shortWeek.text}</span>
-                      </>
-                    ) : (
-                      getShortDate()
-                    )}
+                    {dateTexts.map(({ text, className }) => (
+                      <span key={className} className={className}>
+                        {text}
+                      </span>
+                    ))}
                   </span>
                 </Button>
               </PopoverTrigger>

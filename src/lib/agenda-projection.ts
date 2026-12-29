@@ -17,6 +17,16 @@ interface DateSpan {
   end: string
 }
 
+/**
+ * Whether an occurrence is the first of its task's two dates. A task is under one
+ * day (`taskOnDay`), and so is each of its occurrences.
+ */
+export function isUnderItsDay({ block, source }: ActiveProjectedAgendaEntry): boolean {
+  const { due_date: due, scheduled_date: scheduled } = block
+  const scheduledFirst = due == null || (scheduled != null && scheduled < due)
+  return source === (scheduledFirst ? 'scheduled_date' : 'due_date')
+}
+
 export interface AgendaProjectionPlan extends DateSpan {
   accepts: (entry: ActiveProjectedAgendaEntry) => boolean
 }
@@ -90,6 +100,7 @@ export function planAgendaProjection(
     const week = getDateRangeForFilter(DEFAULT_PRESET, today)
     spans.due_date = week
     spans.scheduled_date = week
+    predicates.push(isUnderItsDay)
   }
   const range = unionRanges(
     [spans.due_date, spans.scheduled_date].filter((s): s is DateSpan => s != null),

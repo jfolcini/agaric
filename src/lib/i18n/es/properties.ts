@@ -323,6 +323,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'No se ha podido copiar la definición de la propiedad',
   'propertiesView.renameDescription':
     'Todos los bloques de este espacio que tienen {{key}}, incluidos los de la papelera, reciben la nueva clave.',
+  'propertiesView.keySigns':
+    'Un nombre solo lleva las letras de la a a la z, cifras, “-” y “_”, 64 como máximo',
   'propertiesView.reservedKey': '{{key}} lo usa la aplicación',
   'propertiesView.renamed': 'Se ha cambiado el nombre de {{from}} a {{to}}',
   'propertiesView.renameFailed': 'No se ha podido cambiar el nombre de la propiedad',
@@ -449,7 +451,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Ninguna propiedad coincide con tu búsqueda',
   'propertiesView.taskCycleHelpLabel': 'Ayuda sobre el ciclo de tareas',
   'propertiesView.taskCycleHelpContent':
-    'Un clic en la casilla de una tarea la marca como DONE y reabre una que esté en DONE o CANCELLED. Haz clic derecho en la casilla, o mantenla pulsada en pantalla táctil, para elegir cualquier estado. Ctrl+Enter los recorre en un orden fijo: TODO → DOING → DONE → CANCELLED → ninguno. CANCELLED cierra una tarea sin completarla.',
+    'Un clic en la casilla de una tarea la marca como DONE y reabre una que esté en DONE o CANCELLED. Haz clic derecho en la casilla, o mantenla pulsada en pantalla táctil, para elegir cualquier estado. {{keys}} los recorre en un orden fijo: TODO → DOING → DONE → CANCELLED → ninguno. CANCELLED cierra una tarea sin completarla.',
   'properties.refPickerEmptyTitle': 'No se han encontrado páginas',
   'properties.refPickerEmptyDescription': 'Prueba con otro término de búsqueda.',
   'properties.createNewPageAction': 'Crear la página nueva "{{name}}"',

@@ -101,6 +101,8 @@ test.describe('Search view layout on a phone @search @mobile', () => {
     await waitForBoot(page)
     await openPageMobile(page, 'Getting Started')
     await navigateMobile(page, 'Search')
+    // The words that found the page came along.
+    await page.getByRole('combobox', { name: 'Search blocks' }).fill('')
     const [recent, result] = await recentAndResultHeights(page)
     expect(recent).toBe(result)
   })

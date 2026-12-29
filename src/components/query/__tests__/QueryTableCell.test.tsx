@@ -19,6 +19,7 @@ import type { TableColumn } from '@/components/query/ColumnHeadings'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { formatCompactDate } from '@/lib/date-utils'
 import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -177,7 +178,7 @@ describe('a query table cell against the mock backend', () => {
     await user.clear(screen.getByRole('textbox'))
     await user.keyboard('2026-12-01{Enter}')
 
-    const cell = await editCell(due, '2026-12-01')
+    const cell = await editCell(due, formatCompactDate('2026-12-01'))
     expect(cell).toHaveFocus()
     expect(writes()).toEqual(['set_property'])
 

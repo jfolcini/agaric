@@ -363,7 +363,9 @@ function EditableBlockInner({
           pageStoreApiRef.current,
         )
       }
-      re.mount(blockId, contentRef.current)
+      const { focusedSpan } = useBlockStore.getState()
+      if (focusedSpan) re.mount(blockId, contentRef.current, { cursorPlacement: focusedSpan })
+      else re.mount(blockId, contentRef.current)
     }
   }, [isFocused, blockId, rootParentId])
 
