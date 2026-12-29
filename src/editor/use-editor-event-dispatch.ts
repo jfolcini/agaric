@@ -44,6 +44,7 @@ import type { RefObject } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 
 import type { PickerItem } from '@/editor/SuggestionList'
+import type { ListStyle } from '@/lib/list-style'
 import type { TodoState } from '@/lib/task-states'
 
 /** Maps each editor event name to its handler signature. */
@@ -53,7 +54,7 @@ export interface EditorEventHandlers {
   /** Persist the state of a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`) typed at the block's start. */
   checkbox: (state: TodoState) => void
   /** Persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
-  listStyle: (style: 'bullet' | 'ordered') => void
+  listStyle: (style: ListStyle) => void
   /** What makes the block below the focused one; null for a block another page's store owns. */
   nextBlock: () => (() => void) | null
   /** Write the property selected from the `::` picker. */

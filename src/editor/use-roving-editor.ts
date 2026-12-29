@@ -87,6 +87,7 @@ import { unresolvedBlockLabel, unresolvedBlockRefLabel } from '@/lib/block-title
 import { asHighlightColor } from '@/lib/highlight-colors'
 import { t } from '@/lib/i18n'
 import { tipTapShortcutMap } from '@/lib/keyboard-config'
+import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { curatedLowlight } from '@/lib/lowlight-curated'
 import type { TodoState } from '@/lib/task-states'
@@ -709,7 +710,7 @@ export interface RovingEditorOptions {
   /** What makes the block below the focused one, as Enter does, once `---` made that a divider; null where none can. */
   nextBlock?: (() => (() => void) | null) | undefined
   /** Called when the block-level `1. ` / `- ` list-marker syntax is detected during typing (#4552). */
-  onListStyle?: ((style: 'bullet' | 'ordered') => void) | null
+  onListStyle?: ((style: ListStyle) => void) | null
   /**
    * Default `true`. `false` keeps a typed `- `, `1. ` or leading `[ ] ` as text: a surface with no
    * list style or task state to give the block (a canvas card). Read when the editor is made.
@@ -1038,7 +1039,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
             // input rules stay enabled rather than being replaced outright).
             // oxlint-disable-next-line react/refs -- same deferred-read pattern as `onCheckboxRef` immediately above; see #4406
             ListStyleInputRule.configure({
-              onListStyle: (style: 'bullet' | 'ordered') => onListStyleRef.current?.(style),
+              onListStyle: (style: ListStyle) => onListStyleRef.current?.(style),
             }),
           ]
         : []),

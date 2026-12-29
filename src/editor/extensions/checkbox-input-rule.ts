@@ -7,12 +7,10 @@
  * callback to set the block's state. `- [ ] ` and a bare
  * `[ ] ` mean the same thing, as they do in the Edit as Markdown buffer.
  *
- * When `BulletList` is also registered, its `- ` input
- * rule fires on the space right after the dash and wraps the line in a
- * `bulletList` before `- [ ] ` can finish, so live-typed checkboxes were
- * shadowed. To recover the typed path the bare rule matches the bracket
- * syntax WITHOUT the leading `- ` (`[ ] `) and, when the cursor sits in the
- * single, freshly-created bullet item, replaces that one-item list with a
+ * A typed `- ` makes the block a bullet on its space (`ListStyleInputRule`), so
+ * the bare rule reads the `[ ] ` that follows it; the task takes the style off. In
+ * a quote or a later paragraph TipTap's `BulletList` rule wraps the `- ` in a list
+ * instead: there the bare rule replaces a single, freshly-created item with a
  * paragraph holding the text that followed the trigger and fires onCheckbox.
  * Inside a real multi-item list the rule stays inert. The bulk-insert path
  * (`- [ ] ` matched in one shot, e.g. applyInputRules) still hits the direct

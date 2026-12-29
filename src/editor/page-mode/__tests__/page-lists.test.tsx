@@ -305,7 +305,7 @@ describe('the list keys and input rules', () => {
   const styles = (editor: Editor, lists: PageLists) =>
     rowsOf(editor.state.doc).map(([id]) => lists.styleOf(id))
 
-  it('`- `, `* `, `+ ` and `1. ` then a character make the block a list, without the prefix', () => {
+  it('`- `, `* `, `+ ` and `1. ` make the block a list, without the prefix', () => {
     const { editor, lists } = open([
       [A, 0, 'one'],
       [B, 0, 'two'],
@@ -331,7 +331,7 @@ describe('the list keys and input rules', () => {
     expect(styles(editor, lists)).toEqual(['bullet', 'bullet', 'bullet', 'ordered'])
   })
 
-  it('`- [` waits for a task marker; a prefix after the block’s first paragraph stays text', () => {
+  it('`- ` is a bullet whatever follows it; a prefix after the block’s first paragraph stays text', () => {
     const { editor, lists } = open([
       [A, 0, 'one'],
       [B, 0, 'two\n\nthree'],
@@ -343,11 +343,8 @@ describe('the list keys and input rules', () => {
     editor.commands.setTextSelection(second)
     typeText(editor, '- x')
 
-    expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual([
-      '\\- \\[one',
-      'two\n\n\\- xthree',
-    ])
-    expect(styles(editor, lists)).toEqual(['none', 'none'])
+    expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual(['\\[one', 'two\n\n\\- xthree'])
+    expect(styles(editor, lists)).toEqual(['bullet', 'none'])
   })
 
   it('a prefix typed in a block’s own list item stays that list’s', () => {
