@@ -1,6 +1,6 @@
 /** useReturnFocus, through the dialog that uses it: where the focus and the keys go as it closes. */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
@@ -9,6 +9,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { noteOpener, rememberFocus } from '@/hooks/useReturnFocus'
+import { useBlockStore } from '@/stores/blocks'
 
 function Layer({
   open,
@@ -52,6 +53,28 @@ describe('useReturnFocus', () => {
     rerender(<Layer open={false} />)
     await anExit()
     expect(button).not.toHaveFocus()
+  })
+
+  it('opens the block again that was still opening as the layer took the focus', async () => {
+    onTestFinished(() => useBlockStore.getState().setFocused(null))
+    useBlockStore.getState().setFocused('BLOCK')
+    const { rerender } = render(<Layer open />)
+    // The editor that opened behind the layer lost the focus to it, which closes the block.
+    act(() => useBlockStore.getState().setFocused(null))
+    rerender(<Layer open={false} />)
+    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('BLOCK'))
+    expect(useBlockStore.getState().focusedSpan).toBe('start')
+  })
+
+  it('opens no block over blocks selected since', async () => {
+    onTestFinished(() => useBlockStore.getState().clearSelected())
+    useBlockStore.getState().setFocused('BLOCK')
+    const { rerender } = render(<Layer open />)
+    act(() => useBlockStore.getState().setSelected(['OTHER']))
+    rerender(<Layer open={false} />)
+    await anExit()
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['OTHER'])
   })
 
   it('goes back to what opened the menu once the row that opened the layer is gone', async () => {
