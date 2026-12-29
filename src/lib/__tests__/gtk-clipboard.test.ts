@@ -144,6 +144,33 @@ describe('a paste of files', () => {
     )
   })
 
+  it('says when one cannot be read, and pastes the others', async () => {
+    const unread = { size_bytes: 0, bytes: null }
+    outside.files = [{ name: 'gone.png', ...unread }, { name: 'folder', ...unread }, PICTURE]
+    paste(editor, { 'text/uri-list': '' })
+    await vi.waitFor(() => expect(heard.map((e) => e.files)).toEqual([['leaf.png image/png 5']]))
+    expect(vi.mocked(toast.error).mock.calls).toEqual([
+      ['Failed to attach file'],
+      [expect.stringContaining('cannot be attached')],
+    ])
+  })
+
+  it('is left alone after Ctrl+Shift+V, which wants the text', () => {
+    editor.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'V', ctrlKey: true, shiftKey: true }),
+    )
+    expect(paste(editor, { 'text/plain': '/usr/bin/env' })).toBe(true)
+    press(0)
+    expect(paste(editor, { 'text/plain': '/usr/bin/env' })).toBe(false)
+  })
+
+  it('is one after Shift+Insert', () => {
+    editor.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Insert', shiftKey: true }),
+    )
+    expect(paste(editor, { 'text/uri-list': '' })).toBe(false)
+  })
+
   it('says when they cannot be read', async () => {
     stubInvoke(vi.mocked(invoke), {
       read_outside_files: () => {
@@ -165,6 +192,14 @@ describe('a drop', () => {
     await vi.waitFor(() =>
       expect(heard).toEqual([{ type: 'drop', text: '', files: ['leaf.png image/png 5'], x: 30 }]),
     )
+  })
+
+  it('says so when the line was drawn anew while they were read', async () => {
+    outside.dragged = [PICTURE]
+    drop(editor, { 'text/uri-list': '' })
+    editor.remove()
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to attach file'))
+    expect(heard).toEqual([])
   })
 
   it('of a link or of text goes through', () => {

@@ -3503,7 +3503,7 @@ export type OutgoingLinkRow = {
 export type OutsideFile = {
 	name: string,
 	size_bytes: number,
-	/**  In base64; null for a file too large to attach. */
+	/**  In base64; null for a file too large to attach, a folder, and what cannot be read. */
 	bytes: string | null,
 };
 

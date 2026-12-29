@@ -4,28 +4,30 @@
  * the clipboard in place of the text selected last. The backend reads both. Such an event is
  * stopped at the window and sent again with what was read, as every other webview gives it, so the
  * editors and the page's title need to know nothing of it.
+ *
+ * A drag from another program is tried by hand: the real-app lane has no program to drag from.
  */
 
 import { unwrap } from '@/lib/app-error'
 import { commands, type OutsideFile } from '@/lib/bindings'
 import { carriesFiles } from '@/lib/file-drag'
-import { guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
+import { base64ToBytes, guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 
-/** `files` as a paste or a drop holds them; one too large to attach is refused here, unread. */
+/** `files` as a paste or a drop holds them; those the backend gave no bytes of are refused here. */
 function holding(files: OutsideFile[]): DataTransfer {
   const data = new DataTransfer()
   for (const { name, size_bytes, bytes } of files) {
     if (bytes === null) {
       const refused = isAttachmentAllowed(guessMimeType(name), size_bytes)
-      if (!refused.ok) notify.error(t(refused.reason, refused.i18nContext))
+      if (refused.ok) notify.error(t('blockTree.attachFileFailed'))
+      else notify.error(t(refused.reason, refused.i18nContext))
       continue
     }
-    const read = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))
-    data.items.add(new File([read], name, { type: guessMimeType(name) }))
+    data.items.add(new File([base64ToBytes(bytes)], name, { type: guessMimeType(name) }))
   }
   return data
 }
@@ -45,10 +47,12 @@ function stop(event: Event): void {
   event.stopImmediatePropagation()
 }
 
-function send(event: Event, target: Element): void {
+function send(event: ClipboardEvent | DragEvent, target: Element): void {
   // The block may have been drawn anew while the backend read.
   if (!target.isConnected) {
     logger.warn('gtkClipboard', 'what took it is gone', { type: event.type })
+    const data = 'clipboardData' in event ? event.clipboardData : event.dataTransfer
+    if (data !== null && data.files.length > 0) notify.error(t('blockTree.attachFileFailed'))
     return
   }
   sent.add(event)
@@ -73,8 +77,8 @@ async function pasteSelection(target: Element): Promise<void> {
 async function pasteFilesOr(text: string, target: Element): Promise<void> {
   try {
     const files = unwrap(await commands.readOutsideFiles(false))
-    if (files.length === 0) sendPaste(holdingText(text), target)
-    else sendPaste(holding(files), target)
+    const data = files.length === 0 ? holdingText(text) : holding(files)
+    if (data.types.length > 0) sendPaste(data, target)
   } catch (err) {
     reportIpcError('gtkClipboard', 'blockTree.attachFileFailed', err, t)
   }
@@ -100,10 +104,26 @@ function mayHoldFiles(data: DataTransfer): boolean {
 /** Listen on the window, ahead of the editors; returns what stops it. */
 export function installGtkClipboard(): () => void {
   let middlePress = false
+  let asText = false
   const stopped = new AbortController()
   const ahead = { capture: true, signal: stopped.signal }
-  window.addEventListener('mousedown', (e) => void (middlePress = e.button === 1), ahead)
-  window.addEventListener('keydown', () => void (middlePress = false), ahead)
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      middlePress = e.button === 1
+      asText = false
+    },
+    ahead,
+  )
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      middlePress = false
+      // Ctrl+Shift+V, which page mode knows by the Shift that is up again by the time the backend answers.
+      asText = e.shiftKey && e.key !== 'Insert'
+    },
+    ahead,
+  )
   window.addEventListener(
     'paste',
     (e) => {
@@ -115,7 +135,7 @@ export function installGtkClipboard(): () => void {
         middlePress = false
         stop(e)
         void pasteSelection(target)
-      } else if (mayHoldFiles(clipboardData)) {
+      } else if (!asText && mayHoldFiles(clipboardData)) {
         stop(e)
         void pasteFilesOr(clipboardData.getData('text/plain'), target)
       }

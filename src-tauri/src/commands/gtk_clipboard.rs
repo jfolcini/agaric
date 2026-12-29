@@ -3,7 +3,7 @@
 //! clipboard in place of the selection. Empty on every other system, whose webview gives all three.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -18,7 +18,7 @@ use agaric_core::error::AppError;
 pub struct OutsideFile {
     pub name: String,
     pub size_bytes: i64,
-    /// In base64; null for a file too large to attach.
+    /// In base64; null for a file too large to attach, a folder, and what cannot be read.
     pub bytes: Option<String>,
 }
 
@@ -36,9 +36,7 @@ pub async fn read_outside_files<R: Runtime>(
     };
     tokio::task::spawn_blocking(move || read_files(paths))
         .await
-        .map_err(|e| AppError::Internal(e.to_string()))
-        .and_then(|read| read.map_err(AppError::Io))
-        .map_err(sanitize_internal_error)
+        .map_err(|e| sanitize_internal_error(AppError::Internal(e.to_string())))
 }
 
 /// The text selected last in any program, which a middle click pastes.
@@ -48,27 +46,32 @@ pub async fn read_primary_selection<R: Runtime>(app: AppHandle<R>) -> Result<Str
     Ok(gtk_side::primary_selection(&app).await)
 }
 
-/// `paths` read, less the folders and whatever else is no plain file.
-fn read_files(paths: Vec<PathBuf>) -> io::Result<Vec<OutsideFile>> {
-    let mut files = Vec::new();
-    for path in paths {
-        let found = std::fs::metadata(&path)?;
-        let Some(name) = path.file_name().filter(|_| found.is_file()) else {
-            continue;
-        };
-        let size_bytes = i64::try_from(found.len()).unwrap_or(i64::MAX);
-        let bytes = if size_bytes > MAX_ATTACHMENT_SIZE {
-            None
-        } else {
-            Some(STANDARD.encode(std::fs::read(&path)?))
-        };
-        files.push(OutsideFile {
-            name: name.to_string_lossy().into_owned(),
-            size_bytes,
-            bytes,
-        });
+/// `paths` read, each with no bytes when it cannot be attached.
+fn read_files(paths: Vec<PathBuf>) -> Vec<OutsideFile> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let (size_bytes, bytes) = read_file(&path).unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "could not read a file copied or dragged here");
+                (0, None)
+            });
+            let name = path.file_name().unwrap_or_default();
+            OutsideFile {
+                name: name.to_string_lossy().into_owned(),
+                size_bytes,
+                bytes,
+            }
+        })
+        .collect()
+}
+
+/// The size of the file at `path`, and what it holds unless that is too large to attach.
+fn read_file(path: &Path) -> io::Result<(i64, Option<String>)> {
+    let size_bytes = i64::try_from(std::fs::metadata(path)?.len()).unwrap_or(i64::MAX);
+    if size_bytes > MAX_ATTACHMENT_SIZE {
+        return Ok((size_bytes, None));
     }
-    Ok(files)
+    Ok((size_bytes, Some(STANDARD.encode(std::fs::read(path)?))))
 }
 
 #[cfg(target_os = "linux")]
@@ -191,7 +194,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn files_are_read_whole_a_folder_is_left_out_and_a_huge_file_not_read() {
+    fn a_file_is_read_whole_and_one_that_cannot_be_attached_has_no_bytes() {
         let dir = tempfile::TempDir::new().unwrap();
         let note = dir.path().join("né te.txt");
         std::fs::write(&note, b"hello").unwrap();
@@ -201,29 +204,23 @@ mod tests {
             .unwrap()
             .set_len(size_bytes.unsigned_abs())
             .unwrap();
+        let folder = dir.path().join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        let gone = dir.path().join("gone.png");
 
-        let read = read_files(vec![note, dir.path().to_owned(), huge]).unwrap();
-
+        let file = |name: &str, size_bytes, bytes: Option<&str>| OutsideFile {
+            name: name.into(),
+            size_bytes,
+            bytes: bytes.map(str::to_owned),
+        };
         assert_eq!(
-            read,
+            read_files(vec![gone, folder, huge, note]),
             [
-                OutsideFile {
-                    name: "né te.txt".into(),
-                    size_bytes: 5,
-                    bytes: Some("aGVsbG8=".into()),
-                },
-                OutsideFile {
-                    name: "huge.png".into(),
-                    size_bytes,
-                    bytes: None,
-                },
+                file("gone.png", 0, None),
+                file("folder", 0, None),
+                file("huge.png", size_bytes, None),
+                file("né te.txt", 5, Some("aGVsbG8=")),
             ]
         );
-    }
-
-    #[test]
-    fn a_file_that_is_gone_is_an_error() {
-        let dir = tempfile::TempDir::new().unwrap();
-        assert!(read_files(vec![dir.path().join("gone.png")]).is_err());
     }
 }

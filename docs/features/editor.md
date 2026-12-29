@@ -459,7 +459,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
   Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
   A line break at the end of a copied line is left out.
-- **A middle click on Linux** pastes the text selected last, in any program, where you click.
+- **A middle click on Linux** pastes the text selected last, in any program, where you click in the line you are writing in, or anywhere in page mode.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
   With blocks selected they go below the selection.
