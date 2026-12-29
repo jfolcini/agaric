@@ -22,9 +22,12 @@ The independent review found four more, fixed here:
 - A page tab that was clicked kept the focus, and Space no longer scrolled.
 - `↓` left the title of a page that has no text to go to.
 
-The wide spec run found two that no unit test could:
+The wide spec runs and a last look by the reviewer found five more:
 
 - `/meeting` writes its link in the backend and reloads the page. With the caret back as the dialog closed, the block opened on its old text, without the link. The dialog now stays until the reload is done.
 - Enter in the title opens the first block, so a link or a tag in it stayed under its old name after a rename of what it points to. Both chips follow the name now.
+- The question about the pages under a renamed one can come up while that block is still opening. There was no caret to hold yet, and the keys went nowhere after it. The block opens again.
+- A right click gives the focus to the view, and the block menu could give it back there before the ticked row took it.
+- A query put into an empty line opened as text, and what was typed next broke it. A block that became a query stays closed.
 
 Every new test was run red on the build before its fix, but three: Escape in find and the empty line that goes with the page hold what already worked, and the palette on an empty line was a race the old build lost only sometimes. Suites: the related unit tests, and the e2e specs of dialogs, menus, pages, journal, phone and page mode on the mock and on the bridge.
