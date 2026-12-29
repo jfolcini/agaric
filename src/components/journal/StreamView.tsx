@@ -107,7 +107,7 @@ export function StreamView({
         date: d,
         dateStr,
         displayDate: formatJournalTitle(dateStr, journalDateFormat),
-        pageId: createdPages.get(dateStr) ?? pageMap.get(dateStr) ?? null,
+        pageId: pageMap.get(dateStr) ?? createdPages.get(dateStr) ?? null,
       }
     },
     [pageMap, createdPages, journalDateFormat],

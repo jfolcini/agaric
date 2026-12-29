@@ -152,7 +152,7 @@ export function JournalPage({
         // DISPLAY-ONLY: format the ISO key for the user-facing title. Changing
         // `journalDateFormat` never touches `dateStr`, so journals can't orphan.
         displayDate: formatJournalTitle(dateStr, journalDateFormat),
-        pageId: createdPages.get(dateStr) ?? pageMap.get(dateStr) ?? null,
+        pageId: pageMap.get(dateStr) ?? createdPages.get(dateStr) ?? null,
       }
     },
     [pageMap, createdPages, journalDateFormat],

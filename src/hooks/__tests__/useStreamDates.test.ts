@@ -93,6 +93,25 @@ describe('useStreamDates', () => {
     expect(result.current.pageMap.has('2026-06-19')).toBe(false)
   })
 
+  it.each([
+    ['last', ['p-shown', 'p-other']],
+    ['first', ['p-other', 'p-shown']],
+  ])('keeps the page shown for a day while another is listed %s', async (_, ids) => {
+    const page = (id: string, content = '2026-06-20') => ({ id, content })
+    listJournalPagesInRange.mockResolvedValue([page('p-shown')])
+    const { result } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-shown'))
+
+    listJournalPagesInRange.mockResolvedValue([
+      ...ids.map((id) => page(id)),
+      page('p-next', '2026-06-19'),
+    ])
+    act(() => invalidateCalendarPageDates())
+    await waitFor(() => expect(result.current.pageMap.get('2026-06-19')).toBe('p-next'))
+
+    expect(result.current.pageMap.get('2026-06-20')).toBe('p-shown')
+  })
+
   it('reveals a batch at a time again once empty days are shown', async () => {
     const { result, rerender } = renderHook(({ hide }) => useStreamDates(hide), {
       initialProps: { hide: true },

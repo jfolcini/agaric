@@ -116,6 +116,7 @@ import { JournalControls, JournalPage } from '@/components/JournalPage'
 import { invalidateDomains } from '@/hooks/derived-caches'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { DEFAULT_JOURNAL_DATE_FORMAT } from '@/hooks/useJournalDateFormat'
+import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatJournalTitle } from '@/lib/date-utils'
@@ -312,31 +313,54 @@ describe('JournalPage / BlockTree integration — auto-create race', () => {
   })
 })
 
+const PERSONAL = SEED_IDS.SPACE_PERSONAL
+const todayStr = formatDate(new Date())
+
+/** The views that show a day's blocks. */
+type DayView = 'daily' | 'weekly' | 'stream'
+
+/** The seeded tauri-mock in place of the canned replies. */
+function seedMock(): void {
+  seedBlocks()
+  useSpaceStore.setState({
+    currentSpaceId: PERSONAL,
+    availableSpaces: [{ id: PERSONAL, name: 'Personal', accent_color: null }],
+    isReady: true,
+  })
+  mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+}
+
+function todaySection(): HTMLElement {
+  const section = document.getElementById(`journal-${todayStr}`)
+  if (!section) throw new Error(`no day section for ${todayStr}`)
+  return section
+}
+
+/** Open today, which has no page, in `mode`, and have the journal create it. */
+async function createToday(
+  user: ReturnType<typeof userEvent.setup>,
+  mode: DayView,
+): Promise<HTMLElement> {
+  unwrap(await commands.deleteBlock(SEED_IDS.PAGE_DAILY))
+  useJournalStore.setState({ mode })
+  renderJournal()
+  const day = await waitFor(todaySection)
+  if (mode === 'daily') {
+    // Today's page is auto-created on arrival, seeded with one block.
+    await waitFor(() => {
+      expect(day.querySelector('[data-testid^="sortable-block-"]')).not.toBeNull()
+    })
+  } else {
+    await user.click(await within(day).findByRole('button', { name: t('agenda.day.addBlock') }))
+  }
+  return day
+}
+
 // The day header's Delete page soft-deleted the page, but the day kept
 // rendering its blocks until a reload. Driven through the tauri-mock, so the
 // delete cascade and every re-read are its real handlers.
 describe('JournalPage — Delete page empties the day (#5358)', () => {
-  const PERSONAL = SEED_IDS.SPACE_PERSONAL
-  const todayStr = formatDate(new Date())
-
-  beforeEach(() => {
-    seedBlocks()
-    useSpaceStore.setState({
-      currentSpaceId: PERSONAL,
-      availableSpaces: [{ id: PERSONAL, name: 'Personal', accent_color: null }],
-      isReady: true,
-    })
-    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
-  })
-
-  function todaySection(): HTMLElement {
-    const section = document.getElementById(`journal-${todayStr}`)
-    if (!section) throw new Error(`no day section for ${todayStr}`)
-    return section
-  }
-
-  /** The views a day can be deleted from. */
-  type DayView = 'daily' | 'weekly' | 'stream'
+  beforeEach(seedMock)
 
   async function deleteTodayPage(
     user: ReturnType<typeof userEvent.setup>,
@@ -404,18 +428,7 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
     'empties a day whose page the %s view created this session',
     async (mode) => {
       const user = userEvent.setup()
-      unwrap(await commands.deleteBlock(SEED_IDS.PAGE_DAILY))
-      useJournalStore.setState({ mode })
-      renderJournal()
-      const day = await waitFor(todaySection)
-      if (mode === 'daily') {
-        // Today's page is auto-created on arrival, seeded with one block.
-        await waitFor(() => {
-          expect(day.querySelector('[data-testid^="sortable-block-"]')).not.toBeNull()
-        })
-      } else {
-        await user.click(await within(day).findByRole('button', { name: t('agenda.day.addBlock') }))
-      }
+      await createToday(user, mode)
 
       await deleteTodayPage(user, mode)
 
@@ -425,12 +438,7 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
 
   it('lets the create shortcut start the day again after its auto-created page is deleted', async () => {
     const user = userEvent.setup()
-    unwrap(await commands.deleteBlock(SEED_IDS.PAGE_DAILY))
-    renderJournal()
-    const day = await waitFor(todaySection)
-    await waitFor(() => {
-      expect(day.querySelector('[data-testid^="sortable-block-"]')).not.toBeNull()
-    })
+    await createToday(user, 'daily')
     await deleteTodayPage(user)
     await expectTodayEmpty('daily')
 
@@ -442,5 +450,65 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
       )
       expect(livePage).not.toBeNull()
     })
+  })
+})
+
+// Two devices that each made today's page before they paired: the sync merges
+// the younger page onto the older one and trashes it.
+describe('JournalPage — a sync merges the day page this journal created', () => {
+  beforeEach(seedMock)
+
+  const scope = { kind: 'active', space_id: PERSONAL } as const
+
+  it.each<DayView>(['daily', 'weekly', 'stream'])(
+    'the %s view moves to the surviving page with the blocks of both',
+    async (mode) => {
+      const user = userEvent.setup()
+      const day = await createToday(user, mode)
+      const own = unwrap(await commands.getJournalPageByDate(todayStr, scope))?.id ?? ''
+      const written = unwrap(await commands.createBlock('content', 'mine', own, null, scope, null))
+
+      // What the merge leaves: the other device's page for today, older than any the
+      // journal makes, holds both. The block waits on another page meanwhile, as no
+      // command puts two pages of one title side by side.
+      unwrap(await commands.moveBlock(written.id, SEED_IDS.PAGE_PROJECTS, 0))
+      unwrap(await commands.deleteBlock(own))
+      unwrap(await commands.restoreBlocksByIds([SEED_IDS.PAGE_DAILY]))
+      unwrap(await commands.moveBlock(written.id, SEED_IDS.PAGE_DAILY, 0))
+      act(() => reloadChangedPageStores())
+
+      expect(
+        await within(day).findByTestId(`sortable-block-${SEED_IDS.BLOCK_DAILY_1}`),
+      ).toBeInTheDocument()
+      expect(await within(day).findByTestId(`sortable-block-${written.id}`)).toBeInTheDocument()
+    },
+  )
+
+  it('keeps the day created while a fetch that cannot know it was out', async () => {
+    const user = userEvent.setup()
+    unwrap(await commands.deleteBlock(SEED_IDS.PAGE_DAILY))
+    useJournalStore.setState({ mode: 'weekly' })
+    renderJournal()
+    const day = await waitFor(todaySection)
+    const addBlock = await within(day).findByRole('button', { name: t('agenda.day.addBlock') })
+    let land: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      land = resolve
+    })
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      const answer = dispatch(cmd, args)
+      if (cmd === 'list_journal_pages_in_range') await held
+      return answer
+    })
+    act(() => invalidateDomains(['names']))
+    await user.click(addBlock)
+    const first = await within(day).findByTestId(/^sortable-block-/)
+
+    await act(async () => {
+      land()
+      await new Promise((r) => setTimeout(r, 0))
+    })
+
+    expect(day).toContainElement(first)
   })
 })

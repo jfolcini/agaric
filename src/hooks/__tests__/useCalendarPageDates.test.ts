@@ -279,6 +279,29 @@ describe('useCalendarPageDates', () => {
     expect(result.current.pageMap.size).toBe(2)
   })
 
+  // Two devices made the day while apart, and the sync's merge has yet to join them.
+  it.each([
+    ['last', ['P_SHOWN', 'P_OTHER']],
+    ['first', ['P_OTHER', 'P_SHOWN']],
+  ])('keeps the page shown for a day while another is listed %s', async (_, ids) => {
+    const { result } = renderHook(() => useCalendarPageDates(RANGE))
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+    act(() => result.current.addPage('2025-06-15', 'P_SHOWN'))
+
+    journalPagesResponse = () => [
+      ...ids.map((id) => makePage({ id, content: '2025-06-15' })),
+      makePage({ id: 'P_NEXT', content: '2025-06-16' }),
+    ]
+    act(() => invalidateCalendarPageDates())
+    await waitFor(() => {
+      expect(result.current.pageMap.get('2025-06-16')).toBe('P_NEXT')
+    })
+
+    expect(result.current.pageMap.get('2025-06-15')).toBe('P_SHOWN')
+  })
+
   it('passes startDate/endDate/scope to the IPC call', async () => {
     renderHook(() => useCalendarPageDates(RANGE))
 
