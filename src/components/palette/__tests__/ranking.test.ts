@@ -112,6 +112,33 @@ describe('mergeAndRankGroups', () => {
     expect(out.map((g) => g.pageId)).toEqual(['EXACT', 'PREFIX', 'CONTAINS'])
   })
 
+  it('ranks a page by the better of its title and its alias, and names the alias', () => {
+    const alias = { id: 'GIFTS', alias: 'Xmas', title: 'Christmas presents' }
+    const out = mergeAndRankGroups(
+      [pageRow('PARTY', 'Xmas party'), pageRow('GIFTS', 'Christmas presents')],
+      [],
+      'xmas',
+      {},
+      [alias],
+    )
+    expect(out.map((g) => [g.pageId, g.alias])).toEqual([
+      ['GIFTS', 'Xmas'],
+      ['PARTY', undefined],
+    ])
+    // A page nothing else found has its alias's title.
+    const [alone] = mergeAndRankGroups([], [], 'xmas', {}, [alias])
+    expect(alone).toMatchObject({ pageId: 'GIFTS', pageTitle: 'Christmas presents', matches: [] })
+    // An alias never ranks its page below its own title.
+    const byTitle = mergeAndRankGroups(
+      [pageRow('OTHER', 'Christmas presents list'), pageRow('GIFTS', 'Christmas presents')],
+      [],
+      'christmas presents',
+      {},
+      [alias],
+    )
+    expect(byTitle.map((g) => g.pageId)).toEqual(['GIFTS', 'OTHER'])
+  })
+
   it('promotes a page row to title-match when a block row preceded it', () => {
     // Block hits for P1 arrive first (content-only group), then the
     // page-title row promotes the same group to hasPageNameMatch.

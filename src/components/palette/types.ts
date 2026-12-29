@@ -14,6 +14,8 @@ export interface PaletteGroup {
   pageTitle: string
   /** True when the page itself (`block_type = 'page'`) matched. */
   hasPageNameMatch: boolean
+  /** The page's other name that holds the text, if one does. */
+  alias?: string
   /** Block hits already capped to `MAX_MATCHES_PER_GROUP`. */
   matches: SearchBlockRow[]
   /** Number of matches dropped by the per-group cap. */
