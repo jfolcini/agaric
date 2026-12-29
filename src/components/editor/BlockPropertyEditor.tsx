@@ -25,12 +25,18 @@ import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { applySafePosition } from '@/lib/floating-position'
-import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import {
+  foldPropertyKey,
+  isInlinePropertyKey,
+  knownSpelling,
+  typedPropertyKey,
+} from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
   buildPropertyParams,
   carriedRenameDefinition,
+  listAllPropertyDefs,
   renameMayDeclareKey,
 } from '@/lib/property-save-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -687,9 +693,19 @@ export function BlockPropertyEditor({
         }}
         onBlur={(e) =>
           void (async () => {
-            const newKey = typedPropertyKey(e.target.value)
-            if (newKey && newKey !== editingKey.oldKey) {
+            const typed = typedPropertyKey(e.target.value)
+            if (typed && typed !== editingKey.oldKey) {
               try {
+                // Another spelling of a property's name is that property, but
+                // for the old key's own name spelled anew.
+                const respelled = foldPropertyKey(typed) === foldPropertyKey(editingKey.oldKey)
+                const newKey =
+                  respelled || spaceId === null
+                    ? typed
+                    : knownSpelling(
+                        typed,
+                        (await listAllPropertyDefs(spaceId)).map((def) => def.key),
+                      )
                 // Read the OLD key's raw typed row instead of
                 // re-writing `editingKey.value` (the already-flattened
                 // display string from `useExtraBlockProperties`'s `extraPropertiesOf`,

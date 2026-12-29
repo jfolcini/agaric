@@ -41,7 +41,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
-import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import { foldPropertyKey, isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { formatPropertyName, valueTypeLabel } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -145,10 +145,12 @@ export function PropertyDefinitionSheet({
   }
 
   const nextName = typedPropertyKey(name)
+  const nextFold = foldPropertyKey(nextName)
   const nameError =
-    isInternalPropertyKey(nextName) || NON_DELETABLE_PROPERTIES.has(nextName)
+    isInternalPropertyKey(nextFold) || NON_DELETABLE_PROPERTIES.has(nextName)
       ? t('propertiesView.reservedKey', { key: nextName })
-      : nextName !== key && definitions.some((d) => d.key === nextName)
+      : nextName !== key &&
+          definitions.some((d) => d.key !== key && foldPropertyKey(d.key) === nextFold)
         ? t('propertiesView.duplicateKey')
         : nextName !== '' && !isInlinePropertyKey(nextName)
           ? t('propertiesView.keySigns')

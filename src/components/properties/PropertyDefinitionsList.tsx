@@ -45,7 +45,7 @@ import type { PropertyDefinition, PropertyUsage } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import { foldPropertyKey, isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
@@ -226,7 +226,8 @@ export function PropertyDefinitionsList(): React.ReactElement {
   }, [deleteTarget, handleDelete])
 
   const typedKey = typedPropertyKey(newKey)
-  const keyError = definitions.some((d) => d.key === typedKey)
+  const typedFold = foldPropertyKey(typedKey)
+  const keyError = definitions.some((d) => foldPropertyKey(d.key) === typedFold)
     ? t('propertiesView.duplicateKey')
     : typedKey !== '' && !isInlinePropertyKey(typedKey)
       ? t('propertiesView.keySigns')

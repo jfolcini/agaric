@@ -112,6 +112,17 @@ export function isInlinePropertyKey(key: string): boolean {
   return /^[A-Za-z0-9_-]{1,64}$/.test(key)
 }
 
+/**
+ * The one of `keys` that `typed` names: the one spelled so, else the only one it
+ * folds to ({@link foldPropertyKey}), as `Due-Date` names `due_date`; else `typed`.
+ */
+export function knownSpelling(typed: string, keys: readonly string[]): string {
+  if (keys.includes(typed)) return typed
+  const folded = foldPropertyKey(typed)
+  const alike = new Set(keys.filter((key) => foldPropertyKey(key) === folded))
+  return alike.size === 1 ? ([...alike][0] as string) : typed
+}
+
 /** The key a name typed for a property makes: its spaces are hyphens (`Reading time` is `Reading-time`). */
 export function typedPropertyKey(name: string): string {
   return name.trim().replace(/\s+/g, '-')

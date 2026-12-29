@@ -159,7 +159,7 @@ describe('PropertyDefinitionsList', () => {
 
   it('creates a name with spaces as a key with hyphens, and refuses other signs as they are typed', async () => {
     const user = userEvent.setup()
-    stubDefs(pageOf([makePropDef('Reading-time')]))
+    stubDefs(pageOf([makePropDef('reading_time')]))
     render(<PropertyDefinitionsList />)
     await screen.findByText('Reading Time')
     stubInvoke({ create_property_def: () => withOps(makePropDef('Read-by')) })

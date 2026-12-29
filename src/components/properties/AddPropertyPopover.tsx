@@ -29,9 +29,15 @@ import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
-import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import {
+  foldPropertyKey,
+  isInlinePropertyKey,
+  knownSpelling,
+  typedPropertyKey,
+} from '@/lib/inline-property-parse'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
+import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { formatPropertyName, selectOptionsJson, valueTypeLabel } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -97,7 +103,12 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
-  const newKey = typedPropertyKey(defSearch)
+  // A name that is another spelling of a property's is that property.
+  const newKey = knownSpelling(typedPropertyKey(defSearch), [
+    ...definitions.map((d) => d.key),
+    ...heldKeys,
+    ...NON_DELETABLE_PROPERTIES,
+  ])
 
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence
@@ -108,7 +119,7 @@ export function AddPropertyPopover({
 
   const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
-  const keyError = isInternalPropertyKey(newKey)
+  const keyError = isInternalPropertyKey(foldPropertyKey(newKey))
     ? t('propertiesView.reservedKey', { key: newKey })
     : newKey !== '' && !searchMatchesExistingDef && !isInlinePropertyKey(newKey)
       ? t('propertiesView.keySigns')

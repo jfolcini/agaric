@@ -113,6 +113,17 @@ describe('PropertyDefinitionSheet', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.duplicateKey'))
     expect(saveButton(dialog)).toBeDisabled()
 
+    await typeKey(dialog, 'Meeting Date')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.duplicateKey'))
+
+    await typeKey(dialog, 'Context')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    await typeKey(dialog, 'Saved view')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      t('propertiesView.reservedKey', { key: 'Saved-view' }),
+    )
+
     await typeKey(dialog, 'template')
     expect(within(dialog).getByRole('alert')).toHaveTextContent(
       t('propertiesView.reservedKey', { key: 'template' }),
