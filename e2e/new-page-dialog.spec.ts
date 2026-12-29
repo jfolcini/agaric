@@ -219,7 +219,8 @@ test.describe('New page dialog (desktop) @pages @editor @mobile @search @setting
     await page.keyboard.type('Weekend trip')
     await page.keyboard.press('Enter')
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
-    await page.keyboard.press('Control+k')
+    // Not Ctrl+K: once the new block has the caret, that is the link key.
+    await page.keyboard.press('Control+o')
     const search = page.getByRole('dialog').getByRole('combobox')
     await expect(search).toBeFocused()
     await page.keyboard.type('Quick')
