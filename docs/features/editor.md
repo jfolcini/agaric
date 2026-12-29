@@ -329,6 +329,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
 - **Audio attachments** play inline.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
