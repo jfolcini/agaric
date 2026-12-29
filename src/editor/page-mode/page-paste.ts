@@ -662,13 +662,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
             if (inCode || html !== '' || clipboard.files.length > 0) return false
-            const lines = filledLines(text).length
-            // Front matter alone: its lines.
-            if (lines > 1 && !insideListOrTable(view.state.selection.$from)) {
-              view.pasteText(text)
-              return true
-            }
-            return lines === 1 && pasteOneLine(view, text, false)
+            return filledLines(text).length === 1 && pasteOneLine(view, text, false)
           },
         },
       }),
