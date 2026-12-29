@@ -30,6 +30,12 @@ import {
 } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
+// A zoom's empty line goes when the zoom ends, which here is the test's own unmount.
+vi.mock('@/stores/empty-block-cleanup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/stores/empty-block-cleanup')>()),
+  deleteBlockIfLeakedEmpty: vi.fn(async () => false),
+}))
+
 const mockedInvoke = vi.mocked(invoke)
 
 const Provider = PageBlockStoreProvider as unknown as (props: {

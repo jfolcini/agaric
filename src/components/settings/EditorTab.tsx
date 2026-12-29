@@ -103,13 +103,13 @@ export function EditorTab(): React.ReactElement {
         />
 
         {/* #912 — accessibility opt-out: turn off Tab-indent to restore Tab as
-            the focus-navigation key. Block indent stays on Ctrl/Cmd+Shift+Arrow. */}
+            the focus-navigation key. The block's menu still indents. */}
         {keyboardHints && (
           <ToggleRow
             id="tab-indent-toggle"
             label={t('settings.editor.tabIndentLabel')}
             description={t('settings.editor.tabIndentHelp')}
-            info={t('settings.editor.tabIndentInfo', { keys: shortcutText('indentBlock') })}
+            info={t('settings.editor.tabIndentInfo')}
             checked={tabIndents}
             onCheckedChange={setTabIndents}
             data-testid="tab-indent-toggle"

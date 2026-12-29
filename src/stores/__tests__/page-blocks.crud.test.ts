@@ -1070,6 +1070,72 @@ describe('PageBlockStore', () => {
       ).toEqual([SEED_IDS.PAGE_GETTING_STARTED])
     })
   })
+  describe('createAbove', () => {
+    it('puts an empty block before the anchor, under its parent', async () => {
+      store.setState({
+        blocks: [
+          makeBlock({ id: 'P', position: 0 }),
+          makeBlock({ id: 'A', parent_id: 'P', depth: 1, position: 0 }),
+          makeBlock({ id: 'A1', parent_id: 'A', depth: 2, position: 0 }),
+          makeBlock({ id: 'B', parent_id: 'P', depth: 1, position: 1 }),
+          makeBlock({ id: 'B1', parent_id: 'B', depth: 2, position: 0 }),
+        ],
+      })
+      stubInvoke(mockedInvoke, {
+        create_block: () => withOps(makeBlockRow({ id: 'NEW', content: '', parent_id: 'P' })),
+      })
+
+      expect(await store.getState().createAbove('B', 'NEW')).toBe('NEW')
+
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'create_block',
+        expect.objectContaining({ blockId: 'NEW', content: '', parentId: 'P', index: 1 }),
+      )
+      expect(store.getState().blocks.map((b) => [b.id, b.depth])).toEqual([
+        ['P', 0],
+        ['A', 1],
+        ['A1', 2],
+        ['NEW', 1],
+        ['B', 1],
+        ['B1', 2],
+      ])
+    })
+
+    it('sends a second block above the same anchor once the first is made, which its slot counts', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', position: 0 })] })
+      const answers: (() => void)[] = []
+      stubInvoke(mockedInvoke, {
+        create_block: (args) =>
+          new Promise((resolve) => {
+            const { blockId } = args as { blockId: string }
+            answers.push(() => resolve(withOps(makeBlockRow({ id: blockId, content: '' }))))
+          }),
+      })
+      const slots = () =>
+        mockedInvoke.mock.calls
+          .filter(([cmd]) => cmd === 'create_block')
+          .map(([, args]) => (args as { index: number }).index)
+
+      const first = store.getState().createAbove('A', 'NEW1')
+      const second = store.getState().createAbove('A', 'NEW2')
+      await vi.waitFor(() => expect(answers).toHaveLength(1))
+      expect(slots()).toEqual([0])
+      answers[0]?.()
+      await first
+      await vi.waitFor(() => expect(slots()).toEqual([0, 1]))
+      answers[1]?.()
+      await second
+    })
+
+    it('takes the block back when the create fails', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', position: 0 })] })
+      stubInvoke(mockedInvoke, { create_block: () => Promise.reject(new Error('fail')) })
+
+      expect(await store.getState().createAbove('A', 'NEW')).toBeNull()
+      expect(store.getState().blocks.map((b) => b.id)).toEqual(['A'])
+    })
+  })
+
   describe('createBelow', () => {
     it('inserts a new block after the specified block', async () => {
       const blockA = makeBlock({ id: 'A', position: 0 })

@@ -130,11 +130,12 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 
 | Action | Trigger |
 | --- | --- |
-| Split block | `Enter`. The text after the caret becomes a new block; a task marker, `key:: value` line or `#name` in it becomes its task state, property or tag when you leave it. Enter at the start of a block moves its text down unchanged |
+| Split block | `Enter`. The text after the caret becomes a new block; a task marker, `key:: value` line or `#name` in it becomes its task state, property or tag when you leave it. Selected text is deleted first. At the start of a block, `Enter` puts an empty block above it and leaves the block, its dates and its task state as they are |
 | Leave the block | `Escape` keeps what you typed and selects the block, so the block-selection keys act on it; a second `Escape` clears the selection. An empty block is not selected: leaving tidies it away |
-| Continue a list | `Enter` on a bulleted or numbered block makes the next block the same style, and on a task an unchecked task; `Enter` on an *empty* one leaves the list instead |
+| Continue a list | `Enter` on a bulleted or numbered block makes the next block the same style, and on a task an unchecked task; `Enter` on an *empty* one leaves the list instead, and on any other empty indented block moves it out a level |
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
-| Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
+| Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style, on a task its checkbox alone, and the second merges. Right after an `Enter` at the start it takes the new line away again, and the block keeps its dates, properties and links. One `Ctrl+Z` takes back a split or a merge; a checkbox taken off in page mode comes back with the page's undo, after `Escape` |
+| Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is. In blocks, a divider, code, a table and a folded block are never merged in |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
 | Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks |
@@ -147,10 +148,10 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
-| Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out |
+| Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
-`Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation.
+`Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
 Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date…*.
 
 ### Folding

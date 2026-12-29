@@ -816,11 +816,12 @@ export interface RovingEditorHandle {
    */
   getMarkdown: () => string | null
   /**
-   * Split the document at the collapsed caret. Returns the markdown
-   * before and after the caret, or null when the editor is unmounted or the
-   * selection is a non-collapsed range. Does NOT mutate the document.
+   * Split the document at the caret, any selected text deleted first. Returns
+   * the markdown before and after the caret, and whether the caret is at the
+   * block's very start; null when the editor is unmounted or a node (an image,
+   * an equation) is selected. Does NOT split the document itself.
    */
-  splitAtCaret: () => { before: string; after: string } | null
+  splitAtCaret: () => { before: string; after: string; atStart: boolean } | null
   /**
    * The text the leave-time flush classifies the edit against: the
    * stored text, or the one `readAsTyped` gave.
@@ -1380,25 +1381,26 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   // everything BEFORE the caret and everything AFTER it, so Enter can leave the
   // before-text in the current block and seed the new block with the after-text
   // (ProseMirror's splitBlock semantics; marks spanning the caret are carried
-  // into each half by `doc.cut`). Returns null when there is no editor or the
-  // selection is a range (a non-collapsed selection has no single split point).
+  // into each half by `doc.cut`). Selected text goes first, as in page mode; a
+  // selected node has no split point.
   // At the very end the tail is '': `doc.cut` would keep an empty
   // heading or quote there, serialised as `# ` / `> `, and the sibling Enter
   // creates past a heading's end is a paragraph.
-  const splitAtCaret = useCallback((): { before: string; after: string } | null => {
-    if (!editor) return null
-    const { from, empty } = editor.state.selection
-    if (!empty) return null
+  const splitAtCaret = useCallback((): ReturnType<RovingEditorHandle['splitAtCaret']> => {
+    if (!editor || 'node' in editor.state.selection) return null
+    if (!editor.state.selection.empty) editor.commands.deleteSelection()
+    const { from } = editor.state.selection
     const { doc } = linkTypedAddress(editor.state, from) ?? editor.state
+    const atStart = from === Selection.atStart(doc).from
     // At the start of a paragraph below another block, all of that paragraph is after: the cut
     // would keep an empty one, stored as a trailing line break.
     const $from = doc.resolve(from)
     const opensLaterBlock = $from.depth === 1 && $from.parentOffset === 0 && $from.index(0) > 0
     const end = opensLaterBlock ? $from.before() : from
     const before = serialize(doc.cut(0, end).toJSON() as DocNode, notifyUnknownNodeTypeToast)
-    if (from === Selection.atEnd(doc).from) return { before, after: '' }
+    if (from === Selection.atEnd(doc).from) return { before, after: '', atStart }
     const after = serialize(doc.cut(from).toJSON() as DocNode, notifyUnknownNodeTypeToast)
-    return { before, after }
+    return { before, after, atStart }
   }, [editor])
 
   const setOnUpdate = useCallback((cb: (() => void) | null) => {

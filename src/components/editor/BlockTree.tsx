@@ -299,6 +299,7 @@ export function BlockTree({
     moveUp,
     moveDown,
     createBelow,
+    createAbove,
     splitOff,
     mergeInto,
   } = pageStore.getState()
@@ -1222,6 +1223,7 @@ export function BlockTree({
     handleMoveUpById,
     handleMoveDownById,
     handleMergeWithPrev,
+    handleMergeWithNext,
     handleMergeById,
     handleEnterSave,
     handleEscapeSave,
@@ -1294,6 +1296,11 @@ export function BlockTree({
     moveUp: useMemo(() => landing((id: string) => moveOver(id, -1)), [landing, moveOver]),
     moveDown: useMemo(() => landing((id: string) => moveOver(id, 1)), [landing, moveOver]),
     createBelow,
+    createAbove,
+    isFoldedParent: useCallback(
+      (id: string) => collapsedIds.has(id) && foldableSet.has(id),
+      [collapsedIds, foldableSet],
+    ),
     // Enter at a folded heading's end opens its section: under one with children
     // the new block is the first of them, so none of them moves under it.
     firstChildOnEnter: useCallback(
@@ -1312,6 +1319,35 @@ export function BlockTree({
     return handleEnterSave()
   }, [focusedBlockId, unfoldHeading, handleEnterSave, rovingEditor])
   dispatch.on('nextBlock', () => (ownsRovingBlock ? () => void handleEnter() : null))
+
+  // Zooming into the block being edited takes its row, and the editor with it,
+  // out of the pane: the caret goes on to the first line inside (a leaf's is
+  // seeded, and focused, by `useBlockZoomEmptySeed`), and Escape out brings it back.
+  const zoomedFromEditorRef = useRef<string | null>(null)
+  const handleZoomFromRow = useCallback(
+    (blockId: string) => {
+      const editing = useBlockStore.getState().focusedBlockId === blockId
+      zoomedFromEditorRef.current = editing ? blockId : null
+      if (editing) {
+        handleFlush()
+        const child = pageStore.getState().blocks.find((b) => b.parent_id === blockId)
+        setFocused(child?.id ?? null)
+        if (child) {
+          rovingEditorRef.current?.mount(child.id, child.content ?? '', {
+            cursorPlacement: 'start',
+          })
+        }
+      }
+      handleZoomIn(blockId)
+    },
+    [handleFlush, handleZoomIn, pageStore, setFocused],
+  )
+  const handleZoomOutKey = useCallback(() => {
+    zoomToRoot()
+    if (zoomedBlockId !== null && zoomedFromEditorRef.current === zoomedBlockId) {
+      setFocused(zoomedBlockId)
+    }
+  }, [zoomToRoot, zoomedBlockId, setFocused])
 
   // ── Multi-selection handler (Ctrl+Click / Shift+Click) ──────────────
   const handleSelect = useCallback(
@@ -1408,6 +1444,7 @@ export function BlockTree({
           onMoveDown: handleMoveDown,
           onFlush: handleFlush,
           onMergeWithPrev: handleMergeWithPrev,
+          onMergeWithNext: handleMergeWithNext,
           onEnterSave: handleEnter,
           onEscapeSave: handleEscapeSave,
           onToggleTodo: handleToggleFocusedTodo,
@@ -1465,7 +1502,7 @@ export function BlockTree({
     }
 
     // A block deliberately left blank by one step of an interaction that will
-    // write back into it: an Enter-at-line-start split's source (deleting it
+    // write back into it: the source of an Enter with all its text selected (deleting it
     // would make the keystroke a visible no-op), a block whose only text was a
     // `/query` / `/assignee` / `/voice` trigger a dialog consumed, one the editor
     // left to run the page's undo, or one Backspace is already deleting.
@@ -1515,8 +1552,8 @@ export function BlockTree({
     setDatePickerMode,
     setDatePickerOpen,
     zoomedBlockId,
-    zoomToRoot,
-    zoomIn: handleZoomIn,
+    zoomToRoot: handleZoomOutKey,
+    zoomIn: handleZoomFromRow,
   })
   useTickedBlockKeys({
     pageStore,
@@ -1683,7 +1720,7 @@ export function BlockTree({
     onShowProperties: handleShowProperties,
     onOpenDatePicker: openDatePickerFor,
     onInsertEmoji: handleInsertEmoji,
-    onZoomIn: handleZoomIn,
+    onZoomIn: handleZoomFromRow,
     onSelect: handleSelect,
     onTurnInto: handleTurnInto,
     onDuplicate: handleDuplicateAction,
