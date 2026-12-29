@@ -93,7 +93,7 @@ test.describe('Pages list rows @pages', () => {
 test.describe('Phone drawer footer @mobile @sync @settings', () => {
   test.use(phone)
 
-  test('Sync and Settings are labelled rows as tall as a nav row, sync state in words', async ({
+  test('Sync and Settings are labelled rows as tall as a nav row, with no sync state while no device is paired', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -104,8 +104,9 @@ test.describe('Phone drawer footer @mobile @sync @settings', () => {
 
     await expect(settings).toHaveText('Settings')
     await expect(sync).toContainText('Sync')
-    // The mock pairs no device.
-    await expect(sync.getByText('No devices paired')).toBeVisible()
+    // The mock pairs no device, so there is no state to name.
+    await expect(sync.getByTestId('sync-state')).toHaveText('')
+    await expect(sync).toHaveAccessibleDescription('No devices paired Never synced')
 
     const navHeight = (await nav.boundingBox())?.height
     expect((await settings.boundingBox())?.height).toBe(navHeight)

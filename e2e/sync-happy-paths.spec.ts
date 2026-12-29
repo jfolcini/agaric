@@ -79,8 +79,9 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
   await waitForBoot(page)
   const button = syncButton(page)
   const state = page.getByTestId('sync-state')
-  // A fresh install has no paired device, and the row says so in words.
-  await expect(state).toHaveText('No devices paired')
+  // A fresh install has no paired device, which the row says to a screen
+  // reader and in its tooltip only.
+  await expect(state).toHaveText('')
   await expect(button).toHaveAccessibleDescription('No devices paired Never synced')
   await expect(await syncTooltipLines(page)).toHaveText(['No devices paired', 'Never synced'])
   await button.blur()
@@ -96,7 +97,7 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
 
   await expect(button).toHaveAccessibleName('Sync')
   await expect(state).toHaveAttribute('data-sync-state', 'idle')
-  await expect(state).toHaveText('Never synced')
+  await expect(state).toHaveText('Never')
   await expect(await syncTooltipLines(page)).toHaveText(['Sync all devices', 'Never synced'])
 
   await keepSyncChannels(page)
@@ -113,7 +114,7 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
   await expect.poll(() => syncChannelCount(page)).toBeGreaterThan(0)
   await finishSyncSession(page)
   await expect(state).toHaveAttribute('data-sync-state', 'idle')
-  await expect(state).toHaveText('Last synced just now')
+  await expect(state).toHaveText('just now')
   await expect(button).toHaveAttribute('aria-disabled', 'false')
   await expect(await syncTooltipLines(page)).toHaveText([
     'Sync all devices',

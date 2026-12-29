@@ -7,15 +7,20 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { finishSyncSession } from './domain'
 import {
   activeSheet,
+  emitMockEvent,
   expect,
   expect44,
   ipc,
+  keepSyncChannels,
   openMobileSidebar,
   openPage,
   openPageMobile,
+  pairOnePeer,
   settleBackend,
+  syncChannelCount,
   test,
   waitForBoot,
 } from './helpers'
@@ -289,4 +294,76 @@ test.describe('A sheet with a field on a phone @mobile @journal @pages', () => {
       await expect(page.getByTestId('quick-capture-save')).toBeInViewport({ ratio: 1 })
     })
   })
+})
+
+/** The Sync row names a paired device's sync state in a word or two that fits beside its label. */
+test.describe('The Sync row @sync @mobile', () => {
+  const event = (over: object) => ({ type: 'error', remote_device_id: 'device-b', ...over })
+  const words = {
+    en: ['just now', 'Waiting', 'Failed'],
+    de: ['gerade eben', 'Wartet', 'Fehlgeschlagen'],
+    es: ['ahora mismo', 'En espera', 'Error'],
+    fr: ['à l’instant', 'En attente', 'Échec'],
+    pt: ['agora mesmo', 'Aguardando', 'Falhou'],
+  }
+
+  /** Walk the row in `scope` through the states and expect each word whole. */
+  async function expectWholeWords(page: Page, scope: Locator, language: keyof typeof words) {
+    const state = scope.getByTestId('sync-state')
+    const row = scope.getByRole('button').filter({ has: page.getByTestId('sync-state') })
+    const [now, waiting, failed] = words[language]
+    const expectWhole = async (word: string | RegExp | undefined) => {
+      await expect(state).toHaveText(word ?? '')
+      const cut = await row
+        .locator(':scope > span')
+        .evaluateAll((spans) =>
+          spans.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+        )
+      expect(cut, `${language}: ${word}`).toEqual([])
+      const box = await state.boundingBox()
+      const rowBox = await row.boundingBox()
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+        (rowBox?.x ?? 0) + (rowBox?.width ?? 0),
+      )
+    }
+    await pairOnePeer(page)
+    // A press reads the paired devices.
+    await keepSyncChannels(page)
+    await row.click()
+    await expect.poll(() => syncChannelCount(page)).toBeGreaterThan(0)
+    await finishSyncSession(page)
+    await expectWhole(now)
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 59 * 60_000)
+    await page.clock.runFor(60_000)
+    await expectWhole(/59/)
+    await emitMockEvent(page, 'sync:error', event({ code: 'peer_away', message: 'away' }))
+    await expectWhole(waiting)
+    await emitMockEvent(page, 'sync:error', event({ message: 'Connection refused' }))
+    await expectWhole(failed)
+  }
+
+  for (const language of Object.keys(words) as (keyof typeof words)[]) {
+    test.describe(language, () => {
+      test.beforeEach(async ({ page }) => {
+        await page.clock.install()
+        await page.addInitScript((l) => localStorage.setItem('agaric-language', l), language)
+      })
+
+      test.describe('on a phone', () => {
+        test.use({ ...pixel, viewport: { width: 320, height: 700 } })
+
+        test('fits in the drawer', async ({ page }) => {
+          await page.goto('/')
+          await page.getByTestId('mobile-sidebar-trigger').click()
+          await expectWholeWords(page, page.locator('[data-mobile="true"]'), language)
+        })
+      })
+
+      test('fits in the narrowest sidebar', async ({ page }) => {
+        await page.goto('/')
+        await expect(page.getByTestId('sync-state')).toBeAttached()
+        await expectWholeWords(page, page.locator('[data-slot="sidebar-container"]'), language)
+      })
+    })
+  }
 })

@@ -115,7 +115,9 @@ test.describe('sync says why it waits or stops (#6523) @sync @journal', () => {
     })
 
     await expect(page.getByTestId('sync-panel-waiting')).toHaveText('Waiting for Paired Device')
-    await expect(page.getByText('Waiting', { exact: true })).toBeVisible()
+    const panel = page.getByTestId('settings-panel-sync')
+    await expect(panel.getByText('Waiting', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('sync-state')).toHaveText('Waiting')
     await expect(
       page.getByRole('button', { name: 'Sync', exact: true }),
     ).toHaveAccessibleDescription('Waiting for Paired Device')
