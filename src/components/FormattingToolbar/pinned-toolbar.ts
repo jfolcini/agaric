@@ -69,7 +69,7 @@ export function pinnedToolbarCover(): number {
 export function uncoverCursor(): void {
   const cover = pinnedToolbarCover()
   const view = getActiveEditor()?.view
-  if (cover === 0 || view?.hasFocus() !== true) return
+  if (view?.hasFocus() !== true) return
   const { top, bottom } = view.coordsAtPos(view.state.selection.head)
   if (top >= window.innerHeight || bottom <= window.innerHeight - cover) return
   view.dispatch(view.state.tr.scrollIntoView())
