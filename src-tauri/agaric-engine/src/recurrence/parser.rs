@@ -17,7 +17,7 @@
 
 use agaric_core::error::{AppError, ValidationCode};
 use agaric_store::recurrence_math::{
-    REPEAT_MODE_DOT_PLUS, REPEAT_MODE_PLUS_PLUS, ShiftFailure, normalize_repeat_rule,
+    REPEAT_MODE_DOT_PLUS, REPEAT_MODE_PLUS_PLUS, ShiftFailure, day_of_month, normalize_repeat_rule,
     shift_date_once, split_repeat_rule, try_shift_date_once, validate_repeat_rule_shape,
 };
 
@@ -151,9 +151,7 @@ pub fn shift_date(
         return Ok(None);
     };
     let today = chrono::Local::now().date_naive();
-    let month_day = first_date
-        .and_then(|first| chrono::NaiveDate::parse_from_str(first, "%Y-%m-%d").ok())
-        .map(|first| chrono::Datelike::day(&first));
+    let month_day = first_date.and_then(day_of_month);
 
     let trimmed = normalize_repeat_rule(rule);
 

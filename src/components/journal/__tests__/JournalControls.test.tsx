@@ -408,7 +408,7 @@ describe('JournalControls', () => {
     try {
       useJournalStore.setState({ mode: 'daily', currentDate: new Date(2025, 10, 15) })
       render(<JournalControls />)
-      expect(screen.getByTestId('date-display')).toHaveTextContent(/15\. Nov\.$/)
+      expect(shownTexts()).toEqual(['Sa., 15. Nov.', '15. Nov.'])
     } finally {
       await i18n.changeLanguage('en')
     }

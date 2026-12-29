@@ -60,6 +60,13 @@ fn shift_by_days(base: chrono::NaiveDate, n_days: i64) -> Option<chrono::NaiveDa
     in_calendar_rail(shifted)
 }
 
+/// The day of the month of an ISO `date`, `None` when it is no date.
+#[must_use]
+pub fn day_of_month(date: &str) -> Option<u32> {
+    let date = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    Some(date.day())
+}
+
 /// (b) — shift `base` by `n_months` months, clamping the resulting
 /// day-of-month against the destination month length so e.g. shifting from
 /// `2024-02-29` by 12 months lands on `2025-02-28`.
@@ -536,9 +543,7 @@ pub fn project_block_dates<F>(
         };
         let month_day = match mode {
             REPEAT_MODE_DOT_PLUS => None,
-            _ => first_date
-                .and_then(|first| chrono::NaiveDate::parse_from_str(first, "%Y-%m-%d").ok())
-                .map(|first| first.day()),
+            _ => first_date.and_then(day_of_month),
         };
 
         // Determine the starting point based on mode.
