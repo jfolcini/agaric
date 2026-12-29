@@ -76,6 +76,7 @@ vi.mock('@/components/journal/MonthlyDayCell', () => ({
         data-is-current-month={String(isCurrentMonth)}
         data-agenda-count={String(props['agendaCount'])}
         data-backlink-count={String(props['backlinkCount'])}
+        data-sources={Object.keys(props['agendaCountsBySource'] ?? {}).join()}
         data-detail={JSON.stringify(props['detail'])}
         aria-label={entry.displayDate}
         tabIndex={!isCurrentMonth ? -1 : (tabIndex ?? 0)}
@@ -582,6 +583,30 @@ describe('MonthlyView', () => {
       render(<MonthlyView makeDayEntry={makeDayEntry} />)
       await waitFor(() => expect(detailOf(day).tasks).toHaveLength(1))
       expect(detailOf(day).otherCounts).toEqual({ 'column:scheduled_date': 1 })
+    })
+
+    it('counts a task without a date on its page’s day, under neither date', async () => {
+      const day = '2025-01-20'
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          first_child_for_blocks: () => ({}),
+          list_template_page_ids_in_space: () => [],
+          query_by_property: () => ({
+            items: [
+              makeBlockRow({ id: 'BARE', content: 'Pack', todo_state: 'TODO', page_id: 'DAY' }),
+            ],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
+          batch_resolve: () => [{ id: 'DAY', title: day, block_type: 'page', deleted: false }],
+        }),
+      )
+      mountPane(600)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      const cell = screen.getByTestId(`monthly-cell-${day}`)
+      await waitFor(() => expect(cell).toHaveAttribute('data-agenda-count', '1'))
+      expect(cell).toHaveAttribute('data-sources', 'page')
     })
 
     it('asks for no page that is not there', async () => {

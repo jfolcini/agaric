@@ -154,33 +154,18 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   }, [agendaFilters, refreshKey, invalidationKey, currentSpaceId, today])
 
   // ── Page-title resolution ──────────────────────────────────
-  // The first page of rows brings its own (above); this is for the pages Load
-  // more appends and for the projected entries.
-  // Keyed on `filteredBlocks` and the projected entries' pages, NOT on the
-  // initial-query identity. The fetch effect's deps (`agendaFilters` /
-  // `refreshKey` / `currentSpaceId`) do not change when `loadMoreAgenda`
-  // appends a page, so resolving titles there would render every appended
-  // row's breadcrumb as "Untitled" and, because `groupBy` defaults to 'page',
-  // label its group with the raw page ULID.
-  //
-  // Titles are MERGED, never rebuilt (mirrors DonePanel): a later partial or
-  // failed resolve must not drop a title already resolved for a page that is
-  // still visible from an earlier cursor page. A resolve failure is logged and
-  // degrades to the "Untitled" fallback rather than failing the whole view —
-  // the blocks themselves loaded fine.
+  // Each page of rows brings its own (`titlesOf`); this is for the projected
+  // entries. Titles are MERGED, never rebuilt (mirrors DonePanel): a later
+  // partial or failed resolve must not drop one already resolved for a page that
+  // is still visible from an earlier cursor page.
   //
   // The projected pages ride as an id string: every refetch replaces
   // `projected.entries` with an equal array.
   const projectedPageIds = collectUniquePageIds(projected.entries.map((e) => e.block)).join(',')
   useEffect(() => {
-    if (currentSpaceId == null) return
-    const pageIds = collectUniquePageIds(filteredBlocks)
-    for (const id of projectedPageIds === '' ? [] : projectedPageIds.split(',')) {
-      if (!pageIds.includes(id)) pageIds.push(id)
-    }
-    if (pageIds.length === 0) return
+    if (currentSpaceId == null || projectedPageIds === '') return
     let cancelled = false
-    resolveTitles(currentSpaceId, pageIds)
+    resolveTitles(currentSpaceId, projectedPageIds.split(','))
       .then((titles) => {
         if (cancelled) return
         setAgendaPageTitles((prev) => new Map([...prev, ...titles]))
@@ -191,7 +176,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     return () => {
       cancelled = true
     }
-  }, [filteredBlocks, projectedPageIds, currentSpaceId])
+  }, [projectedPageIds, currentSpaceId])
 
   /**
    * Load the next page of agenda results.
@@ -214,7 +199,9 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           agendaFilters.length > 0
             ? await loadMoreAgendaFilters(agendaFilters, agendaCursor, currentSpaceId, agendaToday)
             : await loadMoreUnfilteredAgenda(agendaCursor, currentSpaceId)
+        const titles = await titlesOf(result.blocks, currentSpaceId)
         if (agendaSignal?.aborted) return
+        setAgendaPageTitles((prev) => new Map([...prev, ...titles]))
         setFilteredBlocks((prev) => appendUniqueBlocks(prev, result.blocks))
         setAgendaHasMore(result.hasMore)
         setAgendaCursor(result.cursor)

@@ -44,9 +44,14 @@ import { useResolveStore } from '@/stores/resolve'
 /** 720 px of grid, where a day is about 100 px wide, and the pane's two 24 px gutters. */
 const WORDS_MIN_PANE_WIDTH = 768
 
-/** The agenda counts a task once a day, by its due date, then its scheduled one, before any property or tag. */
-const sourceOn = (task: BlockRow, day: string): string =>
-  task.due_date === day ? 'column:due_date' : 'column:scheduled_date'
+/**
+ * The agenda counts a task once a day, by its due date, then its scheduled one, before any
+ * property or tag. One without a date is there by its page, and its dot has no date's colour.
+ */
+function sourceOn(task: BlockRow, day: string): string {
+  if (task.due_date === day) return 'column:due_date'
+  return task.scheduled_date ? 'column:scheduled_date' : 'page'
+}
 
 /** `counts`, the agenda's of a day by source, with `change` more of each of `sources`. */
 function recount(

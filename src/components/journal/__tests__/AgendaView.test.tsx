@@ -903,6 +903,29 @@ describe('AgendaView', () => {
     },
   )
 
+  it('draws the rows Load more adds with their pages’ titles too', async () => {
+    mockedExecuteAgendaFilters.mockResolvedValue({ blocks: [], hasMore: true, cursor: 'c2' })
+    mockedLoadMoreAgendaFilters.mockResolvedValueOnce({
+      blocks: [makeBlock({ id: 'B2', page_id: 'DAY_OF_MORE' })],
+      hasMore: false,
+      cursor: null,
+    })
+    const titles = deferred<{ id: string; title: string; block_type: string; deleted: boolean }[]>()
+    mockedBatchResolve.mockReturnValue(titles.promise)
+    render(<AgendaView />)
+    const results = () => screen.getByTestId('agenda-results')
+    await waitFor(() => expect(results()).toHaveAttribute('data-has-more', 'true'))
+    act(() => loadMoreRef.current?.())
+    await waitFor(() => expect(mockedBatchResolve).toHaveBeenCalledTimes(1))
+    expect(results()).toHaveAttribute('data-block-count', '0')
+    await act(async () =>
+      titles.resolve([
+        { id: 'DAY_OF_MORE', title: '2026-11-27', block_type: 'page', deleted: false },
+      ]),
+    )
+    expect(results()).toHaveAttribute('data-block-count', '1')
+  })
+
   // 10b. Load more — no filters routes through loadMoreUnfilteredAgenda,
   // which resumes the merged due/scheduled/undated windows from the
   // composite cursor minted by executeAgendaFilters.

@@ -26,3 +26,5 @@ Specs that pinned the old rules changed with them: the seed's *Ship v2.0 release
 ## Review
 
 An independent review ran the reds and the gates again and had four points. The long address of the new spec had hyphens, so its half of the test could not fail: fixed. Three comments still said "dated that day": fixed. `Ctrl+Enter` on a row that is no task made it one, a page in a reference section among them: the row needs a state now, with a test. And with one day per task the due day no longer shows a task that is planned earlier, in Week, Month and that day's page, which `main` did and the issue does not mention: kept, as the brief asks for one rule in all of them, and said in the PR.
+
+The reviewer bot approved with three notes. The rows *Load more* adds now wait for their titles as the first ones do, and an undated task's dot in Month is no longer the colour of a scheduled date. The third is the due day again: a decision for the maintainer, asked before the merge.
