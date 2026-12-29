@@ -188,8 +188,8 @@ function stepMessage(step: HistoryStep, direction: Direction, text: string): str
 }
 
 /** The text of the step's block where it is on none of the page's stores: a task ticked in a list. */
-async function textElsewhere({ block_id: id }: HistoryStep, elsewhere: string[]): Promise<string> {
-  if (id === null || !elsewhere.includes(id)) return ''
+async function textElsewhere([id]: string[]): Promise<string> {
+  if (id === undefined) return ''
   try {
     return shownText(unwrap(await commands.getBlock(id)).content ?? '')
   } catch (err) {
@@ -240,7 +240,7 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   // The step may have taken the block off the page, or emptied it.
   const textIn = (blocks: typeof before) =>
     shownText(blocks?.get(step.block_id ?? '')?.content ?? '')
-  const text = textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(step, elsewhere))
+  const text = textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(elsewhere))
   const stands = () => buttonTarget(pageId, direction) === target
   if (target === undefined || press < nothingLeftPress || !stands()) return true
 

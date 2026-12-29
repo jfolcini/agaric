@@ -16,6 +16,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { Toaster } from '@/components/ui/sonner'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, OpRef } from '@/lib/bindings'
+import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/stores/page-blocks'
@@ -203,6 +204,7 @@ describe('the message of a page undo or redo (#7599)', () => {
   })
 
   it('says only the kind of change for the page itself', async () => {
+    const warn = vi.spyOn(logger, 'warn')
     const { op_refs } = dispatch('set_property', {
       blockId: PAGE,
       key: 'source',
@@ -218,6 +220,8 @@ describe('the message of a page undo or redo (#7599)', () => {
 
     await undo()
     await expectMessage('Undid property change')
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it.each([

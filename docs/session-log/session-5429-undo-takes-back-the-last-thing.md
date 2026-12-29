@@ -16,6 +16,7 @@ Issue #8019, ten faults around `Ctrl+Z` from the UX review of 1.1.2. The rule th
 
 - **A step without op refs is undone by time.** `undo_page_group` reverts everything of this device within half a second, whatever the stack thinks it holds. The attachment rename recorded none, so its undo took the words typed just before. `rename_attachment` now answers its op refs. Adding or deleting an attachment still records none.
 - **A message lives 8 seconds; the waits of both test runners outlast it.** "The message goes" passes without any fix unless the assertion has a shorter timeout (`SOON` in the specs).
+- Sonner lets a dismissed message go 200 ms later. A test file that ends sooner leaves that timer without a window, and the `undo-shortcuts` mutation run then failed before its first mutant; `page-undo-message.test.tsx` waits for it.
 - A slash command is a step of its own too, so one `Ctrl+Z` leaves `/h2` as text. Making the command and its query one step (E9-05 of the review) is left for later, as the issue says.
 - A `delete_block` replayed as a payload in a conformance fixture stamps row and op apart, so an undo of it needs `"via": "command"`.
 - `PAGE_BROWSER_QUERY_ROOT` and `invalidatePageBrowserData` moved to `src/hooks/derived-caches.ts`; left where they were, `undo-message` closed an import cycle.
