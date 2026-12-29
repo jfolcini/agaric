@@ -981,6 +981,6 @@ frontend	src/editor/page-mode/page-gutter.ts	EqualityOperator	16	1	const onNode 
 # #8031 page-gutter: `inside` of 0 or more is the place before a node, so `nodeAt` finds one; the chain is for the type
 frontend	src/editor/page-mode/page-gutter.ts	OptionalChaining	34	1	const onNode = at.inside >= 0 && view.state.doc.nodeAt(at.inside)?.isAtom === true
 # #8031 page-keys: the keymap always passes the view; the chain is for `Command`'s optional parameter
-frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	52	1	if (!('node' in selection) && !(selection.empty && view?.endOfTextblock('down') === true)) {
+frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	38	1	if (!onBlock && !(selection.empty && view?.endOfTextblock('down') === true)) return false
 # #8031 page-keys: a key named by the mutant's text is one no keyboard sends
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),

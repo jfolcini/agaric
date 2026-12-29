@@ -130,6 +130,18 @@ test.describe('page mode’s keys around a divider, a table and an equation @edi
       .toEqual(['top', '---', 'two', 'one', 'bottom'])
   })
 
+  test('a letter on a link chip the arrows select takes its place', async ({ page }) => {
+    const { pageId: target } = await seedPage(page, 'Chip target', [[0, 'there']])
+    const { pageId } = await open(page, 'Chip selected', [
+      [0, `see [[${target}]] now`],
+      [0, 'bottom'],
+    ])
+    await caret(page, 0, 4)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('x')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['see x now', 'bottom'])
+  })
+
   test('a selected equation wears a ring', async ({ page }) => {
     await open(page, 'Equation selected', [
       [0, 'top'],

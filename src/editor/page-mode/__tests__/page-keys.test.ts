@@ -741,6 +741,26 @@ describe('a selected divider or image', () => {
   const select = (ed: Editor, name: string) =>
     ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, at(ed, name))))
 
+  it('not a selected chip: a letter takes its place, Enter splits there, and Down in a last cell stays', () => {
+    const chip = `#[${C}]`
+    const ed = build([[A, 0, `one ${chip} two`]])
+    select(ed, 'tag_ref')
+    type(ed, 'x')
+    expect(texts(ed)).toEqual(['one x two'])
+    ed.destroy()
+
+    const split = build([[A, 0, `one ${chip} two`]])
+    select(split, 'tag_ref')
+    press(split, 'Enter')
+    expect(texts(split)).toEqual(['one ', ' two'])
+    split.destroy()
+
+    const cell = build([[A, 0, `| x |\n| --- |\n| ${chip} |`]])
+    select(cell, 'tag_ref')
+    press(cell, 'ArrowDown')
+    expect(rowsOf(cell.state.doc)).toHaveLength(1)
+  })
+
   it.each([
     ['horizontalRule', '---'],
     ['image', IMAGE],

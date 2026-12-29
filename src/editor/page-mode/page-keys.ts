@@ -129,7 +129,8 @@ function openLineUnder(state: EditorState, tr: Transaction, index: number): Tran
 /** An empty line under the divider or image `state` has selected; null for any other selection. */
 function underSelected(state: EditorState): Transaction | null {
   const { selection } = state
-  if (!('node' in selection)) return null
+  const name = 'node' in selection ? (selection.node as PMNode).type.name : null
+  if (name !== 'horizontalRule' && name !== 'image') return null
   return openLineUnder(state, state.tr, selection.$from.index(0))
 }
 
@@ -447,9 +448,8 @@ const leavePageEnd: Command = (state, dispatch, view) => {
   if ($from.index(1) !== $from.node(1).childCount - 1) return false
   const cell = tableCaret(state)
   if (cell !== null && cell.row < cell.rows - 1) return false
-  if (!('node' in selection) && !(selection.empty && view?.endOfTextblock('down') === true)) {
-    return false
-  }
+  const onBlock = 'node' in selection && (selection.node as PMNode).isBlock
+  if (!onBlock && !(selection.empty && view?.endOfTextblock('down') === true)) return false
   return writeAtEnd(state, dispatch)
 }
 
