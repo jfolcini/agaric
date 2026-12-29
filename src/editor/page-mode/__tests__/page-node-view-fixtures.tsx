@@ -70,6 +70,7 @@ export class FakeTasks implements PageTaskSource {
   blockOf = (id: string) => this.blocks.get(id)
   propertiesOf = (id: string) => this.properties.get(id) ?? []
   attachmentsOf = (id: string) => this.attachments.of(id)
+  picturesDrawn = (id: string, now: readonly string[]) => this.attachments.drawnIn(id, now)
   refCountOf = (id: string) => this.refCounts.get(id) ?? 0
   tagsOf = (id: string) => this.tags.get(id) ?? []
   restingDayOf = () => this.restingDay
@@ -91,6 +92,12 @@ export class FakeTasks implements PageTaskSource {
   })
   setPriority = vi.fn((id: string, level: '1' | '2' | '3') => {
     this.setBlock(id, { priority: level })
+  })
+  setTodo = vi.fn((ids: string[], state: string | null) => {
+    for (const id of ids) this.setBlock(id, { todo_state: state })
+  })
+  setPriorities = vi.fn((ids: string[], level: '1' | '2' | '3') => {
+    for (const id of ids) this.setBlock(id, { priority: level })
   })
   openDatePicker = vi.fn<(id: string, mode: 'due' | 'schedule') => void>()
   openDateLinkPicker = vi.fn<() => void>()

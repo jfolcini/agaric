@@ -12,6 +12,7 @@ import {
   ipc,
   openPage,
   openPageMobile,
+  pinch,
   pinPdfComment,
   renderedFrame,
   replaceEditorText,
@@ -26,7 +27,8 @@ import {
  * The PDF viewer's page keys (`PdfViewerDialog`): ArrowRight / PageDown go to
  * the next page, ArrowLeft / PageUp to the previous one, Home / End to the
  * first and last. The page indicator shows where the viewer is. Escape ends the
- * tool in use first, and closing with marks that are not saved asks.
+ * tool in use first, and closing with marks that are not saved asks. The pages have the focus from
+ * the start, Ctrl with +, - and 0 sizes them, and Ctrl+F finds in them.
  * On a phone, a finger pulling at the top of page 1 is reading, and closes nothing (#8015).
  *
  * Seed data (tauri-mock): BLOCK_GS_1, the first child of "Getting Started".
@@ -132,6 +134,105 @@ test('Ctrl+Z in the reader is the reader’s, and the page behind keeps its last
   await expect.poll(text).toBe(before)
 })
 
+test.describe('Reading a PDF by keyboard and wheel @attachments', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'three.pdf', 'application/pdf', pdfOfPages(3))
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Open file three.pdf' }).click()
+    await expect(page.getByTestId('pdf-page-indicator')).toHaveText('Page 1 / 3', {
+      timeout: 15000,
+    })
+  })
+
+  const pages = (page: Page) => page.getByTestId('pdf-viewer-container')
+  const scrollTop = (page: Page) => pages(page).evaluate((el) => el.scrollTop)
+  const pageWidth = (page: Page) =>
+    page.locator('.page[data-page-number="1"]').evaluate((el) => el.clientWidth)
+  // pdf.js rounds the width to a pixel either way.
+  const expectFitted = (page: Page, fitted: number) =>
+    expect.poll(async () => Math.abs((await pageWidth(page)) - fitted)).toBeLessThanOrEqual(1)
+
+  test('Space and the arrow down scroll the PDF just opened', async ({ page }) => {
+    const top = await scrollTop(page)
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(top)
+    const afterArrow = await scrollTop(page)
+    await page.keyboard.press('Space')
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(afterArrow + 100)
+    await expect(activeDialog(page)).toBeVisible()
+  })
+
+  test('the buttons and Ctrl with +, - and 0 size the page, and not the app', async ({ page }) => {
+    const fitted = await pageWidth(page)
+    const appZoom = () =>
+      page.evaluate(() => localStorage.getItem('agaric-interface-zoom') ?? 'unset')
+    const before = await appZoom()
+
+    await page.getByRole('button', { name: 'Zoom in' }).click()
+    await expect.poll(() => pageWidth(page)).toBeGreaterThan(fitted)
+    await page.getByRole('button', { name: 'Fit width' }).click()
+    await expectFitted(page, fitted)
+    await page.getByRole('button', { name: 'Zoom out' }).click()
+    await expect.poll(() => pageWidth(page)).toBeLessThan(fitted)
+
+    await page.keyboard.press('Control+0')
+    await expectFitted(page, fitted)
+    await page.keyboard.press('Control+=')
+    await expect.poll(() => pageWidth(page)).toBeGreaterThan(fitted)
+    await page.keyboard.press('Control+0')
+    await page.keyboard.press('Control+-')
+    await expect.poll(() => pageWidth(page)).toBeLessThan(fitted)
+    expect(await appZoom()).toBe(before)
+  })
+
+  test('Ctrl and the wheel size the page about the pointer', async ({ page }) => {
+    const fitted = await pageWidth(page)
+    const { x, y } = await centerOf(pages(page), 'the reader')
+    /** How far down and across the first page the pointer is. */
+    const under = async () => {
+      const box = await page.locator('.page[data-page-number="1"]').boundingBox()
+      if (!box) throw new Error('page 1: no bounding box')
+      return [(x - 200 - box.x) / box.width, (y - box.y) / box.height]
+    }
+    const [across, down] = await under()
+    await page.mouse.move(x - 200, y)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -100)
+    await page.keyboard.up('Control')
+    await expect.poll(() => pageWidth(page)).toBeGreaterThan(fitted)
+    const after = await under()
+    expect(after[0]).toBeCloseTo(across as number, 1)
+    expect(after[1]).toBeCloseTo(down as number, 1)
+  })
+
+  test('Ctrl+F finds a word in the PDF, not in the page behind it', async ({ page }) => {
+    await page.keyboard.press('Control+f')
+    const field = page.getByRole('textbox', { name: 'Find in PDF' })
+    await expect(field).toBeFocused()
+    await expect(page.getByTestId('in-page-find-toolbar')).toHaveCount(0)
+
+    await page.keyboard.type('page')
+    const counter = page.getByTestId('pdf-find-counter')
+    await expect(counter).toHaveText('1 of 3')
+    await expect(page.locator('.textLayer .highlight.selected')).toHaveText('Page')
+    await page.keyboard.press('Enter')
+    await expect(counter).toHaveText('2 of 3')
+    await expect(page.getByTestId('pdf-page-indicator')).toHaveText('Page 2 / 3')
+    await page.keyboard.press('Shift+Enter')
+    await expect(counter).toHaveText('1 of 3')
+    await field.fill('nowhere')
+    await expect(counter).toHaveText('0 of 0')
+
+    // Escape closes the search first, and the pages have the keys again.
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveCount(0)
+    await expect(activeDialog(page)).toBeVisible()
+    await page.keyboard.press('End')
+    await expect(page.getByTestId('pdf-page-indicator')).toHaveText('Page 3 / 3')
+  })
+})
+
 test.describe('Closing the PDF reader keeps what was marked in it @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -227,6 +328,20 @@ test.describe('Closing the PDF reader keeps what was marked in it @attachments',
 test.describe('PDF viewer on a phone @attachments @mobile', () => {
   const { viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = devices['Pixel 7']
   test.use({ viewport, hasTouch, isMobile, deviceScaleFactor, userAgent })
+
+  test('two fingers size the page', async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'three.pdf', 'application/pdf', pdfOfPages(3))
+    await openPageMobile(page, 'Getting Started')
+    await fingerTap(page, page.getByRole('button', { name: 'Open file three.pdf' }))
+    const first = page.locator('.page[data-page-number="1"]')
+    await expect(first).toBeVisible({ timeout: 15000 })
+    const width = () => first.evaluate((el) => el.clientWidth)
+    const fitted = await width()
+    const { x, y } = await centerOf(first, 'the page')
+    await pinch(page, { x, y }, 40, 80)
+    await expect.poll(width).toBeGreaterThan(fitted * 1.5)
+  })
 
   test('a pull at the top of its first page leaves it open', async ({ page }) => {
     await waitForBoot(page)

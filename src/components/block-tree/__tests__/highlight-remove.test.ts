@@ -131,6 +131,30 @@ function refuse(command: 'edit_block' | 'merge_blocks' | 'move_blocks_batch'): v
 }
 
 describe('removeHighlight', () => {
+  it('takes a highlighted picture’s file along, in the same undo step', async () => {
+    const { pageId, blocks } = await pageOf([0, 'the sea'], [0, 'below'])
+    const line = blocks[0] as FlatBlock
+    const { id } = dispatch('add_attachment_with_bytes', {
+      blockId: line.id,
+      filename: 'cat.png',
+      mimeType: 'image/png',
+      bytes: 'aGk=',
+    }) as { id: string }
+    const files = () => dispatch('list_attachments', { blockId: line.id }) as unknown[]
+    const store = mounted[0]?.[1] as PageStore
+    const text = `the sea ![a cat](attachment:${id})`
+    await store.getState().edit(line.id, text)
+    useUndoStore.setState({ pages: new Map() })
+
+    expect(await remove(store.getState().blocks, 3, 2)).toBe(true)
+    expect(await stored(pageId)).toEqual([[0, 'thelow']])
+    expect(files()).toEqual([])
+
+    await useUndoStore.getState().undo(pageId)
+    expect((await stored(pageId))[0]).toEqual([0, text])
+    expect(files()).toHaveLength(1)
+  })
+
   it.each([
     ['a heading and a paragraph join', '# one two', 4, 'three four', 6, ['# one four'], 5],
     ['two quotes join', '> one two', 4, '> three four', 6, ['> one four'], 6],

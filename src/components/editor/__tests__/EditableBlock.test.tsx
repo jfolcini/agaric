@@ -27,7 +27,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { EditableBlock } from '@/components/editor/EditableBlock'
+import { EditableBlock, processFileAttachments } from '@/components/editor/EditableBlock'
 import {
   EditorSurfaceContext,
   type EditorSurfaceProps,
@@ -36,6 +36,7 @@ import { setActiveEditor } from '@/editor/active-editor'
 import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
 import { logger } from '@/lib/logger'
 import { PAGE_DRAG_TYPE } from '@/lib/page-drag'
+import { useUndoStore } from '@/stores/undo'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
 
@@ -221,6 +222,7 @@ vi.mock('@/stores/page-blocks', () => ({
     getState: () => _mockPageStore,
     setState: applyMockPageStoreUpdate,
   }),
+  forEachPageStore: () => undefined,
   trackPageFlush: vi.fn(),
 }))
 
@@ -2590,6 +2592,28 @@ describe('EditableBlock', () => {
 
       expect(insertImage).toHaveBeenCalledWith({ src: 'attachment:ATT_1', alt: 'paste.png' })
     })
+
+    it.each([
+      ['BLK_1', 0],
+      ['BLK_2', 1],
+    ])(
+      'a picture put in the text of the block edited, %s, makes %i step of its own',
+      async (activeBlockId, steps) => {
+        useUndoStore.setState({ pages: new Map() })
+        mockAddAttachmentWithBytes.mockResolvedValueOnce({
+          status: 'ok',
+          data: { id: 'ATT_1', op_refs: [{ device_id: 'DEV', seq: 1 }] },
+        })
+        await processFileAttachments(
+          [makeFile('shot.png', 'image/png')],
+          'PAGE_1',
+          'BLK_1',
+          ((key: string) => key) as never,
+          { editor: makeChainEditor().editor as never, activeBlockId },
+        )
+        expect(useUndoStore.getState().pages.get('PAGE_1')?.undoStack ?? []).toHaveLength(steps)
+      },
+    )
 
     it('does NOT insert an inline node for a non-image file', async () => {
       const { editor, insertImage } = makeChainEditor()

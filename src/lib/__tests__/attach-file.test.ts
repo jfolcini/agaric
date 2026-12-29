@@ -25,10 +25,21 @@ beforeEach(async () => {
 
 it('makes the file one step of undo of its page, which waits for it', async () => {
   const held = heldDuring(vi.mocked(invoke), 'add_attachment_with_bytes')
-  const row = await attachFile(PAGE, BLOCK, NOTE)
-  expect([row.filename, files(), steps()]).toEqual(['a.txt', ['a.txt'], 1])
+  useUndoStore.getState().onNewAction(PAGE, [{ device_id: 'd', seq: 1 }])
+  await attachFile(PAGE, BLOCK, NOTE)
+  expect([files(), steps()]).toEqual([['a.txt'], 2])
+  expect(useUndoStore.getState().pages.get(PAGE)?.undoStack[0]?.refs).toHaveLength(1)
   expect(held).toEqual([true])
   expect(allUndoHolds()).toEqual([])
+})
+
+it('leaves the step to the text the file is shown in', async () => {
+  let holds = 0
+  await attachFile(PAGE, BLOCK, NOTE, () => {
+    holds = allUndoHolds().length
+    return true
+  })
+  expect([files(), steps(), holds]).toEqual([['a.txt'], 0, 1])
 })
 
 it('makes no step of a refused file, and lets undo go on', async () => {

@@ -416,6 +416,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.initFailed': 'Failed to open the PDF viewer',
   'pdfViewer.loadFailed': 'Failed to load PDF',
   'pdfViewer.pageIndicator': 'Page {{current}} / {{total}}',
+  // Translators: fitWidth = button, the page as wide as the viewer. find = button that opens the
+  // viewer's search field, and the field's own label and placeholder; closeFind = its close button.
+  'pdfViewer.fitWidth': 'Fit width',
+  'pdfViewer.find': 'Find in PDF',
+  'pdfViewer.closeFind': 'Close search',
 
   // Translators: PDF viewer toolbar for marking up the PDF. highlight, comment and save are short
   // button texts, each with a longer aria-label (…Label); saving, saved and saveFailed are toasts.

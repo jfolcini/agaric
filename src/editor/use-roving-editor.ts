@@ -91,6 +91,7 @@ import type { PickerItem } from '@/editor/SuggestionList'
 import { TableMoveKeys, toCellBelow } from '@/editor/table-edit'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import type { DocNode } from '@/editor/types'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import { unresolvedBlockLabel, unresolvedBlockRefLabel } from '@/lib/block-title'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { asHighlightColor } from '@/lib/highlight-colors'
@@ -101,6 +102,7 @@ import { logger } from '@/lib/logger'
 import { curatedLowlight } from '@/lib/lowlight-curated'
 import type { TodoState } from '@/lib/task-states'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
+import { picturesEntered, picturesLeft } from '@/stores/removed-pictures'
 
 const suggestionPluginKeys = [
   atTagPickerPluginKey,
@@ -1201,8 +1203,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // schema-invalid JSON; if it did after the refs were advanced, the editor
       // would hold the OLD block's document under the NEW block's id, and the
       // next blur/flush would silently overwrite the new block with it.
+      let pictures: string[]
       try {
         const doc = parse(markdown)
+        pictures = inlineImageIds(doc)
         replaceDocSilently(editor, doc as unknown as Record<string, unknown>)
       } catch (err) {
         logger.warn(
@@ -1221,6 +1225,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       activeBlockIdRef.current = blockId
       originalMarkdownRef.current = markdown
       storedMarkdownRef.current = markdown
+      picturesEntered(blockId, pictures)
       mountCountRef.current += 1
       // Clear undo history so previous block's edits don't leak into this one.
       // We reset the History plugin's internal state directly via setMeta,
@@ -1337,8 +1342,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     cleanupOrphanedPopups()
 
     let delta: ContentDelta | null = null
+    let pictures: string[] = []
     try {
       const json = editor.getJSON() as DocNode
+      pictures = inlineImageIds(json)
       delta = computeLeaveDelta(storedMarkdownRef.current, originalMarkdownRef.current, json)
     } catch (err) {
       // Serialization failed — try plain text fallback to avoid data loss.
@@ -1367,6 +1374,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       originalMarkdownRef.current = ''
       storedMarkdownRef.current = ''
     }
+    if (unmountBlockId !== null) picturesLeft(unmountBlockId, pictures)
 
     logger.debug('editor', 'unmounted', {
       blockId: unmountBlockId,

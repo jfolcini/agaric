@@ -17,6 +17,7 @@
  * - Save adds a child block per new highlight pointing at the copy, and points
  *   the older highlight blocks at it before the original goes
  * - `initialPage` opens the reader on that page
+ * - The pages have the focus at once; the app's zoom and find keys mean the PDF
  * - Closes the dialog on close button click, and asks first when it holds marks that are not saved
  * - axe() accessibility audit
  */
@@ -107,6 +108,9 @@ const mockGetDocument = vi.fn()
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
   getDocument: (...args: unknown[]) => mockGetDocument(...args),
+  TouchManager: class {
+    destroy(): void {}
+  },
 }))
 
 // ─── pdfjs-dist prebuilt viewer component ──────────────────────────────────
@@ -129,6 +133,8 @@ let lastEventBus: MockEventBus | null = null
 class MockPDFViewer {
   setDocument = vi.fn()
   currentPageNumber = 1
+  currentScaleValue = ''
+  updateScale = vi.fn()
   annotationEditorMode: { mode: number } = { mode: 0 }
   eventBus: MockEventBus
   constructor(opts: { eventBus: MockEventBus }) {
@@ -147,6 +153,7 @@ vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
   GenericL10n: class {
     constructor(_lang: string) {}
   },
+  PDFFindController: class {},
   PDFLinkService: class {
     constructor(_opts: unknown) {}
     setViewer(): void {}
@@ -1116,6 +1123,56 @@ describe('PdfViewerDialog', () => {
   })
 
   // ─── Accessibility ───────────────────────────────────────────────────────
+  describe('its keys', () => {
+    /** Presses `init`, and whether the app, which listens on `window`, heard it too. */
+    function appHears(init: KeyboardEventInit): boolean {
+      const app = vi.fn()
+      window.addEventListener('keydown', app)
+      fireEvent.keyDown(document.activeElement ?? document.body, init)
+      window.removeEventListener('keydown', app)
+      return app.mock.calls.length > 0
+    }
+
+    beforeEach(async () => {
+      render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:x" filename="a.pdf" />)
+      await screen.findByTestId('pdf-nav')
+      // The bar shows a moment before the effect that listens for the keys has run.
+      await act(async () => {})
+    })
+
+    it('go to the pages from the start', () => {
+      expect(screen.getByTestId('pdf-viewer-container')).toHaveFocus()
+    })
+
+    it('zoom the PDF and not the app', () => {
+      expect(appHears({ key: '=', ctrlKey: true })).toBe(false)
+      expect(lastViewer?.updateScale).toHaveBeenLastCalledWith({ steps: 1 })
+      expect(appHears({ key: '-', ctrlKey: true })).toBe(false)
+      expect(lastViewer?.updateScale).toHaveBeenLastCalledWith({ steps: -1 })
+      expect(appHears({ key: '0', ctrlKey: true })).toBe(false)
+      expect(lastViewer?.currentScaleValue).toBe('page-width')
+    })
+
+    it('leave the arrows left and right to a page wider than the reader', () => {
+      const pages = screen.getByTestId('pdf-viewer-container')
+      Object.defineProperty(pages, 'scrollWidth', { value: 900 })
+      fireEvent.keyDown(pages, { key: 'ArrowRight' })
+      expect(lastViewer?.currentPageNumber).toBe(1)
+      fireEvent.keyDown(pages, { key: 'PageDown' })
+      expect(lastViewer?.currentPageNumber).toBe(2)
+    })
+
+    it('open the search, which Escape closes before the reader', async () => {
+      const user = userEvent.setup()
+      expect(appHears({ key: 'f', ctrlKey: true })).toBe(false)
+      const field = screen.getByRole('textbox', { name: t('pdfViewer.find') })
+      expect(field).toHaveFocus()
+      await user.keyboard('{Escape}')
+      expect(field).not.toBeInTheDocument()
+      expect(screen.getByTestId('pdf-viewer-container')).toHaveFocus()
+    })
+  })
+
   it('has no a11y violations when open', async () => {
     const { container } = render(
       <PdfViewerDialog

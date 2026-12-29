@@ -337,9 +337,10 @@ for (const theme of THEMES) {
 
 /** The surface's current `translate(x, y) scale(z)`, as numbers. */
 async function surfaceTransform(surface: Locator) {
-  const transform = await surface.evaluate((el) => (el as HTMLElement).style.transform)
-  const [x, y, z] = (transform.match(/-?[\d.]+/g) ?? []).map(Number)
-  return { x: x ?? Number.NaN, y: y ?? Number.NaN, z: z ?? Number.NaN }
+  return surface.evaluate((el) => {
+    const { e: x, f: y, a: z } = new DOMMatrix((el as HTMLElement).style.transform)
+    return { x, y, z }
+  })
 }
 
 async function boxOf(locator: Locator) {
@@ -563,14 +564,36 @@ test.describe('diagram viewer gestures outside the diagram (desktop) @editor @mo
     await page.keyboard.down('Control')
     await page.mouse.wheel(0, -100)
     await page.keyboard.up('Control')
+    // One notch of the wheel.
     await expect
-      .poll(async () => (await surfaceTransform(surface)).z)
-      .toBeCloseTo(fitted.z + 0.25, 2)
+      .poll(async () => (await surfaceTransform(surface)).z / fitted.z)
+      .toBeCloseTo(Math.exp(0.2), 2)
 
     await page.mouse.down()
     await page.mouse.move(outside.x - 40, outside.y, { steps: 4 })
     await page.mouse.up()
     expect((await surfaceTransform(surface)).x).toBeLessThan(0)
+  })
+
+  test('Ctrl + wheel keeps the node it is on under the pointer', async ({ page }) => {
+    await waitForBoot(page)
+    await seedSearchBlocks(page, [{ content: WIDE_FLOWCHART }])
+    await openPage(page, 'Projects')
+    const host = page.locator('.group\\/diagram:has([data-testid="mermaid-diagram"])')
+    const { viewer } = await openViewer(page, host, false)
+    await viewer.evaluate((el) =>
+      Promise.all(el.getAnimations().map((opening) => opening.finished)),
+    )
+    const surface = page.getByTestId('diagram-viewer-surface')
+    const fitted = await boxOf(surface)
+    const at = { x: fitted.x + fitted.width * 0.9, y: fitted.cy }
+    await page.mouse.move(at.x, at.y)
+    await page.keyboard.down('Control')
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100)
+    await page.keyboard.up('Control')
+    await expect.poll(async () => (await boxOf(surface)).width / fitted.width).toBeGreaterThan(2.5)
+    const { x, width } = await boxOf(surface)
+    expect((at.x - x) / width).toBeCloseTo(0.9, 2)
   })
 })
 

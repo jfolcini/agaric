@@ -35,6 +35,7 @@ import { dropDraft } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { pictureInserted } from '@/stores/removed-pictures'
 import { latestUndoEntry } from '@/stores/undo'
 import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
@@ -178,25 +179,25 @@ export async function processFileAttachments(
       ? notify.loading(t('blockTree.attachingFileMessage', { filename: info.filename }))
       : undefined
     try {
-      const row = await attachFile(pageId, blockId, {
-        filename: info.filename,
-        mimeType: info.mimeType,
-        blob: file,
-      })
-      if (progressToastId !== undefined) notify.dismiss(progressToastId)
+      const attached = { filename: info.filename, mimeType: info.mimeType, blob: file }
       // An image becomes an INLINE image node referencing the attachment
       // by id, but only while THIS block's editor is the mounted one (so the
       // node lands in the doc the user is editing, not a stale/other block). A
       // non-image, or an image dropped onto an unmounted block, stays a plain
       // block attachment.
-      const editor = rovingEditor.editor
-      if (isImageMime(info.mimeType) && editor !== null && rovingEditor.activeBlockId === blockId) {
+      await attachFile(pageId, blockId, attached, (row) => {
+        const { editor, activeBlockId } = rovingEditor
+        if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
+          return false
         editor
           .chain()
           .focus()
           .insertImage({ src: attachmentRef(row.id), alt: info.filename })
           .run()
-      }
+        pictureInserted(blockId, row)
+        return true
+      })
+      if (progressToastId !== undefined) notify.dismiss(progressToastId)
       notify.success(t('blockTree.attachedFileMessage', { filename: info.filename }))
     } catch (err) {
       if (progressToastId !== undefined) notify.dismiss(progressToastId)
