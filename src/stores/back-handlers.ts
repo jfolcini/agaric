@@ -42,11 +42,12 @@ export function isOverlayOpen(): boolean {
 
 /**
  * Whether a dialog or a sheet covers the page, so that a shortcut of the app would change what is
- * under it. The command palette does not count: its shortcuts switch it, and it leaves the page.
+ * under it. The command palette's own does not count: its shortcuts switch it, and it leaves the
+ * page.
  */
 export function isPageCovered(): boolean {
-  if (useCommandPaletteStore.getState().open) return false
-  return document.querySelector('[data-slot$="-overlay"][data-state="open"]') !== null
+  const covers = document.querySelectorAll('[data-slot$="-overlay"][data-state="open"]').length
+  return covers > (useCommandPaletteStore.getState().open ? 1 : 0)
 }
 
 /**

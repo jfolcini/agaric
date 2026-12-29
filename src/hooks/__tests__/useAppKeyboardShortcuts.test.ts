@@ -908,6 +908,18 @@ describe('useAppKeyboardShortcuts — a window over the page', () => {
   })
 
   it.each([
+    ['the palette alone leaves the page to its shortcuts', 1, 'search'],
+    ['the palette over a window does not', 2, 'journal'],
+  ] as const)('%s', (_what, windows, view) => {
+    useNavigationStore.setState({ currentView: 'journal' })
+    useCommandPaletteStore.setState({ open: true })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    for (let i = 0; i < windows; i++) openWindow()
+    fireEvent.keyDown(window, { key: 'F', ctrlKey: true, shiftKey: true })
+    expect(useNavigationStore.getState().currentView).toBe(view)
+  })
+
+  it.each([
     ['Ctrl+F', { key: 'f' }],
     ['Ctrl+N', { key: 'n' }],
     ['Ctrl+Tab', { key: 'Tab' }],

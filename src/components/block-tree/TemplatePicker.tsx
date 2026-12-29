@@ -68,6 +68,8 @@ export function TemplatePicker({
   return (
     <Popover
       open
+      // A click beside it closes it and presses nothing under it.
+      modal
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
@@ -80,7 +82,7 @@ export function TemplatePicker({
         aria-label={t('slash.templatePicker')}
         data-editor-portal=""
         // There is no trigger to hand focus back to, so it goes to the editor,
-        // unless a click outside already put it somewhere.
+        // unless the pick already put it somewhere.
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           if (focusIsFree() && editor && !editor.isDestroyed) editor.commands.focus()

@@ -137,14 +137,15 @@ describe('TemplatePicker', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('a click outside closes it', async () => {
-    const user = userEvent.setup()
+  it('a click outside closes it, and nothing outside takes one', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
     render(
       <>
         <p>Outside</p>
         {picker()}
       </>,
     )
+    expect(document.body.style.pointerEvents).toBe('none')
     await user.click(screen.getByText('Outside'))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -172,8 +173,8 @@ describe('TemplatePicker', () => {
     expect(focusEditor).toHaveBeenCalledTimes(1)
 
     rerender(ui(true))
-    screen.getByRole('button', { name: 'Other' }).focus()
     rerender(ui(false))
+    screen.getByRole('button', { name: 'Other' }).focus()
     await settled()
     expect(focusEditor).toHaveBeenCalledTimes(1)
   })
