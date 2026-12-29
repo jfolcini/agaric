@@ -144,6 +144,7 @@ function dropAt(
 /**
  * Each control hangs off a point on the table's edge, on the side away from the cells. The
  * padding is the gap to that edge; on touch it holds the target's overhang (`touch-hit-area`).
+ * A tablet's column handle reaches over the line above the table: the cells are what is edited.
  */
 const PLACED = 'fixed z-40 p-0.5 coarse:p-1'
 const OUTSIDE = {

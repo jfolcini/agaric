@@ -252,7 +252,40 @@ for (const mode of MODES) {
   })
 }
 
-test.describe('an equation just written @editor', () => {
+test.describe('equations and the keys between blocks @editor', () => {
+  for (const [from, key, to] of [
+    ['before', 'ArrowDown', 'after'],
+    ['after', 'ArrowUp', 'before'],
+  ] as const) {
+    /** Press `key` in the block `from`, into the block of `content`, whose LaTeX stays closed. */
+    const arrowInto = async (page: Page, content: string) => {
+      await waitForBoot(page)
+      const { id, row } = await open(page, 'Blocks', content)
+      await row.locator('.katex').first().waitFor()
+      await clickInto(page, page.getByText(from, { exact: true }))
+      await page.keyboard.press('Home')
+      await page.keyboard.press(key)
+      await expect(row.locator('.ProseMirror-focused')).toBeVisible()
+      await caretSettled(page)
+      await expect(page.getByTestId('math-source-input')).toHaveCount(0)
+      return { id, row }
+    }
+
+    test(`${key} goes through a line that starts with an equation`, async ({ page }) => {
+      const content = '$x + y + z$ is it'
+      const { id } = await arrowInto(page, content)
+      await page.keyboard.press(key)
+      await expect(page.locator('.ProseMirror-focused')).toHaveText(to)
+      await blurEditors(page)
+      expect(await stored(page, id)).toBe(content)
+    })
+
+    test(`${key} selects a display equation and leaves it closed`, async ({ page }) => {
+      const { row } = await arrowInto(page, '$$\nx + 1\n$$')
+      await expect(row.locator('.ProseMirror-selectednode')).toBeVisible()
+    })
+  }
+
   test('Enter closes its LaTeX, and pressed again starts the next block', async ({ page }) => {
     await waitForBoot(page)
     const { id, row } = await open(page, 'Blocks', '$$\na\n$$')

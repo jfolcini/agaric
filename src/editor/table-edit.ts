@@ -179,7 +179,7 @@ export function addTableColumnAtEnd(editor: Editor): boolean {
 export function toCellBelow(state: EditorState, tr: Transaction): boolean {
   const at = tableCaret(state)
   if (at === null) return false
-  if (at.row === at.rows - 1) addRow(closeHistory(tr), wholeTable(state, at), at.rows)
+  if (at.row === at.rows - 1) addRow(tr, wholeTable(state, at), at.rows)
   caretIn(tr, at.tablePos, at.row + 1, at.col).scrollIntoView()
   return true
 }
@@ -201,12 +201,16 @@ function leaveSelectedText(view: EditorView, at: TableCaret, step: number): bool
   return true
 }
 
-/** The rows of `text` in columns split by tabs, as a spreadsheet copies cells; null for other text. */
+/**
+ * The rows of `text` in columns split by tabs, as a spreadsheet copies cells; null for other
+ * text, indented lines among it.
+ */
 function tabRows(text: string): string[][] | null {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
   const rows = lines.map((line) => line.split('\t'))
   const width = (rows[0] as string[]).length
-  return width > 1 && rows.every((row) => row.length === width) ? rows : null
+  const cells = width > 1 && rows.every((row) => row.length === width)
+  return cells && rows.some((row) => row[0] !== '') ? rows : null
 }
 
 /**

@@ -476,5 +476,9 @@ describe('pastesCells', () => {
     expect(holdsCells('', 'a\tb\nc')).toBe(false)
     expect(holdsCells('', 'a\nb')).toBe(false)
     expect(holdsCells('', '\tindented\nline')).toBe(false)
+    // Indented lines, but not cells whose first column is empty in some rows.
+    expect(holdsCells('', '\tnote')).toBe(false)
+    expect(holdsCells('', '\tone\n\ttwo')).toBe(false)
+    expect(holdsCells('', '\tb\nc\td')).toBe(true)
   })
 })

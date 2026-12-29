@@ -403,7 +403,7 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it after the opening fence; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
-A line longer than the column wraps, and `Tab` indents the code by two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
+A line longer than the column wraps, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.

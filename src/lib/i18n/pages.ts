@@ -611,7 +611,7 @@ export const pages: Record<string, string> = {
     '{{count}} blocks you were editing were deleted elsewhere. Your text is kept as new blocks.',
   'pageMode.switchedToBlocks': '{{reason}} This page is back in block mode.',
 
-  // Translators: Page mode floating toolbars over a link, a table or a code block: their
+  // Translators: Page mode floating toolbars over a link or a code block: their
   // screen-reader names (aria-label), the code block's "Copy code" button (tooltip and aria-label)
   // and its toasts.
   'pageMode.linkActions': 'Link actions',

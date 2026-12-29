@@ -14,6 +14,10 @@ Issue #8021: eleven faults of tables, equations, code and diagrams in block and 
 - `PageTableBubble` is deleted: the toolbar's *Table* menu shows wherever it did.
 - **A diagram's source writes its caret back when it shows** (R2-01, added to the issue while the branch was in review). The caret is set while the source is hidden: WebKit drops it always, Chromium after *Show diagram*. Clearing the browser's selection first makes ProseMirror's `focus` write its own.
 
+- **Only a click opens an equation, not an arrow into it** (`textPointAtLine`). The independent review found that the click's mapping, shared with the arrows, had made Arrow Up and Down open the LaTeX.
+- **Lines that all start with a tab are indented text, not cells** (`tabRows`), also from the review: one such line pasted in a cell overwrote two.
+- **A touch tablet keeps its handles**, though the column's reaches over the line above the table: the issue decides for a phone and a mouse only.
+
 ## Traps
 
 - `Range` against `pre.parentElement` said that code fitted before the fix: a `ScrollArea`'s inner box grows with its content. The test measures against the block's row.
@@ -21,7 +25,7 @@ Issue #8021: eleven faults of tables, equations, code and diagrams in block and 
 
 ## What ran
 
-- `e2e/table-math-code-edit.spec.ts` against `main`'s sources: 27 of 28 fail. *One click on an equation opens its LaTeX* passes there in page mode, where only block mode had the fault.
+- `e2e/table-math-code-edit.spec.ts` against `main`'s sources: 27 of 32 fail. *One click on an equation opens its LaTeX* passes there in page mode, where only block mode had the fault; the four on the arrows guard against a regression of this branch.
 - vitest over `src/editor`, `src/components/editor`, `editor-toolbar`, `canvas`, `RichContentRenderer`, `src/lib/i18n` and `src/lib/__tests__`: green.
 - The editor, table, paste and page-mode specs on the built app: green after three repairs. `math-katex.spec.ts` found the Enter fault above; `table-cell-paragraphs-6530.spec.ts` asserted the old Enter in a cell; the new spec blurred the editor before it had the focus back from the LaTeX field, which now has its own wait (`closeSource`), five repeats green.
 - Stryker on the changed lines of `html-paste`, `page-keys` and `page-paste`: no survivor. One on `page-paste` showed that a special case for a file beside the cells could never run, so it was deleted.

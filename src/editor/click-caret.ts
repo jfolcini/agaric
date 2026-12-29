@@ -170,7 +170,17 @@ export function textPointAtClick(
   x: number,
   y: number,
 ): TextPoint | null {
-  const on = clickedNode(root, document.elementFromPoint(x, y))
+  return pointUnder(root, content, x, y, clickedNode(root, document.elementFromPoint(x, y)))
+}
+
+/** The point at `x, y`, which is `on` where that is a node without text. */
+function pointUnder(
+  root: Element,
+  content: string,
+  x: number,
+  y: number,
+  on: ClickedNode | null,
+): TextPoint | null {
   if (on !== null) return { textOffset: 0, bias: 'after', on }
   const at = caretAt(x, y)
   if (at === null || !root.contains(at.node)) return null
@@ -180,7 +190,8 @@ export function textPointAtClick(
 /**
  * The point in `content`'s text at viewport `x` on the first or last line of
  * `root`, its static render, as a click there would read it: where Arrow Down
- * or Arrow Up lands keeping the caret's x. `x` is held inside `root`.
+ * or Arrow Up lands keeping the caret's x. `x` is held inside `root`. On an equation it is
+ * the text beside it, as only a click opens one's LaTeX.
  * `null` when the render shows none of the document's text.
  */
 export function textPointAtLine(
@@ -203,7 +214,9 @@ export function textPointAtLine(
   if (rect === undefined) return null
   const box = root.getBoundingClientRect()
   const left = Math.min(Math.max(x, box.left + 1), box.right - 1)
-  return textPointAtClick(root, content, left, (rect.top + rect.bottom) / 2)
+  const y = (rect.top + rect.bottom) / 2
+  const on = clickedNode(root, document.elementFromPoint(left, y))
+  return pointUnder(root, content, left, y, on !== null && 'equation' in on ? null : on)
 }
 
 /** The position of the `index`th node of `doc` that `is` says, or null. */
