@@ -412,6 +412,20 @@ describe('the line of text a press is on', () => {
     expect(onLineOfText(twoLines(), y)).toBe(expected)
   })
 
+  it('counts a blank line and a picture as lines', () => {
+    const root = document.createElement('div')
+    root.innerHTML = 'one<br><b></b><img alt="">'
+    vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function (this: Range) {
+      const { nodeName } = this.startContainer.childNodes[this.startOffset] as Node
+      const top = { '#text': 10, BR: 30, B: 50, IMG: 70 }[nodeName] ?? 0
+      return [new DOMRect(0, top, 50, 10)] as unknown as DOMRectList
+    })
+    expect(onLineOfText(root, 32)).toBe(32)
+    expect(onLineOfText(root, 44)).toBe(35)
+    expect(onLineOfText(root, 55)).toBe(35)
+    expect(onLineOfText(root, 72)).toBe(72)
+  })
+
   it('is where the press was when there is no text', () => {
     expect(onLineOfText(document.createElement('div'), 7)).toBe(7)
   })

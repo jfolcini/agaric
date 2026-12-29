@@ -14,7 +14,11 @@ import {
 import { onLineOfText } from '@/editor/click-caret'
 
 /** The height of a press on `view`, moved onto the line of text nearest to it. */
-export function pressedLine(view: EditorView, { clientX: left, clientY }: MouseEvent): number {
+export function pressedLine(view: EditorView, event: MouseEvent): number {
+  const { clientX: left, clientY } = event
+  // Under a cell's text `posAtCoords` answers with the end of its row, next to the row below.
+  const cell = (event.target as Element).closest('td, th')
+  if (cell !== null) return onLineOfText(cell, clientY)
   const hit = view.posAtCoords({ left, top: clientY })
   if (hit === null) return clientY
   const { node } = view.domAtPos(Selection.near(view.state.doc.resolve(hit.pos)).from)

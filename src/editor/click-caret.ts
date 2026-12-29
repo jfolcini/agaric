@@ -164,16 +164,18 @@ export function clickedNode(root: Element, element: Element | null): ClickedNode
 }
 
 /**
- * `y`, or the middle of the line of `root`'s text nearest to it when `y` is on none. Above and
- * below its lines the browser puts the caret at an end of the block, not under the pointer.
+ * `y`, or the middle of the line of `root` nearest to it when `y` is on none. Above and below its
+ * lines the browser puts the caret at an end of the block, not under the pointer. A blank line
+ * holds a `br` and no text, and a picture is a line too.
  */
 export function onLineOfText(root: Node, y: number): number {
   let nearest = y
   let distance = Infinity
   const range = document.createRange()
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    range.selectNodeContents(node)
+    if (node instanceof Element && !node.matches('br, img')) continue
+    range.selectNode(node)
     for (const { top, bottom } of range.getClientRects()) {
       const off = Math.max(top - y, y - bottom)
       if (off <= 0) return y
@@ -193,9 +195,8 @@ export function textPointAtClick(
   y: number,
 ): TextPoint | null {
   const pressed = document.elementFromPoint(x, y)
-  // A picture is no line of text, and a cell's lines are not its neighbours'.
-  const lines = pressed?.closest('td, th') ?? root
-  const line = pressed?.localName === 'img' ? y : onLineOfText(lines, y)
+  // A cell's lines are not its neighbours'.
+  const line = onLineOfText(pressed?.closest('td, th') ?? root, y)
   return pointUnder(root, content, x, line, clickedNode(root, pressed))
 }
 

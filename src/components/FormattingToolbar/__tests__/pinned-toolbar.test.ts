@@ -87,4 +87,15 @@ describe('caretRoom', () => {
     document.documentElement.setAttribute('data-pointer', '')
     expect(caretRoom()).toEqual({ threshold: 0, margin: 5 })
   })
+  it.each([
+    [600, { threshold: 24, margin: 48 }],
+    [118, { threshold: 22.5, margin: 22.5 }],
+    [40, { threshold: 0, margin: 0 }],
+  ])('fits a scroller of %i px with the toolbar at its foot', (height, room) => {
+    layOut(`<div style="overflow-y: auto">${BAR}</div>`)
+    window.getSelection()?.removeAllRanges()
+    vi.stubGlobal('innerHeight', height)
+    expect(caretRoom()).toEqual(room)
+    vi.unstubAllGlobals()
+  })
 })
