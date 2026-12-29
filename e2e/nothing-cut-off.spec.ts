@@ -8,9 +8,11 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeSheet,
   expect,
   expect44,
   ipc,
+  openMobileSidebar,
   openPage,
   openPageMobile,
   settleBackend,
@@ -203,5 +205,88 @@ test.describe('Edit as Markdown on a phone @pages @markdown @mobile', () => {
     await page.getByRole('tab', { name: 'Preview' }).tap()
     const words = page.getByTestId('page-source-preview-block').getByText(text)
     expect((await boxOf(words)).width).toBeGreaterThan(200)
+  })
+})
+
+test.describe('A sheet with a field on a phone @mobile @journal @pages', () => {
+  /** The part of `field` on the screen once every scroller round it has clipped it. */
+  const visibleHeight = (field: Locator) =>
+    field.evaluate((el) => {
+      let { top, bottom } = el.getBoundingClientRect()
+      top = Math.max(top, 0)
+      bottom = Math.min(bottom, window.innerHeight)
+      for (let box = el.parentElement; box; box = box.parentElement) {
+        if (getComputedStyle(box).overflowY === 'visible') continue
+        const r = box.getBoundingClientRect()
+        top = Math.max(top, r.top)
+        bottom = Math.min(bottom, r.bottom)
+      }
+      return Math.round(bottom - top)
+    })
+
+  test.describe('held sideways', () => {
+    test.use({
+      ...pixel,
+      viewport: { width: 915, height: 412 },
+      screen: { width: 915, height: 412 },
+    })
+
+    /** The keyboard comes up and leaves the window `height` px. */
+    async function raiseKeyboard(page: Page, height: number) {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 915,
+        height,
+        screenWidth: 915,
+        screenHeight: 412,
+        deviceScaleFactor: 1,
+        mobile: true,
+      })
+      await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height)
+    }
+
+    for (const height of [190, 240]) {
+      test(`Quick capture shows its field and Capture with ${height} px left`, async ({ page }) => {
+        await waitForBoot(page)
+        await page.getByTestId('phone-nav-capture').click()
+        const field = page.getByTestId('quick-capture-textarea')
+        await expect(field).toBeFocused()
+        await raiseKeyboard(page, height)
+        await expect.poll(() => visibleHeight(field)).toBeGreaterThanOrEqual(70)
+        for (const id of ['quick-capture-save', 'quick-capture-cancel']) {
+          await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
+        }
+      })
+    }
+
+    test('New page shows its field and Create with 190 px left', async ({ page }) => {
+      await waitForBoot(page)
+      const drawer = await openMobileSidebar(page)
+      await drawer.getByRole('button', { name: 'New page', exact: true }).click()
+      const sheet = activeSheet(page)
+      const field = sheet.getByRole('textbox')
+      await expect(field).toBeFocused()
+      await raiseKeyboard(page, 190)
+      await expect.poll(() => visibleHeight(field)).toBeGreaterThanOrEqual(36)
+      await expect(sheet.getByRole('button', { name: 'Create' })).toBeInViewport({ ratio: 1 })
+    })
+  })
+
+  test.describe('upright', () => {
+    test.use(pixel)
+
+    test('the capture field grows with the note and has no drag corner', async ({ page }) => {
+      await waitForBoot(page)
+      await page.getByTestId('phone-nav-capture').click()
+      const field = page.getByTestId('quick-capture-textarea')
+      const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}`).join('\n')
+      await field.fill(lines(9))
+      const cut = () => field.evaluate((el) => el.scrollHeight - el.clientHeight)
+      expect(await cut(), 'nine lines are all in view').toBe(0)
+      expect(await field.evaluate((el) => getComputedStyle(el).resize)).toBe('none')
+      await field.fill(lines(60))
+      expect(await cut(), 'sixty scroll in the field').toBeGreaterThan(0)
+      await expect(page.getByTestId('quick-capture-save')).toBeInViewport({ ratio: 1 })
+    })
   })
 })

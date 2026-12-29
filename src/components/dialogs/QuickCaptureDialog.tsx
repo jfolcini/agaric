@@ -215,7 +215,9 @@ export function QuickCaptureDialog({
                   void handleSubmit()
                 }
               }}
+              // The height where the engine has no `field-sizing`; elsewhere the field grows.
               rows={4}
+              className="field-sizing-content min-h-[calc(4lh+1.125rem)] max-h-[40dvh] short:coarse:min-h-[40dvh]"
               data-testid="quick-capture-textarea"
             />
           </form>
