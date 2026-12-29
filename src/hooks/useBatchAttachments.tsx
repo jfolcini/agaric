@@ -49,6 +49,7 @@ import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation
 import type { AttachmentRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { printWaitsFor } from '@/lib/print-fill'
 
 interface BatchAttachmentsValue {
   /**
@@ -228,8 +229,7 @@ export function BatchAttachmentsProvider({ blockIds, children }: ProviderProps):
       for (const id of idsToFetch) inFlight.delete(id)
       setLoading(inFlight.size > 0)
     }
-    commands
-      .listAttachmentsBatch(idsToFetch)
+    printWaitsFor(commands.listAttachmentsBatch(idsToFetch))
       .then((result) => unwrap(result))
       .then((record) => {
         if (generation !== generationRef.current) return

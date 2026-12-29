@@ -73,6 +73,8 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
   }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Quick Notes')
+    // The page on screen is not among the recent ones.
+    await openPageMobile(page, 'Getting Started')
     await openSearchSheetRecents(page)
 
     const toggle = recentBookmarkToggle(page, 'Quick Notes')
@@ -174,6 +176,7 @@ test.describe('on a desktop @search', () => {
   }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
+    await openPage(page, 'Quick Notes')
     await page.keyboard.press('ControlOrMeta+k')
     await expect(page.getByTestId('command-palette-input')).toBeFocused()
     const toggle = recentBookmarkToggle(page, 'Getting Started')

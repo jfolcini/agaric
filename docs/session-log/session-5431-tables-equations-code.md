@@ -23,6 +23,7 @@ Issue #8021: eleven faults of tables, equations, code and diagrams in block and 
 
 - `Range` against `pre.parentElement` said that code fitted before the fix: a `ScrollArea`'s inner box grows with its content. The test measures against the block's row.
 - On the Vite dev server two tests of `page-mode-bubbles.spec.ts` (Copy code, a same-page link) fail on `main` too; they pass on the built app.
+- #8022 landed meanwhile with a print rule that found code's ground by the `ScrollArea` this branch removes. Git merged both without a conflict; only `print-page.spec.ts` on the merged tree showed it. The rule names the ground (`.bg-muted`) now.
 
 ## What ran
 

@@ -35,6 +35,7 @@ import { axe } from 'vitest-axe'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { type NamedPage, pageNameHandlers } from '@/__tests__/helpers/page-names'
 import { CommandPalette as Palette } from '@/components/common/CommandPalette'
 import { PALETTE_DEBOUNCE_MS } from '@/components/palette/constants'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
@@ -254,6 +255,7 @@ beforeEach(() => {
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
       ...bookmarkInvokeHandlers(held),
+      ...pageNameHandlers(),
       list_all_tags_in_space: () => tagsOfSpace,
       // A page row that stays chosen for a moment is read ahead.
       load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
@@ -1845,6 +1847,50 @@ describe('CommandPalette — view-switch announcement (#2944)', () => {
   })
 })
 
+describe('CommandPalette — commands mode and the settings', () => {
+  it.each([
+    // The commands first, the command that is lit among them.
+    ['quick capture', ['quick-capture', 'setting-settings.quickCapture.label']],
+    ['dark mode', ['toggle-theme', 'setting-settings.themeLabel']],
+    // A section found by another word than its name is no better than a row.
+    ['hotkeys', ['settings-keyboard']],
+    ['calendar', ['go-month']],
+    ['help', ['keyboard-shortcuts', 'setting-help.referenceTitle']],
+  ])('">%s" lists %j first', (typed, ids) => {
+    openPalette()
+    render(<CommandPalette />)
+    const input = screen.getByTestId('command-palette-input')
+    fireEvent.change(input, { target: { value: '>' } })
+    fireEvent.change(input, { target: { value: typed } })
+    const rows = screen.getAllByRole('option')
+    expect(rows.slice(0, ids.length).map((row) => row.dataset['testid'])).toEqual(
+      ids.map((id) => `palette-cmd-${id}`),
+    )
+    expect(rows[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('lists no setting that a phone does not have', () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    openPalette()
+    render(<CommandPalette />)
+    const input = screen.getByTestId('command-palette-input')
+    fireEvent.change(input, { target: { value: '>' } })
+    fireEvent.change(input, { target: { value: 'quick capture' } })
+    expect(screen.getAllByRole('option').map((row) => row.dataset['testid'])).toEqual([
+      'palette-cmd-quick-capture',
+    ])
+    agent.mockRestore()
+  })
+
+  it('lists no single setting before anything is typed', () => {
+    openPalette()
+    render(<CommandPalette />)
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: '>' } })
+    expect(screen.getByTestId('palette-cmd-settings-appearance')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-commands-settings')).toBeNull()
+  })
+})
+
 describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
   afterEach(() => {
     setPlatform(ORIGINAL_PLATFORM)
@@ -2717,7 +2763,7 @@ describe('CommandPalette — instant local rendering (#2853)', () => {
     }
   })
 
-  it('keeps recents visible (filtered by the live prefix) during the loading window, then replaces them once FTS groups arrive', async () => {
+  it('keeps the recents, whole, until the first answer, and that answer until the next one', async () => {
     vi.useFakeTimers()
     try {
       seedRecentPagesStore([
@@ -2738,8 +2784,11 @@ describe('CommandPalette — instant local rendering (#2853)', () => {
       expect(screen.getByTestId('palette-recent-PAGE_APPLE')).toBeInTheDocument()
       expect(screen.getByTestId('palette-recent-PAGE_BANANA')).toBeInTheDocument()
 
+      const recents = () =>
+        screen.queryAllByTestId(/^palette-recent-PAGE_/).map((row) => row.dataset['testid'])
       const input = screen.getByTestId('command-palette-input')
       fireEvent.change(input, { target: { value: 'app' } })
+      expect(recents()).toEqual(['palette-recent-PAGE_APPLE', 'palette-recent-PAGE_BANANA'])
       // Flush the debounce so the IPC fires (and hangs on `resolveIpc`),
       // flipping `loading` true with no groups yet.
       await act(async () => {
@@ -2749,12 +2798,7 @@ describe('CommandPalette — instant local rendering (#2853)', () => {
       // under `vi.useFakeTimers()` — the state is already flushed
       // synchronously by the `act` above, so assert directly.
       expect(screen.getByTestId('palette-loading-status')).toHaveTextContent('Searching…')
-      // Recents are STILL shown during this debounce+IPC window — but
-      // now filtered by the live "app" prefix: "Apple Notes" matches,
-      // "Banana Bread" does not.
-      expect(screen.getByTestId('palette-recents-group')).toBeInTheDocument()
-      expect(screen.getByTestId('palette-recent-PAGE_APPLE')).toBeInTheDocument()
-      expect(screen.queryByTestId('palette-recent-PAGE_BANANA')).not.toBeInTheDocument()
+      expect(recents()).toEqual(['palette-recent-PAGE_APPLE', 'palette-recent-PAGE_BANANA'])
 
       // The FTS response lands — real groups supersede the local
       // recents. Switch to real timers before `waitFor` (which polls
@@ -2765,6 +2809,15 @@ describe('CommandPalette — instant local rendering (#2853)', () => {
         expect(screen.getByTestId('palette-page-header-PAGE_APP')).toBeInTheDocument()
       })
       expect(screen.queryByTestId('palette-recents-group')).not.toBeInTheDocument()
+      expect(screen.getByTestId('palette-escalation-footer')).toBeInTheDocument()
+
+      // The next letter's search runs: neither its rows nor the last row blinks.
+      fireEvent.change(input, { target: { value: 'appl' } })
+      await waitFor(() =>
+        expect(screen.getByTestId('palette-loading-status')).toHaveTextContent('Searching…'),
+      )
+      expect(screen.getByTestId('palette-page-header-PAGE_APP')).toBeInTheDocument()
+      expect(screen.getByTestId('palette-escalation-footer')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -2832,10 +2885,23 @@ describe('CommandPalette — Create page when nothing matches', () => {
     ['trash', ['go-trash']],
     ['open TRASH', ['go-trash']],
     ['agen', ['go-agenda', 'settings-agent']],
-    ['back', ['navigate-back']],
-    // Another name it has finds it as well.
-    ['theme', ['toggle-theme']],
-    ['restore', ['go-trash']],
+    // Another name it has finds it as well, and so does a setting's.
+    ['back', ['navigate-back', 'setting-data.mirrorFolderLabel', 'setting-data.snapshotLabel']],
+    ['theme', ['toggle-theme', 'setting-settings.themeLabel']],
+    ['dark mode', ['toggle-theme', 'setting-settings.themeLabel']],
+    ['restore', ['go-trash', 'setting-data.snapshotLabel']],
+    ['backup', ['setting-data.snapshotLabel']],
+    ['zoom', ['setting-settings.zoomLabel']],
+    ['calendar', ['go-month', 'setting-settings.weekStartLabel']],
+    [
+      'export',
+      [
+        'export-page-markdown',
+        'setting-data.importFolderLabel',
+        'setting-data.exportCurrentSpaceLabel',
+      ],
+    ],
+    ['help', ['keyboard-shortcuts', 'setting-help.referenceTitle', 'setting-help.howToTitle']],
   ])('lists the commands %j names above Create page', async (query, ids) => {
     await typeQuery(query)
     expect(commandIds()).toEqual(ids.map((id) => `palette-cmd-${id}`))
@@ -2910,9 +2976,9 @@ describe('CommandPalette — Create page when nothing matches', () => {
         target: { value: 'settings' },
       })
       // Neither before the search starts nor while it runs.
-      expect(commandIds()).toEqual([])
+      expect(screen.queryByTestId('palette-matching-commands')).toBeNull()
       await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
-      expect(commandIds()).toEqual([])
+      expect(screen.queryByTestId('palette-matching-commands')).toBeNull()
       await act(async () => resolve(partitionedResp([makePageRow('P', title)], [])))
       const rows = screen.getAllByRole('option')
       expect(rows.slice(0, 2).map((row) => row.dataset['testid'])).toEqual(first)
@@ -3026,6 +3092,7 @@ describe('CommandPalette — Create page when nothing matches', () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
         ...bookmarkInvokeHandlers(held),
+        ...pageNameHandlers(),
         list_all_tags_in_space: () =>
           new Promise<TagCacheRow[]>((resolve) => {
             answer = resolve
@@ -3099,5 +3166,322 @@ describe('CommandPalette — Create page when nothing matches', () => {
     await typeQuery('Roadmap 2027')
     expect(screen.getByTestId('palette-create-page')).toBeInTheDocument()
     expect(await axe(screen.getByTestId('command-palette'))).toHaveNoViolations()
+  })
+})
+
+describe('CommandPalette — the row Enter takes', () => {
+  /** Each search waits until the test answers it, by its text. */
+  function holdSearches(): (query: string, pages: SearchRow[]) => Promise<void> {
+    const waiting = new Map<string, (r: PartitionedResp) => void>()
+    mockedSearchBlocksPartitioned.mockImplementation(
+      ({ query }) => new Promise((resolve) => waiting.set(query, resolve)),
+    )
+    return async (query, pages) => {
+      await waitFor(() => expect(waiting.has(query)).toBe(true))
+      await act(async () => waiting.get(query)?.(partitionedResp(pages, [])))
+    }
+  }
+  const input = () => screen.getByTestId('command-palette-input')
+  const type = (value: string) => fireEvent.change(input(), { target: { value } })
+  const lit = () =>
+    screen
+      .queryAllByRole('option')
+      .filter((row) => row.getAttribute('aria-selected') === 'true')
+      .map((row) => row.dataset['testid'])
+  const openPageTitle = () => {
+    const { tabs, activeTabIndex } = useTabsStore.getState()
+    return tabs[activeTabIndex]?.pageStack.at(-1)?.title
+  }
+
+  let rerender: (ui: React.ReactElement) => void
+  beforeEach(() => {
+    seedOneTab()
+    // Tests above put a spy in its place.
+    useTabsStore.setState({ navigateToPage: useTabsStore.getInitialState().navigateToPage })
+    openPalette()
+    ;({ rerender } = render(<CommandPalette />))
+  })
+
+  it('waits for the answer to the typed text, never the rows of the one before', async () => {
+    const answer = holdSearches()
+    type('roadmap')
+    await answer('roadmap', [makePageRow('ROAD', 'Roadmap')])
+    type('recipes')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(openPageTitle()).toBe('Current')
+    await answer('recipes', [makePageRow('REC', 'Recipes')])
+    expect(openPageTitle()).toBe('Recipes')
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
+  it('waits from an empty field too, and opens behind for Ctrl+Enter', async () => {
+    const answer = holdSearches()
+    type('recipes')
+    fireEvent.keyDown(input(), { key: 'Enter', ctrlKey: true })
+    await answer('recipes', [makePageRow('REC', 'Recipes')])
+    expectOpenedBehind('REC', 'Recipes')
+  })
+
+  it('is forgotten when the text changes', async () => {
+    const answer = holdSearches()
+    type('recipe')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    type('recipes')
+    await answer('recipes', [makePageRow('REC', 'Recipes')])
+    expect(lit()).toEqual(['palette-page-header-REC'])
+    expect(openPageTitle()).toBe('Current')
+  })
+
+  it('is taken back by Escape, though the palette is still on its way out', async () => {
+    const answer = holdSearches()
+    rerender(<Palette open />)
+    type('recipes')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+    act(() => useCommandPaletteStore.getState().close())
+    await answer('recipes', [makePageRow('REC', 'Recipes')])
+    expect(openPageTitle()).toBe('Current')
+  })
+
+  it.each([
+    { isComposing: true },
+    // WebKit ends the composition before the Enter that confirms it.
+    { keyCode: 229 },
+  ])('is no answer while an input method composes (%j)', async (composing) => {
+    const answer = holdSearches()
+    type('recipes')
+    fireEvent.keyDown(input(), { key: 'Enter', ...composing })
+    await answer('recipes', [makePageRow('REC', 'Recipes')])
+    expect(openPageTitle()).toBe('Current')
+  })
+
+  it('runs the tag in # mode once the typed text is answered', async () => {
+    type('#')
+    await waitFor(() => expect(useCommandPaletteStore.getState().mode).toBe('tags'))
+    let resolve!: (r: Awaited<ReturnType<typeof searchBlocks>>) => void
+    mockedSearchBlocks.mockReturnValue(
+      new Promise((r) => {
+        resolve = r
+      }),
+    )
+    type('garde')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalled())
+    await act(async () =>
+      resolve({
+        items: [{ ...makePageRow('T1', 'garden'), block_type: 'tag' }],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+    )
+    await waitFor(() =>
+      expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden'),
+    )
+  })
+
+  it('is the first row of an answer in which none of the last rows is left', async () => {
+    const answer = holdSearches()
+    type('r')
+    await answer(
+      'r',
+      ['Ra', 'Ruby notes', 'Rust notes'].map((title) => makePageRow(title, title)),
+    )
+    expect(lit()).toEqual(['palette-page-header-Ra'])
+    type('rec')
+    await answer(
+      'rec',
+      ['Recipes', 'Records'].map((title) => makePageRow(title, title)),
+    )
+    expect(lit()).toEqual([screen.getAllByRole('option')[0]?.dataset['testid']])
+  })
+
+  it.each([{ key: 'ArrowDown' }, { key: 'j', ctrlKey: true }])(
+    'stays the one %j chose while the answer lands, if it is still there',
+    async (move) => {
+      const answer = holdSearches()
+      const [road, ruby, rust] = ['Ra', 'Rab', 'Raby'].map((title) => makePageRow(title, title))
+      type('r')
+      await answer('r', [road, ruby, rust] as SearchRow[])
+      type('ra')
+      fireEvent.keyDown(input(), move)
+      expect(lit()).toEqual(['palette-page-header-Rab'])
+      await answer('ra', [road, ruby] as SearchRow[])
+      expect(lit()).toEqual(['palette-page-header-Rab'])
+      fireEvent.keyDown(input(), { key: 'Enter' })
+      expect(openPageTitle()).toBe('Rab')
+    },
+  )
+
+  it('waits for the tags again when # mode is entered a second time', async () => {
+    const tags = {
+      items: [Object.assign(makePageRow('T1', 'garden'), { block_type: 'tag' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    }
+    mockedSearchBlocks.mockResolvedValueOnce(tags)
+    type('#')
+    await screen.findByTestId('palette-tag-T1')
+    act(() => useCommandPaletteStore.getState().setMode('search'))
+    let resolve!: (r: typeof tags) => void
+    mockedSearchBlocks.mockReturnValue(
+      new Promise((r) => {
+        resolve = r
+      }),
+    )
+    type('#')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await act(async () => resolve(tags))
+    expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden')
+  })
+
+  it('is the first row after each change of mode', async () => {
+    act(() => {
+      seedRecentPagesStore(
+        ['One', 'Two', 'Three'].map((title) => ({
+          pageId: title,
+          title,
+          visitedAt: '2026-05-01T00:00:00Z',
+        })),
+      )
+    })
+    mockedSearchBlocks.mockResolvedValue({
+      items: ['garden', 'grass'].map((name) =>
+        Object.assign(makePageRow(name, name), { block_type: 'tag' }),
+      ),
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    const first = () => [screen.getAllByRole('option')[0]?.dataset['testid']]
+    for (const prefix of ['>', '#', '?', '#']) {
+      type(prefix)
+      await waitFor(() => expect(useCommandPaletteStore.getState().query).toBe(''))
+      if (prefix === '#') await screen.findByTestId('palette-tag-garden')
+      expect([prefix, lit()]).toEqual([prefix, first()])
+      act(() => useCommandPaletteStore.getState().setMode('search'))
+      expect(screen.getByTestId('palette-recents-group')).toBeInTheDocument()
+      expect([`${prefix} left`, lit()]).toEqual([`${prefix} left`, first()])
+    }
+  })
+
+  it('is the page to link, after [[ typed where Ctrl+O opened the palette', async () => {
+    act(() => useCommandPaletteStore.setState({ pagesFirst: true }))
+    const answer = holdSearches()
+    type('[[rec')
+    await answer('rec', [makePageRow('REC', 'Recipes')])
+    expect(lit()).toEqual(['palette-page-header-REC'])
+  })
+
+  it('is the first recent page that is not on screen', async () => {
+    act(() => {
+      useCommandPaletteStore.getState().close()
+      useNavigationStore.setState({ currentView: 'page-editor' })
+      seedRecentPagesStore([
+        { pageId: 'BEFORE', title: 'Before', visitedAt: '2026-05-01T00:00:00Z' },
+        { pageId: 'CUR', title: 'Current', visitedAt: '2026-05-02T00:00:00Z' },
+      ])
+      openPalette()
+    })
+    expect(screen.queryByTestId('palette-recent-CUR')).toBeNull()
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(openPageTitle()).toBe('Before')
+  })
+
+  it.each([
+    [true, 'palette-page-header-MEET'],
+    [false, 'palette-cmd-new-meeting'],
+  ])('with pagesFirst %j, "meet" lights %s', async (pagesFirst, row) => {
+    act(() => useCommandPaletteStore.setState({ pagesFirst }))
+    const answer = holdSearches()
+    type('meet')
+    await answer('meet', [makePageRow('MEET', 'Team meetings'), makePageRow('IN', 'Unmeetable')])
+    expect(lit()).toEqual([row])
+    const rows = screen.getAllByRole('option').map((option) => option.dataset['testid'])
+    expect(rows.filter((id) => id === 'palette-page-header-MEET')).toHaveLength(1)
+    // "meet" begins no word of this one, so it stays below the commands.
+    expect(rows.indexOf('palette-page-header-IN')).toBeGreaterThan(
+      rows.indexOf('palette-cmd-new-meeting'),
+    )
+  })
+})
+
+describe('CommandPalette — pages by name', () => {
+  function withPages(pages: NamedPage[]): void {
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        ...bookmarkInvokeHandlers(held),
+        ...pageNameHandlers(pages),
+        list_all_tags_in_space: () => [],
+        load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+      }),
+    )
+  }
+  const type = (value: string) =>
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value } })
+
+  it('puts a page with a short name first, though the search does not return it', async () => {
+    withPages([
+      { id: 'HR', title: 'HR' },
+      // Its letters are in order, but apart: no match for a palette row.
+      { id: 'FAR', title: 'House repairs' },
+    ])
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('CHRIS', 'Chris')], []),
+    )
+    openPalette()
+    render(<CommandPalette />)
+    type('hr')
+    const row = await screen.findByTestId('palette-page-header-HR')
+    expect(screen.getAllByRole('option')[0]).toBe(row)
+    expect(screen.getByTestId('palette-page-header-CHRIS')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-page-header-FAR')).toBeNull()
+  })
+
+  it('finds a page by its alias, names the alias, and puts it first when typed whole', async () => {
+    withPages([{ id: 'GIFTS', title: 'Christmas presents', aliases: ['Xmas'] }])
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('PARTY', 'Xmas party')], []),
+    )
+    openPalette()
+    render(<CommandPalette />)
+    type('xmas')
+    const row = await screen.findByTestId('palette-page-header-GIFTS')
+    expect(row).toHaveTextContent('Christmas presents')
+    expect(within(row).getByTestId('palette-alias-match-tag')).toHaveTextContent('alias: Xmas')
+    expect(screen.getAllByRole('option')[0]).toBe(row)
+    expect(await axe(screen.getByTestId('command-palette'))).toHaveNoViolations()
+  })
+
+  it('keeps the search’s own rows when matching the names fails', async () => {
+    const fail = () => {
+      throw new Error('no names')
+    }
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        ...bookmarkInvokeHandlers(held),
+        list_all_tags_in_space: () => [],
+        load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+        list_all_pages_in_space: fail,
+        search_blocks: fail,
+        list_page_aliases_by_prefix: fail,
+      }),
+    )
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('REC', 'Recipes')], []),
+    )
+    openPalette()
+    render(<CommandPalette />)
+    type('recipes')
+    expect(await screen.findByTestId('palette-page-header-REC')).toBeInTheDocument()
+    expect(warn).toHaveBeenCalledWith(
+      'CommandPalette',
+      'matching page names failed',
+      undefined,
+      expect.any(Error),
+    )
+    warn.mockRestore()
   })
 })

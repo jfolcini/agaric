@@ -17,6 +17,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import { HYDRATION_ROWS_PER_FRAME, useViewportObserver } from '@/hooks/useViewportObserver'
+import { PRINT_FILL } from '@/lib/print-fill'
 
 // -- Minimal renderHook (no external deps needed) -----------------------------
 
@@ -1158,6 +1159,21 @@ describe('useViewportObserver', () => {
   })
 
   // ── #5329: rows past the initial window start as placeholders ─────────────
+
+  it.each([PRINT_FILL, 'beforeprint'])('shows every row from %s to afterprint', (event) => {
+    const { result, unmount } = renderHook(() => useViewportObserver())
+    const row = makeEl('A')
+    act(() => result.current.createObserveRef('A')(row))
+    act(() => MockIntersectionObserver.instances[0]?.reportAll(false))
+    expect(result.current.isOffscreen('A')).toBe(true)
+
+    act(() => void window.dispatchEvent(new Event(event)))
+    expect(result.current.isOffscreen('A')).toBe(false)
+
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(result.current.isOffscreen('A')).toBe(true)
+    unmount()
+  })
 
   it('counts an unattached row as off-screen only when it starts off-screen (#5329)', () => {
     const { result, unmount } = renderHook(() => useViewportObserver())

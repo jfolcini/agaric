@@ -36,7 +36,7 @@
 
 import { Calendar, FilePlus2 } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -75,6 +75,7 @@ import { type PaletteAction, PaletteActionMenu } from '@/components/palette/Pale
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
 import { TagRow, TagsModeBody } from '@/components/palette/TagsModeBody'
+import { type PageNames, usePageNames } from '@/components/palette/usePageNames'
 import { Alert } from '@/components/ui/alert'
 import {
   Command,
@@ -109,8 +110,10 @@ import { openNewPageDialog } from '@/lib/overlay-events'
 import { requireActiveScope } from '@/lib/space-scope'
 import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
+import { wordsBegin } from '@/lib/word-starts'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
+import { pageOnScreen } from '@/stores/page-on-screen'
 import { removeExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 import {
   type RecentPage,
@@ -126,6 +129,18 @@ import { type PaletteMode, useCommandPaletteStore } from '@/stores/useCommandPal
 
 /** Where a picked page opens: in the active tab, in a tab behind it, or in a new tab brought to the front. */
 type OpenIn = 'here' | 'behind' | 'new-tab'
+
+/** What a search found, with the text it was for, so rows are never taken for another text's. */
+interface Answer {
+  /** `''` before the first answer. */
+  readonly query: string
+  readonly linkMode: boolean
+  readonly pages: readonly Pick<SearchBlockRow, 'id' | 'content'>[]
+  readonly blocks: readonly SearchBlockRow[]
+  readonly aliases: PageNames['aliases']
+}
+
+const NO_ANSWER: Answer = { query: '', linkMode: false, pages: [], blocks: [], aliases: [] }
 
 export function CommandPalette({ open }: { open: boolean }): React.ReactElement {
   const { t } = useTranslation()
@@ -169,9 +184,12 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
           // the sheet keeps its full height instead of shrinking to its rows.
           parts.isMobile ? 'h-dvh' : 'top-[12dvh] translate-y-0',
         )}
-        // Stop the dialog from auto-focusing its close button on open;
-        // we want focus on the input.
-        onOpenAutoFocus={(e: Event) => e.preventDefault()}
+        // The input, not the close button. `PaletteBody` focuses it on mount, but over another
+        // dialog that is too early: that one's focus trap is not paused yet and takes it back.
+        onOpenAutoFocus={(e: Event) => {
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).querySelector('input')?.focus()
+        }}
         // preventDefault when the action menu owns Escape; the menu's
         // own keydown handler will close itself, leaving the palette
         // open.
@@ -187,6 +205,13 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
       </Content>
     </Root>
   )
+}
+
+const MOVE_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
+
+/** Whether cmdk moves its choice on this key; Ctrl+J, K, N and P are its other arrows. */
+function movesChoice(e: React.KeyboardEvent): boolean {
+  return MOVE_KEYS.has(e.key) || (e.ctrlKey && ['j', 'k', 'n', 'p'].includes(e.key))
 }
 
 const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
@@ -253,6 +278,7 @@ export function PaletteBody({
     previousFocusedElement,
     previousSelectionRange,
     newTab: opensNewTab,
+    pagesFirst,
     reopenHeldCaret,
   } = useCommandPaletteStore(
     useShallow((s) => ({
@@ -265,6 +291,7 @@ export function PaletteBody({
       previousFocusedElement: s.previousFocusedElement,
       previousSelectionRange: s.previousSelectionRange,
       newTab: s.newTab,
+      pagesFirst: s.pagesFirst,
       reopenHeldCaret: s.reopenHeldCaret,
     })),
   )
@@ -363,8 +390,9 @@ export function PaletteBody({
   // Surface real IPC failures (non-cancellation) once per session via a
   // toast. Logger still captures every failure.
   const surfaceFailureOnce = useFailedOnce()
-  const [pages, setPages] = useState<SearchBlockRow[]>([])
-  const [blocks, setBlocks] = useState<SearchBlockRow[]>([])
+  const [answer, setAnswer] = useState(NO_ANSWER)
+  const { pages, blocks, aliases } = answer
+  const findPageNames = usePageNames()
   // The space's tags, for the one whose whole name is typed: the search finds pages and blocks only.
   const [tags, setTags] = useState<readonly TagCacheRow[]>([])
   useEffect(() => {
@@ -381,11 +409,6 @@ export function PaletteBody({
       })
   }, [spaceIsReady, currentSpaceId, tagsGen])
 
-  // `loading` gates the escalation footer + the no-results empty copy so
-  // neither mounts between debounce-settle and IPC-resolve. Otherwise the
-  // escalation footer can register with cmdk before the search results do, and
-  // cmdk's `selectFirstItem` snaps highlight onto the footer (stealing Enter
-  // from the page header).
   const [loading, setLoading] = useState(false)
 
   // `[[page]]` autocomplete sub-mode — only active inside `'search'` mode.
@@ -425,10 +448,7 @@ export function PaletteBody({
       setLoading(false)
       return
     }
-    // A null space means "don't search" (searchBlocksPartitioned
-    // rejects an empty scope). `spaceIsReady` can be true while `currentSpaceId`
-    // is still null, so guard on the id too.
-    if (!spaceIsReady || currentSpaceId == null) return
+    if (!spaceIsReady) return
     if (effectiveQuery.length === 0) {
       // Also invalidate any in-flight search and drop the loading shimmer.
       // Without the bump, the previous keystroke's `searchBlocksPartitioned`
@@ -436,9 +456,14 @@ export function PaletteBody({
       // UNDER the recents/welcome empty state (groups render regardless of
       // query length).
       searchGen.next()
-      setPages([])
-      setBlocks([])
+      setAnswer(NO_ANSWER)
       setLoading(false)
+      return
+    }
+    const nothing = { ...NO_ANSWER, query: effectiveQuery, linkMode }
+    // `spaceIsReady` can be true with no space, and `searchBlocksPartitioned` rejects that scope.
+    if (currentSpaceId == null) {
+      setAnswer(nothing)
       return
     }
     const gen = searchGen.next()
@@ -446,21 +471,27 @@ export function PaletteBody({
 
     const spaceId = currentSpaceId
 
-    const fetchPromise = searchBlocksPartitioned({
-      query: effectiveQuery,
-      pageLimit: PAGE_QUERY_LIMIT,
-      blockLimit: linkMode ? LINK_MODE_BLOCK_LIMIT : BLOCK_QUERY_LIMIT,
-      spaceId,
-    }).then((resp) => ({
-      pages: { items: resp.pages.items },
-      blocks: { items: resp.blocks.items },
-    }))
-
-    fetchPromise
-      .then(({ pages: p, blocks: b }) => {
+    Promise.all([
+      searchBlocksPartitioned({
+        query: effectiveQuery,
+        pageLimit: PAGE_QUERY_LIMIT,
+        blockLimit: linkMode ? LINK_MODE_BLOCK_LIMIT : BLOCK_QUERY_LIMIT,
+        spaceId,
+      }),
+      findPageNames(effectiveQuery),
+    ])
+      .then(([found, named]) => {
         if (!searchGen.isCurrent(gen)) return
-        setPages(p.items)
-        setBlocks(b.items)
+        setAnswer({
+          query: effectiveQuery,
+          linkMode,
+          pages: [
+            ...found.pages.items,
+            ...named.pages.map(({ id, title }) => ({ id, content: title })),
+          ],
+          blocks: found.blocks.items,
+          aliases: named.aliases,
+        })
         setLoading(false)
       })
       .catch((err) => {
@@ -477,8 +508,7 @@ export function PaletteBody({
         )
         // Once-per-session toast for real failures.
         surfaceFailureOnce('palette:search', () => notify.error(t('search.failed')))
-        setPages([])
-        setBlocks([])
+        setAnswer(nothing)
         setLoading(false)
       })
   }, [
@@ -488,6 +518,7 @@ export function PaletteBody({
     spaceIsReady,
     currentSpaceId,
     searchGen,
+    findPageNames,
     surfaceFailureOnce,
     t,
   ])
@@ -515,21 +546,25 @@ export function PaletteBody({
     ),
   )
 
-  // Enter inserts the first link row, so until the typed text is answered only
-  // the older rows it is in stay up.
-  const linkAnswered = !loading && effectiveQuery === linkQuery
+  // Whether the rows are those of the typed text; the answer for it may still be on its way.
+  const upToDate = answer.query === liveQuery && answer.linkMode === linkMode
+
+  // Until the typed text is answered, link mode keeps only the older rows it is in.
+  const older = linkMode && !upToDate
   const rankedPages = useMemo(
     () =>
-      linkMode && !linkAnswered
-        ? pages.filter((page) => matchesSearchFolded(page.content ?? '', linkQuery))
-        : pages,
-    [pages, linkMode, linkAnswered, linkQuery],
+      older ? pages.filter((page) => matchesSearchFolded(page.content ?? '', linkQuery)) : pages,
+    [pages, older, linkQuery],
+  )
+  const rankedAliases = useMemo(
+    () => (older ? aliases.filter((row) => matchesSearchFolded(row.alias, linkQuery)) : aliases),
+    [aliases, older, linkQuery],
   )
 
   // Merge → group → blended FTS+fuzzy ranking → cap.
   const groups = useMemo(
-    () => mergeAndRankGroups(rankedPages, blocks, liveQuery, blockPageTitles),
-    [rankedPages, blocks, liveQuery, blockPageTitles],
+    () => mergeAndRankGroups(rankedPages, blocks, liveQuery, blockPageTitles, rankedAliases),
+    [rankedPages, blocks, liveQuery, blockPageTitles, rankedAliases],
   )
 
   // Recent pages — empty-state list when no query, sourced from the reactive
@@ -541,7 +576,11 @@ export function PaletteBody({
   // the sidebar's Bookmarks section.
   const { starredIds: bookmarkedIds, toggle: toggleBookmark } = useStarredPages()
   const recentPageRefs = useRecentPagesStore((s) => selectRecentPagesForSpace(s, currentSpaceId))
-  const recents: RecentPage[] = recentPageRefs.map(toRecentPage)
+  // Without the page on screen: Enter would open what is already there.
+  const onScreen = pageOnScreen()?.pageId
+  const recents: RecentPage[] = recentPageRefs
+    .map(toRecentPage)
+    .filter((page) => page.id !== onScreen)
 
   // Recent search TERMS (distinct from recent pages). Surfaced in the mobile
   // empty state so a tap re-runs a prior query. Mobile only: desktop search
@@ -677,6 +716,33 @@ export function PaletteBody({
 
   // The row Enter runs, `value` of its CommandItem.
   const [choice, setChoice] = useState('')
+  const listRef = useRef<HTMLDivElement>(null)
+  // Whether the arrow keys chose that row since the text last changed.
+  const arrowedRef = useRef(false)
+  // Whether Enter waits for the answer to the typed text.
+  const enterWaitsRef = useRef(false)
+  const [tagsAnsweredFor, setTagsAnsweredFor] = useState<string | null>(null)
+  const answerPending =
+    mode === 'search'
+      ? liveQuery.length > 0 && !upToDate
+      : mode === 'tags' && tagsAnsweredFor !== trimmedQuery
+
+  useEffect(() => {
+    arrowedRef.current = false
+    enterWaitsRef.current = false
+  }, [query, mode])
+
+  // cmdk scrolls to the row that was lit before this one.
+  useEffect(() => {
+    if (arrowedRef.current) rowOf(choice)?.scrollIntoView({ block: 'nearest' })
+  }, [choice])
+
+  function listRows(): HTMLElement[] {
+    return [...(listRef.current?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [])]
+  }
+  function rowOf(value: string): HTMLElement | undefined {
+    return listRows().find((row) => row.dataset['value'] === value)
+  }
 
   // cmdk's `onValueChange` fires whenever the active row changes (arrow keys OR
   // mouse hover). `page:`/`recent:` values carry a page id
@@ -738,8 +804,16 @@ export function PaletteBody({
   function handleListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter') {
       newTabRef.current = e.metaKey || e.ctrlKey
+      // The rows on screen are another text's; `takeAnswer` runs the row this one gets.
+      // oxlint-disable-next-line typescript/no-deprecated -- WebKit marks the Enter that confirms an input method's word by keyCode 229 alone
+      const composing = e.nativeEvent.isComposing || e.keyCode === 229
+      if (answerPending && !arrowedRef.current && !composing) {
+        e.preventDefault()
+        enterWaitsRef.current = true
+      }
       return
     }
+    if (movesChoice(e)) arrowedRef.current = true
     if (e.key === 'Backspace') {
       // Backspace on an empty input in commands mode returns to search mode
       // (mirrors VSCode's Cmd+P ↔ Cmd+Shift+P toggle).
@@ -878,87 +952,51 @@ export function PaletteBody({
     handleBlockRowAction(actionId, rowId, where)
   }
 
-  // Local substring filter over the in-memory recents, applied whenever the
-  // recents/recent-searches groups are shown mid-typing (see
-  // `showRecents`/`showRecentSearches` below). `.includes('')` is `true` for any
-  // string, so it is a no-op on the cold-open (empty query) path.
-  const liveQueryLower = trimmedQuery.toLowerCase()
-  const filteredRecents = recents.filter((p) => p.title.toLowerCase().includes(liveQueryLower))
-  const filteredRecentSearches = recentSearches.filter((term) =>
-    term.toLowerCase().includes(liveQueryLower),
-  )
-
-  // Empty / no-result detection for the search-mode placeholder. Recents stay
-  // up (filtered by `liveQueryLower` above) through the
-  // `loading && groups.length === 0` window — debounce-fired, IPC in-flight, no
-  // local rows re-ranked into `groups` yet — so the panel has a non-blank first
-  // frame sourced entirely from memory. The moment real `groups` land,
-  // `groups.length > 0` flips this off. `!linkMode` keeps this scoped to plain
-  // search — link-autocomplete has its own `showNoLinkMatch` empty state.
-  const showRecents =
-    mode === 'search' &&
-    !linkMode &&
-    (query.length === 0 || (loading && groups.length === 0)) &&
-    filteredRecents.length > 0
-  // Recent search terms, mobile-only. Same relaxed gate as `showRecents` above.
-  const showRecentSearches =
-    phoneLayout &&
-    mode === 'search' &&
-    !linkMode &&
-    (query.length === 0 || (loading && groups.length === 0)) &&
-    filteredRecentSearches.length > 0
-  const showNoLinkMatch = linkMode && linkAnswered && groups.length === 0 && linkQuery.length > 0
+  // What an empty search shows stays up until the first answer, and an answer until the next one,
+  // so the panel keeps its height while the typing goes on.
+  const plainSearch = mode === 'search' && !linkMode
+  const showsAnswer = plainSearch && answer.query !== '' && trimmedQuery.length > 0
+  const showsStart = plainSearch && !showsAnswer
+  const showRecents = showsStart && recents.length > 0
+  // Recent search terms, mobile-only.
+  const showRecentSearches = phoneLayout && showsStart && recentSearches.length > 0
+  const showNoLinkMatch = linkMode && upToDate && groups.length === 0 && linkQuery.length > 0
   // A cold open with nothing recent lists the Navigate commands on a desktop. The placeholder and
   // the mode row's hint say what to type, so no third hint sits above them.
-  const showNavigateCommands =
-    !phoneLayout &&
-    mode === 'search' &&
-    query.length === 0 &&
-    !showRecents &&
-    !showRecentSearches &&
-    !linkMode
-  const showNoResults =
-    mode === 'search' &&
-    !linkMode &&
-    !loading &&
-    trimmedQuery.length > 0 &&
-    groups.length === 0 &&
-    debouncedQuery.length > 0
-  // Escalation footer — search mode only, query non-empty, not link mode. It is
-  // a `<CommandItem>` INSIDE `<CommandList>` so the cmdk keyboard model (Arrow +
-  // Enter) can reach it. Gated on `!loading && (groups.length > 0 ||
-  // showNoResults)` so it never mounts ahead of the search results during the
-  // debounce → IPC window; otherwise cmdk's `selectFirstItem` picks it as the
-  // initial selection (it registers before the IPC resolves), stealing Enter
-  // from the page-header.
-  const showEscalationFooter =
-    mode === 'search' &&
-    !linkMode &&
-    !loading &&
-    trimmedQuery.length > 0 &&
-    (groups.length > 0 || showNoResults)
+  const showNavigateCommands = !phoneLayout && showsStart && !showRecents
+  const showNoResults = showsAnswer && groups.length === 0
   // The mobile all-pages sheet ALWAYS surfaces the escalation CTA, independent
   // of query text / results: the full search view is where filters, regex, and
   // history live, and a cold-open user most needs to discover them. Mobile-only
-  // — desktop keeps the query-gated inline cmdk footer (`showEscalationFooter`).
+  // — desktop keeps the query-gated inline cmdk footer, a `<CommandItem>`
+  // inside `<CommandList>` so the arrow keys and Enter reach it.
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
   // The day and the commands wait for the first answer: before it, Enter would take one where a
   // page of the very name typed may be about to come. Such a page, or such a tag, stands above
   // them, so Enter opens it.
-  const isTyped = (title: string | null) => title?.toLowerCase() === liveQueryLower
+  const liveQueryLower = trimmedQuery.toLowerCase()
+  const isTyped = (title: string | null | undefined) => title?.toLowerCase() === liveQueryLower
   const typed = typedDay(trimmedQuery)
   const tagPage = groups.find((group) => isTyped(tagOfPageTitle(group.pageTitle)))
   const exact =
     groups.find((group) => isTyped(group.pageTitle)) ??
+    groups.find((group) => isTyped(group.alias)) ??
     tagPage ??
     groups.find((group) => group.pageTitle === typed)
   // A tag with no page of its own has no row among the results.
   const tag = linkMode || tagPage !== undefined ? undefined : tags.find((it) => isTyped(it.name))
   const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
-  const answered = debouncedQuery !== '' && !(loading && groups.length === 0)
   const commandsTyped = useMatchingCommands(trimmedQuery, onClose, escalate, t)
-  // cmdk keeps its choice when rows come in above it, so the better match has to take it.
+  // Opened to find a page, the palette puts those the text begins a word of before the commands.
+  const others = groups.filter((group) => group !== exact)
+  const pagesAbove =
+    pagesFirst && !linkMode
+      ? others.filter(({ pageTitle, alias = '' }) =>
+          [pageTitle, alias].some((name) => wordsBegin(trimmedQuery, name)),
+        )
+      : []
+  // The better match, which the tags can bring in after the answer.
   const best =
     exact !== undefined
       ? `page:${exact.pageId}`
@@ -967,12 +1005,41 @@ export function PaletteBody({
         : day !== null
           ? `day:${day}`
           : null
-  const [chosenBest, setChosenBest] = useState(best)
-  if (best !== chosenBest) {
-    setChosenBest(best)
-    if (best !== null) setChoice(best)
-  }
-  const matchingRows = !linkMode && answered && (
+  // cmdk keeps its choice when rows come in above it, and is left with none when several rows go at
+  // once, so the first row takes it, unless the arrow keys chose one that is still there.
+  const takeAnswer = useEffectEvent(() => {
+    if (answerPending) return
+    const row = (arrowedRef.current ? rowOf(choice) : undefined) ?? listRows()[0]
+    if (row !== undefined) setChoice(row.dataset['value'] ?? '')
+    if (!enterWaitsRef.current) return
+    enterWaitsRef.current = false
+    const ctrlKey = newTabRef.current
+    // Not from inside the effect, where the `flushSync` of a link insert does nothing.
+    queueMicrotask(() => {
+      // What the palette shows stays for its exit, and Escape takes the Enter back.
+      if (!useCommandPaletteStore.getState().open) return
+      row?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey }))
+    })
+  })
+  // Reopened while it still leaves, the palette is the same one with other recent pages.
+  const firstRecent = recents[0]?.id
+  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, best, firstRecent, mode])
+
+  const renderGroups = (shown: typeof groups) => (
+    <SearchModeGroups
+      groups={shown}
+      linkMode={linkMode}
+      onNavigatePage={(pageId, pageTitle) =>
+        handleNavigateToPage(pageId, pageTitle, consumeOpenIn())
+      }
+      onNavigateBlock={(blockId, pageId, pageTitle) =>
+        openPage(pageId, pageTitle, consumeOpenIn(), blockId)
+      }
+      onEscalateToMore={() => escalate(query.trim())}
+      t={t}
+    />
+  )
+  const matchingRows = showsAnswer && (
     <>
       {tag !== undefined && (
         <CommandGroup>
@@ -992,22 +1059,9 @@ export function PaletteBody({
           </CommandItem>
         </CommandGroup>
       )}
+      {renderGroups(pagesAbove)}
       <MatchingCommands commands={commandsTyped} t={t} />
     </>
-  )
-  const renderGroups = (shown: typeof groups) => (
-    <SearchModeGroups
-      groups={shown}
-      linkMode={linkMode}
-      onNavigatePage={(pageId, pageTitle) =>
-        handleNavigateToPage(pageId, pageTitle, consumeOpenIn())
-      }
-      onNavigateBlock={(blockId, pageId, pageTitle) =>
-        openPage(pageId, pageTitle, consumeOpenIn(), blockId)
-      }
-      onEscalateToMore={() => escalate(query.trim())}
-      t={t}
-    />
   )
 
   return (
@@ -1020,6 +1074,10 @@ export function PaletteBody({
       value={choice}
       className="search-palette flex flex-col"
       onValueChange={handlePaletteValueChange}
+      // Only the field and the row menu's buttons take the focus from a press, so typing goes on.
+      onMouseDown={(e) => {
+        if (!(e.target as Element).closest('input, [role="menu"]')) e.preventDefault()
+      }}
     >
       <ModeChipRow mode={mode} setMode={setMode} t={t} />
       <div className="relative">
@@ -1072,25 +1130,29 @@ export function PaletteBody({
           className="block px-3 py-3 text-sm text-muted-foreground"
           data-testid="palette-no-results"
         >
-          {t('palette.noResults', { query: trimmedQuery })}
+          {t('palette.noResults', { query: answer.query })}
         </output>
       )}
       <CommandList
+        ref={listRef}
         className="max-h-[60dvh]"
+        onPointerMove={() => {
+          arrowedRef.current = false
+        }}
         onClickCapture={handleListClickCapture}
         onKeyDown={handleListKeyDown}
       >
         {mode === 'commands' ? (
           <CommandsModeBody onEscalate={escalate} onClose={onClose} t={t} />
         ) : mode === 'tags' ? (
-          <TagsModeBody onEscalate={escalate} t={t} />
+          <TagsModeBody onEscalate={escalate} onAnswer={setTagsAnsweredFor} t={t} />
         ) : mode === 'help' ? (
           <HelpModeBody onClose={onClose} t={t} />
         ) : (
           <>
             {showRecentSearches && (
               <RecentSearchesGroup
-                recentSearches={filteredRecentSearches}
+                recentSearches={recentSearches}
                 onRun={handleRecentSearchClick}
                 onClear={handleClearRecentSearches}
                 t={t}
@@ -1098,7 +1160,7 @@ export function PaletteBody({
             )}
             {showRecents && (
               <RecentPagesGroup
-                recents={filteredRecents}
+                recents={recents}
                 onSelect={handleRecentClick}
                 bookmarkedIds={bookmarkedIds}
                 onToggleBookmark={toggleBookmark}
@@ -1136,8 +1198,8 @@ export function PaletteBody({
                 {t('palette.noPageMatch', { query: linkQuery })}
               </div>
             )}
-            {renderGroups(groups.filter((group) => group !== exact))}
-            {showEscalationFooter && !phoneLayout && (
+            {renderGroups(others.filter((group) => !pagesAbove.includes(group)))}
+            {showsAnswer && !phoneLayout && (
               <>
                 <CommandSeparator />
                 <CommandGroup>

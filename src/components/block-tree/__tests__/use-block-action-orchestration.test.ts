@@ -929,7 +929,7 @@ describe('useBlockActionOrchestration  scrollIntoView', () => {
 
     await act(async () => {
       result.current.handleMoveUp()
-      // Flush the moveUp promise chain so .then(() => scrollFocusedBlockIntoView) fires.
+      // Flush the moveUp promise chain so .then(() => scrollBlockIntoView) fires.
       await Promise.resolve()
     })
 

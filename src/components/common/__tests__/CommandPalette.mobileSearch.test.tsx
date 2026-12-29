@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { pageNameHandlers } from '@/__tests__/helpers/page-names'
 import { CommandPalette as Palette } from '@/components/common/CommandPalette'
 import { useNavigationStore } from '@/stores/navigation'
 import { addRecentSearch, getRecentSearches } from '@/stores/recent-searches'
@@ -72,7 +73,9 @@ beforeEach(() => {
   })
   // The page actions read the space's bookmarks: none.
   seedBookmarks('SPACE_TEST', new Map())
-  vi.mocked(invoke).mockImplementation(mockInvokeCommands({ list_all_tags_in_space: () => [] }))
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands({ list_all_tags_in_space: () => [], ...pageNameHandlers() }),
+  )
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
   mockedSearchBlocksPartitioned.mockResolvedValue({
     pages: emptyPartition(),

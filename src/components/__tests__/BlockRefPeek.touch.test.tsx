@@ -67,10 +67,13 @@ const touch = { touches: [{ clientX: 10, clientY: 10 }] }
 
 /** Hold the chip past the long-press delay; returns whether the release was let through. */
 async function longPress(): Promise<boolean> {
+  fireEvent.pointerEnter(chip(), { pointerType: 'touch' })
   fireEvent.touchStart(chip(), touch)
   await act(async () => {
     vi.advanceTimersByTime(LONG_PRESS_DELAY)
   })
+  // The lifted finger is no longer over the chip, which the webview says first.
+  fireEvent.pointerLeave(chip(), { pointerType: 'touch' })
   return fireEvent.touchEnd(chip(), { touches: [] })
 }
 
@@ -122,6 +125,16 @@ describe('BlockRefPeek on a touch phone (#6746)', () => {
     expect(
       within(sheet).getByRole('button', { name: t('refPeek.copyReference') }),
     ).toBeInTheDocument()
+  })
+
+  it('the sheet stays once the finger has lifted', async () => {
+    render(<Chip onNavigate={vi.fn()} />)
+    await openSheet()
+    // Longer than the grace a pointer that left the chip is given.
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.getByTestId('ref-peek-sheet')).toHaveAttribute('data-state', 'open')
   })
 
   it('the long press keeps its release from following the chip', async () => {
