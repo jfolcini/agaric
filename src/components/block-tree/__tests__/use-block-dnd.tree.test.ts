@@ -179,7 +179,7 @@ describe('the row a drag is over', () => {
   const rows = new Map([
     ['A', { top: 100, height: 20 }],
     ['B', { top: 120, height: 80 }],
-    ['C', { top: 220, height: 20 }],
+    ['C', { top: 260, height: 20 }],
   ])
   const box = ({ top, height }: { top: number; height: number }) => ({
     top,
@@ -189,11 +189,11 @@ describe('the row a drag is over', () => {
     right: 600,
     width: 400,
   })
-  const overAt = (y: number, { x = 210, lifted = 'C' } = {}) => {
+  const overAt = (y: number | null, { x = 210, lifted = 'C' } = {}) => {
     const { hook } = drag()
     const hits = hook.result.current.collisionDetection({
       active: { id: lifted },
-      pointerCoordinates: { x, y },
+      pointerCoordinates: y === null ? null : { x, y },
       droppableRects: new Map([...rows].map(([id, row]) => [id, box(row)])),
       droppableContainers: [...rows.keys()].map((id) => ({ id })),
       // Nowhere near the pointer, as where ticked rows above the lifted one left the list.
@@ -206,7 +206,7 @@ describe('the row a drag is over', () => {
     expect(overAt(110)).toBe('A')
     expect(overAt(125)).toBe('B')
     expect(overAt(195)).toBe('B')
-    expect(overAt(230)).toBe('C')
+    expect(overAt(270)).toBe('C')
   })
 
   it('is found from a grip that hangs left of the rows', () => {
@@ -216,9 +216,14 @@ describe('the row a drag is over', () => {
   })
 
   it('is the nearest to the pointer between rows and past the last', () => {
-    expect(overAt(216)).toBe('C')
+    expect(overAt(210)).toBe('B')
+    expect(overAt(220)).toBe('C')
     expect(overAt(700)).toBe('C')
     expect(overAt(10)).toBe('A')
+  })
+
+  it('is the nearest to the lifted row in a drag by the keyboard', () => {
+    expect(overAt(null)).toBe('C')
   })
 })
 
