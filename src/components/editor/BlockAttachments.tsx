@@ -56,7 +56,7 @@ export function BlockAttachments({
     <StaticBlockAttachments
       blockId={blockId}
       attachments={attachments}
-      inlineImages={written?.split(',') ?? saved}
+      inlineImages={written === '' ? [] : (written?.split(',') ?? saved)}
     />
   )
 }
