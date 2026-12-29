@@ -181,6 +181,7 @@ for (const mode of ['blocks', 'one text', 'a canvas'] as const) {
     // It is not taken for an empty page, which gets a first line and offers another.
     await expect(main.getByRole('button', { name: 'Add block', exact: true })).toHaveCount(0)
     await expect(main.locator('.ProseMirror')).toHaveCount(0)
+    await expect(main.getByText('0 words')).toHaveCount(0)
     await expect(toast(page, 'Failed to load blocks')).toHaveCount(0)
     expect(await childIds(page, pageId)).toEqual(before)
     clearConsoleErrors(page)

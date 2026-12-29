@@ -563,6 +563,7 @@ function PageOutlineFooter({
 }): React.ReactElement {
   const { t } = useTranslation()
   const blocks = usePageBlockStore((s) => s.blocks)
+  const loadFailed = usePageBlockStore((s) => s.loadFailed)
   return (
     <>
       {/* Due/Done panels — shown on date-formatted pages (mirrors DaySection daily view) */}
@@ -631,7 +632,7 @@ function PageOutlineFooter({
       </div>
 
       {/* Word count, block count, created date: the page's last line. */}
-      <PageMetadataBar blocks={blocks} pageId={pageId} />
+      {!loadFailed && <PageMetadataBar blocks={blocks} pageId={pageId} />}
     </>
   )
 }
