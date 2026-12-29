@@ -10,9 +10,11 @@ import {
   expect,
   focusBlockById,
   ipc,
+  navigateToView,
   openPage,
   openPageProperties,
   reopenPage,
+  runPaletteCommand,
   showJournalPages,
   test,
   typeSlashCommand,
@@ -182,6 +184,12 @@ test.describe('New meeting from the palette links the meeting from today’s jou
 
     const meeting = await meetingPage(page, title)
     expect(meeting?.meetingDate).toBe(day)
+    // The meeting opens in place of the journal.
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
+    await page
+      .locator('[data-slot="app-header"]')
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
     const link = page.locator('[data-block-id]').getByText(title, { exact: true })
     await expect(link).toBeVisible()
     await link.click()
@@ -387,4 +395,25 @@ test.describe('A recording at the end of a long page opens its transcript in pla
     await expect(card.getByRole('button', { name: 'Seek to 0:00' })).toBeVisible()
     await expect(toggle).toBeInViewport()
   })
+})
+
+test('New meeting from the palette opens the meeting to write in, and Undo leaves it @attachments @pages @editor @agenda', async ({
+  page,
+}) => {
+  const day = await today(page)
+  await waitForBoot(page)
+  await navigateToView(page, 'Agenda')
+  await runPaletteCommand(page, 'New meeting')
+  const dialog = activeDialog(page)
+  await dialog.getByLabel('Title').fill('Planning')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText(`Planning ${day}`)
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  await page.keyboard.type('Ship it on Friday')
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toHaveText('Ship it on Friday')
+
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: `Planning ${day}` })
+  await toast.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveCount(0)
+  expect(await meetingPage(page, `Planning ${day}`)).toBeNull()
 })

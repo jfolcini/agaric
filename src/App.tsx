@@ -962,6 +962,7 @@ function App() {
           open={newMeetingOpen}
           onClose={() => setNewMeetingOpen(false)}
           onCreated={(created) => void reloadMeetingLink(created)}
+          onOpenPage={handlePageSelect}
         />
       </LazyOverlay>
       {/* #754 — sonner defaults `theme` to 'light', so without the prop

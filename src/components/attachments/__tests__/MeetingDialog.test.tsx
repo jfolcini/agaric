@@ -401,6 +401,18 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     expect(sent).toEqual([expect.objectContaining({ date: '2031-04-01', link_block_id: null })])
     expect(onCreated).toHaveBeenCalledExactlyOnceWith(MEETING)
   })
+
+  it('stays where it is, saying the meeting is made, when its page cannot be read to open', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const onOpenPage = vi.fn()
+    render(<MeetingDialog open onClose={onClose} onCreated={vi.fn()} onOpenPage={onOpenPage} />)
+
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(onOpenPage).not.toHaveBeenCalled()
+  })
 })
 
 describe('MeetingDialog — mutation triage (#5364)', () => {

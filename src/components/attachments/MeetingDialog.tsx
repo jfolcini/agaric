@@ -44,8 +44,11 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
+import { buildFlatTree } from '@/lib/tree-utils'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 const NO_TEMPLATE = 'none'
 const JOURNAL_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -69,6 +72,24 @@ async function fileInput(file: File | null): Promise<MeetingFileInput | null> {
   return { filename: file.name, bytes: await blobToBase64(file) }
 }
 
+/** The new page's title and its first empty line; null when it cannot be read, the meeting being made all the same. */
+async function openedMeeting(
+  { page_id, recording_block_id }: MeetingResult,
+  spaceId: string,
+): Promise<{ title: string; freeLine: string } | null> {
+  try {
+    const [page, { blocks }] = await Promise.all([
+      commands.getBlock(page_id).then(unwrap),
+      commands.loadPageSubtree(page_id, requireActiveScope(spaceId)).then(unwrap),
+    ])
+    const free = buildFlatTree(blocks, page_id).find((block) => !block.content?.trim())
+    return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
+  } catch (err) {
+    logger.warn('MeetingDialog', 'could not read the new meeting', { page_id }, err)
+    return null
+  }
+}
+
 export interface MeetingDialogProps {
   open: boolean
   /** The block the meeting is linked from; without one, its day's journal. */
@@ -76,6 +97,8 @@ export interface MeetingDialogProps {
   onClose: () => void
   /** Called once the meeting exists, and again after its Undo, so the link's page reloads. */
   onCreated: (created: MeetingResult) => void
+  /** Opens the meeting's page, `blockId` taking the caret; without it the user stays. */
+  onOpenPage?: (pageId: string, title: string, blockId: string) => void
 }
 
 export function MeetingDialog({
@@ -83,6 +106,7 @@ export function MeetingDialog({
   linkBlockId,
   onClose,
   onCreated,
+  onOpenPage,
 }: MeetingDialogProps): React.ReactElement {
   const { t } = useTranslation()
   const { Root, Content, Header, Title, Description, Footer, isMobile } = useDialogOrSheet('dialog')
@@ -130,6 +154,7 @@ export function MeetingDialog({
     try {
       unwrap(await commands.revertOps(created.op_refs))
       onCreated(created)
+      useTabsStore.getState().removePages([created.page_id])
     } catch (err) {
       reportIpcError('MeetingDialog', 'meeting.undoFailed', err, t)
     }
@@ -152,11 +177,13 @@ export function MeetingDialog({
       }
       const created = unwrap(await commands.addMeeting(input))
       onCreated(created)
+      const page = onOpenPage && (await openedMeeting(created, spaceId))
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
       notify.success(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
         { action: { label: t('action.undo'), onClick: () => void undo(created) } },
       )
+      if (page) onOpenPage(created.page_id, page.title, page.freeLine)
       onClose()
     } catch (err) {
       reportIpcErrorWithReason('MeetingDialog', 'meeting.createFailed', err, t, { linkBlockId })
