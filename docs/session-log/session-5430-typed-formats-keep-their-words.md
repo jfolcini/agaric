@@ -44,4 +44,6 @@ An independent session typed into the built app and reported eleven findings; al
 
 The second look found three more, fixed too: a word composed after a stored address took its link off (the rule now keeps the place of the edit, not the caret's); a quote made code kept Markdown's escapes (`arr\[0\]`), which came from this review's own fix; and the heading test, whose two blocks could not fail.
 
+The third look found two: words composed after a link with a name of its own went into it, as TipTap's autolink, held back during a composition, is also what takes a link off the space after it (now only its adding waits); and a quoted formula made code lost its backslashes.
+
 The older browser specs found one more: editing a link's address moved the caret, which now stays as it was. Thirteen others fail in this container on `main` too, on the dev server: the `flushSync` warning, two bubbles and a contrast check.

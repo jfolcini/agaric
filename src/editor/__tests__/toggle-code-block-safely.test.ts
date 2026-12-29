@@ -108,6 +108,8 @@ describe('toggleCodeBlockSafely', () => {
     ['> - a\n> - b', '```js\n- a\n- b\n```'],
     ['> arr\\[0\\] = a_b_c \\* 2', '```js\narr[0] = a_b_c * 2\n```'],
     ['> **a\\*b** `c\\*d` $\\{x\\}$', '```js\n**a*b** `c\\*d` $\\{x\\}$\n```'],
+    ['> y\n> $$\n> \\{x\\} \\\\ a\\,b\n> $$', '```js\ny\n$$\n\\{x\\} \\\\ a\\,b\n$$\n```'],
+    ['> see $a\\$b\\_$ \\*', '```js\nsee $a\\$b\\_$ *\n```'],
     ['> see [[01J00000000000000000000009]]', '```js\nsee [[01J00000000000000000000009]]\n```'],
   ])('makes all of %j one code block, the caret at its end', (stored, code) => {
     const editor = openPage([

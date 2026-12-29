@@ -383,6 +383,13 @@ for (const mode of MODES) {
       ])
     })
 
+    test('the words composed after a link stay out of it', async ({ page }) => {
+      const pageId = await edit(page, mode, ['see [docs](https://example.com)'])
+      await compose(page, ' and')
+      await compose(page, ' more')
+      await expectStored(page, mode, pageId, ['see [docs](https://example.com) and more'])
+    })
+
     test('a task whose space comes with the next word is a task', async ({ page }) => {
       const pageId = await editEmpty(page, mode)
       await page.keyboard.type('- [ ]', PACE)

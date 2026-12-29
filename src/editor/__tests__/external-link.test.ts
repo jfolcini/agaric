@@ -764,6 +764,18 @@ describe('ExternalLink typed addresses (#8020)', () => {
     expect(editor.state.doc.textContent).toBe(typed + steps.at(-1))
   })
 
+  it('keeps the words composed after a link with words of its own out of it', () => {
+    typedIn('', '<p><a href="https://a.example">docs</a></p>')
+    editor.commands.focus('end')
+    const { view } = editor
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart'))
+    view.dispatch(view.state.tr.insertText(' '))
+    view.dispatch(view.state.tr.insertText('and'))
+    view.dom.dispatchEvent(new CompositionEvent('compositionend'))
+    expect(links()).toEqual(['docs -> https://a.example'])
+    expect(editor.state.doc.textContent).toBe('docs and')
+  })
+
   it.each([
     ['at the end of its line', ''],
     ['in the middle of it', ' tail'],

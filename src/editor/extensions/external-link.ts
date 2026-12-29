@@ -183,18 +183,20 @@ function typedAddressPlugin(composing: () => boolean): Plugin<Typed | null> {
 
 /**
  * TipTap's autolink, the one plugin of its `Link` that appends a transaction, but not in code still
- * being typed, which would then have a link in it, nor in the middle of a composition, whose rest the
- * link would take in.
+ * being typed, which would then have a link in it. In the middle of a composition it makes no link,
+ * which would take in the rest, but still takes a link off the space typed after it.
  */
 function guardedAutolink(plugin: Plugin, composing: () => boolean): Plugin {
   const { appendTransaction } = plugin.spec
   if (!appendTransaction) return plugin
   return new Plugin({
     ...plugin.spec,
-    appendTransaction: (trs, old, state) =>
-      composing() || inUnclosedCode(state, state.selection.from)
-        ? null
-        : appendTransaction.call(plugin, trs, old, state),
+    appendTransaction: (trs, old, state) => {
+      if (inUnclosedCode(state, state.selection.from)) return null
+      const tr = appendTransaction.call(plugin, trs, old, state)
+      const links = tr?.steps.some((step) => step.toJSON().stepType === 'addMark')
+      return composing() && links ? null : tr
+    },
   })
 }
 

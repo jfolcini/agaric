@@ -54,7 +54,8 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
 }
 
 /** Code and math, whose backslashes are their own, or a sign Markdown has to escape in other text. */
-const ESCAPED_RE = /(`+)[\s\S]*?\1|\$(?![\s\d])[^$\n]+\$|\\([!-/:-@[-`{-~])/g
+const ESCAPED_RE =
+  /(`+)[\s\S]*?\1|\$\$[\s\S]*?\$\$|\$(?![\s\d])(?:\\.|[^$\\\n])+\$|\\([!-/:-@[-`{-~])/g
 
 /** Make the quote or callout the caret is in one code block of its source: toggled inside it, only the caret's line would be. */
 function quoteToCode(editor: Editor, attributes?: { language: string }): boolean {
