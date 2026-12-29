@@ -25,6 +25,7 @@ import {
   ZOOM_BUTTON_DURATION_MS,
   ZOOM_FIT_DURATION_MS,
   ZOOM_STEP,
+  wheelStep,
 } from '@/lib/graph-sim-helpers'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 
@@ -129,6 +130,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         const { button } = e as MouseEvent
         return button === 1 || (button === 0 && spaceHeld.current)
       })
+      .wheelDelta(wheelStep)
       .on('zoom', ({ transform: t }: { transform: ZoomTransform }) => {
         world.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`
         const tile = DOT_PITCH * t.k

@@ -179,9 +179,12 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
 
     const panned = await box(alpha)
     await page.keyboard.down('Control')
-    await page.mouse.wheel(0, -20)
+    await page.mouse.wheel(0, -5)
+    await expect.poll(async () => (await box(alpha)).width / panned.width).toBeCloseTo(2 ** 0.1, 2)
+    // One notch of a mouse wheel is a single step of 100: it zooms by a fifth, not to the end.
+    await page.mouse.wheel(0, -100)
     await page.keyboard.up('Control')
-    await expect.poll(async () => (await box(alpha)).width).toBeGreaterThan(panned.width)
+    await expect.poll(async () => (await box(alpha)).width / panned.width).toBeCloseTo(2 ** 0.35, 2)
   })
 
   test('a canvas page with no blocks shows the empty state', async ({ page }) => {
@@ -302,25 +305,27 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await page.getByTestId('canvas-zoom-reset').click()
     await expect(cards(page)).toHaveText(['Left card', 'Middle card', 'Right card'])
 
-    // One Ctrl + wheel notch from 100 % to 12.5 %: the cards it brings in are drawn in the frame
-    // it lands in, not the one after.
+    // Ctrl + wheel from 100 % to 12.5 % within one frame: the cards it brings in are drawn in the
+    // frame it lands in, not the one after.
     await page.getByTestId('canvas-zoom-actual').click()
     await expect(cards(page)).toHaveText(['Middle card'])
     const drawnNextFrame = await viewport(page).evaluate(
       (el) =>
         new Promise<number>((resolve) => {
           const r = el.getBoundingClientRect()
-          el.dispatchEvent(
-            new WheelEvent('wheel', {
-              bubbles: true,
-              cancelable: true,
-              ctrlKey: true,
-              // d3-zoom scales by 2^(-deltaY × 0.02): ÷8.
-              deltaY: 150,
-              clientX: r.x + r.width / 2,
-              clientY: r.y + r.height / 2,
-            }),
-          )
+          // Twelve steps, each by the most one wheel event zooms, a quarter of a halving: ÷8.
+          for (let i = 0; i < 12; i++) {
+            el.dispatchEvent(
+              new WheelEvent('wheel', {
+                bubbles: true,
+                cancelable: true,
+                ctrlKey: true,
+                deltaY: 12.5,
+                clientX: r.x + r.width / 2,
+                clientY: r.y + r.height / 2,
+              }),
+            )
+          }
           // Runs after the camera's frame callback, in the same frame, before it paints.
           requestAnimationFrame(() =>
             resolve(document.querySelectorAll('[data-testid="canvas-card"]').length),

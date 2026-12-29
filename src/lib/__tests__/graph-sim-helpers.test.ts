@@ -30,6 +30,7 @@ import {
   ZOOM_BUTTON_DURATION_MS,
   ZOOM_FIT_DURATION_MS,
   ZOOM_STEP,
+  wheelStep,
 } from '@/lib/graph-sim-helpers'
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
 import { resetAllShortcuts } from '@/lib/keyboard-config'
@@ -974,6 +975,25 @@ describe('renderGraphElements — type a name to move to a node (#5435)', () => 
 
     press('b')
     expect(focused()).toBe('Bravo')
+  })
+})
+
+describe('wheelStep — one notch zooms one step (#8028)', () => {
+  // The test DOM's WheelEvent drops `ctrlKey`.
+  const step = (init: WheelEventInit) =>
+    wheelStep({ deltaMode: 0, ctrlKey: false, ...init } as WheelEvent)
+
+  it('leaves a trackpad pinch and a plain notch as d3-zoom has them', () => {
+    expect(step({ deltaY: -4, ctrlKey: true })).toBeCloseTo(0.08)
+    expect(step({ deltaY: 7.5, ctrlKey: true })).toBeCloseTo(-0.15)
+    expect(step({ deltaY: 100 })).toBeCloseTo(-0.2)
+    expect(step({ deltaY: 3, deltaMode: 1 })).toBeCloseTo(-0.15)
+    expect(step({ deltaY: 0.1, deltaMode: 2 })).toBeCloseTo(-0.1)
+  })
+
+  it('holds a notch with Ctrl, in either direction, to a quarter of a doubling', () => {
+    expect(step({ deltaY: -100, ctrlKey: true })).toBe(0.25)
+    expect(step({ deltaY: 120, ctrlKey: true })).toBe(-0.25)
   })
 })
 

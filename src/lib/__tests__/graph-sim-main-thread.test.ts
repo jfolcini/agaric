@@ -53,6 +53,7 @@ vi.mock('d3-force', () => {
 
 vi.mock('d3-drag', () => ({
   drag: vi.fn(() => ({
+    touchable: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
   })),
 }))

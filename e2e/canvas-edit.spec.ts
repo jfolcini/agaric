@@ -99,8 +99,11 @@ async function zoomTo(page: Page, target: number): Promise<void> {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   const from = await zoom(page)
   await page.keyboard.down('Control')
-  // d3-zoom scales by 2 ^ (-deltaY / 50) with Ctrl held.
-  await page.mouse.wheel(0, -50 * Math.log2(target / from))
+  // With Ctrl held a wheel step scales by 2 ^ (-deltaY / 50), and by a quarter of that power at most.
+  const steps = Math.ceil(Math.abs(Math.log2(target / from)) * 4)
+  for (let i = 0; i < steps; i++) {
+    await page.mouse.wheel(0, (-50 * Math.log2(target / from)) / steps)
+  }
   await page.keyboard.up('Control')
   await expect.poll(() => zoom(page)).toBeCloseTo(target, 1)
 }

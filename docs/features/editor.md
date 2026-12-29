@@ -279,7 +279,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The page's references show under the outline only.
   Opening a card from search, a backlink or a link selects it, with the canvas centred on it; a block nested under a card is not drawn, so the outline goes to it once switched to.
   *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
-- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
+- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
   Zoomed far out, a card shows only its first line.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
