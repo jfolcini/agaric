@@ -3,7 +3,8 @@
  *
  *   - A hold on a tall block opens its menu and leaves it in its place.
  *   - A sideways finger over a wide table or equation scrolls it, on a picture's grip resizes it,
- *     and in the picture viewer or on the line being written stays there: none swipes the row.
+ *     and in the picture viewer, on a caption or on the line being written stays there: none
+ *     swipes the row.
  *   - Selecting a word opens no menu, in block mode and in page mode.
  *   - A dropped block is not opened for writing.
  *   - A held block reference keeps its sheet, and a picture's size bar takes a tap.
@@ -256,6 +257,20 @@ test.describe('a finger on a picture @attachments @editor @mobile', () => {
     expect(before).toContain(block)
   })
 
+  test('a finger sliding or held on its caption leaves the block alone', async ({ page }) => {
+    const block = await openPicture(page)
+    const caption = page.getByTestId('image-caption-input')
+    await fingerTap(page, caption)
+    await expect(caption).toBeFocused()
+    const { x, y } = await centerOf(caption, 'caption')
+    await slide(page, { x: x + 130, y }, { x: x - 130, y })
+    expect(await childIds(page, SEED_IDS.PAGE_GETTING_STARTED)).toContain(block)
+    await expect(page.getByText('Block deleted')).toHaveCount(0)
+    await hold(page, { x, y })
+    await expect(activeMenu(page)).toHaveCount(0)
+    await expect(caption).toBeFocused()
+  })
+
   test('the arrows open the size bar, a tap on it resizes, and they close it', async ({ page }) => {
     const block = await openPicture(page)
     const arrows = page
@@ -343,11 +358,12 @@ test.describe('a finger pulling a sheet away @mobile @pages', () => {
 })
 
 test.describe('a finger in page mode @editor @pages @mobile', () => {
-  async function openAsPage(page: Page, title: string, texts: readonly string[]) {
-    await openPageOf(page, title, texts)
+  /** Open the page of `count` blocks named `title` in page mode. */
+  async function openAsPage(page: Page, title: string, count: number) {
+    await openPageMobile(page, title)
     await fingerTap(page, page.getByRole('button', { name: 'Page actions', exact: true }))
     await fingerTap(page, page.getByRole('menuitem', { name: 'Edit as page', exact: true }))
-    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(texts.length)
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(count)
     await expect(activeSheet(page)).toHaveCount(0)
   }
 
@@ -370,7 +386,8 @@ test.describe('a finger in page mode @editor @pages @mobile', () => {
   test('a hold on a word is the system’s, which selects it; on a link it opens the menu', async ({
     page,
   }) => {
-    await openAsPage(page, 'Hold', ['alpha beta', 'see [the site](https://example.com) now'])
+    await openPageOf(page, 'Hold', ['alpha beta', 'see [the site](https://example.com) now'])
+    await openAsPage(page, 'Hold', 2)
     const word = page.locator(`${PAGE_EDITOR} p`).first()
     expect(await longPressMenu(word, await middleOf(word, 'beta'))).toBe(false)
     await expect(activeMenu(page)).toHaveCount(0)
@@ -379,8 +396,36 @@ test.describe('a finger in page mode @editor @pages @mobile', () => {
     await expect(activeMenu(page)).toBeVisible()
   })
 
+  test('a tap in a field a block opened stays in the field', async ({ page }) => {
+    const { ids } = await openPageOf(page, 'Field', ['first line', 'last line'])
+    await ipc(page, 'set_property', {
+      blockId: ids[0],
+      key: 'shelf',
+      value: {
+        value_text: 'top row',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    await openAsPage(page, 'Field', 2)
+    await fingerTap(page, page.locator(`${PAGE_EDITOR} p`).first())
+    await fingerTap(
+      page,
+      page.locator(`${PAGE_EDITOR} [data-testid="property-chip"]`).getByText('top row'),
+    )
+    const field = page.locator('input:focus')
+    await expect(field).toHaveValue('top row')
+    await fingerTap(page, field)
+    await renderedFrame(page)
+    await expect(page.locator(PAGE_EDITOR)).not.toBeFocused()
+    await expect(field).toHaveValue('top row')
+  })
+
   test('a tap at any height under the text puts the cursor at its end', async ({ page }) => {
-    await openAsPage(page, 'Below', ['first line', 'last line'])
+    await openPageOf(page, 'Below', ['first line', 'last line'])
+    await openAsPage(page, 'Below', 2)
     const editor = page.locator(PAGE_EDITOR)
     const end = await page.locator(`${PAGE_EDITOR} [data-page-block]`).last().boundingBox()
     if (!end) throw new Error('the last block has no box')

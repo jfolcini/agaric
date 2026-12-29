@@ -3,7 +3,8 @@
  * closes it when let go past a third of its size or with a flick. No handle is drawn.
  *
  * A pull starts on the sheet's head, or on its content while that is scrolled to its top; what the
- * finger is on keeps a drag of its own (a scroller, a slider). A finger that rested first is a hold,
+ * finger is on keeps a drag of its own (a scroller, a slider), and `overscroll-y-none` keeps one past
+ * a scroller's top too, where that is reading. A finger that rested first is a hold,
  * as on a block row: it lifts a bookmark or selects a word.
  *
  * It sets `translate`, which adds to the `transform` the exit slides, so a sheet let go leaves from
@@ -42,10 +43,10 @@ interface SheetPullHandlers {
 function isTaken(e: SheetTouch, down: boolean): boolean {
   let el: Element | null = e.target as Element
   while (el !== null && el !== e.currentTarget.parentElement) {
-    if (
-      down ? el.scrollTop > 0 || getComputedStyle(el).touchAction === 'none' : takesSidewaysDrag(el)
-    )
-      return true
+    if (down) {
+      const { touchAction, overscrollBehaviorY } = getComputedStyle(el)
+      if (el.scrollTop > 0 || touchAction === 'none' || overscrollBehaviorY === 'none') return true
+    } else if (takesSidewaysDrag(el)) return true
     el = el.parentElement
   }
   return false

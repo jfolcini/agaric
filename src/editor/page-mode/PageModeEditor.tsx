@@ -1503,6 +1503,8 @@ function PageModeDocument({
         onMouseDown={(e) => {
           const target = e.target as Element
           if (!isTouch || target.closest(`[${SURFACE}], button`) !== null) return
+          // A tap in an overlay a block opened arrives here through the React tree.
+          if (!e.currentTarget.contains(target)) return
           // Kept, the focus does not leave and come back.
           e.preventDefault()
           editor?.commands.focus('end')

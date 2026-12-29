@@ -134,7 +134,16 @@ const SheetContent = ({
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
 }) => {
-  const pull = useSheetPull(side, use(SheetOpenContext), use(SheetCloseContext))
+  const close = use(SheetCloseContext)
+  const pull = useSheetPull(side, use(SheetOpenContext), () => {
+    // What keeps a tap outside from closing it (a recording) keeps a pull from it too.
+    const event = new CustomEvent('sheet.pull', {
+      cancelable: true,
+      detail: { originalEvent: new PointerEvent('pointerdown') },
+    })
+    onInteractOutside?.(event)
+    if (!event.defaultPrevented) close()
+  })
   return (
     <SheetPortal>
       <SheetOverlay />

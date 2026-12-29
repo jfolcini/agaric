@@ -528,6 +528,7 @@ describe('a sheet pulled by a finger', () => {
   it.each([
     ['scrolled rows', (el: HTMLElement) => (el.scrollTop = 20)],
     ['a slider', (el: HTMLElement) => (el.style.touchAction = 'none')],
+    ['a reader’s pages', (el: HTMLElement) => (el.style.overscrollBehaviorY = 'none')],
   ])('%s keep the finger', (_name, make) => {
     pulled({
       children: (
@@ -576,6 +577,26 @@ describe('a sheet pulled by a finger', () => {
       [100, 500],
     ])
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+    await frame()
+    expect(sheet.style.translate).toBe('')
+  })
+
+  it('stays where a tap outside is refused, a recording one', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <Sheet open onOpenChange={onOpenChange}>
+        <SheetContent side="bottom" onInteractOutside={(e) => e.preventDefault()}>
+          <SheetTitle>Recording</SheetTitle>
+          <SheetDescription>Recording</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    )
+    const sheet = screen.getByRole('dialog')
+    drag(sheet, [
+      [100, 100],
+      [100, 500],
+    ])
+    expect(onOpenChange).not.toHaveBeenCalled()
     await frame()
     expect(sheet.style.translate).toBe('')
   })

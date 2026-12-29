@@ -22,6 +22,15 @@ Issue #8015: ten faults of touch from the UX review of 1.1.2. On a phone a swipe
 - Emulated touch makes no long press, so `e2e/phone-swipes.spec.ts` sends the `contextmenu` Android sends. A real hold on a device was not tried.
 - The mouse click that opens a page in a spec leaves the mouse over the picture that then loads, which opens its size bar. The spec moves the mouse away.
 
+- The same React path reaches page mode's frame: a tap in a property's field or beside the open picture was taken for a tap under the text, and moved the focus to the page's end.
+- `onOpenChange` is not the only place a sheet refuses to close. The voice note refuses a tap outside and Escape while it records, so a pull asks `onInteractOutside` first; without that a slipped thumb lost the recording.
+
+## The review
+
+Five findings, all fixed: the two above, the caption field (a swipe on it deleted the picture's block, on `main` too; `isInsideEditableText` now counts fields, which also ends the block menu on a hold there), the PDF reader closing when page 1 is pulled at its top (`overscroll-y-none`), and the size bar's labels breaking in page mode.
+
 ## Tests
 
 `e2e/phone-swipes.spec.ts` was written first: on `main` every test in it failed but the one that pins scrolling inside a sheet.
+
+Run: the vitest files of every changed module and their folders; typecheck and oxlint; `run-mutation.mjs use-block-dnd` (no survivor on a changed line); 59 touch, phone, sheet, picture, drag and page-mode specs on the mock. The full Playwright, bridge and WebdriverIO lanes are left to CI, since the sheet is in nearly every view.

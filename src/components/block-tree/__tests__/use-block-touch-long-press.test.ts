@@ -303,6 +303,9 @@ describe('useBlockTouchLongPress', () => {
       expect(isInsideEditableText(inner)).toBe(true)
       expect(isInsideEditableText(editorEl)).toBe(true)
       expect(isInsideEditableText(outside)).toBe(false)
+      // A picture's caption, a property's value.
+      expect(isInsideEditableText(document.createElement('input'))).toBe(true)
+      expect(isInsideEditableText(document.createElement('textarea'))).toBe(true)
       expect(isInsideEditableText(null)).toBe(false)
     })
   })
