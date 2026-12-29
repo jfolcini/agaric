@@ -733,6 +733,55 @@ async fn an_edit_in_agaric_keeps_the_lines_agaric_reads_otherwise_in_an_adopted_
     assert_eq!(fx.files()["Messy.md"], own.replace("- Second", "- SECOND"));
 }
 
+/// A front matter line no property can hold is a block at the page's top, which
+/// its file does not hold: the file keeps its own lines until a property changes
+/// in Agaric, which moves that one to the body, where an edit of the file then
+/// leaves it.
+#[tokio::test]
+async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
+    let own = "---\nrating: 4\naño: 1967\n---\n* One\n* Two\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], own);
+
+    crate::commands::properties::set_property_inner(
+        &fx.pool,
+        DEV,
+        &fx.mat,
+        crate::ulid::verify_active(&fx.pool, &BlockId::from_trusted(&page))
+            .await
+            .unwrap(),
+        "rating".into(),
+        Some("5".into()),
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    fx.ticks(&mut mirror, 2).await;
+
+    let written = "---\nrating: 5\n---\n\naño: 1967\n\n* One\n* Two\n";
+    assert_eq!(fx.files()["Book.md"], written);
+
+    std::fs::write(fx.vault.join("Book.md"), written.replace("Two", "TWO")).unwrap();
+    fx.ticks(&mut mirror, 4).await;
+    let blocks: Vec<String> = sqlx::query_scalar(
+        "SELECT content FROM blocks WHERE parent_id = ? AND deleted_at IS NULL ORDER BY position",
+    )
+    .bind(&page)
+    .fetch_all(&fx.pool)
+    .await
+    .unwrap();
+    assert_eq!(blocks, ["año: 1967", "One", "TWO"]);
+}
+
 /// A folder refused while another is adopted leaves the adoption as it was:
 /// the adopted folder is given back only once the new one is taken.
 #[tokio::test]
