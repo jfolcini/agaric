@@ -13,10 +13,12 @@
  * ProseMirror text.
  */
 
-import { InputRule, mergeAttributes, Node } from '@tiptap/core'
+import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
+import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
 import { MathBlockNodeView, MathInlineNodeView } from '@/editor/extensions/MathNodeView'
+import { openMathSource, selectedMath } from '@/editor/selected-math'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -175,5 +177,31 @@ export const MathBlock = Node.create({
         ({ commands }) =>
           commands.insertContent({ type: this.name, attrs: { latex } }),
     }
+  },
+})
+
+/**
+ * The keys on a selected equation: Enter or F2 opens its LaTeX, and text typed there goes
+ * nowhere, where ProseMirror would put it in the equation's place.
+ */
+export const MathKeys = Extension.create({
+  name: 'mathKeys',
+  // Ahead of page mode's Enter (`page-keys.ts`), which splits the block over the selection.
+  priority: 1001,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleKeyDown(view, event) {
+            if (event.key !== 'Enter' && event.key !== 'F2') return false
+            const pos = selectedMath(view.state)
+            if (pos === null || event.ctrlKey || event.metaKey || event.altKey) return false
+            openMathSource(view, pos)
+            return true
+          },
+          handleTextInput: (view) => selectedMath(view.state) !== null,
+        },
+      }),
+    ]
   },
 })

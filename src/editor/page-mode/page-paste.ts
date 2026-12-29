@@ -30,8 +30,9 @@
  * own text, a bare URL, and a line beside a copy of ours or files keep
  * ProseMirror's own paste. So do a paste into code, and lines pasted into a list
  * or a table in a block's content. Lines with no Markdown in them are a block
- * each. A plain-text paste (Shift) goes in as ProseMirror reads its text, with no
- * paste event for the paste rules either.
+ * each. Cells pasted in a table fill its cells (`pastesCells`). A plain-text
+ * paste (Shift) goes in as ProseMirror reads its text, with no paste event for
+ * the paste rules either.
  *
  * Blocks copied or cut in Agaric (`ownCopy`) go through block mode's block path
  * below, which moves the cut ones.
@@ -100,6 +101,7 @@ import {
   parseUsableHtmlBody,
 } from '@/editor/pasted-input'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
+import { pastesCells } from '@/editor/table-edit'
 import { blockIdOf, holdsContent, holdsId } from '@/editor/token-ids'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import type { ListStyle } from '@/lib/list-style'
@@ -631,6 +633,13 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             const html = clipboard.getData('text/html')
             const text = clipboard.getData('text/plain')
             const own = inCode || html.includes('data-pm-slice') ? null : ownCopy(html, text)
+            // Cells go to the table's own paste (`TableMoveKeys`), later in this chain; beside a
+            // file, which `page-tasks.ts` would take first, through the HTML below.
+            if (
+              clipboard.files.length === 0 &&
+              pastesCells(view.state.selection.$from, own, html, text)
+            )
+              return false
             if (own !== null) {
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)

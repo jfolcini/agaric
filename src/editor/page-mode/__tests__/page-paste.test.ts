@@ -500,6 +500,48 @@ describe('pasting Markdown text in page mode', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[B, 0, 'twoonex']])
   })
 
+  it('fills a table from the cell cells are pasted in, from a spreadsheet’s HTML or its text', () => {
+    const table = '| a | b |\n| --- | --- |\n| 1 | 2 |'
+    const filled = '| a | b |\n| --- | --- |\n| x | y |\n| z | w |'
+    const html = '<table><tr><td>x</td><td>y</td></tr><tr><td>z</td><td>w</td></tr></table>'
+    for (const from of [html, '']) {
+      const ed = open([[A, 0, table]])
+      let at = 0
+      ed.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === '1') at = pos
+      })
+      ed.commands.setTextSelection(at)
+      pasteHtml(ed, from, 'x\ty\nz\tw')
+      expect(rowsOf(ed.state.doc)).toEqual([[A, 0, filled]])
+      ed.commands.insertContent('!')
+      expect(rowsOf(ed.state.doc)).toEqual([[A, 0, filled.replace('| w |', '| w! |')]])
+    }
+  })
+
+  it('fills a table from cells with a picture of them beside, as Excel copies them', async () => {
+    const ed = open([[A, 0, '| a | b |\n| --- | --- |\n| 1 | 2 |']])
+    let at = 0
+    ed.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === '1') at = pos
+    })
+    ed.commands.setTextSelection(at)
+    const forms: Record<string, string> = {
+      'text/html': '<table><tr><td>x</td><td>y</td></tr></table>',
+      'text/plain': 'x\ty',
+    }
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', {
+      value: {
+        getData: (type: string) => forms[type] ?? '',
+        files: [new File(['x'], 'image.png', { type: 'image/png' })],
+      },
+    })
+    ed.view.dom.dispatchEvent(event)
+    await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('y'))
+    ed.commands.insertContent('!')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '| a | b |\n| --- | --- |\n| x | y! |']])
+  })
+
   it('keeps one line pasted into code as its text', () => {
     const ed = open([[A, 0, '```\ncode\n```']])
     caret(ed, 0, 0)

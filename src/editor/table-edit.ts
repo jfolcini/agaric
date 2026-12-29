@@ -1,7 +1,7 @@
 /**
- * The edits a table's own handles make, for block mode's roving editor and
- * page mode's document alike: move the caret's row or column, sort the body rows by
- * the caret's column, and add a row or column at the end. Insert and delete are
+ * The edits a table's own handles and keys make, and cells pasted into it, for block mode's
+ * roving editor and page mode's document alike: move the caret's row or column, sort the
+ * body rows by the caret's column, and add a row or column at the end. Insert and delete are
  * TipTap's table commands, run as `TableOpsSelector` runs them.
  *
  * A Markdown table's first row is its header (`serializeTable`), so a row move or a
@@ -13,11 +13,27 @@
 import { Extension } from '@tiptap/core'
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import { Fragment, type Node as PMNode } from '@tiptap/pm/model'
+import {
+  Fragment,
+  type Node as PMNode,
+  type ResolvedPos,
+  type Schema,
+  Slice,
+} from '@tiptap/pm/model'
 import { type EditorState, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
-import { addColumn, addRow, cellAround, TableMap } from '@tiptap/pm/tables'
+import {
+  addColumn,
+  addRow,
+  cellAround,
+  type CellSelection,
+  handlePaste as pasteCells,
+  TableMap,
+} from '@tiptap/pm/tables'
+import type { EditorView } from '@tiptap/pm/view'
 
+import { parseUsableHtmlBody } from '@/editor/pasted-input'
 import { isRtlAt } from '@/editor/text-direction'
+import type { PasteInput } from '@/lib/bindings'
 import { findTextPieces, type MarkdownNode } from '@/lib/in-page-find/block-text'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { isMac } from '@/lib/platform'
@@ -59,10 +75,8 @@ function dispatch(editor: Editor, tr: Transaction): true {
 
 /**
  * Replaces the caret's table with `rows`, as one edit, and puts the caret at `row`,
- * `col` of it. A move or sort is this rebuild rather than prosemirror-tables'
- * `moveTableRow` / `moveTableColumn`, which rebuild each cell with `createChecked` and
- * throw on the content-less cell the parser makes of an empty Markdown cell. A Markdown
- * table has no merged cells, so every row holds one cell per column.
+ * `col` of it. A Markdown table has no merged cells, so every row holds one cell per
+ * column.
  */
 function replaceRows(
   editor: Editor,
@@ -111,7 +125,7 @@ export function moveTableColumnTo(editor: Editor, to: number): boolean {
   const rows = childrenOf(editor.state.doc.nodeAt(at.tablePos) as PMNode).map((row) => {
     const cells = childrenOf(row)
     const type = (row.firstChild as PMNode).type
-    while (cells.length < at.cols) cells.push(type.create())
+    while (cells.length < at.cols) cells.push(type.createAndFill() as PMNode)
     return row.copy(Fragment.from(moved(cells, at.col, to)))
   })
   return replaceRows(editor, at, rows, at.row, to)
@@ -159,9 +173,103 @@ export function addTableColumnAtEnd(editor: Editor): boolean {
 }
 
 /**
- * The move chords in a table cell, read through the keyboard config so a rebind is
- * honoured. A chord at the table's edge is still taken, so it does not fall
- * through to the browser. On macOS the default Option+Shift+arrows stay the
+ * Takes `tr` to the cell under the caret's, on a new row under the last one: Enter in a
+ * cell, whose text is one line in Markdown. False where `state`'s caret is in no table.
+ */
+export function toCellBelow(state: EditorState, tr: Transaction): boolean {
+  const at = tableCaret(state)
+  if (at === null) return false
+  if (at.row === at.rows - 1) addRow(closeHistory(tr), wholeTable(state, at), at.rows)
+  caretIn(tr, at.tablePos, at.row + 1, at.col).scrollIntoView()
+  return true
+}
+
+/**
+ * Up or Down with text of one cell selected, as Tab leaves it: to the cell above or below.
+ * prosemirror-tables moves only a caret, and the browser goes to the cell beside it. At the
+ * table's edge the selection becomes a caret, which the next press takes out of the table.
+ */
+function leaveSelectedText(view: EditorView, at: TableCaret, step: number): boolean {
+  const { selection, tr } = view.state
+  if (selection.empty || !('$cursor' in selection)) return false
+  if (cellAround(selection.$anchor)?.pos !== cellAround(selection.$head)?.pos) return false
+  const row = at.row + step
+  if (row < 0 || row >= at.rows) {
+    tr.setSelection(TextSelection.create(tr.doc, step > 0 ? selection.to : selection.from))
+  } else caretIn(tr, at.tablePos, row, at.col)
+  view.dispatch(tr.scrollIntoView())
+  return true
+}
+
+/** The rows of `text` in columns split by tabs, as a spreadsheet copies cells; null for other text. */
+function tabRows(text: string): string[][] | null {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+  const rows = lines.map((line) => line.split('\t'))
+  const width = (rows[0] as string[]).length
+  return width > 1 && rows.every((row) => row.length === width) ? rows : null
+}
+
+/**
+ * Whether a paste at `$from` fills cells: in a table, a clipboard whose `html`, or `text`
+ * where it has none, is cells and nothing else. A single cell is words, which paste into
+ * the text, and blocks copied here (`own`) are their lines.
+ */
+export function pastesCells(
+  $from: ResolvedPos,
+  own: PasteInput | null,
+  html: string,
+  text: string,
+): boolean {
+  if (own?.kind === 'blocks' || cellAround($from) === null) return false
+  const body = parseUsableHtmlBody(html)
+  if (body === null) return tabRows(text) !== null
+  // Google Sheets puts its styles beside the table.
+  for (const style of body.querySelectorAll('style')) style.remove()
+  const table = body.querySelector('table')
+  return (
+    table !== null &&
+    table.querySelectorAll('td, th').length > 1 &&
+    table.textContent.trim() === body.textContent?.trim()
+  )
+}
+
+/** `rows` as the table a spreadsheet's HTML would be. */
+function cellSlice(schema: Schema, rows: readonly string[][]): Slice {
+  const cell = (text: string) => ({
+    type: 'tableCell',
+    content: [{ type: 'paragraph', content: text === '' ? [] : [{ type: 'text', text }] }],
+  })
+  const table = schema.nodeFromJSON({
+    type: 'table',
+    content: rows.map((row) => ({ type: 'tableRow', content: row.map(cell) })),
+  })
+  return new Slice(Fragment.from(table), 0, 0)
+}
+
+/**
+ * Pastes cells into the caret's table as prosemirror-tables does, which leaves them selected
+ * for the next letter to empty: the caret goes to the end of the last one instead.
+ */
+function pasteIntoTable(view: EditorView, event: ClipboardEvent, slice: Slice): boolean {
+  const html = event.clipboardData?.getData('text/html') ?? ''
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  const rows = parseUsableHtmlBody(html) === null ? tabRows(text) : null
+  if (!pasteCells(view, event, rows === null ? slice : cellSlice(view.state.schema, rows))) {
+    return false
+  }
+  const { selection, tr } = view.state
+  if ('$headCell' in selection) {
+    const { $headCell } = selection as CellSelection
+    const end = $headCell.pos + ($headCell.nodeAfter as PMNode).nodeSize
+    view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(end), -1)).scrollIntoView())
+  }
+  return true
+}
+
+/**
+ * A table's keys and pastes: Up and Down with a cell's text selected, pasted cells, and the
+ * move chords, read through the keyboard config so a rebind is honoured. A chord at the
+ * table's edge is still taken, so it does not fall through to the browser. On macOS the default Option+Shift+arrows stay the
  * system's selection keys: a Mac user moves from the menus, by drag, or rebinds.
  */
 export const TableMoveKeys = Extension.create({
@@ -171,9 +279,13 @@ export const TableMoveKeys = Extension.create({
     return [
       new Plugin({
         props: {
+          handlePaste: pasteIntoTable,
           handleKeyDown: (view, event) => {
             const at = tableCaret(view.state)
             if (at === null) return false
+            const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+            const plain = !(event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+            if (step !== undefined && plain) return leaveSelectedText(view, at, step)
             const rtl = () => isRtlAt(view, view.state.selection.from)
             // macOS extends the selection by word and paragraph with Option+Shift+arrows.
             if (isMac() && event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey) {

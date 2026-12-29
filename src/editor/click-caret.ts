@@ -13,18 +13,25 @@
  * side of one the click was on: a click at the start of uncounted text (the
  * left edge of a chip) is before it, any other after it. A chip label that
  * begins the text run after it, or is a whole later run, is taken for that
- * run; a click on the text it skips then lands after it or at the end.
+ * run; a click on the text it skips then lands after it or at the end. A cell
+ * with no text and an equation hold no text run to count from, so a click on one
+ * carries which it was (`ClickedNode`).
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'
 
 import { parse } from '@/editor/markdown-serializer'
 
+/** A table cell with no text, or an equation, by its place among its kind in the block. */
+type ClickedNode = { table: number; row: number; col: number } | { equation: number }
+
 export interface TextPoint {
   /** How many characters of the document's text runs come before the point. */
   textOffset: number
   /** `'after'` at a run's start, the point belongs to that run; `'before'`, to the run it ends. */
   bias: 'before' | 'after'
+  /** What was clicked, where the click was on no text; it places the caret instead of the text. */
+  on?: ClickedNode
 }
 
 /** Text highlighted in a block; a null end is the block's own. */
@@ -136,13 +143,35 @@ export function textPointAt(
     : { textOffset: previousEnd, bias: 'before' }
 }
 
+/** An equation as `KatexMath` renders it. */
+const EQUATION = '.katex-display-wrapper, .katex-inline-wrapper, .katex-error-fallback'
+
+/** The cell with no text or the equation `element` is in, in `root`, a static render. */
+export function clickedNode(root: Element, element: Element | null): ClickedNode | null {
+  if (element === null || !root.contains(element)) return null
+  const equation = element.closest(EQUATION)
+  if (equation !== null) {
+    return { equation: [...root.querySelectorAll(EQUATION)].indexOf(equation) }
+  }
+  const cell = element.closest<HTMLTableCellElement>('td, th')
+  const table = cell?.closest('table')
+  if (cell == null || table == null || cell.textContent.trim() !== '') return null
+  return {
+    table: [...root.querySelectorAll('table')].indexOf(table),
+    row: (cell.parentElement as HTMLTableRowElement).rowIndex,
+    col: cell.cellIndex,
+  }
+}
+
 /** The point in `content`'s text under the click at `x, y` on `root`, its static render. */
 export function textPointAtClick(
-  root: Node,
+  root: Element,
   content: string,
   x: number,
   y: number,
 ): TextPoint | null {
+  const on = clickedNode(root, document.elementFromPoint(x, y))
+  if (on !== null) return { textOffset: 0, bias: 'after', on }
   const at = caretAt(x, y)
   if (at === null || !root.contains(at.node)) return null
   return textPointAt(root, content, pastCollapsedSpace(at))
@@ -177,12 +206,46 @@ export function textPointAtLine(
   return textPointAtClick(root, content, left, (rect.top + rect.bottom) / 2)
 }
 
+/** The position of the `index`th node of `doc` that `is` says, or null. */
+function nthNode(doc: PMNode, index: number, is: (name: string) => boolean): number | null {
+  let left = index
+  let found: number | null = null
+  doc.descendants((node, pos) => {
+    if (found === null && is(node.type.name) && left-- === 0) found = pos
+    return found === null
+  })
+  return found
+}
+
+/** The position in `doc` of the equation `point` is a click on, or null. */
+export function equationAt(doc: PMNode, { on }: TextPoint): number | null {
+  if (on === undefined || !('equation' in on)) return null
+  return nthNode(doc, on.equation, (name) => name === 'math_block' || name === 'math_inline')
+}
+
+/** The start of the text of the cell of `doc` that `on` is, or null. */
+function cellTextStart(doc: PMNode, on: ClickedNode): number | null {
+  if (!('table' in on)) return null
+  const start = nthNode(doc, on.table, (name) => name === 'table')
+  const table = start === null ? null : doc.nodeAt(start)
+  const row = table?.maybeChild(on.row)
+  if (start === null || table == null || row == null || row.childCount <= on.col) return null
+  let pos = start + 1
+  for (let i = 0; i < on.row; i += 1) pos += table.child(i).nodeSize
+  pos += 1
+  for (let i = 0; i < on.col; i += 1) pos += row.child(i).nodeSize
+  // Past the opening of the cell and of its paragraph.
+  return pos + 2
+}
+
 /**
  * The position of `point` in `doc`; past the end of its text, the end of its
  * last textblock, after any chip there. `null` when `doc` has no textblock.
  */
 export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
-  const { textOffset, bias } = point
+  const { textOffset, bias, on } = point
+  const inCell = on === undefined ? null : cellTextStart(doc, on)
+  if (inCell !== null) return inCell
   let start = 0
   let found: number | null = null
   let lastEnd: number | null = null

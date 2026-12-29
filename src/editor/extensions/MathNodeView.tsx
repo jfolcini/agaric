@@ -8,8 +8,10 @@
  *
  * Both are ATOM nodes (no ProseMirror-managed inner text), so KaTeX renders the
  * raw `attrs.latex`. The source is edited via the node view's raw-source toggle
- * (a small contentEditable=false textarea/input) — clicking the rendered math
- * reveals the editable source, mirroring the Mermaid node view's affordance.
+ * (a small field: one line for inline math, a text area for a display equation,
+ * whose LaTeX can have several) — clicking the rendered math, or Enter or F2 on
+ * it selected (`MathKeys`), reveals it, mirroring the Mermaid node view's
+ * affordance.
  *
  * Error handling: invalid LaTeX never crashes the editor — `KatexMath` renders
  * with `throwOnError:false` (the source shows in KaTeX's error colour), and the
@@ -40,7 +42,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
   const { t } = useTranslation()
   const latex = (node.attrs['latex'] as string | undefined) ?? ''
   const [showSource, setShowSource] = useState(false)
-  const inputRef = useRef<HTMLInputElement | null>(null)
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
 
   const deletedRef = useRef(false)
 
@@ -86,13 +88,17 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
   //    sees them. A capture listener on `document` runs before that container
   //    listener — it is the only place the node view can intercept its own
   //    keys. Enter/Escape close the source editor and hand focus back to the
-  //    contenteditable; everything else stays a plain input keystroke.
+  //    contenteditable; everything else stays a plain input keystroke, and so
+  //    does Shift+Enter in a display equation, which starts a line.
   useEffect(() => {
     if (!showSource) return undefined
-    inputRef.current?.focus()
+    const field = inputRef.current
+    field?.focus()
+    // A text area starts with its caret before the text, an input after it.
+    field?.setSelectionRange(field.value.length, field.value.length)
     const containKeys = (e: KeyboardEvent) => {
       if (e.target !== inputRef.current) return
-      if (e.key === 'Enter' || e.key === 'Escape') {
+      if ((e.key === 'Enter' && !(display && e.shiftKey)) || e.key === 'Escape') {
         e.preventDefault()
         // Closing may drop an empty atom instead of just hiding the
         // source field; either way return focus to the contenteditable.
@@ -103,7 +109,23 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
     }
     document.addEventListener('keydown', containKeys, true)
     return () => document.removeEventListener('keydown', containKeys, true)
-  }, [showSource, editor])
+  }, [showSource, editor, display])
+
+  const field = {
+    className: 'rounded-sm border border-input bg-background px-1 font-mono text-sm',
+    'data-testid': 'math-source-input',
+    'aria-label': t('math.editSource'),
+    value: latex,
+    // stopPropagation so ProseMirror's own mousedown handling ignores
+    // clicks in the field; the browser default still focuses the input
+    // (the data-editor-portal tag below keeps the editor mounted).
+    onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      updateAttributes({ latex: e.target.value }),
+    // Enter/Escape live in the document-level capture listener above —
+    // a React onKeyDown here would never fire (propagation is stopped
+    // before React's root listener sees the event).
+  }
 
   const wrapperClass = display ? 'math-block-node-view' : 'math-inline-node-view'
   const testId = display ? 'math-block-node-view' : 'math-inline-node-view'
@@ -119,7 +141,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
     >
       {showSource ? (
         <span
-          className="math-source-editor inline-flex items-center gap-1"
+          className={cn('math-source-editor', display ? 'block' : 'inline-flex items-center gap-1')}
           // The roving editor's blur guard (useEditorBlur Step 4a)
           // keeps the block mounted when focus moves into a `data-editor-portal`
           // element. Without it, focusing the input blurs the contenteditable,
@@ -127,23 +149,19 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
           // pointer before a single character can be typed.
           data-editor-portal=""
         >
-          <input
-            ref={inputRef}
-            type="text"
-            className="rounded-sm border border-input bg-background px-1 font-mono text-sm"
-            data-testid="math-source-input"
-            aria-label={t('math.editSource')}
-            value={latex}
-            // stopPropagation so ProseMirror's own mousedown handling ignores
-            // clicks in the field; the browser default still focuses the input
-            // (the data-editor-portal tag above keeps the editor mounted).
-            onMouseDown={(e) => e.stopPropagation()}
-            onChange={(e) => updateAttributes({ latex: e.target.value })}
-            onBlur={() => closeSource()}
-            // Enter/Escape live in the document-level capture listener above —
-            // a React onKeyDown here would never fire (propagation is stopped
-            // before React's root listener sees the event).
-          />
+          {display ? (
+            // As tall as its lines and as wide as its text, in the column. `rows` counts the
+            // lines where the WebView has no `field-sizing`.
+            <textarea
+              ref={inputRef}
+              {...field}
+              onBlur={() => closeSource()}
+              rows={latex.split('\n').length}
+              className={cn(field.className, 'block field-sizing-content w-full resize-none')}
+            />
+          ) : (
+            <input ref={inputRef} {...field} onBlur={() => closeSource()} type="text" />
+          )}
         </span>
       ) : (
         <button
@@ -155,6 +173,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
             display && 'block w-full',
           )}
           data-testid="math-rendered"
+          data-math-open
           aria-label={t('math.editSource')}
           // preventDefault on mousedown so clicking the math does not blur the
           // editor (a blur flushes the block + unmounts this node view).

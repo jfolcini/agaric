@@ -17,6 +17,7 @@ import { BlockLink } from '@/editor/extensions/block-link'
 import { BlockRef } from '@/editor/extensions/block-ref'
 import { ExternalLink } from '@/editor/extensions/external-link'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
+import { MathBlock } from '@/editor/extensions/math'
 import { setSelectionProbe } from '@/editor/pm-selection-probe'
 import {
   type BlockKeyboardCallbacks,
@@ -1914,6 +1915,23 @@ describe('#725 — node-type guards (code block / table)', () => {
       } finally {
         editor.destroy()
         element.remove()
+      }
+    })
+
+    it('Enter on a selected equation is the editor’s, which opens its LaTeX', () => {
+      const editor = new Editor({
+        extensions: [Document, Paragraph, Text, MathBlock.extend({ addNodeView: () => null })],
+        content: { type: 'doc', content: [{ type: 'math_block', attrs: { latex: 'x' } }] },
+      })
+      try {
+        editor.commands.setNodeSelection(0)
+        const cbs = makeCallbacks()
+        const event = makeEvent('Enter')
+        handleBlockKeyDown(event, editor, cbs)
+        expect(event.preventDefault).not.toHaveBeenCalled()
+        expect(cbs._calls['onEnterSave']).toBeUndefined()
+      } finally {
+        editor.destroy()
       }
     })
 
