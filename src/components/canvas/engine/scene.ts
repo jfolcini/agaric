@@ -2,7 +2,8 @@
  * sceneFrom — what a canvas page draws: a card for each direct child of the page, in
  * sibling order (which is paint order), at its stored `canvas_rect`, in its `canvas_shape` and
  * `canvas_color`. A card without a valid rect waits in a grid right of the placed ones until the
- * user moves it; nothing is written for it.
+ * user moves it; nothing is written for it. A grid row is as tall as its tallest card is guessed
+ * to be (`guessedHeight`): the places are given out before a card is drawn.
  *
  * A card carries its connectors as stored, whatever their targets; only those between two cards
  * of the scene are drawn (`drawnEdges`). A target that was deleted, nested or has not synced yet
@@ -51,8 +52,11 @@ export interface UnplacedGrid {
   x: number
   y: number
   cols: number
-  slots: ReadonlyMap<string, number>
+  /** Each card's place and the height kept for it, in the order they were given out. */
+  slots: ReadonlyMap<string, Slot>
 }
+
+type Slot = Pick<CanvasRect, 'x' | 'y' | 'h'>
 
 export interface Scene {
   cards: SceneCard[]
@@ -63,6 +67,27 @@ export interface Scene {
 export const CARD_SIZE = { w: 240, h: 120 } as const
 const GAP = 40
 const MIN_COLS = 4
+
+/** The letters a line of a default card holds, fewer than most text fits. */
+const LINE_LETTERS = 22
+const LINE_HEIGHT = 24
+/** A line drawn as a picture, a diagram, a query's results or an embedded block. */
+const TALL_LINE = /!\[|^```mermaid|^\{\{(?:query|embed) /
+const TALL_LINE_HEIGHT = 300
+
+/** How tall a default card with `content` will be drawn, about, and rather too much. */
+export function guessedHeight(content: string | null): number {
+  // The room above and below the text.
+  let height = LINE_HEIGHT
+  let code = false
+  for (const line of (content ?? '').split('\n')) {
+    if (line.startsWith('```')) code = !code
+    // A line of code scrolls instead of wrapping.
+    const rows = code ? 1 : Math.max(1, Math.ceil(line.length / LINE_LETTERS))
+    height += TALL_LINE.test(line) ? TALL_LINE_HEIGHT : rows * LINE_HEIGHT
+  }
+  return Math.max(CARD_SIZE.h, height)
+}
 
 const valueOf = (props: readonly PropertyRow[] | undefined, key: string): string | null =>
   props?.find((p) => p.key === key)?.value_text ?? null
@@ -123,28 +148,20 @@ function newGrid(placed: readonly CanvasRect[], unplacedCount: number): Unplaced
   }
 }
 
-/** Card `id` at `rect`, or in its slot of the grid, given the next one free if it has none. */
-function placedOrSlotted(
-  id: string,
-  rect: CanvasRect | null,
-  base: UnplacedGrid,
-  slots: Map<string, number>,
-): SceneCard {
-  if (rect) return { id, x: rect.x, y: rect.y, w: rect.w, h: rect.h }
-  const slot = slots.get(id) ?? slots.size
-  slots.set(id, slot)
-  return {
-    id,
-    x: base.x + (slot % base.cols) * (CARD_SIZE.w + GAP),
-    y: base.y + Math.floor(slot / base.cols) * (CARD_SIZE.h + GAP),
-    w: CARD_SIZE.w,
-    h: CARD_SIZE.h,
-  }
+/** The place after the last of `slots`: a new row starts below the tallest card of the one before. */
+function nextSlot(base: UnplacedGrid, slots: ReadonlyMap<string, Slot>, h: number): Slot {
+  const col = slots.size % base.cols
+  const lastRow = [...slots.values()].slice(-(col || base.cols))
+  const y =
+    col > 0
+      ? (lastRow[0]?.y ?? base.y)
+      : Math.max(base.y, ...lastRow.map((slot) => slot.y + slot.h + GAP))
+  return { x: base.x + col * (CARD_SIZE.w + GAP), y, h }
 }
 
 export function sceneFrom(
   pageId: string,
-  blocks: ReadonlyArray<{ id: string; parent_id: string | null }>,
+  blocks: ReadonlyArray<{ id: string; parent_id: string | null; content: string | null }>,
   propsById: Readonly<Record<string, readonly PropertyRow[] | undefined>>,
   prior: UnplacedGrid | null = null,
 ): Scene {
@@ -153,8 +170,14 @@ export function sceneFrom(
   const placed = [...rects.values()].filter((r) => r !== null)
   const base = prior ?? newGrid(placed, top.length - placed.length)
   const slots = new Map(base.slots)
-  const cards = top.map(({ id }): SceneCard => {
-    const card = placedOrSlotted(id, rects.get(id) ?? null, base, slots)
+  const place = (id: string, content: string | null): CanvasRect => {
+    const slot = slots.get(id) ?? nextSlot(base, slots, guessedHeight(content))
+    slots.set(id, slot)
+    return { x: slot.x, y: slot.y, ...CARD_SIZE }
+  }
+  const cards = top.map(({ id, content }): SceneCard => {
+    const { x, y, w, h } = rects.get(id) ?? place(id, content)
+    const card: SceneCard = { id, x, y, w, h }
     const shape = parseShape(valueOf(propsById[id], CANVAS_SHAPE_KEY))
     const color = parseColor(valueOf(propsById[id], CANVAS_COLOR_KEY))
     const edges = edgesOf(propsById[id])

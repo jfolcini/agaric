@@ -272,7 +272,7 @@ A page can be a canvas: a board on which each of its top-level blocks is a card,
 Every card stays a block, so search, tags, links, backlinks, the agenda, history and sync see it as one.
 
 - **Turning a page into a canvas**: the page header's *Page actions* menu has a checkable *Canvas* row, on any page but a journal day or a tag.
-  Checking it lays the page's top-level blocks out in a grid, as one undo step, so `Ctrl+Z` turns the page back.
+  Checking it lays the page's top-level blocks out in a grid, each row with room for its longest text, as one undo step, so `Ctrl+Z` turns the page back.
   Unchecking it keeps where each card sits, so checking it again brings the layout back.
 - **Viewing**: a canvas page opens as a canvas on every device.
   The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.

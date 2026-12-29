@@ -141,6 +141,49 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     await expect(viewSwitch(page).getByRole('radio', { name: 'Canvas' })).toBeChecked()
   })
 
+  test('lays the cards of long blocks out clear of each other, those that come later too', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page)
+    const add = (content: string): Promise<unknown> =>
+      ipc(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId: pageId,
+        index: null,
+        scope: SCOPE,
+        blockId: null,
+      })
+    const code = Array.from({ length: 12 }, (_, i) => `const x${i} = f(${i}) // a comment`)
+    await add(Array.from({ length: 13 }, (_, i) => `Line ${i + 1}`).join('\n'))
+    await add(['```js', ...code, '```'].join('\n'))
+    await add('A paragraph of plain words that goes on for quite a while. '.repeat(6).trim())
+    for (let i = 0; i < 5; i++) await add(`Short ${i}`)
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveCount(10)
+
+    const overlaps = (): Promise<number> =>
+      cards(page).evaluateAll((els) => {
+        const boxes = els.map((el) => el.getBoundingClientRect())
+        return boxes.filter((a, i) =>
+          boxes
+            .slice(i + 1)
+            .some((b) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom),
+        ).length
+      })
+    expect(await overlaps()).toBe(0)
+
+    // Written elsewhere, as on another device: they wait in a grid beside the placed cards.
+    await add('Later and long\n'.repeat(12).trim())
+    for (let i = 0; i < 5; i++) await add(`Later ${i}`)
+    await settleBackend(page)
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(16)
+    expect(await overlaps()).toBe(0)
+  })
+
   test('Ctrl+Z un-converts the page, which then opens as blocks', async ({ page }) => {
     const { pageId, alpha, beta } = await seedPage(page)
     await openPage(page, BOARD)

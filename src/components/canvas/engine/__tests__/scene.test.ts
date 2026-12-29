@@ -7,7 +7,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
-import { drawnEdges, sameEdges, sceneFrom, type SceneCard } from '@/components/canvas/engine/scene'
+import {
+  drawnEdges,
+  guessedHeight,
+  sameEdges,
+  sceneFrom,
+  type SceneCard,
+} from '@/components/canvas/engine/scene'
 import type { PropertyRow } from '@/lib/bindings'
 
 const PAGE = 'PAGE'
@@ -118,8 +124,54 @@ describe('sceneFrom', () => {
     expect(third.cards).toEqual([{ id: 'U1', x: 280, y: 0, w: 240, h: 120 }])
   })
 
+  it('starts a row below the tallest card of the one before, also for a card that arrives later', () => {
+    const texts = (...lines: number[]) =>
+      lines.map((n, i) =>
+        makeBlock({ id: `U${i}`, parent_id: PAGE, content: Array(n).fill('line').join('\n') }),
+      )
+    const places = (scene: ReturnType<typeof sceneFrom>) => scene.cards.map((c) => [c.x, c.y, c.h])
+    // Twenty lines of 24 px, and one more line's height around them.
+    const first = sceneFrom(PAGE, texts(1, 20, 1, 1, 1), {})
+    expect(places(first)).toEqual([
+      [0, 0, 120],
+      [280, 0, 120],
+      [560, 0, 120],
+      [840, 0, 120],
+      [0, 544, 120],
+    ])
+
+    // The row the sixth joins is as tall as it, for the ninth. A text that grew moves no card.
+    const second = sceneFrom(PAGE, texts(30, 20, 1, 1, 1, 10, 1, 1, 1), {}, first.grid)
+    expect(places(second)).toEqual([
+      ...places(first),
+      [280, 544, 120],
+      [560, 544, 120],
+      [840, 544, 120],
+      [0, 848, 120],
+    ])
+  })
+
   it('is empty for a page with no blocks', () => {
     expect(sceneFrom(PAGE, [], {}).cards).toEqual([])
+  })
+})
+
+describe('guessedHeight', () => {
+  it.each([
+    ['a short line', 'Alpha', 120],
+    ['no text', null, 120],
+    ['a line of 220 letters, over ten', 'a'.repeat(220), 264],
+    [
+      'code, whose long lines scroll',
+      `\`\`\`js\n${'x'.repeat(200)}\n${'y\n'.repeat(6)}\`\`\``,
+      240,
+    ],
+    ['a picture between two lines', 'a\n![](attachment:A)\nb', 372],
+    ['a diagram', '```mermaid\ngraph TD\n```', 372],
+    ['a query', '{{query tag:work}}', 324],
+    ['an embedded block', '{{embed ((01HZ00000000000000000000AA))}}', 324],
+  ])('%s', (_what, content, height) => {
+    expect(guessedHeight(content)).toBe(height)
   })
 })
 
