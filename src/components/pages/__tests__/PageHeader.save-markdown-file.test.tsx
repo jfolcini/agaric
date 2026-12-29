@@ -377,11 +377,13 @@ describe('PageHeader Print… (#6558)', () => {
     }
   })
 
-  it('prints nothing once the reader has left the page', async () => {
+  it('prints nothing once the reader has left the page, and lets what stays open go', async () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)
     const read = deferred<void>()
     void printWaitsFor(read.promise)
+    const letGo = vi.fn()
+    window.addEventListener('afterprint', letGo, { once: true })
     try {
       const user = userEvent.setup()
       const { unmount } = renderHeader()
@@ -393,6 +395,7 @@ describe('PageHeader Print… (#6558)', () => {
       read.resolve()
       await waitFor(() => expect(toast.dismiss).toHaveBeenCalled())
       expect(print).not.toHaveBeenCalled()
+      expect(letGo).toHaveBeenCalledOnce()
     } finally {
       vi.unstubAllGlobals()
     }

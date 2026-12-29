@@ -261,8 +261,12 @@ export function PageHeader({
     const toastId = notify.loading(t('pageHeader.printPreparing'))
     await fillPageForPrint()
     notify.dismiss(toastId)
-    // The reader went elsewhere meanwhile, and the print would be of that.
-    if (openPageId.current !== pageId) return
+    if (openPageId.current !== pageId) {
+      // The reader went elsewhere meanwhile, and the print would be of that. What stays open,
+      // such as the side pane, lets its filled-in rows go.
+      window.dispatchEvent(new Event('afterprint'))
+      return
+    }
     try {
       // On macOS Tauri replaces `window.print` with a command call, whose promise can reject.
       await (window.print() as unknown)
