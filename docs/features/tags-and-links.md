@@ -9,7 +9,7 @@ Tag chips, links and embeds point at their target's id, not its name, so renamin
 Tags are first-class: each tag has its own page, reached from the **Tags** view.
 
 - **Inline insertion**: type `@` or `#` to open the tag picker.
-  Pick a tag or *Create* one; *Create* comes last, so `Enter` on a partial name takes the existing tag it starts.
+  Pick a tag or *Create* one; *Create* comes last while a tag has a word that starts with the text, or initials that do (`#qn` for `quick-notes`), so `Enter` on a partial name takes that tag; otherwise it comes first, above the tags that only hold the letters.
   A query holding a space offers no *Create*, so `meet @ 5pm` or `@alice about it` stays text.
 - **Typed tags**: `#project` followed by a space or punctuation (other than `-`, `_`, `/`) becomes the tag `project`, the existing one in any case, else a new one.
   `#[[multi word]]` takes the tag `multi word`, else makes `multi-word`.

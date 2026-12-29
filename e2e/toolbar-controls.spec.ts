@@ -103,6 +103,33 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     await expect(editor).toBeVisible()
   })
 
+  test('the arrow keys walk the rows of More, and Enter runs the one they stop on', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    await page
+      .getByTestId('formatting-toolbar')
+      .getByRole('button', { name: 'More', exact: true })
+      .click()
+    const menu = page.getByTestId('toolbar-overflow-menu')
+    const rows = menu.getByRole('button')
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(rows.last()).toBeFocused()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(1)).toBeFocused()
+    const reference = menu.getByRole('button', { name: 'Block reference', exact: true })
+    for (let i = 1; i < (await rows.count()); i++) {
+      if (await reference.evaluate((el) => el === document.activeElement)) break
+      await page.keyboard.press('ArrowDown')
+    }
+    await expect(reference).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('suggestion-popup').last()).toBeVisible()
+  })
+
   test('Cycle priority button cycles the inline priority badge', async ({ page }) => {
     await focusBlock(page)
     const firstBlock = page.locator('[data-testid="sortable-block"]').first()

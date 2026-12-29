@@ -20,16 +20,6 @@ interface TagRowMenuProps {
   onDelete: () => void
 }
 
-/** Arrow keys walk the menu's rows, wrapping. */
-function moveFocus(e: React.KeyboardEvent<HTMLElement>): void {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-  e.preventDefault()
-  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-  const at = rows.findIndex((row) => row === document.activeElement)
-  // `at` is -1 while the menu itself has the focus.
-  rows.at(e.key === 'ArrowDown' ? (at + 1) % rows.length : Math.max(at, 0) - 1)?.focus()
-}
-
 export function TagRowMenu({
   tagName,
   color,
@@ -93,13 +83,7 @@ export function TagRowMenu({
             hexError={t('tagList.hexColorInvalid')}
           />
         ) : (
-          <div
-            role="menu"
-            tabIndex={-1}
-            aria-label={label}
-            className="flex flex-col gap-0.5"
-            onKeyDown={moveFocus}
-          >
+          <div role="menu" tabIndex={-1} aria-label={label} className="flex flex-col gap-0.5">
             <PopoverMenuItem role="menuitem" onClick={() => setShown('colors')}>
               <Paintbrush aria-hidden="true" />
               {t('tagList.colorTagLabel')}

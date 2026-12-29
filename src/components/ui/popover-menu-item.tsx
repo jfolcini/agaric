@@ -57,10 +57,12 @@ const PopoverMenuItem = ({
   return (
     <Comp
       ref={ref}
-      data-slot="popover-menu-item"
       className={cn(menuRowVariants({ tone, checked }), className)}
       {...buttonOnlyProps}
       {...props}
+      // Last: a trigger or an anchor around the row passes its own, and the arrow keys
+      // (`moveMenuFocus`) find the rows by this one.
+      data-slot="popover-menu-item"
     >
       {asChild ? (
         children

@@ -6,7 +6,7 @@
  *  - Default selection state (first item)
  *  - Empty state ("No results")
  *  - Click to select an item
- *  - Pointer enter updates selection
+ *  - Moving the pointer updates selection; a resting one does not
  *  - Imperative ref keyboard navigation (ArrowDown, ArrowUp, Enter)
  *  - Wrap-around navigation (last→first, first→last)
  *  - "Create" item styling with isCreate flag
@@ -14,7 +14,7 @@
  *  - a11y compliance
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -136,20 +136,19 @@ describe('SuggestionList', () => {
     expect(command).not.toHaveBeenCalled()
   })
 
-  it('pointer enter updates selected index', async () => {
-    const user = userEvent.setup()
-    const command = vi.fn()
-    render(<SuggestionList items={sampleItems} command={command} />)
+  it('a resting pointer leaves the first row chosen, and moving it chooses the row under it', () => {
+    render(<SuggestionList items={sampleItems} command={vi.fn()} />)
+    const row = screen.getAllByRole('option')[1] as HTMLElement
+    const at = (clientX: number, clientY: number) => ({ clientX, clientY })
 
-    // Initially first item is selected
-    const options = screen.getAllByRole('option')
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    // The list opens, or scrolls, under a pointer that stays where it was.
+    fireEvent.pointerEnter(row, at(40, 50))
+    fireEvent.pointerMove(row, at(40, 50))
+    fireEvent.pointerMove(row, at(40, 50))
+    expect(row).toHaveAttribute('aria-selected', 'false')
 
-    // Hover over second item
-    await user.hover(options[1] as HTMLElement)
-
-    expect(options[1]).toHaveAttribute('aria-selected', 'true')
-    expect(options[0]).toHaveAttribute('aria-selected', 'false')
+    fireEvent.pointerMove(row, at(41, 50))
+    expect(row).toHaveAttribute('aria-selected', 'true')
   })
 
   it('ArrowDown via imperative ref moves selection down', () => {
@@ -1040,7 +1039,7 @@ describe('SuggestionList', () => {
     expect(screen.getByTestId('suggestion-shortcut-bold')).toBeInTheDocument()
   })
 
-  // -- #1007: hover state matches the canonical context-menu token ------------
+  // -- #1007: the chosen row matches the canonical context-menu token ---------
 
   it('selected row uses the canonical full accent token (#1007)', () => {
     const command = vi.fn()
@@ -1051,15 +1050,11 @@ describe('SuggestionList', () => {
     expect(selected.className).toContain('text-accent-foreground')
   })
 
-  it('unselected rows use the canonical full hover token, not a muted opacity (#1007)', () => {
-    const command = vi.fn()
-    render(<SuggestionList items={sampleItems} command={command} />)
+  it('a row that is not chosen has no hover tint, which would look chosen', () => {
+    render(<SuggestionList items={sampleItems} command={vi.fn()} />)
     const unselected = screen.getAllByRole('option')[1] as HTMLElement
     expect(unselected).toHaveAttribute('aria-selected', 'false')
-    expect(unselected.className).toContain('hover:bg-accent')
-    expect(unselected.className).toContain('hover:text-accent-foreground')
-    // The old muted `hover:bg-accent/50` divergence must be gone.
-    expect(unselected.className).not.toContain('hover:bg-accent/50')
+    expect(unselected.className).not.toContain('hover:')
   })
 
   // -- #1009: list scales up on coarse pointers -------------------------------
