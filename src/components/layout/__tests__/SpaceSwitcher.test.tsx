@@ -172,6 +172,19 @@ describe('SpaceSwitcher', () => {
     expect(useSpaceStore.getState().currentSpaceId).toBe(PERSONAL.id)
   })
 
+  it('tells its caller once another space is chosen', async () => {
+    const onNavigate = vi.fn()
+    seedSpaces([PERSONAL, WORK])
+    render(<SpaceSwitcher onNavigate={onNavigate} />)
+
+    await userEvent
+      .setup()
+      .selectOptions(screen.getByRole('combobox', { name: /Switch space/ }), WORK.id)
+
+    expect(useSpaceStore.getState().currentSpaceId).toBe(WORK.id)
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+  })
+
   it('has no a11y violations', async () => {
     seedSpaces([PERSONAL, WORK])
 

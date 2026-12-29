@@ -8,6 +8,7 @@ Every page belongs to exactly one space, and switching the active space changes 
 
 - **Switch space** from the space switcher at the top of the sidebar.
   A space returns to the view it was last on; one never opened lands on its journal for today.
+  On a phone the drawer closes on it.
 - **Switch by index**: `Alt+1` through `Alt+9` (`⌥1`–`⌥9` on macOS) jump to the first nine spaces alphabetically, so adding or renaming a space can change which key a space has.
   The switcher's rows show the key where there is a keyboard (on a touch device, once a hardware keyboard has been used).
 - **Cycle the active space**: on a collapsed sidebar, click the coloured circle with the space's initial (below the logo) to switch to the next space.
