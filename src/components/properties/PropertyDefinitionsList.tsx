@@ -236,7 +236,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   // Hidden from the list only: the duplicate-key check still sees it.
   const visibleDefs = definitions.filter((d) => d.key !== SPACE_MARKER_KEY)
   // Unicode-aware fold.
-  const filteredDefs = visibleDefs.filter((d) => matchesPropertyName(d.key, searchFilter))
+  const filteredDefs = visibleDefs.filter((d) => matchesPropertyName(d.key, searchFilter, t))
 
   const folds = searchFilter === ''
   const listedDefs = folds ? filteredDefs.filter((d) => !d.builtin) : filteredDefs
@@ -245,7 +245,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   const builtinsShown = builtinsOpen ?? foldedDefs.some((d) => (usage?.get(d.key)?.unfit ?? 0) > 0)
 
   const renderDefinition = (def: PropertyDefinition) => {
-    const name = formatPropertyName(def.key)
+    const name = formatPropertyName(def.key, t)
     const editable = !def.builtin && spaceId !== null
     const description = propertyDescription(def, t)
     const descriptionId = `property-description-${def.key}`
@@ -495,7 +495,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
         titleKey="property.deleteConfirm"
         descriptionKey="propertiesView.deleteDesc"
         confirmKey="property.delete"
-        values={{ name: formatPropertyName(deleteTarget ?? '') }}
+        values={{ name: formatPropertyName(deleteTarget ?? '', t) }}
         onConfirm={handleConfirmDelete}
       />
     </div>

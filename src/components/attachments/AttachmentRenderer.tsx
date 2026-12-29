@@ -18,13 +18,9 @@ import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { unwrap } from '@/lib/app-error'
-import {
-  bytesToBlob,
-  formatSize,
-  MARKDOWN_PREVIEW_CHAR_CAP,
-  triggerDownload,
-} from '@/lib/attachment-utils'
+import { bytesToBlob, MARKDOWN_PREVIEW_CHAR_CAP, triggerDownload } from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
+import { formatBytes } from '@/lib/format'
 import { readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -568,7 +564,7 @@ function AttachmentFileChip({
     >
       <MimeIcon mimeType={att.mime_type} />
       <span className="truncate max-w-[200px]">{att.filename}</span>
-      <span className="shrink-0">{formatSize(att.size_bytes)}</span>
+      <span className="shrink-0">{formatBytes(att.size_bytes)}</span>
     </button>
   )
 }
@@ -679,7 +675,7 @@ function MarkdownAttachment({
           <MimeIcon mimeType={att.mime_type} />
           <span className="truncate">{att.filename}</span>
         </button>
-        <span className="shrink-0">{formatSize(att.size_bytes)}</span>
+        <span className="shrink-0">{formatBytes(att.size_bytes)}</span>
         <button
           type="button"
           className="ml-auto inline-flex shrink-0 items-center rounded-sm bg-transparent border-0 p-0.5 text-muted-foreground hover:text-foreground transition-colors focus-ring-visible focus-visible:outline-offset-1"

@@ -75,7 +75,7 @@ export function PropertyChip({
 }: PropertyChipProps): React.ReactElement {
   const { t } = useTranslation()
   const Icon = BUILTIN_PROPERTY_ICONS[propKey]
-  const displayName = formatPropertyName(propKey)
+  const displayName = formatPropertyName(propKey, t)
   const chipLabel = t('property.selectValue', { key: displayName, value })
   const groupLabel = unfit ? t('property.unfitChipLabel', { key: displayName, value }) : chipLabel
 

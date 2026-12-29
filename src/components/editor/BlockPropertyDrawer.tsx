@@ -497,7 +497,7 @@ function ValueField({
     <PropertyField
       propKey={prop.key}
       icon={Icon}
-      label={Icon ? formatPropertyName(prop.key) : prop.key}
+      label={Icon ? formatPropertyName(prop.key, t) : prop.key}
       value={value}
       {...(isDate && { inputType: 'date' })}
       number={isNumber}

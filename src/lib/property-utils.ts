@@ -4,7 +4,6 @@ import { CalendarPlus, CheckCircle2, Clock, MapPin, Repeat, User } from 'lucide-
 
 import { DATE_ICONS } from '@/lib/date-icons'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { i18n } from '@/lib/i18n'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 
 /**
@@ -13,15 +12,14 @@ import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
  * A built-in's comes from the catalog. A user's own key is title-cased with
  * spaces, so `my_custom_prop` becomes "My Custom Prop".
  */
-export function formatPropertyName(key: string): string {
-  if (NON_DELETABLE_PROPERTIES.has(key))
-    return i18n.t(`propertiesView.builtinName.${catalogName(key)}`)
+export function formatPropertyName(key: string, t: TFunction): string {
+  if (NON_DELETABLE_PROPERTIES.has(key)) return t(`propertiesView.builtinName.${catalogName(key)}`)
   return key.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
 /** Whether `typed` is part of the property's key or of the name it shows under. */
-export function matchesPropertyName(key: string, typed: string): boolean {
-  return matchesSearchFolded(key, typed) || matchesSearchFolded(formatPropertyName(key), typed)
+export function matchesPropertyName(key: string, typed: string, t: TFunction): boolean {
+  return matchesSearchFolded(key, typed) || matchesSearchFolded(formatPropertyName(key, t), typed)
 }
 
 /** Catalog keys are camelCase: `repeat-until` and `due_date` read `repeatUntil` and `dueDate`. */

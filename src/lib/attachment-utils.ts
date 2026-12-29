@@ -14,8 +14,6 @@ import { isAndroid, isMac } from '@/lib/platform'
  */
 export const MARKDOWN_PREVIEW_CHAR_CAP = 256 * 1024
 
-export { formatBytes as formatSize } from '@/lib/format'
-
 /**
  * Wrap raw attachment bytes in a typed `Blob`.
  *

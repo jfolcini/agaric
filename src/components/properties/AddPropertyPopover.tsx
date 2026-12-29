@@ -120,7 +120,7 @@ export function AddPropertyPopover({
   const knownKeys = [...inUse, ...NON_DELETABLE_PROPERTIES]
   const spelled = knownSpelling(typedPropertyKey(defSearch), knownKeys)
   const typedName = foldForSearch(defSearch.trim())
-  const shown = inUse.find((key) => foldForSearch(formatPropertyName(key)) === typedName)
+  const shown = inUse.find((key) => foldForSearch(formatPropertyName(key, t)) === typedName)
   const newKey = shown !== undefined && !knownKeys.includes(spelled) ? shown : spelled
 
   // Unicode-aware fold. Both the filter and the
@@ -129,7 +129,7 @@ export function AddPropertyPopover({
   // the matching definition AND the `t('pageProperty.createButton')`
   // suggestion at the same time.
   const filteredDefs = definitions.filter(
-    (d) => matchesSearchFolded(d.key, newKey) || matchesPropertyName(d.key, defSearch.trim()),
+    (d) => matchesSearchFolded(d.key, newKey) || matchesPropertyName(d.key, defSearch.trim(), t),
   )
 
   const typedKey = foldForSearch(newKey)
@@ -245,7 +245,7 @@ export function AddPropertyPopover({
             className="w-full justify-start gap-2 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
             onClick={() => void handleAddFromDef(def)}
           >
-            <span className="flex-1 text-left">{formatPropertyName(def.key)}</span>
+            <span className="flex-1 text-left">{formatPropertyName(def.key, t)}</span>
             <Badge tone="outline" className="font-mono text-xs">
               {valueTypeLabel(def, t)}
             </Badge>
