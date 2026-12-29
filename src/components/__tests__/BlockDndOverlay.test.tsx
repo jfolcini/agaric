@@ -21,6 +21,7 @@
  *  - Axe a11y audit passes
  */
 
+import type { Modifier } from '@dnd-kit/core'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -28,15 +29,19 @@ import { axe } from 'vitest-axe'
 // Mock @dnd-kit/core DragOverlay as a transparent wrapper that records the
 // dropAnimation prop so we can assert the ghost gets a settle animation.
 const dropAnimationCalls: Array<unknown> = []
+let lastModifiers: Modifier[] = []
 vi.mock('@dnd-kit/core', () => ({
   DragOverlay: ({
     children,
     dropAnimation,
+    modifiers,
   }: {
     children: React.ReactNode
     dropAnimation?: unknown
+    modifiers: Modifier[]
   }) => {
     dropAnimationCalls.push(dropAnimation)
+    lastModifiers = modifiers
     return <div data-testid="drag-overlay">{children}</div>
   },
 }))
@@ -249,6 +254,19 @@ describe('BlockDndOverlay', () => {
     )
 
     expect(screen.queryByTestId('sortable-block-overlay-count')).not.toBeInTheDocument()
+  })
+
+  it('stays at the pointer when the lifted row moves as the drag starts', () => {
+    const block = { activeBlock: { content: 'x' }, projected: { depth: 0 }, activeId: 'BLK001' }
+    const { rerender } = render(<BlockDndOverlay {...NO_DAYS} {...block} liftedTop={340} />)
+    const transform = { x: 5, y: 10, scaleX: 1, scaleY: 1 }
+    const placed = (draggingNodeRect: { top: number } | null) =>
+      lastModifiers.map((modify) => modify({ draggingNodeRect, transform } as never))
+    // Two ticked rows of 30 px above it left the list.
+    expect(placed({ top: 280 })).toEqual([{ ...transform, y: 70 }])
+    expect(placed(null)).toEqual([transform])
+    rerender(<BlockDndOverlay {...NO_DAYS} {...block} />)
+    expect(placed({ top: 280 })).toEqual([])
   })
 
   it('does not render SR live region when activeId is null', () => {
