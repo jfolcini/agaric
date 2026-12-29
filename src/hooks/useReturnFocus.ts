@@ -1,5 +1,13 @@
 import { useComposedRefs } from 'radix-ui/internal'
-import { type Ref, useCallback, useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { getActiveRoving } from '@/editor/active-editor'
 import { holdCaret, keepHeldBlock, openAgain } from '@/editor/held-caret'
@@ -17,6 +25,8 @@ export interface RememberedFocus {
   dropTyped: () => void
   /** The block whose caret this holds. */
   blockId: string | null
+  /** Keeps that block, left empty, from being cleaned up. From an effect: a render can be thrown away. */
+  hold: () => void
   /** Done with that block: left empty, it may go. `giveBack` and `dropTyped` do this too. */
   letGo: () => void
 }
@@ -38,7 +48,14 @@ export function rememberFocus(): RememberedFocus {
   // A block that is still opening has no caret to hold yet, and the layer keeps it from one.
   const opening = element === document.body ? useBlockStore.getState().focusedBlockId : null
   const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? null
-  const letGo = blockId === null ? () => {} : keepHeldBlock(blockId)
+  let release: (() => void) | null = null
+  const hold = () => {
+    if (blockId !== null) release ??= keepHeldBlock(blockId)
+  }
+  const letGo = () => {
+    release?.()
+    release = null
+  }
   let typeAhead: TypeAhead | null = null
   let keeping = false
 
@@ -91,27 +108,40 @@ export function rememberFocus(): RememberedFocus {
     letGo()
     return given
   }
-  return { giveBack, keepTyped, dropTyped, blockId, letGo }
+  return { giveBack, keepTyped, dropTyped, blockId, hold, letGo }
 }
 
 /**
  * Gives the focus back as `open` turns false or the component unmounts, unless something else took
- * it. A task later, as Radix waits too: what the close opens takes its focus first.
+ * it. A task later, as Radix waits too: what the close opens takes its focus first. With `gives`
+ * false it only holds the block, for a caller that gives the focus back itself.
  */
-export function useGiveBackOnClose(open: boolean, remembered: RememberedFocus | null): void {
-  const onClosing = useEffectEvent(() => remembered?.keepTyped())
+export function useGiveBackOnClose(
+  open: boolean,
+  remembered: RememberedFocus | null,
+  gives = true,
+): void {
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onOpened = useEffectEvent(() => remembered?.hold())
+  const onClosing = useEffectEvent(() => {
+    if (gives) remembered?.keepTyped()
+  })
   const onClosed = useEffectEvent(() => {
+    if (!gives) return
     if (focusIsFree()) remembered?.giveBack()
     else remembered?.dropTyped()
   })
   useLayoutEffect(() => {
-    if (open) return () => onClosing()
-    return
+    if (!open) return
+    onOpened()
+    return () => onClosing()
   }, [open])
   useEffect(() => {
     if (!open) return
+    // StrictMode's unmount is none.
+    clearTimeout(closing.current)
     return () => {
-      setTimeout(onClosed)
+      closing.current = setTimeout(onClosed)
     }
   }, [open])
 }
@@ -137,7 +167,7 @@ export function useReturnFocus(
     setWasOpen(open)
     if (open) setRemembered(rememberFocus())
   }
-  useGiveBackOnClose(open, own === undefined ? remembered : null)
+  useGiveBackOnClose(open, remembered, own === undefined)
   const noteContent = useCallback(
     (content: HTMLDivElement | null) => {
       if (content && remembered) noteOpener(content, remembered)

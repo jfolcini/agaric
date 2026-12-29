@@ -5,10 +5,13 @@ import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { Editor } from '@tiptap/react'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { StrictMode, Suspense, use } from 'react'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { setActiveEditor } from '@/editor/active-editor'
+import { heldBlockLetGo } from '@/editor/held-caret'
 import { noteOpener, rememberFocus } from '@/hooks/useReturnFocus'
 import { useBlockStore } from '@/stores/blocks'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -175,6 +178,44 @@ describe('useReturnFocus', () => {
       second.rerender(<Layer open={false} />)
       for (const key of ' back') fireEvent.keyDown(document.body, { key })
       await waitFor(() => expect(editor.getText()).toBe('Welcome back home'))
+    })
+
+    it('holds the block while the layer is open, and no longer, with a render thrown away', async () => {
+      const editor = focusedEditor()
+      setActiveEditor(editor, {
+        activeBlockId: 'BLOCK',
+        getMarkdown: () => '',
+        storedMarkdown: '',
+        markCommitted: () => {},
+        mount: () => {},
+      })
+      onTestFinished(() => setActiveEditor(null))
+      let loaded = (): void => {}
+      const loading = new Promise<void>((resolve) => (loaded = resolve))
+      const Loading = () => {
+        use(loading)
+        return null
+      }
+      // The layer is rendered beside what is still loading, and again once that is there.
+      const page = (open: boolean) => (
+        <StrictMode>
+          <Suspense>
+            <Layer open={open} />
+            <Loading />
+          </Suspense>
+        </StrictMode>
+      )
+      const { rerender } = await act(async () => render(page(true)))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await act(async () => loaded())
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+      const letGo = vi.fn()
+      void heldBlockLetGo('BLOCK').then(letGo)
+      await anExit()
+      expect(letGo).not.toHaveBeenCalled()
+      rerender(page(false))
+      await waitFor(() => expect(letGo).toHaveBeenCalledOnce())
     })
 
     it('leaves the keys to what took the focus instead', async () => {

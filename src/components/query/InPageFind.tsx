@@ -289,6 +289,7 @@ export function InPageFind({
       const { container: page } = useInPageFindStore.getState()
       returnFocusRef.current?.letGo()
       returnFocusRef.current = rememberFocus()
+      returnFocusRef.current.hold()
       startRef.current = page && findStart(page, treeStoresIn(page).length > 0)
     }
     inputRef.current?.focus()
