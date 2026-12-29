@@ -15,14 +15,16 @@
  * - sensors: PointerSensor (fine) / TouchSensor (coarse) + KeyboardSensor
  */
 
-import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // ── Module mocks (must be before imports) ────────────────────────────────
 
+const underPointer = vi.hoisted(() => ({ current: [] as Array<{ id: string }> }))
 vi.mock('@dnd-kit/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dnd-kit/core')>()),
   closestCenter: () => [{ id: 'CLOSEST' }],
+  pointerWithin: () => underPointer.current,
   PointerSensor: 'PointerSensor',
   TouchSensor: 'TouchSensor',
   KeyboardSensor: 'KeyboardSensor',
@@ -1516,6 +1518,36 @@ describe('useBlockDnD', () => {
       expect(params.setFocused).toHaveBeenCalledWith('A')
     })
 
+    it.each([
+      { written: 'nothing', activeBlockId: null, scrolls: true },
+      { written: 'another block', activeBlockId: 'B', scrolls: true },
+      { written: 'the dropped block', activeBlockId: 'A', scrolls: false },
+    ])(
+      'a finger’s drop, with $written being edited before, opens the block: not $scrolls',
+      async ({ activeBlockId, scrolls }) => {
+        const row = document.createElement('div')
+        row.setAttribute('data-block-id', 'A')
+        const scrollIntoView = vi.fn()
+        row.scrollIntoView = scrollIntoView
+        document.body.append(row)
+        onTestFinished(() => row.remove())
+        const params = makeDefaultParams({ rovingEditor: { activeBlockId } })
+        const { result } = renderHook(() => useBlockDnD(params))
+        act(() => result.current.handleDragStart(makeDragStartEvent('A') as never))
+        vi.mocked(params.setFocused).mockClear()
+        await act(async () => {
+          result.current.handleDragEnd(makeDragEndEvent('A', 'C', { y: 80 }) as never)
+        })
+        expect(params.reorder).toHaveBeenCalledOnce()
+        expect(vi.mocked(params.setFocused).mock.calls).toEqual(scrolls ? [] : [['A']])
+        await waitFor(() =>
+          expect(scrollIntoView.mock.calls).toEqual(
+            scrolls ? [[expect.objectContaining({ block: 'nearest' })]] : [],
+          ),
+        )
+      },
+    )
+
     // The store's moves catch their own failure and answer `false`.
     it.each([
       { move: 'moveToParent', parentId: 'A', selectedBlockIds: [] },
@@ -2205,6 +2237,18 @@ describe('a drag to another day (#7616)', () => {
     expect(drag.result.current.liftedTasks).toEqual([])
     putUnderPointer(day(THU))
     expect(drag.collide(150)).toEqual([{ id: 'CLOSEST' }])
+  })
+
+  it('lands on the row under the pointer before the one whose middle is nearest', () => {
+    const { collide } = lift('LINE')
+    putUnderPointer(day(WED))
+    underPointer.current = [{ id: 'UNDER' }]
+    onTestFinished(() => {
+      underPointer.current = []
+    })
+    expect(collide(50)).toEqual([{ id: 'UNDER' }])
+    putUnderPointer(day(THU))
+    expect(collide(50)).toEqual([])
   })
 
   it('lands among the notes only on their own day, and left of it', () => {

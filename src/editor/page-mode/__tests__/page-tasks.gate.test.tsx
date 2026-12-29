@@ -32,6 +32,7 @@ import {
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { HIDDEN_CLASS } from '@/editor/page-mode/page-collapse'
 import { PageLists } from '@/editor/page-mode/page-lists'
+import { PRINT_FILL } from '@/lib/print-fill'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 
 const HEIGHT = 40
@@ -175,6 +176,19 @@ describe('the controls gate on a long page', () => {
     expect(watched()).toEqual(idsFrom(179, 230).filter((id) => id !== blockId(200)))
   })
 
+  it('mounts every block’s controls for a print', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(blockId(200), { todo_state: 'TODO' })
+    const { container } = mount(300, tasks)
+    const block = blockEl(container, blockId(200))
+    expect(block.querySelector(MARKER)).toBeNull()
+
+    act(() => void window.dispatchEvent(new Event(PRINT_FILL)))
+
+    expect(await findIn(block, MARKER)).toBeInstanceOf(HTMLElement)
+    expect(watched()).toEqual([])
+  })
+
   it('tells the observer only what a pick changes, and forgets a block once its controls mount', () => {
     const { container, getByTestId } = mount(300)
     const obs = observer()
@@ -237,6 +251,20 @@ describe('the controls gate on a long page', () => {
     resize(dom)
     resize(scroller)
     expect(frames.pending()).toBe(0)
+  })
+
+  it('once the editor is gone, the window holds no print listener that keeps it alive', () => {
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    const forPrint = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => type === PRINT_FILL).map(([, listener]) => listener)
+    const { editor, unmount } = mount(300)
+    expect(forPrint(added)).toHaveLength(1)
+
+    unmount()
+    editor.destroy()
+    teardown = null
+    expect(forPrint(removed)).toEqual(forPrint(added))
   })
 
   it('on a page the window scrolls, measures from the viewport', () => {

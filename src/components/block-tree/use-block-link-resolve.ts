@@ -20,6 +20,7 @@ import { commands } from '@/lib/bindings'
 import { resolveStoreTitle, titleRefIds, unresolvedBlockLabel } from '@/lib/block-title'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
+import { printWaitsFor } from '@/lib/print-fill'
 import { requireActiveScope } from '@/lib/space-scope'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -93,7 +94,9 @@ export async function fetchAndCacheLinks(
   for (let i = 0; i < all.length; i += MAX_BATCH_BLOCK_IDS) {
     const chunk = all.slice(i, i + MAX_BATCH_BLOCK_IDS)
     try {
-      const resolved = unwrap(await commands.batchResolve(chunk, requireActiveScope(spaceId)))
+      const resolved = unwrap(
+        await printWaitsFor(commands.batchResolve(chunk, requireActiveScope(spaceId))),
+      )
       if (isCancelled()) return
       const store = useResolveStore.getState()
       const resolvedIds = new Set(resolved.map((r) => r.id))

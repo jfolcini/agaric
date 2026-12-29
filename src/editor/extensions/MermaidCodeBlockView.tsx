@@ -123,7 +123,7 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
         {/* Keying on the source remounts the diagram when the text changes so
             edits in raw mode re-render on toggle back. */}
         {source.trim().length > 0 ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<span aria-busy="true" />}>
             <MermaidDiagram key={source} code={source} />
           </Suspense>
         ) : (

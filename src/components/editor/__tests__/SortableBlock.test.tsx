@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profiler } from 'react'
 import { createPortal } from 'react-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 // Mock @dnd-kit/sortable to control sortable state
@@ -2399,6 +2399,75 @@ describe('SortableBlock touch gesture arbitration (findings 33/35)', () => {
       expect(swipeOnTouchEnd).not.toHaveBeenCalled()
     },
   )
+
+  /** One finger 100 px to the left, starting on `el`. */
+  function swipeFrom(el: Element) {
+    fireEvent.touchStart(el, { touches: [{ clientX: 200, clientY: 100 }] })
+    fireEvent.touchMove(el, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(el)
+  }
+
+  it.each([
+    ['a grip', 'style', 'touch-action: none'],
+    ['the open editor’s text', 'contenteditable', 'true'],
+  ])('a swipe that starts on %s never reaches the swipe recognizer', (_name, attribute, value) => {
+    mockUseSortable.mockReturnValue(makeSortable())
+    const { wrapper } = renderRow()
+    const inRow = document.createElement('span')
+    inRow.setAttribute(attribute, value)
+    wrapper.append(inRow)
+
+    swipeFrom(inRow)
+    expect(swipeOnTouchMove).not.toHaveBeenCalled()
+    expect(swipeOnTouchEnd).not.toHaveBeenCalled()
+    swipeFrom(wrapper)
+    expect(swipeOnTouchMove).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['in the row', true],
+    ['behind the row', false],
+  ])('a scroller %s, under what the finger hit, takes the swipe: %s', (_name, inside) => {
+    mockUseSortable.mockReturnValue(makeSortable())
+    const { wrapper } = renderRow()
+    const scroller = document.createElement('div')
+    scroller.style.touchAction = 'none'
+    ;(inside ? wrapper : document.body).append(scroller)
+    onTestFinished(() => scroller.remove())
+    const under = vi.spyOn(document, 'elementsFromPoint').mockReturnValue([wrapper, scroller])
+    onTestFinished(() => under.mockRestore())
+
+    swipeFrom(wrapper)
+    expect(under).toHaveBeenCalledWith(200, 100)
+    expect(swipeOnTouchMove).toHaveBeenCalledTimes(inside ? 0 : 1)
+  })
+
+  // The full-screen viewer is one too: `e2e/phone-swipes.spec.ts` swipes there.
+  it('a finger in an overlay the row opened neither swipes it nor opens its menu', () => {
+    mockUseSortable.mockReturnValue(makeSortable())
+    const { wrapper } = renderRow()
+    fireEvent.contextMenu(wrapper)
+    const overlay = screen.getByTestId('block-context-menu')
+    expect(wrapper).not.toContainElement(overlay)
+
+    swipeFrom(overlay)
+    expect(swipeOnTouchStart).not.toHaveBeenCalled()
+    expect(swipeOnTouchMove).not.toHaveBeenCalled()
+    // Not prevented: the webview's own menu.
+    expect(fireEvent.contextMenu(overlay)).toBe(true)
+  })
+
+  it('a touch whose start something in the row kept swipes nothing, after a swipe too', () => {
+    mockUseSortable.mockReturnValue(makeSortable())
+    const { wrapper } = renderRow()
+    for (const end of [fireEvent.touchEnd, fireEvent.touchCancel]) {
+      fireEvent.touchStart(wrapper, { touches: [{ clientX: 200, clientY: 100 }] })
+      end(wrapper)
+      swipeOnTouchMove.mockClear()
+      fireEvent.touchMove(wrapper, { touches: [{ clientX: 100, clientY: 100 }] })
+      expect(swipeOnTouchMove).not.toHaveBeenCalled()
+    }
+  })
 
   it('a touch the system takes away puts the row back and ends the hold', () => {
     mockUseSortable.mockReturnValue(makeSortable())

@@ -1,23 +1,32 @@
+import { devices } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
+  activeSheet,
   attachFile,
+  centerOf,
   expect,
+  fingerTap,
   focusBlockById,
   ipc,
   openPage,
+  openPageMobile,
   pinPdfComment,
+  renderedFrame,
   replaceEditorText,
   saveBlock,
   settleBackend,
   test,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 /**
  * The PDF viewer's page keys (`PdfViewerDialog`): ArrowRight / PageDown go to
  * the next page, ArrowLeft / PageUp to the previous one, Home / End to the
  * first and last. The page indicator shows where the viewer is.
+ * On a phone, a finger pulling at the top of page 1 is reading, and closes nothing (#8015).
  *
  * Seed data (tauri-mock): BLOCK_GS_1, the first child of "Getting Started".
  */
@@ -120,4 +129,37 @@ test('Ctrl+Z in the reader is the reader’s, and the page behind keeps its last
   await expect(activeDialog(page)).toHaveCount(0)
   await page.keyboard.press('Control+z')
   await expect.poll(text).toBe(before)
+})
+
+test.describe('PDF viewer on a phone @attachments @mobile', () => {
+  const { viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = devices['Pixel 7']
+  test.use({ viewport, hasTouch, isMobile, deviceScaleFactor, userAgent })
+
+  test('a pull at the top of its first page leaves it open', async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'three.pdf', 'application/pdf', pdfOfPages(3))
+    await openPageMobile(page, 'Getting Started')
+    await fingerTap(page, page.getByRole('button', { name: 'Open file three.pdf' }))
+    await expect(page.getByTestId('pdf-page-indicator')).toHaveText('Page 1 / 3', {
+      timeout: 15000,
+    })
+    const pages = page.getByTestId('pdf-viewer-container')
+    const { x, y } = await centerOf(pages, 'pages')
+    const pullDown = () =>
+      withTouch(page, async (touch) => {
+        await touch.start(x, y - 200)
+        for (let i = 1; i <= 10; i++) {
+          await touch.move(x, y - 200 + i * 40)
+          await renderedFrame(page)
+        }
+        await touch.end()
+      })
+    // It opens a little below its top.
+    await pullDown()
+    await expect.poll(() => pages.evaluate((el) => el.scrollTop)).toBe(0)
+    await pullDown()
+    await renderedFrame(page)
+    await expect(activeSheet(page)).toHaveAttribute('data-state', 'open')
+    expect(await activeSheet(page).evaluate((el) => el.style.translate)).toBe('')
+  })
 })

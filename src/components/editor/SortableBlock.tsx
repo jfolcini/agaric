@@ -76,7 +76,7 @@ import { shownText } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
-import { isInsideEditableText } from '@/lib/touch-press'
+import { isInsideEditableText, takesSidewaysDrag } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
@@ -585,6 +585,21 @@ interface SortableBlockProps {
   isSelected?: boolean | undefined
 }
 
+/**
+ * Whether something in the row under the finger takes a sideways drag itself: a wide table, a
+ * picture's grip. What the finger hit counts as well as what holds the target, since a button
+ * drawn over a scroller is not inside it.
+ */
+function ownsSidewaysDrag(e: React.TouchEvent<HTMLDivElement>): boolean {
+  const row = e.currentTarget
+  const touch = e.touches[0]
+  const hit = touch ? document.elementsFromPoint(touch.clientX, touch.clientY) : []
+  for (let el = e.target as Element | null; el !== null && el !== row; el = el.parentElement) {
+    hit.push(el)
+  }
+  return hit.some((el) => el !== row && row.contains(el) && takesSidewaysDrag(el))
+}
+
 function SortableBlockInner({
   blockId,
   content,
@@ -707,9 +722,11 @@ function SortableBlockInner({
   // long-press opens the context menu, that gesture
   // CLAIMS the rest of the touch: the row stops feeding the swipe recognizer,
   // so releasing a horizontal drag (or a post-menu drag) cannot ALSO
-  // fire indent/outdent/swipe-delete on the same block. Reset by the next
-  // fresh single-finger touchstart.
-  const touchGestureClaimedRef = useRef(false)
+  // fire indent/outdent/swipe-delete on the same block. A sideways scroller, a
+  // resize grip and the open editor's text claim it from the start. Only a
+  // fresh single-finger touchstart on the row itself makes it the row's: claimed
+  // between touches, one whose start never got here swipes nothing.
+  const touchGestureClaimedRef = useRef(true)
 
   // Id of the page this block belongs to (the per-page store's root). Used by
   // the delete toast's Undo to pin the undo to THIS page's op log. Empty /
@@ -860,11 +877,12 @@ function SortableBlockInner({
         isDragging && 'outline-dashed outline-1 outline-border rounded-sm',
       )}
       onTouchStart={(e) => {
-        // A fresh single-finger touch starts an unclaimed gesture. A second
-        // finger landing mid-gesture must NOT un-claim it, and a touchstart
-        // during an active drag keeps the drag's claim.
+        // The touches in a viewer the block opened arrive here through the React tree.
+        if (!e.currentTarget.contains(e.target as Element)) return
+        // A second finger landing mid-gesture must NOT un-claim it, and a
+        // touchstart during an active drag keeps the drag's claim.
         if (e.touches.length === 1 && !isDraggingRef.current) {
-          touchGestureClaimedRef.current = false
+          touchGestureClaimedRef.current = isInsideEditableText(e.target) || ownsSidewaysDrag(e)
         }
         // On a phone a hold on a `((ref))` chip is the peek's: neither
         // the menu nor the drag starts from it. A hold on the checkbox opens its own menu.
@@ -888,6 +906,7 @@ function SortableBlockInner({
         // Findings 33/35 — a drag or fired long-press claimed this touch: its
         // release must not dispatch the swipe bands (indent/outdent/delete).
         if (!touchGestureClaimedRef.current) swipeHandlers.onTouchEnd()
+        touchGestureClaimedRef.current = true
       }}
       onTouchMove={(e) => {
         handleTouchMove(e)
@@ -898,8 +917,12 @@ function SortableBlockInner({
         // No `touchend` follows a touch the system takes away (a scroll, a call).
         handleTouchCancel()
         swipeReset()
+        touchGestureClaimedRef.current = true
       }}
-      onContextMenu={handleContextMenu}
+      onContextMenu={(e) => {
+        // A viewer's, as the touches above: its picture has the webview's own menu.
+        if (e.currentTarget.contains(e.target as Element)) handleContextMenu(e)
+      }}
       onClickCapture={handleClickCapture}
     >
       {/* Mobile swipe affordances (delete/indent/outdent backdrops). Gated on

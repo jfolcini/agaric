@@ -74,7 +74,7 @@ function taskEnterMakes(task: string | null, atStart: boolean): string | null {
  * uses `block: 'nearest'`, leaving visible blocks in place. No-ops when the
  * node is absent (virtualised away, or being remounted by the roving editor).
  */
-function scrollFocusedBlockIntoView(blockId: string): void {
+export function scrollBlockIntoView(blockId: string): void {
   requestAnimationFrame(() => {
     document.querySelector(`[data-block-id="${blockId}"]`)?.scrollIntoView({ block: 'nearest' })
   })
@@ -759,7 +759,7 @@ export function useBlockActionOrchestration({
         }),
         t,
         'announce.blockMovedUp',
-        () => scrollFocusedBlockIntoView(id),
+        () => scrollBlockIntoView(id),
       )
       if (content !== null) {
         rovingEditorRef.current.mount(id, remountBaseline(id, content))
@@ -780,7 +780,7 @@ export function useBlockActionOrchestration({
         }),
         t,
         'announce.blockMovedDown',
-        () => scrollFocusedBlockIntoView(id),
+        () => scrollBlockIntoView(id),
       )
       if (content !== null) {
         rovingEditorRef.current.mount(id, remountBaseline(id, content))
@@ -865,7 +865,7 @@ export function useBlockActionOrchestration({
     // Announce and scroll on resolution: a boundary no-op or backend rejection
     // must not announce a phantom "moved up".
     void announceMoveResult(moveUp(blockId), t, 'announce.blockMovedUp', () =>
-      scrollFocusedBlockIntoView(blockId),
+      scrollBlockIntoView(blockId),
     )
     rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
   }, [
@@ -886,7 +886,7 @@ export function useBlockActionOrchestration({
     handleFlush()
     const blockId = focusedBlockId
     void announceMoveResult(moveDown(blockId), t, 'announce.blockMovedDown', () =>
-      scrollFocusedBlockIntoView(blockId),
+      scrollBlockIntoView(blockId),
     )
     rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
   }, [

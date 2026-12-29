@@ -4,13 +4,14 @@
  * Validates:
  *  - displayName is set on all exported components
  *  - ref forwarding for styled sub-components (Header, Footer)
+ *  - a finger pulls a bottom sheet down, and the drawer to the left, away
  *  - useBottomSheetOpen follows open bottom sheets, stacked and uncontrolled ones included
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -392,5 +393,254 @@ describe('useBottomSheetOpen', () => {
   it('ignores a side sheet', () => {
     render(<Sheets a b={false} side="right" />)
     expect(probe()).toBe('false')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// A finger that pulls it away
+// ---------------------------------------------------------------------------
+
+describe('a sheet pulled by a finger', () => {
+  type Side = 'bottom' | 'left' | 'right' | 'top'
+
+  interface PulledProps {
+    side?: Side
+    onOpenChange?: (open: boolean) => void
+    open?: boolean
+    children?: React.ReactNode
+  }
+
+  function pulled({ side = 'bottom', children, ...root }: PulledProps = {}) {
+    const ui = (props: PulledProps) => (
+      <Sheet defaultOpen {...props}>
+        <SheetContent side={side}>
+          <SheetTitle>Pulled</SheetTitle>
+          <SheetDescription>Pulled</SheetDescription>
+          {children}
+        </SheetContent>
+      </Sheet>
+    )
+    const view = render(ui(root))
+    const sheet = screen.getByRole('dialog')
+    sheet.getBoundingClientRect = () => new DOMRect(0, 0, 300, 600)
+    return { ...view, ui, sheet }
+  }
+
+  /** A finger on `el` through `points`, `ms` between each; `up` lifts it. */
+  function drag(el: Element, points: Array<[x: number, y: number]>, { ms = 200, up = true } = {}) {
+    let now = 1000
+    const send = (type: string, touches: Array<{ clientX: number; clientY: number }>) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'touches', { value: touches })
+      Object.defineProperty(event, 'changedTouches', { value: touches })
+      Object.defineProperty(event, 'timeStamp', { value: now })
+      fireEvent(el, event)
+    }
+    for (const [i, [clientX, clientY]] of points.entries()) {
+      if (i > 0) now += ms
+      send(i === 0 ? 'touchstart' : 'touchmove', [{ clientX, clientY }])
+    }
+    if (up) send('touchend', [])
+  }
+  const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+  const isOpen = () => screen.queryByRole('dialog') !== null
+
+  it.each<[Side, [number, number], string]>([
+    ['bottom', [100, 190], '0 90px'],
+    ['left', [10, 100], '-90px'],
+    ['right', [190, 100], ''],
+    ['top', [100, 10], ''],
+  ])('a %s sheet follows the finger', (side, to, translate) => {
+    const { sheet } = pulled({ side })
+    drag(sheet, [[100, 100], to], { up: false })
+    expect(sheet.style.translate).toBe(translate)
+  })
+
+  it.each<[Side, [number, number], boolean]>([
+    ['bottom', [100, 300], true],
+    ['bottom', [100, 301], false],
+    ['left', [0, 100], true],
+    ['left', [-1, 100], false],
+  ])('a slow pull of a %s sheet to %j leaves it open: %s', async (side, to, open) => {
+    const { sheet } = pulled({ side })
+    const partWay: [number, number] = side === 'bottom' ? [100, 120] : [80, 100]
+    drag(sheet, [[100, 100], partWay, to], { ms: 390 })
+    await frame()
+    expect(isOpen()).toBe(open)
+    // Back in its place.
+    if (open) expect(sheet.getAttribute('style') ?? '').not.toMatch(/translate|transition/)
+  })
+
+  it.each([
+    [81, 200, true],
+    [41, 80, false],
+    [41, 100, true],
+    [40, 10, true],
+  ])('a flick of %i px in %i ms leaves it open: %s', async (travel, ms, open) => {
+    const { sheet } = pulled()
+    drag(
+      sheet,
+      [
+        [100, 100],
+        [100, 100 + travel],
+      ],
+      { ms },
+    )
+    await frame()
+    expect(isOpen()).toBe(open)
+  })
+
+  it.each<[string, Array<[number, number]>, number]>([
+    [
+      'sideways first',
+      [
+        [100, 100],
+        [130, 110],
+        [130, 400],
+      ],
+      20,
+    ],
+    [
+      'up first',
+      [
+        [100, 100],
+        [100, 80],
+        [100, 400],
+      ],
+      20,
+    ],
+    [
+      'after a hold',
+      [
+        [100, 100],
+        [100, 400],
+      ],
+      401,
+    ],
+  ])('a finger that goes %s moves nothing', async (_name, points, ms) => {
+    const { sheet } = pulled()
+    drag(sheet, points, { ms })
+    expect(sheet.style.translate).toBe('')
+    await frame()
+    expect(isOpen()).toBe(true)
+  })
+
+  it.each([
+    ['scrolled rows', (el: HTMLElement) => (el.scrollTop = 20)],
+    ['a slider', (el: HTMLElement) => (el.style.touchAction = 'none')],
+    ['a reader’s pages', (el: HTMLElement) => (el.style.overscrollBehaviorY = 'none')],
+  ])('%s keep the finger', (_name, make) => {
+    pulled({
+      children: (
+        <div data-testid="inner">
+          <b>row</b>
+        </div>
+      ),
+    })
+    make(screen.getByTestId('inner'))
+    drag(screen.getByText('row'), [
+      [100, 100],
+      [100, 400],
+    ])
+    expect(isOpen()).toBe(true)
+  })
+
+  it('a second finger stops nothing the first began, and starts nothing', () => {
+    const { sheet } = pulled()
+    const touches = [
+      { clientX: 100, clientY: 100 },
+      { clientX: 200, clientY: 100 },
+    ]
+    fireEvent.touchStart(sheet, { touches, changedTouches: touches })
+    const moved = [{ clientX: 100, clientY: 400 }]
+    fireEvent.touchMove(sheet, { touches: moved, changedTouches: moved })
+    expect(sheet.style.translate).toBe('')
+    drag(
+      sheet,
+      [
+        [100, 100],
+        [100, 150],
+      ],
+      { up: false },
+    )
+    fireEvent.touchStart(sheet, { touches, changedTouches: touches })
+    expect(sheet.style.translate).toBe('0 50px')
+    fireEvent.touchCancel(sheet)
+    expect(sheet.style.translate).toBe('')
+  })
+
+  it('goes back when what holds it keeps it open, and tells it once', async () => {
+    const onOpenChange = vi.fn()
+    const { sheet } = pulled({ open: true, onOpenChange })
+    drag(sheet, [
+      [100, 100],
+      [100, 500],
+    ])
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+    await frame()
+    expect(sheet.style.translate).toBe('')
+  })
+
+  it('stays where a tap outside is refused, a recording one', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <Sheet open onOpenChange={onOpenChange}>
+        <SheetContent side="bottom" onInteractOutside={(e) => e.preventDefault()}>
+          <SheetTitle>Recording</SheetTitle>
+          <SheetDescription>Recording</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    )
+    const sheet = screen.getByRole('dialog')
+    drag(sheet, [
+      [100, 100],
+      [100, 500],
+    ])
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await frame()
+    expect(sheet.style.translate).toBe('')
+  })
+
+  it('opens in its place again before its exit has ended', () => {
+    // An exit animation, which keeps the closed sheet's element until it ends.
+    const exit = document.createElement('style')
+    exit.textContent = '[data-state="closed"] { animation-name: exit }'
+    document.head.append(exit)
+    onTestFinished(() => exit.remove())
+    const onOpenChange = vi.fn()
+    const { sheet, rerender, ui } = pulled({ open: true, onOpenChange })
+    drag(sheet, [
+      [100, 100],
+      [100, 500],
+    ])
+    rerender(ui({ open: false, onOpenChange }))
+    expect(sheet).toHaveAttribute('data-state', 'closed')
+    expect(sheet.style.translate).toBe('0 400px')
+    rerender(ui({ open: true, onOpenChange }))
+    expect(screen.getByRole('dialog')).toBe(sheet)
+    expect(sheet.style.translate).toBe('')
+  })
+
+  it('leaves alone a finger in a sheet it opened', () => {
+    pulled({
+      children: (
+        <Sheet defaultOpen>
+          <SheetContent side="right">
+            <SheetTitle>Inner</SheetTitle>
+            <SheetDescription>Inner</SheetDescription>
+          </SheetContent>
+        </Sheet>
+      ),
+    })
+    drag(
+      screen.getByRole('dialog', { name: 'Inner' }),
+      [
+        [100, 100],
+        [100, 500],
+      ],
+      { up: false },
+    )
+    const outer = screen.getAllByText('Pulled')[0]?.closest<HTMLElement>('[role="dialog"]')
+    expect(outer?.style.translate).toBe('')
   })
 })
