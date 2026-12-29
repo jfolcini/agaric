@@ -699,6 +699,36 @@ describe('useViewportObserver', () => {
     unmount()
   })
 
+  it('keeps a row whose player has begun, which a placeholder would take back to 0:00', () => {
+    const { result, unmount } = renderHook(() => useViewportObserver())
+    const row = (id: string, state: { paused: boolean; currentTime: number }) => {
+      const el = makeEl(id)
+      const audio = document.createElement('audio')
+      for (const [key, value] of Object.entries(state)) {
+        Object.defineProperty(audio, key, { value })
+      }
+      el.append(audio)
+      act(() => result.current.createObserveRef(id)(el))
+      return el
+    }
+    const rows = {
+      UNTOUCHED: row('UNTOUCHED', { paused: true, currentTime: 0 }),
+      STARTING: row('STARTING', { paused: false, currentTime: 0 }),
+      PAUSED: row('PAUSED', { paused: true, currentTime: 12 }),
+    }
+    act(() => {
+      MockIntersectionObserver.instances[0]?.trigger(
+        Object.values(rows).map((target) => ({
+          target,
+          isIntersecting: false,
+          boundingClientRect: { height: 60 } as DOMRectReadOnly,
+        })),
+      )
+    })
+    expect(Object.keys(rows).filter((id) => result.current.isOffscreen(id))).toEqual(['UNTOUCHED'])
+    unmount()
+  })
+
   it('caches height when a block goes offscreen', () => {
     const { result, unmount } = renderHook(() => useViewportObserver())
 

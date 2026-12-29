@@ -21,6 +21,7 @@ import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import { createSuggestionRenderer } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
+import { commandName } from '@/lib/slash-commands'
 
 export const slashCommandPluginKey = new PluginKey('slashCommand')
 
@@ -70,6 +71,9 @@ export function openSlashPicker(editor: Editor, query: string): void {
   editor.on('transaction', onTransaction)
 }
 
+/** The browser types a paragraph's last space as a no-break one. */
+const plainSpaces = (text: string) => text.replaceAll('\u00A0', ' ')
+
 export interface SlashCommandOptions {
   /** Return slash commands matching the query. Called on every keystroke after /. */
   items: (query: string) => PickerItem[] | Promise<PickerItem[]>
@@ -108,8 +112,20 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         // regular space; `\n` covers a preceding hard break.
         allowedPrefixes: [' ', '\u00A0', '\n'],
         allowInCode: () => openedByCommand.has(editor),
+        allowSpaces: true,
+        // A name is typed as the menu shows it, `/heading 2`; other text goes on past its space
+        // (`/ or`, `/date night`) or its second slash (`/usr/bin`) without the menu.
+        allow: ({ state, range }) => {
+          const typed = plainSpaces(state.doc.textBetween(range.from + 1, range.to)).toLowerCase()
+          if (!/[\s/]/.test(typed)) return true
+          const items = extensionOptions.items(typed)
+          return (
+            Array.isArray(items) &&
+            items.some((item) => commandName(item).toLowerCase().startsWith(typed))
+          )
+        },
         editor,
-        items: (query) => extensionOptions.items(query),
+        items: (query) => extensionOptions.items(plainSpaces(query)),
         command: ({ editor: cmdEditor, range, props }) => {
           cmdEditor.chain().focus().deleteRange(range).run()
           extensionOptions.onCommand(props as PickerItem)

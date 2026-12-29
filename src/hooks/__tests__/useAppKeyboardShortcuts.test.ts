@@ -19,10 +19,12 @@ import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import type { UiCopy } from '@/lib/i18n'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
@@ -110,6 +112,24 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     expect(useInPageFindStore.getState()).toMatchObject({ open: true, replaceOpen: false })
   })
 
+  it('Ctrl+F and Ctrl+H do nothing from a dialog, which hides the page they search', () => {
+    useInPageFindStore.setState({ open: false, query: '', lastQuery: '', replaceOpen: false })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.innerHTML = '<button>In it</button>'
+    document.body.append(dialog)
+    const button = dialog.querySelector('button') as HTMLButtonElement
+    button.focus()
+
+    for (const key of ['f', 'h']) {
+      // Taken all the same: the web view has a search of its own on Ctrl+F.
+      expect(fireEvent.keyDown(button, { key, ctrlKey: true })).toBe(false)
+    }
+    expect(useInPageFindStore.getState().open).toBe(false)
+    dialog.remove()
+  })
+
   it('Ctrl+Shift+F (focusSearch) sets navigation view to "search"', () => {
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
 
@@ -130,7 +150,6 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
 
     // The command ran without opening the palette dialog.
     expect(useNavigationStore.getState().currentView).toBe('settings')
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     expect(useCommandPaletteStore.getState().open).toBe(false)
     // The id stays at position 0 (consecutive Cmd+. keeps running it).
     const recents = JSON.parse(localStorage.getItem('recent_commands:SPACE_PERSONAL') ?? '[]')
@@ -143,7 +162,6 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
 
     fireEvent.keyDown(window, { key: '.', ctrlKey: true })
 
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     expect(useCommandPaletteStore.getState().open).toBe(true)
     expect(useCommandPaletteStore.getState().mode).toBe('commands')
   })
@@ -195,7 +213,6 @@ describe('useAppKeyboardShortcuts — Ctrl+K collision (palette vs editor link)'
   // contenteditable surface (consume WITHOUT preventDefault). Both branches:
 
   it('OUTSIDE the editor → opens the command palette', async () => {
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     useCommandPaletteStore.setState({ open: false })
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
 
@@ -215,7 +232,6 @@ describe('useAppKeyboardShortcuts — Ctrl+K collision (palette vs editor link)'
   })
 
   it('INSIDE the editor → does NOT open the palette (editor owns the link command)', async () => {
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     useCommandPaletteStore.setState({ open: false })
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
 
@@ -661,7 +677,6 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
   ] as const)(
     'Ctrl+%s inside the editor opens the palette in %s mode and keeps the key',
     async (key, mode) => {
-      const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
       useCommandPaletteStore.getState().close()
       renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
       const pm = editorSurface()
@@ -683,7 +698,6 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
   )
 
   it('Ctrl+T opens the page search for a new tab; Ctrl+O and Ctrl+K open it for this one', async () => {
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     const palette = useCommandPaletteStore.getState
     palette().close()
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
@@ -699,7 +713,6 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
   })
 
   it('Ctrl+T does nothing on a touch phone, which shows no tabs', async () => {
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     useCommandPaletteStore.getState().close()
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: true }))
     fireEvent.keyDown(window, { key: 't', ctrlKey: true })
@@ -707,7 +720,6 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
   })
 
   it('Ctrl+P on the open quick switcher switches it to commands', async () => {
-    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
     useCommandPaletteStore.getState().close()
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true })
@@ -825,8 +837,48 @@ describe('useAppKeyboardShortcuts — typing-in-field gating', () => {
   })
 })
 
-describe('useAppKeyboardShortcuts — a dialog that holds unsaved work', () => {
+describe('useAppKeyboardShortcuts — a value half typed on the page', () => {
   afterEach(() => document.body.replaceChildren())
+
+  it.each([
+    ['another view', { key: 'F', shiftKey: true }],
+    ['another tab', { key: 'Tab' }],
+    ['the first tab', { key: '1' }],
+    ['Back', { key: 'ArrowLeft', altKey: true }],
+    ['another space', { key: '2', code: 'Digit2', altKey: true, ctrlKey: false }],
+    ['Back with the mouse', null],
+  ])('saves it before %s takes its field away', (_where, key) => {
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const field = document.createElement('input')
+    field.dataset['unsaved'] = 'true'
+    const left = vi.fn()
+    field.addEventListener('blur', left)
+    document.body.append(field)
+    field.focus()
+
+    fireEvent.keyDown(field, { key: 'a' })
+    expect(left).not.toHaveBeenCalled()
+
+    if (key) fireEvent.keyDown(field, { ctrlKey: true, ...key })
+    else fireEvent.mouseUp(field, { button: 3 })
+    expect(left).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useAppKeyboardShortcuts — a window over the page', () => {
+  beforeEach(() => {
+    useCommandPaletteStore.getState().close()
+    useInPageFindStore.getState().close()
+  })
+  afterEach(() => document.body.replaceChildren())
+
+  const openWindow = (slot = 'dialog-overlay') => {
+    const overlay = document.createElement('div')
+    overlay.dataset['slot'] = slot
+    overlay.dataset['state'] = 'open'
+    document.body.append(overlay)
+    return overlay
+  }
 
   const shown = () => ({
     view: useNavigationStore.getState().currentView,
@@ -840,6 +892,7 @@ describe('useAppKeyboardShortcuts — a dialog that holds unsaved work', () => {
     ['another day', () => fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true })],
     ['another space', () => fireEvent.keyDown(window, { key: '2', altKey: true })],
     ['another tab', () => fireEvent.keyDown(window, { key: 'Tab', ctrlKey: true })],
+    ['Back', () => fireEvent.keyDown(window, { key: 'ArrowLeft', ctrlKey: true, altKey: true })],
     ['Back with the mouse', () => fireEvent.mouseUp(window, { button: 3 })],
   ])('keeps the page under it from %s', (_where, press) => {
     useNavigationStore.getState().setNavHistory('SPACE_PERSONAL', {
@@ -860,16 +913,94 @@ describe('useAppKeyboardShortcuts — a dialog that holds unsaved work', () => {
       setCurrentSpace: (id) => useSpaceStore.setState({ currentSpaceId: id }),
     })
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
-    const dialog = document.createElement('div')
-    dialog.toggleAttribute('data-unsaved')
-    document.body.append(dialog)
+    const overlay = openWindow()
     const before = shown()
 
     press()
     expect(shown()).toEqual(before)
 
-    dialog.remove()
+    // It goes while its closing animation still plays.
+    overlay.dataset['state'] = 'closed'
     press()
     expect(shown()).not.toEqual(before)
+  })
+
+  it.each([
+    ['the palette alone leaves the page to its shortcuts', 1, 'search'],
+    ['the palette over a window does not', 2, 'journal'],
+  ] as const)('%s', (_what, windows, view) => {
+    useNavigationStore.setState({ currentView: 'journal' })
+    useCommandPaletteStore.setState({ open: true })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    for (let i = 0; i < windows; i++) openWindow()
+    fireEvent.keyDown(window, { key: 'F', ctrlKey: true, shiftKey: true })
+    expect(useNavigationStore.getState().currentView).toBe(view)
+  })
+
+  it.each([
+    ['Ctrl+F', { key: 'f' }],
+    ['Ctrl+N', { key: 'n' }],
+    ['Ctrl+Tab', { key: 'Tab' }],
+  ])('opens nothing on it at %s, nor what the WebView has there', (_chord, key) => {
+    const asked = vi.fn()
+    window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, asked)
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    openWindow()
+
+    // `fireEvent` answers false once the default is prevented.
+    expect(fireEvent.keyDown(document.body, { ...key, ctrlKey: true })).toBe(false)
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+    expect(useInPageFindStore.getState().open).toBe(false)
+    expect(asked).not.toHaveBeenCalled()
+    window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, asked)
+  })
+
+  describe.each([
+    ['Ctrl+P', { key: 'p' }],
+    ['Ctrl+O', { key: 'o' }],
+    ['Ctrl+K', { key: 'k' }],
+  ])('%s', (_chord, key) => {
+    const press = () => fireEvent.keyDown(document.body, { ...key, ctrlKey: true })
+
+    it('opens the palette over a window', () => {
+      renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+      openWindow()
+      expect(press()).toBe(false)
+      expect(useCommandPaletteStore.getState().open).toBe(true)
+    })
+
+    it('opens nothing over a question', () => {
+      renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+      openWindow('alert-dialog-overlay')
+      expect(press()).toBe(false)
+      expect(useCommandPaletteStore.getState().open).toBe(false)
+    })
+
+    it('opens nothing over a window with unsaved work', () => {
+      renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+      openWindow()
+      const reader = document.createElement('div')
+      reader.setAttribute('role', 'dialog')
+      reader.dataset['unsaved'] = 'true'
+      document.body.append(reader)
+      expect(press()).toBe(false)
+      expect(useCommandPaletteStore.getState().open).toBe(false)
+    })
+  })
+
+  it('the interface still zooms', () => {
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    openWindow()
+    fireEvent.keyDown(window, { key: '=', ctrlKey: true })
+    expect(readPreference(PREFERENCES.interfaceZoom)).toBeGreaterThan(1)
+    writePreference(PREFERENCES.interfaceZoom, 1)
+  })
+
+  it('the palette is no such window: Ctrl+P turns its search into commands', () => {
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    fireEvent.keyDown(window, { key: 'o', ctrlKey: true })
+    openWindow()
+    fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
+    expect(useCommandPaletteStore.getState()).toMatchObject({ open: true, mode: 'commands' })
   })
 })

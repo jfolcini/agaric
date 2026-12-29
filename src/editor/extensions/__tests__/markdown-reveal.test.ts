@@ -15,6 +15,7 @@ import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
 import Highlight from '@tiptap/extension-highlight'
+import HorizontalRule from '@tiptap/extension-horizontal-rule'
 import Italic from '@tiptap/extension-italic'
 import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
@@ -2112,6 +2113,36 @@ describe('MarkdownReveal and a double click (#6694)', () => {
       expect(range(ed)).toEqual([1, 15])
     },
   )
+
+  it.each([
+    ['on the word', 9],
+    ['on a marker drawn before the line’s first letter', 0.6],
+  ])(
+    'selects the line, and it alone, for a third press %s after a second it took itself',
+    (_, x) => {
+      const ed = createEditor(`${BOLD}\n\nnext`)
+      layOutLine(ed)
+      ed.commands.setTextSelection(2)
+      expect(doubleClick(ed, 9, 9)).toBe(true)
+      release()
+      expect(press(ed, x, 3)).toBe(true)
+      expect(range(ed)).toEqual([1, 15])
+    },
+  )
+
+  it('leaves a third press on no line to the browser: on a divider, or where the editor finds no place', () => {
+    const ed = createEditor('---\n\nnext', [HorizontalRule])
+    layOutLine(ed)
+    ed.commands.setTextSelection(3)
+    expect(doubleClick(ed, 0, 3)).toBe(false)
+    release()
+    press(ed, 0, 3)
+    // ProseMirror's own: the divider.
+    expect(ed.state.selection).toBeInstanceOf(NodeSelection)
+    ed.view.posAtCoords = () => null
+    press(ed, 3, 3)
+    expect(range(ed)).toEqual([0, 1])
+  })
 
   it('keeps the word the browser selects when the editor writes its selection before reading it', () => {
     const ed = createEditor(BOLD)

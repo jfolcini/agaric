@@ -19,6 +19,8 @@ export const BLOCK_EVENTS = {
   // Toolbar emoji button: opens the browse-grid emoji picker dialog for
   // the focused block (same dialog the `/emoji` slash command opens).
   OPEN_EMOJI_PICKER: 'open-emoji-picker',
+  // More's *Attach file…*: opens the file chooser for the focused block, as `/attach` does.
+  ATTACH_FILE: 'attach-file',
   CYCLE_PRIORITY: 'cycle-priority',
   SET_PRIORITY_1: 'set-priority-1',
   SET_PRIORITY_2: 'set-priority-2',

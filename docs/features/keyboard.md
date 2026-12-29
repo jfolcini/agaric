@@ -19,7 +19,7 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
-The search field finds a shortcut by its action, its keys or its section.
+The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
 Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
@@ -65,7 +65,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
-| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties |
+| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last, and their text only |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
 | `Backspace` (on empty block) | Delete the block |
@@ -128,7 +128,7 @@ The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+F` | Find within the current page (in-page find bar) |
+| `Ctrl+F` | Find within the current page (in-page find bar), or in the open PDF |
 | `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
@@ -154,7 +154,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (desktop) |
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom) |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
 | `+` / `-` / `0` (in the Graph view or an image viewer) | Zoom in / out / reset |
 | `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard). On Linux under Wayland it works only while Agaric is in front |
 

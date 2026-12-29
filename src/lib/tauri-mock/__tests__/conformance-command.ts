@@ -288,6 +288,8 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   // outside the snapshot's five arrays, so `list_attachments` observes them.
   delete_attachment: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   rename_attachment: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
+  // Answers its op refs alone; the same step observes it.
+  delete_removed_pictures: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // The bytes writer, whose `AttachmentRow` is HALF stack-local: `id`,
   // `fs_path` and `content_hash` are minted per stack and `created_at` is a
   // clock read. The shape names the four fields the caller supplied and the

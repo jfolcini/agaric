@@ -1,4 +1,5 @@
 import {
+  activeAlertDialog,
   expect,
   focusBlock,
   openPage,
@@ -200,6 +201,49 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
 
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'false')
+  })
+
+  test('a property value half typed is saved by the shortcut that leaves its page', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    await openPageInNewTab(page, 'Meetings')
+    const chip = (value: string) => page.getByRole('button', { name: `Context: ${value}` })
+    const field = page.getByRole('textbox', { name: 'Edit property' })
+
+    await chip('@office').click()
+    await field.fill('@home')
+    await page.keyboard.press('Control+Tab')
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
+    await page.keyboard.press('Control+Tab')
+    await chip('@home').click()
+
+    await field.fill('@train')
+    await page.keyboard.press('Control+Shift+F')
+    await expect(pageTitle(page)).toHaveCount(0)
+    await openPage(page, 'Meetings')
+    await expect(chip('@train')).toBeVisible()
+  })
+
+  test('a question over the page keeps it from Ctrl+Tab, Ctrl+P and Ctrl+Shift+G', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    await openPageInNewTab(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Page actions' }).click()
+    await page.getByRole('menuitem', { name: 'Delete page' }).click()
+    const question = activeAlertDialog(page)
+    await expect(question).toContainText('Getting Started')
+    await page.keyboard.press('Control+Tab')
+    await page.keyboard.press('Control+p')
+    await page.keyboard.press('Control+Shift+G')
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(question).toHaveCount(0)
+    await expect(pageTitle(page)).toHaveText('Getting Started')
+    await expect(page.getByTestId('command-palette-input')).toHaveCount(0)
+
+    await page.keyboard.press('Control+Tab')
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
   })
 })
 

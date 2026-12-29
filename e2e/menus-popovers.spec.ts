@@ -79,6 +79,17 @@ test.describe('The Add filter menu (#7603) @pages @search', () => {
     const refs = page.getByTestId('linked-references')
     const trigger = refs.getByRole('button', { name: 'Add filter', exact: true })
 
+    await trigger.click()
+    const rows = page.getByTestId('add-filter-menu').getByRole('button')
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(1)).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await expect(rows.last()).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(rows).toHaveCount(0)
+
     const pop = await pickFilterRow(page, 'Source page', refs)
     await expect(pop.getByRole('heading', { name: 'Source page' })).toBeVisible()
     const back = pop.getByRole('button', { name: 'Back to all filters' })

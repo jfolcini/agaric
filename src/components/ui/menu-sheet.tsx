@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { cn } from '@/lib/utils'
 
@@ -34,6 +35,7 @@ export function MenuSheet({
   trigger,
   className,
   children,
+  onKeyDown,
   ...contentProps
 }: MenuSheetProps): React.ReactElement {
   // A closing sheet keeps the rows it showed while open. The row a user picks
@@ -52,6 +54,10 @@ export function MenuSheet({
         className={cn('gap-0 px-2 pb-[calc(0.5rem+var(--safe-area-bottom))]', className)}
         onCloseAutoFocus={keepFocusThatMovedOn}
         {...contentProps}
+        onKeyDown={(e) => {
+          onKeyDown?.(e)
+          moveMenuFocus(e)
+        }}
       >
         <SheetTitle className="sr-only">{title}</SheetTitle>
         <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!block">

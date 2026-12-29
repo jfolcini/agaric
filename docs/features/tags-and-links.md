@@ -9,7 +9,7 @@ Tag chips, links and embeds point at their target's id, not its name, so renamin
 Tags are first-class: each tag has its own page, reached from the **Tags** view.
 
 - **Inline insertion**: type `@` or `#` to open the tag picker.
-  Pick a tag or *Create* one; *Create* comes last, so `Enter` on a partial name takes the existing tag it starts.
+  Pick a tag or *Create* one; *Create* comes last while a tag has a word that starts with the text, or initials that do (`#qn` for `quick-notes`), so `Enter` on a partial name takes that tag; otherwise it comes first, above the tags that only hold the letters.
   A query holding a space offers no *Create*, so `meet @ 5pm` or `@alice about it` stays text.
 - **Typed tags**: `#project` followed by a space or punctuation (other than `-`, `_`, `/`) becomes the tag `project`, the existing one in any case, else a new one.
   `#[[multi word]]` takes the tag `multi word`, else makes `multi-word`.
@@ -149,7 +149,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   The pointer can move into it, and **Escape** closes it and returns focus to the chip.
   A target in the Trash or in another space says so instead.
   On a phone, a long press on the chip opens the same content as a bottom sheet, and a tap still follows the chip; other touch devices keep the chip's tooltip.
-- **Reference count**: a block that a `((ref))` or a block embed points at shows how many blocks on other pages do, beside its chips (in page mode, on the block you are in or pointing at).
+- **Reference count**: a block that a `((ref))` or a block embed points at shows how many blocks on other pages do, beside its chips (in page mode, on the block you are in or pointing at; on touch, always).
   Activating it zooms into the block, where its incoming links are listed.
   Page links are counted in the Incoming links header instead.
 - **Preview a page link**: hold **Ctrl** (**Cmd** on macOS) while hovering a `[[…]]` chip, and a popover shows the page's title and first few top-level blocks, with **Open**, like Obsidian's page preview.

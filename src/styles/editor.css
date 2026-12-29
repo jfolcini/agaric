@@ -213,6 +213,18 @@
 .page-mode-editor [data-list-item] + [data-list-item] {
   --page-block-gap: 0.25em;
 }
+/* A checkbox needs more room for a finger, and a task's dates and priority under it stand off
+   the next. */
+.page-mode-editor {
+  :is([data-list-item] + [data-todo-state], [data-todo-state] + [data-list-item]) {
+    @variant coarse {
+      --page-block-gap: 0.5em;
+    }
+  }
+  [data-todo-state]:has(> .page-block-metadata) + [data-list-item] {
+    --page-block-gap: 0.75em;
+  }
+}
 /* A heading's room above, as block mode's with its row's padding. */
 .page-mode-editor [data-page-block] + [data-page-block] {
   &:has(> .page-block-content > :is(h1, h2):first-child) {
@@ -335,13 +347,16 @@
   @apply bg-priority-urgent px-1;
 }
 /* Its property chips, attachment badge and reference count show on the block the pointer, the
-   caret or the focus is in, as the chevron does (`COLLAPSE_TOGGLE_HIDDEN_AT_REST`):
-   faded out, they keep their place, so nothing moves as they show, and Tab
-   still reaches them. */
+   caret or the focus is in, as the chevron does (`COLLAPSE_TOGGLE_HIDDEN_AT_REST`), and on
+   touch, with no pointer to bring them, on every block: faded out, they keep their place, so
+   nothing moves as they show, and Tab still reaches them. */
 .page-mode-editor
   .page-block-metadata
   :is(.property-chip, .property-overflow, .attachment-badge, .ref-count-chip) {
   @apply opacity-0;
+  @variant coarse {
+    @apply opacity-100;
+  }
 }
 .page-mode-editor
   [data-page-block]:is(:hover, :focus-within, .page-block-current)
@@ -433,6 +448,28 @@
 /* Remove default paragraph margins inside the editor */
 .ProseMirror p {
   margin: 0;
+}
+/* Half a line between the paragraphs of one block, or of a quote in it, at rest
+   (`renderRichContent`) as in the editor, so a click into it moves nothing. */
+:is(.ProseMirror, .page-block-content, :is(.ProseMirror, .block-static) blockquote) > p + p,
+.block-static blockquote > .text-foreground > p + p {
+  margin-top: 0.5em;
+}
+.paragraph-break {
+  display: block;
+  height: 0.5em;
+}
+
+/* The divider, equation or image the arrow keys or a click selected: the next key acts on it. */
+.ProseMirror :is(hr, .node-math_block, .node-image).ProseMirror-selectednode {
+  @apply rounded-sm outline-3 outline-ring;
+}
+.ProseMirror hr.ProseMirror-selectednode {
+  @apply outline-offset-4;
+}
+/* Inside its box, clear of the `$$` lines drawn above and below it. */
+.ProseMirror .node-math_block.ProseMirror-selectednode {
+  @apply -outline-offset-3;
 }
 
 /* Blockquote styles inside the editor */

@@ -365,7 +365,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'attach',
     label: 'ATTACH — Attach file to block',
-    aliases: ['image', 'photo', 'picture', 'pdf'],
+    aliases: ['image', 'photo', 'picture', 'pdf', 'camera', 'upload'],
     category: 'slashCommand.categories.references',
     icon: Paperclip,
   },
@@ -755,7 +755,7 @@ export function commandName(command: PickerItem): string {
   return command.label.split(NAME_DASH)[0] ?? command.label
 }
 
-/** A name as it can be typed: a space closes the menu. */
+/** A name without its spaces, as it can be typed too: `/heading2`. */
 const typedName = (command: PickerItem) => commandName(command).replaceAll(' ', '')
 
 /** The parents that do nothing but open the menu on their own rows (`openFamily`). */

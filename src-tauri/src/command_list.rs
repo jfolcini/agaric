@@ -262,6 +262,7 @@ macro_rules! agaric_commands {
             // command. It is registered directly on the invoke handler in `run()`.
             $crate::commands::attachments::read_attachment_meta,
             $crate::commands::attachments::delete_attachment::<tauri::Wry>,
+            $crate::commands::attachments::delete_removed_pictures,
             $crate::commands::attachments::rename_attachment,
             $crate::commands::attachments::list_attachments,
             $crate::commands::attachments::list_attachments_batch,
