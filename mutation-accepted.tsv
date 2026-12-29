@@ -972,3 +972,15 @@ rust	src/macos_terminate.rs	replace let_go with ()	DispatchQueue::main().exec_as
 rust	agaric-engine/src/loro/engine/removals.rs	replace match guard is_cyclic_move(&e) with true in LoroEngine::carry_place	Err(e) if is_cyclic_move(&e) => Ok(()),
 # #7901 the documents become one: at 0 there is no change with the counter before it, so the body returns the `None` that the end of the loop does.
 rust	agaric-engine/src/loro/engine/rows.rs	replace > with >= in LoroEngine::own_history_before	while until > 0 {
+# #8031 page-gutter: a release listener left on after its drag ended only aborts what is aborted
+frontend	src/editor/page-mode/page-gutter.ts	ObjectLiteral	56	1	window.addEventListener('mouseup', () => drag.abort(), { signal })
+# #8031 page-gutter: `nearest` is null only on a page with no block shown, which a page document cannot be; the chain is for the type
+frontend	src/editor/page-mode/page-gutter.ts	OptionalChaining	17	1	const content = nearest?.querySelector(':scope > .page-block-content')
+# #8031 page-gutter: position 0 is before the first block, which is no atom, so `>` answers as `>=` does
+frontend	src/editor/page-mode/page-gutter.ts	EqualityOperator	16	1	const onNode = at.inside >= 0 && view.state.doc.nodeAt(at.inside)?.isAtom === true
+# #8031 page-gutter: `inside` of 0 or more is the place before a node, so `nodeAt` finds one; the chain is for the type
+frontend	src/editor/page-mode/page-gutter.ts	OptionalChaining	34	1	const onNode = at.inside >= 0 && view.state.doc.nodeAt(at.inside)?.isAtom === true
+# #8031 page-keys: the keymap always passes the view; the chain is for `Command`'s optional parameter
+frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	52	1	if (!('node' in selection) && !(selection.empty && view?.endOfTextblock('down') === true)) {
+# #8031 page-keys: a key named by the mutant's text is one no keyboard sends
+frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),
