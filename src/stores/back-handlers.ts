@@ -13,6 +13,7 @@ import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 import { exitViewForTab, useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 /**
  * Open overlays that swallow a back press. Interactive roles only:
@@ -37,6 +38,15 @@ export function isOverlayOpen(): boolean {
   return [...document.querySelectorAll(OPEN_OVERLAY_SELECTOR)].some(
     (overlay) => overlay.closest('[role="dialog"][data-state="closed"]') === null,
   )
+}
+
+/**
+ * Whether a dialog or a sheet covers the page, so that a shortcut of the app would change what is
+ * under it. The command palette does not count: its shortcuts switch it, and it leaves the page.
+ */
+export function isPageCovered(): boolean {
+  if (useCommandPaletteStore.getState().open) return false
+  return document.querySelector('[data-slot$="-overlay"][data-state="open"]') !== null
 }
 
 /**

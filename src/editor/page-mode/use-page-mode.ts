@@ -28,6 +28,8 @@ import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notify } from '@/lib/notify'
 import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { type EditMode, PREFERENCES, usePreference } from '@/lib/preferences'
+import { leaveUnsavedField } from '@/lib/unsaved-field'
+import { isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
@@ -245,6 +247,8 @@ export function useEditModeShortcut(
     const onKeyDown = (e: KeyboardEvent): void => {
       if (!matchesShortcutBinding(e, 'togglePageMode')) return
       e.preventDefault()
+      if (isPageCovered()) return
+      leaveUnsavedField()
       toggle()
     }
     document.addEventListener('keydown', onKeyDown)

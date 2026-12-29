@@ -54,7 +54,8 @@ import {
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
 import { isMac } from '@/lib/platform'
-import { isOverlayOpen } from '@/stores/back-handlers'
+import { leaveUnsavedField } from '@/lib/unsaved-field'
+import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -226,6 +227,7 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   const index = selectedTabIndex(e, tabs.length)
   if (index === null) return false
   e.preventDefault()
+  leaveUnsavedField()
   // An empty tab has nothing to show; switching to it would open a blank editor.
   if ((tabs[index]?.pageStack.length ?? 0) > 0) state.switchTab(index)
   return true
@@ -292,6 +294,7 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
   // One line, as the box is: words of two blocks would run together without their line break.
   const text = selectedText()?.replace(/\s+/g, ' ')
   if (text !== undefined && currentView !== 'search') retainText('search', text)
+  leaveUnsavedField()
   setView('search')
   return true
 }
@@ -383,6 +386,7 @@ function tryHistoryNav(e: KeyboardEvent): boolean {
   else if (matchesShortcutBinding(e, 'navigateForward')) step = navigateForward
   else return false
   e.preventDefault()
+  leaveUnsavedField()
   step()
   return true
 }
@@ -438,12 +442,36 @@ function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
   return true
 }
 
-/**
- * Whether a dialog holds what leaving the page under it would lose: marks in a PDF, a recording. It
- * says so with `data-unsaved` and hears its own keys, pdf.js's on `window` among them.
- */
-function holdsUnsavedWork(): boolean {
-  return document.querySelector('[data-unsaved]') !== null
+const PALETTE_CHORDS = ['paletteOpen', 'quickSwitcher', 'commandPalette']
+
+/** The shortcuts below whose keys may do something in the WebView. */
+const APP_CHORDS = [
+  'findInPage',
+  'replaceInPage',
+  'focusSearch',
+  ...PALETTE_CHORDS,
+  'navigateBack',
+  'navigateForward',
+  'toggleFocusMode',
+  'createNewPage',
+  ...TAB_SHORTCUTS.map((shortcut) => shortcut.binding),
+]
+
+/** A question, or a dialog holding marks or a recording that leaving the page would lose. */
+const HOLDS_PAGE_SELECTOR =
+  '[data-slot="alert-dialog-overlay"][data-state="open"], [role="dialog"][data-unsaved]'
+
+/** Whether `e` opens the palette, which shows over any window but one that holds the page. */
+function opensPaletteOverWindow(e: KeyboardEvent): boolean {
+  return (
+    PALETTE_CHORDS.some((id) => matchesShortcutBinding(e, id)) &&
+    document.querySelector(HOLDS_PAGE_SELECTOR) === null
+  )
+}
+
+/** Keep an app shortcut from the WebView where the app does nothing with it: `Ctrl+P` prints. */
+function dropAppChord(e: KeyboardEvent): void {
+  if (APP_CHORDS.some((id) => matchesShortcutBinding(e, id))) e.preventDefault()
 }
 
 // ---------------------------------------------------------------------------
@@ -471,7 +499,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleJournalNav(e: KeyboardEvent) {
       // Ignore auto-repeat so holding Alt+Arrow doesn't spam
       // setCurrentDate / SR announcements.
-      if (e.repeat || holdsUnsavedWork()) return
+      if (e.repeat || isPageCovered()) return
       if (useNavigationStore.getState().currentView !== 'journal') return
       if (isTypingInField(e.target as HTMLElement | null)) return
 
@@ -497,14 +525,18 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleGlobalShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the shortcut doesn't
       // re-fire view changes / new-page creation on every keypress.
-      if (e.repeat || holdsUnsavedWork()) return
+      if (e.repeat) return
+      if (tryInterfaceZoom(e)) return
+      if (isPageCovered() && !opensPaletteOverWindow(e)) {
+        dropAppChord(e)
+        return
+      }
       if (tryFindInPage(e, t)) return
       if (tryFocusSearch(e)) return
       if (tryRunLastCommand(e, t)) return
       if (tryPaletteOpen(e)) return
       if (tryPaletteMode(e)) return
       if (tryHistoryNav(e)) return
-      if (tryInterfaceZoom(e)) return
       if (tryFocusMode(e)) return
       tryCreateNewPage(e)
     }
@@ -519,7 +551,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleSpaceShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the chord doesn't
       // re-fire the space-switch on every frame.
-      if (e.repeat || holdsUnsavedWork()) return
+      if (e.repeat || isPageCovered()) return
       if (isTypingInField(e.target as HTMLElement | null) && !switchesSpaceWhileTyping(e)) return
       for (let n = 1; n <= 9; n++) {
         if (!matchesShortcutBinding(e, `switchSpace${n}`)) continue
@@ -531,6 +563,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
         const target = availableSpaces[n - 1]
         if (target == null) return
         if (target.id === currentSpaceId) return
+        leaveUnsavedField()
         setCurrentSpace(target.id)
         return
       }
@@ -546,7 +579,8 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleMouseHistoryNav(e: MouseEvent) {
       if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return
       e.preventDefault()
-      if (holdsUnsavedWork()) return
+      if (isPageCovered()) return
+      leaveUnsavedField()
       if (e.button === MOUSE_BACK) navigateBack()
       else navigateForward()
     }
@@ -592,7 +626,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleTabShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the tab-cycle shortcut
       // doesn't spin through every tab on each frame.
-      if (e.repeat || holdsUnsavedWork()) return
+      if (e.repeat || isPageCovered()) return
       if (isTouchPhone) return
       const state = useTabsStore.getState()
 
@@ -602,7 +636,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (!shortcut) return
 
       e.preventDefault()
-
+      leaveUnsavedField()
       shortcut.run(state)
     }
     window.addEventListener('keydown', handleTabShortcuts)
