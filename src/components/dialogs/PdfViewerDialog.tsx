@@ -17,7 +17,8 @@
  *   and the original attachment is deleted. We never mutate attachment bytes
  *   in place — a rewritten file changes its blake3 hash and would break sync.
  * - Opens on `initialPage` when given: a highlight or comment block's source chip.
- * - Page count indicator via `t('pdfViewer.pageIndicator')`, prev/next nav.
+ * - Page count indicator via `t('pdfViewer.pageIndicator')`, prev/next nav, zoom
+ *   (`usePdfZoom`) and find (`PdfFindBar`), whose keys are the app's own for both.
  * - Cleans up the PDF document + viewer on close.
  *
  * The full pdf.js HTML app (`web/viewer.mjs` / `viewer.html`) is NOT shipped
@@ -25,12 +26,22 @@
  * So we mount the `PDFViewer` component ourselves and provide its toolbar.
  */
 
-import { ChevronLeft, ChevronRight, Highlighter, MessageSquarePlus, Save } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Highlighter,
+  MessageSquarePlus,
+  Minus,
+  MoveHorizontal,
+  Plus,
+  Save,
+  Search,
+} from 'lucide-react'
 import * as pdfjsLib from 'pdfjs-dist'
 // Type-only imports are erased at build time, so they do NOT trigger the
 // component module's top-level `globalThis.pdfjsLib` destructure. The runtime
 // module is loaded lazily inside `loadPdf`, AFTER `globalThis.pdfjsLib` is set.
-import type { PDFViewer as PDFViewerType } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { EventBus, PDFViewer as PDFViewerType } from 'pdfjs-dist/web/pdf_viewer.mjs'
 
 import 'pdfjs-dist/web/pdf_viewer.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -38,9 +49,12 @@ import { useTranslation } from 'react-i18next'
 import type { StoreApi } from 'zustand'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { PdfFindBar } from '@/components/dialogs/PdfFindBar'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { usePdfZoom } from '@/hooks/usePdfZoom'
 import { unwrap } from '@/lib/app-error'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
@@ -48,7 +62,7 @@ import { editBlock } from '@/lib/edit-block'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { blobToBase64 } from '@/lib/file-utils'
 import { i18n, type UiCopy } from '@/lib/i18n'
-import { isEditableTarget } from '@/lib/keyboard-config'
+import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
@@ -230,6 +244,7 @@ export function PdfViewerDialog({
   const [saving, setSaving] = useState(false)
   // Closing with unsaved marks asks first.
   const [askingToSave, setAskingToSave] = useState(false)
+  const [finding, setFinding] = useState(false)
 
   // Annotation persistence is only possible when we know the owning block.
   const canAnnotate = !!blockId && !!attachmentId
@@ -241,12 +256,13 @@ export function PdfViewerDialog({
   const loadingTaskRef = useRef<pdfjsLib.PDFDocumentLoadingTask | null>(null)
   // The prebuilt PDFViewer + its event bus / link service.
   const viewerRef = useRef<PDFViewerType | null>(null)
-  const eventBusRef = useRef<unknown>(null)
+  const eventBusRef = useRef<EventBus | null>(null)
   const linkServiceRef = useRef<unknown>(null)
   // The scroll container the PDFViewer renders pages into.
   const containerRef = useRef<HTMLDivElement | null>(null)
   // Inner element the viewer appends page divs to.
   const viewerElRef = useRef<HTMLDivElement | null>(null)
+  const findInputRef = useRef<HTMLInputElement | null>(null)
 
   /** Tear down the viewer + document + loading task. Safe to call repeatedly. */
   const teardown = useCallback(() => {
@@ -300,6 +316,7 @@ export function PdfViewerDialog({
       setActiveTool(null)
       setHasAnnotations(false)
       setTypedComment(false)
+      setFinding(false)
 
       try {
         const refs = await awaitContainer()
@@ -311,11 +328,14 @@ export function PdfViewerDialog({
         }
         const [container, viewerEl] = refs
 
-        const { EventBus, GenericL10n, PDFLinkService, PDFViewer } = await loadViewerModule()
+        const { EventBus, GenericL10n, PDFFindController, PDFLinkService, PDFViewer } =
+          await loadViewerModule()
         if (cancelled) return
 
         const eventBus = new EventBus()
         const linkService = new PDFLinkService({ eventBus })
+        // Listens to the bus; the viewer hands it the document.
+        const findController = new PDFFindController({ eventBus, linkService })
         // English whatever the app language: with no pdf.js locale files
         // vendored, `GenericL10n` only ever has its built-in en-US strings.
         const l10n = new GenericL10n('en-US')
@@ -325,6 +345,7 @@ export function PdfViewerDialog({
           viewer: viewerEl,
           eventBus,
           linkService,
+          findController,
           l10n,
           // ENABLE the text layer (1) so users can select text to highlight.
           textLayerMode: 1,
@@ -423,6 +444,18 @@ export function PdfViewerDialog({
     if (currentPage < numPages) goToPage(currentPage + 1)
   }, [currentPage, numPages, goToPage])
 
+  const { zoomBy, fitWidth } = usePdfZoom(viewerRef, containerRef, open && numPages > 0)
+
+  /** Opens the search, or goes back to its field. */
+  const openFind = useCallback(() => {
+    setFinding(true)
+    findInputRef.current?.select()
+  }, [])
+  const closeFind = useCallback(() => {
+    setFinding(false)
+    containerRef.current?.focus()
+  }, [])
+
   /** Toggle an annotation editor tool on/off. */
   const toggleTool = useCallback(
     (tool: Exclude<EditorTool, null>) => {
@@ -516,16 +549,37 @@ export function PdfViewerDialog({
     }
   }, [blockId, attachmentId, filename, onSaved, onOpenChange, pageStore, t])
 
-  /** Keyboard shortcuts for page navigation while the dialog is open. */
+  /** The reader's keys: the app's own for zoom and find, which mean the PDF here, and paging. */
   useEffect(() => {
-    if (!open || numPages === 0) return
+    if (!open || numPages === 0 || askingToSave) return
+
+    const takesAppKey = (e: KeyboardEvent): boolean => {
+      if (matchesShortcutBinding(e, 'findInPage')) openFind()
+      else if (matchesShortcutBinding(e, 'interfaceZoomIn')) zoomBy(1)
+      else if (matchesShortcutBinding(e, 'interfaceZoomOut')) zoomBy(-1)
+      else if (matchesShortcutBinding(e, 'interfaceZoomReset')) fitWidth()
+      else return false
+      return true
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (takesAppKey(e)) {
+        e.preventDefault()
+        // The app hears them on `window`.
+        e.stopPropagation()
+        return
+      }
+
       // Skip if a modifier key is held (avoids hijacking browser/OS shortcuts)
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
       // The annotation editor's FreeText field is contenteditable.
       if (isEditableTarget(e.target)) return
+
+      // Enlarged past the reader's width, the page scrolls sideways.
+      const pages = containerRef.current
+      const wide = pages !== null && pages.scrollWidth > pages.clientWidth
+      if (wide && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return
 
       switch (e.key) {
         case 'ArrowLeft':
@@ -555,7 +609,7 @@ export function PdfViewerDialog({
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [open, numPages, goToPrev, goToNext, goToPage])
+  }, [open, numPages, askingToSave, goToPrev, goToNext, goToPage, openFind, zoomBy, fitWidth])
 
   // On a phone render as a bottom Sheet so the page
   // navigation controls sit within thumb reach. `'dialog'` kind keeps regular
@@ -588,7 +642,17 @@ export function PdfViewerDialog({
       <Content
         className={contentClassName}
         data-unsaved={hasUnsaved || undefined}
+        // The pages, so Space and the arrows scroll them at once.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          containerRef.current?.focus()
+        }}
         onEscapeKeyDown={(e) => {
+          if (finding) {
+            e.preventDefault()
+            closeFind()
+            return
+          }
           if (activeTool === null) return
           e.preventDefault()
           // Also ends the comment being typed, keeping its text.
@@ -644,6 +708,10 @@ export function PdfViewerDialog({
           </div>
         )}
 
+        {finding && (
+          <PdfFindBar eventBusRef={eventBusRef} inputRef={findInputRef} onClose={closeFind} />
+        )}
+
         {/*
           The prebuilt PDFViewer owns its own scrolling: it needs a
           `position: relative` host with an `absolute` inner scroll container
@@ -673,18 +741,25 @@ export function PdfViewerDialog({
 
           {/*
             The container must stay mounted (not gated on numPages) so the
-            viewer has a real element at construction time; we hide it while
-            loading/erroring rather than unmounting.
+            viewer has a real element at construction time. While loading or
+            after an error it is empty and see-through, never hidden: it holds
+            the focus from the moment the reader opens.
           */}
           <div
             ref={containerRef}
             // `absolute inset-0` is the layout the pdf.js viewer CSS expects of
             // its container (it positions page divs absolutely within).
             // `overscroll-y-none`: pulling at the top of page 1 is reading, not the sheet's.
-            className="absolute inset-0 overflow-auto overscroll-y-none"
+            className="peer absolute inset-0 overflow-auto overscroll-y-none"
             data-testid="pdf-viewer-container"
-            style={{ visibility: loading || error ? 'hidden' : 'visible' }}
-            aria-label={t('pdfViewer.pageIndicator', { current: currentPage, total: numPages })}
+            role="document"
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll container needs the focus for the keys to scroll it
+            tabIndex={0}
+            aria-label={
+              numPages > 0
+                ? t('pdfViewer.pageIndicator', { current: currentPage, total: numPages })
+                : filename
+            }
           >
             <div
               ref={viewerElRef}
@@ -696,6 +771,8 @@ export function PdfViewerDialog({
               onBlur={() => setTypedComment(false)}
             />
           </div>
+          {/* The pages' focus ring, over them: their own would be painted under each page. */}
+          <div className="pointer-events-none absolute inset-0 hidden rounded-md border-3 border-ring peer-focus-visible:block bare-touch:hidden" />
         </div>
 
         {!loading && !error && numPages > 0 && (
@@ -724,6 +801,49 @@ export function PdfViewerDialog({
             >
               <ChevronRight />
             </Button>
+            <div className="flex items-center gap-2">
+              <IconButton
+                variant="outline"
+                size="icon-sm"
+                onClick={() => zoomBy(-1)}
+                ariaLabel={t('lightbox.zoomOut')}
+                tooltip={t('lightbox.zoomOut')}
+                shortcut={getShortcutKeys('interfaceZoomOut')}
+              >
+                <Minus />
+              </IconButton>
+              <IconButton
+                variant="outline"
+                size="icon-sm"
+                onClick={() => zoomBy(1)}
+                ariaLabel={t('lightbox.zoomIn')}
+                tooltip={t('lightbox.zoomIn')}
+                shortcut={getShortcutKeys('interfaceZoomIn')}
+              >
+                <Plus />
+              </IconButton>
+              <IconButton
+                variant="outline"
+                size="icon-sm"
+                onClick={fitWidth}
+                ariaLabel={t('pdfViewer.fitWidth')}
+                tooltip={t('pdfViewer.fitWidth')}
+                shortcut={getShortcutKeys('interfaceZoomReset')}
+              >
+                <MoveHorizontal />
+              </IconButton>
+              <IconButton
+                variant="outline"
+                size="icon-sm"
+                onClick={openFind}
+                aria-expanded={finding}
+                ariaLabel={t('pdfViewer.find')}
+                tooltip={t('pdfViewer.find')}
+                shortcut={getShortcutKeys('findInPage')}
+              >
+                <Search />
+              </IconButton>
+            </div>
           </div>
         )}
       </Content>

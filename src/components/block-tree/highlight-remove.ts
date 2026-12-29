@@ -16,8 +16,10 @@ import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { MAX_CAPTURE_TEXT_BYTES } from '@/hooks/useDeepLinkRouter'
+import { attachmentRef, inlineImageIds } from '@/lib/attachment-ref'
 import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import { forEachPageStore, type PageBlockState } from '@/stores/page-blocks'
+import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { holdUndoWhile } from '@/stores/undo-holds'
 
 type HighlightedPart = ReturnType<typeof highlightedParts>[number]
@@ -143,7 +145,17 @@ export async function removeHighlight(
       const state = store.getState()
       return { state, roots: computeSelectionRoots(state.blocks, gone) }
     })
-    if (saved) await deleteBlocks(between)
+    if (!saved) return
+    await deleteBlocks(between)
+    for (const { pageId, store } of pages) {
+      for (const [{ block, doc }, text] of ends) {
+        if (text === null || !store.getState().blocksById.has(block.id)) continue
+        const removed = inlineImageIds(doc.toJSON()).filter(
+          (id) => !text.includes(attachmentRef(id)),
+        )
+        await deleteRemovedPictures(pageId, block.id, removed)
+      }
+    }
   }
   const [page, ...others] = pages.map(({ pageId }) => pageId)
   await holdUndoWhile(page ?? null, write, others)

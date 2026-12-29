@@ -111,6 +111,7 @@ describe('the rarer inserts', () => {
       'toolbar.insertQuery',
       'toolbar.emoji',
       'toolbar.newLine',
+      'toolbar.attachFile',
       'toolbar.insertTable',
     ])
     expect(bar).toEqual([
@@ -135,6 +136,7 @@ describe('the rarer inserts', () => {
       'toolbar.insertBlockRef',
       'toolbar.insertQuery',
       'toolbar.emoji',
+      'toolbar.attachFile',
       'toolbar.insertTable',
     ])
     expect(bar).toContain('toolbar.newLine')

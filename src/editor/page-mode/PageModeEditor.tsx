@@ -169,6 +169,7 @@ import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { isNotFound, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import { type AttachmentRow, commands, type OpRef, type PropertyRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { newBlockId } from '@/lib/block-id'
@@ -190,8 +191,9 @@ import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { clearTaskStates, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
+import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { useSpaceStore } from '@/stores/space'
-import { holdUndoWhile } from '@/stores/undo-holds'
+import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 
 const BlockDatePicker = lazy(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
@@ -687,6 +689,7 @@ function PageModeDocument({
         blockOf: (id: string) => pageStore.getState().blocksById.get(id),
         propertiesOf: (id: string) => properties.of(id),
         attachmentsOf: (id: string) => attachments.of(id),
+        picturesDrawn: (id: string, now: readonly string[]) => attachments.drawnIn(id, now),
         refCountOf: (id: string) => refCountsRef.current[id] ?? 0,
         tagsOf: (id: string) =>
           tagsBesideText(
@@ -1428,7 +1431,15 @@ function PageModeDocument({
       // Leaving the page: the save outlives the editor, and the page's next
       // page-mode session waits for it before it reads the page.
       pageLeft = true
-      const left = { saved: flush(true), caret: caretAtLeave.current }
+      const recorded = holdUndo(save.pageId)
+      const saved = flush(true).then(async () => {
+        const named = new Set(inlineImageIds(docToSave().toJSON()))
+        for (const [id, pictures] of attachments.removed(named)) {
+          await deleteRemovedPictures(save.pageId, id, pictures)
+        }
+      })
+      void saved.finally(recorded)
+      const left = { saved, caret: caretAtLeave.current }
       savesInFlight.set(pageId, left)
       void left.saved.then(() => {
         if (savesInFlight.get(pageId) === left) savesInFlight.delete(pageId)

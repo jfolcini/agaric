@@ -817,6 +817,7 @@ describe('FormattingToolbar', () => {
         t('toolbar.insertQuery'),
         t('toolbar.emoji'),
         t('toolbar.newLine'),
+        t('toolbar.attachFile'),
         t('toolbar.insertTable'),
       ])
     })
@@ -826,11 +827,11 @@ describe('FormattingToolbar', () => {
       const sentinel = screen.getByTestId('toolbar-sentinel')
       expect(sentinel).toBeInTheDocument()
       expect(sentinel).toHaveAttribute('aria-hidden', 'true')
-      // Each item in the flattened list (15 buttons + 3 separators) must
+      // Each item in the flattened list (16 buttons + 3 separators) must
       // have a measurable child carrying its data-toolbar-item-key; the Date
       // menu is one item for its three dates.
       const measurableChildren = sentinel.querySelectorAll('[data-toolbar-item-key]')
-      expect(measurableChildren.length).toBe(18)
+      expect(measurableChildren.length).toBe(19)
     })
   })
 

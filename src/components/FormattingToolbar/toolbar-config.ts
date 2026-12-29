@@ -22,6 +22,7 @@ import {
   IndentIncrease,
   Italic,
   ListFilter,
+  Paperclip,
   Parentheses,
   Redo2,
   Settings2,
@@ -275,6 +276,14 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
       tip: 'toolbar.newLineTip',
       priority: 90,
       action: () => editor.chain().focus().setHardBreak().run(),
+    },
+    {
+      // The one way to a photo or a file on a phone, but for typing `/attach`: it has no drop.
+      icon: Paperclip,
+      label: 'toolbar.attachFile',
+      tip: 'toolbar.attachFileTip',
+      priority: 45,
+      action: () => dispatchBlockCommand('ATTACH_FILE'),
     },
   ]
 }
