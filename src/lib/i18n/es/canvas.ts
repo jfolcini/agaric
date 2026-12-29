@@ -47,6 +47,10 @@ export const canvas: Record<string, string> = {
   'canvas.editInOutline': 'Editar en la vista Bloques',
   'canvas.deleteHint':
     'Mueve las tarjetas seleccionadas a la Papelera, con los bloques anidados en ellas',
+  'canvas.nested_one': '+{{count}} anidado',
+  'canvas.nested_other': '+{{count}} anidados',
+  'canvas.nestedDeleted_one': 'Se ha eliminado con {{count}} bloque anidado',
+  'canvas.nestedDeleted_other': 'Se ha eliminado con {{count}} bloques anidados',
   'canvas.styleFailed': 'No se ha cambiado el estilo de las tarjetas: {{reason}}',
   'canvas.styleTooMany':
     'Demasiadas tarjetas para cambiar su estilo a la vez: selecciona {{max}} como máximo.',

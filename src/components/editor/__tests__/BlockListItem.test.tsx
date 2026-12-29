@@ -19,7 +19,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -102,7 +102,7 @@ vi.mock('@/hooks/useRichContentCallbacks', () => ({
 }))
 
 vi.mock('@/components/pages/PageLink', () => ({
-  PageLink: ({ pageId, title }: { pageId: string; title: string; className?: string }) => (
+  PageLink: ({ pageId, title, children }: PageLinkProps) => (
     <span
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- test mock mirrors PageLink's ARIA link role (a span, not an anchor)
       role="link"
@@ -116,7 +116,7 @@ vi.mock('@/components/pages/PageLink', () => ({
         if (e.key === 'Enter') mockNavigateToPage(pageId, title)
       }}
     >
-      {title}
+      {children ?? title}
     </span>
   ),
 }))
@@ -126,6 +126,7 @@ import { toast } from 'sonner'
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
+import type { PageLinkProps } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { dayFromToday, formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
@@ -180,6 +181,20 @@ describe('BlockListItem', () => {
 
     expect(screen.getByTestId('page-link-PAGE1')).toBeInTheDocument()
     expect(screen.getByText('My Page')).toBeInTheDocument()
+  })
+
+  it('names a page in a namespace by its own name, with the path in the tooltip (#8028)', () => {
+    render(
+      <ul>
+        <BlockListItem
+          {...defaultProps({ pageId: 'PAGE1', pageTitle: 'Private & Shared/Projects/Kitchen' })}
+        />
+      </ul>,
+    )
+
+    const link = screen.getByTestId('page-link-PAGE1')
+    expect(link).toHaveTextContent(/^Kitchen$/)
+    expect(within(link).getByTitle('Private & Shared/Projects/Kitchen')).toBeInTheDocument()
   })
 
   // 5. Hides breadcrumb when pageId is null/undefined

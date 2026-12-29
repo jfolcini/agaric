@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { openLinkTarget } from '@/components/block-tree/use-block-navigate-to-link'
 import { DependencyIndicator } from '@/components/common/DependencyIndicator'
 import { NewTabTarget, type TargetMenuItem } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { getPriorityLabel } from '@/components/editor/block-context-menu/hints'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { TaskRowMarks } from '@/components/editor/TaskRowMarks'
@@ -29,6 +30,7 @@ import { PageLink } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { TruncatedText } from '@/components/ui/truncated-text'
 import {
   cycleRowTaskPriority,
   type RowTask,
@@ -50,10 +52,11 @@ import {
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
-import { dayFromToday } from '@/lib/date-utils'
+import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { getPageDisplayName } from '@/lib/page-display'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
@@ -549,7 +552,12 @@ function BlockListItemInner({
             breadcrumbClassName,
           )}
         >
-          <PageLink pageId={pageId} title={pageTitle} />
+          <PageLink pageId={pageId} title={pageTitle}>
+            <PageIcon pageId={pageId} className="me-1 align-[-1px]" />
+            <TruncatedText text={displayPageTitle(pageTitle)}>
+              {displayPageTitle(getPageDisplayName(pageTitle, 'leaf').label)}
+            </TruncatedText>
+          </PageLink>
         </span>
       )}
     </li>

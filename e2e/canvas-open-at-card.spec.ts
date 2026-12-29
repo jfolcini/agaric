@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  centerOf,
   expect,
   expectSearchListed,
   ipc,
@@ -69,6 +70,7 @@ async function seedBoard(page: Page): Promise<{ alpha: string; far: string }> {
   return { alpha, far }
 }
 
+const NESTED_BOARD = 'Nested cards board'
 const LINK_BOARD = 'Linked cards board'
 const LINK_TARGET = 'Canvas link target'
 
@@ -152,6 +154,69 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @ed
     await expect(page.getByTestId('block-editor')).toBeInViewport()
   })
 
+  test('a card with blocks nested under it says how many, and that opens the outline at it', async ({
+    page,
+  }) => {
+    const { alpha } = await seedBoard(page)
+    let parentId = alpha
+    for (const content of ['Child', 'Grandchild']) {
+      const { id } = await ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId,
+        index: null,
+        scope: SCOPE,
+        blockId: null,
+      })
+      parentId = id
+    }
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    // Fitted, this board shows titles only; at 100 % on the card it is all there.
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(selectedCard(page)).toHaveAttribute('data-card-id', alpha)
+
+    const nested = card(page, 'Alpha card').getByRole('button', { name: '+2 nested' })
+    await expect(nested).toBeInViewport()
+    await expect(page.getByTestId('canvas-card-nested')).toHaveCount(1)
+    await nested.click()
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', alpha)
+    await expect(page.getByText('Grandchild', { exact: true })).toBeVisible()
+  })
+
+  for (const edited of ['Alpha card', 'Beta card']) {
+    test(`+1 nested on Beta, pressed while ${edited} is edited, saves that and opens the outline at Beta`, async ({
+      page,
+    }) => {
+      const [, beta = ''] = await seedCanvas(page, NESTED_BOARD, [
+        ['Alpha card', '[0,0,240,120]'],
+        ['Beta card', '[400,0,240,120]'],
+      ])
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content: 'Under beta',
+        parentId: beta,
+        index: null,
+        scope: SCOPE,
+        blockId: null,
+      })
+      await settleBackend(page)
+      await openPage(page, NESTED_BOARD)
+
+      await card(page, edited).dblclick()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' typed')
+      await page.getByRole('button', { name: '+1 nested' }).click()
+
+      await expect(viewport(page)).toHaveCount(0)
+      await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', beta)
+      await expect(page.locator('.page-editor')).toContainText(`${edited} typed`)
+    })
+  }
+
   test('a [[page]] link in a card opens its page, and a ((block)) ref selects and centres its card', async ({
     page,
   }) => {
@@ -171,5 +236,40 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @ed
     await expect(selectedCard(page)).toHaveAttribute('data-card-id', linked)
     await expect.poll(() => offCentre(page, linkedCard)).toEqual([0, 0])
     await expect(page.locator('[aria-label="Page title"]')).toHaveText(LINK_BOARD)
+  })
+
+  test('a middle click, a Ctrl+click and a Shift+click on a link in a card open its page beside the canvas, which stays', async ({
+    page,
+  }) => {
+    await seedLinkBoard(page)
+    await openPage(page, LINK_BOARD)
+    const chip = card(page, 'Chips').getByTestId('block-link-chip')
+    await expect(chip).toHaveText(LINK_TARGET)
+    const tabs = page.getByRole('tab', { name: LINK_TARGET })
+    await expect(tabs).toHaveCount(0)
+
+    await chip.click({ button: 'middle' })
+    await expect(tabs).toHaveCount(1)
+    await expect(viewport(page)).toBeVisible()
+
+    // A pan that starts on the link carries it along under the pointer, which lets go of it there.
+    const from = await centerOf(chip, 'link chip')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down({ button: 'middle' })
+    await page.mouse.move(from.x + 80, from.y + 60, { steps: 5 })
+    await page.mouse.up({ button: 'middle' })
+    await expect
+      .poll(async () => Math.round((await centerOf(chip, 'link chip')).x - from.x))
+      .toBe(80)
+    await expect(tabs).toHaveCount(1)
+
+    await chip.click({ modifiers: ['Control'] })
+    await expect(tabs).toHaveCount(2)
+    await expect(viewport(page)).toBeVisible()
+
+    await chip.click({ modifiers: ['Shift'] })
+    await expect(page.getByRole('complementary', { name: 'Side pane' })).toContainText(LINK_TARGET)
+    await expect(viewport(page)).toBeVisible()
+    await expect(tabs).toHaveCount(2)
   })
 })

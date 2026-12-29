@@ -6,7 +6,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -89,7 +89,7 @@ describe('CanvasView', () => {
     expect(board).toHaveAttribute('aria-roledescription', t('canvas.roleDescription'))
     // The grid starts a gap right of the placed card, level with its top.
     expect(drawn()).toEqual([
-      ['Alpha', 'translate(10px, 20px)', '300px', '150px'],
+      ['Alpha+1 nested', 'translate(10px, 20px)', '300px', '150px'],
       ['Beta', 'translate(350px, 20px)', '240px', '120px'],
       ['Gamma', 'translate(630px, 20px)', '240px', '120px'],
     ])
@@ -99,6 +99,54 @@ describe('CanvasView', () => {
     // A board narrower than the viewport opens at 100 %: fitting it never enlarges it.
     expect(screen.getByRole('button', { name: `${t('canvas.zoomActual')} (0)` })).toBeDisabled()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('shows a card’s task as pictures: its checkbox, its priority and dates, a finished one struck through', async () => {
+    const { pageId, ids } = seedCanvas([['Paint'], ['Sow'], ['Plain']])
+    const [paint = '', sow = ''] = ids
+    dispatch('set_todo_state', { blockId: paint, state: 'DONE' })
+    dispatch('set_todo_state', { blockId: sow, state: 'TODO' })
+    dispatch('set_priority', { blockId: sow, level: '1' })
+    dispatch('set_due_date', { blockId: sow, date: '2020-01-02' })
+    const { container } = renderCanvas(pageId)
+    const card = (name: string) => screen.findByRole('treeitem', { name })
+
+    const done = await card('Paint')
+    expect(within(done).getByTestId('task-checkbox-done')).toBeInTheDocument()
+    expect(within(done).getByText('Paint').closest('.line-through')).not.toBeNull()
+    expect(done).toHaveAccessibleDescription(/^Done, Rectangle, /)
+
+    const open = await card('Sow')
+    expect(within(open).getByTestId('task-checkbox-todo')).toBeInTheDocument()
+    expect(within(open).getByText('Sow').closest('.line-through')).toBeNull()
+    expect(within(open).getByTestId('priority-badge')).toHaveTextContent('P1')
+    expect(open).toHaveAccessibleDescription(/^To do, P1, .*January 2, 2020.*, Rectangle, /)
+    // Ticking is the Blocks view's.
+    expect(within(open).queryAllByRole('button')).toEqual([])
+
+    const plain = await card('Plain')
+    expect(plain.querySelector('.task-checkbox')).toBeNull()
+    expect(plain).toHaveAccessibleDescription(/^Rectangle, /)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('counts the blocks under a card at any depth in its corner, whose press shows the outline there', async () => {
+    const { pageId, ids } = seedCanvas([['Alpha'], ['Beta']])
+    const [alpha = ''] = ids
+    seedBlock(seedBlock(alpha, 'Child'), 'Grandchild')
+    const openInOutline = vi.fn()
+    const { container } = render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" openInOutline={openInOutline} />
+      </PageBlockStoreProvider>,
+    )
+
+    const chip = await screen.findByRole('button', { name: t('canvas.nested', { count: 2 }) })
+    expect(chip.closest('[data-card-id]')).toHaveAttribute('data-card-id', alpha)
+    expect(screen.getAllByTestId('canvas-card-nested')).toHaveLength(1)
+    expect(await axe(container)).toHaveNoViolations()
+    fireEvent.click(chip)
+    expect(openInOutline).toHaveBeenCalledExactlyOnceWith(alpha)
   })
 
   it('a block made or placed elsewhere shows on the next read, and no other card shifts', async () => {

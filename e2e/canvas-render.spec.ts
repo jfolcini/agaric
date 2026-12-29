@@ -9,6 +9,7 @@ import {
   ipc,
   openPage,
   reopenPage,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -26,6 +27,7 @@ const EMPTY = 'Empty canvas board'
 const TIERED = 'Tiered canvas board'
 const WIDE = 'Wide canvas board'
 const TALL = 'Tall canvas board'
+const TASKS = 'Task canvas board'
 /** In sibling order: two placed far apart, then one with no rect. */
 const CARD_TEXTS = ['Alpha card', 'Beta card', 'Gamma card']
 const NESTED = 'Nested under alpha'
@@ -179,9 +181,12 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
 
     const panned = await box(alpha)
     await page.keyboard.down('Control')
-    await page.mouse.wheel(0, -20)
+    await page.mouse.wheel(0, -5)
+    await expect.poll(async () => (await box(alpha)).width / panned.width).toBeCloseTo(2 ** 0.1, 2)
+    // One notch of a mouse wheel is a single step of 100: it zooms by a fifth, not to the end.
+    await page.mouse.wheel(0, -100)
     await page.keyboard.up('Control')
-    await expect.poll(async () => (await box(alpha)).width).toBeGreaterThan(panned.width)
+    await expect.poll(async () => (await box(alpha)).width / panned.width).toBeCloseTo(2 ** 0.35, 2)
   })
 
   test('a canvas page with no blocks shows the empty state', async ({ page }) => {
@@ -302,25 +307,27 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await page.getByTestId('canvas-zoom-reset').click()
     await expect(cards(page)).toHaveText(['Left card', 'Middle card', 'Right card'])
 
-    // One Ctrl + wheel notch from 100 % to 12.5 %: the cards it brings in are drawn in the frame
-    // it lands in, not the one after.
+    // Ctrl + wheel from 100 % to 12.5 % within one frame: the cards it brings in are drawn in the
+    // frame it lands in, not the one after.
     await page.getByTestId('canvas-zoom-actual').click()
     await expect(cards(page)).toHaveText(['Middle card'])
     const drawnNextFrame = await viewport(page).evaluate(
       (el) =>
         new Promise<number>((resolve) => {
           const r = el.getBoundingClientRect()
-          el.dispatchEvent(
-            new WheelEvent('wheel', {
-              bubbles: true,
-              cancelable: true,
-              ctrlKey: true,
-              // d3-zoom scales by 2^(-deltaY × 0.02): ÷8.
-              deltaY: 150,
-              clientX: r.x + r.width / 2,
-              clientY: r.y + r.height / 2,
-            }),
-          )
+          // Twelve steps, each by the most one wheel event zooms, a quarter of a halving: ÷8.
+          for (let i = 0; i < 12; i++) {
+            el.dispatchEvent(
+              new WheelEvent('wheel', {
+                bubbles: true,
+                cancelable: true,
+                ctrlKey: true,
+                deltaY: 12.5,
+                clientX: r.x + r.width / 2,
+                clientY: r.y + r.height / 2,
+              }),
+            )
+          }
           // Runs after the camera's frame callback, in the same frame, before it paints.
           requestAnimationFrame(() =>
             resolve(document.querySelectorAll('[data-testid="canvas-card"]').length),
@@ -359,6 +366,50 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     )
     await expect(tall).toHaveCount(1)
     await expect(tall.getByText('Line 70', { exact: true })).toBeInViewport()
+  })
+
+  test('a card shows its task: the checkbox, a finished one struck through, its priority and dates; axe passes on every tint', async ({
+    page,
+  }) => {
+    const pageId = await seedCanvasPage(page, TASKS)
+    const seedTask = async (content: string, x: number, state: string, color?: string) => {
+      const blockId = await seedBlock(page, pageId, content)
+      await ipc(page, 'set_property', {
+        blockId,
+        key: 'canvas_rect',
+        value: text(`[${x},0,240,120]`),
+      })
+      if (color !== undefined) {
+        await ipc(page, 'set_property', { blockId, key: 'canvas_color', value: text(color) })
+      }
+      await ipc(page, 'set_todo_state', { blockId, state })
+      await ipc(page, 'set_priority', { blockId, level: '2' })
+      await ipc(page, 'set_due_date', { blockId, date: '2020-01-02' })
+      await seedBlock(page, blockId, 'Nested')
+    }
+    await seedTask('Open task', 0, 'TODO')
+    await seedTask('Finished task', 280, 'DONE')
+    await seedTask('Finished in rose', 560, 'DONE', 'rose')
+    await settleBackend(page)
+    await openPage(page, TASKS)
+    await expect(cards(page)).toHaveCount(3)
+
+    const open = card(page, 'Open task')
+    await expect(open.getByTestId('task-checkbox-todo')).toBeVisible()
+    await expect(open.getByTestId('priority-badge')).toHaveText('P2')
+    await expect(open.locator('.due-date-chip')).toBeVisible()
+    await expect(open.locator('.line-through')).toHaveCount(0)
+    const finished = card(page, 'Finished task')
+    await expect(finished.getByTestId('task-checkbox-done')).toBeVisible()
+    await expect(finished.locator('.line-through')).toHaveText('Finished task')
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+
+    // Zoomed out to titles the state still shows.
+    for (let i = 0; i < 5; i++) await page.keyboard.press('-')
+    await expect(finished.getByTestId('canvas-card-title')).toBeVisible()
+    await expect(finished.getByTestId('task-checkbox-done')).toBeVisible()
+    await expect(open.getByTestId('priority-badge')).toHaveCount(0)
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
   })
 
   test('the populated canvas passes axe', async ({ page }) => {

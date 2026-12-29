@@ -11,7 +11,7 @@
  * same reason.
  *
  * It takes only what editing text and the `[[`, `#` and `((` pickers need: a typed `- `, `1. ` or
- * `[ ] ` stays text, as a card has no list style or task state to give it. New cards come from
+ * `[ ] ` stays text, as a card gives its block no list style or task state. New cards come from
  * here too (`useNewCard`), as their edit decides whether they stay.
  *
  * A link or tag in a card, edited or not, is followed as an outline's is (`useBlockNavigateToLink`):
@@ -72,6 +72,8 @@ export interface CardEditor extends CardEditing {
   surface: EditorSurfaceComponent | null
   /** Follow the link to block or page `id` from a card. */
   navigate: (id: string) => void
+  /** The same, the page opened by `openPage`: in another tab or the side pane. */
+  navigateTo: (id: string, openPage: NavigateToPageFn) => Promise<void>
 }
 
 /** `text` as one block's inline content: each line's inline Markdown, a line break between lines. */
@@ -96,7 +98,7 @@ export function useCardEditor(
   const resolve = useBlockResolve()
   const save = useRef((): null => null)
   const noEditor = useRef<RovingEditorHandle | null>(null)
-  const { handleNavigateRef } = useBlockNavigateToLink({
+  const { handleNavigate, handleNavigateRef } = useBlockNavigateToLink({
     rovingEditorRef: noEditor,
     handleFlushRef: save,
     pageStore,
@@ -123,8 +125,8 @@ export function useCardEditor(
     onTagClick,
     listInputRules: false,
   })
-  // The toolbar's block buttons send commands only an outline answers, and a card shows no task
-  // state, priority, date or property to change.
+  // The toolbar's block buttons send commands only an outline answers, and a card only
+  // shows its task state, priority and dates.
   const surface = useMemo<EditorSurfaceComponent | null>(
     () =>
       editorSurface &&
@@ -246,6 +248,7 @@ export function useCardEditor(
     host: editorHost,
     surface,
     navigate,
+    navigateTo: handleNavigate,
     editingId,
     begin,
     create,

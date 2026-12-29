@@ -25,6 +25,7 @@ import { LABEL_FONT_PX, LABEL_GAP, LABEL_HALO_PX, visibleLabels } from '@/lib/gr
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
 import type { NodePosition, WorkerNode, WorkerOutboundMessage } from '@/workers/graph-worker-types'
 
@@ -118,6 +119,11 @@ export interface SimulationCtx {
 export interface GraphLayout {
   positions: ReadonlyMap<string, { x: number; y: number }>
   transform: ZoomTransform
+  /** `transform` is still the last fit: nothing has moved the view since. */
+  fitted: boolean
+  /** The size of the canvas it was laid out on. */
+  width: number
+  height: number
   /** The simulation had stopped moving when the layout was kept. */
   settled: boolean
 }
@@ -179,11 +185,18 @@ function buildAdjacency(simEdges: GraphEdge[]): Map<string, Set<string>> {
   return neighbours
 }
 
-/** Only the selected node shows its full title. */
+function leafName(d: GraphNode): string {
+  return getPageDisplayName(d.label, 'leaf').label
+}
+
+/**
+ * Only the selected node shows its full title. Any other shows its own name
+ * without the namespace, or every page of an imported folder reads alike.
+ */
 function labelText(d: GraphNode, selectedId: string | null): string {
-  return d.id !== selectedId && d.label.length > LABEL_TRUNCATE_LEN
-    ? `${d.label.slice(0, LABEL_TRUNCATE_LEN)}…`
-    : d.label
+  if (d.id === selectedId) return d.label
+  const name = leafName(d)
+  return name.length > LABEL_TRUNCATE_LEN ? `${name.slice(0, LABEL_TRUNCATE_LEN)}…` : name
 }
 
 /**
@@ -395,8 +408,8 @@ function isTypeAheadKey(event: KeyboardEvent): boolean {
 }
 
 /**
- * The index of the node whose label starts with `typed`, ignoring case, or
- * `-1`. One letter, or the same letter repeated, searches from the node after
+ * The index of the node whose name or full title starts with `typed`, ignoring
+ * case, or `-1`. One letter, or the same letter repeated, searches from the node after
  * `from`, wrapping, so it cycles the nodes starting with it; a longer string
  * searches from `from` itself, so each further character narrows the match in
  * place.
@@ -408,7 +421,10 @@ function matchTypedPrefix(nodes: readonly GraphNode[], from: number, typed: stri
   const start = cycling ? 1 : 0
   for (let step = start; step < nodes.length + start; step++) {
     const i = (from + step) % nodes.length
-    if (nodes[i]?.label.toLocaleLowerCase().startsWith(prefix)) return i
+    const node = nodes[i]
+    if (!node) continue
+    const names = [leafName(node), node.label]
+    if (names.some((name) => name.toLocaleLowerCase().startsWith(prefix))) return i
   }
   return -1
 }
@@ -706,6 +722,24 @@ export function reducedMotionDuration(ms: number): number {
   return shouldReduceMotion() ? 0 : ms
 }
 
+/** The most one wheel event zooms by, as a power of two: ×1.19. */
+const WHEEL_STEP_MAX = 0.25
+
+/**
+ * d3-zoom's own wheel step, held to one notch's worth. d3 takes Ctrl + wheel
+ * for a trackpad pinch, whose many small steps it multiplies by ten; one notch
+ * of a mouse wheel is a single large one.
+ */
+export function wheelStep(event: WheelEvent): number {
+  const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002
+  const step = -event.deltaY * unit * (event.ctrlKey ? 10 : 1)
+  return Math.max(-WHEEL_STEP_MAX, Math.min(WHEEL_STEP_MAX, step))
+}
+
+function isOnNode(target: EventTarget | null): boolean {
+  return (target as Element | null)?.closest?.('g.node') != null
+}
+
 /**
  * Labels are rescaled on every zoom event, and chosen again only once a zoom
  * gesture or transition ends (`onZoomEnd`), never per frame.
@@ -724,6 +758,15 @@ export function setupZoomBehavior(
       [svg.clientWidth || DEFAULT_WIDTH, svg.clientHeight || DEFAULT_HEIGHT],
     ])
     .scaleExtent([0.1, 4])
+    .wheelDelta(wheelStep)
+    // d3's own filter, but for a double tap on a node, which selects and opens it: d3 zooms on
+    // the second lift, and asks here first.
+    .filter(
+      (event) =>
+        (!event.ctrlKey || event.type === 'wheel') &&
+        !event.button &&
+        !(event.type === 'touchend' && isOnNode(event.target)),
+    )
     .on('zoom', (event) => {
       g.attr('transform', event.transform)
       scaleLabels(g, event.transform.k)
@@ -792,6 +835,32 @@ export function fitTransform(
     .translate(width / 2, height / 2)
     .scale(scale)
     .translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
+}
+
+/**
+ * The zoom that keeps what `transform` shows at the middle of the canvas there
+ * once the canvas has grown by `dw` × `dh`. The layout re-centres with the
+ * canvas, so half the growth is already in the nodes' own places, scaled.
+ */
+export function recentreTransform(transform: ZoomTransform, dw: number, dh: number): ZoomTransform {
+  const { k, x, y } = transform
+  return zoomIdentity.translate(x + ((1 - k) * dw) / 2, y + ((1 - k) * dh) / 2).scale(k)
+}
+
+/** A kept layout as it stands on a canvas of another size: its middle is still in the middle. */
+export function recentreLayout(kept: GraphLayout, width: number, height: number): GraphLayout {
+  const dw = width - kept.width
+  const dh = height - kept.height
+  if (dw === 0 && dh === 0) return kept
+  return {
+    ...kept,
+    positions: new Map(
+      Array.from(kept.positions, ([id, { x, y }]) => [id, { x: x + dw / 2, y: y + dh / 2 }]),
+    ),
+    transform: recentreTransform(kept.transform, dw, dh),
+    width,
+    height,
+  }
 }
 
 /**
@@ -1016,10 +1085,17 @@ function postWorkerUpdate(worker: Worker, ctx: SimulationCtx): void {
   })
 }
 
-function createWorkerDrag(worker: Worker): ReturnType<typeof drag<SVGGElement, GraphNode>> {
-  return drag<SVGGElement, GraphNode>()
+/**
+ * A node moves under the mouse only. Nodes and their touch targets cover most of
+ * a phone's canvas, so a finger pans and pinches the view wherever it lands.
+ */
+function nodeDrag(): ReturnType<typeof drag<SVGGElement, GraphNode>> {
+  return drag<SVGGElement, GraphNode>().touchable(false)
+}
+
+function createWorkerDrag(worker: Worker): ReturnType<typeof nodeDrag> {
+  return nodeDrag()
     .on('start', (event, d) => {
-      // Every finger's start and end: the worker runs while any node is held.
       worker.postMessage({
         type: 'drag',
         nodeId: d.id,
@@ -1249,14 +1325,14 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
 /**
  * Under reduced motion (`still`) the simulation does not run while a node is
  * held: only the held node is drawn, at the pointer, and the layout settles
- * once the last node is let go, only if one moved, so a click leaves it as is.
+ * once it is let go, only if it moved, so a click leaves the layout as is.
  */
 function createMainThreadDrag(
   sim: Simulation<GraphNode, GraphEdge>,
   still?: { draw: () => void; settle: () => void },
-): ReturnType<typeof drag<SVGGElement, GraphNode>> {
+): ReturnType<typeof nodeDrag> {
   let moved = false
-  return drag<SVGGElement, GraphNode>()
+  return nodeDrag()
     .on('start', (event, d) => {
       if (!event.active) {
         moved = false
@@ -1345,6 +1421,7 @@ export function runMainThreadSimulation(ctx: SimulationCtx): SimulationHandle {
         applyResizeForces(sim, { width, height })
         sim.alpha(RESIZE_ALPHA)
         settleNow()
+        ctx.onSettled(sim.nodes())
       },
       onUpdate: (next) => {
         live.applyPositions = next.applyPositions
