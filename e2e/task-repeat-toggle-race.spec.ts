@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Ticking a repeating task to DONE reloads the page to show its next
  * occurrence. Another task's checkbox clicked before that reload lands keeps

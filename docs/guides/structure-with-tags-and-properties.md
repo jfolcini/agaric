@@ -54,7 +54,7 @@ Two habits keep this small. Give a tag a field only when you will fill it in. An
 
 - [Tags](../features/tags-and-links.md#tags): colours, renaming, and tags inside tags, such as `book/novel`.
 - [Properties](../features/properties.md): the types, lists of values, and choices from a fixed set.
-- [Query blocks](../features/tags-and-links.md#inline-query-blocks) and [Advanced query](../features/views.md#query-advanced-query): conditions, sorting, groups and boards.
+- [Query blocks](../features/tags-and-links.md#inline-query-blocks) and [Advanced query](../features/query.md): conditions, sorting, groups and boards.
 - [Projects and meetings](projects-and-meetings.md) uses a query to list what is open.
 
 ## What it does not do

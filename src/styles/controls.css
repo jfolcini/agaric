@@ -1,0 +1,360 @@
+/* ── Focus ring utilities ───────────────────────────────────── */
+/* (#995): the legacy `@utility focus-ring` (2px ring + offset) is
+ * removed — BlockGutterControls was its last consumer and is now migrated to
+ * `focus-ring-visible`. */
+
+/* The keyboard focus ring. Opaque: at /50 the ring was 2.6:1 against the page,
+ * under the 3:1 non-text minimum (#5332). An outline, so the 2 px gap is
+ * transparent and an ink ring stays apart from an ink fill; a control a
+ * scroll container would clip adds `focus-visible:-outline-offset-3`. */
+@utility focus-ring-visible {
+  &:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @variant bare-touch {
+    &:focus-visible {
+      outline-style: none;
+    }
+  }
+}
+
+/* A gutter control's slot: the first line box of a block's text
+   (`--block-first-line`) and the `py-1` around it (`.ProseMirror`,
+   `.block-static`), so a control centred in it centres on that line. */
+@utility min-h-block-line {
+  min-height: calc(var(--block-first-line) + 0.5rem);
+}
+
+/* The same slot at a fixed height, for a control whose touch hit box is taller
+   than the line: the box overflows it evenly and stays centred on the line. */
+@utility h-block-line {
+  height: calc(var(--block-first-line) + 0.5rem);
+}
+
+/* The box around the block being edited: its row's frame (`SortableBlock`), or
+   the row an unlocked embed edits. */
+@utility block-editing {
+  @apply rounded-md ring-1 ring-inset ring-border bg-accent/5 shadow-(--shadow-resting);
+}
+
+/* ── List rows ──────────────────────────────────────────────────────────
+ * The row of a table-like list (`listRowVariants`, `src/components/ui/
+ * list-item.tsx`). The list is one card (`listCardVariants`); rows inside
+ * it sit flush, separated by a full-width hairline, and the last row of a
+ * run draws none against the card's own border. A virtualized row is
+ * absolutely positioned inline, which wins over `relative`, so the divider
+ * anchors either way. */
+@utility list-row {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background-color: color-mix(in oklab, var(--border) 70%, transparent);
+    pointer-events: none;
+  }
+  &:last-child::after {
+    content: none;
+  }
+}
+
+/* A History row's cell below `sm`: the meta line shares the first line with
+ * the labelled Diff / Reset actions; the content takes the second line,
+ * indented past the checkbox, and the device name trails it under the actions.
+ * A row without content or Diff is one line, the device name in Diff's place,
+ * giving way to the meta line. Wrapping the actions onto a line of their own made every row
+ * three lines tall on a phone. From `sm` up it is a
+ * single flex line. The utility owns `display` at both widths: a separate
+ * `flex` class would come later in the sheet and override the grid. */
+@utility history-row-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  @media (width < 40rem) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: 0.5rem;
+    row-gap: 0.125rem;
+    & > :first-child {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > .history-item-main {
+      display: contents;
+    }
+    & > .history-item-main > :first-child {
+      grid-column: 2;
+      grid-row: 1;
+      min-width: 0;
+    }
+    & > .history-item-main > :not(:first-child, .history-item-device-group) {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    & > .history-item-main > .history-item-device-group {
+      grid-column: 3 / -1;
+      grid-row: 2;
+      justify-self: end;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    &:not(:has(.history-item-preview, .diff-toggle-btn)) {
+      grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+      & > .history-item-main > .history-item-device-group {
+        grid-column: 3;
+        grid-row: 1;
+      }
+    }
+    & > .diff-toggle-btn {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    & > :last-child:not(.history-item-main, .diff-toggle-btn) {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+}
+
+/* Keyboard cursor of a navigable list row: a tint plus a 2px edge bar in the
+ * ring colour, which keeps the row legible where a tint alone washes out (dark,
+ * high contrast). It paints only from a navigation key until the next pointer
+ * press (`data-list-cursor` on the root, `showListCursor`): at rest the cursor
+ * sits unseen on row 0, where it would read as a selection. The ring shows
+ * while keyboard focus is on this row or a sibling row, or on the composite
+ * container (document-level lists move focus there on a navigation key). Not
+ * keyed off focus deeper in the container (Pages rows hold their own tabbable
+ * buttons) nor off any ancestor: the Journal container and #main-content take
+ * programmatic focus at boot. The tint is an image layer so it sits over a
+ * row's own background. The accent bar runs the row's full height and is
+ * square-ended; a card squares its corner on the bar's side while the cursor
+ * row sits in it (`listCardVariants`), so the bar meets the corner at a right
+ * angle. */
+@utility list-cursor {
+  position: relative;
+  :root[data-list-cursor] & {
+    background-image: linear-gradient(
+      color-mix(in oklab, var(--accent) 30%, transparent),
+      color-mix(in oklab, var(--accent) 30%, transparent)
+    );
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 2px;
+      background-color: var(--ring);
+      pointer-events: none;
+    }
+  }
+  :where(:has(> :focus-visible)) > &,
+  :where([role='grid'], [aria-activedescendant]):focus-visible & {
+    @apply outline-hidden ring-2 ring-inset ring-ring;
+  }
+}
+
+/* A tap on a toast's button takes the focus from the text, which hides the
+   pinned toolbar the toast stands on and shows the bottom bar in its place.
+   The toaster keeps its place until the click has landed, or the button would
+   move from under it. The doubled attribute outranks sonner's own transition. */
+[data-sonner-toaster][data-sonner-toaster][data-x-position='left'] {
+  transition: bottom 0s 300ms;
+}
+
+/* An open modal sets `pointer-events: none` on the body: a toast over it would
+   inherit that, and a tap on it fall through to the scrim, closing the modal
+   (#7165). Top toasts show only over a phone's open bottom sheet (`AppToaster`);
+   a bottom toast takes taps only over a modal dialog or a sheet, never over a
+   phone's nav drawer (`data-slot='sidebar'`), whose items it would catch
+   (`android-phone.spec.ts`). */
+[data-sonner-toaster][data-y-position='top'],
+body:has(
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-content'],
+    [data-slot='sheet-content']
+  )
+  [data-sonner-toaster] {
+  pointer-events: auto;
+}
+
+/* A toast's close button is an icon button inside it, last on its row and
+   centred on its text, not a badge on its corner. Sonner injects its sheet at
+   run time, after this one, so these selectors outrank its own (the doubled
+   attribute adds the weight). */
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled='true']
+  [data-close-button][data-close-button] {
+  position: relative;
+  inset: auto;
+  order: 1;
+  transform: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  &:hover {
+    background: color-mix(in oklab, currentColor 12%, transparent);
+  }
+  &:focus-visible {
+    box-shadow: none;
+    outline: 3px solid var(--ring);
+  }
+  & > svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+/* A row's secondary control that a mouse finds by hovering the row (`group`).
+ * Touch has no hover, so the control shows at rest there (`coarse`); otherwise
+ * it shows on hover, or when the keyboard focuses into the row. A
+ * control that must show regardless (a set bookmark) leaves the utility off. */
+@utility hover-reveal {
+  @apply transition-opacity;
+  @variant not-coarse {
+    opacity: 0;
+    :where(.group):hover &,
+    :where(.group):has(:focus-visible) & {
+      opacity: 1;
+    }
+  }
+}
+
+/* ── Touch-target utility ──────────────────────────────────────────── */
+@utility touch-target {
+  @variant coarse {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+}
+
+/* A 44 px coarse-pointer hit area that adds no layout height: a transparent
+ * pseudo-element centred on the control and at least as large as it, so a
+ * small chip stays small in its row. It sits above the rows around it, which
+ * would otherwise take the taps on its overhang. Keep 8 px between neighbours
+ * narrower than 44 px, or their hit areas overlap. */
+@utility touch-hit-area {
+  @variant coarse {
+    /* At no specificity, so a control that is `absolute` or `fixed` stays so. */
+    :where(&) {
+      position: relative;
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(var(--touch-target), 100%);
+      height: max(var(--touch-target), 100%);
+      transform: translate(-50%, -50%);
+      z-index: 1;
+    }
+  }
+}
+
+/* The title column of a table wider than its box: it stays while the others
+ * scroll under it, on the ground the table lies on (`--table-ground`, the page's
+ * unless its container says so) and with its row's hover. */
+@utility table-title-column {
+  --title-ground: var(--table-ground, var(--background));
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--title-ground);
+  box-shadow: inset -1px 0 var(--border);
+  @media (hover: hover) {
+    tbody > tr:hover > & {
+      background-color: color-mix(in srgb, var(--muted) 40%, var(--title-ground));
+    }
+  }
+}
+
+/* With `touch-hit-area`, for a control on the line under a row's title: 32 px
+ * down from the control's top edge. Centred, its 44 px covered the title's
+ * bottom, and Chromium gave the control every tap on the title; past 32 px it
+ * covers the next row's title. */
+@utility touch-hit-below {
+  @variant coarse {
+    &::before {
+      top: 0;
+      height: max(32px, 100%);
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* ── ScrollArea / list scrollbars (WebKitGTK overlap fix) ───────────────
+ * Tauri's webviews render an *overlay* scrollbar that floats over the
+ * content's right edge — in our long, full-width lists it clips the
+ * keyboard-focus ring and edge-aligned controls (e.g. the History restore
+ * button). Radix's ScrollArea hides the native bar and draws its own
+ * overlay, which has the same problem.
+ *
+ * Fix, applied once for every ScrollArea: suppress Radix's overlay and
+ * re-enable a *classic* (space-reserving) native scrollbar on the
+ * viewport, styled to match the app. Radix sets the viewport to
+ * `overflow: scroll` on every axis that has a scrollbar, overflowing or
+ * not, so the bar always takes its space and nothing ever sits under it;
+ * content that usually fits opts into `SCROLL_ONLY_WHEN_WIDER`
+ * (`ui/scroll-area.tsx`). The thumb floats inboard via a transparent
+ * padding-box border instead of kissing the rows.
+ *
+ * `.search-result-listbox` is the one virtualized list still on a bare
+ * overflow container (not yet migrated to ScrollArea), so it's covered
+ * here directly via the same selectors. */
+[data-slot='scroll-area'] [data-slot='scroll-area-scrollbar'] {
+  display: none;
+}
+[data-slot='scroll-area'] [data-slot='scroll-area-viewport'],
+.search-result-listbox {
+  /* Override Radix's `scrollbar-width: none` so the native bar shows;
+     `auto` (not `thin`) keeps ::-webkit-scrollbar styling effective. */
+  scrollbar-width: auto;
+}
+[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar,
+.search-result-listbox::-webkit-scrollbar {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar-track,
+.search-result-listbox::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb,
+.search-result-listbox::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+}
+[data-slot='scroll-area'] [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb:hover,
+.search-result-listbox::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
+}
+
+/* ── Tooltips never swallow a click ────────────────────────────
+ * Radix wraps every popper in a positioned `data-radix-popper-content-wrapper`
+ * div that hit-tests, so an open tooltip intercepts clicks on whatever it
+ * covers. Closing a Select restores focus to its trigger, which reopens that
+ * trigger's tooltip: the SpaceSwitcher's shortcut hint is tall enough to cover
+ * the first sidebar nav item, so the click after a mouse space switch landed on
+ * the tooltip and did nothing. Nothing inside a tooltip is interactive, and
+ * `pointer-events` inherits, so opting the wrapper out fixes the content too.
+ * Scoped by `:has()` to tooltip poppers — Select/Popover/Dropdown poppers, which
+ * must stay clickable, do not match. Inside a modal dialog Radix sets an inline
+ * `pointer-events: auto` on every layer above it, the tooltip's content included,
+ * so the content needs its own `!important`. */
+[data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+  pointer-events: none;
+}
+[data-slot='tooltip-content'] {
+  pointer-events: none !important;
+}

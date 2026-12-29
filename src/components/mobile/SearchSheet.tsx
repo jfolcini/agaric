@@ -154,7 +154,8 @@ export function SearchSheet(): React.ReactElement {
           // Stretch the two segments edge-to-edge for thumb-friendly
           // touch targets. `grow-0`: the phone group grows to fill a row, and
           // in this column that grew it down the sheet, under the palette.
-          className="w-full grow-0"
+          // `mr-10` ends it before the sheet's own ×.
+          className="mr-10 grow-0"
         >
           <ToggleGroupItem
             value="in-page"

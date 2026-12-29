@@ -1,3 +1,4 @@
+// @real-backend
 import { expect, navigateToView, test, typeSlashCommand, waitForBoot } from './helpers'
 
 /**

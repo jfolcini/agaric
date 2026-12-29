@@ -1,3 +1,4 @@
+// @real-backend
 import { pickInPageMenu } from './domain'
 import { activeAlertDialog, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
 

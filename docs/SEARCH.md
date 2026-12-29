@@ -22,26 +22,31 @@ The `?` button in the search toolbar opens an in-app help: three examples, then 
 `Ctrl+K` opens a small dialog (a sheet on a phone) for jumping to a page or block you already have in mind; the Search view is for systematic searches.
 The palette has no filter chips and no toggles.
 
-- **Empty input** lists your recent pages.
+- **Empty input** lists your recent pages without the one on screen, so opening the palette and pressing `Enter` goes back and forth between two pages.
 - **Typed query** lists matching pages, each with a few of its matching blocks; a *+N more in this page* pill opens the rest.
+  A page is found by its aliases too, and its row shows the alias.
 - **Commands**: from three letters on, up to three commands stand above the pages when the text begins a word of their name, or of another name they have: `set` lists *Open Settings*, `dark` the theme.
+  A row of Settings is one of the three when no more than two others match, and opens Settings at that row: `backup` finds *Settings › Daily snapshot*.
   A page or tag named exactly as you typed comes before them, so `Enter` opens the page, or lists what has the tag.
+  Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
 - **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
   Close misspellings (`alfa` for *Alpha*) still rank well.
 - **No match**: *Create page "…"* offers the text as a new page.
-- **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the row, `Esc` closes.
+- **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the lit row, `Esc` closes.
+  Pressed before the results of what you typed are in, `Enter` waits for them and opens the first; typing on or `Esc` takes it back.
 - **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
 - **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
 - **Page links**: typing `[[` and a title switches the palette to linking, and `Enter` puts a link to the page where your cursor was, in a block, page mode, a canvas card or *Edit as Markdown*. In a code block it writes the plain text `[[Title]]`.
   From inside a block, open the palette with `Ctrl+O` (in the editor `Ctrl+K` inserts a link instead).
   With no cursor to return to, `Enter` opens the page; if no page matches, the palette says so.
   To open a page while linking, take *Open* or *Open in new tab* from its row actions.
-- **Footer**: *Search in all pages* opens the Search view with the query filled in.
+- **Footer**: *Search all pages, with filters* opens the Search view with the query filled in.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
 The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, bookmark the page on screen, start a quick capture, a sync or an import, and more.
-Some are also found by everyday words: the theme by `dark`, `light` or `colours`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
+Typed text also finds each row of Settings, below the commands.
+Some commands are also found by everyday words: the theme by `dark mode`, `light` or `colours`, *Open Month* by `calendar`, *Copy page as Markdown* by `export`, *Keyboard shortcuts* by `help`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
 The field's grey text says what the mode looks for.
 
 ## In-page find

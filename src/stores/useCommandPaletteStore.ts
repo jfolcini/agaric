@@ -68,6 +68,8 @@ interface CommandPaletteState {
   previousSelectionRange: Range | null
   /** Whether the page picked or created opens in a new tab, as the `openInNewTab` key asks. */
   newTab: boolean
+  /** Whether a key for pages opened it (`quickSwitcher`, `openInNewTab`), so pages stand before commands. */
+  pagesFirst: boolean
   /** Reopens the block that was being edited at open; `null` when none was. */
   reopenHeldCaret: ReopenHeldCaret | null
 
@@ -101,6 +103,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   previousFocusedElement: null,
   previousSelectionRange: null,
   newTab: false,
+  pagesFirst: false,
   reopenHeldCaret: null,
 
   open$: () => {
@@ -127,6 +130,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       previousFocusedElement: focused,
       previousSelectionRange: snapshotRange,
       newTab: false,
+      pagesFirst: false,
       reopenHeldCaret: holdCaret(),
     })
   },

@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode's block menu, on the mock and on the bridge: a right click on a
  * block opens block mode's menu on it, and each row's effect is read back from

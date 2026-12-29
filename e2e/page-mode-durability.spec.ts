@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode keeps what is typed, against the mock backend: typing that
  * never pauses is saved while it goes on, the window hidden or closing saves at
