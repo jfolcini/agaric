@@ -161,6 +161,31 @@ describe('RenameDialog', () => {
     )
   })
 
+  it.each([
+    { of: 'a name', isPath: false, typed: 'Rest' },
+    { of: 'a path', isPath: true, typed: 'Health/Rest' },
+  ])('typing replaces $of as the dialog opens, on each opening', async ({ isPath, typed }) => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    const dialog = (currentName: string | null) => (
+      <RenameDialog
+        open={currentName !== null}
+        onOpenChange={vi.fn()}
+        onConfirm={onConfirm}
+        currentName={currentName ?? ''}
+        isPath={isPath}
+      />
+    )
+    const { rerender } = render(dialog(null))
+    for (const name of ['Health/Sleep', 'Health/Meal plan']) {
+      rerender(dialog(name))
+      expect(screen.getByRole('textbox')).toHaveValue(name)
+      await user.keyboard('Rest{Enter}')
+      rerender(dialog(null))
+    }
+    expect(onConfirm.mock.calls).toEqual([[typed], [typed]])
+  })
+
   it('takes a name of any length with no `maxLength`', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()

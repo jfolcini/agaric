@@ -511,6 +511,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         description={t('tags.renameDescription')}
         placeholder={t('tags.renamePlaceholder')}
         ariaLabel={t('tagList.renameInputLabel')}
+        isPath
         onConfirm={(newName) => void handleRenameTag(newName)}
       />
 

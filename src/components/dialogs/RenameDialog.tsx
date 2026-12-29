@@ -21,7 +21,7 @@
  */
 
 import type React from 'react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -65,6 +65,8 @@ interface RenameDialogProps {
   className?: string
   /** The longest name allowed; `null` for one of any length, as a page's title is. */
   maxLength?: number | null
+  /** The name is a path, as `Work/Plans` is. */
+  isPath?: boolean
   /** A caller's own refusal of a cleaned name, shown like the built-in ones. */
   validate?: (name: string) => string | null
   /** Where the focus goes when the dialog closes, if not back to what had it. */
@@ -82,6 +84,7 @@ export function RenameDialog({
   ariaLabel,
   className,
   maxLength = MAX_RENAME_LENGTH,
+  isPath = false,
   validate,
   onCloseAutoFocus,
 }: RenameDialogProps): React.ReactElement {
@@ -91,14 +94,17 @@ export function RenameDialog({
   const returnFocus = useReturnFocus(open)
   const errorId = useId()
 
-  // Reset when dialog opens with new name
-  useEffect(() => {
-    if (open) {
-      // oxlint-disable-next-line react/set-state-in-effect -- re-opening reseeds the input from the current name; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
-      setName(currentName)
+  // Reset when dialog opens with new name, in the same render: the field selects
+  // the name as it mounts.
+  const seed = open ? currentName : null
+  const [seededWith, setSeededWith] = useState(seed)
+  if (seededWith !== seed) {
+    setSeededWith(seed)
+    if (seed !== null) {
+      setName(seed)
       setTouched(false)
     }
-  }, [open, currentName])
+  }
 
   const builtinError = validateRenameInput(name, maxLength)
   const callerError = builtinError === null ? (validate?.(sanitizeRenameInput(name)) ?? null) : null
@@ -142,6 +148,10 @@ export function RenameDialog({
           // so users can still type spaces between words.
           setName(e.target.value.replace(CONTROL_CHARS, ''))
           if (!touched) setTouched(true)
+        }}
+        onFocus={({ target }) => {
+          // Typing replaces the name, and keeps the folder it is in.
+          target.setSelectionRange(isPath ? name.lastIndexOf('/') + 1 : 0, name.length)
         }}
         onBlur={() => setTouched(true)}
         placeholder={placeholder ?? t('rename.placeholder')}
