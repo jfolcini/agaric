@@ -120,20 +120,14 @@ test.describe('Ctrl+B collision routing @editor', () => {
     await expect(staticBlock.locator('strong')).toBeVisible()
   })
 
-  test('focus outside the editor toggles the sidebar visibility', async ({ page }) => {
+  test('outside the editor, in a plain field too, it toggles the sidebar', async ({ page }) => {
     const pagesNav = page
       .locator('[data-slot="sidebar"]')
       .getByRole('button', { name: 'Pages', exact: true })
     await pagesNav.click()
     await expect(page.getByTestId('header-label')).toHaveText('Pages')
-    // A view change moves focus to the view's primary element one frame later
-    // (the Pages view's new-page input), where Ctrl+B is left to the input.
-    // Let that frame pass, then put focus on a plain button.
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    )
-    await pagesNav.focus()
-    await expect(pagesNav).toBeFocused()
+    // The view puts the focus in its new-page field, which has no bold.
+    await expect(page.locator('input:focus')).toBeVisible()
 
     const sidebar = page.locator('[data-slot="sidebar"]')
     await expect(sidebar).toHaveAttribute('data-state', 'expanded')
