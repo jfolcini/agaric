@@ -643,6 +643,45 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       expect(toast.error).not.toHaveBeenCalled()
     })
 
+    it.each(['list_journal_pages_in_range', 'load_page_subtree'])(
+      'goes on in the empty line of an Enter when the view moves as the save waits for %s',
+      async (read) => {
+        const { editor, own } = await openToday()
+        type(editor, 'first')
+        await merge(own)
+        act(() => {
+          editor.commands.keyboardShortcut('Enter')
+        })
+        let answer: () => void = () => {}
+        const held = new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        let asked = false
+        mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+          // The first is the save's; the view's own reads go on.
+          if (cmd === read && !asked) {
+            asked = true
+            await held
+          }
+          return dispatch(cmd, args)
+        })
+        act(() => {
+          editor.view.dom.blur()
+          editor.view.focus()
+        })
+        await waitFor(() => expect(asked).toBe(true))
+
+        act(() => reloadChangedPageStores())
+        await waitFor(() => expect(editor.isDestroyed).toBe(true))
+        act(() => answer())
+        const next = await editorIn(todaySection())
+        await waitFor(() => expect(next.view.hasFocus()).toBe(true))
+        type(next, 'second')
+
+        await waitFor(async () => expect(await stored()).toEqual([...peers, 'first', 'second']))
+      },
+    )
+
     it('stores a line its pause saves before the view has moved', async () => {
       const { editor, own } = await openToday()
       type(editor, 'my line')

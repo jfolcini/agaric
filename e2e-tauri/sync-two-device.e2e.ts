@@ -1580,6 +1580,8 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       typed
         .filter((text) => text !== PEER_PAGE_HALF)
         .forEach((text, i) => expect(own[i]?.slice(0, text.length)).toBe(text))
+      // A line stored twice, the second time with what was typed after the move, starts the same.
+      expect(new Set(own.map((text) => text.slice(0, 3))).size).toBe(own.length)
       const last = shown.at(-1) ?? ''
       await waitPeerHolds(
         device,

@@ -135,6 +135,12 @@ export function journalPageMap(rows: readonly BlockRow[]): Map<string, string> {
   return map
 }
 
+/** Whether pages `a` and `b` have been shown for one day, as when a sync merges the one onto the other. */
+export function sameDay(a: string, b: string): boolean {
+  const day = namedPages.get(a)
+  return day !== undefined && day === namedPages.get(b)
+}
+
 /** The page a sync merged the day page `pageId` onto; null while it is live, or for another page. */
 export async function mergedDayPage(pageId: string, spaceId: string): Promise<string | null> {
   const day = namedPages.get(pageId)

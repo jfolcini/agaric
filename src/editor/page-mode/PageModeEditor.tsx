@@ -172,7 +172,7 @@ import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation
 import { type AttachmentRow, commands, type OpRef, type PropertyRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { newBlockId } from '@/lib/block-id'
-import { mergedDayPage } from '@/lib/calendar-page-dates-cache'
+import { mergedDayPage, sameDay } from '@/lib/calendar-page-dates-cache'
 import { editBlock } from '@/lib/edit-block'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
@@ -220,7 +220,7 @@ const savesInFlight = new Map<string, { saved: Promise<void>; caret: BlockCaret 
  */
 async function caretLeft(pageId: string): Promise<BlockCaret | null> {
   const left = [...savesInFlight].find(
-    ([from, { caret }]) => from !== pageId && caret !== null,
+    ([from, { caret }]) => from !== pageId && caret !== null && sameDay(from, pageId),
   )?.[1]
   await left?.saved
   return left?.caret ?? null
@@ -324,9 +324,7 @@ export function PageModeEditor({
         return
       }
       await resolveLinks(blocks, () => cancelled)
-      if (cancelled) return
-      const kept = blocks.some(({ id }) => id === caret?.blockId) ? caret : null
-      setOpened({ blocks, properties, attachments, caret: kept })
+      if (!cancelled) setOpened({ blocks, properties, attachments, caret })
     }
     open().catch((err: unknown) => {
       logger.error('PageModeEditor', 'Failed to open page mode', { pageId }, err)
@@ -958,12 +956,10 @@ function PageModeDocument({
      * editor to go on in. False when nothing was merged, or nothing is left to save.
      */
     const saveMerged = async (result: SaveResult): Promise<boolean> => {
-      const caret = pageLeft ? caretAtLeave.current : null
-      const caretUnsaved = caret !== null && !save.saved.has(caret.blockId)
+      const at = pageLeft ? caretAtLeave.current : null
+      const caretUnsaved = at !== null && !save.saved.has(at.blockId)
       if (leftDoc !== null || (!caretUnsaved && !isNotFound(result.error))) return false
-      // The save may have moved there already, the view not yet.
-      const to =
-        save.pageId === pageId ? await mergedDayPage(pageId, save.spaceId ?? '') : save.pageId
+      const to = await mergedDayPage(pageId, save.spaceId ?? '')
       if (to === null) return false
       save.pageId = to
       const rows = await api.liveRows()
@@ -971,7 +967,8 @@ function PageModeDocument({
         const patch = remotePatch(editor.state, save, rows, newBlockId)
         leftDoc = patch.tr.doc
         adoptPatch(leftDoc, save, patch)
-        if (caret !== null) save.keep.add(caret.blockId)
+        // Read again: the page can be left during the reads above.
+        if (caretAtLeave.current !== null) save.keep.add(caretAtLeave.current.blockId)
       } else {
         applyRemote(editor.view, save, rows, newBlockId)
       }
@@ -1038,7 +1035,7 @@ function PageModeDocument({
           )
           // The text is on screen, or in the drafts the failed edits wrote, which bring it
           // back with the page; a new block has no draft, and is gone with the editor.
-          const left = unsavedText(docToSave(), save)
+          const left = unsavedText(editor.state.doc, save)
           const kept =
             !pageLeft ||
             left.every((op) => unsavedEdit(op.id) !== undefined && !undrafted.has(op.id))
