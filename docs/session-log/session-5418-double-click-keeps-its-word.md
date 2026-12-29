@@ -14,3 +14,5 @@ Reds: `npx vitest run src/editor/extensions/__tests__/markdown-reveal.test.ts` w
 By hand, with the CPU throttled 16 times, double clicks that lost the word before and after: in a word 16 of 62 and 0 of 62, in the padding 5 of 20 and 0 of 20, in a wrapped line's padding 4 of 20 and 0 of 20. Page mode's first double click after a load lost it in 5 of 8 loads before and 0 of 8 after.
 
 Ran: `just check-fe`; `copy-blocks`, `canvas-edit`, `canvas-create`, `page-mode-block-menu`, `palette-link-insert` and `insert-emoji` on the bridge; `markdown-reveal`, `page-mode-reveal`, `chip-reveal`, `block-syntax-reveal` and `click-caret` on the mock.
+
+`e2e/editor-lifecycle.spec.ts` "a click on a block in another journal day" failed on every run on a Tuesday, on `main` too: today's section then lies between the two empty days it picks, and the day scrolled away draws a placeholder. It now scrolls to each day before reading it; it passes with the clock set to each day of the week.
