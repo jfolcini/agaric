@@ -494,7 +494,7 @@ async fn convert_gives_each_day_under_a_datetime_key_a_time_6758() {
 
 /// An import reads a datetime key's `key::` lines and front matter into the
 /// stored form, warns where it dropped seconds, keeps a line that is no
-/// datetime as text and skips such a front matter value.
+/// datetime as text and so such a front matter value.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_import_reads_a_datetime_keys_values_6758() {
     let f = fixture().await;
@@ -511,7 +511,7 @@ async fn an_import_reads_a_datetime_keys_values_6758() {
             "`starts:: 2026-11-14 09:30:45+01:00` was read to the minute: a datetime keeps no seconds",
             "`starts:: 2026-11-14` was kept as text: Property 'starts' expects type 'datetime', got 'text'.",
             "`starts: 2026-11-14T09:30:15+01:00` was read to the minute: a datetime keeps no seconds",
-            "front matter `ends: 2026-11-14` was skipped: Property 'ends' expects type 'datetime', got 'text'.",
+            "front matter `ends: 2026-11-14` was kept as text: Property 'ends' expects type 'datetime', got 'text'.",
         ]
     );
     let page = BlockId::from_trusted(&result.page_id);
@@ -521,18 +521,24 @@ async fn an_import_reads_a_datetime_keys_values_6758() {
     let contents: Vec<&str> = blocks.iter().map(|(_, content)| content.as_str()).collect();
     assert_eq!(
         contents,
-        ["flight", "hotel", "dinner\nstarts:: 2026-11-14", "walk"]
+        [
+            "ends: 2026-11-14",
+            "flight",
+            "hotel",
+            "dinner\nstarts:: 2026-11-14",
+            "walk"
+        ]
     );
     let ids: Vec<BlockId> = blocks
         .iter()
         .map(|(id, _)| BlockId::from_trusted(id))
         .collect();
     let held = |i: usize| f.held(&ids[i], "starts");
-    assert_eq!(held(0).await, (None, Some(STORED.into())));
     assert_eq!(held(1).await, (None, Some(STORED.into())));
-    assert_eq!(held(2).await, (None, None));
+    assert_eq!(held(2).await, (None, Some(STORED.into())));
+    assert_eq!(held(3).await, (None, None));
     // No zone: the device's local time, which reads back as written.
-    let (_, walk) = held(3).await;
+    let (_, walk) = held(4).await;
     let written = walk.as_deref().map(local).expect("a stored datetime");
     assert!(written.starts_with("2026-11-14T09:30"), "{written}");
     assert_eq!(written.len(), 22);

@@ -230,7 +230,7 @@ describe('PhoneNavBar', () => {
     rerender(
       <>
         <PhoneNavBar setQuickCaptureOpen={vi.fn()} />
-        <BatchActionToolbar selectedCount={1} listRef={NO_LIST}>
+        <BatchActionToolbar onClear={vi.fn()} selectedCount={1} listRef={NO_LIST}>
           {null}
         </BatchActionToolbar>
       </>,

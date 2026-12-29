@@ -3,18 +3,17 @@
  *
  * Renders:
  *   - An SR-only live region announcing the projected drop depth
- *   - A low-opacity GHOST of the dragged row: the block's
- *     rendered content at the projected indent in a translucent rounded
- *     container, so the drag reads like Notion/Logseq's translucent row ghost
- *     rather than a bare pill. A short drop-settle animation plays when the
- *     row lands (respecting `prefers-reduced-motion`).
+ *   - A GHOST of the dragged row: the block's rendered content at the
+ *     projected indent on an opaque card, so what is held reads over the rows
+ *     it passes. A short drop-settle animation plays when the row lands
+ *     (respecting `prefers-reduced-motion`).
  *   - Off the day the drag began on, in its place, the card of the tasks that a
  *     drop there would date
  *
  * Extracted from BlockTree.tsx for file organization.
  */
 
-import { type DropAnimation, DragOverlay } from '@dnd-kit/core'
+import { type DropAnimation, DragOverlay, type Modifier } from '@dnd-kit/core'
 import type React from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +35,8 @@ interface BlockDndOverlayProps {
   liftedTasks: readonly PlacedTask[]
   /** Whether the ghost eases into its place at the drop. */
   settles: boolean
+  /** Where the row a pointer lifted stood on screen (`useBlockDnD`). */
+  liftedTop?: number | null
 }
 
 /**
@@ -58,6 +59,7 @@ export function BlockDndOverlay({
   count = 1,
   liftedTasks,
   settles,
+  liftedTop = null,
 }: BlockDndOverlayProps): React.ReactElement {
   const { t } = useTranslation()
   const { resolveBlockTitle, resolveBlockStatus, resolveTagName, resolveTagStatus } =
@@ -99,6 +101,18 @@ export function BlockDndOverlay({
     ],
   )
 
+  // Ticked rows above the lifted one leave the list as the drag starts, and dnd-kit takes the place
+  // that leaves the row for where it was lifted: the ghost goes back to the pointer.
+  const modifiers = useMemo((): Modifier[] => {
+    if (liftedTop === null) return []
+    return [
+      ({ draggingNodeRect, transform }) => ({
+        ...transform,
+        y: transform.y + (draggingNodeRect === null ? 0 : liftedTop - draggingNodeRect.top),
+      }),
+    ]
+  }, [liftedTop])
+
   return (
     <>
       {/* SR announcement for DnD projected drop position + subtree size */}
@@ -109,12 +123,13 @@ export function BlockDndOverlay({
             : t('blockTree.dnd.moving', { depth: projected.depth })}
         </output>
       )}
-      {/* Drag overlay: a translucent ghost of the dragged row follows the
-          cursor at the projected indent (Notion/Logseq style). For a subtree
+      {/* Drag overlay: a card of the dragged row follows the cursor at the
+          projected indent. For a subtree
           drag we add a small count badge so the user knows how much is moving
           (R8 #407). A short drop-settle animation eases the ghost into place. */}
       <DragOverlay
         dropAnimation={settles ? dropSettleAnimation() : null}
+        modifiers={modifiers}
         // `pointer-events-none`: what is under the pointer names the day (`useDropDay`).
         // `block-held`: Stream keeps the day this is in (`canEvictDay`).
         className="block-held pointer-events-none"
@@ -128,8 +143,9 @@ export function BlockDndOverlay({
             aria-hidden="true"
             style={{ paddingLeft: `calc(var(--indent-width) * ${depth})` }}
           >
-            <div className="relative max-w-md truncate rounded-md border bg-card px-3 py-1.5 font-note text-sm opacity-70 shadow-(--shadow-floating)">
-              {ghost}
+            {/* As wide as its text, which truncates inside it: on the box it would cut the badge. */}
+            <div className="relative w-fit max-w-md rounded-md border bg-card px-3 py-1.5 font-note text-sm shadow-(--shadow-floating)">
+              <span className="block truncate">{ghost}</span>
               {isSubtree && (
                 <span
                   className="absolute -top-2 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans text-xs font-semibold leading-none text-primary-foreground shadow"

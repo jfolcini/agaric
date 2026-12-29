@@ -1514,6 +1514,84 @@ describe('Notion export (#6032)', () => {
     expect(loaded?.content).toBe('Space: Room 4\nOwner: Ann\n\nBody')
   })
 
+  /** The one page of an export whose text under its title is `body`. */
+  const loadPlan = async (body: string) => {
+    const page = folderFile([`# Plan\n\n${body}`], `Plan ${PLAN}.md`, `Export/Plan ${PLAN}.md`)
+    const unit = mdFilesToUnits([page], null, true)[0]
+    if (unit === undefined) throw new Error('no unit')
+    return unit.load()
+  }
+
+  it('reads a value that is one day as that day, and names its key a date', async () => {
+    const plan = await loadPlan(
+      [
+        'Due date: December 30, 2026',
+        'Met on: March 5, 2026 2:30 PM',
+        'Call: April 1, 2026 14:30 (GMT+2)',
+        'Trip: May 1, 2026 → May 4, 2026',
+        'Never: February 30, 2026',
+        'Note: on June 1, 2026',
+        '',
+        'Body',
+      ].join('\n'),
+    )
+
+    expect(plan.content).toBe(
+      [
+        'due-date:: 2026-12-30',
+        'met-on:: 2026-03-05',
+        'call:: 2026-04-01',
+        'trip:: May 1, 2026 → May 4, 2026',
+        'never:: February 30, 2026',
+        'note:: on June 1, 2026',
+        '',
+        'Body',
+      ].join('\n'),
+    )
+    expect(plan.dateKeys).toEqual(['due-date', 'met-on', 'call'])
+    expect(plan.warnings).toEqual([
+      'Plan.md: “Met on: March 5, 2026 2:30 PM” was read as a day, without its time.',
+      'Plan.md: “Call: April 1, 2026 14:30 (GMT+2)” was read as a day, without its time.',
+    ])
+  })
+
+  it('reads any name without a colon, an empty value as none, and keeps two columns apart', async () => {
+    const plan = await loadPlan(
+      'Finished?: Yes\n✅ Done / not: No\nPrice ($): 3\nPrice (€): 4\nOwner [old]: Ann\nTeam: \n\nBody',
+    )
+
+    expect(plan.content).toBe(
+      'finished:: Yes\ndone-not:: No\nprice:: 3\nprice-2:: 4\nowner-old:: Ann\n\nBody',
+    )
+  })
+
+  it('gives each column a key no other column has, however the two are spelled', async () => {
+    const plan = await loadPlan(
+      'Price: 1\nPrice 2: 2\nPrice?: 3\nDue date: soon\nDue_date: later\n\nBody',
+    )
+
+    expect(plan.content).toBe(
+      'price:: 1\nprice-2:: 2\nprice-3:: 3\ndue-date:: soon\ndue_date-2:: later\n\nBody',
+    )
+  })
+
+  it.each([
+    ['a lone line that ends in a colon', 'Ingredients:'],
+    ['lines under one that ends in a colon', 'Ingredients:\nFlour: 500 g\nSugar: 200 g'],
+    ['an image with a caption', '![Figure 1: The plan](T/plan.png)'],
+    ['a link with a colon in its name', 'See [the doc: v2](https://x.y): good'],
+    ['a link before the colon', 'See [the doc](plan.md): good'],
+    ['a footnote', '[^1]: The source'],
+    ['a list', '- Milk: 2\n- Eggs: 6'],
+    ['tasks', '- [ ] Call: Ann'],
+    ['numbered steps', '1. Mix: well\n2. Bake: long'],
+    ['a quote', '> Ann: hello'],
+    ['bold lead-ins', '**Goal**: ship'],
+    ['a name of more than 64 characters', `${'x'.repeat(65)}: y`],
+  ])('keeps %s as text', async (_, body) => {
+    expect((await loadPlan(`${body}\n\nBody`)).content).toBe(`${body}\n\nBody`)
+  })
+
   it('reports the database tables apart from other skipped files, each once though Notion writes it twice', () => {
     const files = notionFiles()
 
@@ -1876,6 +1954,31 @@ describe('Logseq graph (#6033)', () => {
     expect((await c?.load())?.vaultNotes).toEqual([])
   })
 
+  it("links a page's alias to that page, unless a page has that title, and a coming day to its day", async () => {
+    const files = [
+      folderFile(['{:file/name-format :triple-lowbar}'], 'config.edn', 'Graph/logseq/config.edn'),
+      folderFile(
+        [
+          'reviewer:: [[Sweetgrass]]\n\n- [[Sweetgrass]] [[Plain]] [[Own]] [[Jan 15th, 2027]]\n  with:: [[Own]]',
+        ],
+        'diary.md',
+        'Graph/pages/diary.md',
+      ),
+      folderFile(
+        ['aliases:: [[Sweetgrass]], plain, Own\n\n- x'],
+        'a___Own.md',
+        'Graph/pages/a___Own.md',
+      ),
+      folderFile(['alias:: sweetgrass\n\n- y'], 'Plain.md', 'Graph/pages/Plain.md'),
+    ]
+
+    const [diary, own] = await loadAll(files)
+    expect(own?.content).toBe('aliases:: [[Sweetgrass]], plain, Own\n\n- x')
+    expect(diary?.content).toBe(
+      'reviewer:: [[a/Own]]\n\n- [[a/Own|Sweetgrass]] [[Plain]] [[a/Own|Own]] [[2027-01-15]]\n  with:: [[a/Own]]',
+    )
+  })
+
   it('reads the file names its config sets, wherever the config falls in the pick', async () => {
     const files = [
       folderFile(['- legacy'], 'a.b.md', 'Graph/pages/a.b.md'),
@@ -1993,6 +2096,65 @@ describe('Logseq graph (#6033)', () => {
       'named.md',
     ])
     expect((await loadAll(files))[0]?.content).toBe('- ship #proj [[proj]] #named')
+  })
+})
+
+describe('the encoding of a picked note', () => {
+  const latin1 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0))
+  const load = async (file: File | VaultEntry) => {
+    const unit = mdFilesToUnits([file], null, false)[0]
+    if (unit === undefined) throw new Error('no unit')
+    const { content, warnings } = await unit.load()
+    return { content, warnings }
+  }
+
+  it('reads a UTF-8 text once, from its text alone, and declares no dates of it', async () => {
+    const entry: VaultEntry = {
+      name: 'plain.md',
+      webkitRelativePath: 'Notes/plain.md',
+      size: 4,
+      text: async () => 'Café',
+    }
+    expect(await mdFilesToUnits([entry], null, false)[0]?.load()).toMatchObject({
+      content: 'Café',
+      warnings: [],
+      dateKeys: [],
+    })
+  })
+
+  it('reads a text that is not UTF-8 as Windows-1252, and says so', async () => {
+    const warnings = [
+      'old.txt is not UTF-8. It was read as an older Windows text file: check its accented letters.',
+    ]
+    expect(await load(new File([latin1('Caf\u00E9 \u0096 M\u00FCller\u007F')], 'old.txt'))).toEqual(
+      {
+        content: 'Café – Müller\u007F',
+        warnings,
+      },
+    )
+    const disk: VaultEntry = {
+      name: 'old.txt',
+      webkitRelativePath: 'Notes/old.txt',
+      size: 4,
+      text: async () => 'Caf\uFFFD',
+      base64: async () => btoa('Caf\u00E9'),
+    }
+    expect(await load(disk)).toEqual({ content: 'Café', warnings })
+  })
+
+  it('keeps the reading of a UTF-8 text with broken bytes, and says so', async () => {
+    const bytes = new Uint8Array([...new TextEncoder().encode('Málaga '), 0xe9])
+    expect(await load(new File([bytes], 'cut.md'))).toEqual({
+      content: 'Málaga \uFFFD',
+      warnings: ['Some letters of cut.md could not be read, and show as \uFFFD.'],
+    })
+  })
+
+  it('reads UTF-8 without a word, a written \uFFFD included', async () => {
+    expect(await load(new File(['Málaga \uFFFD'], 'note.md'))).toEqual({
+      content: 'Málaga \uFFFD',
+      warnings: [],
+    })
   })
 })
 

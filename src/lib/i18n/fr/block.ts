@@ -29,7 +29,7 @@ export const block: Record<string, string> = {
   'readAloud.failed':
     'Lecture à voix haute interrompue\u00A0: le moteur de synthèse vocale a signalé une erreur',
   'block.reorder': 'Déplacer',
-  'block.reorderTip': 'Réorganiser',
+  'block.reorderTip': 'Cliquer pour le menu, glisser pour déplacer',
   'block.notSaved': 'Non enregistré',
   'block.selectBlock': 'Sélectionner le bloc',
   'block.selectTip':

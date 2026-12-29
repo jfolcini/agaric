@@ -128,10 +128,11 @@ export function useBlockCopy({
   )
   // Text highlighted over blocks: `Ctrl+C` or the system's *Copy* takes it, `Ctrl+X`, Delete and
   // Backspace remove it, Escape drops it, and a right-click on it keeps the web view's menu, as the
-  // block menu acts on whole blocks. The tree of its first block answers: a highlight can span the
-  // journal's days.
+  // block menu acts on whole blocks. Ticked blocks come before a highlight. The tree of its first
+  // block answers: a highlight can span the journal's days.
   useEffect(() => {
     const highlightFrom = (target: EventTarget | null) => {
+      if (useBlockStore.getState().selectedBlockIds.length > 0) return []
       const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
       const schema = rovingEditorRef.current?.editor?.schema
       // Less a first one that is only touched, which can be the last of the day before.

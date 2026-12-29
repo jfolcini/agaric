@@ -530,6 +530,87 @@ describe('AddPropertyPopover', () => {
     },
   )
 
+  it('makes the spaces of a name hyphens, and finds the key they already name', async () => {
+    const onAdd = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[makeDef('Read-by')]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+    const search = screen.getByLabelText(t('pageProperty.searchLabel'))
+    await user.type(search, 'read by')
+    expect(screen.queryByText(/^Create "/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Read By/ })).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, ' Reading  time ')
+    await user.click(screen.getByText(/^Create "Reading-time"/))
+    await user.click(screen.getByRole('button', { name: /create definition/i }))
+
+    await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('Reading-time', 'text')))
+  })
+
+  it('takes a name spelled anew for the property that has it, held, built in or reserved', async () => {
+    const user = userEvent.setup()
+    render(
+      <AddPropertyPopover
+        heldKeys={['reading_time']}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+    const search = screen.getByLabelText(t('pageProperty.searchLabel'))
+    await user.type(search, 'Reading time')
+    expect(screen.getByText(/^Create "reading_time"/)).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'Due Date')
+    expect(screen.getByText(/^Create "due_date"/)).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'Saved view')
+    expect(search).toHaveAccessibleDescription(
+      t('propertiesView.reservedKey', { key: 'Saved-view' }),
+    )
+
+    await user.clear(search)
+    await user.type(search, 'journal template')
+    expect(search).toHaveAccessibleDescription(
+      t('propertiesView.reservedKey', { key: 'journal-template' }),
+    )
+  })
+
+  it('says which signs a name takes while it is typed, before the type is asked', async () => {
+    const user = userEvent.setup()
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+    const search = screen.getByLabelText(t('pageProperty.searchLabel'))
+    await user.type(search, 'año')
+
+    expect(search).toHaveAccessibleDescription(t('propertiesView.keySigns'))
+    expect(search).toBeInvalid()
+    expect(screen.queryByText(/^Create "/)).not.toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'ano')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Create "ano"/)).toBeInTheDocument()
+  })
+
   // Sub-fix 7 — surface the default value type next to the
   // "Create new" label so users know what they get when clicking.
   it(' sub-fix 7 — surfaces the default "(text)" hint on the Create new button', async () => {

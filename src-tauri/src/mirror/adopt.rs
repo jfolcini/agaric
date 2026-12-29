@@ -22,7 +22,7 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use agaric_core::error::AppError;
-use agaric_engine::import::parse_document_outline;
+use agaric_engine::import::{fold_property_key, front_matter_fence, parse_document_outline};
 
 use super::store::{self, Adoption, PageState, Shadow, StateDir};
 use super::{MirrorState, paths, splice};
@@ -288,7 +288,7 @@ async fn page_state(
     let bytes = std::fs::read(folder.join(path))?;
     let text = String::from_utf8(bytes)
         .map_err(|_| AppError::validation(format!("{path} is not UTF-8")))?;
-    let line_ids = seed_line_ids(&text, &render.line_ids);
+    let line_ids = seed_line_ids(&text, &render.text, &render.line_ids);
     // As written once each block is changed in Agaric: until then a write
     // keeps the file's own lines, the render here being their base.
     let (after, _) = splice::splice(&text, &line_ids, None, &render.text, &render.line_ids);
@@ -343,13 +343,22 @@ fn mapped(
 
 /// The line ids a file's state starts with: each of its blocks, in order,
 /// given the id of the render's block in the same place, when the two hold
-/// as many blocks; none otherwise, so a later write takes the render whole.
-fn seed_line_ids(text: &str, render_ids: &[Option<String>]) -> Vec<Option<String>> {
+/// as many blocks; none otherwise, so a later write takes the render whole. The
+/// block the import kept front matter lines as text in, which the file has no
+/// block for, is given to the first of those lines ([`splice::splice`]).
+fn seed_line_ids(text: &str, render: &str, render_ids: &[Option<String>]) -> Vec<Option<String>> {
     let mut ids = vec![None; text.split('\n').count()];
     let blocks = parse_document_outline(text).blocks;
-    let rendered: Vec<&String> = render_ids.iter().flatten().collect();
+    let mut rendered: Vec<&String> = render_ids.iter().flatten().collect();
+    let first = render.lines().zip(render_ids).find(|(_, id)| id.is_some());
+    let own = blocks.first().map_or("", |block| block.content.as_str());
+    let kept = first.and_then(|(line, _)| kept_front_matter(line, text, own));
+    let kept = kept.map(|line| (line, rendered.remove(0).clone()));
     if blocks.len() != rendered.len() {
         return ids;
+    }
+    if let Some((line, id)) = kept {
+        ids[line] = Some(id);
     }
     for (block, id) in blocks.iter().zip(rendered) {
         if let Some(slot) = block
@@ -360,6 +369,22 @@ fn seed_line_ids(text: &str, render_ids: &[Option<String>]) -> Vec<Option<String
         }
     }
     ids
+}
+
+/// The front matter line of the file `text` that the import kept as text in the
+/// block whose first line is `line`, found by the name it opens with; none when
+/// the file's `own` first block opens so.
+fn kept_front_matter(line: &str, text: &str, own: &str) -> Option<usize> {
+    let name = |line: &str| {
+        let name = line.split_once(':').map_or(line, |(name, _)| name);
+        fold_property_key(&name.split_whitespace().collect::<Vec<_>>().join("-"))
+    };
+    let kept = name(line);
+    let in_front = |(yaml, _): (&str, usize)| yaml.lines().any(|line| name(line) == kept);
+    if name(own) == kept || !front_matter_fence(text).is_some_and(in_front) {
+        return None;
+    }
+    text.lines().position(|line| name(line) == kept)
 }
 
 /// A file of a folder offered for adoption, by its path below the folder,

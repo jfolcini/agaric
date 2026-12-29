@@ -87,6 +87,11 @@ export const data: Record<string, string> = {
     'Les liens entre les notes importées n’ont pas pu être finalisés\u00A0: {{reason}}',
   'data.importSpaceFileFailed':
     'Le fichier .agaric/space.json de l’export n’a pas pu être restauré\u00A0: {{reason}}',
+  'data.importTimeDropped': '{{name}}\u00A0: “{{line}}” a été lu comme un jour, sans l’heure.',
+  'data.importOldEncoding':
+    '{{name}} n’est pas en UTF-8. Le fichier a été lu comme un ancien fichier texte Windows\u00A0: vérifiez ses accents.',
+  'data.importBrokenLetters':
+    'Certaines lettres de {{name}} n’ont pas pu être lues et s’affichent comme \uFFFD.',
   'data.importPropertyDefFailed':
     'La propriété “{{key}}” n’a pas pu être restaurée\u00A0: {{reason}}',
   'data.importTagFailed': 'L’étiquette “{{name}}” n’a pas pu être restaurée\u00A0: {{reason}}',
@@ -191,6 +196,9 @@ export const data: Record<string, string> = {
   'data.mirrorAdopted': 'Agaric tient « {{name}} » à jour avec son espace.',
   'data.mirrorFailed': 'Le dossier miroir n’a pas été modifié\u00A0: {{reason}}',
   'data.mirrorPaused': 'En pause\u00A0: {{reason}}',
+  'data.mirrorPausedFolderMissing':
+    'Le miroir Markdown est en pause\u00A0: son dossier est introuvable',
+  'data.mirrorPausedNotice': 'Le miroir Markdown est en pause',
   'data.mirrorDivergedHeading': 'Modifiés hors d’Agaric\u00A0; pas encore réintégrés',
   'data.mirrorDivergedNone': 'Aucun fichier n’a été modifié hors d’Agaric.',
   'data.mirrorFailedHeading': 'Écriture ou lecture impossible',

@@ -1,5 +1,7 @@
 import {
+  centerOf,
   clearInvokeCalls,
+  dndClickGuardLifted,
   dragBlock,
   dragBlockWithOffset,
   expect,
@@ -7,6 +9,7 @@ import {
   getInvokeCalls,
   installIpcRecorder,
   openPage,
+  reopenPage,
   test,
   waitForBoot,
 } from './helpers'
@@ -126,6 +129,32 @@ test.describe('Block drag-and-drop (mouse) @editor', () => {
     expect(mine?.newIndex).toBe(0) // #400: first child of GS_2 = slot 0
   })
 
+  test('dropped to the right under a line, a block becomes that line’s child', async ({ page }) => {
+    await openSeededPage(page)
+    const [first, second, third, ...rest] = await blockIds(page)
+    const rows = page.getByTestId('sortable-block')
+    await rows.nth(0).hover()
+    const from = await centerOf(await handleFor(page, 0), 'the grip')
+    const target = await rows.nth(2).boundingBox()
+    if (!target) throw new Error('no GS_3 bounding box')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 44, target.y + target.height * 0.8, { steps: 20 })
+    await page.mouse.up()
+    await dndClickGuardLifted(page)
+
+    await reopenPage(page, PAGE)
+    const levels = () =>
+      page
+        .locator('li[data-block-id]')
+        .evaluateAll((all) =>
+          all.map((li) => [li.getAttribute('data-block-id'), li.getAttribute('aria-level')]),
+        )
+    await expect
+      .poll(levels)
+      .toEqual([[second, '1'], [third, '1'], [first, '2'], ...rest.map((id) => [id, '1'])])
+  })
+
   test('dragging a block onto itself with no offset does not move it', async ({ page }) => {
     await openSeededPage(page)
     const before = await blockIds(page)
@@ -194,7 +223,7 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     await openSeededPage(page)
     await beginDrag(page, 0) // lift GS_1
 
-    // The translucent ghost row that follows the cursor (Notion/Logseq style).
+    // The card of the row that follows the cursor (Notion/Logseq style).
     await expect(page.locator('[data-testid="sortable-block-overlay"]')).toBeVisible()
     // Indent guides paint only while a drag is active (activeId !== null).
     await expect(page.locator('[data-testid="drag-indent-guides"]')).toBeVisible()
@@ -256,9 +285,9 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     // activeId !== block.id`). So holding a block over its OWN row — as the
     // drag-to-indent IPC test does — projects depth for the payload but paints
     // no visible bar. To assert the VISUAL indent we must drag onto a DIFFERENT
-    // row whose projection can go deep: lift GS_3 and hold over GS_4. GS_4's
-    // preceding sibling is GS_2 (depth 0), so the projection's `maxDepth` is 1
-    // and a rightward nudge indents the indicator under it.
+    // row whose projection can go deep: lift GS_3 and hold over GS_4. The drop
+    // lands after GS_4 (depth 0), so the projection's `maxDepth` is 1 and a
+    // rightward nudge indents the indicator under it.
     const handle = await handleFor(page, 2) // GS_3
     const box = await handle.boundingBox()
     if (!box) throw new Error('no handle bounding box')
@@ -274,7 +303,7 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     await page.mouse.move(sx, sy)
     await page.mouse.down()
     // Travel down onto GS_4 to establish it as the over-row, then push right to
-    // project depth +1 under GS_2.
+    // project depth +1 under GS_4.
     for (let i = 1; i <= 12; i++) await page.mouse.move(sx, sy + ((ty - sy) * i) / 12)
     for (let i = 1; i <= 12; i++) await page.mouse.move(sx + (50 * i) / 12, ty)
 

@@ -128,8 +128,10 @@ function HistoryListItemInner({
       role="row"
       aria-selected={isSelected}
       className={cn(
-        listRowVariants({ className: 'history-item flex-col items-stretch gap-2 cursor-pointer' }),
-        isSelected ? 'bg-accent/50' : 'hover:bg-accent/30',
+        listRowVariants({
+          selected: isSelected,
+          className: 'history-item flex-col items-stretch gap-2 cursor-pointer',
+        }),
         isFocused && 'list-cursor',
         isNonReversible && 'opacity-50',
       )}
