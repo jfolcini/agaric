@@ -451,7 +451,10 @@ describe('PageHeader title editing', () => {
     await user.tab()
 
     await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith('Failed to rename page')
+      expect(mockedToastError).toHaveBeenCalledWith(
+        'Failed to rename page',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
+      )
     })
     expect(mockedToastSuccess).not.toHaveBeenCalled()
     expect(logged).toHaveBeenCalledWith(
@@ -767,8 +770,8 @@ describe('PageHeader Enter during an IME composition', () => {
 describe('PageHeader duplicate-title rename (#4723)', () => {
   // The backend refuses a rename to a title another live page in the same
   // space carries, with the structured `DuplicatePageTitle` code. The header
-  // must name the clash (not the generic failure) and put the old title back.
-  it('shows the duplicate-title toast and restores the previous title', async () => {
+  // must name the clash (not the generic failure) and keep the typed title.
+  it('shows the duplicate-title toast and keeps the typed title, marked invalid', async () => {
     const user = userEvent.setup()
 
     mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -801,8 +804,142 @@ describe('PageHeader duplicate-title rename (#4723)', () => {
     expect(mockedToastError).not.toHaveBeenCalledWith('Failed to rename page')
     expect(mockedToastSuccess).not.toHaveBeenCalled()
     expect(mockedAnnounce).not.toHaveBeenCalled()
-    expect(titleEl).toHaveTextContent('Original Title')
+    expect(titleEl).toHaveTextContent('Taken')
+    expect(titleEl).toBeInvalid()
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('PageHeader, a title that could not be saved', () => {
+  beforeEach(() => {
+    mockedToastError.mockClear()
+    mockedToastSuccess.mockClear()
+  })
+
+  const TAKEN: AppError = { kind: 'validation', code: 'DuplicatePageTitle', message: 'taken' }
+
+  /** Every rename but the ones to `saved` rejects with `error`. */
+  function refuseRenames(error: unknown, ...saved: string[]) {
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'list_blocks') return emptyPage
+      if (cmd === 'list_tags_for_block' || cmd === 'get_page_aliases') return []
+      if (cmd !== 'edit_block') return null
+      const { blockId, toText } = args as { blockId: string; toText: string }
+      if (!saved.includes(toText)) throw error
+      return { id: blockId, block_type: 'page', content: toText, op_refs: [] }
+    })
+  }
+  const saves = () => editBlockCalls().map((call) => (call as { toText: string }).toText)
+  /** The caret, as an offset in the title. */
+  const caret = () => window.getSelection()?.getRangeAt(0).startOffset
+
+  it.each(['Old', 'Old [[01ARZ3NDEKTSV4RRFFQ69G5FAV]]'])(
+    'over %s has the caret behind it again after Enter, and is saved once it is changed',
+    async (title) => {
+      refuseRenames(TAKEN, 'Taken 2')
+      renderPageHeader(<PageHeader pageId="PAGE_1" title={title} />)
+      // Chips give way to the field a frame after they take the focus.
+      act(() => titleField().focus())
+      await waitFor(() => expect(titleField()).toHaveAttribute('contenteditable'))
+      const user = await retypeTitle('Taken')
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(titleField()).toBeInvalid())
+      expect(titleField()).toHaveFocus()
+      expect(caret()).toBe(titleField().childNodes.length)
+
+      await user.type(titleField(), ' 2', { skipClick: true })
+      expect(titleField()).toHaveTextContent(/^Taken 2$/)
+      expect(titleField()).toBeValid()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('Page renamed'))
+      expect(saves()).toEqual(['Taken', 'Taken 2'])
+    },
+  )
+
+  it('leaves the focus where the user went meanwhile', async () => {
+    refuseRenames(TAKEN)
+    const gate = holdRenames()
+    renderPageHeader(
+      <>
+        <PageHeader pageId="PAGE_1" title="Old" />
+        <input aria-label="elsewhere" />
+      </>,
+    )
+    const user = await retypeTitle('Taken')
+    await user.keyboard('{Enter}')
+    act(() => screen.getByLabelText('elsewhere').focus())
+    await act(async () => gate.resolve())
+    await waitFor(() => expect(titleField()).toBeInvalid())
+    expect(screen.getByLabelText('elsewhere')).toHaveFocus()
+  })
+
+  it('is not saved again by leaving it, is by Enter, and Escape gives the old title back', async () => {
+    refuseRenames(TAKEN)
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Taken')
+    await user.tab()
+    await waitFor(() => expect(titleField()).toBeInvalid())
+    act(() => titleField().focus())
+    await user.tab()
+    expect(saves()).toEqual(['Taken'])
+
+    act(() => titleField().focus())
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(titleField()).toHaveFocus())
+    expect(saves()).toEqual(['Taken', 'Taken'])
+
+    await user.keyboard('{Escape}')
+    expect(titleField()).toHaveTextContent(/^Old$/)
+    expect(titleField()).toBeValid()
+  })
+
+  it('typed back to the old title is not saved', async () => {
+    refuseRenames(TAKEN)
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Taken')
+    await user.tab()
+    await waitFor(() => expect(titleField()).toBeInvalid())
+    await retypeTitle('Old')
+    await user.tab()
+    expect(titleField()).toHaveTextContent(/^Old$/)
+    expect(saves()).toEqual(['Taken'])
+  })
+
+  it.each(['before', 'after'])('is dropped with its page, left %s the refusal', async (when) => {
+    refuseRenames(TAKEN)
+    const gate = holdRenames()
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Taken')
+    await user.tab()
+    if (when === 'after') {
+      await act(async () => gate.resolve())
+      expect(titleField()).toBeInvalid()
+    }
+    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Second" />))
+    expect(titleField()).toHaveTextContent(/^Second$/)
+    await act(async () => gate.resolve())
+    expect(mockedToastError).toHaveBeenCalledWith(t('pageHeader.renameDuplicateTitle'))
+
+    rerender(wrapped(<PageHeader pageId="PAGE_1" title="Old" />))
+    expect(titleField()).toHaveTextContent(/^Old$/)
+    expect(titleField()).toBeValid()
+  })
+
+  it('is saved by the Retry of a failure that was no refusal', async () => {
+    refuseRenames(new Error('database is locked'))
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('New')
+    await user.tab()
+    await waitFor(() => expect(titleField()).toBeInvalid())
+
+    refuseRenames(TAKEN, 'New')
+    const action = mockedToastError.mock.lastCall?.[1]?.action as unknown as {
+      onClick: () => void
+    }
+    act(() => action.onClick())
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('Page renamed'))
+    expect(titleField()).toBeValid()
+    expect(saves()).toEqual(['New', 'New'])
   })
 })
 
@@ -812,7 +949,7 @@ describe("PageHeader rename across a tag's path (#6755)", () => {
   it.each([
     ['ReservedTagPageTitle', 'tags.pageTitleReserved'],
     ['TagPageTitleTaken', 'tags.pageTitleTaken'],
-  ] as const)('shows the %s toast and restores the previous title', async (code, key) => {
+  ] as const)('shows the %s toast and keeps the typed title', async (code, key) => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -836,14 +973,14 @@ describe("PageHeader rename across a tag's path (#6755)", () => {
       expect(mockedToastError).toHaveBeenCalledWith(t(key))
     })
     expect(mockedToastError).not.toHaveBeenCalledWith(t('pageHeader.renameFailed'))
-    expect(titleEl).toHaveTextContent('Plain')
+    expect(titleEl).toHaveTextContent('Tag/plain')
   })
 })
 
 describe('PageHeader tag rename holding whitespace (#6278 I4)', () => {
   // A tag opens as a page, its name the title; a name holding whitespace is
   // refused coded, and the toast says to use `-`.
-  it('shows the use-a-dash toast and restores the previous name', async () => {
+  it('shows the use-a-dash toast and keeps the typed name', async () => {
     const user = userEvent.setup()
 
     mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -872,7 +1009,7 @@ describe('PageHeader tag rename holding whitespace (#6278 I4)', () => {
       expect(mockedToastError).toHaveBeenCalledWith(t('tags.nameHasWhitespace'))
     })
     expect(mockedToastError).not.toHaveBeenCalledWith(t('pageHeader.renameFailed'))
-    expect(titleEl).toHaveTextContent('deep-work')
+    expect(titleEl).toHaveTextContent('deep work')
   })
 })
 
@@ -1170,11 +1307,14 @@ describe('PageHeader edge cases', () => {
     await user.tab()
 
     await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith('Failed to rename page')
+      expect(mockedToastError).toHaveBeenCalledWith(
+        'Failed to rename page',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
+      )
     })
 
-    // Title should revert
-    expect(titleEl).toHaveTextContent('Original Title')
+    // The typed title stays, to be saved again.
+    expect(titleEl).toHaveTextContent('Bad Title')
   })
 })
 

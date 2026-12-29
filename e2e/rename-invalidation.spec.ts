@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   blurEditors,
+  clearConsoleErrors,
   emitMockEvent,
   expect,
   focusBlock,
@@ -68,6 +69,29 @@ function linkFailedToast(page: Page) {
 test.describe('Rename and create invalidation @pages @graph @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
+  })
+
+  test('a title another page has stays in the field with the caret, so one more word saves it @pages', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    const title = page.locator('[aria-label="Page title"]')
+    await title.fill('Projects')
+    await title.press('Enter')
+    await expect(
+      page.locator('[data-sonner-toast]').getByText('A page with this title already exists'),
+    ).toBeVisible()
+    await expect(title).toHaveText('Projects')
+    await expect(title).toHaveAttribute('aria-invalid', 'true')
+    await expect(title).toBeFocused()
+    clearConsoleErrors(page)
+
+    await page.keyboard.type(' for spring')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-sonner-toast]').getByText('Page renamed')).toBeVisible()
+    await navigateToView(page, 'Pages')
+    await openPage(page, 'Projects for spring')
+    await expect(title).not.toHaveAttribute('aria-invalid')
   })
 
   test('the graph shows a renamed page under its new title, and opening it keeps that title (#5250)', async ({
