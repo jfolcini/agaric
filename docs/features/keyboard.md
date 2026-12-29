@@ -114,7 +114,7 @@ The global shortcuts follow Obsidian's.
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages) |
 | `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
-| `Ctrl+O` | Open the quick switcher: the palette's page search, inside the editor too |
+| `Ctrl+O` | Open the quick switcher: the palette's page search with matching pages before commands, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Back / forward, as the header's arrows. The mouse's back and forward buttons do the same, for desktops that keep `Ctrl+Alt+←/→` for workspaces |
@@ -124,7 +124,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+B` | Toggle the sidebar (only when focus is outside the editor); in Focus mode, leave it |
 | `F11` | Focus mode on or off, also while typing |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
-| `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, and the page picked or created there opens in a new tab |
+| `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
