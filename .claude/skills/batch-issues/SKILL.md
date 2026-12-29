@@ -9,8 +9,9 @@ You orchestrate; builders ship. Each item is one PR that a builder takes through
 
 ## Builders and reviewers
 
-- In a cloud session, builders and reviewers are subsessions (`create_session`): each gets its own container, so builds run side by side without sharing memory or a lock. Elsewhere they are subagents (§ Subagent builders).
-- Give each its model and effort from § Model selection (`create_session`'s `model` and `effort`, or the Agent tool's).
+- In a cloud session, builders are subsessions (`create_session`): each gets its own container, so builds run side by side without sharing memory or a lock. Elsewhere they are subagents (§ Subagent builders).
+- A reviewer is always a subagent: a builder subsession's own, in its container ([ship-issue](../ship-issue/SKILL.md) step 6), or yours when the builder is a subagent.
+- Give each its model and effort from § Model selection (`create_session`'s `model` and `effort`, or the Agent tool's); a builder subsession's brief names its reviewer's.
 - A brief is the preamble below, then the item text, kept apart, so one edit to the preamble reaches every builder.
 - Hand data to a subsession through an issue comment: it cannot read your files or scratchpad.
 - Give each builder its session-log number in the brief ([session-log](../agaric-pr/references/session-log.md)).

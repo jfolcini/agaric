@@ -266,6 +266,23 @@ test.describe('a page link from the quick switcher @search @editor @pages', () =
     expect(await storedBlocks(page, pageId)).toEqual(['Before typed'])
   })
 
+  test('goes into Edit as Markdown on an Enter pressed before the page is found @markdown', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Before now')
+    await openPage(page, TITLE)
+    await page.getByRole('button', { name: 'Page actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
+    const buffer = page.getByRole('textbox', { name: 'Markdown source', exact: true })
+    await expect(buffer).toBeFocused()
+    await setCaret(buffer.getByText('Before now'), 'Before '.length)
+    await page.keyboard.press('Control+o')
+    await expect(page.getByTestId('command-palette-input')).toBeFocused()
+    await page.keyboard.insertText('[[Linked from')
+    await page.keyboard.press('Enter')
+    await expect(buffer).toContainText(`Before [[${TARGET}]]now`)
+  })
+
   test('goes at the caret of a canvas card and of Edit as Markdown @canvas @markdown', async ({
     page,
   }) => {

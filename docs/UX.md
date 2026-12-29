@@ -138,12 +138,18 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
   A task row with a menu does the same through `NewTabTarget`.
+  In the mounted editor's text, or a field in a row, a hold is the system's, which selects a word.
+- **A row swipes only for a touch that is its own.**
+  Something in a block that takes a sideways drag keeps the finger: a scroller wider than its box, or `touch-action: none` (`takesSidewaysDrag`, `src/lib/touch-press.ts`), so a new grip or slider sets `touch-none`.
+- **A finger pulls a sheet away** (`useSheetPull`, in `SheetContent`): a bottom sheet down, the drawer to the left, closed past a third of its size or by a flick.
+  Content that is scrolled down, or takes the drag itself, keeps the finger; a reader's pages keep it at their top too (`overscroll-y-none`); no handle is drawn.
+  An `onInteractOutside` that refuses a tap outside refuses the pull.
 - **`onPointerDown`, never `onMouse*`.**
   Mouse events don't fire on touch.
   Toolbar/popover handlers must also `e.preventDefault()` so focus stays in the editor.
 - **Mobile sidebar** = Sheet overlay only, no persistent rail — the full viewport width is content.
   The sidebar is the Sheet where `usePhoneLayout` is true.
-  Opened from the header hamburger (`SidebarTrigger`) or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header.
+  Opened from the header hamburger (`SidebarTrigger`) or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header or a pull to the left.
   Distinct from desktop's `SidebarRail` (resize handle).
   A narrow mouse window's holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); a touch phone's leaves out the four the bottom bar has; the other views open from the Pages header or the Trash.
   Sheet auto-closes on nav-item tap.

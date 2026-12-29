@@ -49,6 +49,7 @@ import type {
 } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { getWeekStartDay } from '@/lib/preferences'
+import { printWaitsFor } from '@/lib/print-fill'
 import type { SafeLimit } from '@/lib/safe-limit'
 import { requireActiveScope, requireActiveSearchScope } from '@/lib/space-scope'
 
@@ -378,7 +379,7 @@ export async function startSync(
  * other IPC helper's throw shape.
  */
 export async function readAttachment(attachmentId: string): Promise<Uint8Array> {
-  const buffer = await invoke<ArrayBuffer>('read_attachment', { attachmentId })
+  const buffer = await printWaitsFor(invoke<ArrayBuffer>('read_attachment', { attachmentId }))
   return new Uint8Array(buffer)
 }
 

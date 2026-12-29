@@ -77,6 +77,7 @@ import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
+import { PRINT_FILL } from '@/lib/print-fill'
 import { scrollParentY } from '@/lib/scroll-parent'
 import {
   isClosedTaskState,
@@ -153,7 +154,7 @@ export interface PageTaskSource extends PageTaskActions {
  * root is the scroller the page is in, mounts a block's the first time it
  * comes within a screen of the viewport. The caret's block mounts at once,
  * and so does a block drawn anew (a new depth) whose id has mounted before. A
- * runtime without the observer mounts everything.
+ * print, and a runtime without the observer, mount everything.
  *
  * The observer works out each block it watches on every frame the page lays
  * out, a key typed included, so it watches only the waiting blocks within two
@@ -218,12 +219,14 @@ class ControlsGate {
     )
     const scroller = root ?? window
     scroller.addEventListener('scroll', this.schedule)
+    window.addEventListener(PRINT_FILL, this.revealAll)
     // The blocks move, or the viewport changes, without a scroll.
     const resized = new ResizeObserver(this.schedule)
     resized.observe(this.editor.view.dom)
     resized.observe(root ?? document.documentElement)
     this.editor.on('destroy', () => {
       scroller.removeEventListener('scroll', this.schedule)
+      window.removeEventListener(PRINT_FILL, this.revealAll)
       resized.disconnect()
       cancelAnimationFrame(this.frame)
       this.frame = 0
@@ -236,6 +239,10 @@ class ControlsGate {
     this.watched.add(dom)
     // Called only once `start` has made the observer.
     ;(this.observer as IntersectionObserver).observe(dom)
+  }
+
+  private readonly revealAll = (): void => {
+    for (const dom of this.waiting.keys()) this.reveal(dom)
   }
 
   private readonly schedule = (): void => {

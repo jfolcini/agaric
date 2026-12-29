@@ -332,12 +332,12 @@ function tryPaletteOpen(e: KeyboardEvent): boolean {
 
 /**
  * Open the palette in `mode`, or switch the open palette to it. With `newTab`
- * the page picked or created there opens in a new tab.
+ * the page picked or created there opens in a new tab. Its search puts pages before commands.
  */
 function openPaletteIn(mode: PaletteMode, { newTab = false } = {}): void {
   const palette = useCommandPaletteStore.getState()
   if (!palette.open) palette.open$()
-  useCommandPaletteStore.setState({ newTab })
+  useCommandPaletteStore.setState({ newTab, pagesFirst: mode === 'search' })
   useCommandPaletteStore.getState().setMode(mode)
 }
 

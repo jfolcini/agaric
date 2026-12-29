@@ -7,8 +7,12 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
+import {
+  EnteringIntersectionObserver,
+  MockIntersectionObserver,
+} from '@/__tests__/helpers/viewport-observer-mocks'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
+import { fillPageForPrint } from '@/lib/print-fill'
 
 function Gate({ shown }: { shown: boolean }) {
   const [entered, ref] = useEnteredViewport<HTMLDivElement>()
@@ -40,5 +44,20 @@ describe('useEnteredViewport', () => {
     })
 
     expect(screen.getByText('entered')).toBeInTheDocument()
+  })
+
+  it('opens off the screen for a print, one mounted while the print waits too', async () => {
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
+    render(<Gate shown />)
+    expect(screen.queryByText('entered')).not.toBeInTheDocument()
+
+    let filled: Promise<void> | undefined
+    act(() => {
+      filled = fillPageForPrint()
+    })
+    expect(screen.getAllByText('entered')).toHaveLength(1)
+    render(<Gate shown />)
+    expect(screen.getAllByText('entered')).toHaveLength(2)
+    await filled
   })
 })

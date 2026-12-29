@@ -293,11 +293,14 @@ if (globalThis.DOMMatrix === undefined) {
   } as unknown as typeof globalThis.DOMMatrix
 }
 
-// Element.scrollIntoView and Element.getClientRects are not implemented in jsdom.
+// Element.scrollIntoView, Element.getClientRects and document.elementsFromPoint are not implemented in jsdom.
 // Components (EditableBlock, ProseMirror) call these via requestAnimationFrame;
 // stub them so unhandled exceptions don't leak into unrelated test suites.
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {}
+}
+if (typeof document.elementsFromPoint !== 'function') {
+  document.elementsFromPoint = () => []
 }
 if (typeof Element.prototype.getClientRects !== 'function') {
   Element.prototype.getClientRects = () => [] as unknown as DOMRectList

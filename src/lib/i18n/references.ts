@@ -906,7 +906,7 @@ export const references: Record<string, string> = {
   'palette.noPageMatch': 'No page named “{{query}}”. Type more to refine.',
   'palette.linkNotInserted':
     'The link to “{{title}}” was not inserted: the block it was for is gone.',
-  'palette.escalateLabel': 'Search in all pages with toggles',
+  'palette.escalateLabel': 'Search all pages, with filters',
 
   // Translators: Command palette search results: a page group's screen-reader label
   // ({{pageTitle}}), and a row under it; {{count}} = further matches in that page (keep the +).
@@ -914,9 +914,8 @@ export const references: Record<string, string> = {
   'palette.moreInThisPage_one': '+{{count}} more in this page',
   'palette.moreInThisPage_other': '+{{count}} more in this page',
 
-  // Translators: Command palette: shown when nothing matches ({{query}}; "the escalation below" is
-  // the row that searches all pages).
-  'palette.noResults': 'No matches for “{{query}}”. Try the escalation below.',
+  // Translators: Command palette: shown when nothing matches ({{query}} = typed text).
+  'palette.noResults': 'No matches for “{{query}}”.',
 
   // Footer hint split into per-chord strings so each
   // chord renders as a `<kbd>` chip in the visible UI. Concatenating
@@ -977,12 +976,15 @@ export const references: Record<string, string> = {
   // Translators: Command palette: opens the import buttons in Settings › Data.
   'palette.cmdImport': 'Import…',
   // Translators: everyday words that find a command, separated by spaces and never shown. Give the
-  // words people type in your language, not a translation: for the theme command, the Trash and the
-  // edit history.
-  'palette.keywords.theme': 'dark light color colors colour colours',
+  // words people type in your language, not a translation: for the theme command, the Trash, the
+  // edit history, the Journal's month, copying a page as Markdown and the keyboard shortcuts.
+  'palette.keywords.theme': 'dark light mode color colors colour colours',
   'palette.keywords.focusMode': 'zen distraction free fullscreen writing',
   'palette.keywords.trash': 'bin deleted restore',
   'palette.keywords.history': 'versions changes',
+  'palette.keywords.month': 'calendar',
+  'palette.keywords.copyMarkdown': 'export',
+  'palette.keywords.shortcuts': 'help keys',
 
   // Global actions that already existed as keyboard shortcuts but
   // had no palette entry.

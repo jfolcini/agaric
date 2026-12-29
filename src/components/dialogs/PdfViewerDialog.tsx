@@ -681,7 +681,8 @@ export function PdfViewerDialog({
             ref={containerRef}
             // `absolute inset-0` is the layout the pdf.js viewer CSS expects of
             // its container (it positions page divs absolutely within).
-            className="absolute inset-0 overflow-auto"
+            // `overscroll-y-none`: pulling at the top of page 1 is reading, not the sheet's.
+            className="absolute inset-0 overflow-auto overscroll-y-none"
             data-testid="pdf-viewer-container"
             style={{ visibility: loading || error ? 'hidden' : 'visible' }}
             aria-label={t('pdfViewer.pageIndicator', { current: currentPage, total: numPages })}

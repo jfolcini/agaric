@@ -1497,7 +1497,18 @@ function PageModeDocument({
           page reads as block mode's does, and the frame keeps its room, so editing moves
           nothing. It starts what block mode's rows hang left of the column
           (`page-mode-frame`); a phone's runs to the screen's sides. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a tap under the text writes on at its end, as one further down does (`WriteBelow`); the keyboard has the text itself */}
       <div
+        // A tap's own: a mouse may start a sweep over the text here.
+        onMouseDown={(e) => {
+          const target = e.target as Element
+          if (!isTouch || target.closest(`[${SURFACE}], button`) !== null) return
+          // A tap in an overlay a block opened arrives here through the React tree.
+          if (!e.currentTarget.contains(target)) return
+          // Kept, the focus does not leave and come back.
+          e.preventDefault()
+          editor?.commands.focus('end')
+        }}
         className={cn(
           'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',
           isTouch && phoneLayout && '-mr-(--block-hang) rounded-none border-x-0',
