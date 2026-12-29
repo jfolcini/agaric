@@ -248,6 +248,25 @@ describe('AddPropertyPopover', () => {
     expect(onAdd).not.toHaveBeenCalled()
   })
 
+  it('the arrows choose among the matches, and Enter adds the marked one', async () => {
+    const user = userEvent.setup()
+    const defs = ['stage', 'status', 'station'].map((k) => makeDef(k, 'text'))
+    const onAdd = vi.fn()
+    render(<AddPropertyPopover heldKeys={[]} definitions={defs} onAdd={onAdd} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    const search = await screen.findByLabelText('Search definitions')
+    const marked = () =>
+      document.getElementById(search.getAttribute('aria-activedescendant') ?? '')?.textContent
+    expect(marked()).toBeUndefined()
+    await user.type(search, 'sta')
+    expect(marked()).toContain('Stage')
+    await user.keyboard('{ArrowDown}')
+    expect(marked()).toContain('Status')
+    await user.keyboard('{Enter}')
+
+    expect(onAdd.mock.calls).toEqual([[defs[1]]])
+  })
+
   it('offers to create nothing for a search of spaces', async () => {
     const user = userEvent.setup()
     render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)

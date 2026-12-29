@@ -260,7 +260,7 @@ describe('CanvasView connector selection', () => {
     expect(selectedCards()).toEqual(['Gamma'])
   })
 
-  it('a press on a shown dot over a connector stays a dot press: its drag connects, its click adds a connected card', async () => {
+  it('a press on a shown dot over a connector stays a dot press: its drag draws a connector and selects that one, its click adds a connected card', async () => {
     const { alpha, beta, gamma, pageId } = await openBoard()
     clickCard('Alpha')
     // Alpha's right dot sits 20 px out from its side, on the connector's first pixels.
@@ -282,9 +282,11 @@ describe('CanvasView connector selection', () => {
         [`canvas_edge_${gamma}`]: '{}',
       }),
     )
-    expect(selectedEdges()).toEqual([])
+    expect(selectedEdges()).toEqual([`${alpha}>${gamma}`])
+    expect(selectedCards()).toEqual([])
     expect(undoStack(pageId)).toHaveLength(1)
 
+    clickCard('Alpha')
     fireEvent.pointerDown(dot(), { ...MOUSE, buttons: 1, ...onScreen(260, 60) })
     fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
     await waitFor(() => expect(Object.keys(storedEdges(alpha))).toHaveLength(3))

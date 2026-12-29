@@ -10,6 +10,10 @@ import { openUrl } from '@/lib/open-url'
 vi.mock('@/lib/open-url', () => ({ openUrl: vi.fn().mockResolvedValue(true) }))
 const mockedOpenUrl = vi.mocked(openUrl)
 
+/** The key's part of the chip, around its text. */
+const keyOf = (text: string): Element =>
+  screen.getByText(text).closest('.property-key-label') as Element
+
 describe('PropertyChip', () => {
   it('renders key and value text', () => {
     render(<PropertyChip propKey="effort" value="2h" />)
@@ -86,7 +90,7 @@ describe('PropertyChip', () => {
   ])('%s is set apart by weight, not faded, which fails AA contrast (#5743)', (_, props) => {
     render(<PropertyChip propKey="repeat" value="weekly" {...props} />)
 
-    const keyLabel = screen.getByText('Repeat:')
+    const keyLabel = keyOf('Repeat:')
     expect(keyLabel.className).toContain('font-normal')
     expect(keyLabel.className).not.toMatch(/(^|\s)opacity-/)
   })
@@ -253,7 +257,7 @@ describe('PropertyChip', () => {
   it('key label has hover:underline class when onKeyClick is provided', () => {
     render(<PropertyChip propKey="effort" value="2h" onKeyClick={() => {}} />)
 
-    const keyLabel = screen.getByText('Effort:')
+    const keyLabel = keyOf('Effort:')
     expect(keyLabel.className).toContain('hover:underline')
     expect(keyLabel.className).toContain('cursor-pointer')
   })
@@ -261,7 +265,7 @@ describe('PropertyChip', () => {
   it('key label does not have hover:underline class when onKeyClick is not provided', () => {
     render(<PropertyChip propKey="effort" value="2h" />)
 
-    const keyLabel = screen.getByText('Effort:')
+    const keyLabel = keyOf('Effort:')
     expect(keyLabel.className).not.toContain('hover:underline')
   })
 

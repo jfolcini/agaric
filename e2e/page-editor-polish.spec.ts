@@ -224,7 +224,7 @@ test.describe('tables @editor @pages', () => {
     await openShowcase(page)
     await expectTableLikeCode(
       page.getByTestId('rich-table'),
-      page.locator('pre').locator('xpath=ancestor::*[@data-slot="scroll-area"][1]'),
+      page.locator('.block-static .bg-muted:has(> pre)'),
     )
     await toPageMode(page)
     const editor = page.getByTestId('page-mode-editor')

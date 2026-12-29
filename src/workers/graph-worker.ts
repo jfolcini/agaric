@@ -47,10 +47,8 @@ interface SimEdge extends SimulationLinkDatum<SimNode> {
 let simulation: Simulation<SimNode, SimEdge> | null = null
 let simNodes: SimNode[] = []
 let reducedMotion = false
-/** A held node has moved since the first of them was taken hold of. */
+/** The held node has moved since it was taken hold of. */
 let dragMoved = false
-
-const isAnyNodeHeld = (): boolean => simNodes.some((n) => n.fx != null)
 
 /**
  * Timestamp (`performance.now()`, ms) of the last emitted `tick` post:
@@ -275,7 +273,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         // held: only the held node moves, and a click posts nothing.
         switch (msg.phase) {
           case 'start': {
-            if (!isAnyNodeHeld()) dragMoved = false
+            dragMoved = false
             if (!reducedMotion) simulation.alphaTarget(0.3).restart()
             node.fx = msg.x
             node.fy = msg.y
@@ -294,8 +292,6 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
           case 'end': {
             node.fx = null
             node.fy = null
-            // Another finger still holds a node, which only a running simulation moves.
-            if (isAnyNodeHeld()) break
             simulation.alphaTarget(0)
             if (reducedMotion && dragMoved) settle(simulation.alpha(RESIZE_ALPHA))
             break

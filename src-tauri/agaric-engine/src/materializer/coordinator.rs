@@ -185,7 +185,7 @@ pub struct Materializer {
     /// reconcile `attachments/` files against the `attachments` table.
     ///
     /// Empty after construction; populated by [`Self::set_app_data_dir`] from
-    /// `lib.rs` once the path resolves. Tests that do not exercise the GC path
+    /// `boot_vault.rs` once the path resolves. Tests that do not exercise the GC path
     /// leave it empty, and `cleanup_orphaned_attachments` short-circuits with a
     /// debug log.
     pub(super) app_data_dir: Arc<OnceLock<PathBuf>>,
@@ -600,7 +600,7 @@ impl Materializer {
     /// Register the app data directory so the `CleanupOrphanedAttachments` task
     /// can locate the `attachments/` subtree.
     ///
-    /// Called once from `lib.rs` setup. A subsequent call is rejected (the
+    /// Called once at boot, from `boot_vault.rs`. A subsequent call is rejected (the
     /// `OnceLock` semantics) and logged at warn level: it is a programmer error.
     /// When unset (typical in unit tests), the GC handler short-circuits with a
     /// debug log.

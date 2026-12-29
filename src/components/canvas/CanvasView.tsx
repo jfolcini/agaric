@@ -25,6 +25,8 @@ import { ConnectPreview } from '@/components/canvas/ConnectPreview'
 import { EdgeLabels } from '@/components/canvas/EdgeLabel'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { tabToCard } from '@/components/canvas/engine/reading-order'
+import { nestedCounts } from '@/components/canvas/engine/scene'
+import { DRAG_THRESHOLD } from '@/components/canvas/engine/sessions'
 import { CanvasStore, type EdgeEnds } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
@@ -48,6 +50,7 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { insertEmoji } from '@/editor/insert-emoji'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -112,6 +115,23 @@ function CanvasSurface({
   const { t } = useTranslation()
   const controller = useCanvasController(store)
   const cardEditor = useCardEditor(store, controller, editorRef, onNavigateToPage)
+  const openLinkInNewTab = useOpenLinkInNewTab(cardEditor.navigateTo)
+  const middlePress = useRef({ x: 0, y: 0 })
+  const linkClickProps = useMemo(() => {
+    if (!openLinkInNewTab) return {}
+    const props = delegatedLinkClickProps(openLinkInNewTab)
+    return {
+      ...props,
+      onMouseDownCapture: (e: React.MouseEvent) => {
+        middlePress.current = { x: e.clientX, y: e.clientY }
+      },
+      // A pan that starts on a link ends on it too, and d3-zoom swallows only a `click`.
+      onAuxClick: (e: React.MouseEvent) => {
+        const { x, y } = middlePress.current
+        if (Math.hypot(e.clientX - x, e.clientY - y) <= DRAG_THRESHOLD) props.onAuxClick?.(e)
+      },
+    }
+  }, [openLinkInNewTab])
   const resolve = useCardResolvers()
   const announcer = useCanvasAnnouncer(store, resolve)
   const [labelling, setLabelling] = useState<EdgeEnds | null>(null)
@@ -133,6 +153,8 @@ function CanvasSurface({
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const active = useOnlySelected(store)
+  const blocks = usePageBlockStore((s) => s.blocks)
+  const nested = useMemo(() => nestedCounts(pageId, blocks), [pageId, blocks])
   const label = t('canvas.label', { title: pageTitle })
 
   // A navigation's target (`selectedBlockId`: a search result, a backlink, a link) is selected and
@@ -153,6 +175,17 @@ function CanvasSurface({
     spend()
     return undefined
   }, [target, order, store, announcer, centre, viewportRef])
+
+  // Opening a page leaves the focus on the body or on what scrolls the page: the canvas takes its
+  // keys from there. A focus the user put elsewhere, as on the header's switch, stays. No frame
+  // shows until a key is pressed: `focusVisible: false` would keep it off after that too.
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const at = document.activeElement
+    if (viewport === null || at === viewport || at?.contains(viewport) !== true) return
+    viewport.toggleAttribute('data-just-opened', true)
+    viewport.focus({ preventScroll: true })
+  }, [viewportRef])
 
   /** Tab and Alt+F10 move the keyboard on: to the next card, or into the selection's toolbar. */
   const steers = (e: React.KeyboardEvent<HTMLDivElement>): boolean =>
@@ -181,11 +214,14 @@ function CanvasSurface({
         // toolbar hides while it moves (`SelectionToolbar`).
         className={cn(
           'peer absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background select-none focus-ring-visible data-pan:cursor-grab',
+          // A selected card or connector shows where the keys act: the frame is for when none is.
+          'data-just-opened:outline-none! has-[[data-selected]]:outline-none!',
           // Zoomed far out the dots would run together.
           !controller.far && GRID_DOTS,
         )}
         data-overflow-clip="intentional"
         data-testid="canvas-viewport"
+        {...linkClickProps}
         onPointerDown={gestures.onPointerDown}
         onPointerMove={gestures.onPointerMove}
         onPointerUp={gestures.onPointerUp}
@@ -197,6 +233,8 @@ function CanvasSurface({
         onContextMenu={gestures.onContextMenu}
         onTouchEnd={gestures.onTouchEnd}
         onKeyDown={(e) => {
+          // Not for a Ctrl held to zoom with the wheel.
+          if (!e.ctrlKey && !e.metaKey) e.currentTarget.removeAttribute('data-just-opened')
           // A key pressed in a dialog a card opened bubbles here through React, though not
           // through the DOM, and a key typed into a field is that field's.
           if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
@@ -215,7 +253,8 @@ function CanvasSurface({
           gestures.onKeyUp(e)
           controller.onKeyUp(e)
         }}
-        onBlur={() => {
+        onBlur={(e) => {
+          e.currentTarget.removeAttribute('data-just-opened')
           gestures.onBlur()
           controller.onBlur()
         }}
@@ -240,6 +279,8 @@ function CanvasSurface({
                   measure={controller.measure}
                   editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
                   onNavigate={cardEditor.navigate}
+                  nested={nested.get(id) ?? 0}
+                  openInOutline={openInOutline}
                 />
               ))}
             </div>
@@ -334,7 +375,14 @@ function CanvasSurface({
           />
         </div>
       )}
-      <div className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2">
+      <div
+        className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2"
+        // A zoom button pressed with the pointer gives the canvas its keys back; one pressed from
+        // the keyboard keeps the focus.
+        onClickCapture={(e) => {
+          if (e.detail > 0) viewportRef.current?.focus({ preventScroll: true })
+        }}
+      >
         {!viewOnly && (
           <IconButton
             variant="outline"

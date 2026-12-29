@@ -117,7 +117,7 @@ pub(crate) fn boot(dir: tempfile::TempDir, device_id: String) -> Booted {
         report.replay_errors
     );
     tauri::async_runtime::block_on(async {
-        super::boot_cache_gating(
+        crate::cache_gating::boot_cache_gating(
             pools.write.clone(),
             pools.read.clone(),
             materializer.clone(),

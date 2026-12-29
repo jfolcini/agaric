@@ -29,6 +29,7 @@ import {
   valueCount,
 } from '@/lib/column-filter'
 import { selectOptions } from '@/lib/property-fit'
+import { readNumber } from '@/lib/property-save-utils'
 
 export const OP_LABELS: Readonly<Record<ColumnFilterOp, string>> = {
   contains: 'queryResult.filter.op.contains',
@@ -61,10 +62,13 @@ export const dateWordLabel = (word: string): string =>
   `queryResult.filter.date.${word.replace(/-./g, (hyphen) => hyphen.charAt(1).toUpperCase())}`
 
 /** The values as they are asked for: complete, a range from its lower end; `null` while they are not. */
-function complete(op: ColumnFilterOp, values: string[]): string[] | null {
+function complete(kind: ColumnKind, op: ColumnFilterOp, values: string[]): string[] | null {
   const count = valueCount(op)
   if (count === 'many') return values.length > 0 ? values : null
-  const given = Array.from({ length: count }, (_, i) => values[i]?.trim() ?? '')
+  const given = Array.from({ length: count }, (_, i) => {
+    const value = values[i]?.trim() ?? ''
+    return kind === 'number' ? String(readNumber(value) ?? '') : value
+  })
   if (given.includes('')) return null
   if (count !== 2) return given
   const [from = '', to = ''] = given
@@ -107,7 +111,7 @@ function Form({
   const ops = opsOfKind(kind)
   const [op, setOp] = useState<ColumnFilterOp>(ops[0] as ColumnFilterOp)
   const [values, setValues] = useState<string[]>([])
-  const asked = complete(op, values)
+  const asked = complete(kind, op, values)
   return (
     <FilterForm
       canAdd={asked !== null}
@@ -203,8 +207,8 @@ function Values({
     ) : (
       <Input
         size="sm"
-        type={kind === 'number' ? 'number' : 'text'}
-        {...(kind === 'number' && { step: 'any' })}
+        type="text"
+        inputMode={kind === 'number' ? 'decimal' : undefined}
         value={value}
         onChange={(e) => onValue(e.target.value)}
         {...(count === 1 && { placeholder: name })}

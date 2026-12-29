@@ -42,7 +42,7 @@ pub fn splice(
         return rendered();
     };
     let base = base.and_then(|(text, ids)| Laid::of(text, ids));
-    let base_by_id = base.as_ref().map(Laid::by_id).unwrap_or_default();
+    let base_by_id = base.as_ref().map_or_else(HashMap::new, Laid::by_id);
     // Whether the render of `segment`, a block of `new`, is what `base` held.
     let unchanged = |segment: &Segment| {
         let (Some(base), Some(id)) = (&base, segment.id.as_deref()) else {

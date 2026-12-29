@@ -155,7 +155,7 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     vi.unstubAllGlobals()
   })
 
-  it('takes hold of and lets go of both nodes of a two-finger drag', () => {
+  it('a mouse drags a node, and a finger leaves it to the view behind it (#8028)', () => {
     vi.stubGlobal('navigator', { maxTouchPoints: 2 })
     const { ctx } = makeCtx()
     const svg = ctx.node.nodes()[0]?.ownerSVGElement as SVGSVGElement
@@ -164,28 +164,28 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     Object.defineProperty(svg, 'createSVGPoint', { value: undefined })
     runWorkerSimulation({ ...ctx, onWorkerFailed: () => {} })
     const worker = lastWorker as unknown as FakeWorker
-    const touch = (type: string, finger: number) => {
+    const send = (type: string, to: EventTarget | null | undefined, x: number) => {
       const event = new Event(type, { bubbles: true, cancelable: true })
-      const at = { identifier: finger, clientX: 10 * finger, clientY: 10 }
-      Object.assign(event, { touches: [at], changedTouches: [at], view: window })
-      ctx.node.nodes()[finger]?.dispatchEvent(event)
+      const at = { identifier: 0, clientX: x, clientY: 10 }
+      Object.assign(event, { ...at, button: 0, view: window })
+      if (type.startsWith('touch')) Object.assign(event, { touches: [at], changedTouches: [at] })
+      to?.dispatchEvent(event)
     }
+    const phases = () =>
+      worker.posted
+        .filter((m) => m.type === 'drag')
+        .map((m) => `${String(m['nodeId'])} ${String(m['phase'])}`)
+    const node = ctx.node.nodes()[0]
 
-    for (const type of ['touchstart', 'touchmove', 'touchend']) {
-      touch(type, 0)
-      touch(type, 1)
-    }
+    send('touchstart', node, 10)
+    send('touchmove', node, 40)
+    send('touchend', node, 40)
+    expect(phases()).toEqual([])
 
-    const drags = worker.posted.filter((m) => m.type === 'drag')
-    expect(drags.map((m) => `${String(m['nodeId'])} ${String(m['phase'])}`)).toEqual([
-      'a start',
-      // Before it moves: a finger held still keeps the simulation running for its node.
-      'b start',
-      'a drag',
-      'b drag',
-      'a end',
-      'b end',
-    ])
+    send('mousedown', node, 10)
+    send('mousemove', window, 40)
+    send('mouseup', window, 40)
+    expect(phases()).toEqual(['a start', 'a drag', 'a end'])
     svg.remove()
   })
 

@@ -55,7 +55,8 @@ test.describe('A table cell holds paragraphs only (#6530) @editor @markdown', ()
       await page.keyboard.type(line, { delay: 20 })
     }
     await expect(editing.locator('blockquote, ul, ol, pre')).toHaveCount(0)
-    await expect(editing.getByRole('cell').last().locator('p')).toHaveText([
+    // Enter in a cell goes to the one below, on a new row.
+    await expect(editing.locator('td:last-child p')).toHaveText([
       'two',
       '> quoted',
       '- pending',
@@ -63,15 +64,15 @@ test.describe('A table cell holds paragraphs only (#6530) @editor @markdown', ()
     ])
     await saveBlock(page, 'Escape')
 
-    // Each paragraph is escaped as the start of a line before the cell joins them.
-    const cell = 'two \\> quoted \\- pending \\`\\`\\` code'
-    await expect.poll(() => storedContent(page)).toBe(TABLE.replace('two', cell))
+    // Each is escaped as the start of a line.
+    const added = ['\\> quoted', '\\- pending', '\\`\\`\\` code'].map((cell) => `\n|  | ${cell} |`)
+    await expect.poll(() => storedContent(page)).toBe(TABLE + added.join(''))
     expect(await listStyle(page)).toBeNull()
     await expect(rows(page)).toHaveCount(before)
 
     await reopenPage(page, PAGE)
     await expect(
-      page.getByTestId('rich-table').getByRole('cell', { name: 'two > quoted - pending ``` code' }),
+      page.getByTestId('rich-table').getByRole('cell', { name: '``` code' }),
     ).toBeVisible()
   })
 

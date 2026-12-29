@@ -356,7 +356,7 @@ describe('PagePropertyTable property display', () => {
       const input = screen.getByLabelText(
         t('pageProperty.valueLabel', { key: 'priority' }),
       ) as HTMLInputElement
-      expect(input.type).toBe('number')
+      expect(input.inputMode).toBe('decimal')
       expect(input.value).toBe('42')
     })
   })
@@ -2586,6 +2586,15 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
 
   it('shows the list a tag suggests once it has an item, beside a draft row', async () => {
     const user = userEvent.setup()
+    // A page's draft stays when it is left empty, where a text one goes.
+    spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).set('mentor', {
+      key: 'mentor',
+      value_type: 'ref',
+      options: null,
+      created_at: '2026-01-01T00:00:00.000Z',
+      builtin: false,
+      multiple: false,
+    })
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) =>
       cmd === 'list_suggested_properties'
         ? [{ key: 'when', tag_id: 'TAG_1', tag_name: 'trip' }]
@@ -2593,8 +2602,8 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
     )
     render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
     await openAddPicker()
-    await user.click(await screen.findByText('Context'))
-    const draft = () => screen.getByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    await user.click(await screen.findByText('Mentor'))
+    const draft = () => screen.getByLabelText(t('pageProperty.valueLabel', { key: 'mentor' }))
 
     await typeDate(user, addItem(), '2026-03-01')
 

@@ -3136,7 +3136,7 @@ describe('PageModeEditor properties (#5743)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: t('property.editKeyLabel', { key: 'Assignee' }) }),
     )
-    const field = await screen.findByRole('textbox', { name: t('block.editProperty') })
+    const field = await screen.findByRole('textbox', { name: t('property.rename') })
     fireEvent.change(field, { target: { value: 'location' } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
@@ -3190,12 +3190,10 @@ describe('PageModeEditor properties (#5743)', () => {
       fireEvent.keyDown(field, { key: 'Enter' })
     })
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.saveFailed'))
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('property.saveFailed'))
+    expect(field).toHaveValue('Bo')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
     expect(chips(container, ids[0] as string)).toEqual([chip('Assignee', 'Ana')])
     expect(backendProps(ids[0] as string)).toEqual({ assignee: 'Ana' })
   })
@@ -3217,12 +3215,10 @@ describe('PageModeEditor properties (#5743)', () => {
       fireEvent.keyDown(field, { key: 'Enter' })
     })
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.saveFailed'))
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('property.saveFailed'))
+    expect(field).toHaveValue('')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
     expect(chips(container, ids[0] as string)).toEqual([chip('Assignee', 'Ana')])
     expect(backendProps(ids[0] as string)).toEqual({ assignee: 'Ana' })
   })
@@ -3248,7 +3244,7 @@ describe('PageModeEditor properties (#5743)', () => {
     const drawer = await screen.findByRole('dialog', { name: t('property.drawerTitle') })
     await within(drawer).findByTestId('property-value-input-assignee')
     await act(async () => {
-      fireEvent.click(within(drawer).getByRole('button', { name: t('property.delete') }))
+      fireEvent.click(within(drawer).getByRole('button', { name: /^Delete property / }))
     })
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.deleteFailed'))
@@ -3285,7 +3281,7 @@ describe('PageModeEditor properties (#5743)', () => {
     // Its rows by key, as the backend answers them: the third is `location`'s.
     await within(drawer).findByTestId('property-value-input-location')
     fireEvent.click(
-      within(drawer).getAllByRole('button', { name: t('property.delete') })[2] as HTMLElement,
+      within(drawer).getAllByRole('button', { name: /^Delete property / })[2] as HTMLElement,
     )
     await waitFor(() => {
       expect(backendProps(ids[0] as string)).not.toHaveProperty('location')

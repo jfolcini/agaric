@@ -171,7 +171,7 @@ describe('CanvasView Connect to…', () => {
     expect(within(menu()).getByText(t('canvas.noCardsFound'))).toBeInTheDocument()
   })
 
-  it('Enter on a card stores a default connector to it as one write and one undo step, and says so', async () => {
+  it('Enter on a card stores a default connector to it as one write and one undo step, selects it, and says so', async () => {
     const { pageId, alpha, gamma } = await openBoard()
     openMenuOn('Alpha')
     chooseRow(t('canvas.connectTo'))
@@ -183,12 +183,12 @@ describe('CanvasView Connect to…', () => {
     fireEvent.keyDown(search, { key: 'Enter' })
 
     await waitFor(() => expect(queryMenu()).toBeNull())
-    expect(drawn()).toEqual([`${alpha}>${gamma}`])
+    expect(drawn()).toEqual([`${alpha}>${gamma} (selected)`])
     await waitFor(() => expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${gamma}`]: '{}' }))
     expect(storedEdges(gamma)).toEqual({})
     await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
-    // The card keeps the selection and the canvas its keys.
-    expect(selectedNames()).toEqual(['Alpha'])
+    // The canvas keeps its keys, which act on the connector.
+    expect(selectedNames()).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(viewport()))
     await waitFor(() =>
       expect(said()).toEqual([t('canvas.connectorAdded', { source: 'Alpha', target: 'Gamma' })]),

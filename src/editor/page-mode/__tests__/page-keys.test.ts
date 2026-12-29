@@ -367,6 +367,44 @@ describe('keys inside a block', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\ncode\n\n```']])
   })
 
+  it('Tab in a code block indents its line by two spaces, Shift+Tab takes them off, and the block stays put', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '```\ncode\n```'],
+    ])
+    caret(ed, 1, 0)
+
+    press(ed, 'Tab')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, '```\n  code\n```'],
+    ])
+    press(ed, 'Tab', { shiftKey: true })
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '```\ncode\n```'])
+
+    writePreference(PREFERENCES.tabIndentsBlocks, false)
+    expect(press(ed, 'Tab')).toBe(false)
+    expect(press(ed, 'Tab', { shiftKey: true })).toBe(false)
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '```\ncode\n```'])
+  })
+
+  it('Tab over a code block and the block after it indents the blocks', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '```\ncode\n```'],
+      [C, 0, 'c'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 1), to: posIn(ed, 2, 1) })
+
+    press(ed, 'Tab')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 1, '```\ncode\n```'],
+      [C, 1, 'c'],
+    ])
+  })
+
   it('Backspace at the start of a block’s second paragraph joins it within the block', () => {
     const ed = build([[A, 0, 'one\n\ntwo']])
     // Past the first paragraph: block, paragraph `one`, then into the second.

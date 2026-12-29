@@ -7,8 +7,7 @@
  * Each action is block mode's, with its words and icon:
  * - Link: the URL; External link (`LinkEditPopover`, as Ctrl+K opens it), Open link (the
  *   block menu's) and Remove (the popover's).
- * - Table: the toolbar's Table button and its `TableOpsSelector`, beside the table's own
- *   handles (`TableHandles`, shared with block mode).
+ * - Table: its own handles (`TableHandles`, shared with block mode).
  * - Code block: the toolbar's language picker (`CodeLanguageSelector`), and Copy, which
  *   is new.
  * - Image: `ImageBubbleMenu`, shared with block mode.
@@ -23,7 +22,7 @@ import type { Selection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus'
-import { ChevronDown, Copy, ExternalLink, Link2, Table2, Unlink } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink, Link2, Unlink } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,7 +32,6 @@ import { ImageBubbleMenu } from '@/components/editor-toolbar/ImageBubbleMenu'
 import { TableHandles } from '@/components/editor-toolbar/TableHandles'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
-import { TableOpsSelector } from '@/components/TableOpsSelector'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -87,13 +85,11 @@ const caretIn =
     !pressed.has(editor) && editor.isEditable && state.selection.empty && editor.isActive(name)
 
 const showForLink = caretIn('link')
-const showForTable = caretIn('table')
 const showForCode = caretIn('codeBlock')
 
 /** Each caret bubble's plugin key, which its `show` meta is addressed to. */
 const CARET_BUBBLES = [
   ['pageLinkBubble', showForLink],
-  ['pageTableBubble', showForTable],
   ['pageCodeBubble', showForCode],
 ] as const
 
@@ -237,57 +233,6 @@ function caretNode(editor: Editor | null, name: string): { pos: number; node: PM
   return around(editor.state.selection, name)
 }
 
-function PageTableBubble({ editor }: { editor: Editor }): React.ReactElement {
-  const { t } = useTranslation()
-  const tablePos = useEditorState({
-    editor,
-    selector: (ctx) => caretNode(ctx.editor, 'table')?.pos ?? null,
-  })
-  // The table it was opened on: the caret leaving it closes the popover with the bubble.
-  const [openOn, setOpenOn] = useState<number | null>(null)
-  const open = tablePos !== null && openOn === tablePos
-  const anchor = useMemo(() => () => nodeBox(editor, 'table'), [editor])
-
-  return (
-    <BubbleMenu
-      editor={editor}
-      pluginKey="pageTableBubble"
-      shouldShow={showForTable}
-      getReferencedVirtualElement={anchor}
-      options={{ placement: 'bottom-start', offset: 8 }}
-      role="toolbar"
-      aria-label={t('pageMode.tableActions')}
-      className={bubbleMenuClass}
-      data-testid="page-table-bubble"
-    >
-      <Popover open={open} onOpenChange={(next) => setOpenOn(next ? tablePos : null)}>
-        <PopoverAnchor asChild>
-          <Button
-            variant="ghost"
-            size="xs"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            {...toolbarPressHandlers(() => setOpenOn(open ? null : tablePos))}
-          >
-            <Table2 />
-            {t('toolbar.tableOps')}
-          </Button>
-        </PopoverAnchor>
-        <PopoverContent
-          align="start"
-          className="w-auto p-1"
-          data-editor-portal
-          // The ops act on the caret's cell: focus stays in the text.
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-        >
-          <TableOpsSelector editor={editor} onClose={() => setOpenOn(null)} />
-        </PopoverContent>
-      </Popover>
-    </BubbleMenu>
-  )
-}
-
 function PageCodeBubble({ editor }: { editor: Editor }): React.ReactElement {
   const { t } = useTranslation()
   const code = useEditorState({
@@ -397,7 +342,6 @@ export function PageBubbleMenus({ editor }: { editor: Editor }): React.ReactElem
   return (
     <>
       <PageLinkBubble editor={editor} />
-      <PageTableBubble editor={editor} />
       <PageCodeBubble editor={editor} />
       <ImageBubbleMenu editor={editor} />
       <TableHandles editor={editor} />

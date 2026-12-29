@@ -485,6 +485,8 @@ export const properties: Record<string, string> = {
   'sourceFilter.searchPlaceholder': 'Rechercher des pages...',
   'sourceFilter.searchLabel': 'Rechercher des pages sources',
   'sourceFilter.noPagesFound': 'Aucune page trouvée',
+  'property.rename': 'Renommer la propriété',
+  'property.lineHasProperty': 'Cette ligne a déjà {{key}}.',
   'property.renameFailed': 'Impossible de renommer la propriété',
   'property.editKeyLabel': 'Modifier la propriété {{key}}',
   'property.selectValue': '{{key}}\u00A0: {{value}}',

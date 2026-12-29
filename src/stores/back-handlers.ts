@@ -8,6 +8,7 @@
  */
 
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
+import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 import { exitViewForTab, useTabsStore } from '@/stores/tabs'
@@ -46,9 +47,13 @@ export function isOverlayOpen(): boolean {
  * root and portal containers, which an event on body never reaches; inner
  * handlers such as the palette's action menu would miss it and Back would do
  * nothing.
+ *
+ * A field with an unsaved change is left first, which saves it: its Escape
+ * would drop the text, and Back has no such meaning.
  */
 export function overlayBackHandler(): boolean {
   if (typeof document === 'undefined') return false
+  leaveUnsavedField()
   if (!isOverlayOpen() && !isSuggestionPopupVisible()) return false
   const target = document.activeElement ?? document.body
   target.dispatchEvent(

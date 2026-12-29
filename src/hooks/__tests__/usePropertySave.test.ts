@@ -159,6 +159,20 @@ describe('usePropertySave handleSave', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to save property')
   })
 
+  it.each(['text', 'select', 'number'])('an emptied %s takes the property off', async (type) => {
+    const setProperties = vi.fn()
+    stubInvoke({ delete_property: () => withOps({ block_id: 'BLOCK_1', key: 'status' }) })
+    const { result } = renderHook(() => usePropertySave({ blockId: 'BLOCK_1', setProperties }))
+
+    await act(async () => {
+      await result.current.handleSave('status', ' ', type)
+    })
+
+    const left = setProperties.mock.lastCall?.[0]([makeProp('status'), makeProp('other')])
+    expect(left.map((p: PropertyRow) => p.key)).toEqual(['other'])
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+  })
+
   it('reads nothing back, and reports no failure, when it has no list to refresh', async () => {
     const onWritten = vi.fn()
     stubInvoke({
