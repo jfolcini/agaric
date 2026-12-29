@@ -9,12 +9,12 @@ import {
   placedInAgenda,
   placedInPanel,
   placedOn,
-  projectedByDay,
   taskDate,
   tasksByDay,
   weekTasks,
 } from '@/components/agenda/task-buckets'
 import type { PlacedTask } from '@/hooks/task-dates'
+import { projectedByDay } from '@/hooks/useProjectedByDay'
 import type { BlockRow } from '@/lib/bindings'
 
 const TODAY = '2026-11-25'
@@ -170,32 +170,13 @@ describe('tasksByDay', () => {
   })
 })
 
-describe('projectedByDay', () => {
+describe('dailyTasks', () => {
   const entry = (
     id: string,
     projected_date: string,
     source: 'due_date' | 'scheduled_date' = 'due_date',
-    block = {},
-  ) => makeProjectedEntry({ projected_date, source, block: { id, ...block } })
-  const idsByDay = (days: ReturnType<typeof projectedByDay>) =>
-    Object.fromEntries([...days].map(([day, entries]) => [day, entries.map((e) => e.block.id)]))
+  ) => makeProjectedEntry({ projected_date, source, block: { id } })
   const open = [task('A', null, TODAY), task('B', null, TODAY)]
-
-  it('has each open task once a day, by priority, and none on a day it is on already', () => {
-    const days = projectedByDay(
-      [
-        entry('A', '2026-12-02', 'due_date', { priority: '3' }),
-        entry('A', '2026-12-02', 'scheduled_date', { priority: '3' }),
-        entry('B', '2026-12-02', 'due_date', { priority: '1' }),
-        entry('NOT_OPEN', '2026-12-02'),
-        // Its due date's next turn, on the day it is scheduled for.
-        entry('A', '2026-12-09', 'due_date', { scheduled_date: '2026-12-09' }),
-        entry('B', '2026-12-10', 'scheduled_date', { due_date: '2026-12-10' }),
-      ],
-      open,
-    )
-    expect(idsByDay(days)).toEqual({ '2026-12-02': ['B', 'A'] })
-  })
 
   it('knows a daily task by its next day, over a new year and a change of the clocks', () => {
     const daily = (...entries: Parameters<typeof projectedByDay>[0]) => [

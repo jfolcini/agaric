@@ -154,29 +154,6 @@ export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
   return days
 }
 
-/**
- * The occurrences to come of each day that has any, by priority: of the open
- * tasks, once a day each, and not on a day the task itself is on.
- */
-export function projectedByDay(
-  entries: ActiveProjectedAgendaEntry[],
-  openTasks: BlockRow[],
-): Map<string, ActiveProjectedAgendaEntry[]> {
-  const open = new Set(openTasks.map((task) => task.id))
-  const days = new Map<string, ActiveProjectedAgendaEntry[]>()
-  for (const entry of entries) {
-    const { block, projected_date: day } = entry
-    if (!open.has(block.id) || block.due_date === day || block.scheduled_date === day) continue
-    const listed = days.get(day) ?? []
-    if (listed.some((other) => other.block.id === block.id)) continue
-    days.set(day, [...listed, entry])
-  }
-  for (const listed of days.values()) {
-    listed.sort((a, b) => priorityRank(a.block.priority) - priorityRank(b.block.priority))
-  }
-  return days
-}
-
 /** The tasks of `byDay` that come back the very next day. */
 export function dailyTasks(byDay: Map<string, ActiveProjectedAgendaEntry[]>): Set<string> {
   const daily = new Set<string>()

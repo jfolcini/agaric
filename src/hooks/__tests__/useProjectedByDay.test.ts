@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { useProjectedByDay } from '@/hooks/useProjectedByDay'
+import { projectedByDay, useProjectedByDay } from '@/hooks/useProjectedByDay'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
@@ -28,6 +28,34 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 29, 23, 59) })
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ list_projected_agenda: read }))
   return () => vi.useRealTimers()
+})
+
+describe('projectedByDay', () => {
+  const entry = (
+    id: string,
+    projected_date: string,
+    source: 'due_date' | 'scheduled_date',
+    block = {},
+  ) => makeProjectedEntry({ projected_date, source, block: { id, ...block } })
+  const idsByDay = (days: ReturnType<typeof projectedByDay>) =>
+    Object.fromEntries([...days].map(([day, entries]) => [day, entries.map((e) => e.block.id)]))
+  const open = [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })]
+
+  it('has each open task once a day, by priority, and none on a day it is on already', () => {
+    const days = projectedByDay(
+      [
+        entry('A', '2026-12-02', 'due_date', { priority: '3' }),
+        entry('A', '2026-12-02', 'scheduled_date', { priority: '3' }),
+        entry('B', '2026-12-02', 'due_date', { priority: '1' }),
+        entry('NOT_OPEN', '2026-12-02', 'due_date'),
+        // Its due date's next turn, on the day it is scheduled for.
+        entry('A', '2026-12-09', 'due_date', { scheduled_date: '2026-12-09' }),
+        entry('B', '2026-12-10', 'scheduled_date', { due_date: '2026-12-10' }),
+      ],
+      open,
+    )
+    expect(idsByDay(days)).toEqual({ '2026-12-02': ['B', 'A'] })
+  })
 })
 
 describe('useProjectedByDay', () => {

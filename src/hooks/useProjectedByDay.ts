@@ -7,7 +7,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 
-import { projectedByDay } from '@/components/agenda/task-buckets'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useToday } from '@/hooks/useToday'
@@ -17,6 +16,7 @@ import type { ActiveProjectedAgendaEntry, BlockRow, PageResponse } from '@/lib/b
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { priorityRank } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { listProjectedAgendaLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -43,6 +43,29 @@ async function listProjected(
     cursor = page.next_cursor
   } while (cursor != null)
   return entries
+}
+
+/**
+ * The occurrences to come of each day that has any, by priority: of the open
+ * tasks, once a day each, and not on a day the task itself is on.
+ */
+export function projectedByDay(
+  entries: ActiveProjectedAgendaEntry[],
+  openTasks: BlockRow[],
+): Map<string, ActiveProjectedAgendaEntry[]> {
+  const open = new Set(openTasks.map((task) => task.id))
+  const days = new Map<string, ActiveProjectedAgendaEntry[]>()
+  for (const entry of entries) {
+    const { block, projected_date: day } = entry
+    if (!open.has(block.id) || block.due_date === day || block.scheduled_date === day) continue
+    const listed = days.get(day) ?? []
+    if (listed.some((other) => other.block.id === block.id)) continue
+    days.set(day, [...listed, entry])
+  }
+  for (const listed of days.values()) {
+    listed.sort((a, b) => priorityRank(a.block.priority) - priorityRank(b.block.priority))
+  }
+  return days
 }
 
 /** `days` ISO and in order; `openTasks` every open task, none while they are not wanted. */
