@@ -370,8 +370,7 @@ function CardViewInner({
             onNavigate={onNavigate}
           />
         </div>
-        {/* Not over an open editor, which going to the outline would have to save first. */}
-        {nested > 0 && !far && !editor && (
+        {nested > 0 && !far && (
           <NestedChip id={id} nested={nested} shape={shape} openInOutline={openInOutline} />
         )}
       </div>

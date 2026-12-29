@@ -16,13 +16,15 @@ Issue #8028: thirteen faults of the graph and the canvas, found by using them wi
 - The canvas takes the focus as it opens and after a pointer press on a zoom button. Its frame shows only when keys brought the focus and nothing is selected.
 - The card being edited, or its caret where the card is taller than the room, stays above a tablet's keyboard.
 - Cards show their task (checkbox, done style, priority, dates), read only, and *+N nested*, which opens the Blocks view there. Deleting such cards says how many nested blocks went, with an Undo.
-- A row of the grid starts below the tallest card of the row before, guessed from the text (`guessedHeight`): the places are written before any card is drawn. The guess is rather too tall than too short. German compounds, which break badly at 240 px, are the reason for 22 letters a line where most text fits 24.
+- A row of the grid starts below the tallest card of the row before, guessed from the text, the headings, the task's marks and the nested count (`guessedHeight`): the places are written before any card is drawn. The guess is rather too tall than too short: it takes 20 letters a line, which the largest text size holds, where most text fits 24. Several lines of long German compounds at the largest size can still reach the next row.
 
 ## Traps
 
 - `focus({ focusVisible: false })` is for good in Chromium: the frame never came back after a key. The canvas marks itself `data-just-opened` instead and drops that at the first key.
 - Muted text is too faint on some card tints (Light's rose, slate and violet; One Dark Pro's six), so a done task's text is muted only on a card without a colour.
 - d3 swallows the click that ends a drag until the next task, so a test that clicks straight after a pan clicks nothing.
+- d3-zoom swallows the `click` a drag ends in, but not a middle button's `auxclick`: a pan that began on a link opened it.
+- The canvas spends a navigation's target while it is shown, so *+N nested* pressed while a card is being edited sets the target only once the canvas goes (`leave`'s `then`), after the save.
 - The canvas is at least 320 px high, so two small window heights give no second resize: a test of the keyboard has to start tall.
 
 ## Tests
@@ -30,3 +32,7 @@ Issue #8028: thirteen faults of the graph and the canvas, found by using them wi
 Each fault had a test red before its fix, most of them Playwright tests run on a build of `main`: the graph's in `graph-view` and `graph-happy-paths`, the canvas's in `canvas-keyboard`, `canvas-touch`, `canvas-open-at-card`, `canvas-render` and `canvas-launch`. The new unit tests were each turned red with `just falsify` (the nested count's toast and its Undo, the done style, the chip's press, the row height). The fitted graph's resize is tested with 93 pages. No changed module is on the mutation list.
 
 Every canvas and graph spec passed on the mock or, where it is listed, on the real commands; the canvas, graph, breadcrumb and catalog unit tests too. The full suites are CI's.
+
+## Review
+
+An independent review reproduced three faults on the real commands, all fixed here with a test red first: the pan that opened a link, *+N nested* pressed while a card is edited opening the outline at no block, and rows too low for headings, task marks and the nested count, which the first guess left out. It also found that the tablet tests passed without the formatting bar's height; at 520 px they fail without it. Its fifth note needed no change: on the mock alone, a second canvas opened from the palette does not get the focus; on the real commands it did every time.

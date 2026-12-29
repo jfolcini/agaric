@@ -50,7 +50,7 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 
 | Module | Owns |
 | --- | --- |
-| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, a row as far below the last as that one's longest text needs (`guessedHeight`, from the text alone: no card is drawn yet). A place is given once per view, so no drawn card moves when another arrives. `nestedCounts`: how many blocks lie under each card |
+| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, a row as far below the last as that one's tallest card needs (`guessedHeight`, from the text, the task's marks and whether anything is nested: no card is drawn yet). A place is given once per view, so no drawn card moves when another arrives. `nestedCounts`: how many blocks lie under each card |
 | `engine/store.ts` | `CanvasStore`: the transient state of one mounted view — card records, measured text heights, selection, the visible set, the tier and whether a gesture or write is under way. A plain class with one listener set per card id, not a Zustand store |
 | `engine/geometry.ts` | Shapes, the inscribed text box (`INSCRIBED`, `fitHeight`), side points, the Bézier and arrowheads |
 | `engine/sessions.ts` | What each gesture makes of the cards it began with, pure: drag, nudge, resize, marquee, toggle, connect, restyle |

@@ -26,6 +26,7 @@ import { EdgeLabels } from '@/components/canvas/EdgeLabel'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { tabToCard } from '@/components/canvas/engine/reading-order'
 import { nestedCounts } from '@/components/canvas/engine/scene'
+import { DRAG_THRESHOLD } from '@/components/canvas/engine/sessions'
 import { CanvasStore, type EdgeEnds } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
@@ -115,10 +116,22 @@ function CanvasSurface({
   const controller = useCanvasController(store)
   const cardEditor = useCardEditor(store, controller, editorRef, onNavigateToPage)
   const openLinkInNewTab = useOpenLinkInNewTab(cardEditor.navigateTo)
-  const linkClickProps = useMemo(
-    () => (openLinkInNewTab ? delegatedLinkClickProps(openLinkInNewTab) : {}),
-    [openLinkInNewTab],
-  )
+  const middlePress = useRef({ x: 0, y: 0 })
+  const linkClickProps = useMemo(() => {
+    if (!openLinkInNewTab) return {}
+    const props = delegatedLinkClickProps(openLinkInNewTab)
+    return {
+      ...props,
+      onMouseDownCapture: (e: React.MouseEvent) => {
+        middlePress.current = { x: e.clientX, y: e.clientY }
+      },
+      // A pan that starts on a link ends on it too, and d3-zoom swallows only a `click`.
+      onAuxClick: (e: React.MouseEvent) => {
+        const { x, y } = middlePress.current
+        if (Math.hypot(e.clientX - x, e.clientY - y) <= DRAG_THRESHOLD) props.onAuxClick?.(e)
+      },
+    }
+  }, [openLinkInNewTab])
   const resolve = useCardResolvers()
   const announcer = useCanvasAnnouncer(store, resolve)
   const [labelling, setLabelling] = useState<EdgeEnds | null>(null)

@@ -161,7 +161,7 @@ describe('guessedHeight', () => {
   it.each([
     ['a short line', 'Alpha', 120],
     ['no text', null, 120],
-    ['a line of 220 letters, over ten', 'a'.repeat(220), 264],
+    ['a line of 200 letters, over ten', 'a'.repeat(200), 264],
     [
       'code, whose long lines scroll',
       `\`\`\`js\n${'x'.repeat(200)}\n${'y\n'.repeat(6)}\`\`\``,
@@ -171,8 +171,33 @@ describe('guessedHeight', () => {
     ['a diagram', '```mermaid\ngraph TD\n```', 372],
     ['a query', '{{query tag:work}}', 324],
     ['an embedded block', '{{embed ((01HZ00000000000000000000AA))}}', 324],
+    ['a first heading of 100 letters', `# ${'a'.repeat(98)}`, 312],
+    ['a second heading of 100 letters', `## ${'a'.repeat(97)}`, 248],
+    ['a third heading of 100 letters', `### ${'a'.repeat(96)}`, 192],
+    ['a tag, no heading', `#${'a'.repeat(99)}`, 144],
   ])('%s', (_what, content, height) => {
-    expect(guessedHeight(content)).toBe(height)
+    expect(guessedHeight(makeBlock({ content }), 0)).toBe(height)
+  })
+
+  it.each([
+    ['a checkbox, which narrows the text', { todo_state: 'TODO' }, 0, 312],
+    ['a priority', { priority: '1' }, 0, 292],
+    ['a priority beside a date', { priority: '1', due_date: '2020-01-02' }, 0, 292],
+    ['two dates', { due_date: '2020-01-02', scheduled_date: '2020-01-01' }, 0, 320],
+    ['nested blocks', {}, 3, 292],
+  ])('of ten lines, with %s', (_what, over, nested, height) => {
+    expect(guessedHeight(makeBlock({ content: 'a'.repeat(199), ...over }), nested)).toBe(height)
+  })
+
+  it('counts the blocks nested under a card for its row', () => {
+    const blocks = ['A', 'B', 'C', 'D', 'E'].map((id) =>
+      makeBlock({ id, parent_id: PAGE, content: 'line\n'.repeat(3) }),
+    )
+    const nested = makeBlock({ id: 'A1', parent_id: 'A' })
+    const fifth = (all: typeof blocks) => sceneFrom(PAGE, all, {}).cards[4]?.y
+
+    expect(fifth(blocks)).toBe(160)
+    expect(fifth([...blocks.slice(0, 1), nested, ...blocks.slice(1)])).toBe(188)
   })
 })
 

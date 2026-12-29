@@ -10,7 +10,7 @@
  * draws nothing and is never rewritten, so its connector is back the moment the card is.
  */
 
-import type { PropertyRow } from '@/lib/bindings'
+import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import {
   CANVAS_COLOR_KEY,
   CANVAS_RECT_KEY,
@@ -68,25 +68,44 @@ export const CARD_SIZE = { w: 240, h: 120 } as const
 const GAP = 40
 const MIN_COLS = 4
 
-/** The letters a line of a default card holds, fewer than most text fits. */
-const LINE_LETTERS = 22
-const LINE_HEIGHT = 24
+/** The letters a line of a default card holds at the largest text size, and a line's height. */
+const TEXT_LINE = { letters: 20, height: 24 }
+/** The same of a line that starts with one, two or three `#`: larger type. */
+const HEADING_LINES = [
+  { letters: 12, height: 32 },
+  { letters: 14, height: 28 },
+  { letters: 17, height: 28 },
+]
+/** The letters a task's checkbox takes from each line. */
+const CHECKBOX_LETTERS = 3
+/** A row of a task's marks, or of *+N nested*. */
+const CHIP_ROW = 28
 /** A line drawn as a picture, a diagram, a query's results or an embedded block. */
 const TALL_LINE = /!\[|^```mermaid|^\{\{(?:query|embed) /
 const TALL_LINE_HEIGHT = 300
 
-/** How tall a default card with `content` will be drawn, about, and rather too much. */
-export function guessedHeight(content: string | null): number {
+type SceneBlock = Pick<
+  BlockRow,
+  'id' | 'parent_id' | 'content' | 'todo_state' | 'priority' | 'due_date' | 'scheduled_date'
+>
+
+/** How tall `block`'s default card, over `nested` blocks, will be drawn, about, and rather too much. */
+export function guessedHeight(block: Omit<SceneBlock, 'id' | 'parent_id'>, nested: number): number {
+  const beside = block.todo_state ? CHECKBOX_LETTERS : 0
   // The room above and below the text.
-  let height = LINE_HEIGHT
+  let height = 24
   let code = false
-  for (const line of (content ?? '').split('\n')) {
+  for (const line of (block.content ?? '').split('\n')) {
     if (line.startsWith('```')) code = !code
+    const type = HEADING_LINES[(/^#{1,3}(?= )/.exec(line)?.[0].length ?? 0) - 1] ?? TEXT_LINE
     // A line of code scrolls instead of wrapping.
-    const rows = code ? 1 : Math.max(1, Math.ceil(line.length / LINE_LETTERS))
-    height += TALL_LINE.test(line) ? TALL_LINE_HEIGHT : rows * LINE_HEIGHT
+    const rows = code ? 1 : Math.max(1, Math.ceil(line.length / (type.letters - beside)))
+    height += TALL_LINE.test(line) ? TALL_LINE_HEIGHT : rows * type.height
   }
-  return Math.max(CARD_SIZE.h, height)
+  // Each date fills a row, a priority beside the first.
+  const dates = Number(Boolean(block.due_date)) + Number(Boolean(block.scheduled_date))
+  const chipRows = Math.max(dates, block.priority ? 1 : 0) + (nested > 0 ? 1 : 0)
+  return Math.max(CARD_SIZE.h, height + chipRows * CHIP_ROW)
 }
 
 const valueOf = (props: readonly PropertyRow[] | undefined, key: string): string | null =>
@@ -175,7 +194,7 @@ export function nestedCounts(
 
 export function sceneFrom(
   pageId: string,
-  blocks: ReadonlyArray<{ id: string; parent_id: string | null; content: string | null }>,
+  blocks: readonly SceneBlock[],
   propsById: Readonly<Record<string, readonly PropertyRow[] | undefined>>,
   prior: UnplacedGrid | null = null,
 ): Scene {
@@ -184,13 +203,16 @@ export function sceneFrom(
   const placed = [...rects.values()].filter((r) => r !== null)
   const base = prior ?? newGrid(placed, top.length - placed.length)
   const slots = new Map(base.slots)
-  const place = (id: string, content: string | null): CanvasRect => {
-    const slot = slots.get(id) ?? nextSlot(base, slots, guessedHeight(content))
+  const nested = nestedCounts(pageId, blocks)
+  const place = (block: SceneBlock): CanvasRect => {
+    const { id } = block
+    const slot = slots.get(id) ?? nextSlot(base, slots, guessedHeight(block, nested.get(id) ?? 0))
     slots.set(id, slot)
     return { x: slot.x, y: slot.y, ...CARD_SIZE }
   }
-  const cards = top.map(({ id, content }): SceneCard => {
-    const { x, y, w, h } = rects.get(id) ?? place(id, content)
+  const cards = top.map((block): SceneCard => {
+    const { id } = block
+    const { x, y, w, h } = rects.get(id) ?? place(block)
     const card: SceneCard = { id, x, y, w, h }
     const shape = parseShape(valueOf(propsById[id], CANVAS_SHAPE_KEY))
     const color = parseColor(valueOf(propsById[id], CANVAS_COLOR_KEY))

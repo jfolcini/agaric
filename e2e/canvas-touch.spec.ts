@@ -267,8 +267,9 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
       await page.keyboard.press('Control+End')
       await expect(page.getByTestId('formatting-toolbar')).toBeInViewport()
 
-      // Android lowers the window's foot to the keyboard's top.
-      await page.setViewportSize({ width: 1024, height: 440 })
+      // Android lowers the window's foot to the keyboard's top. At this height the canvas ends
+      // under the bar.
+      await page.setViewportSize({ width: 1024, height: 520 })
       const sight = (): Promise<{ top: number; bottom: number; bar: number; canvas: number }> =>
         page.evaluate((whole) => {
           const box = (selector: string): DOMRect =>
