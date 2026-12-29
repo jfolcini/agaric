@@ -7,7 +7,7 @@
 //! This module turns the `tracing` spans **and** events emitted by backend
 //! commands into OpenTelemetry traces and span-correlated logs and
 //! writes both to LOCAL FILES. It plugs into the existing `init_logging`
-//! subscriber chain in `lib.rs` as a small set of optional
+//! subscriber chain in `logging.rs` as a small set of optional
 //! `tracing_subscriber::Layer`s, and a Drop-guard flushes both pipelines on
 //! exit (mirroring `LogGuard`).
 //!

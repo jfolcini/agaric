@@ -45,7 +45,7 @@ nextest kills a test at 2x30 s unless `src-tauri/.config/nextest.toml` overrides
 
 Plain `cargo test` runs a crate's tests as threads in one process, so a test touching process-global state can pass vacuously, fail on another test's ordering, or flip between runs (#4102). nextest gives each test its own process; use it for these two shapes:
 
-1. **The `tracing` subscriber and `log::max_level()`.** `init_logging` (`src-tauri/src/lib.rs`) installs them process-wide; `log_bridge_tests`, `boot_path_tests` and `log_dir_tests` need a clean process.
+1. **The `tracing` subscriber and `log::max_level()`.** `init_logging` (`src-tauri/src/logging.rs`) installs them process-wide; `log_bridge_tests`, `boot_path_tests` and `log_dir_tests` need a clean process.
 2. **Counter-delta tests**: read a process-global counter, act, read again, assert on the difference. Here that is `sql_only_fallback::count()` (re-exported as `sql_only_fallback_count()`), usually asserting `delta == 0` to prove the op took the engine path (#891); a sibling's fallback in the same process flips it. Find the current readers with:
 
    ```sh

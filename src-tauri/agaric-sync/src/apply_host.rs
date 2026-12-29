@@ -55,7 +55,7 @@ pub trait ApplyHost: Send + Sync + std::fmt::Debug {
     ///
     /// Defaulted to `None` so pool-only test harnesses (and
     /// `test_support::RecordingApplyHost`) need not carry a filesystem root; the
-    /// production impl returns the value `lib.rs` registers. Call sites treat
+    /// production impl returns the value `boot_vault.rs` registers. Call sites treat
     /// `None` as "fall back to deriving it from the pool" — see
     /// `app_data_dir_from_pool`, which documents that fallback and is why
     /// this is `Option` rather than a required method.
