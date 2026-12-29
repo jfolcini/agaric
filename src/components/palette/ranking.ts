@@ -6,9 +6,11 @@
  * the existing test import path.
  */
 
+import type { AliasRow } from '@/components/block-tree/page-matcher'
 import { MAX_MATCHES_PER_GROUP, MAX_PAGE_GROUPS } from '@/components/palette/constants'
 import type { PaletteGroup } from '@/components/palette/types'
 import type { SearchBlockRow } from '@/lib/bindings'
+import { untitledOr } from '@/lib/block-title'
 import { t } from '@/lib/i18n'
 import { jaroWinkler } from '@/lib/jaro-winkler'
 
@@ -19,6 +21,8 @@ import { jaroWinkler } from '@/lib/jaro-winkler'
  * - Each `blocks` row appends to the existing group keyed by `page_id`,
  *   or seeds a content-only group when no page row exists for it, titled from
  *   `pageTitles` (a block row carries only its page's id).
+ * - Each `aliases` row names its page's group, and seeds one when nothing else did; a page is
+ *   ranked by the better of its title and its alias.
  * Groups are ordered by **4-band rule** (grouping"):
  *   exact title → prefix title → contains-in-title → content-only,
  *   tiebroken by the FTS-band + fuzzy blend score.
@@ -30,10 +34,11 @@ import { jaroWinkler } from '@/lib/jaro-winkler'
  * shape, same output shape, same scoring. Tests carry over unchanged.
  */
 export function mergeAndRankGroups(
-  pages: ReadonlyArray<SearchBlockRow>,
+  pages: ReadonlyArray<Pick<SearchBlockRow, 'id' | 'content'>>,
   blocks: ReadonlyArray<SearchBlockRow>,
   query: string,
   pageTitles: Readonly<Record<string, string>>,
+  aliases: readonly AliasRow[] = [],
 ): PaletteGroup[] {
   const groups = new Map<string, PaletteGroup>()
   const order: string[] = []
@@ -79,6 +84,11 @@ export function mergeAndRankGroups(
     }
   }
 
+  for (const { id, alias, title } of aliases) {
+    // The shortest alias comes first, so it is the closest to the text.
+    ensureGroup(id, untitledOr(title), false).alias ??= alias
+  }
+
   for (const id of order) {
     const g = groups.get(id)
     if (g == null) continue
@@ -105,11 +115,16 @@ export function mergeAndRankGroups(
 
 function scoreGroup(group: PaletteGroup, lowerQuery: string): number {
   if (lowerQuery.length === 0) return 0
-  const title = group.pageTitle.toLowerCase()
+  const byTitle = scoreName(group.pageTitle, lowerQuery)
+  return group.alias === undefined ? byTitle : Math.max(byTitle, scoreName(group.alias, lowerQuery))
+}
+
+function scoreName(name: string, lowerQuery: string): number {
+  const title = name.toLowerCase()
   let band: number
   if (title === lowerQuery) band = 4
   else if (title.startsWith(lowerQuery)) band = 3
   else if (title.includes(lowerQuery)) band = 2
   else band = 1
-  return 0.7 * band + 0.3 * jaroWinkler(group.pageTitle, lowerQuery)
+  return 0.7 * band + 0.3 * jaroWinkler(name, lowerQuery)
 }

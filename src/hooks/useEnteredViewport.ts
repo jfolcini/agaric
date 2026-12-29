@@ -1,6 +1,8 @@
 import type React from 'react'
 import { useCallback, useState } from 'react'
 
+import { isPrintFilling, PRINT_FILL } from '@/lib/print-fill'
+
 /**
  * One-shot viewport gate: returns `true` once the
  * referenced element has entered the viewport (+ `rootMargin` buffer), then
@@ -15,7 +17,7 @@ import { useCallback, useState } from 'react'
  *
  * The ref is a callback that observes the element it is given, so an element
  * that mounts after the hook did (a week day whose page arrives later)
- * is still observed.
+ * is still observed. A print opens every gate, on the screen or not.
  */
 export function useEnteredViewport<T extends HTMLElement>(
   enabled = true,
@@ -24,24 +26,27 @@ export function useEnteredViewport<T extends HTMLElement>(
   // A runtime without `IntersectionObserver` has no gate to wait for, so it
   // starts entered and loads eagerly.
   const [entered, setEntered] = useState(
-    () => !enabled || typeof IntersectionObserver === 'undefined',
+    () => !enabled || typeof IntersectionObserver === 'undefined' || isPrintFilling(),
   )
 
   const ref = useCallback(
     (el: T | null) => {
       if (!enabled || entered || !el) return
+      const enter = () => setEntered(true)
       const observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
-            setEntered(true)
+            enter()
             observer.disconnect()
           }
         },
         { rootMargin },
       )
       observer.observe(el)
+      window.addEventListener(PRINT_FILL, enter)
       return () => {
         observer.disconnect()
+        window.removeEventListener(PRINT_FILL, enter)
       }
     },
     [enabled, entered, rootMargin],

@@ -304,7 +304,7 @@ function AppSidebarInner({
      * one click away instead of needing a swipe/click to re-open. Where the
      * sidebar is a Sheet (a phone, upright or on its side) the `collapsible`
      * prop has no effect — it opens from the header hamburger, and 48px of a
-     * phone's width goes to content. See docs/UX.md § Mobile Sidebar.
+     * phone's width goes to content. See docs/ux/touch.md, Mobile sidebar.
      */
     <Sidebar collapsible="icon">
       {/* The rail is 48px wide, so its header padding drops to fit the 32px

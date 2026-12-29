@@ -1,0 +1,117 @@
+/* ── Syntax highlighting ───────────────────────────────────────────── */
+/* highlight.js's classes, for the code of a static block and of the editor.
+ * What has no rule here is drawn in the block's own colour. The order counts:
+ * a static block nests the span of a string's `${…}` in the string's, and the
+ * editor puts both classes on one span, so what stands inside comes after what
+ * it stands in. */
+.hljs-comment,
+.hljs-quote,
+.hljs-code,
+.hljs-formula {
+  color: var(--muted-foreground);
+}
+.hljs-literal,
+.hljs-attr,
+.hljs-attribute,
+.hljs-meta,
+.hljs-operator,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--syntax-number);
+}
+.hljs-string,
+.hljs-regexp {
+  color: var(--syntax-string);
+}
+.hljs-subst {
+  color: var(--foreground);
+}
+.hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-variable.language_,
+.hljs-name,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: var(--syntax-keyword);
+}
+.hljs-number,
+.hljs-variable:not(.language_) {
+  color: var(--syntax-number);
+}
+.hljs-title,
+.hljs-section {
+  color: var(--syntax-title);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--syntax-type);
+}
+.hljs-section,
+.hljs-strong {
+  font-weight: bold;
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-addition {
+  background-color: var(--alert-tip);
+  color: var(--alert-tip-foreground);
+}
+.hljs-deletion {
+  background-color: var(--alert-error);
+  color: var(--alert-error-foreground);
+}
+
+/* ── react-colorful (ColorSwatchPicker's custom colour) ────────────── */
+/* react-colorful injects its stylesheet at runtime, unlayered and after this
+ * one, so these rules are unlayered too and add a class to outrank it: a
+ * Tailwind utility, in `@layer utilities`, would lose. */
+.react-colorful.react-colorful {
+  width: 100%;
+  height: 9rem;
+  gap: 0.5rem;
+}
+
+.react-colorful .react-colorful__saturation {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.react-colorful .react-colorful__hue {
+  height: 0.75rem;
+  border-radius: var(--radius-md);
+  @variant coarse {
+    height: 1.5rem;
+  }
+}
+
+.react-colorful.react-colorful {
+  @variant coarse {
+    gap: 0.75rem;
+  }
+}
+
+.react-colorful .react-colorful__pointer {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--background);
+  box-shadow: 0 0 0 1px var(--foreground);
+}
+
+.react-colorful .react-colorful__interactive:focus .react-colorful__pointer {
+  transform: translate(-50%, -50%);
+}
+
+/* `focus-ring-visible`'s 3 px ring, on the pointer the arrow keys move. */
+.react-colorful .react-colorful__interactive:focus-visible .react-colorful__pointer {
+  box-shadow:
+    0 0 0 1px var(--foreground),
+    0 0 0 4px var(--ring);
+}

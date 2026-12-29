@@ -1,3 +1,4 @@
+// @real-backend
 import type { Locator, Page } from '@playwright/test'
 
 import { expect, ipc, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'

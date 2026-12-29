@@ -15,6 +15,7 @@
 // tests' durations in a JSON-reporter run
 // (`npx playwright test --reporter=json > report.json`), kept in
 // e2e/spec-durations.json. A file the times do not know counts as their median.
+import { execFileSync } from 'node:child_process'
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -82,20 +83,15 @@ export function secondsFromReport(report) {
   )
 }
 
-/** `REAL_BACKEND_SPECS` in playwright.config.ts, which the bridge lane runs. */
-function realBackendSpecs() {
-  const config = readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8')
-  const list = /const REAL_BACKEND_SPECS = \[([^\]]*)\]/.exec(config)?.[1] ?? ''
-  const specs = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
-  if (specs.length === 0) throw new Error('playwright.config.ts: no REAL_BACKEND_SPECS list found')
-  return specs
-}
-
 /** Each spec file's seconds on the mock lane. */
 function mockLaneSeconds() {
   const seconds = JSON.parse(readFileSync(path.join(ROOT, DURATIONS), 'utf8'))
   // The mock lane runs a listed spec's `@mock-only` tests alone, a few seconds.
-  for (const spec of realBackendSpecs()) seconds[`e2e/${spec}`] = 0
+  const listed = execFileSync('bash', ['scripts/real-backend-specs.sh'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  for (const spec of listed.trim().split('\n')) seconds[spec] = 0
   return seconds
 }
 

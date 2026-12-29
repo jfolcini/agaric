@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -21,6 +21,7 @@ import { queryClient } from '@/lib/query-client'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
+import { useNavigationStore } from '@/stores/navigation'
 import type { SettingsTab } from '@/types/settings-tab'
 
 vi.mock('@tauri-apps/plugin-autostart', () => ({
@@ -86,6 +87,23 @@ it.each<[SettingsTab, string]>([
   expect(await axe(container)).toHaveNoViolations()
   // Again, now that the rows that wait for an answer are in: *Keep running* is one.
   expectSameRows()
+})
+
+it('lands on the row the command palette asks for, before it is open and while it is', async () => {
+  const landed = () => {
+    const rows = [...document.querySelectorAll('[data-slot="setting-row"][data-landed]')]
+    return rows.map(settingRowLabel)
+  }
+  const ask = (key: string) => {
+    const setting = SETTINGS_INDEX.find(({ labelKey }) => labelKey === key)
+    act(() => useNavigationStore.getState().setPendingSetting(setting ?? null))
+  }
+  ask('data.snapshotLabel')
+  render(<SettingsView />)
+  await waitFor(() => expect(landed()).toEqual([t('data.snapshotLabel')]))
+  expect(useNavigationStore.getState().pendingSetting).toBeNull()
+  ask('settings.zoomLabel')
+  await waitFor(() => expect(landed()).toEqual([t('settings.zoomLabel')]))
 })
 
 it.each([

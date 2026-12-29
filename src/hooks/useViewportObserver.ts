@@ -48,6 +48,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import { PRINT_FILL } from '@/lib/print-fill'
 import { scrollParentY } from '@/lib/scroll-parent'
 
 /**
@@ -130,7 +131,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
    * notified individually, so a single block's flip re-renders only that row.
    */
   const offscreenIdsRef = useRef<Set<string>>(new Set())
-  /** True between `beforeprint` and `afterprint`: no row is a placeholder then. */
+  /** True from `PRINT_FILL` or `beforeprint` to `afterprint`: no row is a placeholder then. */
   const printingRef = useRef(false)
   /**
    * The scroll container the observer uses as its root — the nearest VERTICAL
@@ -397,9 +398,11 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
     }
     const start = setPrinting(true)
     const end = setPrinting(false)
+    window.addEventListener(PRINT_FILL, start)
     window.addEventListener('beforeprint', start)
     window.addEventListener('afterprint', end)
     return () => {
+      window.removeEventListener(PRINT_FILL, start)
       window.removeEventListener('beforeprint', start)
       window.removeEventListener('afterprint', end)
     }

@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Following a link back to a page shows the page's Linked references as they
  * are now. Page to page, the panel stays mounted and only its query re-keys,

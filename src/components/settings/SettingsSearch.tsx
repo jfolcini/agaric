@@ -10,8 +10,12 @@ import { useTranslation } from 'react-i18next'
 
 import { Command, CommandItem, CommandList, CommandSearchInput } from '@/components/ui/command'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { isMobilePlatform } from '@/lib/platform'
-import { searchSettings, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
+import {
+  isOnThisDevice,
+  searchSettings,
+  SETTINGS_TAB_LABEL_KEYS,
+  type SettingEntry,
+} from '@/lib/settings-index'
 import type { SettingsTab } from '@/types/settings-tab'
 
 interface SettingsSearchProps {
@@ -31,10 +35,7 @@ export function SettingsSearch({
   const typed = query.trim()
   const searching = typed !== ''
   const found = searchSettings(typed).filter(
-    (entry) =>
-      !hidden.has(entry.tab) &&
-      !(entry.desktopOnly && isMobilePlatform()) &&
-      (entry.keyboardHints ?? keyboardHints) === keyboardHints,
+    (entry) => !hidden.has(entry.tab) && isOnThisDevice(entry, keyboardHints),
   )
 
   return (

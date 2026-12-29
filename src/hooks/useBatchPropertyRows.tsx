@@ -59,6 +59,7 @@ import {
   withListStyle,
 } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
+import { printWaitsFor } from '@/lib/print-fill'
 
 interface BatchPropertiesValue {
   /**
@@ -277,8 +278,7 @@ export function BatchPropertiesProvider({
       for (const id of idsToFetch) inFlight.delete(id)
       setLoading(inFlight.size > 0)
     }
-    commands
-      .getBatchProperties(idsToFetch)
+    printWaitsFor(commands.getBatchProperties(idsToFetch))
       .then(unwrap)
       .then((record) => {
         if (generation !== generationRef.current) return

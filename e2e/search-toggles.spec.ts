@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — search-view toggles + invalid-regex inline error
  *
