@@ -1125,9 +1125,25 @@ export function BlockTree({
     async (ids: string[], pick: PagePick, leaveLink: boolean) => {
       const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
       const move = { pageStore, ids, carried, pick, leaveLink, onCreatePage }
-      if (await moveToPickedPage(move)) clearSelected()
+      const edited = useBlockStore.getState().focusedBlockId
+      const shown = zoomedVisible.map(({ id }) => id)
+      if (!(await moveToPickedPage(move))) return
+      clearSelected()
+      // Once its block has gone, the caret goes on in the block after it, or else before it.
+      const { blocksById: left } = pageStore.getState()
+      const now = useBlockStore.getState().focusedBlockId
+      if (edited === null || left.has(edited) || (now !== null && now !== edited)) return
+      const at = shown.indexOf(edited)
+      const after = shown.slice(at + 1).find((id) => left.has(id))
+      const next = after ?? shown.slice(0, at).findLast((id) => left.has(id)) ?? null
+      rovingEditorRef.current?.unmount()
+      setFocused(next)
+      if (next === null) return
+      rovingEditorRef.current?.mount(next, left.get(next)?.content ?? '', {
+        cursorPlacement: after === undefined ? 'end' : 'start',
+      })
     },
-    [onCreatePage, pageStore, foldedSiblings, clearSelected],
+    [onCreatePage, pageStore, foldedSiblings, clearSelected, zoomedVisible, setFocused],
   )
   const cycleSelectionPriority = useCallback(
     async (ids: string[]) => {
