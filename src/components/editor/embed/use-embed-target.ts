@@ -35,6 +35,7 @@ import { commands } from '@/lib/bindings'
 import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { logger } from '@/lib/logger'
+import { printWaitsFor } from '@/lib/print-fill'
 import { requireActiveScope } from '@/lib/space-scope'
 import { shownTitle, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -95,7 +96,7 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
       }
     }
 
-    void (async () => {
+    const lookUp = async (): Promise<void> => {
       const scope = requireActiveScope(spaceId)
       // The space-scoped half. This is the authority on "does this target
       // exist, in THIS space, and is it alive" — `getBlock` is not.
@@ -167,7 +168,8 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
       }
 
       settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget, retry })
-    })()
+    }
+    void printWaitsFor(lookUp())
 
     return () => {
       cancelled = true
