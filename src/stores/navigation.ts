@@ -16,6 +16,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { safePersistStorage } from '@/lib/safe-persist-storage'
+import type { SettingEntry } from '@/lib/settings-index'
 import { createPerSpaceSlice } from '@/stores/createPerSpaceSlice'
 import type { JournalMode } from '@/stores/journal'
 import { LEGACY_SPACE_KEY } from '@/stores/space'
@@ -75,6 +76,8 @@ interface NavigationStore {
    * subscribes while mounted, so it lands even when Settings is already shown.
    */
   pendingSettingsTab: string | null
+  /** Handoff slot: the setting the palette opens, consumed by `SettingsView`. */
+  pendingSetting: SettingEntry | null
   /**
    * Handoff slot: the property key whose unfit values Settings › Properties
    * opens, consumed by `UnfitPropertyValues`.
@@ -101,6 +104,8 @@ interface NavigationStore {
   setPendingPageBrowserFilter: (q: string | null) => void
   /** Write or clear the pending Settings-tab handoff slot. */
   setPendingSettingsTab: (tab: string | null) => void
+  /** Write or clear the pending setting handoff slot. */
+  setPendingSetting: (setting: SettingEntry | null) => void
   /** Write or clear the pending property-review handoff slot. */
   setPendingPropertyReview: (key: string | null) => void
   /** Write or clear the pending page-history handoff slot. */
@@ -215,6 +220,7 @@ export const useNavigationStore = create<NavigationStore>()(
       selectedBlockId: null,
       pendingPageBrowserFilter: null,
       pendingSettingsTab: null,
+      pendingSetting: null,
       pendingPropertyReview: null,
       pendingHistoryPage: null,
       navHistoryBySpace: {},
@@ -237,6 +243,10 @@ export const useNavigationStore = create<NavigationStore>()(
 
       setPendingSettingsTab: (tab: string | null) => {
         set({ pendingSettingsTab: tab })
+      },
+
+      setPendingSetting: (setting: SettingEntry | null) => {
+        set({ pendingSetting: setting })
       },
 
       setPendingPropertyReview: (key: string | null) => {

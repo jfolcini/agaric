@@ -7,6 +7,7 @@ import { axe } from 'vitest-axe'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { pageNameHandlers } from '@/__tests__/helpers/page-names'
 import { SearchSheet } from '@/components/mobile/SearchSheet'
 import { t } from '@/lib/i18n'
 import { getPinnedSearchScope, setPinnedSearchScope } from '@/lib/pinned-search-scope'
@@ -95,7 +96,9 @@ function resetStores() {
 describe('SearchSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(invoke).mockImplementation(mockInvokeCommands({ list_all_tags_in_space: () => [] }))
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({ list_all_tags_in_space: () => [], ...pageNameHandlers() }),
+    )
     localStorage.clear()
     resetStores()
     mockedSearchBlocksPartitioned.mockResolvedValue({

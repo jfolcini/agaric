@@ -19,7 +19,8 @@ import { exceedsThreshold, isInsideEditableText, LONG_PRESS_DELAY } from '@/lib/
  * one's) started by the same `touchstart`, so the menu never waits on dnd-kit
  * state. Inside the mounted editor's contenteditable the native long-press owns
  * the gesture (word selection, the touch route to the selection bubble), so
- * neither starts there: `isInsideEditableText` gates both.
+ * neither starts there, and the `contextmenu` it sends with the selected word
+ * is left alone: `isInsideEditableText` gates all three.
  *
  * Android fires a native `contextmenu` at its own long-press timeout (400 ms
  * by default, racing both timers). `handleContextMenu` suppresses it and
@@ -158,6 +159,8 @@ export function useBlockTouchLongPress({
         cancelPress()
         return
       }
+      const { pointerType } = e.nativeEvent as PointerEvent
+      if (pointerType === 'touch' && isInsideEditableText(e.target)) return
       // Always suppress the browser's own menu — even mid-drag, where letting
       // the native menu through would be strictly worse than showing nothing.
       e.preventDefault()

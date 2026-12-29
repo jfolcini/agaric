@@ -55,6 +55,11 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
 
     const sheet = await openSearchSheet(page)
 
+    // The segments end before the ×.
+    const segment = await page.getByTestId('search-sheet-segment-all-pages').boundingBox()
+    const close = await sheet.getByRole('button', { name: 'Close' }).boundingBox()
+    expect((segment?.x ?? 0) + (segment?.width ?? 0)).toBeLessThanOrEqual(close?.x ?? 0)
+
     // Embedded palette body present.
     const paletteInput = page.getByTestId('command-palette-input')
     await expect(paletteInput).toBeVisible()

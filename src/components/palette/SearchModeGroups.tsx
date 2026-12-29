@@ -58,16 +58,20 @@ export function SearchModeGroups({
               }
             />
             <span className="flex-1 truncate">{displayPageTitle(group.pageTitle)}</span>
-            {group.hasPageNameMatch && (
+            {(group.hasPageNameMatch || group.alias !== undefined) && (
               // Render the title-match signal as a small
               // pill so it reads as metadata rather than as
               // an accidental subtitle. Matches Linear's match-source
               // pill convention.
               <span
                 className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
-                data-testid="palette-title-match-tag"
+                data-testid={
+                  group.hasPageNameMatch ? 'palette-title-match-tag' : 'palette-alias-match-tag'
+                }
               >
-                {t('palette.titleMatchTag')}
+                {group.hasPageNameMatch || group.alias === undefined
+                  ? t('palette.titleMatchTag')
+                  : t('newPageDialog.aliasOf', { alias: group.alias })}
               </span>
             )}
           </CommandItem>

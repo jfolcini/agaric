@@ -18,6 +18,7 @@ import { useIsReadingAloud, useReadAloudSupported } from '@/hooks/useReadAloud'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMobilePlatform } from '@/lib/platform'
+import { isOnThisDevice, searchSettings } from '@/lib/settings-index'
 import { wordsBegin } from '@/lib/word-starts'
 import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
@@ -47,7 +48,10 @@ function ShortcutChips({ shortcutId }: { shortcutId: string }): React.ReactEleme
   )
 }
 
-type RenderedCommand = Pick<PaletteCommandSpec, 'id' | 'category' | 'icon' | 'shortcutId'> & {
+type RenderedCommand = Pick<
+  PaletteCommandSpec,
+  'id' | 'category' | 'icon' | 'shortcutId' | 'setting'
+> & {
   label: string
   keywords: string
   run: () => void
@@ -81,6 +85,7 @@ function useOfferedCommands(
     }
     return allPaletteCommands()
       .filter((c) => c.requires === undefined || offered[c.requires])
+      .filter((c) => c.setting === undefined || isOnThisDevice(c.setting, keyboard))
       .map((c) => {
         const rendered: RenderedCommand = {
           id: c.id,
@@ -91,6 +96,7 @@ function useOfferedCommands(
           run: () => c.run({ onClose, onEscalate }),
         }
         if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
+        if (c.setting !== undefined) rendered.setting = c.setting
         return rendered
       })
   }, [t, onEscalate, onClose, speech, reading, keyboard, phoneLayout, online, syncing, bookmarked])
@@ -117,6 +123,19 @@ function CommandRow({ command: c }: { command: RenderedCommand }): React.ReactEl
   )
 }
 
+/** The commands `isNamed` keeps, and what the search of Settings finds besides for `typed`. */
+function findCommands(
+  commands: readonly RenderedCommand[],
+  typed: string,
+  isNamed: (c: RenderedCommand) => boolean,
+): { named: readonly RenderedCommand[]; settings: readonly RenderedCommand[] } {
+  const named = commands.filter((c) => c.category !== 'setting' && isNamed(c))
+  const settings = searchSettings(typed).flatMap(
+    (entry) => commands.find((c) => c.setting === entry && !named.includes(c)) ?? [],
+  )
+  return { named, settings }
+}
+
 const MIN_TYPED = 3
 const MAX_MATCHING = 3
 
@@ -132,9 +151,10 @@ export function useMatchingCommands(
 ): readonly RenderedCommand[] {
   const commands = useOfferedCommands(onClose, onEscalate, t)
   if (typed.length < MIN_TYPED) return []
-  return commands
-    .filter((c) => wordsBegin(typed, `${c.label} ${c.keywords}`))
-    .slice(0, MAX_MATCHING)
+  const { named, settings } = findCommands(commands, typed, (c) =>
+    wordsBegin(typed, `${c.label} ${c.keywords}`),
+  )
+  return [...named, ...settings].slice(0, MAX_MATCHING)
 }
 
 export function MatchingCommands({
@@ -186,16 +206,17 @@ export function CommandsModeBody({
   // off another character (so `>set` filtered as `et`, missing the
   // `go-settings` row).
   const query = useCommandPaletteStore((s) => s.query)
-  const filter = query.toLowerCase().trim()
+  // The first open's list stays whole while the first letters wait for their answer.
+  const filter = navigateOnly ? '' : query.toLowerCase().trim()
 
   const commands = useOfferedCommands(onClose, onEscalate, t)
-  const filtered = useMemo(
+  const { named, settings } = useMemo(
     () =>
-      filter.length === 0
-        ? commands
-        : commands.filter(
-            (c) => c.label.toLowerCase().includes(filter) || wordsBegin(filter, c.keywords),
-          ),
+      findCommands(
+        commands,
+        filter,
+        (c) => c.label.toLowerCase().includes(filter) || wordsBegin(filter, c.keywords),
+      ),
     [commands, filter],
   )
 
@@ -216,16 +237,16 @@ export function CommandsModeBody({
       .filter((c): c is (typeof commands)[number] => c != null)
   }, [recents, commands, filter, navigateOnly])
 
-  if (filtered.length === 0 && recentRows.length === 0) {
+  if (named.length + settings.length + recentRows.length === 0) {
     return (
       <CommandEmpty data-testid="palette-commands-empty">{t('palette.commandsEmpty')}</CommandEmpty>
     )
   }
 
-  const navigateItems = filtered.filter(
+  const navigateItems = named.filter(
     (c) => c.category === 'navigate' && !(navigateOnly && c.id.startsWith('settings-')),
   )
-  const actionItems = navigateOnly ? [] : filtered.filter((c) => c.category === 'action')
+  const actionItems = navigateOnly ? [] : named.filter((c) => c.category === 'action')
 
   return (
     <>
@@ -265,6 +286,13 @@ export function CommandsModeBody({
       {actionItems.length > 0 && (
         <CommandGroup heading={t('palette.cmdGroupAction')} data-testid="palette-commands-action">
           {actionItems.map((c) => (
+            <CommandRow key={c.id} command={c} />
+          ))}
+        </CommandGroup>
+      )}
+      {settings.length > 0 && (
+        <CommandGroup heading={t('sidebar.settings')} data-testid="palette-commands-settings">
+          {settings.map((c) => (
             <CommandRow key={c.id} command={c} />
           ))}
         </CommandGroup>

@@ -118,7 +118,7 @@ export function ImageResizeToolbar({
 
   return (
     <div
-      className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-10 flex items-center gap-1 rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
+      className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-10 flex items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
       data-testid="image-resize-toolbar"
     >
       <ToggleGroup
