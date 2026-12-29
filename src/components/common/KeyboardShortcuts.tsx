@@ -358,12 +358,18 @@ export function KeyboardShortcuts({
                       </tr>
                       {group.shortcuts.map((shortcut) => (
                         <tr
-                          key={`${shortcut.keys}-${shortcut.condition ?? ''}`}
+                          key={`${shortcut.keys}-${shortcut.condition ?? ''}-${shortcut.description}`}
                           className="border-b last:border-0"
                         >
                           <td className="py-3 pr-4">
                             <span className="inline-flex flex-wrap items-center gap-1">
-                              <Kbd keys={shortcut.keys} size="md" />
+                              {shortcut.keys === '' ? (
+                                <span className="text-muted-foreground">
+                                  {t('keyboard.settings.noKey')}
+                                </span>
+                              ) : (
+                                <Kbd keys={shortcut.keys} size="md" />
+                              )}
                               {shortcut.condition && (
                                 <small className="text-xs text-muted-foreground font-normal">
                                   {t(shortcut.condition)}

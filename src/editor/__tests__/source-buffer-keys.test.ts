@@ -29,6 +29,9 @@ let editor: Editor | null = null
 
 beforeEach(() => {
   localStorage.clear()
+  // The two have no default key.
+  setCustomShortcut('indentBlock', 'Ctrl + Shift + Arrow Right')
+  setCustomShortcut('dedentBlock', 'Ctrl + Shift + Arrow Left')
 })
 
 afterEach(() => {
@@ -99,7 +102,7 @@ describe('indent and dedent', () => {
     expect(ed.state.selection.from).toBe(at(ed, 1, 4))
   })
 
-  it('the catalog’s indent chord indents every block a selection touches, not one it ends at the start of', () => {
+  it('the key set for indenting indents every block a selection touches, not one it ends at the start of', () => {
     const ed = build([
       ['- a', A],
       ['- b', B],
@@ -226,7 +229,7 @@ describe('indent and dedent', () => {
     expect(lines(ed)).toEqual(rows)
   })
 
-  it('with Tab indents blocks off, Tab is left to the browser and the chord still indents', () => {
+  it('with Tab indents blocks off, Tab is left to the browser and the key set for it still indents', () => {
     writePreference(PREFERENCES.tabIndentsBlocks, false)
     const ed = build([
       ['- a', A],

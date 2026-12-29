@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import { focusCursorRow, useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
 import { TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
+import { setCustomShortcut } from '@/lib/keyboard-config'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 
@@ -88,6 +89,9 @@ describe('a key on ticked blocks', () => {
     ['Backspace', { key: 'Backspace' }, ['onDelete']],
   ])('%s acts on all of them, once', async (_name, key, action) => {
     localStorage.setItem(TAB_INDENTS_BLOCKS_KEY, 'true')
+    // Neither has a default key.
+    setCustomShortcut('indentBlock', 'Ctrl + Shift + Arrow Right')
+    setCustomShortcut('dedentBlock', 'Ctrl + Shift + Arrow Left')
     const { done } = mountTree(['A', 'B', 'C'])
     tick('A', 'B')
     expect(press(key)).toBe(true)

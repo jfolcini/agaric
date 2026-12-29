@@ -7,7 +7,8 @@ Rebindable entries are user-customisable in Settings → Keyboard and persist in
 Representative scope rules (see [Keyboard](../features/keyboard.md) for the current default-binding catalog):
 
 - **Editor** — block split / merge, collapse, mark toggles, link insertion, and the slash menu.
-  `Tab` / `Shift+Tab` indent / dedent by default; users can restore browser focus navigation in Settings → Editor, while `Ctrl+Shift+Arrow` remains available.
+  `Tab` / `Shift+Tab` indent / dedent by default; users can restore browser focus navigation in Settings → Editor, and give indent and dedent keys of their own.
+  A chord every text field knows (`Ctrl+Shift+←` / `→`) stays the text's: no action takes it by default.
 - **Formatting** — bold / italic / strike / code / highlight + heading levels + code block.
 - **Search and navigation** — `Ctrl+F` finds within the current page, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.

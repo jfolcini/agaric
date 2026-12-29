@@ -50,7 +50,7 @@ test.describe('Zoom in the navigation history @editor @pages', () => {
 
     // The third block under the second, so the second has a child to zoom into.
     await focusBlockById(page, childId)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     await expect
       .poll(() => blockRow(page, childId).evaluate((el) => getComputedStyle(el).paddingLeft))
       .not.toBe('0px')

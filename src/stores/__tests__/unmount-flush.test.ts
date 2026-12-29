@@ -171,6 +171,29 @@ describe('settlePendingSaves', () => {
     await expect(settlePendingSaves('BLOCK')).resolves.toBeUndefined()
   })
 
+  // The cleanup of the blank block it leaves would else delete it, first line and all.
+  it('waits for a split until it has written every line', async () => {
+    const split = deferred<boolean>()
+    runUnmountFlush({
+      blockId: 'BLOCK',
+      loaded: '',
+      changed: 'a\n\nb',
+      base: '',
+      edit: () => Promise.resolve(true),
+      splitBlock: () => split.promise,
+      rootParentId: null,
+    })
+    let settled = false
+    const waiting = settlePendingSaves('BLOCK').then(() => {
+      settled = true
+    })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    split.resolve(true)
+    await waiting
+  })
+
   it('a plain edit, which writes its text synchronously, registers nothing', async () => {
     const { result } = run('', 'plain text')
     await expect(settlePendingSaves('BLOCK')).resolves.toBeUndefined()

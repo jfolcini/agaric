@@ -220,6 +220,20 @@ export function createSuggestionRenderer(
     )
   }
 
+  /**
+   * `aria-expanded` while there is something to choose, or may yet be: both
+   * modes' keymaps leave Enter and Tab to the picker only then
+   * (`pickerHasChoice`).
+   */
+  function showChoice() {
+    const dom = editorRef?.view?.dom
+    if (!(dom instanceof HTMLElement)) return
+    dom.setAttribute(
+      'aria-expanded',
+      String(latest?.loading === true || (latest?.items.length ?? 0) > 0),
+    )
+  }
+
   /** Show the popup once it has results; plays the entry animation once. */
   function reveal() {
     if (!popup) return
@@ -377,6 +391,7 @@ export function createSuggestionRenderer(
       popup.append(renderer.element)
       latest = props
       shownItems = props.items
+      showChoice()
       if (!props.loading) reveal()
       reposition()
       const editorDom = props.editor?.view?.dom
@@ -414,6 +429,7 @@ export function createSuggestionRenderer(
         return
       }
       latest = props
+      showChoice()
       if (heldPick?.query !== props.query) dropHeldPick()
       // The trigger stays put while the query grows, so this moves the popup
       // only when the query wraps the trigger onto another line without the

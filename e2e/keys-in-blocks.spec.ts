@@ -1,0 +1,613 @@
+// @real-backend
+
+import type { Page } from '@playwright/test'
+
+import {
+  activeSuggestionPopup,
+  caretSettled,
+  expect,
+  focusBlockById,
+  ipc,
+  openPage,
+  openPageInNewTab,
+  outlastUndoGroup,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
+import {
+  backendBlocks,
+  caret,
+  modeSwitch,
+  openPageByTitle,
+  PAGE_EDITOR,
+  SCOPE,
+  seedPage,
+} from './page-mode'
+
+/**
+ * Enter, Backspace, Delete, the arrows and word selection do in blocks what they do in any
+ * editor, and no key loses a word, a sub-item, a task or a date. Each test reads what is stored
+ * (#8029).
+ */
+
+type Mode = 'Blocks' | 'Page'
+type Row = readonly [depth: number, text: string]
+const MODES = ['Blocks', 'Page'] as const
+const TITLE = 'Keys in blocks'
+
+const editor = (page: Page) => page.locator('[data-testid="block-editor"] [contenteditable="true"]')
+
+/** A new page of `rows`, open in `mode`; the page's id and its blocks'. */
+async function open(page: Page, mode: Mode, rows: readonly Row[]) {
+  const seeded = await seedPage(page, TITLE, rows)
+  await show(page, mode)
+  return seeded
+}
+
+async function show(page: Page, mode: Mode): Promise<void> {
+  await settleBackend(page)
+  await openPageByTitle(page, TITLE)
+  if (mode === 'Blocks') return
+  await modeSwitch(page, 'Page').click()
+  await page.locator(PAGE_EDITOR).waitFor()
+}
+
+/** Edit block `index` of `ids` with the caret `at` that many characters, or with `to` that range selected. */
+async function edit(
+  page: Page,
+  mode: Mode,
+  ids: string[],
+  index: number,
+  at: number | 'end',
+  to?: number,
+): Promise<void> {
+  if (mode === 'Page') {
+    await caret(page, index, at, to === undefined ? undefined : { index, offset: to })
+    return
+  }
+  if ((await editor(page).count()) === 0 || (await editing(page)) !== ids[index]) {
+    await focusBlockById(page, ids[index] as string)
+  }
+  await editor(page).evaluate(
+    (el, { from, until }) => {
+      const { editor: tiptap } = el as HTMLElement & {
+        editor: {
+          state: { doc: { content: { size: number } } }
+          commands: { setTextSelection: (at: { from: number; to: number }) => boolean }
+        }
+      }
+      const pos = (offset: number | 'end') =>
+        offset === 'end' ? tiptap.state.doc.content.size - 1 : offset + 1
+      tiptap.commands.setTextSelection({ from: pos(from), to: pos(until ?? from) })
+    },
+    { from: at, until: to },
+  )
+}
+
+/** The id of the block being edited in block mode. */
+const editing = (page: Page) =>
+  page
+    .locator('[data-block-id]', { has: editor(page) })
+    .last()
+    .getAttribute('data-block-id')
+
+/** What is stored, a line per block: `>` per level, the text, and its task state. */
+async function stored(page: Page, pageId: string): Promise<string[]> {
+  const blocks = await backendBlocks(page, pageId)
+  const { blocks: rows } = await ipc<{ blocks: { id: string; todo_state: string | null }[] }>(
+    page,
+    'load_page_subtree',
+    { rootBlockId: pageId, scope: SCOPE },
+  )
+  const task = new Map(rows.map((row) => [row.id, row.todo_state]))
+  return blocks.map(({ id, depth, text }) => {
+    const state = task.get(id)
+    return `${'>'.repeat(depth)}${text}${state ? ` {${state}}` : ''}`
+  })
+}
+
+const expectStored = (page: Page, pageId: string, lines: string[]) =>
+  expect.poll(() => stored(page, pageId)).toEqual(lines)
+
+const setTask = (page: Page, blockId: string, state = 'TODO') =>
+  ipc(page, 'set_todo_state', { blockId, state })
+
+async function rowOf(page: Page, pageId: string, blockId: string) {
+  const { blocks } = await ipc<{
+    blocks: { id: string; content: string; due_date: string | null; priority: string | null }[]
+  }>(page, 'load_page_subtree', { rootBlockId: pageId, scope: SCOPE })
+  return blocks.find(({ id }) => id === blockId)
+}
+
+const selected = (page: Page) => page.evaluate(() => String(document.getSelection()))
+
+test.beforeEach(async ({ page }) => {
+  await waitForBoot(page)
+})
+
+for (const mode of MODES) {
+  test.describe(`${mode} mode: the keys of any editor @editor @pages`, () => {
+    test('Enter at the start of a line makes room above it and leaves the line whole', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, mode, [
+        [0, 'Trip to Rome'],
+        [1, 'Hotel'],
+        [0, '## Plans'],
+        [1, 'Museum'],
+      ])
+      await edit(page, mode, ids, 0, 0)
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('A ')
+      await page.keyboard.press('Home')
+      await page.keyboard.press('ArrowUp')
+      await caretSettled(page)
+      await page.keyboard.type('Travel')
+      await edit(page, mode, ids, mode === 'Page' ? 3 : 2, 0)
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('B ')
+      await page.keyboard.press('Home')
+      await page.keyboard.press('ArrowUp')
+      await caretSettled(page)
+      await page.keyboard.type('Later')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, [
+        'Travel',
+        'A Trip to Rome',
+        '>Hotel',
+        'Later',
+        '## B Plans',
+        '>Museum',
+      ])
+      const after = await backendBlocks(page, pageId)
+      expect(after.find(({ id }) => id === ids[0])?.text).toBe('A Trip to Rome')
+      expect(after.find(({ id }) => id === ids[2])?.text).toBe('## B Plans')
+    })
+
+    test('Enter at the start of a task keeps its date and its state', async ({ page }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Pay rent']])
+      const [taskId = ''] = ids
+      await setTask(page, taskId, 'DOING')
+      await ipc(page, 'set_due_date', { blockId: taskId, date: '2026-12-31' })
+      await show(page, mode)
+      await edit(page, mode, ids, 0, 0)
+      await page.keyboard.press('Enter')
+      await expectStored(page, pageId, [' {TODO}', 'Pay rent {DOING}'])
+      expect(await rowOf(page, pageId, taskId)).toMatchObject({
+        content: 'Pay rent',
+        due_date: '2026-12-31',
+      })
+    })
+
+    test('Backspace takes back an Enter at the start: the line keeps its date and its links', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Pay rent']])
+      const link = `see ((${ids[0]}))`
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content: link,
+        parentId: pageId,
+        index: null,
+        scope: SCOPE,
+      })
+      await ipc(page, 'set_due_date', { blockId: ids[0], date: '2027-01-15' })
+      await show(page, mode)
+      await edit(page, mode, ids, 0, 0)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('Re')
+
+      await expectStored(page, pageId, ['RePay rent', link])
+      expect(await rowOf(page, pageId, ids[0] as string)).toMatchObject({ due_date: '2027-01-15' })
+    })
+
+    test('Enter after a list with no result starts the next line and keeps the words', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, mode, [[0, 'first']])
+      await edit(page, mode, ids, 0, 'end')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('see /zzqq', { delay: 25 })
+      await expect(activeSuggestionPopup(page)).toContainText('No results')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('next thing', { delay: 25 })
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['first', 'see /zzqq', 'next thing'])
+    })
+
+    test('Enter replaces the selected words', async ({ page }) => {
+      const { pageId, ids } = await open(page, mode, [[0, 'one two three']])
+      await edit(page, mode, ids, 0, 4, 7)
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('X')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['one ', 'X three'])
+    })
+
+    test('Ctrl+Shift+arrow selects a word and the line stays where it is', async ({ page }) => {
+      const { pageId, ids } = await open(page, mode, [
+        [0, 'above'],
+        [0, 'one two three'],
+      ])
+      await edit(page, mode, ids, 1, 'end')
+      await page.keyboard.press('Control+Shift+ArrowLeft')
+      await expect.poll(() => selected(page)).toBe('three')
+      await page.keyboard.press('Control+Shift+ArrowLeft')
+      await expect.poll(() => selected(page)).toBe('two three')
+      await page.keyboard.press('Control+Shift+ArrowRight')
+      await expect.poll(async () => (await selected(page)).trim()).toBe('three')
+      await expectStored(page, pageId, ['above', 'one two three'])
+    })
+
+    test('Backspace at the start of a task takes the checkbox off, then joins', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [
+        [0, 'Call the yard'],
+        [0, 'Pay the dues'],
+      ])
+      const taskId = ids[1] as string
+      await setTask(page, taskId)
+      await ipc(page, 'set_priority', { blockId: taskId, level: '1' })
+      await ipc(page, 'set_due_date', { blockId: taskId, date: '2026-12-31' })
+      await show(page, mode)
+      await edit(page, mode, ids, 1, 0)
+      await page.keyboard.press('Backspace')
+      await expectStored(page, pageId, ['Call the yard', 'Pay the dues'])
+      expect(await rowOf(page, pageId, taskId)).toMatchObject({
+        due_date: '2026-12-31',
+        priority: '1',
+      })
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('|')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['Call the yard|Pay the dues'])
+    })
+
+    test('Delete at the end of a line joins the next one, a task after its checkbox', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [
+        [0, 'Call the '],
+        [0, 'harbour'],
+        [1, 'at noon'],
+        [0, 'Pay the dues'],
+      ])
+      await setTask(page, ids[3] as string)
+      await show(page, mode)
+      await edit(page, mode, ids, 0, 'end')
+      await page.keyboard.press('Delete')
+      await page.keyboard.type('|')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['Call the |harbour', '>at noon', 'Pay the dues {TODO}'])
+      await edit(page, mode, [ids[0] as string, ids[2] as string], 1, 'end')
+      await page.keyboard.press('Delete')
+      await expectStored(page, pageId, ['Call the |harbour', '>at noon', 'Pay the dues'])
+      await page.keyboard.press('Delete')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['Call the |harbour', '>at noonPay the dues'])
+    })
+
+    test('Enter on an empty indented line moves it out a level at a time', async ({ page }) => {
+      const { pageId, ids } = await open(page, mode, [
+        [0, 'Groceries'],
+        [1, 'Dairy'],
+        [2, 'Milk'],
+      ])
+      await edit(page, mode, ids, 2, 'end')
+      for (let press = 0; press < 3; press += 1) await page.keyboard.press('Enter')
+      await page.keyboard.type('Next topic')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['Groceries', '>Dairy', '>>Milk', 'Next topic'])
+    })
+
+    test('Ctrl+Tab goes to the next tab from inside the text', async ({ page }) => {
+      await seedPage(page, 'Another page', [[0, 'elsewhere']])
+      const { pageId, ids } = await open(page, mode, [
+        [0, 'above'],
+        [0, 'below'],
+      ])
+      const tabs = page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')
+      await openPageInNewTab(page, 'Another page')
+      await expect(tabs).toHaveCount(2)
+      await tabs.nth(0).click()
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
+      if (mode === 'Page') await page.locator(PAGE_EDITOR).waitFor()
+      await edit(page, mode, ids, 1, 'end')
+      await page.keyboard.press('Control+Tab')
+      await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expectStored(page, pageId, ['above', 'below'])
+    })
+  })
+}
+
+test('a heading key keeps the selection over a quote and a list @editor @pages', async ({
+  page,
+}) => {
+  const { pageId } = await open(page, 'Page', [
+    [0, 'my intro'],
+    [0, '> quoted words'],
+    [0, '- one\n- two'],
+    [0, 'last'],
+  ])
+  await caret(page, 0, 3, { index: 2, offset: 'end' })
+  const words = (await selected(page)).replaceAll(/\s+/g, ' ')
+  expect(words).toBe('intro quoted words one two')
+  await page.keyboard.press('Control+Alt+2')
+  await expect.poll(async () => (await stored(page, pageId))[1]).toBe('## quoted words')
+  expect((await selected(page)).replaceAll(/\s+/g, ' ')).toBe(words)
+})
+
+test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
+  test('words typed on a new line are stored when the block is left at once', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [[0, 'first']])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Enter')
+    // Two paragraphs in one block, as a paste into a list or an Enter inside it leaves them.
+    await editor(page).evaluate((el) => {
+      const { commands } = (
+        el as HTMLElement & { editor: { commands: { insertContent: (c: unknown) => boolean } } }
+      ).editor
+      commands.insertContent([
+        { type: 'paragraph', content: [{ type: 'text', text: 'done' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'next thing' }] },
+      ])
+    })
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['first', 'done', 'next thing'])
+  })
+
+  test('Backspace takes back an Enter at the start of a dated task', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Pay rent']])
+    await setTask(page, ids[0] as string)
+    await ipc(page, 'set_due_date', { blockId: ids[0], date: '2027-01-15' })
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.press('Enter')
+    await expectStored(page, pageId, [' {TODO}', 'Pay rent {TODO}'])
+    // The first takes the line's checkbox off, the second the empty task above, whose checkbox it gets.
+    await page.keyboard.press('Backspace')
+    await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
+    await outlastUndoGroup()
+    await page.keyboard.press('Backspace')
+
+    await expectStored(page, pageId, ['Pay rent {TODO}'])
+    expect(await rowOf(page, pageId, ids[0] as string)).toMatchObject({ due_date: '2027-01-15' })
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
+  })
+
+  for (const key of ['Tab', 'ArrowUp']) {
+    test(`${key} at once after a taken back Enter loses nothing`, async ({ page }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'Alpha'],
+        [0, 'Beta'],
+        [1, 'kid'],
+      ])
+      await edit(page, 'Blocks', ids, 1, 0)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press(key)
+      if (key === 'Tab') {
+        await expectStored(page, pageId, ['Alpha', '>Beta', '>>kid'])
+        return
+      }
+      await page.keyboard.type('word')
+      await page.keyboard.press('Escape')
+      await settleBackend(page)
+      // The arrow reaches the empty line or, once that is gone, Alpha.
+      const text = await stored(page, pageId)
+      expect(text.join(' ')).toMatch(/^(Alpha word|wordAlpha|Alphaword) Beta >kid$/)
+    })
+  }
+
+  test('one Ctrl+Z after a taken back Enter gives the numbered line back and takes the number off', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Beta']])
+    const style = async (id: string) =>
+      (await ipc<{ key: string }[]>(page, 'get_properties', { blockId: id })).some(
+        ({ key }) => key === 'listStyle',
+      )
+    await ipc(page, 'set_property', {
+      blockId: ids[0],
+      key: 'listStyle',
+      value: {
+        value_text: 'ordered',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.press('Enter')
+    await expectStored(page, pageId, ['', 'Beta'])
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => style(ids[0] as string)).toBe(false)
+    await outlastUndoGroup()
+    await page.keyboard.press('Backspace')
+    await expectStored(page, pageId, ['Beta'])
+    await expect.poll(() => style(ids[0] as string)).toBe(true)
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, ['', 'Beta'])
+    await expect.poll(() => style(ids[0] as string)).toBe(false)
+  })
+
+  test('Enter before a typed property shows what is stored of the line', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [[0, 'red']])
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.type('color:: ')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await expect(editor(page)).toHaveText('')
+    await page.keyboard.type('!')
+    await expectStored(page, pageId, ['', '!'])
+  })
+
+  test('zooming into an empty line leaves a line to write on', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [[0, 'Alpha']])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await settleBackend(page)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('hello words')
+    await expectStored(page, pageId, ['Alpha', '', '>hello words'])
+    // The same from the line the zoom made.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Alt+.')
+    await settleBackend(page)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('and more')
+    await expectStored(page, pageId, ['Alpha', '', '>hello words', '>', '>>and more'])
+  })
+
+  test('the arrows step from the end of a line to the start of the next and back', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => editing(page)).toBe(ids[1])
+    await caretSettled(page)
+    await page.keyboard.type('+')
+    await expect(editor(page)).toHaveText('+two')
+    await edit(page, 'Blocks', ids, 1, 0)
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(() => editing(page)).toBe(ids[0])
+    await caretSettled(page)
+    await page.keyboard.type('+')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['one+', '+two'])
+  })
+
+  test('Delete on an empty line takes the line away and keeps the next as it is', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [
+      [0, 'gone'],
+      [0, 'Pay the dues'],
+      [1, 'by card'],
+    ])
+    await setTask(page, ids[1] as string)
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 0, 0, 4)
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Delete')
+    await page.keyboard.type('+')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['+Pay the dues {TODO}', '>by card'])
+  })
+
+  test('Delete joins nothing before a divider, code or a folded line', async ({ page }) => {
+    const rows: Row[] = [
+      [0, 'a'],
+      [0, '---'],
+      [0, 'b'],
+      [0, '```\ncode\n```'],
+      [0, 'c'],
+      [0, 'folded'],
+      [1, 'hidden'],
+    ]
+    const { pageId, ids } = await open(page, 'Blocks', rows)
+    const texts = rows.map(([depth, text]) => '>'.repeat(depth) + text)
+    await edit(page, 'Blocks', ids, 5, 'end')
+    await page.keyboard.press('Control+.')
+    await page.keyboard.press('Escape')
+    for (const index of [0, 2, 4]) {
+      await edit(page, 'Blocks', ids, index, 'end')
+      await page.keyboard.press('Delete')
+      await page.keyboard.type('|')
+      await page.keyboard.press('Escape')
+      texts[index] += '|'
+      await expectStored(page, pageId, texts)
+    }
+  })
+
+  test('one Ctrl+Z takes back a Delete that joined two lines', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, 'two'],
+      [1, 'under two'],
+    ])
+    await outlastUndoGroup()
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Delete')
+    await expectStored(page, pageId, ['onetwo', '>under two'])
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, ['one', 'two', '>under two'])
+  })
+
+  test('one Ctrl+Z takes back an Enter at the start of a line', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [[0, 'one']])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.type(' two')
+    await expectStored(page, pageId, ['one two'])
+    await outlastUndoGroup()
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.press('Enter')
+    await expectStored(page, pageId, ['', 'one two'])
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, ['one two'])
+  })
+
+  for (const [way, leave] of [
+    [
+      'Escape',
+      async (page: Page) => {
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+      },
+    ],
+    ['Home', (page: Page) => page.getByRole('button', { name: 'Exit zoom' }).click()],
+    ['another page', (page: Page) => openPage(page, 'Getting Started')],
+  ] as const) {
+    test(`a look inside a line with nothing under it, left by ${way}, writes nothing`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'one'],
+        [0, 'two'],
+      ])
+      await edit(page, 'Blocks', ids, 0, 'end')
+      await page.keyboard.press('Alt+.')
+      await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+      await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      await leave(page)
+      await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
+      await expectStored(page, pageId, ['one', 'two'])
+      await page.keyboard.press('Control+z')
+      await settleBackend(page)
+      await expectStored(page, pageId, ['one', 'two'])
+    })
+  }
+
+  test('zooming in and out keeps the caret in the text', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'Packing'],
+      [1, 'socks'],
+      [1, 'maps'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await expect(editor(page)).toBeFocused()
+    await caretSettled(page)
+    await page.keyboard.type('+')
+    await expect(editor(page)).toHaveText('+socks')
+    // Out of the block, out of its selection, out of the zoom.
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press('Escape')
+    await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
+    await expect.poll(() => editing(page)).toBe(ids[0])
+    await expect(editor(page)).toBeFocused()
+    await expectStored(page, pageId, ['Packing', '>+socks', '>maps'])
+  })
+})

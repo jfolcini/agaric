@@ -211,6 +211,12 @@ test.describe('page mode’s structure keys (#5691) @editor @pages', () => {
     const tabSwitch = page.getByRole('switch', { name: 'Tab indents blocks' })
     await tabSwitch.click()
     await expect(tabSwitch).not.toBeChecked()
+    // Indent has no key of its own beside Tab until the user sets one.
+    await openSettingsTab(page, 'Keyboard')
+    await page.getByRole('button', { name: 'Edit shortcut for Indent block' }).click()
+    await page.getByPlaceholder('Type new key binding...').fill('Ctrl + Alt + J')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Customized')).toBeVisible()
     await openInPageMode(page, 'Tab moves focus', 2)
 
     await caret(page, 1, 'end')
@@ -224,7 +230,7 @@ test.describe('page mode’s structure keys (#5691) @editor @pages', () => {
     ])
 
     await caret(page, 1, 'end')
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Control+Alt+j')
     const indented = [
       { id: ids[0], depth: 0, text: 'alpha' },
       { id: ids[1], depth: 1, text: 'beta' },

@@ -10,7 +10,7 @@
  *    that appears above the editor when a block is zoomed via the context
  *    menu's "Zoom in" action. We build a 3-deep nested block hierarchy out
  *    of the seeded "Getting Started" page (using the documented
- *    `Ctrl+Shift+ArrowRight` indent shortcut), zoom into the leaf, and
+ *    `Tab` indent shortcut), zoom into the leaf, and
  *    assert: (a) the breadcrumb `<nav>` renders with Home + 3 ancestor
  *    crumbs (4 visible crumbs total — Home is the leading icon), (b) the
  * Final crumb carries `aria-current="page"` per (c) clicking
@@ -55,8 +55,8 @@ test.describe('Breadcrumb navigation — BlockZoomBar zoom trail @pages @editor'
     // (GS_1…GS_5), all at depth 1. Build a 3-deep hierarchy by indenting
     // GS_3 under GS_2, then GS_4 twice so it lands as a grandchild.
     //
-    // Ctrl+Shift+ArrowRight is the documented indent shortcut
-    // (`src/editor/use-block-keyboard.ts:152`). Each press makes the
+    // Tab is the documented indent shortcut
+    // (`src/editor/use-block-keyboard.ts`). Each press makes the
     // focused block a child of its preceding sibling.
 
     const blocks = page.locator('[data-testid="sortable-block"]')
@@ -81,7 +81,7 @@ test.describe('Breadcrumb navigation — BlockZoomBar zoom trail @pages @editor'
     // (`focusBlock(page, …)` after another block is focused) doesn't
     // hit the static-block index-shift case.
     await focusBlockById(page, gs3Id ?? '')
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     // Wait for indentation to apply (paddingLeft increases on the indented
     // block). Use the same polling style as keyboard-shortcuts.spec.ts.
     await expect
@@ -104,8 +104,8 @@ test.describe('Breadcrumb navigation — BlockZoomBar zoom trail @pages @editor'
     // before clicking the new target.
     await page.keyboard.press('Escape')
     await focusBlockById(page, gs4Id ?? '')
-    await page.keyboard.press('Control+Shift+ArrowRight')
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
 
     // Confirm GS_4 is now strictly more indented than GS_3 (the depth-2
     // sibling). Both have non-zero paddingLeft; GS_4's must exceed GS_3's.
