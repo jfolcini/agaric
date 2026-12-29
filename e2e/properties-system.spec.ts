@@ -118,7 +118,7 @@ test.describe('Property drawer @editor', () => {
 
     // Verify both properties are listed: context and project
     await expect(sheet.getByText('context', { exact: true })).toBeVisible()
-    await expect(sheet.getByText('project', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
   })
 
   test('property drawer shows editable input with current values', async ({ page }) => {
@@ -134,19 +134,19 @@ test.describe('Property drawer @editor', () => {
     const sheet = activeSheet(page)
     await expect(sheet.getByText('Block properties')).toBeVisible()
 
-    // The drawer shows Input elements with defaultValues from properties
+    // The drawer shows a text field for a text and a list of its options for a select
     // context = "@office", project = "alpha".
     // Use per-key data-testids (set in BlockPropertyDrawer) for stable
     // selection — the raw class name was brittle and drifted when the
     // wrapping div (not the input itself) owned `flex-1`.
     const contextInput = sheet.locator('input[data-testid="property-value-input-context"]')
-    const projectInput = sheet.locator('input[data-testid="property-value-input-project"]')
+    const projectInput = sheet.getByRole('combobox', { name: 'project value' })
     await expect(contextInput).toBeVisible()
     await expect(projectInput).toBeVisible()
 
     // Verify input values match seed data
     await expect(contextInput).toHaveValue('@office')
-    await expect(projectInput).toHaveValue('alpha')
+    await expect(projectInput).toHaveText('alpha')
   })
 })
 
@@ -303,17 +303,17 @@ test.describe('Delete property via drawer @editor', () => {
 
     // Both properties should be visible
     await expect(sheet.getByText('context', { exact: true })).toBeVisible()
-    await expect(sheet.getByText('project', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
 
     // Click the delete (X) button for the first property
-    const deleteButtons = sheet.locator('button[aria-label="Delete property"]')
+    const deleteButtons = sheet.locator('button[aria-label^="Delete property "]')
     await expect(deleteButtons.first()).toBeVisible()
     await deleteButtons.first().click()
 
     // The "context" property should disappear from the drawer
     // (project should remain)
     await expect(sheet.getByText('context', { exact: true })).not.toBeVisible()
-    await expect(sheet.getByText('project', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
   })
 })
 

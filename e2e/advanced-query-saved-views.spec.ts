@@ -452,7 +452,7 @@ test('a press on the next cell opens it, though the last one is being saved @sea
   await page.getByRole('radio', { name: 'Table', exact: true }).click()
   const rows = page.getByTestId('advanced-query-table').locator('[data-query-result]')
   const cell = (n: number) => rows.nth(n).getByRole('button', { name: /^Edit Rating/ })
-  const editor = (n: number) => rows.nth(n).getByRole('spinbutton')
+  const editor = (n: number) => rows.nth(n).getByRole('textbox')
   await cell(0).click()
   for (const n of [0, 1, 2, 3, 4]) {
     await editor(n).fill('3')

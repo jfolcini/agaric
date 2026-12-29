@@ -189,6 +189,7 @@ const REAL_BACKEND_SPECS = [
   'property-datetime.spec.ts',
   'property-def-undo.spec.ts',
   'property-description.spec.ts',
+  'property-fields.spec.ts',
   'property-key-rename.spec.ts',
   'property-list-drawer.spec.ts',
   'property-picker.spec.ts',

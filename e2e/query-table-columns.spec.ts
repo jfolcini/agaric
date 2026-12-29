@@ -195,8 +195,8 @@ test('a heading filters every match, not the first page of them, and the block k
     await heading.press('Enter')
     await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
     await chooseSelectOption(page, 'What to ask', 'is between')
-    await form.getByRole('spinbutton', { name: 'From' }).fill(from)
-    await form.getByRole('spinbutton', { name: 'To' }).fill(to)
+    await form.getByRole('textbox', { name: 'From' }).fill(from)
+    await form.getByRole('textbox', { name: 'To' }).fill(to)
     await page.keyboard.press('Enter')
   }
   // One split has to be in the range: not one above its start and another below its end.
