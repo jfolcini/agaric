@@ -589,7 +589,7 @@ export function PageSourceEditor({
       <div
         className={cn(
           'flex justify-end gap-2',
-          actionsHere && 'sticky bottom-0 z-10 bg-background py-2',
+          actionsHere && 'sticky -bottom-(--pane-gutter) z-10 -mx-1 bg-background px-1 py-2',
         )}
       >
         <PageModeLink blocked={pageModeBlocked} disabled={saving} onClick={handleSwitchToPage} />
