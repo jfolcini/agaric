@@ -18,6 +18,10 @@ Only Advanced query has *Save changes to …*: the issue names it alone, and the
 **A group with no condition** is left out by `builderTreeToFilterExpr`, at every depth, where it used to compile to an empty `And` that matched everything inside an *Any*.
 The root stays as it is: an empty query lists every block.
 
+**Two quick changes to a tag's table** could end on the first: the table shows a change before it is written, and a read between the two writes brought the first one back.
+A read now waits for the queued writes.
+The builder of #8018 saw it as a spec that failed about once in nine runs under load; here it did not fail in thirty, so the proof is the unit test, which holds the second write back.
+
 **Traps.**
 The title column takes its share from the table's own box (`cqw`), not the window: in a pane beside another page the window's share is the whole pane.
 A menu that opens by its timer opens under a card being dragged, so `NewTabTarget` waits for the release wherever `items` are given, also none.
