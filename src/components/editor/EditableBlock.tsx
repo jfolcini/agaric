@@ -610,7 +610,11 @@ function EditableBlockInner({
           onRemoveBrokenLink={removeBrokenLink}
         />
       )}
-      <BlockAttachments blockId={blockId} content={content} />
+      <BlockAttachments
+        blockId={blockId}
+        content={content}
+        rovingEditor={isFocused ? rovingEditor : null}
+      />
     </>
   )
 }

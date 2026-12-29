@@ -11,6 +11,7 @@ import {
   emitMockEvent,
   expect,
   focusBlockById,
+  ipc,
   selectEditorRange,
   test,
   waitForBoot,
@@ -59,7 +60,12 @@ function boxOf(within: Locator, word: string) {
 interface EditorElement extends HTMLElement {
   editor: {
     state: {
-      selection: { from: number; to: number; head: number; $from: { start: () => number } }
+      selection: {
+        from: number
+        to: number
+        head: number
+        $from: { start: () => number; nodeBefore: { type: { name: string } } | null }
+      }
       doc: { textBetween: (from: number, to: number) => string }
     }
     view: { coordsAtPos: (pos: number) => { top: number; bottom: number } }
@@ -91,6 +97,17 @@ const roomAroundCaret = (page: Page) =>
       below: window.innerHeight - at.bottom,
     }
   })
+
+/** A picture of 300 by 200. */
+async function png(page: Page): Promise<Buffer> {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 300
+    canvas.height = 200
+    return canvas.toDataURL('image/png').split(',')[1] as string
+  })
+  return Buffer.from(base64, 'base64')
+}
 
 async function open(page: Page, texts: readonly string[]) {
   const seeded = await seedPage(
@@ -211,6 +228,77 @@ test.describe('The caret stays where it was put @editor @pages', () => {
       // Elsewhere first, or ProseMirror takes the next press for a double click.
       await page.mouse.click(above.x + 200, below.y + below.height / 2)
     }
+  })
+
+  test('a click on a blank line of a block puts the caret on it', async ({ page }) => {
+    const { ids } = await open(page, ['', 'Tail'])
+    await focusBlockById(page, ids[0] as string)
+    await page.keyboard.type('alpha one')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('gamma')
+    await page.keyboard.press('Shift+Enter')
+    const at = await boxOf(editor(page), 'alpha one')
+    const pitch = ((await boxOf(editor(page), 'gamma')).y - at.y) / 2
+    const press = async (line: number) => {
+      await page.mouse.click(at.x + 40, at.y + at.height / 2 + line * pitch)
+      await expect(editor(page)).toBeFocused()
+      await caretSettled(page)
+    }
+    await press(3)
+    await page.keyboard.type('last')
+    await press(1)
+    await page.keyboard.type('second')
+    await expect(editor(page)).toHaveText('alpha onesecondgammalast')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('alpha one')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('gamma')
+    await page.keyboard.press('Escape')
+    await press(1)
+    await page.keyboard.type('closed')
+    await expect(editor(page)).toHaveText('alpha oneclosedgamma')
+  })
+
+  test('a click under the words of a table cell stays in the cell', async ({ page }) => {
+    const { ids } = await open(page, ['| a | b |\n| --- | --- |\n| cc | dd |\n| ee | ff |'])
+    await row(page, ids[0]).getByText('cc').click()
+    for (const [text, typed] of [
+      ['dd', 'X'],
+      ['cc', 'Y'],
+    ] as const) {
+      const cell = editor(page).locator('td', { hasText: text })
+      const box = await cell.boundingBox()
+      if (box === null) throw new Error('the cell is not drawn')
+      const word = await boxOf(cell, text)
+      await page.mouse.click(word.x + word.width + 1, box.y + box.height - 2)
+      await caretSettled(page)
+      await page.keyboard.type(typed)
+      await expect(cell).toHaveText(text + typed)
+    }
+  })
+
+  test('a click beside a picture in the text puts the caret beside it', async ({ page }) => {
+    const { ids } = await seedPage(page, TITLE, [[0, 'words above']])
+    const id = ids[0] as string
+    const picture = await attachFile(page, id, 'lake.png', 'image/png', await png(page))
+    await ipc(page, 'edit_block', {
+      blockId: id,
+      toText: `words above\n![lake](attachment:${picture.id})\nwords below`,
+    })
+    await openPageByTitle(page, TITLE)
+    await focusBlockById(page, id)
+    const image = editor(page).getByRole('img', { name: 'lake' })
+    await expect(image).toBeVisible()
+    const box = await image.boundingBox()
+    if (box === null) throw new Error('the picture is not drawn')
+    await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
+    await caretSettled(page)
+    const before = await editor(page).evaluate(
+      (el) => (el as EditorElement).editor.state.selection.$from.nodeBefore?.type.name,
+    )
+    expect(before).toBe('image')
   })
 
   test('the caret keeps clear of the toolbar on the way up and of the foot on the way down', async ({
@@ -350,13 +438,7 @@ test.describe('A line looks the same at rest and edited @editor @pages @attachme
       [0, 'The lake'],
       [0, 'Tail'],
     ])
-    const png = await page.evaluate(() => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 300
-      canvas.height = 200
-      return canvas.toDataURL('image/png').split(',')[1] as string
-    })
-    await attachFile(page, ids[0] as string, 'lake.png', 'image/png', Buffer.from(png, 'base64'))
+    await attachFile(page, ids[0] as string, 'lake.png', 'image/png', await png(page))
     await openPageByTitle(page, TITLE)
     const picture = page.getByTestId('image-resize-wrapper').locator('img')
     await expect(picture).toBeVisible()
@@ -366,6 +448,34 @@ test.describe('A line looks the same at rest and edited @editor @pages @attachme
     await expect(picture).toBeVisible()
     await expect(picture).toHaveAttribute('data-same')
     expect(await boxOf(row(page, ids[1]), 'Tail')).toEqual(before)
+  })
+
+  test('a pasted picture is drawn once', async ({ page }) => {
+    const { ids } = await open(page, ['The lake', 'Tail'])
+    await focusBlockById(page, ids[0] as string)
+    const bytes = await png(page)
+    const most = await editor(page).evaluate(async (el, base64) => {
+      const file = new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'lake.png', {
+        type: 'image/png',
+      })
+      const data = new DataTransfer()
+      data.items.add(file)
+      el.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      )
+      // Longer than the pause after which the text is saved, which used to end the second copy.
+      let seen = 0
+      const until = performance.now() + 2000
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame)
+        seen = Math.max(
+          seen,
+          document.querySelectorAll('[data-testid="sortable-block"] img[alt="lake.png"]').length,
+        )
+      }
+      return seen
+    }, bytes.toString('base64'))
+    expect(most).toBe(1)
   })
 
   test('its lines break in the same places', async ({ page }) => {
