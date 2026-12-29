@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import type { AggregateResult, AggregateSpec, AggregateTarget } from '@/lib/bindings'
+import { getAppLocaleTag } from '@/lib/date-locale'
 
 /** Format one aggregate result's numeric value as a display string. */
 function formatAggregateValue(result: AggregateResult): string {
@@ -21,7 +22,12 @@ function formatAggregateValue(result: AggregateResult): string {
   }
   if (result.value == null) return '—'
   // Trim a trailing `.0` style on integers; keep up to 2 dp otherwise.
-  return Number.isInteger(result.value) ? String(result.value) : result.value.toFixed(2)
+  if (Number.isInteger(result.value)) return String(result.value)
+  return new Intl.NumberFormat(getAppLocaleTag(), {
+    useGrouping: false,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(result.value)
 }
 
 /** Structural equality for `AggregateTarget` — `Column` compares `name`, `Property` compares `key`. */

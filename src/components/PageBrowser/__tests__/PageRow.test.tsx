@@ -14,6 +14,7 @@ import { staticViewport } from '@/__tests__/helpers/viewport-observer-mocks'
 import { formatRelativeShort, PageRow } from '@/components/PageBrowser/PageRow'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { i18n } from '@/lib/i18n'
 import { PAGE_PREFETCH_DWELL_MS, prefetchPageSubtree } from '@/lib/prefetch-page-subtree'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -151,7 +152,7 @@ describe('PageRow', () => {
   it.each([
     ['[data-metadata-inbound]', '5 inbound links'],
     ['[data-metadata-children]', '12 child blocks'],
-    ['[data-metadata-relative]', 'Last modified 3d'],
+    ['[data-metadata-relative]', 'Last modified 3 days ago'],
   ])('names the %s value in a tooltip', async (selector, label) => {
     const user = userEvent.setup()
     const { container } = render(<PageRow {...baseProps()} />)
@@ -565,14 +566,29 @@ describe('formatRelativeShort', () => {
   })
 
   it('returns minutes, hours, days correctly', () => {
-    expect(formatRelativeShort('2026-05-21T11:58:00Z', NOW)).toBe('2m')
-    expect(formatRelativeShort('2026-05-21T09:00:00Z', NOW)).toBe('3h')
-    expect(formatRelativeShort('2026-05-18T12:00:00Z', NOW)).toBe('3d')
+    expect(formatRelativeShort('2026-05-21T11:58:00Z', NOW)).toBe('2 min. ago')
+    expect(formatRelativeShort('2026-05-21T09:00:00Z', NOW)).toBe('3 hr. ago')
+    expect(formatRelativeShort('2026-05-18T12:00:00Z', NOW)).toBe('3 days ago')
   })
 
   it('returns weeks/months/years for larger deltas', () => {
-    expect(formatRelativeShort('2026-05-07T12:00:00Z', NOW)).toBe('2w')
-    expect(formatRelativeShort('2026-01-01T00:00:00Z', NOW)).toBe('4mo')
-    expect(formatRelativeShort('2023-01-01T00:00:00Z', NOW)).toBe('3y')
+    expect(formatRelativeShort('2026-05-07T12:00:00Z', NOW)).toBe('2 wk. ago')
+    expect(formatRelativeShort('2026-01-01T00:00:00Z', NOW)).toBe('4 mo. ago')
+    expect(formatRelativeShort('2023-01-01T00:00:00Z', NOW)).toBe('3 yr. ago')
+  })
+
+  it.each([
+    ['de', 'vor 3 Tagen', 'vor 4 Monaten'],
+    ['fr', 'il y a 3 j', 'il y a 4 m.'],
+  ])('writes the age in %s', async (language, days, months) => {
+    await i18n.changeLanguage(language)
+    try {
+      // Its spaces are no-break ones.
+      const age = (at: string) => formatRelativeShort(at, NOW).replace(/\s/g, ' ')
+      expect(age('2026-05-18T12:00:00Z')).toBe(days)
+      expect(age('2026-01-01T00:00:00Z')).toBe(months)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })

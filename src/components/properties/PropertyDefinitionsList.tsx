@@ -44,7 +44,6 @@ import { isValidation, unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyUsage } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { foldPropertyKey, isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { shortcutText } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -52,6 +51,7 @@ import { notify } from '@/lib/notify'
 import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
 import {
   formatPropertyName,
+  matchesPropertyName,
   propertyDescription,
   selectOptionsJson,
   VALUE_TYPES,
@@ -236,7 +236,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   // Hidden from the list only: the duplicate-key check still sees it.
   const visibleDefs = definitions.filter((d) => d.key !== SPACE_MARKER_KEY)
   // Unicode-aware fold.
-  const filteredDefs = visibleDefs.filter((d) => matchesSearchFolded(d.key, searchFilter))
+  const filteredDefs = visibleDefs.filter((d) => matchesPropertyName(d.key, searchFilter, t))
 
   const folds = searchFilter === ''
   const listedDefs = folds ? filteredDefs.filter((d) => !d.builtin) : filteredDefs
@@ -245,7 +245,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   const builtinsShown = builtinsOpen ?? foldedDefs.some((d) => (usage?.get(d.key)?.unfit ?? 0) > 0)
 
   const renderDefinition = (def: PropertyDefinition) => {
-    const name = formatPropertyName(def.key)
+    const name = formatPropertyName(def.key, t)
     const editable = !def.builtin && spaceId !== null
     const description = propertyDescription(def, t)
     const descriptionId = `property-description-${def.key}`
@@ -495,7 +495,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
         titleKey="property.deleteConfirm"
         descriptionKey="propertiesView.deleteDesc"
         confirmKey="property.delete"
-        values={{ name: formatPropertyName(deleteTarget ?? '') }}
+        values={{ name: formatPropertyName(deleteTarget ?? '', t) }}
         onConfirm={handleConfirmDelete}
       />
     </div>

@@ -45,7 +45,7 @@ function orderedColumns(keys: ReadonlySet<string>, t: TFunction): TableColumn[] 
 export function namedColumn(key: string, t: TFunction): TableColumn {
   const known = KNOWN_PROPERTY_KEYS.find((k) => k.key === key)
   if (known) return { key, label: t(known.labelKey) }
-  return { key: `${CUSTOM_COLUMN_PREFIX}${key}`, label: formatPropertyName(key), propKey: key }
+  return { key: `${CUSTOM_COLUMN_PREFIX}${key}`, label: formatPropertyName(key, t), propKey: key }
 }
 
 export function useQueryTableColumns({

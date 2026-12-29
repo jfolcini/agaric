@@ -227,16 +227,16 @@ export const pageBrowser: Record<string, string> = {
   // Translators: The muted line at the very bottom of a page, joined with " · ", e.g. "120 words ·
   // 14 blocks · Created Jun 17, 2026". {{date}} = a localized date; "Created {{date}}" is also the
   // tooltip of a date shown next to pages that share a title.
-  'metadata.wordCount_one': '{{count}} word',
-  'metadata.wordCount_other': '{{count}} words',
-  'metadata.blockCount_one': '{{count}} block',
-  'metadata.blockCount_other': '{{count}} blocks',
+  'metadata.wordCount_one': '{{count, number}} word',
+  'metadata.wordCount_other': '{{count, number}} words',
+  'metadata.blockCount_one': '{{count, number}} block',
+  'metadata.blockCount_other': '{{count, number}} blocks',
   'metadata.created': 'Created {{date}}',
 
   // PageRow metadata badges
   // Translators: Pages view row: screen-reader text for the icons after a page title. inbound =
-  // links from other pages; children = blocks on the page; {{relative}} = a short time like "3d",
-  // "2h" or the word "never" (lowercase, shown when there is no date).
+  // links from other pages; children = blocks on the page; {{relative}} = a short time like "3 days
+  // ago", "now" or the word "never" (lowercase, shown when there is no date).
   'pageBrowser.metadata.inbound_one': '{{count}} inbound link',
   'pageBrowser.metadata.inbound_other': '{{count}} inbound links',
   'pageBrowser.metadata.children_one': '{{count}} child block',

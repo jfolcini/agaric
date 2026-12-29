@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { BUILTIN_PROPERTY_DEFS } from '@/lib/property-save-utils'
 import {
   BUILTIN_PROPERTY_ICONS,
@@ -17,27 +17,41 @@ import {
 
 describe('formatPropertyName', () => {
   it('replaces underscores with spaces and title-cases', () => {
-    expect(formatPropertyName('created_at')).toBe('Created At')
+    expect(formatPropertyName('created_at', t)).toBe('Created At')
   })
 
   it('replaces hyphens with spaces and title-cases', () => {
-    expect(formatPropertyName('repeat-until')).toBe('Repeat Until')
+    expect(formatPropertyName('repeat-until', t)).toBe('Repeat Until')
   })
 
   it('handles single-word keys', () => {
-    expect(formatPropertyName('effort')).toBe('Effort')
+    expect(formatPropertyName('effort', t)).toBe('Effort')
   })
 
   it('handles multi-segment underscore keys', () => {
-    expect(formatPropertyName('my_custom_prop')).toBe('My Custom Prop')
+    expect(formatPropertyName('my_custom_prop', t)).toBe('My Custom Prop')
   })
 
   it('handles already-capitalized keys', () => {
-    expect(formatPropertyName('Due_Date')).toBe('Due Date')
+    expect(formatPropertyName('Due_Date', t)).toBe('Due Date')
   })
 
   it('handles empty string', () => {
-    expect(formatPropertyName('')).toBe('')
+    expect(formatPropertyName('', t)).toBe('')
+  })
+
+  it('takes a built-in’s name from the catalog, which has one for every built-in', () => {
+    const missing = BUILTIN_PROPERTY_DEFS.map((def) => formatPropertyName(def.key, t)).filter(
+      (name) => name.startsWith('propertiesView.'),
+    )
+    expect(missing).toEqual([])
+
+    i18n.addResource('en', 'translation', 'propertiesView.builtinName.createdAt', 'Erstellt')
+    try {
+      expect(formatPropertyName('created_at', t)).toBe('Erstellt')
+    } finally {
+      i18n.addResource('en', 'translation', 'propertiesView.builtinName.createdAt', 'Created At')
+    }
   })
 })
 

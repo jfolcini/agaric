@@ -12,9 +12,11 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
+  ipc,
   openPage,
   openPageMobile,
   replaceEditorText,
@@ -22,6 +24,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { seedPage } from './page-mode'
 
 const PAGE = 'Projects'
 const TASK = 'Fix login bug'
@@ -155,22 +158,75 @@ test.describe('Block metadata row layout, phone (#5332) @editor @mobile', () => 
     expect(chipsBox.y).toBeGreaterThanOrEqual(textBox.y + textBox.height)
     expect(chipsBox.x).toBe(textBox.x)
   })
+
+  test('the room under a line does not depend on whether it wrapped, nor on a chip in it', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const words = 'words enough to wrap onto a second row on a phone of this width'
+    await seedPage(page, 'Rhythm', [
+      [0, `One: ${words}`],
+      [0, `Two: #[${SEED_IDS.TAG_WORK}] and ${words}`],
+      [0, 'Three.'],
+      [0, 'Four.'],
+    ])
+    await openPageMobile(page, 'Rhythm')
+    const rows = page.getByTestId('block-static')
+    await expect(rows).toHaveCount(4)
+    const centres = await Promise.all((await rows.all()).map(lineCentres))
+    const steps = centres.flatMap((lines, i) => {
+      const next = centres[i + 1]?.[0]
+      return next === undefined ? [] : [next - (lines.at(-1) as number)]
+    })
+    // A 24 px line between 10 px of room on both sides.
+    for (const step of steps) expect(Math.abs(step - 44)).toBeLessThanOrEqual(1)
+    const heights = await rows.evaluateAll((els) => els.map((el) => el.clientHeight))
+    expect(heights).toEqual([68, 68, 44, 44])
+
+    // Its text stays put as the editor takes its place.
+    const before = (await box(rows.nth(2))).height
+    await rows.nth(2).tap()
+    const editor = page.locator('[data-testid="block-editor"] .ProseMirror')
+    await expect(editor).toBeVisible()
+    expect((await box(editor)).height).toBe(before)
+  })
+
+  test('the checkbox of an embedded task stands on its first line, its chips under the last', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const { ids } = await seedPage(page, 'Embedded', [
+      [0, 'An embedded task with words enough to wrap onto a second row on a phone'],
+    ])
+    await ipc(page, 'set_todo_state', { blockId: ids[0], state: 'TODO' })
+    await ipc(page, 'set_priority', { blockId: ids[0], level: '1' })
+    await seedPage(page, 'Host', [[0, `{{embed ((${ids[0]}))}}`]])
+    await openPageMobile(page, 'Host')
+    const row = page.locator(`[data-embed-block-id="${ids[0]}"]`)
+    const lines = await lineCentres(row.locator('.embed-row-text'))
+    expect(lines).toHaveLength(2)
+    const checkbox = await box(row.getByTestId('task-marker'))
+    // An embed's smaller type has a line 4 px shorter than the one the checkbox centres on.
+    expect(Math.abs(checkbox.y + checkbox.height / 2 - (lines[0] as number))).toBeLessThanOrEqual(2)
+    const chips = await box(row.getByTestId('block-metadata-row'))
+    expect(chips.y - (lines[1] as number)).toBeLessThanOrEqual(16)
+  })
 })
 
 /**
- * The column's gaps to the content pane, the main scroll viewport's client box
- * (right of the sidebar, left of any scrollbar). One layout pass reads both, so
- * a sidebar still animating cannot skew them.
+ * The column's gaps to the content pane, the main scroll viewport with its
+ * scrollbar, which stands in the margin. One layout pass reads both, so a sidebar
+ * still animating cannot skew them.
  */
 function gapsInPane(column: Locator): Promise<{ left: number; right: number }> {
   return column.evaluate((el) => {
     const pane = document.querySelector(
       '[data-slot="main-content"] > [data-slot="scroll-area-viewport"]',
     )
-    if (!(pane instanceof HTMLElement)) throw new Error('main-content viewport not found')
-    const paneLeft = pane.getBoundingClientRect().left + pane.clientLeft
+    if (pane === null) throw new Error('main-content viewport not found')
+    const { left, right } = pane.getBoundingClientRect()
     const r = el.getBoundingClientRect()
-    return { left: r.left - paneLeft, right: paneLeft + pane.clientWidth - r.right }
+    return { left: r.left - left, right: right - r.right }
   })
 }
 

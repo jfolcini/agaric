@@ -90,6 +90,12 @@ describe('PageMetadataBar', () => {
       expect(screen.getByTestId('metadata-content').textContent).toContain('5 words')
     })
 
+    it('separates thousands', () => {
+      const blocks = [makeBlock({ id: '1', content: 'word '.repeat(12_500) })]
+      render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
+      expect(screen.getByTestId('metadata-content').textContent).toContain('12,500 words')
+    })
+
     it('renders singular word count', () => {
       render(
         <PageMetadataBar blocks={[makeBlock({ id: '1', content: 'hello' })]} pageId={TEST_ULID} />,

@@ -396,7 +396,7 @@ export function PagePropertyTable({
         }}
         titleKey="property.deleteFromPageConfirm"
         confirmKey="property.delete"
-        values={{ name: formatPropertyName(deleteTarget ?? '') }}
+        values={{ name: formatPropertyName(deleteTarget ?? '', t) }}
         onConfirm={handleConfirmDelete}
       />
     </>

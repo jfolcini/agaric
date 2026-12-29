@@ -35,7 +35,12 @@ import { isInlinePropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inli
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
-import { formatPropertyName, selectOptionsJson, valueTypeLabel } from '@/lib/property-utils'
+import {
+  formatPropertyName,
+  matchesPropertyName,
+  selectOptionsJson,
+  valueTypeLabel,
+} from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
@@ -109,19 +114,23 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
-  // A name that is another spelling of a property's is that property.
-  const newKey = knownSpelling(typedPropertyKey(defSearch), [
-    ...definitions.map((d) => d.key),
-    ...heldKeys,
-    ...NON_DELETABLE_PROPERTIES,
-  ])
+  // A name that is another spelling of a property's, or the one a property listed
+  // or held shows under, is that property.
+  const inUse = [...definitions.map((d) => d.key), ...heldKeys]
+  const knownKeys = [...inUse, ...NON_DELETABLE_PROPERTIES]
+  const spelled = knownSpelling(typedPropertyKey(defSearch), knownKeys)
+  const typedName = foldForSearch(defSearch.trim())
+  const shown = inUse.find((key) => foldForSearch(formatPropertyName(key, t)) === typedName)
+  const newKey = shown !== undefined && !knownKeys.includes(spelled) ? shown : spelled
 
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence
   // (`café-visits` matching `cafe`), otherwise the picker shows
   // the matching definition AND the `t('pageProperty.createButton')`
   // suggestion at the same time.
-  const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, newKey))
+  const filteredDefs = definitions.filter(
+    (d) => matchesSearchFolded(d.key, newKey) || matchesPropertyName(d.key, defSearch.trim(), t),
+  )
 
   const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
@@ -236,7 +245,7 @@ export function AddPropertyPopover({
             className="w-full justify-start gap-2 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
             onClick={() => void handleAddFromDef(def)}
           >
-            <span className="flex-1 text-left">{formatPropertyName(def.key)}</span>
+            <span className="flex-1 text-left">{formatPropertyName(def.key, t)}</span>
             <Badge tone="outline" className="font-mono text-xs">
               {valueTypeLabel(def, t)}
             </Badge>

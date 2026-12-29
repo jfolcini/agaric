@@ -447,8 +447,8 @@ describe('getPropertyPayload', () => {
     })
 
   it('extracts key and value from set_property', () => {
-    const entry = makeEntry(setPayload('due_date', { value_date: '2026-04-15' }), 'set_property')
-    expect(getPropertyPayload(entry)).toEqual({ key: 'due_date', value: '2026-04-15' })
+    const entry = makeEntry(setPayload('due_date', { value_date: '2020-04-15' }), 'set_property')
+    expect(getPropertyPayload(entry)).toEqual({ key: 'due_date', value: 'Apr 15, 2020' })
   })
 
   // The payload holds typed slots, never a `value`, so every set read as its key alone.

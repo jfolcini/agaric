@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ImageLightbox } from '@/components/rendering/ImageLightbox'
 import { IconButton } from '@/components/ui/icon-button'
+import { stopContextMenu } from '@/lib/browser-menu'
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
 
@@ -35,7 +36,7 @@ export function OpenImageButton({ src, label }: OpenImageButtonProps): React.Rea
     <span
       className="pointer-events-none absolute inset-0 [container-type:size]"
       onClick={stop}
-      onContextMenu={stop}
+      onContextMenu={stopContextMenu}
       onTouchStart={stop}
       onTouchMove={stop}
       onTouchEnd={stop}

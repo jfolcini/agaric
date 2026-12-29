@@ -19,14 +19,11 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useBlockAttachments } from '@/hooks/useBlockAttachments'
-import { formatSize } from '@/lib/attachment-utils'
 import type { AttachmentRow } from '@/lib/bindings'
+import { formatBytes } from '@/lib/format'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
-
-// Re-exported for back-compat with tests / consumers that imported it from here.
-export { formatSize }
 
 /**
  * How long the "click again to confirm" toast stays visible AND how long the
@@ -115,7 +112,7 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
         return (
           <div>
             <p className="mb-1 px-2 text-xs text-muted-foreground" aria-live="polite">
-              {t('attachments.summary', { count: items.length, total: formatSize(totalBytes) })}
+              {t('attachments.summary', { count: items.length, total: formatBytes(totalBytes) })}
             </p>
             <ul className="space-y-1" aria-label={t('attachments.list')}>
               {items.map((attachment) => (
@@ -162,7 +159,7 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                     </TruncatedText>
                   )}
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatSize(attachment.size_bytes)}
+                    {formatBytes(attachment.size_bytes)}
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {formatRelativeTime(attachment.created_at, t)}

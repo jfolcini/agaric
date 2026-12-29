@@ -68,7 +68,8 @@ function accentChoice(page: Page, name: string): Locator {
 }
 
 function bodyBackground(page: Page): Promise<string> {
-  return page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  // A locator waits for the body, which stands only once `theme.js` in the head has run.
+  return page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)
 }
 
 /** The theme classes on `<html>`, sorted: `useTheme` owns exactly these. */

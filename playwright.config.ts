@@ -59,6 +59,8 @@ const browser = {
     // (`CategorizedWorkerPoolJob::Run`). A press then waits for "stable" and a
     // screenshot times out. The switch keeps that job from running.
     args: ['--disable-best-effort-tasks'],
+    // The app draws its scrollbars in their own room, which the layout counts on.
+    ignoreDefaultArgs: ['--hide-scrollbars'],
     ...(useCloudChromium ? { executablePath: CLOUD_CHROMIUM } : {}),
   },
 }
