@@ -100,6 +100,39 @@ export function delegatedMiddleClickProps(
   }
 }
 
+/**
+ * Mouse props for one element that opens a page on a click: with Ctrl/Cmd held
+ * the click is `openInTab`'s, and with Shift `openInPane`'s. A control of its
+ * own inside the element keeps its clicks, and without an opener the click
+ * stays the element's.
+ */
+export function modifiedClickProps(
+  openInTab: (() => void) | undefined,
+  openInPane: (() => void) | undefined,
+): { onMouseDown: (e: React.MouseEvent) => void; onClickCapture: (e: React.MouseEvent) => void } {
+  const openerFor = (e: React.MouseEvent) => {
+    if (e.button !== 0) return undefined
+    const control = (e.target as Element).closest('button, a, input, [role="link"]')
+    if (control !== e.currentTarget && e.currentTarget.contains(control)) return undefined
+    if (e.ctrlKey || e.metaKey) return openInTab
+    return e.shiftKey ? openInPane : undefined
+  }
+  return {
+    // A Shift+press would stretch the text selection to here before the click opens it.
+    onMouseDown: (e) => {
+      if (e.shiftKey && openerFor(e) !== undefined) e.preventDefault()
+    },
+    // Capture: before the element's own click, which opens the page in this tab.
+    onClickCapture: (e) => {
+      const open = openerFor(e)
+      if (open === undefined) return
+      e.preventDefault()
+      e.stopPropagation()
+      open()
+    },
+  }
+}
+
 export interface LinkClickProps extends MiddleClickProps {
   onClickCapture: (e: React.MouseEvent) => void
 }

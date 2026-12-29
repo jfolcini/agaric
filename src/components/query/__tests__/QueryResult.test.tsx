@@ -266,14 +266,15 @@ describe('QueryResult', () => {
 
     await screen.findByText(/Result/)
 
-    // Click header to collapse
-    const header = screen.getByText('expr: test').closest('button') as HTMLElement
-    await user.click(header)
+    // The chevron collapses, named by the header it is in
+    const chevron = screen.getByRole('button', { name: /expr: test/ })
+    expect(chevron).toHaveAttribute('aria-expanded', 'true')
+    await user.click(chevron)
 
     expect(screen.queryByText(/Result/)).not.toBeInTheDocument()
 
     // Click again to expand
-    await user.click(header)
+    await user.click(chevron)
     expect(await screen.findByText(/Result/)).toBeInTheDocument()
   })
 
