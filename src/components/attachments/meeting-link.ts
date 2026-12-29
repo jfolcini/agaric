@@ -10,16 +10,21 @@ import type { MeetingResult } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 
-export async function reloadMeetingLink(created: MeetingResult): Promise<void> {
-  if (created.link_block_id === null) {
-    reloadChangedPageStores([created.page_id])
-    return
-  }
+/** The page a meeting's link is on, its own without a link; `null` when that cannot be read. */
+export async function meetingLinkPage(created: MeetingResult): Promise<string | null> {
+  if (created.link_block_id === null) return created.page_id
   try {
     const link = unwrap(await commands.getBlock(created.link_block_id))
-    reloadChangedPageStores([link.page_id ?? link.id, created.page_id])
+    return link.page_id ?? link.id
   } catch (err) {
-    logger.warn('reloadMeetingLink', 'could not find the meeting’s link', undefined, err)
-    reloadChangedPageStores()
+    logger.warn('meetingLinkPage', 'could not find the meeting’s link', undefined, err)
+    return null
   }
+}
+
+export async function reloadMeetingLink(created: MeetingResult): Promise<void> {
+  const page = await meetingLinkPage(created)
+  const pages = page === null ? undefined : [...new Set([page, created.page_id])]
+  // The meeting is a step of its link's page: that history stands.
+  reloadChangedPageStores(pages, { reanchorUndo: false })
 }

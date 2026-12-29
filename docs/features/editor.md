@@ -256,7 +256,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
   Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode.
-  A query or embed shows its text while the cursor is in it; an embed cannot be unlocked in place.
+  A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
@@ -449,8 +449,8 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   A pick from a popup and a pasted line are undone alone, without the words typed before them; what you typed to call the popup is left for the next `Ctrl+Z`.
   A line you emptied and left comes back, with its text, in one press.
 - **Outside the text, `Ctrl+Z` takes back the last thing you did since this screen came up**, whichever page it was written on.
-  That includes a task ticked in a list, a property changed from its chip, a side sheet, a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, and a picture's size or caption.
-  A move to another space and a change to a property's definition are not undone this way, and `Ctrl+Z` does not take what you did before them in their place; a definition's message offers *Undo*.
+  That includes a task ticked in a list, a property changed from its chip, a side sheet, a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, a meeting, an attached file, and a picture's size or caption.
+  A move to another space, a change to a property's definition or options, and what you do in Tags, Spaces, Templates, Trash, an import or a restore in History are not undone this way. `Ctrl+Z` does not take what you did before them in their place and says there is nothing to undo; where their message offers *Undo*, use that.
   With no such change it undoes the open page's last operation, or in the journal that of the day you last worked in.
   It never reaches back to what you did on an earlier screen.
   `Ctrl+Y` / `Ctrl+Shift+Z` redo, in the order you undid.

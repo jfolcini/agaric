@@ -31,7 +31,7 @@ import { takenNameReason } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { openAction, undoHolds } from '@/stores/undo-holds'
+import { holdUndo, openAction, undoHolds } from '@/stores/undo-holds'
 
 export type { OpRef, UndoResult }
 
@@ -165,9 +165,17 @@ interface UndoStore {
 
   /** Epoch ms the view on screen came up; `Infinity` until `beginView` is first called. */
   viewStart: number
+  /** The change made last in the view is no step of undo (`passOver`). */
+  passedOver: boolean
 
   /** Another view comes up: what was done before is not its to undo, but on a page still open. */
   beginView: () => void
+
+  /**
+   * A change was made that no undo takes back: from now on none takes what was done before it
+   * either, also on the page still open. See `withoutStep`.
+   */
+  passOver: () => void
 
   /**
    * Undo the top entry: by ref (`undoOp`, or one atomic `undoOps` for a
@@ -801,10 +809,16 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     },
 
     viewStart: Infinity,
+    passedOver: false,
+
+    passOver: () => {
+      set({ viewStart: Date.now(), passedOver: true })
+    },
 
     beginView: () => {
       set(({ pages }) => ({
         viewStart: Date.now(),
+        passedOver: false,
         pages: new Map([...pages].filter(([, page]) => !page.scrolledAway)),
       }))
     },
@@ -866,6 +880,21 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     },
   }
 })
+
+/**
+ * Make `write`, a change that is no step of undo: Ctrl+Z must not take what was done before it
+ * instead, and waits for it when pressed earlier.
+ */
+export async function withoutStep<T>(write: Promise<T>): Promise<T> {
+  const over = holdUndo(null)
+  try {
+    const written = await write
+    useUndoStore.getState().passOver()
+    return written
+  } finally {
+    over()
+  }
+}
 
 /**
  * The page's latest undo entry, compared by identity; `undefined` while an

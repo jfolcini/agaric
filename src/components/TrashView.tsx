@@ -68,6 +68,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { withoutStep } from '@/stores/undo'
 
 /** What the toast says of a restored row, and the page its Open button opens. */
 function restoredTo(
@@ -237,7 +238,7 @@ export function TrashView(): React.ReactElement {
     async (block: BlockRow) => {
       if (!block.deleted_at) return
       try {
-        unwrap(await commands.restoreBlock(block.id, block.deleted_at))
+        await withoutStep(commands.restoreBlock(block.id, block.deleted_at).then(unwrap))
         recordGraphStructureChange()
         setBlocks((prev) => prev.filter((b) => b.id !== block.id))
         // The restore also brings back a trashed ancestor, which lists
@@ -279,7 +280,7 @@ export function TrashView(): React.ReactElement {
   const handlePurge = useCallback(
     async (blockId: string) => {
       try {
-        unwrap(await commands.purgeBlock(blockId))
+        await withoutStep(commands.purgeBlock(blockId).then(unwrap))
         setBlocks((prev) => prev.filter((b) => b.id !== blockId))
         // The purge erased the whole subtree, including descendants trashed
         // earlier that list as their own rows.
@@ -312,8 +313,8 @@ export function TrashView(): React.ReactElement {
     setConfirmBatchRestore(false)
     let restored = 0
     try {
-      restored = unwrap(
-        await commands.restoreBlocksByIds(selectedBlocks.map((b) => b.id)),
+      restored = (
+        await withoutStep(commands.restoreBlocksByIds(selectedBlocks.map((b) => b.id)).then(unwrap))
       ).affected_count
       recordGraphStructureChange()
       for (const block of selectedBlocks) {
@@ -400,7 +401,8 @@ export function TrashView(): React.ReactElement {
     setConfirmBatchPurge(false)
     let purged = 0
     try {
-      purged = unwrap(await commands.purgeBlocksByIds(selectedIds)).affected_count
+      purged = (await withoutStep(commands.purgeBlocksByIds(selectedIds).then(unwrap)))
+        .affected_count
     } catch (err) {
       logger.error('TrashView', 'Batch purge failed', { count: selectedIds.length }, err)
       // `purge_blocks_by_ids` rejects the WHOLE batch with
@@ -444,7 +446,7 @@ export function TrashView(): React.ReactElement {
   const handleEmptyTrash = useCallback(async () => {
     if (currentSpaceId == null) return
     try {
-      const result = await purgeAllDeletedInSpace(currentSpaceId)
+      const result = await withoutStep(purgeAllDeletedInSpace(currentSpaceId))
       reload()
       clearSelection()
       setConfirmEmptyTrash(false)
@@ -481,7 +483,7 @@ export function TrashView(): React.ReactElement {
   const handleRestoreAll = useCallback(async () => {
     if (currentSpaceId == null) return
     try {
-      const result = await restoreAllDeletedInSpace(currentSpaceId)
+      const result = await withoutStep(restoreAllDeletedInSpace(currentSpaceId))
       reload()
       clearSelection()
       setConfirmRestoreAll(false)

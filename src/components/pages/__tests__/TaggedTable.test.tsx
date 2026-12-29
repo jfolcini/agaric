@@ -4,6 +4,8 @@
  * that cannot be read.
  */
 
+import { setTimeout } from 'node:timers/promises'
+
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,9 +13,15 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { answerInvokeFromMock, mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
+import {
+  answerInvokeFromMock,
+  holdInvoke,
+  mockInvokeCommands,
+  refuseInvoke,
+} from '@/__tests__/helpers/invoke'
 import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
+import { TAG_FIELDS_KEY } from '@/components/pages/use-tag-fields'
 import type { BlockRow, PropertyRow, ResolvedBlock, TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -567,6 +575,29 @@ describe('a tag with fields', () => {
     await user.click(effort)
     await waitFor(async () => expect(await storedTable()).toBeNull())
     expect(effort.closest('th')).toHaveAttribute('aria-sort', 'none')
+  })
+
+  it('keeps the later of two quick changes when the rows are read between their writes', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    const { held } = holdInvoke(mockedInvoke, (command) => command === 'set_property')
+    await user.click(effort)
+    await user.click(effort)
+    act(() => held[0]?.())
+    await waitFor(() => expect(held).toHaveLength(2))
+
+    // What the first write's own event does.
+    const read = queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
+    held[1]?.()
+    await act(async () => {
+      await read
+      // The query tells the table of its rows in the next task.
+      await setTimeout(0)
+    })
+    expect(effort.closest('th')).toHaveAttribute('aria-sort', 'descending')
+    expect(await storedTable()).toMatchObject({ sort: [{ desc: true }] })
   })
 
   it('says so and shows its old order when the sort cannot be saved', async () => {

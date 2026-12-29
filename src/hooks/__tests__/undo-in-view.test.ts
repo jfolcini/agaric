@@ -23,7 +23,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
-import { useUndoStore } from '@/stores/undo'
+import { useUndoStore, withoutStep } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
 
 const { PAGE_GETTING_STARTED, PAGE_QUICK_NOTES, BLOCK_GS_1, BLOCK_GS_2, BLOCK_GS_3 } = SEED_IDS
@@ -250,6 +250,27 @@ describe('Ctrl+Z takes the newest change of the view (#8019)', () => {
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
     await press('z')
     expect(said()).toEqual([expect.stringContaining('Undid edit')])
+  })
+
+  it('takes nothing older than a change that has no undo, not from the open page either', async () => {
+    openPage(PAGE_GETTING_STARTED)
+    useUndoStore.getState().beginVisit(PAGE_GETTING_STARTED)
+    tick()
+    write(PAGE_GETTING_STARTED, BLOCK_GS_1, 'one')
+    await withoutStep(Promise.resolve())
+    tick()
+    await press('z')
+    await press('y')
+    expect(texts()).toEqual(['one', before[1]])
+    expect(said()).toEqual([
+      'Nothing to undo or redo in this view.',
+      'Nothing to undo or redo in this view.',
+    ])
+
+    write(PAGE_GETTING_STARTED, BLOCK_GS_2, 'two')
+    await press('z')
+    await press('z')
+    expect(texts()).toEqual(['one', before[1]])
   })
 
   it('follows no view once it is gone', () => {

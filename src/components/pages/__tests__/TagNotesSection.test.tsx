@@ -19,6 +19,7 @@ import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: { parentId?: string; autoCreateFirstBlock?: boolean }) => (
@@ -71,6 +72,7 @@ describe('TagNotesSection', () => {
   })
 
   it('makes the page through the tag and mounts its tree, seeding a first block', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     render(<TagNotesSection tagId={WORK} tagName="work" />)
 
@@ -83,6 +85,7 @@ describe('TagNotesSection', () => {
     expect(tree).toHaveAttribute('data-auto-create', 'true')
     expect(screen.getByRole('heading', { name: t('tagNotes.title') })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('tagNotes.add') })).not.toBeInTheDocument()
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it("mounts the tree of the tag's page when it has one", async () => {

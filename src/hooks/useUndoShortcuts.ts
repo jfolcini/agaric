@@ -301,7 +301,7 @@ export async function performPageRedo(pageId: string): Promise<boolean> {
   }
 }
 
-/** A journal nothing was changed in, and no day of which was worked in. */
+/** Nothing here can be undone or redone, and no page to open the history of. */
 function notifyNothingInView(): void {
   notify(translate('undo.nothingInView'), { duration: 2500 })
 }
@@ -320,17 +320,26 @@ function lastInteractedPageId(): string | null {
  * The page undo and redo act on outside a block: the one changed, or undone,
  * last since this view came up, whichever page that is. With none, the page
  * open in the page editor, or the journal day last worked in; `null` in any
- * other view, and in a journal no day of which was worked in yet.
+ * other view, in a journal no day of which was worked in yet, and after a change
+ * that has no undo.
  */
 function historyPageId(direction: Direction): string | null {
   const newest = newestInView(direction)
   if (newest !== null) return newest
   // What the page below could still redo was undone before the change that left nothing to redo.
   if (newestInView('undo') !== null) return null
+  // What the page below has is older than a change that has no undo.
+  if (useUndoStore.getState().passedOver) return null
   const { currentView } = useNavigationStore.getState()
   if (currentView === 'journal') return lastInteractedPageId()
   if (currentView !== 'page-editor') return null
   return selectPageStack(useTabsStore.getState()).at(-1)?.pageId ?? null
+}
+
+/** Whether the view shows pages to write on, where a press that takes nothing says so. */
+function showsPages(): boolean {
+  const { currentView } = useNavigationStore.getState()
+  return currentView === 'journal' || currentView === 'page-editor'
 }
 
 /**
@@ -341,7 +350,7 @@ const pendingSteps = () => [...(stepRunning ? [stepRunning] : []), ...allUndoHol
 
 /**
  * Undo or redo one step of `historyPageId()`, for a press outside a block, once nothing is
- * pending. The journal says so with no page to act on.
+ * pending. The journal and the page editor say so with no page to act on.
  */
 async function stepInView(direction: Direction): Promise<void> {
   const { viewStart } = useUndoStore.getState()
@@ -350,8 +359,7 @@ async function stepInView(direction: Direction): Promise<void> {
   if (useUndoStore.getState().viewStart !== viewStart) return
   const pageId = historyPageId(direction)
   if (pageId === null) {
-    const inJournal = useNavigationStore.getState().currentView === 'journal'
-    if (inJournal && newestInView('undo') === null) notifyNothingInView()
+    if (showsPages() && newestInView('undo') === null) notifyNothingInView()
     return
   }
   await (direction === 'undo' ? performPageUndo(pageId) : performPageRedo(pageId))
@@ -427,8 +435,7 @@ export function useUndoShortcuts(): void {
       }
 
       const direction = undo ? 'undo' : 'redo'
-      const inJournal = useNavigationStore.getState().currentView === 'journal'
-      if (historyPageId(direction) === null && !inJournal && pendingSteps().length === 0) return
+      if (historyPageId(direction) === null && !showsPages() && pendingSteps().length === 0) return
       e.preventDefault()
       void stepInView(direction)
     }

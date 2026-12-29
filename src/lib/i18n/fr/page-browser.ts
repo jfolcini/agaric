@@ -40,10 +40,12 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.triggerActive': 'Vues enregistrées — {{name}} appliquée',
   'pageBrowser.savedViews.empty': 'Aucune vue enregistrée pour l’instant',
   'pageBrowser.savedViews.saveCurrentView': 'Enregistrer la vue actuelle…',
+  'pageBrowser.savedViews.saveChanges': 'Enregistrer les modifications dans {{name}}',
   'pageBrowser.savedViews.apply': 'Appliquer la vue {{name}}',
   'pageBrowser.savedViews.delete': 'Supprimer la vue {{name}}',
   'pageBrowser.savedViews.actions': 'Actions pour {{name}}',
   'pageBrowser.savedViews.back': 'Retour aux vues enregistrées',
+  'pageBrowser.savedViews.changesSaved': 'Modifications enregistrées dans "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Vue "{{name}}" supprimée',
   'pageBrowser.savedViews.nameTaken':
     'Une page ou une vue nommée "{{name}}" existe déjà dans cet espace',

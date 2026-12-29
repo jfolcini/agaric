@@ -23,13 +23,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
-import { MAX_ATTACHMENT_BYTES, blobToBase64 } from '@/lib/file-utils'
+import { attachFile } from '@/lib/attach-file'
+import { MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
+import { usePageBlockStoreApi } from '@/stores/page-blocks'
 
 /**
  * Stop this far below the attachment cap: the chunk still in flight when the
@@ -83,6 +83,7 @@ export interface VoiceNoteDialogProps {
 /** Open while mounted: closing unmounts it, whose cleanup releases the microphone. */
 export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): React.ReactElement {
   const { t } = useTranslation()
+  const pageStore = usePageBlockStoreApi()
   const [phase, setPhase] = useState<Phase>('idle')
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const sessionRef = useRef<Session | null>(null)
@@ -115,14 +116,11 @@ export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): Rea
   const save = async (recording: Recording) => {
     setPhase('saving')
     try {
-      unwrap(
-        await commands.addAttachmentWithBytes(
-          blockId,
-          recording.filename,
-          recording.blob.type,
-          await blobToBase64(recording.blob),
-        ),
-      )
+      await attachFile(pageStore.getState().rootParentId, blockId, {
+        filename: recording.filename,
+        mimeType: recording.blob.type,
+        blob: recording.blob,
+      })
       notify.success(t('voiceNote.saved'))
       onClose()
     } catch (err) {

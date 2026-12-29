@@ -43,6 +43,7 @@ import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error
 import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 // Properties designed for task blocks (content blocks with todo_state).
 // Filtered out of the "add property" popover for pages.
@@ -256,9 +257,10 @@ export function PagePropertyTable({
         focusAddedRow(def.key)
         return
       }
+      const params = buildInitParams(pageId, def)
+      if (!params) return
+      const recorded = holdUndo(null)
       try {
-        const params = buildInitParams(pageId, def)
-        if (!params) return
         const { op_refs } = unwrap(
           await commands.setProperty(params.blockId, params.key, {
             value_text: params.valueText ?? null,
@@ -277,6 +279,8 @@ export function PagePropertyTable({
           pageId,
           key: def.key,
         })
+      } finally {
+        recorded()
       }
     },
     [pageId, t, addDraftRow, properties, focusAddedRow, recordWrite],

@@ -16,6 +16,7 @@ import { HistoryRestoreDialog } from '@/components/dialogs/HistoryRestoreDialog'
 import { announce } from '@/lib/announcer'
 import type { HistoryEntry } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
+import { useUndoStore } from '@/stores/undo'
 
 const { mockRestore, mockRevert } = vi.hoisted(() => ({
   mockRestore: vi.fn(),
@@ -91,6 +92,7 @@ describe('HistoryRestoreDialog', () => {
   })
 
   it('confirming the restore fires restorePageToOp and toasts success', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     mockRestore.mockResolvedValue(restored(3))
     const onSuccess = vi.fn()
@@ -110,6 +112,7 @@ describe('HistoryRestoreDialog', () => {
       expect(mockNotify.undo).toHaveBeenCalled()
       expect(onSuccess).toHaveBeenCalled()
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it.each([
@@ -149,6 +152,7 @@ describe('HistoryRestoreDialog', () => {
     it('reverts what the restore wrote, and reloads', async () => {
       const onSuccess = vi.fn()
       const undo = await goBack(onSuccess)
+      useUndoStore.setState({ passedOver: false })
       mockRevert.mockResolvedValue(ok([]))
       undo()
       await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2))
@@ -157,6 +161,7 @@ describe('HistoryRestoreDialog', () => {
         { device_id: 'dev-1', seq: 21 },
       ])
       expect(mockNotify).toHaveBeenCalledWith('Restore undone', { duration: 1500 })
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
     it('says so when it is refused', async () => {

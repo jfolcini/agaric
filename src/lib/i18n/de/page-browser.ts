@@ -40,10 +40,12 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.triggerActive': 'Gespeicherte Ansichten – {{name}} angewendet',
   'pageBrowser.savedViews.empty': 'Noch keine gespeicherten Ansichten',
   'pageBrowser.savedViews.saveCurrentView': 'Aktuelle Ansicht speichern…',
+  'pageBrowser.savedViews.saveChanges': 'Änderungen in {{name}} speichern',
   'pageBrowser.savedViews.apply': 'Ansicht {{name}} anwenden',
   'pageBrowser.savedViews.delete': 'Ansicht {{name}} löschen',
   'pageBrowser.savedViews.actions': 'Aktionen für {{name}}',
   'pageBrowser.savedViews.back': 'Zurück zu den gespeicherten Ansichten',
+  'pageBrowser.savedViews.changesSaved': 'Änderungen in "{{name}}" gespeichert',
   'pageBrowser.savedViews.deleted': 'Ansicht "{{name}}" gelöscht',
   'pageBrowser.savedViews.nameTaken':
     'In diesem Bereich gibt es bereits eine Seite oder Ansicht namens "{{name}}"',

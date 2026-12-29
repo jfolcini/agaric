@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { TAG_FIELDS_KEY, useTagRows } from '@/components/pages/use-tag-fields'
+import { queueTableWrite, TAG_FIELDS_KEY, useTagRows } from '@/components/pages/use-tag-fields'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -89,9 +89,6 @@ const textValue = (table: TagTable) => ({
   value_bool: null,
 })
 
-/** Writes go one at a time: of two quick presses the later one stands. */
-let lastWrite: Promise<unknown> = Promise.resolve()
-
 /** `tagId`'s table, and a change to it, which shows before it is written. */
 export function useTagTable(tagId: string): [TagTable, (next: TagTable) => void] {
   const { t } = useTranslation()
@@ -105,7 +102,7 @@ export function useTagTable(tagId: string): [TagTable, (next: TagTable) => void]
         ...rows.filter((row) => row.key !== TAG_TABLE_KEY),
         ...(isPlain(next) ? [] : [{ key: TAG_TABLE_KEY, ...textValue(next) }]),
       ])
-      const write = async () => {
+      void queueTableWrite(async () => {
         try {
           const { op_refs } = isPlain(next)
             ? unwrap(await commands.deleteProperty(tagId, TAG_TABLE_KEY))
@@ -115,8 +112,7 @@ export function useTagTable(tagId: string): [TagTable, (next: TagTable) => void]
           reportIpcError('useTagTable', 'taggedItems.tableSaveFailed', err, t, { tagId })
           void queryClient.invalidateQueries({ queryKey, exact: true })
         }
-      }
-      lastWrite = lastWrite.then(write).finally(holdUndo(null))
+      }).finally(holdUndo(null))
     },
     [tagId, t],
   )

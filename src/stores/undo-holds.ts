@@ -72,9 +72,9 @@ export function openAction(pageId: string): OpenAction | undefined {
   return openActions.get(pageId)
 }
 
-/** The holds an undo or redo of `pageId` pressed now waits for. */
+/** The holds an undo or redo of `pageId` pressed now waits for: its own, and those of a write on a page not known. */
 export function undoHolds(pageId: string | null): readonly Promise<void>[] {
-  return [...(held.get(pageId) ?? [])]
+  return [...new Set([...(held.get(pageId) ?? []), ...(held.get(null) ?? [])])]
 }
 
 /** The holds on every page: which of them changed last is known only once these are let go. */

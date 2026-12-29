@@ -5,20 +5,20 @@ Issue #8019, ten faults around `Ctrl+Z` from the UX review of 1.1.2. The rule th
 ## What changed
 
 - **The newest change goes first.** `newestInView` (`src/stores/undo.ts`) finds the page whose latest step is youngest and younger than the view (`beginView`); only without one does the shortcut fall back to the open page or the journal day last worked in. Steps are taken one at a time (`stepInView`), since the next page is known only once the last step is off its stack.
-- **Writes made away from their page are recorded with their op refs**: quick capture, page delete, *Link it*, picture size and caption, attachment name, a bookmark, a property set on several pages, a replace across pages, a saved view's delete and rename, a tag's fields and defaults, how its table is sorted and filtered, a page's template marks. A property changed from its chip, in the block's sheet or in the page's own list was on its page and still no step, so the words typed before it went first. `recordOffPage`, `offerUndo` and `takeBack` (`src/hooks/undo-message.ts`) are the one way to record such a write, offer *Undo* for it, and take it back.
+- **Writes made away from their page are recorded with their op refs**: quick capture, page delete, *Link it*, picture size and caption, attachment name, a bookmark, a property set on several pages, a replace across pages, a saved view's delete and rename, a tag's fields and defaults, how its table is sorted and filtered, a page's template marks, a meeting, a file or voice note attached. A property changed from its chip, in the block's sheet or in the page's own list was on its page and still no step, so the words typed before it went first. `recordOffPage`, `offerUndo` and `takeBack` (`src/hooks/undo-message.ts`) are the one way to record such a write, offer *Undo* for it, and take it back.
 - **A message goes with its change.** The store keeps the refs already undone (`isUndone`); `offerUndo` watches it. "Already reversed" counts as done.
 - **Redo ends at the typed words.** Before the page's undo takes over, the editor redoes all it can, so what is saved is the full text. The redo chord is `UndoRedoKeys`, in both the block editor and *Edit as Markdown*.
 - **An emptied line and its tidy-up delete are one step.** The mock now refuses to undo an edit of a trashed block, as the backend does (`undo_edit_of_a_trashed_block.json`).
 - **A dialog over the page holds the page's undo back**; side panels do not.
 - **"Go back"** says which page, or every page of all spaces: the backend's sweep is not limited to a space, so the issue's wording "in Personal" would have been wrong.
 
-- **What cannot be recorded is a barrier.** A move to another space answers no op refs, and a property definition or the journal template setting has no page to be recorded on. They call `beginView`, so `Ctrl+Z` takes nothing older in their place.
+- **What is no step is a barrier.** Some changes have no page to be recorded on or no undo of their own: a move to another space, a property's definition and options, the journal template setting, a tag made, renamed, coloured or deleted, a space, the Trash, a page made or unmarked in Templates, a new saved view, a copy saved from the PDF reader, an import, a restore or revert in History, an agent's action undone. After one, `Ctrl+Z` takes nothing older until something newer is done or another screen comes up, on an open page too, and says so (`passOver`, and `withoutStep` around the write, in `undo.ts`). A new definition made from *Add property* needs none: the property set right after it is the step.
 
 ## Traps
 
 - **A write can show before its answer is here**: the change feed takes a moved page's row from the list first, and a press in between took the step before. Such a write holds undo from the click (`holdUndo(null)`), and `stepInView` waits for the holds of every page (`allUndoHolds`), not only of the one it would pick.
 
-- **A step without op refs is undone by time.** `undo_page_group` reverts everything of this device within half a second, whatever the stack thinks it holds. The attachment rename recorded none, so its undo took the words typed just before. `rename_attachment` now answers its op refs. Adding or deleting an attachment still records none.
+- **A step without op refs is undone by time.** `undo_page_group` reverts everything of this device within half a second, whatever the stack thinks it holds. The attachment rename recorded none, so its undo took the words typed just before. `rename_attachment` now answers its op refs. Adding or deleting an attachment still answers none, so attaching a file is a step undone by time (`attachFile`), alone unless something was written within that half second.
 - **A message lives 8 seconds; the waits of both test runners outlast it.** "The message goes" passes without any fix unless the assertion has a shorter timeout (`SOON` in the specs).
 - Sonner lets a dismissed message go 200 ms later. A test file that ends sooner leaves that timer without a window, and the `undo-shortcuts` mutation run then failed before its first mutant; `page-undo-message.test.tsx` waits for it.
 - A slash command is a step of its own too, so one `Ctrl+Z` leaves `/h2` as text. Making the command and its query one step (E9-05 of the review) is left for later, as the issue says.
@@ -27,13 +27,13 @@ Issue #8019, ten faults around `Ctrl+Z` from the UX review of 1.1.2. The rule th
 
 ## Reds
 
-On `main`'s build, on the bridge (`npx playwright test <spec>`): all five first tests of `undo-from-message.spec.ts` and the block and page redo tests of `undo-keeps-words.spec.ts`; `pdf-viewer-keys.spec.ts` on the mock. On this branch before the review's fixes: *a bookmark, a property and a move…*, *a replace across pages…*, *words typed on today go first…*, and *a chip and a page property…* in both modes. `cargo nextest run conformance` for `undo_edit_of_a_trashed_block`.
+On `main`'s build, on the bridge (`npx playwright test <spec>`): all five first tests of `undo-from-message.spec.ts` and the block and page redo tests of `undo-keeps-words.spec.ts`; `pdf-viewer-keys.spec.ts` on the mock. On this branch before the review's fixes: *a bookmark, a property and a move…*, *a replace across pages…*, *words typed on today go first…*, and *a chip and a page property…* in both modes, and, before the second look's fixes, all six of `undo-older-stays.spec.ts`. `cargo nextest run conformance` for `undo_edit_of_a_trashed_block`.
 
 By `node scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test>`, each red at the assertion of the test named for it:
 
 - `useUndoShortcuts.ts` in `undo-in-view.test.ts`: the holds left out of what is pending, and of the key's early return; the redo that falls back on the open page; the journal's message when there is something to undo.
 - `undo.ts` in `undo.test.ts`: joining by time, with either side made outside the page.
-- The record, one at a time: `PageBrowserBatchToolbar`, `useStarredPages`, `starred-pages`, `useSavedViews`, `SavedViews`, `NewTaggedPage`, `SetOnTaggedBlocks`, `notify-definition-write`, `usePageTemplateMeta`, `useSearchReplace`. The property writes, record and hold apart: `BlockPropertyEditor`, `BlockPropertyDrawer`, `PagePropertyTable`, `use-tag-table`, `usePropertySave`. The barrier: `useSpaceMove`, `notify-definition-write`, `JournalTemplateRow`. The hold: `useStarredPages`, `useSpaceMove`, `useSavedViews`, `SavedViews`, `use-tag-fields` and `PageBrowserBatchToolbar` (two places each), `UnlinkedReferences`, `block-value-write` (three places). `derived-caches`: a tag's fields read again after an undo.
+- The record, one at a time: `PageBrowserBatchToolbar`, `useStarredPages`, `starred-pages`, `useSavedViews`, `SavedViews`, `NewTaggedPage`, `SetOnTaggedBlocks`, `notify-definition-write`, `usePageTemplateMeta`, `useSearchReplace`. The property writes, record and hold apart: `BlockPropertyEditor`, `BlockPropertyDrawer`, `PagePropertyTable`, `use-tag-table`, `usePropertySave`. The barrier, each place it stands (`TagList`, `TrashView`, `TemplatesView`, the two History dialogs, `ActivityFeed`, the space editors, `usePropertyRowEditor`, `TagNotesSection`, `useTagColors`, `PdfViewerDialog`, `useImportRunner`, both saved-view lists, `NewTaggedPage`, `useSpaceMove`, `notify-definition-write`, `JournalTemplateRow`), and in `useUndoShortcuts` and `undo.ts` themselves. A meeting's record and its page's history, an attached file's record and hold, a block undo's wait for a write on a page not known. The hold: `useStarredPages`, `useSpaceMove`, `useSavedViews`, `SavedViews`, `use-tag-fields` and `PageBrowserBatchToolbar` (two places each), `UnlinkedReferences`, `block-value-write` (three places). `derived-caches`: a tag's fields read again after an undo.
 - `notify.ts`: 4 seconds in place of 8.
 
 The hold tests ask right after the call goes out (`heldDuring`, `src/__tests__/helpers/undo-holds.ts`): `write().finally(holdUndo(null))` takes the hold in the same tick, but after the call.
@@ -50,3 +50,12 @@ One independent reviewer, thirteen findings, four blocking.
 - Accepted: the redo-all loop and the blocks above a merged one (`use-block-page-history.ts`) have no unit test, the specs on the bridge go red without them.
 - Left: `takeBack` counts "already reversed" as done for one op only, as the backend refuses a longer list whole; a batch over 5000 ops cannot be one undo. Both say so where they are.
 - Found while fixing: property writes on a page were no steps either; a move's row goes before its answer (see Traps); an area tag missing on a `describe` title.
+
+A second look at those fixes, four findings, two blocking. All fixed.
+
+- The barrier did not hold with a page open: the key fell back on that page's own older step (blocking).
+- More writes neither recorded nor barred: options of a property, tags, spaces, Trash, Templates, imports, meetings, attachments, saved views (blocking). Meetings and attachments are steps now, the rest pass over.
+- Holds missing where the drawer and the page's list add a property or set a date, and at the template marks.
+- An undo started on a page did not wait for a write held on no page in particular.
+
+`main` brought tables, queries and boards (#8072) meanwhile. Its saved view *Save changes* is recorded as the other edits of a view are, its table cells already were.

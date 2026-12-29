@@ -138,9 +138,14 @@ describe('NewTaggedPage', () => {
     const user = userEvent.setup()
     const dune = await createPage('Dune')
     show()
+    useUndoStore
+      .getState()
+      .onNewAction('OLDER', [{ device_id: 'D', seq: 1 }], undefined, { offPage: true })
 
     await user.type(await findField(), 'Amber{Enter}')
     await waitFor(() => expect(titles()).toEqual(['Amber']))
+    // Nothing undoes the new page, so nothing older goes in its place.
+    expect(newestInView('undo')).toBeNull()
     expect(toast.success).not.toHaveBeenCalled()
 
     await user.type(await findField(), 'Dune{Enter}')

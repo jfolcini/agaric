@@ -30,7 +30,7 @@ export function notifyDefinitionWrite(
     notify.success(message)
     return
   }
-  if (pageId === undefined) useUndoStore.getState().beginView()
+  if (pageId === undefined) useUndoStore.getState().passOver()
   else recordOffPage([pageId], opRefs)
   const undo = () =>
     void (pageId === undefined

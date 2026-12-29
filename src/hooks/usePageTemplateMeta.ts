@@ -27,6 +27,7 @@ import { queryClient } from '@/lib/query-client'
 import { unsetOtherJournalTemplates } from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UsePageTemplateMetaReturn {
   isTemplate: boolean
@@ -77,6 +78,7 @@ export function usePageTemplateMeta(
       ) =>
       async () => {
         const refs: OpRef[] = []
+        const recorded = holdUndo(null)
         try {
           if (currentState) {
             refs.push(...unwrap(await commands.deleteProperty(pageId, key)).op_refs)
@@ -114,6 +116,7 @@ export function usePageTemplateMeta(
         } finally {
           // Failed too: the first of its writes can be in.
           useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+          recorded()
         }
         onAfterToggle()
       },

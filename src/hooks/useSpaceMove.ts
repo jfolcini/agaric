@@ -21,8 +21,7 @@ import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
-import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { withoutStep } from '@/stores/undo'
 
 export interface SpaceMoveRequest {
   /** The pages to move. */
@@ -58,23 +57,11 @@ export function spaceMoveFailureMessage(err: unknown, fallback: UiCopy): UiCopy 
   return isValidation(err) ? formatErrorForDisplay(err) : fallback
 }
 
-/**
- * A move has no undo of its own, and Ctrl+Z must not take what was done before it instead: pressed
- * once the pages are gone from the view, which can be before the answer is here, it waits.
- */
-async function move(
+/** A move has no undo of its own. */
+const move = (
   { ids, targetSpaceId }: SpaceMoveRequest,
   ack: PropertyLoss[] | null,
-): Promise<number> {
-  const moved = holdUndo(null)
-  try {
-    const count = unwrap(await commands.moveBlocksToSpace(ids, targetSpaceId, ack))
-    useUndoStore.getState().beginView()
-    return count
-  } finally {
-    moved()
-  }
-}
+): Promise<number> => withoutStep(commands.moveBlocksToSpace(ids, targetSpaceId, ack).then(unwrap))
 
 /**
  * Moves with `ack`. Resolves `true` once moved; on a refused acknowledgement

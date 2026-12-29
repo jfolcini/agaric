@@ -85,6 +85,7 @@ vi.mock('lucide-react', () => ({
 
 import { toast } from 'sonner'
 
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
@@ -92,6 +93,7 @@ import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 const mockedToastError = vi.mocked(toast.error)
 
@@ -692,6 +694,7 @@ describe('PagePropertyTable add property flow', () => {
     const user = userEvent.setup()
     setupMock([], [makeDef('deadline', 'date')])
 
+    const held = heldDuring(mockedInvoke, 'set_property')
     render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
     await openAddPicker()
 
@@ -718,6 +721,8 @@ describe('PagePropertyTable add property flow', () => {
         },
       })
     })
+    expect(held).toEqual([true])
+    await waitFor(() => expect(allUndoHolds()).toEqual([]))
   })
 
   // A brand-new text def created via this flow has no valid empty

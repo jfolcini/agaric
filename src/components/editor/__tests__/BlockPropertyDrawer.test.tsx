@@ -56,9 +56,11 @@ import {
   stubInvoke,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { BlockPropertyDrawer } from '@/components/editor/BlockPropertyDrawer'
 import { PropertyField } from '@/components/properties/PropertyField'
 import { invalidateDomains } from '@/hooks/derived-caches'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 let pageStore: StoreApi<PageBlockState>
 
@@ -406,6 +408,7 @@ describe('BlockPropertyDrawer', () => {
     })
     setupMock()
 
+    const held = heldDuring(mockedInvoke, 'set_property_batch')
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
@@ -420,6 +423,8 @@ describe('BlockPropertyDrawer', () => {
       key: 'due_date',
       value: null,
     })
+    expect(held).toEqual([true])
+    await waitFor(() => expect(allUndoHolds()).toEqual([]))
   })
 
   it('updates reactively when block store due_date changes', async () => {

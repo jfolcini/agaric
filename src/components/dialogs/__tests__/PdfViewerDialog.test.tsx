@@ -447,6 +447,7 @@ describe('PdfViewerDialog', () => {
     })
 
     it('Save bakes annotations and creates a new attachment, deleting the old', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       const onSaved = vi.fn()
       const onOpenChange = vi.fn()
@@ -485,6 +486,7 @@ describe('PdfViewerDialog', () => {
       )
       expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
       expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
   })
 

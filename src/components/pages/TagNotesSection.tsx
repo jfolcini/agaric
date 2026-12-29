@@ -30,6 +30,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { withoutStep } from '@/stores/undo'
 
 export interface TagNotesSectionProps {
   tagId: string
@@ -108,7 +109,7 @@ export function TagNotesSection({
   const addNotes = async (): Promise<void> => {
     setCreating(true)
     try {
-      const page = unwrap(await commands.createTagPage(tagId))
+      const page = await withoutStep(commands.createTagPage(tagId).then(unwrap))
       queryClient.setQueryData(queryKey, page.id)
     } catch (err) {
       reportIpcErrorWithReason('TagNotesSection', 'tagNotes.createFailed', err, t, { tagId })

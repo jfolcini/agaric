@@ -39,7 +39,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { MAX_COALESCED_UNDO_REFS, MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
-import { holdUndoWhile, undoHolds } from '@/stores/undo-holds'
+import { holdUndo, holdUndoWhile, undoHolds } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
@@ -235,6 +235,13 @@ it('an undo pressed while Enter in a task makes the next one takes back the bloc
 
   await useUndoStore.getState().redo(PAGE)
   expect(await storedRows()).not.toEqual(before)
+})
+
+it('an undo of the page waits for a write on a page not known, too', async () => {
+  const held = holdUndo(null)
+  expect(undoHolds(PAGE)).toHaveLength(1)
+  held()
+  expect(undoHolds(PAGE)).toEqual([])
 })
 
 it('an undo pressed before an alias change answered is sent after its entry is pushed', async () => {

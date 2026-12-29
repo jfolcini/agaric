@@ -33,6 +33,7 @@ import { unwrap, validationCode } from '@/lib/app-error'
 import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { withoutStep } from '@/stores/undo'
 
 const LOG_MODULE = 'components/settings/SpacesTab/SpaceNameEditor'
 
@@ -71,7 +72,7 @@ export function SpaceNameEditor({
 
   const rename = async (to: string): Promise<void> => {
     try {
-      unwrap(await editBlock(spaceId, to, { replaceAll: true }))
+      await withoutStep(editBlock(spaceId, to, { replaceAll: true }).then(unwrap))
       await onRefresh()
     } catch (err) {
       logger.error(LOG_MODULE, 'rename failed', { spaceId }, err)

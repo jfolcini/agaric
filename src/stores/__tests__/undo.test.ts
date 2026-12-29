@@ -13,7 +13,7 @@ import {
   NOTHING_LEFT,
   useUndoStore,
 } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, allUndoHolds } from '@/stores/undo-holds'
 
 // The undo store reverts an entire Ctrl+Z group through a SINGLE
 // `undoPageGroup` IPC (one IMMEDIATE tx) instead of the old `findUndoGroup` +
@@ -55,6 +55,7 @@ import { toast } from 'sonner'
 
 import type { OpRef } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { withoutStep } from '@/stores/undo'
 
 const mockedUndoPageGroup = spies.undoPageGroup
 const mockedUndoOp = spies.undoOp
@@ -2440,6 +2441,42 @@ describe('newestInView', () => {
     store().beginView()
     expect(newestInView('undo')).toBeNull()
     expect(depth('open')).toBe(1)
+  })
+
+  it('names none after a change that is no step, until the next change or view', async () => {
+    store().beginView()
+    at(10)
+    write('open', 1)
+    let answer: (value: string) => void = () => undefined
+    const written = withoutStep(new Promise<string>((resolve) => (answer = resolve)))
+    expect([newestInView('undo'), allUndoHolds().length]).toEqual(['open', 1])
+    at(20)
+    answer('done')
+    await expect(written).resolves.toBe('done')
+    expect([newestInView('undo'), store().passedOver, allUndoHolds().length]).toEqual([
+      null,
+      true,
+      0,
+    ])
+
+    at(30)
+    write('open', 2)
+    expect(newestInView('undo')).toBe('open')
+    store().beginView()
+    expect(store().passedOver).toBe(false)
+  })
+
+  it('still names a change made before a write that failed', async () => {
+    store().beginView()
+    at(10)
+    write('open', 1)
+    at(20)
+    await expect(withoutStep(Promise.reject(new Error('refused')))).rejects.toThrow('refused')
+    expect([newestInView('undo'), store().passedOver, allUndoHolds().length]).toEqual([
+      'open',
+      false,
+      0,
+    ])
   })
 
   it('follows the newest change from page to page, down and up again', async () => {

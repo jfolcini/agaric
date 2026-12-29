@@ -2,11 +2,12 @@
  * SaveViewDialog — name-entry modal for saving the current Pages view or
  * query as a named saved view. Validates only non-empty + a length cap; a name
  * the space already holds is refused by the save itself (`saveView` in
- * `src/lib/saved-views.ts`), which reads the space's titles.
+ * `src/lib/saved-views.ts`), which reads the space's titles. The dialog stays
+ * open on such a name and says why.
  */
 
 import type React from 'react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -63,8 +64,8 @@ export function validateSavedViewName(raw: string): SaveViewNameError {
 export interface SaveViewDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Fires with the sanitized name once validated. Caller is responsible for closing (matches RenameDialog's contract). */
-  onConfirm: (name: string) => void
+  /** Saves under the sanitized name; resolves to why that name is refused, which keeps the dialog open. */
+  onConfirm: (name: string) => Promise<string | null>
 }
 
 export function SaveViewDialog({
@@ -75,8 +76,11 @@ export function SaveViewDialog({
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [touched, setTouched] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const errorId = useId()
   const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
 
   // Reset on every open so a previous attempt's text doesn't linger.
   useEffect(() => {
@@ -84,25 +88,31 @@ export function SaveViewDialog({
       // oxlint-disable-next-line react/set-state-in-effect -- clears the draft name on each reopen; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
       setName('')
       setTouched(false)
+      setRefusal(null)
     }
   }, [open])
 
   const validationError = validateSavedViewName(name)
-  const showError = touched && validationError !== null
+  const showError = refusal !== null || (touched && validationError !== null)
   const errorMessage =
     validationError === 'empty'
       ? t('pageBrowser.savedViews.nameEmpty')
       : validationError === 'tooLong'
         ? t('pageBrowser.savedViews.nameTooLong', { max: MAX_SAVED_VIEW_NAME_LENGTH })
-        : null
+        : refusal
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (validationError !== null) {
       setTouched(true)
       return
     }
-    onConfirm(sanitizeSavedViewName(name))
-    onOpenChange(false)
+    if (saving) return
+    setSaving(true)
+    const refused = await onConfirm(sanitizeSavedViewName(name))
+    setSaving(false)
+    setRefusal(refused)
+    if (refused === null) onOpenChange(false)
+    else inputRef.current?.focus()
   }
 
   return (
@@ -116,7 +126,7 @@ export function SaveViewDialog({
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              handleSave()
+              void handleSave()
             }}
           >
             <Label htmlFor={inputId} className="sr-only">
@@ -124,9 +134,11 @@ export function SaveViewDialog({
             </Label>
             <Input
               id={inputId}
+              ref={inputRef}
               value={name}
               onChange={(e) => {
                 setName(stripControlChars(e.target.value))
+                setRefusal(null)
                 if (!touched) setTouched(true)
               }}
               onBlur={() => setTouched(true)}
@@ -146,7 +158,11 @@ export function SaveViewDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('pageBrowser.savedViews.cancel')}
           </Button>
-          <Button onClick={handleSave} disabled={validationError !== null}>
+          <Button
+            onClick={() => void handleSave()}
+            disabled={validationError !== null}
+            loading={saving}
+          >
             {t('pageBrowser.savedViews.save')}
           </Button>
         </DialogFooter>

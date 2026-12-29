@@ -113,6 +113,7 @@ fn request(filter: FilterExpr) -> AdvancedQueryRequest {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     }
 }
 

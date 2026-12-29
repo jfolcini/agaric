@@ -32,6 +32,7 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { PageBlockStoreProvider } from '@/stores/page-blocks'
 
 const BLOCK_ID = SEED_IDS.BLOCK_GS_1
 
@@ -101,13 +102,15 @@ function Harness({ onClose }: { onClose?: () => void }) {
   const [blockId, setBlockId] = useState<string | null>(BLOCK_ID)
   if (blockId === null) return null
   return (
-    <VoiceNoteDialog
-      blockId={blockId}
-      onClose={() => {
-        onClose?.()
-        setBlockId(null)
-      }}
-    />
+    <PageBlockStoreProvider pageId={SEED_IDS.PAGE_GETTING_STARTED}>
+      <VoiceNoteDialog
+        blockId={blockId}
+        onClose={() => {
+          onClose?.()
+          setBlockId(null)
+        }}
+      />
+    </PageBlockStoreProvider>
   )
 }
 

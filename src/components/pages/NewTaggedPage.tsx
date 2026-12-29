@@ -22,6 +22,7 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
+import { useUndoStore } from '@/stores/undo'
 
 export interface NewTaggedPageProps {
   tagId: string
@@ -50,7 +51,9 @@ export function NewTaggedPage({
     try {
       const { op_refs } = unwrap(await commands.addTag(page.id, tagId))
       settle(page.id, true)
-      if (!page.isNew) {
+      // Its making answers no ops to undo: Ctrl+Z must not take what was done before it instead.
+      if (page.isNew) useUndoStore.getState().passOver()
+      else {
         const untagged = () => settle(page.id, false)
         notifyDefinitionWrite(t('taggedItems.pageTagged', names), op_refs, untagged, {
           pageId: page.id,

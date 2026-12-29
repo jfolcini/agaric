@@ -40,10 +40,12 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.triggerActive': 'Visualizações salvas — {{name}} aplicada',
   'pageBrowser.savedViews.empty': 'Nenhuma visualização salva ainda',
   'pageBrowser.savedViews.saveCurrentView': 'Salvar visualização atual…',
+  'pageBrowser.savedViews.saveChanges': 'Salvar as alterações em {{name}}',
   'pageBrowser.savedViews.apply': 'Aplicar visualização {{name}}',
   'pageBrowser.savedViews.delete': 'Excluir visualização {{name}}',
   'pageBrowser.savedViews.actions': 'Ações de {{name}}',
   'pageBrowser.savedViews.back': 'Voltar às visualizações salvas',
+  'pageBrowser.savedViews.changesSaved': 'Alterações salvas em "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Visualização "{{name}}" excluída',
   'pageBrowser.savedViews.nameTaken':
     'Já existe uma página ou visualização chamada "{{name}}" neste espaço',

@@ -82,7 +82,6 @@ export const editor: Record<string, string> = {
   'meeting.create': 'Créer la réunion',
   'meeting.created': '"{{title}}" créée',
   'meeting.createFailed': 'Impossible de créer la réunion',
-  'meeting.undoFailed': 'Impossible d’annuler la création de la réunion',
   'editor.image.loadButton': 'Charger',
   'editor.image.blockedNote': 'image externe bloquée',
   'editor.image.externalBlockedAria':

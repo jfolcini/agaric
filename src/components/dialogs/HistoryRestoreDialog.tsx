@@ -22,6 +22,7 @@ import { ALL_PAGES_HISTORY_ID } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { withoutStep } from '@/stores/undo'
 
 export interface HistoryRestoreDialogProps {
   open: boolean
@@ -49,7 +50,7 @@ export function HistoryRestoreDialog({
   const undoRestore = useCallback(
     async (refs: OpRef[]) => {
       try {
-        unwrap(await commands.revertOps(refs))
+        await withoutStep(commands.revertOps(refs).then(unwrap))
         notify(t('history.restoreUndone'), { duration: 1500 })
         await onSuccess()
       } catch (err) {
@@ -64,8 +65,8 @@ export function HistoryRestoreDialog({
     if (!restoreTarget) return
     setRestoring(true)
     try {
-      const result = unwrap(
-        await commands.restorePageToOp(pageId, restoreTarget.device_id, restoreTarget.seq),
+      const result = await withoutStep(
+        commands.restorePageToOp(pageId, restoreTarget.device_id, restoreTarget.seq).then(unwrap),
       )
       const message = t('history.restoreSuccess', { count: result.ops_reverted })
       const refs = result.results.map((undone) => undone.new_op_ref)

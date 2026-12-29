@@ -24,10 +24,9 @@ import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
 import { useScrollIntoViewOnFocus } from '@/hooks/useScrollIntoViewOnFocus'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
-import { unwrap } from '@/lib/app-error'
+import { attachFile } from '@/lib/attach-file'
 import { attachmentRef } from '@/lib/attachment-ref'
-import { commands } from '@/lib/bindings'
-import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
+import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { carriesPage, droppedPageId } from '@/lib/page-drag'
@@ -162,6 +161,7 @@ async function undoBrokenLinkRemoval(pageId: string, entry: unknown, t: TFunctio
 
 export async function processFileAttachments(
   files: File[],
+  pageId: string | null,
   blockId: string,
   t: TFunction,
   rovingEditor: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'>,
@@ -178,14 +178,11 @@ export async function processFileAttachments(
       ? notify.loading(t('blockTree.attachingFileMessage', { filename: info.filename }))
       : undefined
     try {
-      const row = unwrap(
-        await commands.addAttachmentWithBytes(
-          blockId,
-          info.filename,
-          info.mimeType,
-          await blobToBase64(file),
-        ),
-      )
+      const row = await attachFile(pageId, blockId, {
+        filename: info.filename,
+        mimeType: info.mimeType,
+        blob: file,
+      })
       if (progressToastId !== undefined) notify.dismiss(progressToastId)
       // An image becomes an INLINE image node referencing the attachment
       // by id, but only while THIS block's editor is the mounted one (so the
@@ -517,7 +514,13 @@ function EditableBlockInner({
       setIsDragOver(false)
       const files = Array.from(e.dataTransfer.files)
       if (files.length === 0) return
-      await processFileAttachments(files, blockId, t, rovingEditorRef.current)
+      await processFileAttachments(
+        files,
+        pageStoreApiRef.current.getState().rootParentId,
+        blockId,
+        t,
+        rovingEditorRef.current,
+      )
     },
     [blockId, t],
   )
@@ -550,7 +553,13 @@ function EditableBlockInner({
       const files = Array.from(e.clipboardData.files)
       if (files.length === 0) return // No files — let TipTap handle text paste
       e.preventDefault()
-      await processFileAttachments(files, blockId, t, rovingEditorRef.current)
+      await processFileAttachments(
+        files,
+        pageStoreApiRef.current.getState().rootParentId,
+        blockId,
+        t,
+        rovingEditorRef.current,
+      )
     },
     [blockId, t],
   )

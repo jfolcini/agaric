@@ -52,6 +52,18 @@ function givenDefaults(rows: PropertyRow[] | undefined): TagDefaults {
   )
 }
 
+let tableWrites: Promise<void> = Promise.resolve()
+
+/**
+ * Writes of a tag's table (`use-tag-table.ts`) go one at a time: of two quick
+ * changes the later one stands. The table shows a change before it is written,
+ * so a read waits for them too: between two, it would bring the first one back.
+ */
+export function queueTableWrite(write: () => Promise<void>): Promise<void> {
+  tableWrites = tableWrites.then(write)
+  return tableWrites
+}
+
 /** What `select` reads of `tagId`'s own properties. */
 export function useTagRows<T>(
   tagId: string,
@@ -63,6 +75,7 @@ export function useTagRows<T>(
       queryKey: [...TAG_FIELDS_KEY, tagId],
       staleTime: 0,
       queryFn: async (): Promise<PropertyRow[]> => {
+        await tableWrites
         try {
           return unwrap(await commands.getProperties(tagId))
         } catch (err) {

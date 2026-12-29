@@ -69,6 +69,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 const mockedGet = mockGetProperties
 const mockedDelete = mockDeleteProperty
@@ -161,10 +162,16 @@ describe('usePageTemplateMeta — toggle handlers', () => {
       expect(mockedGet).toHaveBeenCalled()
     })
 
+    let held = 0
+    mockedSet.mockImplementation(async () => {
+      held = allUndoHolds().length
+      return fakeSetPropertyResult
+    })
     await act(async () => {
       await result.current.handleToggleTemplate()
     })
 
+    expect([held, allUndoHolds().length]).toEqual([1, 0])
     expect(mockedSet).toHaveBeenCalledWith('page-1', 'template', {
       value_text: 'true',
       value_num: null,

@@ -277,7 +277,7 @@ export const history: Record<string, string> = {
   'trash.itemsInBatch_other': '+{{count}} blocks',
 
   // Translators: Brief pop-up messages (toasts) after undo (Ctrl+Z) or redo (Ctrl+Y) of page
-  // changes, outside text editing. nothingInView: Ctrl+Z or Ctrl+Y in the Journal when nothing was
+  // changes, outside text editing. nothingInView: Ctrl+Z or Ctrl+Y in the Journal or on a page when nothing was
   // changed, or undone, since that view was opened. nothingLeft: every change made since the page
   // was opened is undone already; its button openHistory opens the page's history.
   // batchUnavailable: an undo of several changes at once failed.

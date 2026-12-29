@@ -82,7 +82,7 @@ export function JournalTemplateRow(): React.ReactElement {
 
   async function pick(value: string): Promise<void> {
     // Not a step of undo, so Ctrl+Z must not take what was done before it instead.
-    useUndoStore.getState().beginView()
+    useUndoStore.getState().passOver()
     try {
       if (value !== NONE) await setFlag(value, 'journal-template')
       // `NONE` is no page's id, so it keeps none.

@@ -60,6 +60,7 @@ import {
 import { getPageStore, type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { withoutStep } from '@/stores/undo'
 
 // Set worker path — served from public/
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
@@ -468,13 +469,15 @@ export function PdfViewerDialog({
       const annotations = newAnnotations(pdfDoc.annotationStorage)
       // Bake annotations into the PDF bytes.
       const bytes = await pdfDoc.saveDocument()
-      const row = unwrap(
-        await commands.addAttachmentWithBytes(
-          blockId,
-          annotatedFilename(filename),
-          'application/pdf',
-          await blobToBase64(new Blob([bytes])),
-        ),
+      const row = await withoutStep(
+        commands
+          .addAttachmentWithBytes(
+            blockId,
+            annotatedFilename(filename),
+            'application/pdf',
+            await blobToBase64(new Blob([bytes])),
+          )
+          .then(unwrap),
       )
       const failed = t('pdfViewer.annotationBlocksFailed')
       await addAnnotationBlocks(pageStore, blockId, row.id, annotations, failed)

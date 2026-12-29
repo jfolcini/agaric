@@ -55,6 +55,7 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 const NO_DEFINITIONS: PropertyDefinition[] = []
 
@@ -122,6 +123,19 @@ export function BlockPropertyDrawer({
       if (pageId) useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
     },
     [pageStore],
+  )
+
+  /** Make `write`, which answers its ops, as a step of the page's undo; Ctrl+Z waits for it. */
+  const recorded = useCallback(
+    async (write: Promise<OpRef[]>) => {
+      const release = holdUndo(null)
+      try {
+        recordWrite(await write)
+      } finally {
+        release()
+      }
+    },
+    [recordWrite],
   )
 
   // Load properties when blockId changes or drawer opens
@@ -198,7 +212,7 @@ export function BlockPropertyDrawer({
     async (field: 'due_date' | 'scheduled_date') => {
       if (!blockId) return
       try {
-        recordWrite((await rescheduleTask({ id: blockId }, { [field]: null })).refs)
+        await recorded(rescheduleTask({ id: blockId }, { [field]: null }).then((r) => r.refs))
         // Page mode's store is in no registry.
         pageStore.setState((s) => ({
           blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: null } : b)),
@@ -217,7 +231,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, t, pageStore, recordWrite],
+    [blockId, t, pageStore, recorded],
   )
 
   // Update a built-in date field
@@ -225,7 +239,7 @@ export function BlockPropertyDrawer({
     async (field: 'due_date' | 'scheduled_date', value: string) => {
       if (!blockId || !value) return
       try {
-        recordWrite((await rescheduleTask({ id: blockId }, { [field]: value })).refs)
+        await recorded(rescheduleTask({ id: blockId }, { [field]: value }).then((r) => r.refs))
         // Page mode's store is in no registry.
         pageStore.setState((s) => ({
           blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: value } : b)),
@@ -245,7 +259,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, t, pageStore, recordWrite],
+    [blockId, t, pageStore, recorded],
   )
 
   const hasBuiltinDates = dueDate !== null || scheduledDate !== null
@@ -279,7 +293,7 @@ export function BlockPropertyDrawer({
       try {
         const params = buildInitParams(blockId, def)
         if (!params) return
-        recordWrite((await setProperty(params)).op_refs)
+        await recorded(setProperty(params).then((r) => r.op_refs))
         const updated = await getProperties(blockId)
         setProperties((shown) => withUnfilledRows(Array.isArray(updated) ? updated : [], shown))
         focusAddedRow(def.key)
@@ -296,7 +310,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, properties, t, setProperty, getProperties, focusAddedRow, recordWrite],
+    [blockId, properties, t, setProperty, getProperties, focusAddedRow, recorded],
   )
 
   const forgetDraft = useCallback((key: string) => {

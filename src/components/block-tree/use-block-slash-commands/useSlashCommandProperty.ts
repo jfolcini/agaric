@@ -23,8 +23,9 @@ import type {
 } from '@/components/block-tree/use-block-slash-commands/types'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
+import { attachFile } from '@/lib/attach-file'
 import { commands } from '@/lib/bindings'
-import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
+import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -272,14 +273,7 @@ function handleAttach(ctx: SlashCommandContext): void {
           ? notify.loading(ctx.t('blockTree.attachingFileMessage', { filename }))
           : undefined
         try {
-          unwrap(
-            await commands.addAttachmentWithBytes(
-              ctx.blockId,
-              filename,
-              mimeType,
-              await blobToBase64(file),
-            ),
-          )
+          await attachFile(ctx.rootParentId, ctx.blockId, { filename, mimeType, blob: file })
           if (progressToastId !== undefined) notify.dismiss(progressToastId)
           notify.success(ctx.t('blockTree.attachedFileMessage', { filename }))
         } catch {

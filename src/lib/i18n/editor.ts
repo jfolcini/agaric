@@ -150,7 +150,6 @@ export const editor: Record<string, string> = {
   'meeting.created': 'Created "{{title}}"',
   'meeting.createFailed': 'Could not create the meeting',
   // Translators: shown when the toast's Undo button fails to remove the new meeting.
-  'meeting.undoFailed': 'Could not undo the meeting',
 
   // Translators: placeholder shown instead of an image from the web that the privacy settings
   // block. loadButton = small button that loads it and allows that website from then on;

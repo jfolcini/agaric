@@ -23,6 +23,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
 
@@ -62,12 +63,15 @@ describe('useSavedPagesViews', () => {
     const a = renderHook(() => useSavedPagesViews(BASE_TUPLE))
     const b = renderHook(() => useSavedPagesViews(BASE_TUPLE))
 
+    useUndoStore.setState({ viewStart: 0 })
     let saved = false
     await act(async () => {
       saved = await a.result.current.saveView('My view', BASE_TUPLE)
     })
 
     expect(saved).toBe(true)
+    // Nothing undoes the new view, so nothing older goes in its place.
+    expect(useUndoStore.getState().viewStart).toBeGreaterThan(0)
     await waitFor(() => expect(names(b.result.current.views)).toEqual(['My view']))
     const id = b.result.current.views[0]?.id ?? ''
     expect(blocks.get(id)?.['content']).toBe('My view')
