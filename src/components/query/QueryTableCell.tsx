@@ -12,7 +12,7 @@
  */
 
 import type React from 'react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EditorSlot, listDefinition } from '@/components/properties/PropertyRowEditor'
@@ -24,12 +24,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { recordBlockWrite, writeBlockValue } from '@/hooks/block-value-write'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import type { BlockRow, PropertyDefinition, PropertyRow } from '@/lib/bindings'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { isUnfit, valueForm } from '@/lib/property-fit'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { cn } from '@/lib/utils'
 
 // Lazy: react-day-picker loads when a date cell first opens, not with every query table.
-const DateEditor = lazy(() =>
+const DateEditor = lazyPart(() =>
   import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
 

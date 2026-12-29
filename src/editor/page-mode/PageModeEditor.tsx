@@ -64,7 +64,6 @@ import { FileCode } from 'lucide-react'
 import type React from 'react'
 import {
   use,
-  lazy,
   Suspense,
   useEffect,
   useEffectEvent,
@@ -177,6 +176,7 @@ import { editBlock } from '@/lib/edit-block'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
 import { createBlock } from '@/lib/ipc-helpers'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -193,13 +193,13 @@ import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndoWhile } from '@/stores/undo-holds'
 
-const BlockDatePicker = lazy(() =>
+const BlockDatePicker = lazyPart(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
 )
-const BlockHistorySheet = lazy(() =>
+const BlockHistorySheet = lazyPart(() =>
   import('@/components/editor/BlockHistorySheet').then((m) => ({ default: m.BlockHistorySheet })),
 )
-const BlockPropertyDrawer = lazy(() =>
+const BlockPropertyDrawer = lazyPart(() =>
   import('@/components/editor/BlockPropertyDrawer').then((m) => ({
     default: m.BlockPropertyDrawer,
   })),

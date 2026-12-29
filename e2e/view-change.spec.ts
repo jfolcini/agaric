@@ -95,3 +95,31 @@ test.describe('Changing the view @pages @journal', () => {
     expect(frames.every((frame) => frame.opacity === 1)).toBe(true)
   })
 })
+
+/** Presses `control`, and says whether `wanted` is there in the first frame after it. */
+const inFirstFrame = (control: Locator, wanted: string) =>
+  control.evaluate(
+    (button, selector) =>
+      new Promise<boolean>((resolve) => {
+        ;(button as HTMLElement).click()
+        requestAnimationFrame(() => resolve(document.querySelector(selector) !== null))
+      }),
+    wanted,
+  )
+
+// React shows a part that is still loading 300 ms late, however fast it arrives.
+test('the first Agenda and the first calendar after a start are there at once @journal', async ({
+  page,
+}) => {
+  // Once idle, the app loads ahead what a first use would wait for.
+  const parts = ['JournalCalendarDropdown', 'AgendaFilterBuilder'].map((part) =>
+    page.waitForResponse((response) => response.url().includes(part)),
+  )
+  await waitForBoot(page)
+  await Promise.all(parts)
+  await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())))
+  const calendar = page.getByRole('button', { name: /Open calendar picker/ })
+  expect(await inFirstFrame(calendar, '[data-testid="calendar-legend"]')).toBe(true)
+  await page.keyboard.press('Escape')
+  expect(await inFirstFrame(nav(page, 'Agenda'), '[data-testid="agenda-view"]')).toBe(true)
+})

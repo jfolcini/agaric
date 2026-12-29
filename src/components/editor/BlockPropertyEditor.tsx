@@ -6,16 +6,7 @@
  */
 
 import type React from 'react'
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChipPopup } from '@/components/editor/ChipPopup'
@@ -36,6 +27,7 @@ import {
   knownSpelling,
   typedPropertyKey,
 } from '@/lib/inline-property-parse'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
@@ -50,7 +42,7 @@ import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 // Lazy: react-day-picker loads when a date chip first opens, not with every block.
-const DateEditor = lazy(() =>
+const DateEditor = lazyPart(() =>
   import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
 
