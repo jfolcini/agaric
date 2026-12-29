@@ -73,6 +73,11 @@ function holdsHighlightEnd(row: Element): boolean {
   return row.contains(selection.anchorNode) || row.contains(selection.focusNode)
 }
 
+/** Whether a recording in `row` plays or stands past its start: a placeholder would take it back to 0:00. */
+function holdsBegunPlayer(row: Element): boolean {
+  return [...row.querySelectorAll('audio')].some((audio) => !audio.paused || audio.currentTime > 0)
+}
+
 export interface ViewportObserver {
   /**
    * Returns a memoized ref callback scoped to `id`. Calling
@@ -258,7 +263,11 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
           } else if (!entry.isIntersecting) {
             // A row scrolled back out before its frame came up stays a placeholder.
             pendingHydration.delete(id)
-            if (!set.has(id) && !holdsHighlightEnd(entry.target)) {
+            if (
+              !set.has(id) &&
+              !holdsHighlightEnd(entry.target) &&
+              !holdsBegunPlayer(entry.target)
+            ) {
               measuredHeights.set(id, entry.boundingClientRect.height)
               set.add(id)
               notify(id)

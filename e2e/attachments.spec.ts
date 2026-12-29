@@ -15,6 +15,7 @@ import {
   openPage,
   openPageMobile,
   reopenPage,
+  seedSearchBlocks,
   test,
   typeSlashCommand,
   waitForBoot,
@@ -435,6 +436,40 @@ test.describe('The audio player’s controls @attachments', () => {
     expect(download.suggestedFilename()).toBe('standup.wav')
     const saved = await download.path()
     expect([...(await readFile(saved))]).toEqual(wav)
+  })
+})
+
+test.describe('A recording in a long page @attachments @editor', () => {
+  test('plays on, and stays where it was stopped, when it scrolls out of sight', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await seedSearchBlocks(
+      page,
+      Array.from({ length: 60 }, (_, i) => ({
+        content: `Note ${i}`,
+        parentId: SEED_IDS.PAGE_GETTING_STARTED,
+      })),
+    )
+    await attachFile(page, BLOCK_GS_1, 'standup.wav', 'audio/wav', silentWav(60))
+    await openPage(page, 'Getting Started')
+    const audio = page.getByLabel('Audio standup.wav')
+    const state = () =>
+      audio.evaluate((el: HTMLAudioElement) => ({ paused: el.paused, begun: el.currentTime > 0 }))
+    const outOfSight = async () => {
+      await page.locator('#main-content').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      // By now the rows at the top are placeholders.
+      await expect(page.getByText('Note 0', { exact: true })).toHaveCount(0)
+    }
+
+    await page.getByRole('button', { name: 'Play standup.wav' }).click()
+    await expect.poll(state).toEqual({ paused: false, begun: true })
+    await outOfSight()
+    expect(await state()).toEqual({ paused: false, begun: true })
+
+    await page.getByRole('button', { name: 'Pause standup.wav' }).click()
+    await outOfSight()
+    expect(await state()).toEqual({ paused: true, begun: true })
   })
 })
 
