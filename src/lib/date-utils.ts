@@ -202,8 +202,8 @@ export function formatWeekOf(monday: string, today: string): string {
     const words = new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' })
     return capitalized(words.format(weeks, 'week'))
   }
-  const thisYear = [start, end].every((day) => day.getFullYear() === now.getFullYear())
-  const year = thisYear ? {} : { year: 'numeric' as const }
+  // A range over New Year has both years without being asked.
+  const year = start.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }
   return dateFormatter({ month: 'short', day: 'numeric', ...year }).formatRange(start, end)
 }
 

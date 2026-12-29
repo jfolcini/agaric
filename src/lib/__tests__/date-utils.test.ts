@@ -356,12 +356,17 @@ describe('formatWeekOf', () => {
     expect(names('2026-12-31')).toEqual(expected)
   })
 
+  it('a week over New Year has both years, seen from either', () => {
+    for (const today of ['2026-11-30', '2027-02-01']) {
+      expect(formatWeekOf('2026-12-28', today).replaceAll(/\s/g, ' ')).toBe(
+        'Dec 28, 2026 – Jan 3, 2027',
+      )
+    }
+  })
+
   it('on New Year’s Day the week that began last year is still this one', () => {
     expect(formatWeekOf('2026-12-28', '2027-01-01')).toBe('This week')
     expect(formatWeekOf('2026-12-28', '2027-01-03')).toBe('This week')
-    expect(formatWeekOf('2026-12-28', '2027-01-04').replaceAll(/\s/g, ' ')).toBe(
-      'Dec 28, 2026 – Jan 3, 2027',
-    )
   })
 })
 
