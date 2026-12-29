@@ -950,7 +950,8 @@ export function BlockContextMenu({
     const fallback = document.querySelector<HTMLElement>(
       `[data-block-id="${blockId}"] [data-context-trigger="true"]`,
     )
-    ;(triggerRef?.current ?? fallback)?.focus()
+    // Page mode's trigger is its whole text, whose top the browser would scroll to.
+    ;(triggerRef?.current ?? fallback)?.focus({ preventScroll: true })
     onClose()
   }, [triggerRef, blockId, onClose])
 
