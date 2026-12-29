@@ -88,7 +88,7 @@ use agaric_core::error::AppError;
 //      defense-in-depth fallback rather than the primary path.
 //
 // **Drift watch:** the on-disk format produced by `tracing-subscriber`
-// in `lib.rs::run` is JSON-per-line — the file appender layer calls
+// in `logging.rs::init_logging` is JSON-per-line — the file appender layer calls
 // `.json()` (`fmt::layer().json().with_writer(non_blocking).with_ansi(false)`).
 // That means today every `agaric.log` line takes the JSON deny-list
 // branch (step 1/2 above); the allow-list scrub is now the
@@ -240,7 +240,7 @@ static SAFE_TOKEN_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 /// NOT add formatted / interpolated messages — only stable string
 /// literals from `tracing::*!` macros (the `"…"` final argument).
 const STABLE_MESSAGES: &[&str] = &[
-    // lib.rs — boot lifecycle.
+    // `lib.rs` and the modules it boots with — boot lifecycle.
     "log directory initialized",
     "running database migrations",
     "database migrations complete",
@@ -489,7 +489,7 @@ const RECENT_ERRORS_CAP: usize = 20;
 const OTEL_SUBDIRS: &[&str] = &["traces", "otel-logs", "metrics"];
 
 /// Pin level detection to the tracing-subscriber default format
-/// configured in `lib.rs::run` (`fmt::layer().with_writer(non_blocking)
+/// configured in `logging.rs::init_logging` (`fmt::layer().with_writer(non_blocking)
 /// .with_ansi(false)`). The disk format is:
 ///
 /// ```text
@@ -699,7 +699,7 @@ fn recent_errors_from_log_dir(log_dir: &Path) -> Vec<RecentError> {
 /// because the test straddled a UTC midnight between building the fixture
 /// and calling the function.
 fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Vec<RecentError> {
-    // `build_log_file_appender` (`lib.rs`) configures
+    // `build_log_file_appender` (`logging.rs`) configures
     // `tracing_appender`'s `RollingFileAppender` with `Rotation::DAILY` and
     // `filename_prefix("agaric.log")` and no suffix. `RollingWriter::join_date`
     // (the crate's own naming logic) then always names the file
@@ -2925,7 +2925,7 @@ mod tests {
 
     /// The helper must accept the on-disk format produced by
     /// `tracing_subscriber::fmt::layer().with_writer(...).with_ansi(false)`
-    /// (the production sink configured in `lib.rs::run`). The format puts
+    /// (the production sink configured in `logging.rs::init_logging`). The format puts
     /// an ISO-8601-Z timestamp followed by whitespace, then the level
     /// (right-padded to 5 chars), then whitespace + target.
     #[test]
@@ -3037,7 +3037,7 @@ mod tests {
 
     /// Pins that `recent_errors_from_log_dir` treats the file the
     /// real appender actually writes (`agaric.log.YYYY-MM-DD`, per
-    /// `build_log_file_appender` in `lib.rs`) as PRIMARY, not merely as a
+    /// `build_log_file_appender` in `logging.rs`) as PRIMARY, not merely as a
     /// fallback it happens to reach.
     ///
     /// A test that only asserts "the dated file's content is found" would

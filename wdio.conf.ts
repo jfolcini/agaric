@@ -820,7 +820,7 @@ const rescuedLogLabels = new Set<string>()
  * (#4428).
  *
  * The Rust side writes to `<AGARIC_DATA_DIR>/logs/agaric.log*`
- * (`log_dir_for_app_data`, src-tauri/src/lib.rs), and `AGARIC_DATA_DIR` is the
+ * (`log_dir_for_app_data`, src-tauri/src/logging.rs), and `AGARIC_DATA_DIR` is the
  * per-session `mkdtemp` sandbox — which `afterSession` deletes unconditionally,
  * including after a failure. So the one artefact that carries the BACKEND's
  * account of a red run was being removed exactly when it was needed.

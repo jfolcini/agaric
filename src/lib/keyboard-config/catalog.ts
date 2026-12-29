@@ -120,7 +120,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
   // Documentation-only, as the other positional editor keys: with the *Tab
   // indents blocks* setting on, Tab indents and Shift+Tab dedents; in a table
-  // they move between cells instead.
+  // they move between cells instead, and in a code block they indent its lines.
   {
     id: 'indentBlockTab',
     keys: 'Tab',

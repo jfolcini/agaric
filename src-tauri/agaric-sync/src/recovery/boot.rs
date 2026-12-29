@@ -154,7 +154,7 @@ pub async fn recover_at_boot(
     // of a missing file (leaves NULL). Best-effort: a failure is logged and
     // boot continues — the persisted hash is an availability optimization,
     // not a correctness invariant. `app_data_dir` comes from the
-    // Materializer, which `lib.rs` sets before boot recovery runs; if it is
+    // Materializer, which `boot_vault.rs` sets before boot recovery runs; if it is
     // somehow unset (test harnesses, an early boot path) the backfill is
     // skipped.
     // -----------------------------------------------------------------

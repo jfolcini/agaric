@@ -77,7 +77,7 @@ import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
-import { PRINT_FILL } from '@/lib/print-fill'
+import { isPrintFilling, PRINT_FILL } from '@/lib/print-fill'
 import { scrollParentY } from '@/lib/scroll-parent'
 import {
   isClosedTaskState,
@@ -177,7 +177,7 @@ class ControlsGate {
 
   /** Call `reveal` once `dom`, block `id`'s, nears the viewport. */
   watch(dom: Element, id: string, reveal: () => void): void {
-    if (typeof IntersectionObserver === 'undefined' || this.shown.has(id)) {
+    if (typeof IntersectionObserver === 'undefined' || isPrintFilling() || this.shown.has(id)) {
       reveal()
       return
     }

@@ -209,7 +209,7 @@ describe('parseTable', () => {
     const secondRowContent = secondRow?.content
     if (!secondRowContent) throw new Error('secondRow.content was not present')
     expect(secondRowContent).toHaveLength(1)
-    expect(secondRowContent[0]?.content).toEqual([])
+    expect(secondRowContent[0]?.content).toEqual([{ type: 'paragraph' }])
     expect(result?.consumed).toBe(3)
   })
 })

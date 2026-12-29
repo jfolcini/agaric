@@ -126,7 +126,7 @@ mod tests {
     /// `cargo nextest` isolates each test in its own process and hides the
     /// race, so it is invisible there. There is no `serial_test` dependency in
     /// this crate, so the zero-dep fix (mirroring the module-local `static
-    /// Mutex` precedent in `lib.rs`) is this lock: every test that calls
+    /// Mutex` precedent in `boot_failure.rs`) is this lock: every test that calls
     /// `set_sampling_ratio` acquires it first. A poisoned lock (from a
     /// panicking test) is recovered via `into_inner` rather than cascading
     /// into spurious failures (root AGENTS.md pitfall #9).

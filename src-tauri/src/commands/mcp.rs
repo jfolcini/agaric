@@ -242,7 +242,7 @@ fn app_data_dir_from_handle<R: tauri::Runtime>(
 pub struct McpToggleGate(pub Arc<tokio::sync::Mutex<()>>);
 
 impl McpToggleGate {
-    /// Construct a fresh gate for managed state in `lib.rs`.
+    /// Construct a fresh gate for managed state in `wiring.rs`.
     pub fn new() -> Self {
         Self(Arc::new(tokio::sync::Mutex::new(())))
     }

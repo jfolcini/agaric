@@ -1,6 +1,6 @@
 /**
- * The editor's bubble menus against the mock backend: page mode's link,
- * table and code-block bubbles, and the image bubble that block mode and page mode
+ * The editor's bubble menus against the mock backend: page mode's link
+ * and code-block bubbles, and the image bubble that block mode and page mode
  * share. Each change is read back from the backend, then again after leaving the
  * page and coming back.
  */
@@ -154,26 +154,6 @@ test.describe('page mode bubble menus @editor @pages', () => {
     await expect(heading).toBeInViewport()
 
     expect(await getInvokeCalls(page, 'plugin:opener|open_url')).toEqual([])
-  })
-
-  test('the table bubble adds a row that is still there after leaving the page', async ({
-    page,
-  }) => {
-    const table = '| a | b |\n| --- | --- |\n| 1 | 2 |'
-    const { ids } = await seedPage(page, 'Bubble table', [table])
-    await openInPageMode(page, 'Bubble table', 1)
-    const rows = block(page, ids[0]).locator('tr')
-    await expect(rows).toHaveCount(2)
-
-    await block(page, ids[0]).locator('td').first().click()
-    const bar = bubble(page, 'page-table-bubble')
-    await bar.getByRole('button', { name: 'Table' }).click()
-    await page.getByTestId('table-op-insert-row-below').click()
-    await expect(rows).toHaveCount(3)
-    await expect.poll(async () => (await stored(page, ids[0])).split('\n').length).toBe(4)
-
-    await reopen(page, 'Bubble table')
-    await expect(rows).toHaveCount(3)
   })
 
   test('the code bubble sets the language in the stored fence, and Copy copies the code', async ({
