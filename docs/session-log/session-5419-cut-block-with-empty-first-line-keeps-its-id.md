@@ -7,3 +7,5 @@
 Red: `npx vitest run src/editor/page-mode/__tests__/page-block-ids.test.ts` without the change fails "a block whose first line is empty…", with the ids `B, new, C` for `B, A, C`. The counterexample is now one of the property test's examples, red without the change as well.
 
 Ran: the page-mode property test with 250 random runs on three seeds, and the suites the pre-push check picks.
+
+`e2e/editor-lifecycle.spec.ts` "a click on a block in another journal day" failed on every run on a Tuesday, on `main` too: today's section then lies between the two empty days it picks, and the day scrolled away draws a placeholder. It now scrolls to each day before reading it; it passes with the clock set to each day of the week.
