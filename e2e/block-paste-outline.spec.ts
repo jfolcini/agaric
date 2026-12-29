@@ -160,7 +160,7 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
     // Build nesting: indent GS_2 (index 1) under GS_1 (index 0) → GS_1 is a
     // parent, GS_2 its child.
     await focusBlock(page, 1)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Escape')
     await expect(
       page

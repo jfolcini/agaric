@@ -400,9 +400,9 @@ test.describe('Block-level undo/redo @editor', () => {
       10,
     )
 
-    // Indent GS_3 under GS_2 via the documented Ctrl+Shift+ArrowRight shortcut.
+    // Indent GS_3 under GS_2 via the documented Tab shortcut.
     await focusBlock(page, 2)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
 
     // Confirm the indent applied (paddingLeft grew).
     await expect
@@ -470,7 +470,7 @@ test.describe('Block-level undo/redo @editor', () => {
 
     // First indent GS_3 so there is a depth to dedent FROM (editor stays open).
     await focusBlock(page, 2)
-    await page.keyboard.press('Control+Shift+ArrowRight')
+    await page.keyboard.press('Tab')
     await expect
       .poll(async () =>
         Number.parseInt(
@@ -499,8 +499,8 @@ test.describe('Block-level undo/redo @editor', () => {
       .toBe(SEED_IDS.BLOCK_GS_2)
     await outlastUndoGroup()
 
-    // Dedent it back to root (Ctrl+Shift+ArrowLeft); editor is still open.
-    await page.keyboard.press('Control+Shift+ArrowLeft')
+    // Dedent it back to root (Shift+Tab); editor is still open.
+    await page.keyboard.press('Shift+Tab')
     await expect
       .poll(async () =>
         Number.parseInt(

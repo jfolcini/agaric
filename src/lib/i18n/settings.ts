@@ -77,14 +77,14 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › Editor: on/off switch rows, each a label and the description under
   // it. ":" and ":joy" are characters the user types; keep them. Tab, Shift+Tab and
-  // Escape are keys, {{keys}} is a key combination.
+  // Escape are keys. Settings › Keyboard and Indent block are names on screen: keep them the same.
   'settings.editor.emojiPickerLabel': 'Emoji picker',
   'settings.editor.emojiPickerHelp': 'Type : and a name, as in :joy, to insert an emoji.',
   'settings.editor.tabIndentLabel': 'Tab indents blocks',
   'settings.editor.tabIndentHelp':
     'Tab and Shift+Tab indent and outdent blocks, instead of moving the focus.',
   'settings.editor.tabIndentInfo':
-    'When this is off, indent with {{keys}}. Either way, Escape leaves the editor.',
+    'When this is off, indent from the block’s menu, or give Indent block a key in Settings › Keyboard. Either way, Escape leaves the editor.',
   'settings.editor.revealMarkdownLabel': 'Show Markdown syntax around the cursor',
   'settings.editor.revealMarkdownHelp':
     'Shows the Markdown signs of formatted text, a heading or a link while the cursor is in it.',

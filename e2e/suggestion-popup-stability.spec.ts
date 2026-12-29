@@ -163,9 +163,10 @@ test.describe('Suggestion popups stay still while typing @editor', () => {
     await slowIpc(page, 300)
     await page.keyboard.type('zzz')
     await page.keyboard.press('Enter')
-    // The key went on to the editor, which started a line.
-    await expect(block.locator('p')).toHaveCount(2)
-    await expect(block).toHaveText(/ \(\(pagezzz$/)
+    // The key went on to the block: the words stay in it, and the next one is open.
+    await expect(page.locator('[data-testid="block-static"]').first()).toHaveText(/ \(\(pagezzz$/)
+    await expect(block).toBeFocused()
+    await expect(block).toHaveText('')
   })
 
   test('/ slash menu keeps its node and position', async ({ page }) => {

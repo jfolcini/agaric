@@ -27,7 +27,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
@@ -46,6 +46,7 @@ import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { openUrl } from '@/lib/open-url'
 import { __resetPlatformCacheForTests, isMac } from '@/lib/platform'
+import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { overlayBackHandler } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
@@ -555,11 +556,28 @@ describe('BlockContextMenu', () => {
 
     // Indent / Dedent moved behind the "Move & arrange" disclosure; their hints
     // surface once it expands.
-    expect(within(menu).queryByText('Ctrl+Shift+→')).not.toBeInTheDocument()
-    expect(within(menu).queryByText('Ctrl+Shift+←')).not.toBeInTheDocument()
+    expect(within(menu).queryByText('Tab')).not.toBeInTheDocument()
+    expect(within(menu).queryByText('Shift+Tab')).not.toBeInTheDocument()
     await expandMoveArrange(user)
-    expect(within(menu).getByText('Ctrl+Shift+→')).toBeInTheDocument()
-    expect(within(menu).getByText('Ctrl+Shift+←')).toBeInTheDocument()
+    expect(within(menu).getByText('Tab')).toBeInTheDocument()
+    expect(within(menu).getByText('Shift+Tab')).toBeInTheDocument()
+  })
+
+  it('hints a key set for Indent, and no key for Dedent while Tab does not indent', async () => {
+    setCustomShortcut('indentBlock', 'Ctrl + Alt + J')
+    writePreference(PREFERENCES.tabIndentsBlocks, false)
+    onTestFinished(() => {
+      resetAllShortcuts()
+      removePreference(PREFERENCES.tabIndentsBlocks)
+    })
+    const user = userEvent.setup()
+    renderMenu()
+    await expandMoveArrange(user)
+
+    const row = (label: string) =>
+      within(screen.getByRole('menu')).getByText(label).closest('[role="menuitem"]') as HTMLElement
+    expect(row(t('contextMenu.indent')).querySelector('kbd')).toHaveTextContent('Ctrl+Alt+J')
+    expect(row(t('contextMenu.dedent')).querySelector('kbd')).toBeNull()
   })
 
   // The hints are no longer hardcoded literals; they are sourced from
@@ -581,16 +599,16 @@ describe('BlockContextMenu', () => {
     })
 
     it('reflects a user rebind of a context-menu action', async () => {
-      // Rebind "indent" from the default Ctrl+Shift+→ to Alt+Shift+→.
+      // Indent block has no default key; its row shows Tab until it gets one.
       const user = userEvent.setup()
       setCustomShortcut('indentBlock', 'Alt + Shift + Arrow Right')
       renderMenu()
       const menu = screen.getByRole('menu')
       // Indent lives behind the "Move & arrange" disclosure; expand to reveal it.
       await expandMoveArrange(user)
-      // The remapped binding is shown; the stale default is gone.
+      // The key given to it is shown in Tab's place.
       expect(within(menu).getByText('Alt+Shift+→')).toBeInTheDocument()
-      expect(within(menu).queryByText('Ctrl+Shift+→')).not.toBeInTheDocument()
+      expect(within(menu).queryByText('Tab')).not.toBeInTheDocument()
     })
 
     it('uses the ⌘ glyph for the Ctrl modifier on macOS', () => {

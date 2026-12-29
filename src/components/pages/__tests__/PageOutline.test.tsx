@@ -45,6 +45,7 @@ function createTestStore(blocks: FlatBlock[]): StoreApi<PageBlockState> {
     optimisticWrite: vi.fn(),
     load: vi.fn(),
     createBelow: vi.fn(),
+    createAbove: vi.fn(),
     edit: vi.fn(),
     sendText: vi.fn(),
     whenEditsSettle: vi.fn(),
