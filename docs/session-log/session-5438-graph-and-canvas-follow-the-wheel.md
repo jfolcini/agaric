@@ -1,0 +1,32 @@
+# Session 5438 — Graph and canvas follow the wheel, the finger and the keys
+
+Issue #8028: thirteen faults of the graph and the canvas, found by using them with a wheel, a trackpad, a finger and the keyboard. All thirteen are fixed.
+
+## Graph
+
+- **Names.** A node, and the page named on an agenda or query row, shows the page's own name; an import's long path cut every one at the same letters.
+- **Zoom.** d3-zoom takes Ctrl+wheel for a pinch and multiplies it by ten, so one notch zoomed fourfold. A wheel event now zooms by a fifth at most, on a canvas too; a pinch sends small steps and keeps them.
+- **A finger pans and pinches**, also where it lands on a node, and nodes cover most of a phone's screen. The mouse still moves nodes. A click or tap on empty canvas clears the selection.
+- **Window size.** The layout's centre moves with the view. A graph still as fitted is fitted again; a zoomed one keeps its zoom and its middle.
+
+## Canvas
+
+- A new connector is selected, not its card, so `Delete` takes the line and not the card.
+- A link in a card opens in a background tab or the side pane as in a block (`useOpenLinkInNewTab`).
+- The canvas takes the focus as it opens and after a pointer press on a zoom button. Its frame shows only when keys brought the focus and nothing is selected.
+- The card being edited, or its caret where the card is taller than the room, stays above a tablet's keyboard.
+- Cards show their task (checkbox, done style, priority, dates), read only, and *+N nested*, which opens the Blocks view there. Deleting such cards says how many nested blocks went, with an Undo.
+- A row of the grid starts below the tallest card of the row before, guessed from the text (`guessedHeight`): the places are written before any card is drawn. The guess is rather too tall than too short. German compounds, which break badly at 240 px, are the reason for 22 letters a line where most text fits 24.
+
+## Traps
+
+- `focus({ focusVisible: false })` is for good in Chromium: the frame never came back after a key. The canvas marks itself `data-just-opened` instead and drops that at the first key.
+- Muted text is too faint on some card tints (Light's rose, slate and violet; One Dark Pro's six), so a done task's text is muted only on a card without a colour.
+- d3 swallows the click that ends a drag until the next task, so a test that clicks straight after a pan clicks nothing.
+- The canvas is at least 320 px high, so two small window heights give no second resize: a test of the keyboard has to start tall.
+
+## Tests
+
+Each fault had a test red before its fix, most of them Playwright tests run on a build of `main`: the graph's in `graph-view` and `graph-happy-paths`, the canvas's in `canvas-keyboard`, `canvas-touch`, `canvas-open-at-card`, `canvas-render` and `canvas-launch`. The new unit tests were each turned red with `just falsify` (the nested count's toast and its Undo, the done style, the chip's press, the row height). The fitted graph's resize is tested with 93 pages. No changed module is on the mutation list.
+
+Every canvas and graph spec passed on the mock or, where it is listed, on the real commands; the canvas, graph, breadcrumb and catalog unit tests too. The full suites are CI's.

@@ -164,6 +164,24 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     expect(await place(card(page, 'Alpha card'))).toEqual([300, -100])
   })
 
+  test('a tap on +1 nested opens the outline at the card’s block', async ({ page }) => {
+    const { alpha } = await seedBoard(page)
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'Under alpha',
+      parentId: alpha,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    })
+    await openPage(page, BOARD)
+
+    await fingerTap(page, page.getByRole('button', { name: '+1 nested' }))
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.getByText('Under alpha', { exact: true })).toBeVisible()
+  })
+
   test('a drag on empty canvas pans, and a tap there clears the selection', async ({ page }) => {
     const { alpha } = await seedBoard(page)
     await openPage(page, BOARD)
@@ -362,6 +380,24 @@ test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile 
     await openPageMobile(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     expect(await place(card(page, 'Alpha card'))).toEqual([0, 0])
+  })
+
+  test('a tap on +1 nested opens the outline at the card’s block', async ({ page }) => {
+    const { alpha } = await seedBoard(page)
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'Under alpha',
+      parentId: alpha,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    })
+    await openPageMobile(page, BOARD)
+
+    await fingerTap(page, page.getByRole('button', { name: '+1 nested' }))
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.getByText('Under alpha', { exact: true })).toBeVisible()
   })
 
   test('a tap on a link in a card opens the linked page', async ({ page }) => {
