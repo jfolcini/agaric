@@ -234,7 +234,10 @@ describe('EmojiPicker — addInputRules (`:shortcode:` closing-colon, #2671)', (
     expect(rules).toHaveLength(1)
     const rule = rules[0]
     if (!rule) throw new Error('input rule was not registered')
-    return rule
+    // The rule reads the text before the match for code still being typed.
+    const handler: InputRuleHandler = (ctx) =>
+      rule.handler({ ...ctx, state: { ...ctx.state, ...stateReturning(' ') } })
+    return { handler }
   }
 
   it('replaces :shortcode: with the emoji once the dataset is already cached', async () => {

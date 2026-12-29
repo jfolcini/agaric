@@ -41,6 +41,11 @@ describe('typing inside an open backtick', () => {
     '`$x$`',
     '`[a](https://b.example)`',
     'see `one` and `__two__`',
+    '`if [[ -f x ]]; then`',
+    '`![a](http://b.example/d.png)`',
+    '`((a))`',
+    '`a #tag b`',
+    '`a :smile: b`',
   ])('keeps %s as typed', (text) => {
     typedInto('', text)
     expect(stored()).toEqual([text])
@@ -51,6 +56,11 @@ describe('typing inside an open backtick', () => {
     expect(stored()).toEqual(['`one` *two*'])
     expect(editor.getHTML()).toContain('<em>two</em>')
   })
+})
+
+it('keeps the signs of an address being typed', () => {
+  typedInto('', 'https://a.example/x_y_z/__init__/*b* *c*')
+  expect(editor.state.doc.textContent).toBe('https://a.example/x_y_z/__init__/*b* c')
 })
 
 describe('a link whose words are code', () => {

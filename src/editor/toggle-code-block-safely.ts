@@ -1,8 +1,8 @@
-import type { Node as PMNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import { serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
+import { convertBlockContent } from '@/lib/block-type-convert'
 
 /**
  * Shared "toggle code block" chain used by the keyboard shortcut, toolbar
@@ -53,14 +53,7 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
   chain.run()
 }
 
-/** A chip or an image, which code holds as it is stored; a line break. */
-function leafSource(leaf: PMNode): string {
-  if (leaf.type.name === 'hardBreak') return '\n'
-  const paragraph = { type: 'paragraph', content: [leaf.toJSON()] }
-  return serialize({ type: 'doc', content: [paragraph] } as DocNode)
-}
-
-/** Make the quote or callout the caret is in one code block of its lines: toggled inside it, only the caret's would be. */
+/** Make the quote or callout the caret is in one code block of its source: toggled inside it, only the caret's line would be. */
 function quoteToCode(editor: Editor, attributes?: { language: string }): boolean {
   const $from = editor.state?.selection?.$from
   if (!$from || $from.parent.type.spec.code) return false
@@ -68,7 +61,8 @@ function quoteToCode(editor: Editor, attributes?: { language: string }): boolean
     const quote = $from.node(depth)
     if (quote.type.name !== 'blockquote') continue
     const from = $from.before(depth)
-    const text = quote.textBetween(0, quote.content.size, '\n', leafSource)
+    const source = serialize({ type: 'doc', content: [quote.toJSON()] } as DocNode)
+    const text = convertBlockContent(source, 'code').split('\n').slice(1, -1).join('\n')
     return editor
       .chain()
       .focus()

@@ -103,7 +103,9 @@ describe('toggleCodeBlockSafely', () => {
 
   it.each([
     ['> one\n> two', '```js\none\ntwo\n```'],
-    ['> [!TIP] run *it*', '```js\nrun it\n```'],
+    ['> [!TIP] run *it*', '```js\nrun *it*\n```'],
+    ['> **a** and [l](https://e.example)', '```js\n**a** and [l](https://e.example)\n```'],
+    ['> - a\n> - b', '```js\n- a\n- b\n```'],
     ['> see [[01J00000000000000000000009]]', '```js\nsee [[01J00000000000000000000009]]\n```'],
   ])('makes all of %j one code block, the caret at its end', (stored, code) => {
     const editor = openPage([

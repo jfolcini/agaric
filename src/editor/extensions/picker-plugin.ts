@@ -42,9 +42,9 @@ export interface PickerPluginConfig {
    * `:`, a trailing `: `, and the `::` property trigger.
    */
   allow?: SuggestionOptions<PickerItem>['allow']
-  /** Editor reference (passed via this.editor at the call site). */
   /** Whether the sign opens the popup in code too, where it is otherwise typed as it stands. */
   allowInCode?: () => boolean
+  /** Editor reference (passed via this.editor at the call site). */
   editor: Editor
   /** Items callback wrapped by the helper with try/catch + logger.warn. */
   items: (query: string) => PickerItem[] | Promise<PickerItem[]>
