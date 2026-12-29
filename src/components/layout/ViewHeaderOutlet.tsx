@@ -90,7 +90,7 @@ interface ViewHeaderOutletSlotProps {
 
 /** The hairline is the header's own (each is a centred column), so it runs the column's width. */
 const COLUMN_HEADER =
-  'pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2'
+  'pl-(--pane-gutter) pr-[calc(var(--pane-end)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2'
 
 /**
  * The negative margins cancel the viewport's padding so the header spans the pane as it does
@@ -99,7 +99,7 @@ const COLUMN_HEADER =
  * high with 36 px controls, so it needs little padding of its own.
  */
 const PHONE_HEADER =
-  '-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 bg-background px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5'
+  '-ml-(--pane-gutter) -mr-(--pane-end) -mt-(--pane-gutter) mb-4 border-b border-border/40 bg-background pl-(--pane-gutter) pr-(--pane-end) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5'
 
 /**
  * The outlet host element. Renders a div whose ref registers itself with the
@@ -141,7 +141,7 @@ export function ViewHeaderOutletSlot({
         // Spans the pane, over the viewport's padding, with the pane's gap under it.
         !onPhone &&
           (insideScroller
-            ? '-mx-(--pane-gutter) -mt-(--pane-gutter) mb-(--pane-gutter)'
+            ? '-ml-(--pane-gutter) -mr-(--pane-end) -mt-(--pane-gutter) mb-(--pane-gutter)'
             : 'relative'),
       )}
     />

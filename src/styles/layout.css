@@ -49,9 +49,12 @@
 
 /* ── Pane gutter (responsive) ──────────────────────────────────────── */
 /* The view pane's padding (`App`'s scroller). The chrome above it and a sheet
- * keep it too, so their text starts where the view's does. */
+ * keep it too, so their text starts where the view's does. `--pane-end` is the
+ * same on the right, less the pane's scrollbar where that has room of its own
+ * (`controls.css`); what reaches over the padding there takes it. */
 :root {
   --pane-gutter: 1rem;
+  --pane-end: var(--pane-gutter);
 }
 @media (width >= 48rem) {
   :root {

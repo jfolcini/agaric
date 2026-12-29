@@ -323,9 +323,10 @@ body:has(
   scrollbar-width: auto;
 }
 /* The pane's bar stands in the page's margin: the text keeps its place under the
-   header, which is outside the scroller. */
-[data-slot='main-content']:not([data-touch] *) > [data-slot='scroll-area-viewport'] {
-  padding-right: calc(var(--pane-gutter) - 10px);
+   header, which is outside the scroller. Rows reach 12 px over the margin, so a
+   narrow window, whose gutter is 16 px, keeps that much. */
+[data-slot='main-content']:not([data-touch] *) {
+  --pane-end: max(12px, calc(var(--pane-gutter) - 10px));
 }
 :is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
   > [data-slot='scroll-area-viewport']::-webkit-scrollbar,
