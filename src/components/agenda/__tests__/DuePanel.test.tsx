@@ -795,6 +795,7 @@ describe('DuePanel', () => {
               parent_id: 'PAGE1',
               page_id: 'PAGE1',
               todo_state: 'TODO',
+              [source]: '2026-04-06',
             }),
             projected_date: '2026-04-13',
             source,
@@ -813,6 +814,36 @@ describe('DuePanel', () => {
       expect(chip.querySelector('time')).toHaveAttribute('datetime', '2026-04-13')
       const text = within(row).getByText(/Projected task/)
       expect(text.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('lists an occurrence with two dates on the first of them, also when the task is due that day', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 1, 12) })
+      try {
+        const weekly = makeBlock({
+          id: 'WEEKLY',
+          content: 'Water the plants',
+          page_id: 'PAGE1',
+          todo_state: 'TODO',
+          scheduled_date: '2026-04-06',
+          due_date: '2026-04-13',
+        })
+        mockedListBlocks.mockResolvedValue({ ...emptyResponse, items: [weekly] })
+        mockedListProjectedAgenda.mockResolvedValue({
+          items: (['scheduled_date', 'due_date'] as const).map((source) => ({
+            block: weekly,
+            projected_date: '2026-04-13',
+            source,
+          })),
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        })
+        render(<DuePanel date="2026-04-13" />)
+        const row = await screen.findByTestId('projected-entry')
+        expect(row.querySelector('[data-date-kind]')).toHaveAttribute('data-date-kind', 'scheduled')
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('does not render projected section when no projections', async () => {
@@ -1594,7 +1625,12 @@ describe('DuePanel', () => {
         mockedListProjectedAgenda.mockResolvedValue({
           items: [
             {
-              block: makeBlock({ id: 'PROJ1', content: 'Water the ferns', todo_state: 'TODO' }),
+              block: makeBlock({
+                id: 'PROJ1',
+                content: 'Water the ferns',
+                todo_state: 'TODO',
+                due_date: '2026-11-20',
+              }),
               projected_date: day,
               source: 'due_date',
             },

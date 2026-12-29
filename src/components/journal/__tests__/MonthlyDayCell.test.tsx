@@ -359,7 +359,7 @@ describe('MonthlyDayCell', () => {
       render(
         <MonthlyDayCell
           {...written}
-          detail={{ firstBlock: { id: 'N', text: ' ' }, tasks: [], otherCounts: {} }}
+          detail={{ firstBlock: { id: 'N', text: ' ' }, tasks: [], projected: [], otherCounts: {} }}
         />,
       )
       expect(screen.getByTestId('day-has-page')).toBeInTheDocument()
@@ -369,7 +369,10 @@ describe('MonthlyDayCell', () => {
 
     it('shows up to three lines of the first words in place of the mark', () => {
       render(
-        <MonthlyDayCell {...written} detail={{ firstBlock: note, tasks: [], otherCounts: {} }} />,
+        <MonthlyDayCell
+          {...written}
+          detail={{ firstBlock: note, tasks: [], projected: [], otherCounts: {} }}
+        />,
       )
       expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-3', 'text-xs')
       expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
@@ -381,7 +384,12 @@ describe('MonthlyDayCell', () => {
       render(
         <MonthlyDayCell
           {...written}
-          detail={{ firstBlock: { id: 'NOTE', text: long }, tasks: [], otherCounts: {} }}
+          detail={{
+            firstBlock: { id: 'NOTE', text: long },
+            tasks: [],
+            projected: [],
+            otherCounts: {},
+          }}
         />,
       )
       expect(cell()).toHaveTextContent(long)
@@ -394,7 +402,7 @@ describe('MonthlyDayCell', () => {
           {...written}
           agendaCount={1}
           agendaCountsBySource={{ 'column:due_date': 1 }}
-          detail={{ firstBlock: note, tasks: [task(1)], otherCounts: {} }}
+          detail={{ firstBlock: note, tasks: [task(1)], projected: [], otherCounts: {} }}
         />,
       )
       expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-1')
@@ -406,7 +414,7 @@ describe('MonthlyDayCell', () => {
       render(
         <MonthlyDayCell
           {...defaultProps}
-          detail={{ firstBlock: undefined, tasks: [task(1)], otherCounts: {} }}
+          detail={{ firstBlock: undefined, tasks: [task(1)], projected: [], otherCounts: {} }}
         />,
       )
       expect(cell()).toHaveTextContent(/^15Task 1$/)
@@ -417,7 +425,12 @@ describe('MonthlyDayCell', () => {
       const { rerender } = render(
         <MonthlyDayCell
           {...defaultProps}
-          detail={{ firstBlock: undefined, tasks: [task(1), task(2)], otherCounts: {} }}
+          detail={{
+            firstBlock: undefined,
+            tasks: [task(1), task(2)],
+            projected: [],
+            otherCounts: {},
+          }}
         />,
       )
       expect(cell()).toHaveTextContent(/^15Task 1Task 2$/)
@@ -428,6 +441,7 @@ describe('MonthlyDayCell', () => {
           detail={{
             firstBlock: undefined,
             tasks: [task(1), task(2), task(3), task(4)],
+            projected: [],
             otherCounts: {},
           }}
         />,
@@ -435,12 +449,43 @@ describe('MonthlyDayCell', () => {
       expect(cell()).toHaveTextContent(/^15Task 1Task 22 more$/)
     })
 
+    it('writes the repeating tasks to come after the tasks, and counts them with the rest (#8023)', () => {
+      const day = (tasks: MonthTask[]) => (
+        <MonthlyDayCell
+          {...defaultProps}
+          agendaCount={tasks.length}
+          detail={{
+            firstBlock: note,
+            tasks,
+            projected: [1, 2].map((n) => ({ id: `R${n}`, text: `Repeat ${n}` })),
+            otherCounts: {},
+          }}
+        />
+      )
+      const { rerender } = render(day([]))
+      expect(cell()).toHaveTextContent(/^15Walked to the lakeRepeat 1Repeat 2$/)
+      expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-1')
+      expect(cell()).toHaveAccessibleName(`${DATE}, Walked to the lake, 2 agenda items`)
+      expect(screen.getAllByTestId('projected-entry')[0]).toHaveClass('border-dashed')
+
+      rerender(day([task(1)]))
+      expect(cell()).toHaveTextContent(/^15Walked to the lakeTask 1Repeat 11 more$/)
+      rerender(day([task(1), task(2), task(3)]))
+      expect(cell()).toHaveTextContent(/^15Walked to the lakeTask 1Task 23 more$/)
+      expect(cell()).toHaveAccessibleName(`${DATE}, Walked to the lake, 5 agenda items`)
+    })
+
     it('marks the task that is lifted, and no other', async () => {
       render(
         <RescheduleDragSourceProvider>
           <MonthlyDayCell
             {...defaultProps}
-            detail={{ firstBlock: undefined, tasks: [task(1), task(2)], otherCounts: {} }}
+            detail={{
+              firstBlock: undefined,
+              tasks: [task(1), task(2)],
+              projected: [],
+              otherCounts: {},
+            }}
           />
         </RescheduleDragSourceProvider>,
       )
@@ -462,7 +507,12 @@ describe('MonthlyDayCell', () => {
       const { rerender } = render(
         <MonthlyDayCell
           {...written}
-          detail={{ firstBlock: { id: 'T2', text: 'Task 2' }, tasks, otherCounts: {} }}
+          detail={{
+            firstBlock: { id: 'T2', text: 'Task 2' },
+            tasks,
+            projected: [],
+            otherCounts: {},
+          }}
         />,
       )
       expect(screen.getAllByText('Task 2')).toHaveLength(1)
@@ -471,7 +521,12 @@ describe('MonthlyDayCell', () => {
       rerender(
         <MonthlyDayCell
           {...written}
-          detail={{ firstBlock: { id: 'T3', text: 'Task 3' }, tasks, otherCounts: {} }}
+          detail={{
+            firstBlock: { id: 'T3', text: 'Task 3' },
+            tasks,
+            projected: [],
+            otherCounts: {},
+          }}
         />,
       )
       expect(screen.getByText('Task 3')).toHaveClass('line-clamp-1')
@@ -484,6 +539,7 @@ describe('MonthlyDayCell', () => {
           detail={{
             firstBlock: undefined,
             tasks: [task(1, { late: true }), task(2)],
+            projected: [],
             otherCounts: {},
           }}
         />,
@@ -499,6 +555,7 @@ describe('MonthlyDayCell', () => {
           detail={{
             firstBlock: undefined,
             tasks: [task(1), task(2, { placed: placed(2, 'DOING') })],
+            projected: [],
             otherCounts: {},
           }}
         />,
@@ -518,6 +575,7 @@ describe('MonthlyDayCell', () => {
           detail={{
             firstBlock: undefined,
             tasks: [task(1)],
+            projected: [],
             otherCounts: { 'column:scheduled_date': 1, 'property:birthday': 2 },
           }}
         />,
@@ -537,7 +595,7 @@ describe('MonthlyDayCell', () => {
         <MonthlyDayCell
           {...written}
           isCurrentMonth={false}
-          detail={{ firstBlock: note, tasks: [task(1)], otherCounts: {} }}
+          detail={{ firstBlock: note, tasks: [task(1)], projected: [], otherCounts: {} }}
         />,
       )
       expect(cell()).toHaveClass('[&>*]:opacity-40')
@@ -555,6 +613,7 @@ describe('MonthlyDayCell', () => {
               detail={{
                 firstBlock: note,
                 tasks: [task(1, { late: true }), task(2), task(3)],
+                projected: [],
                 otherCounts: {},
               }}
             />

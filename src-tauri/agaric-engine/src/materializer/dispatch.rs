@@ -288,11 +288,12 @@ const AGENDA_PROPERTY_KEYS: [&str; 6] = [
 /// (`cache/projected_agenda.rs` reads `repeat`, `repeat-until`, `repeat-count`,
 /// `repeat-seq`), the `due`/`scheduled` columns a repeating block projects
 /// from, `todo_state` (completed blocks drop out of the projection), and the
-/// `template` and `journal-template` carve-out.
+/// `template` and `journal-template` carve-out. It reads `repeat-origin` too,
+/// which is written only beside a new occurrence's `repeat`.
 ///
-/// Each refreshes only the op's own block (`UpdateProjectedAgendaBlock`),
-/// except the carve-out, which re-scopes every block on the page and so keeps the
-/// full `RebuildProjectedAgendaCache`.
+/// Each refreshes the op's own block and the blocks that repeat from it
+/// (`UpdateProjectedAgendaBlock`), except the carve-out, which re-scopes every
+/// block on the page and so keeps the full `RebuildProjectedAgendaCache`.
 const PROJECTED_AGENDA_PROPERTY_KEYS: [&str; 11] = [
     "repeat",
     "repeat-until",

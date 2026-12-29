@@ -149,6 +149,15 @@ export const journal: Record<string, string> = {
   'journal.chooseYear': 'Choose year',
   'journal.goToWeek': 'Go to week {{weekNum}}',
 
+  // Translators: Every calendar, for screen readers: a day's whole date ({{day}}, e.g. "Tuesday,
+  // October 6th, 2026"), with "Today" before it and "selected" after it where they hold; the arrows
+  // that show another month; the name of a row ({{weekNum}} = the week number).
+  'calendar.dayToday': 'Today, {{day}}',
+  'calendar.daySelected': '{{day}}, selected',
+  'calendar.previousMonth': 'Go to the previous month',
+  'calendar.nextMonth': 'Go to the next month',
+  'calendar.week': 'Week {{weekNum}}',
+
   // Translators: Legend under the Journal's calendar picker: short labels next to colored dots.
   // Page = the day has a journal page; Due / Scheduled = tasks due or scheduled that day; Property
   // = other date properties. legendLabel is its screen-reader name.

@@ -5551,9 +5551,8 @@ describe('DatePickerOverlay text input', () => {
     // Type 'tomorrow'
     await user.type(input, 'tomorrow')
 
-    // The preview should show a parsed date (format YYYY-MM-DD)
-    expect(screen.getByText(/Parsed:/)).toBeInTheDocument()
-    expect(screen.getByText(/press Enter to apply/)).toBeInTheDocument()
+    // The preview should show the day it reads
+    expect(screen.getByText(/, \d{4} · Enter$/)).toBeInTheDocument()
 
     // Should NOT show the error message
     expect(screen.queryByText('Could not parse date')).not.toBeInTheDocument()
@@ -5590,7 +5589,7 @@ describe('DatePickerOverlay text input', () => {
 
     // Should show the error message
     expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
-    expect(screen.queryByText(/Parsed:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/· Enter$/)).not.toBeInTheDocument()
   })
 
   it('pressing Enter with valid date applies it via the date handler', async () => {

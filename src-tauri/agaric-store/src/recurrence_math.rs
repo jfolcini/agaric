@@ -60,18 +60,35 @@ fn shift_by_days(base: chrono::NaiveDate, n_days: i64) -> Option<chrono::NaiveDa
     in_calendar_rail(shifted)
 }
 
+/// The day of the month of an ISO `date`, `None` when it is no date.
+#[must_use]
+pub fn day_of_month(date: &str) -> Option<u32> {
+    let date = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    Some(date.day())
+}
+
 /// (b) — shift `base` by `n_months` months, clamping the resulting
 /// day-of-month against the destination month length so e.g. shifting from
 /// `2024-02-29` by 12 months lands on `2025-02-28`.
 ///
 /// Shared by the `+Nm` arm (passes `n` directly) and the `+Ny` arm (passes
-/// `n * 12`). Returns `None` if the shifted year falls outside the
+/// `n * 12`). From the last day of a month the day is `month_day`, if later: the
+/// day a shorter month took from the series, so Jan 31 → Feb 28 → Mar 31
+/// (#8023). Returns `None` if the shifted year falls outside the
 /// `MIN_CALENDAR_YEAR..=MAX_CALENDAR_YEAR` guard rail or the month
 /// arithmetic overflows i64.
-fn shift_by_months(base: chrono::NaiveDate, n_months: i64) -> Option<chrono::NaiveDate> {
+fn shift_by_months(
+    base: chrono::NaiveDate,
+    n_months: i64,
+    month_day: Option<u32>,
+) -> Option<chrono::NaiveDate> {
     let year = base.year();
     let month = base.month();
-    let day = base.day();
+    let on_last_day = base.day() == days_in_month(year, month);
+    let day = match month_day {
+        Some(month_day) if on_last_day => base.day().max(month_day),
+        _ => base.day(),
+    };
 
     let total_months = i64::from(year)
         .checked_mul(12)?
@@ -112,16 +129,16 @@ pub enum ShiftFailure {
 /// Shift `base` by one recurrence interval, distinguishing the two failure
 /// causes.
 ///
+/// `month_day` is the day of the month the series began on, for the intervals
+/// of months and years; `None` when it is not known, or not to be kept.
+///
 /// This is the kernel; [`shift_date_once`] is the `Option`-shaped wrapper
 /// kept for the call sites that do not care which cause fired.
 pub fn try_shift_date_once(
     base: chrono::NaiveDate,
     interval: &str,
+    month_day: Option<u32>,
 ) -> Result<chrono::NaiveDate, ShiftFailure> {
-    let year = base.year();
-    let month = base.month();
-    let day = base.day();
-
     // Every arithmetic dead-end below is an `Overflow`; every rejected
     // *shape* is an `Interval`.
     let ovf = || ShiftFailure::Overflow;
@@ -135,34 +152,8 @@ pub fn try_shift_date_once(
         // label — but had no arm here, so the shift silently no-opped and
         // produced a dateless sibling. Delegates to the same
         // leap-day-clamping month arithmetic as `+1y`.
-        "yearly" => shift_by_months(base, 12).ok_or_else(ovf)?,
-        "monthly" => {
-            // Month-end clamp is INTENTIONALLY sticky (Org-mode
-            // in-place shift semantics). We shift the *given base* by one
-            // month and clamp the day-of-month against the destination
-            // month's length (`day.min(max_day)`). Because each recurrence
-            // step uses the PREVIOUS shifted date as its base (see
-            // `compute.rs` sibling base = previous shifted date), the
-            // original day-of-month is NOT restored once it has been
-            // clamped: Jan-31 → Feb-28 → Mar-28 → Apr-28 … forever, never
-            // back to day-31. This matches Org-mode's behavior, where the
-            // repeater rewrites the timestamp in place and the clamped day
-            // becomes the new anchor. Do NOT "fix" this to re-derive the
-            // day from the series origin without changing the documented
-            // contract and the chain test that pins it
-            // (`monthly_clamp_is_sticky_three_step_chain` in tests.rs).
-            let new_month = if month == 12 { 1 } else { month + 1 };
-            let new_year = if month == 12 { year + 1 } else { year };
-            let max_day = days_in_month(new_year, new_month);
-            // (b): apply the same calendar-year guard rail as the month/year
-            // arms so e.g. `2200-12-01 monthly` (which would roll to 2201)
-            // fails instead of leaking an out-of-rail date.
-            in_calendar_rail(
-                chrono::NaiveDate::from_ymd_opt(new_year, new_month, day.min(max_day))
-                    .ok_or_else(ovf)?,
-            )
-            .ok_or_else(ovf)?
-        }
+        "yearly" => shift_by_months(base, 12, month_day).ok_or_else(ovf)?,
+        "monthly" => shift_by_months(base, 1, month_day).ok_or_else(ovf)?,
         _ => {
             // Parse +Nd, +Nw, +Nm patterns (the leading '+' is already stripped
             // by the caller for `.+` and `++` modes, but may still be present
@@ -194,8 +185,9 @@ pub fn try_shift_date_once(
                 // multiplies by 12 first. `+1y` from 2024-02-29 lands
                 // on 2025-02-28 because the helper clamps day against the
                 // destination month length.
-                "m" => shift_by_months(base, n).ok_or_else(ovf)?,
-                "y" => shift_by_months(base, n.checked_mul(12).ok_or_else(ovf)?).ok_or_else(ovf)?,
+                "m" => shift_by_months(base, n, month_day).ok_or_else(ovf)?,
+                "y" => shift_by_months(base, n.checked_mul(12).ok_or_else(ovf)?, month_day)
+                    .ok_or_else(ovf)?,
                 _ => return Err(ShiftFailure::Interval),
             }
         }
@@ -218,8 +210,12 @@ fn split_count_unit(num_unit: &str) -> Option<(&str, &str)> {
 /// Returns the shifted date or `None` if parsing fails or the arithmetic
 /// dead-ends. Use [`try_shift_date_once`] when the two causes must be told
 /// apart.
-pub fn shift_date_once(base: chrono::NaiveDate, interval: &str) -> Option<chrono::NaiveDate> {
-    try_shift_date_once(base, interval).ok()
+pub fn shift_date_once(
+    base: chrono::NaiveDate,
+    interval: &str,
+    month_day: Option<u32>,
+) -> Option<chrono::NaiveDate> {
+    try_shift_date_once(base, interval, month_day).ok()
 }
 
 // --- Rule-string normalization + mode split (one definition) ---
@@ -383,7 +379,7 @@ pub fn validate_repeat_rule_shape(rule: &str) -> Result<(), RepeatRuleProblem> {
     let (_mode, interval) = split_repeat_rule(&normalized);
     let probe = chrono::NaiveDate::from_ymd_opt(REPEAT_PROBE.0, REPEAT_PROBE.1, REPEAT_PROBE.2)
         .expect("invariant: REPEAT_PROBE is a real calendar date");
-    match try_shift_date_once(probe, interval) {
+    match try_shift_date_once(probe, interval, None) {
         Ok(_) | Err(ShiftFailure::Overflow) => Ok(()),
         Err(ShiftFailure::Interval) => Err(classify_rejected_interval(interval)),
     }
@@ -399,10 +395,11 @@ fn catch_up_past_today(
     base: chrono::NaiveDate,
     interval: &str,
     today: chrono::NaiveDate,
+    month_day: Option<u32>,
 ) -> Option<chrono::NaiveDate> {
     let mut c = base;
     for _ in 0..10_000 {
-        c = shift_date_once(c, interval)?;
+        c = shift_date_once(c, interval, month_day)?;
         if c > today {
             return Some(c);
         }
@@ -471,6 +468,11 @@ fn catch_up_past_today(
 /// `scheduled_date`, the order both the cache and on-the-fly paths rely on,
 /// which keeps the parity test observable.
 ///
+/// `first_dates` are the due and the scheduled date of the first task of the
+/// series, each `None` when that task is gone or has none: a series of months
+/// that began on the 31st is on the last day of every month. `.+` starts over
+/// from today and takes no day from it.
+///
 /// `remaining` is pre-computed by the caller from
 /// `repeat_count - repeat_seq` (see callsites). `None` means unbounded.
 ///
@@ -501,6 +503,7 @@ fn catch_up_past_today(
 pub fn project_block_dates<F>(
     due_date: Option<&str>,
     scheduled_date: Option<&str>,
+    first_dates: [Option<&str>; 2],
     repeat_rule: &str,
     repeat_until: Option<chrono::NaiveDate>,
     remaining: Option<usize>,
@@ -533,10 +536,14 @@ pub fn project_block_dates<F>(
     let sources: [(Option<&str>, &'static str); 2] =
         [(due_date, "due_date"), (scheduled_date, "scheduled_date")];
 
-    for (date_opt, source_name) in sources {
+    for ((date_opt, source_name), first_date) in sources.into_iter().zip(first_dates) {
         let Some(date_str) = date_opt else { continue };
         let Ok(base) = chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d") else {
             continue;
+        };
+        let month_day = match mode {
+            REPEAT_MODE_DOT_PLUS => None,
+            _ => first_date.and_then(day_of_month),
         };
 
         // Determine the starting point based on mode.
@@ -548,7 +555,7 @@ pub fn project_block_dates<F>(
             // entirely — the same input class the string parser rejects as
             // `Err(AppError::Validation)`, which this emit-driven projection
             // has no error channel to report.
-            REPEAT_MODE_PLUS_PLUS => match catch_up_past_today(base, interval, today) {
+            REPEAT_MODE_PLUS_PLUS => match catch_up_past_today(base, interval, today, month_day) {
                 Some(c) => c,
                 None => continue,
             },
@@ -603,7 +610,7 @@ pub fn project_block_dates<F>(
                 break;
             }
 
-            current = match shift_date_once(current, interval) {
+            current = match shift_date_once(current, interval, month_day) {
                 Some(d) => d,
                 None => break,
             };
@@ -732,7 +739,7 @@ mod repeat_rule_shape_tests {
                 .map(|&(y, m, d)| {
                     let base = chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
                     matches!(
-                        try_shift_date_once(base, interval),
+                        try_shift_date_once(base, interval, None),
                         Err(ShiftFailure::Interval)
                     )
                 })
@@ -763,7 +770,7 @@ mod repeat_rule_shape_tests {
         // passing vacuously.
         let probe = chrono::NaiveDate::from_ymd_opt(2000, 1, 1).unwrap();
         assert_eq!(
-            try_shift_date_once(probe, "9999m"),
+            try_shift_date_once(probe, "9999m", None),
             Err(ShiftFailure::Overflow),
             "expected the probe to hit the calendar rail for `9999m`"
         );

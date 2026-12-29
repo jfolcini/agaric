@@ -1390,13 +1390,14 @@ impl QueryCtx {
     }
 }
 
-/// The literal `strftime` format for a [`DateBucketUnit`]. A closed mapping
-/// to a STATIC format string — never an interpolated user value.
-fn date_bucket_format(unit: DateBucketUnit) -> &'static str {
+/// The bucket a date falls in, as SQL. `date` is what SQLite's date functions
+/// take first: the value, with its modifiers. A week is named by its Monday, so
+/// that the one around New Year is one bucket.
+fn date_bucket_sql(unit: DateBucketUnit, date: &str) -> String {
     match unit {
-        DateBucketUnit::Day => "%Y-%m-%d",
-        DateBucketUnit::Week => "%Y-W%W",
-        DateBucketUnit::Month => "%Y-%m",
+        DateBucketUnit::Day => format!("strftime('%Y-%m-%d', {date})"),
+        DateBucketUnit::Week => format!("date({date}, '-6 days', 'weekday 1')"),
+        DateBucketUnit::Month => format!("strftime('%Y-%m', {date})"),
     }
 }
 
@@ -1436,7 +1437,7 @@ fn canonical_number(expr: &str) -> String {
 /// The returned `key_expr` is the RAW key SQL (callers wrap it in
 /// `COALESCE(<expr>, 'none')` so a NULL/absent key renders as the `"none"`
 /// bucket). It is built ENTIRELY from static column literals + literal
-/// `strftime` formats, so it is safe to repeat verbatim wherever the group
+/// date functions, so it is safe to repeat verbatim wherever the group
 /// key appears (SELECT / GROUP BY / PARTITION BY / IN). The
 /// `block_properties` lookup is materialised in the JOIN clause (a PK seek,
 /// one row per list item), so it is evaluated ONCE per candidate row instead
@@ -1497,13 +1498,9 @@ fn group_key_expr(key: &GroupKey, level: u8, pos: usize) -> (String, String, Opt
             Some(Bind::Text(key.clone())),
         ),
         GroupKey::DateBucket { source, unit } => {
-            let fmt = date_bucket_format(*unit);
-            let (expr, join) = match source {
-                DateField::Due => (format!("strftime('{fmt}', b.due_date)"), String::new()),
-                DateField::Scheduled => (
-                    format!("strftime('{fmt}', b.scheduled_date)"),
-                    String::new(),
-                ),
+            let date = match source {
+                DateField::Due => "b.due_date".to_string(),
+                DateField::Scheduled => "b.scheduled_date".to_string(),
                 // Created is the ULID's embedded epoch-ms (as the Created sort);
                 // LastEdited is the newest op, else that creation time.
                 //
@@ -1522,22 +1519,14 @@ fn group_key_expr(key: &GroupKey, level: u8, pos: usize) -> (String, String, Opt
                 // preview) it is orders of magnitude cheaper for the filtered
                 // candidate sets grouped queries run over.
                 // NULL only for a non-ULID id with no op → the `none` bucket.
-                DateField::Created => (
-                    format!(
-                        "strftime('{fmt}', {} / 1000, 'unixepoch')",
-                        ulid_created_ms_sql("b.id")
-                    ),
-                    String::new(),
-                ),
-                DateField::LastEdited => (
-                    format!(
-                        "strftime('{fmt}', {} / 1000, 'unixepoch')",
-                        last_edited_ms_sql("b.id")
-                    ),
-                    String::new(),
-                ),
+                DateField::Created => {
+                    format!("{} / 1000, 'unixepoch'", ulid_created_ms_sql("b.id"))
+                }
+                DateField::LastEdited => {
+                    format!("{} / 1000, 'unixepoch'", last_edited_ms_sql("b.id"))
+                }
             };
-            (expr, join, None)
+            (date_bucket_sql(*unit, &date), String::new(), None)
         }
     }
 }
