@@ -89,6 +89,17 @@ describe('useBlockStore', () => {
       expect(useBlockStore.getState().selectedBlockIds).toEqual(['B'])
     })
 
+    it.each([
+      ['down', 'B', 'D', ['B', 'C', 'D']],
+      ['up', 'D', 'B', ['B', 'C', 'D']],
+      ['from a block that is not on screen', 'GONE', 'B', ['B']],
+    ])('rangeSelect starts from the block being edited: %s', (_name, edited, to, ids) => {
+      useBlockStore.setState({ focusedBlockId: edited })
+      useBlockStore.getState().rangeSelect(to, mountScoped(['A', 'B', 'C', 'D']))
+      expect(useBlockStore.getState().selectedBlockIds).toEqual(ids)
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    })
+
     it('rangeSelect handles missing last selected block gracefully', () => {
       useBlockStore.setState({ selectedBlockIds: ['DELETED_BLOCK'] })
       useBlockStore.getState().rangeSelect('B', mountScoped(['A', 'B', 'C']))

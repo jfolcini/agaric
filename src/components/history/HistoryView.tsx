@@ -30,7 +30,7 @@ import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { IconButton } from '@/components/ui/icon-button'
 import { useHistoryDiffToggle } from '@/hooks/useHistoryDiffToggle'
 import { useHistoryKeyboardNav } from '@/hooks/useHistoryKeyboardNav'
-import { entryKey, useHistorySelection } from '@/hooks/useHistorySelection'
+import { entryKey, isRevertible, useHistorySelection } from '@/hooks/useHistorySelection'
 import { showListCursor } from '@/hooks/useListKeyboardNavigation'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
@@ -219,6 +219,8 @@ export function HistoryView(): React.ReactElement {
     handleRowClick: selectionHandleRowClick,
     getSelectedEntries,
   } = useHistorySelection(entries)
+  // The log is as long as the vault is old, so *Select all* takes what is loaded, and the bar says so.
+  const allSelected = entries.every((e) => !isRevertible(e) || selectedIds.has(entryKey(e)))
 
   // ── Keyboard navigation (Arrow / vim / Home / End / PageUp/Down) ─
   const { focusedIndex, setFocusedIndex } = useHistoryKeyboardNav({
@@ -313,6 +315,7 @@ export function HistoryView(): React.ReactElement {
               reverting={false}
               onRevertClick={() => setConfirmRevert(true)}
               onClearSelection={clearSelection}
+              olderNotLoaded={hasMore && allSelected}
             />
           )}
         </div>

@@ -14,6 +14,7 @@ Opened from the Trash's *Edit history* button.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first.
+  `Ctrl+A` selects the changes that are loaded; the bar says so while older ones are not.
 - **Go back to here**: an entry's button (*Go back* on touch) undoes every operation after it, after a confirmation.
 - **Blocks deleted for good** keep their history: *Deleted for good* is listed in the space its block was in, and in the history of the page it was deleted from, with the earlier operations of that block and of the blocks deleted with it.
   Those operations cannot be reverted: reverting one is refused, and *Go back to here* skips them.

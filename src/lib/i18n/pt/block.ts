@@ -28,7 +28,7 @@ export const block: Record<string, string> = {
     'Nenhuma voz disponível para ler em voz alta. Adicione uma nas configurações de fala ou de conversão de texto em fala do sistema.',
   'readAloud.failed': 'A leitura em voz alta parou: o mecanismo de fala informou um erro',
   'block.reorder': 'Mover',
-  'block.reorderTip': 'Reordenar',
+  'block.reorderTip': 'Clique para ver o menu, arraste para mover',
   'block.notSaved': 'Não salvo',
   'block.selectBlock': 'Selecionar bloco',
   'block.selectTip': 'Selecionar — <toggle/> para seleção múltipla, <range/> para intervalo',

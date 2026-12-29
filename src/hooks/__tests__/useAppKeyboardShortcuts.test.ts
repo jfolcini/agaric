@@ -276,6 +276,21 @@ describe('useAppKeyboardShortcuts — Ctrl+. collision (runLastCommand vs collap
   })
 })
 
+it('Ctrl+. that folded the ticked blocks runs no command', () => {
+  localStorage.setItem(
+    'recent_commands:SPACE_PERSONAL',
+    JSON.stringify([{ id: 'go-settings', runAt: '2026-05-19T00:00:00Z' }]),
+  )
+  renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+  const before = useNavigationStore.getState().currentView
+  expect(before).not.toBe('settings')
+  document.body.addEventListener('keydown', (e) => e.preventDefault(), { once: true })
+  fireEvent.keyDown(document.body, { key: '.', ctrlKey: true })
+  expect(useNavigationStore.getState().currentView).toBe(before)
+  fireEvent.keyDown(document.body, { key: '.', ctrlKey: true })
+  expect(useNavigationStore.getState().currentView).toBe('settings')
+})
+
 describe('useAppKeyboardShortcuts — journal nav (document listener)', () => {
   it('Alt+ArrowRight advances the journal date in daily mode', () => {
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))

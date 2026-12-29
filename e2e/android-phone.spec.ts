@@ -350,6 +350,39 @@ test('Back closes the slash menu and stays on the page @mobile @editor', async (
   await expect(editor).toBeFocused()
 })
 
+test('Back ends a selection of blocks before it leaves the page @mobile @editor', async ({
+  page,
+}) => {
+  await keepBackChannel(page)
+  await waitForBoot(page)
+  await openPageMobile(page, 'Getting Started')
+  const blocks = page.getByTestId('block-static')
+  await blocks.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Select', exact: true }).click()
+  await blocks.nth(1).click()
+  await expect(page.getByText('2 selected')).toBeVisible()
+
+  await pressBack(page)
+  await expect(page.getByText('2 selected')).toHaveCount(0)
+  await expect(pageTitle(page)).toHaveText('Getting Started')
+  await pressBack(page)
+  await expect(pageTitle(page)).toHaveCount(0)
+})
+
+test('Back ends a selection of pages before it leaves Pages @mobile @pages', async ({ page }) => {
+  await keepBackChannel(page)
+  await waitForBoot(page)
+  await navigateMobile(page, 'Pages')
+  await page.locator('[data-page-title]').first().click({ button: 'right' })
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  const bar = page.getByRole('toolbar', { name: '1 selected', exact: true })
+  await expect(bar).toBeVisible()
+
+  await pressBack(page)
+  await expect(bar).toHaveCount(0)
+  await expect(page.getByRole('grid')).toBeVisible()
+})
+
 test('Back while a menu slides away leaves the view under it @mobile @journal', async ({
   page,
 }) => {
