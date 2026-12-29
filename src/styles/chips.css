@@ -247,6 +247,12 @@
   }
 }
 
+/* A chip the arrow keys or a click selected: the next letter replaces it. */
+.ProseMirror :is(.block-link-chip, .block-ref-chip, .tag-ref-chip).ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 /* External URL links — both in TipTap editor (a.external-link) and StaticBlock; a page link's look */
 .external-link,
 .anchor-link {
@@ -257,6 +263,32 @@
 .anchor-link:hover,
 .anchor-link:active {
   @apply decoration-link;
+}
+
+/* The editor draws the icons the static render does (`marks/text.tsx`), in the same places: the
+   arrow of a link that leaves the app, unless the state of its issue is drawn, and an attachment's
+   clip. A link is one `<a>` there, however many marks are in it. */
+@media not print {
+  .ProseMirror a.external-link:not([href^='#'], [href^='attachment:'], :has(.issue-state-link)) {
+    position: relative;
+    padding-inline-end: calc(0.8em + 0.125rem);
+    --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline-end: 0;
+      bottom: 0.125em;
+      width: 0.8em;
+      height: 0.8em;
+      pointer-events: none;
+      opacity: 0.6;
+      background-color: currentColor;
+      mask: var(--link-icon) center / contain no-repeat;
+      @media (forced-colors: active) {
+        background-color: LinkText;
+      }
+    }
+  }
 }
 
 /* ── Issue and pull-request state beside an external link ──────────── */

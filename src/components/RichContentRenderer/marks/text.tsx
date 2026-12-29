@@ -4,7 +4,7 @@ import type React from 'react'
 import { IssueStateIcon, issueStateLabel } from '@/components/IssueStateIcon'
 import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
-import type { LinkMark, TextNode } from '@/editor/types'
+import type { InlineNode, LinkMark, TextNode } from '@/editor/types'
 import { useIssueStatus } from '@/hooks/useIssueStatus'
 import { ATTACHMENT_REF_SCHEME, parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
@@ -49,11 +49,13 @@ function ExternalLink({
   label,
   name,
   href,
+  goesOn,
   ctx,
 }: {
   label: React.ReactNode
   name: string
   href: string
+  goesOn: boolean
   ctx: RenderContext
 }): React.ReactElement {
   const status = useIssueStatus(href)
@@ -61,15 +63,19 @@ function ExternalLink({
   // Nothing follows the label in the flow, or the line could break there: the icon (the
   // arrow, or the issue's state once it is known) sits in the end padding, which stays on
   // the label's last line, and what it says is in the name rather than a hidden span.
+  // A link part bold or code is a run of these, and the last has the icon.
   return (
     <span
-      className="external-link relative cursor-pointer pe-[calc(0.8em+0.125rem)]"
+      className={cn(
+        'external-link relative cursor-pointer',
+        !goesOn && 'pe-[calc(0.8em+0.125rem)]',
+      )}
       data-testid="external-link"
       data-href={href}
       aria-label={`${status ? `${name}, ${issueStateLabel(status.state)}` : name} ${i18n.t('link.opensInNewTab')}`}
       {...linkProps(() => openUrl(href), ctx.interactive)}
     >
-      {status ? (
+      {goesOn ? null : status ? (
         <IssueStateIcon state={status.state} className={iconSlot} />
       ) : (
         <ArrowUpRight className={cn(iconSlot, 'opacity-60')} aria-hidden="true" />
@@ -122,7 +128,12 @@ function renderAttachmentLink(
 }
 
 /** Apply bold / italic / code / strike / highlight / underline / link marks to a text node, innermost-out. */
-function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.ReactNode {
+function applyTextMarks(
+  node: TextNode,
+  ctx: RenderContext,
+  key: string,
+  next: InlineNode | undefined,
+): React.ReactNode {
   // Perf — single pass over `node.marks`: collect the mark-presence
   // flags and the (first) link mark in ONE scan rather than ~7 independent
   // `find`/`some` array searches. The wrapping order below is fixed and
@@ -219,16 +230,26 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
     content = <u>{content}</u>
   }
 
-  return linkMark ? applyLinkMark(content, node.text, linkMark, ctx, key) : content
+  if (linkMark === undefined) return content
+  const goesOn = next?.type === 'text' && linkHref(next) === linkMark.attrs.href
+  return applyLinkMark(content, node.text, linkMark, ctx, key, goesOn)
 }
 
-/** Wrap `content`, a marked text run or an image named `name`, in the link `mark` opens. */
+function linkHref(node: TextNode): string | undefined {
+  return node.marks?.find((mark) => mark.type === 'link')?.attrs.href
+}
+
+/**
+ * Wrap `content`, a marked text run or an image named `name`, in the link `mark` opens, which
+ * `goesOn` in the run after it.
+ */
 export function applyLinkMark(
   content: React.ReactNode,
   name: string,
   mark: LinkMark,
   ctx: RenderContext,
   key: string,
+  goesOn = false,
 ): React.ReactNode {
   // Re-validate href scheme at the render sink: input-time validation
   // (external-link extension / link editor) is bypassed by the markdown
@@ -241,7 +262,16 @@ export function applyLinkMark(
   const slug = anchorSlug(href)
   if (slug !== null) return renderAnchorLink(content, href, slug, ctx, `${key}-link`)
   if (!href.startsWith(ATTACHMENT_REF_SCHEME) && isAllowedUrl(href)) {
-    return <ExternalLink key={`${key}-link`} label={content} name={name} href={href} ctx={ctx} />
+    return (
+      <ExternalLink
+        key={`${key}-link`}
+        label={content}
+        name={name}
+        href={href}
+        goesOn={goesOn}
+        ctx={ctx}
+      />
+    )
   }
   return content
 }
@@ -250,6 +280,7 @@ export function renderTextInline(
   node: TextNode,
   key: string,
   ctx: RenderContext,
+  next?: InlineNode,
 ): React.ReactElement {
-  return <span key={key}>{applyTextMarks(node, ctx, key)}</span>
+  return <span key={key}>{applyTextMarks(node, ctx, key, next)}</span>
 }

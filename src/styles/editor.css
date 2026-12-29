@@ -162,6 +162,13 @@
   overflow-wrap: break-word;
   word-break: break-word;
 }
+/* TipTap's own sheet breaks lines after a space that hangs past the edge and turns ligatures
+   off. `.block-static` does neither, and its words would move as it is clicked into. */
+.tiptap.ProseMirror {
+  white-space: pre-wrap;
+  font-variant-ligatures: normal;
+  font-feature-settings: normal;
+}
 .ProseMirror {
   @variant coarse {
     min-height: var(--touch-target);
