@@ -53,7 +53,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
-| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties |
+| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties (in page mode, every selected block, after the last) |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
 | `Backspace` (on empty block) | Delete the block |
