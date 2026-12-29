@@ -28,3 +28,10 @@ export function isInsideEditableText(target: EventTarget | null): boolean {
     target instanceof Element && target.closest('.ProseMirror, [contenteditable="true"]') !== null
   )
 }
+
+/** Whether `el` takes a sideways drag itself: it scrolls that way, or handles every drag on it. */
+export function takesSidewaysDrag(el: Element): boolean {
+  const { overflowX, touchAction } = getComputedStyle(el)
+  if (touchAction === 'none') return true
+  return el.scrollWidth > el.clientWidth && (overflowX === 'auto' || overflowX === 'scroll')
+}
