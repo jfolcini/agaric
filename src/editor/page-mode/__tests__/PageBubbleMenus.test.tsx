@@ -1,5 +1,5 @@
 /**
- * Page mode's link, table and code-block bubbles on a real editor and
+ * Page mode's link and code-block bubbles on a real editor and
  * TipTap's real BubbleMenu: each shows for a caret resting in its node and never
  * over a live selection, and each action changes the document (or the clipboard,
  * or opens the link). Persistence through page mode's save is in
@@ -13,7 +13,6 @@ import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
 import Link from '@tiptap/extension-link'
 import Paragraph from '@tiptap/extension-paragraph'
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import Text from '@tiptap/extension-text'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -45,10 +44,6 @@ afterEach(() => {
 const text = (value: string, marks?: JSONContent['marks']): JSONContent =>
   marks ? { type: 'text', text: value, marks } : { type: 'text', text: value }
 const para = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content })
-const cell = (type: string, value: string): JSONContent => ({
-  type,
-  content: [para(text(value))],
-})
 
 /** Just inside the first text node that reads `value`. */
 function posOf(value: string): number {
@@ -64,18 +59,7 @@ function setup(content: JSONContent[], caret: number | string) {
   document.body.append(host)
   editor = new Editor({
     element: host,
-    extensions: [
-      Document,
-      Paragraph,
-      Heading,
-      Text,
-      Link,
-      CodeBlock,
-      Table.configure({ resizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell,
-    ],
+    extensions: [Document, Paragraph, Heading, Text, Link, CodeBlock],
     content: { type: 'doc', content },
     // As `PageModeEditor` marks its document: a same-page link's headings are in it.
     editorProps: { attributes: { 'data-anchor-scope': '' } },
@@ -107,15 +91,6 @@ const ANCHOR = [
   para(text('Action items', [{ type: 'link', attrs: { href: '#action-items' } }])),
   para(text('Notes')),
   { type: 'heading', attrs: { level: 2 }, content: [text('Action items')] },
-]
-const TABLE = [
-  {
-    type: 'table',
-    content: [
-      { type: 'tableRow', content: [cell('tableHeader', 'a'), cell('tableHeader', 'b')] },
-      { type: 'tableRow', content: [cell('tableCell', '1'), cell('tableCell', '2')] },
-    ],
-  },
 ]
 const CODE = [{ type: 'codeBlock', attrs: { language: null }, content: [text('const x = 1')] }]
 
@@ -230,35 +205,6 @@ describe('the link bubble', () => {
     const tip = (await screen.findAllByRole('tooltip'))[0]
     expect(tip).toHaveTextContent(t('toolbar.link'))
     expect(tip?.querySelector('kbd')).toHaveTextContent('Ctrl+K')
-  })
-})
-
-describe('the table bubble', () => {
-  /** In the first body cell. */
-  const IN_CELL = '1'
-
-  it('shows for a caret in a table, and not for a caret outside one', () => {
-    setup([...TABLE, para(text('after'))], IN_CELL)
-    expect(toolbar('pageMode.tableActions')).not.toBeNull()
-    act(() => {
-      editor.commands.setTextSelection(posOf('after'))
-    })
-    expect(toolbar('pageMode.tableActions')).toBeNull()
-  })
-
-  it('has no a11y violations', async () => {
-    setup(TABLE, IN_CELL)
-    expect(await axe(toolbar('pageMode.tableActions') as HTMLElement)).toHaveNoViolations()
-  })
-
-  it("adds a row through the table's operations", async () => {
-    setup(TABLE, IN_CELL)
-    press(t('toolbar.tableOps'))
-    const op = await screen.findByTestId('table-op-insert-row-below')
-    act(() => {
-      fireEvent.pointerDown(op, { button: 0 })
-    })
-    expect(editor.getJSON().content?.[0]?.content).toHaveLength(3)
   })
 })
 

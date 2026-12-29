@@ -8,6 +8,10 @@
  *   header row has no move: a Markdown table's first row is its header.
  * - *Add row* under the last row and *Add column* after the last column.
  *
+ * Each control lies wholly outside the table's edge, so none takes a click meant for a
+ * cell. A touch phone has no room for that beside the table, so it draws none: the
+ * toolbar's Table menu lists the same operations there.
+ *
  * The controls are fixed-position over the editor, in a portal marked
  * `data-editor-portal`; a press never takes focus from the editor, so the caret the
  * operations act on stays put. React bubbles a portal's events to the block they are
@@ -36,6 +40,9 @@ import {
   type TableCaret,
   tableCaret,
 } from '@/editor/table-edit'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { cn } from '@/lib/utils'
 
 type Axis = 'row' | 'column'
 
@@ -134,8 +141,28 @@ function dropAt(
   }
 }
 
-/** Each control is centred on the point its style gives. */
-const PLACED = 'fixed z-40 -translate-x-1/2 -translate-y-1/2'
+/**
+ * Each control hangs off a point on the table's edge, on the side away from the cells. The
+ * padding is the gap to that edge; on touch it holds the target's overhang (`touch-hit-area`).
+ */
+const PLACED = 'fixed z-40 p-0.5 coarse:p-1'
+const OUTSIDE = {
+  left: '-translate-x-full -translate-y-1/2',
+  right: '-translate-y-1/2',
+  top: '-translate-x-1/2 -translate-y-full',
+  bottom: '-translate-x-1/2',
+}
+
+/** Thin across the edge it lies on, so it covers little of the text beside the table. */
+const THIN = {
+  left: 'w-3.5',
+  right: 'w-3.5',
+  top: 'h-3.5',
+  bottom: 'h-3.5',
+}
+const ICON = 'size-3 coarse:size-5'
+
+type Side = keyof typeof OUTSIDE
 
 /** Stops a portal's events at the portal, before the block row they would reach. */
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -152,6 +179,8 @@ const STOPPED = {
 
 export function TableHandles({ editor }: { editor: Editor }): React.ReactElement | null {
   const { t } = useTranslation()
+  const isTouch = useIsTouch()
+  const isPhone = usePhoneLayout()
   const at = useEditorState({
     editor,
     selector: (ctx) =>
@@ -178,7 +207,7 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
     }
   }, [editor, at])
 
-  if (at === null || layout === null) return null
+  if (at === null || layout === null || (isTouch && isPhone)) return null
 
   const openAxis = menu !== null && menu.row === at.row && menu.col === at.col ? menu.axis : null
   const toggle = (axis: Axis) =>
@@ -227,16 +256,16 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
     },
   })
 
-  const handle = (axis: Axis, style: React.CSSProperties) => {
+  const handle = (axis: Axis, side: Side, style: React.CSSProperties) => {
     const label = t(axis === 'row' ? 'toolbar.tableRowActions' : 'toolbar.tableColumnActions')
     const open = openAxis === axis
     return (
       <Popover open={open} onOpenChange={(next) => next || setMenu(null)}>
-        <PopoverAnchor className={PLACED} style={style}>
+        <PopoverAnchor className={cn(PLACED, OUTSIDE[side])} style={style}>
           <IconButton
             variant="outline"
             size="icon-xs"
-            className="touch-none bg-background"
+            className={cn('touch-none bg-background', THIN[side])}
             tooltip={t(
               axis === 'row' ? 'toolbar.tableRowHandleTip' : 'toolbar.tableColumnHandleTip',
             )}
@@ -247,7 +276,11 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
             data-table-handle
             {...handleEvents(axis)}
           >
-            {axis === 'row' ? <GripVertical /> : <GripHorizontal />}
+            {axis === 'row' ? (
+              <GripVertical className={ICON} />
+            ) : (
+              <GripHorizontal className={ICON} />
+            )}
           </IconButton>
         </PopoverAnchor>
         <PopoverContent
@@ -271,12 +304,14 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
   }
 
   const { table, row, cell, rtl } = layout
-  const addButton = (kind: 'row' | 'column', style: React.CSSProperties) => (
-    <div className={PLACED} style={style}>
+  const start = rtl ? 'right' : 'left'
+  const end = rtl ? 'left' : 'right'
+  const addButton = (kind: Axis, side: Side, style: React.CSSProperties) => (
+    <div className={cn(PLACED, OUTSIDE[side])} style={style}>
       <IconButton
         variant="outline"
         size="icon-xs"
-        className="bg-background"
+        className={cn('bg-background', THIN[side])}
         tooltip={t(kind === 'row' ? 'toolbar.tableAddRow' : 'toolbar.tableAddColumn')}
         ariaLabel={t(kind === 'row' ? 'toolbar.tableAddRow' : 'toolbar.tableAddColumn')}
         data-testid={`table-add-${kind}`}
@@ -284,20 +319,17 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
           kind === 'row' ? addTableRowAtEnd(editor) : addTableColumnAtEnd(editor),
         )}
       >
-        <Plus />
+        <Plus className={ICON} />
       </IconButton>
     </div>
   )
 
   return createPortal(
     <div data-editor-portal data-testid="table-handles" {...STOPPED}>
-      {handle('row', { left: rtl ? table.right : table.left, top: row.top + row.height / 2 })}
-      {handle('column', { left: cell.left + cell.width / 2, top: table.top })}
-      {addButton('row', { left: table.left + table.width / 2, top: table.bottom })}
-      {addButton('column', {
-        left: rtl ? table.left : table.right,
-        top: table.top + table.height / 2,
-      })}
+      {handle('row', start, { left: table[start], top: row.top + row.height / 2 })}
+      {handle('column', 'top', { left: cell.left + cell.width / 2, top: table.top })}
+      {addButton('row', 'bottom', { left: table.left + table.width / 2, top: table.bottom })}
+      {addButton('column', end, { left: table[end], top: table.top + table.height / 2 })}
       {drop !== null && (
         <div
           aria-hidden

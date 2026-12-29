@@ -353,7 +353,6 @@ export const pages: Record<string, string> = {
     '{{count}} blocos que você estava editando foram excluídos em outro lugar. Seu texto foi mantido como novos blocos.',
   'pageMode.switchedToBlocks': '{{reason}} Esta página voltou ao modo blocos.',
   'pageMode.linkActions': 'Ações do link',
-  'pageMode.tableActions': 'Ações da tabela',
   'pageMode.codeActions': 'Ações do bloco de código',
   'pageMode.codeCopy': 'Copiar código',
   'pageMode.codeCopied': 'Código copiado para a área de transferência',

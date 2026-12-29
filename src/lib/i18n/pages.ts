@@ -615,7 +615,6 @@ export const pages: Record<string, string> = {
   // screen-reader names (aria-label), the code block's "Copy code" button (tooltip and aria-label)
   // and its toasts.
   'pageMode.linkActions': 'Link actions',
-  'pageMode.tableActions': 'Table actions',
   'pageMode.codeActions': 'Code block actions',
   'pageMode.codeCopy': 'Copy code',
   'pageMode.codeCopied': 'Code copied to clipboard',
