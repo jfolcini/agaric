@@ -18,13 +18,14 @@
 import { type Editor, Extension, InputRule } from '@tiptap/core'
 import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { type EditorState, Plugin, type Transaction } from '@tiptap/pm/state'
+import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
+import { MarkerBefore } from '@/editor/extensions/typed-marker'
 import type { ListStyle } from '@/lib/list-style'
 
 const MARKER_RE = /^(?:\s*[-+*]|(\d+)\.)\s/
-/** Not on Enter, whose text is `\n`, and not a whole checkbox, which is a task once the block is left. */
+/** Not on Enter, whose text is `\n`, and not a whole checkbox: `CheckboxInputRule`'s, or in page mode the save's. */
 const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]\]\s)|\d+\.\s)[^\n]*$/
 
 /** The marker `block`, a document of one block or a page mode block, starts with as text. */
@@ -45,8 +46,6 @@ function pastMarker(state: EditorState, depth: number): boolean {
 
 /** What a surface's blocks are to the rule: page mode's document holds many, block mode's is one. */
 export interface MarkedBlocks {
-  /** How deep in the document a block is. */
-  depth: number
   idOf: (block: PMNode) => string | null
   styleOf: (id: string) => ListStyle
   setStyle: (id: string, style: ListStyle) => void
@@ -55,11 +54,19 @@ export interface MarkedBlocks {
 /** One editor's typed list markers: the input rule, and the styles it gave, for undo and redo. */
 export class TypedListMarkers {
   private readonly given = new Map<string, { was: ListStyle; is: ListStyle; undone: boolean }>()
-  private markedBeforeComposition = false
   /** The editor's undo depth after the last change: an undo lowers it, a redo raises it. */
   private depth = 0
+  private readonly blockDepth: number
+  private readonly before: MarkerBefore
 
-  rule(editor: Editor, { depth, idOf, styleOf, setStyle }: MarkedBlocks): InputRule {
+  /** `blockDepth` is how deep in the document a block is. */
+  constructor(blockDepth: number) {
+    this.blockDepth = blockDepth
+    this.before = new MarkerBefore((state) => pastMarker(state, blockDepth))
+  }
+
+  rule(editor: Editor, { idOf, styleOf, setStyle }: MarkedBlocks): InputRule {
+    const depth = this.blockDepth
     return new InputRule({
       find: TYPED_RE,
       // Backspace takes the style off, rather than giving the marker back.
@@ -70,11 +77,7 @@ export class TypedListMarkers {
         const marker = markerOf(block)
         const { $from } = state.selection
         if (id === null || marker === null || $from.index(depth) !== 0) return null
-        const live = editor.state
-        // Once a composition ends its text is in the document already; typed text comes with the rule.
-        const marked =
-          state.doc === live.doc ? this.markedBeforeComposition : pastMarker(live, depth)
-        if (marked) return null
+        if (this.before.isIn(state, editor.state)) return null
         state.tr.delete($from.start(), $from.start() + marker[0].length)
         const style = marker[1] === undefined ? 'bullet' : 'ordered'
         this.given.set(id, { was: styleOf(id), is: style, undone: false })
@@ -84,18 +87,8 @@ export class TypedListMarkers {
     })
   }
 
-  /** What tells the rule whether a composition found the marker there. */
-  plugin(depth: number): Plugin {
-    return new Plugin({
-      props: {
-        handleDOMEvents: {
-          compositionstart: ({ state }) => {
-            this.markedBeforeComposition = pastMarker(state, depth)
-            return false
-          },
-        },
-      },
-    })
+  plugin(): Plugin {
+    return this.before.plugin()
   }
 
   /** The editor's history is gone. */
@@ -151,13 +144,12 @@ export const ListStyleInputRule = Extension.create<
   },
 
   addStorage() {
-    return { typed: new TypedListMarkers() }
+    return { typed: new TypedListMarkers(0) }
   },
 
   addInputRules() {
     return [
       this.storage.typed.rule(this.editor, {
-        depth: 0,
         idOf: () => THE_BLOCK,
         styleOf: () => listMarkerOf(this.editor.state).style,
         setStyle: (_, style) => this.options.onListStyle?.(style),
@@ -166,7 +158,7 @@ export const ListStyleInputRule = Extension.create<
   },
 
   addProseMirrorPlugins() {
-    return [this.storage.typed.plugin(0)]
+    return [this.storage.typed.plugin()]
   },
 
   onTransaction({ transaction }) {

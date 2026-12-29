@@ -95,7 +95,8 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **Add a link**: select text and press `Ctrl+K` (or the bubble's link button), then enter the URL.
 - **Paste a URL** to make it a link: over selected text the text becomes its label, otherwise the URL is its own label.
-  A URL you type becomes a link too, without the punctuation after it: at the next space, on `Enter`, and as you leave the block.
+  A URL you type becomes a link too, without the punctuation after it, once the caret leaves it.
+  Correct a link that reads as its own address and it opens the corrected one.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
 - **Open a link**: `Ctrl+click` (a plain click places the caret), or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
 - **Hover preview** (desktop): hovering or focusing a link shows the site's title and icon, fetched once and kept on this device.

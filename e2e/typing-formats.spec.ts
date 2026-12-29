@@ -201,6 +201,7 @@ for (const mode of MODES) {
         '`a*b*c` too',
         'the `~~x~~` and `==y==`',
         '`src/**/*.ts` and `$HOME/$USER` go',
+        '`if [[ -f x ]]; then` or `![a](http://b.example/c.png)`',
         'then **bold** and __strong__',
       ]
       for (const line of lines) {
@@ -209,7 +210,7 @@ for (const mode of MODES) {
       }
       await page.keyboard.type('end', PACE)
       await expectStored(page, mode, pageId, [
-        ...lines.slice(0, 4),
+        ...lines.slice(0, 5),
         'then **bold** and **strong**',
         'end',
       ])
@@ -245,14 +246,14 @@ for (const mode of MODES) {
     })
 
     test('a quote made code is code, not a quote around it', async ({ page }) => {
-      const pageId = await edit(page, mode, ['> run it'])
+      const pageId = await edit(page, mode, ['> [run](https://example.com) **it**'])
       await page.keyboard.type(' /code', PACE)
       await activeSuggestionPopup(page)
         .getByText(/code block/i)
         .first()
         .click()
       await expect(page.locator(`${editorOf(mode)} pre`)).toBeVisible()
-      await expectStored(page, mode, pageId, ['```\nrun it \n```'])
+      await expectStored(page, mode, pageId, ['```\n[run](https://example.com) **it** \n```'])
     })
 
     test('editing a line keeps the address of a link on code', async ({ page }) => {
@@ -337,6 +338,47 @@ for (const mode of MODES) {
         'at https://example.net',
         'last https://example.edu',
       ])
+    })
+
+    test('an address corrected before and after its line is left opens what it says', async ({
+      page,
+    }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('see https://ab23.local', PACE)
+      for (let n = 0; n < 8; n += 1) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.type('1', PACE)
+      await expectStored(page, mode, pageId, ['see https://ab123.local'])
+      if (mode === 'Page') await caret(page, 0, 'end')
+      else {
+        await focusBlock(page, 0)
+        await page.keyboard.press('End')
+      }
+      await page.keyboard.type('/plan now', PACE)
+      await expectStored(page, mode, pageId, ['see https://ab123.local/plan now'])
+    })
+
+    test('the words composed after an address stay out of its link', async ({ page }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('see https://example.com/a.', PACE)
+      await compose(page, ' Then')
+      await compose(page, ' more')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('at https://example.com/b', PACE)
+      await compose(page, ' then')
+      await expectStored(page, mode, pageId, [
+        'see https://example.com/a. Then more',
+        'at https://example.com/b then',
+      ])
+    })
+
+    test('a task whose space comes with the next word is a task', async ({ page }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('- [ ]', PACE)
+      await compose(page, ' call')
+      await page.keyboard.press('Enter')
+      await compose(page, 'write')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => kinds(page, pageId)).toEqual([task('call'), task('write')])
     })
 
     for (const [typed, fence] of [

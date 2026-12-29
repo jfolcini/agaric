@@ -369,14 +369,13 @@ const PageListKeys = Extension.create<
     const { source } = this.options
     return [
       this.storage.typed.rule(this.editor, {
-        depth: 1,
         idOf: blockIdOf,
         styleOf: (id) => source.lists.styleOf(id),
         setStyle: source.setStyle,
       }),
     ]
   },
-  addStorage: () => ({ depth: 0, typed: new TypedListMarkers() }),
+  addStorage: () => ({ depth: 0, typed: new TypedListMarkers(1) }),
   onTransaction({ editor, transaction }) {
     if (!transaction.docChanged || transaction.getMeta(REMOTE_PATCH) === true) return
     const { source } = this.options
@@ -407,7 +406,7 @@ const PageListKeys = Extension.create<
   addProseMirrorPlugins() {
     const { source } = this.options
     return [
-      this.storage.typed.plugin(1),
+      this.storage.typed.plugin(),
       new Plugin({
         view: (view) => {
           source.lists.layout(view.state.doc)

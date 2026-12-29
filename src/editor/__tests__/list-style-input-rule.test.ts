@@ -343,12 +343,14 @@ describe('ListStyleInputRule real-editor integration', () => {
       }
     })
 
-    it('leaves a whole checkbox to the save, which makes it a task', async () => {
+    it('is a task when a whole checkbox comes, not a bullet', async () => {
       const onListStyle = vi.fn()
-      editor = buildEditor(onListStyle)
+      const onCheckbox = vi.fn()
+      editor = buildEditor(onListStyle, onCheckbox)
       await compose(editor, '- [ ] call')
       expect(onListStyle).not.toHaveBeenCalled()
-      expect(editor.state.doc.textContent).toBe('- [ ] call')
+      expect(onCheckbox.mock.calls).toEqual([['TODO']])
+      expect(editor.state.doc.textContent).toBe('call')
     })
   })
 
