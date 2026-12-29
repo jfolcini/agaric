@@ -1,7 +1,7 @@
 /**
- * MobileEscalationButton — prominent, always-visible
- * escalation CTA pinned beneath the palette input on the mobile all-pages
- * sheet. Extracted from `PaletteBody` in CommandPalette.tsx.
+ * MobileEscalationButton — prominent escalation CTA of the mobile all-pages
+ * sheet: beneath the palette input while that is empty, then beneath the results.
+ * Extracted from `PaletteBody` in CommandPalette.tsx.
  *
  * Styled as a bordered, elevated box (not a muted footer row) so the
  * path to the full search view — filters, regex, history — is

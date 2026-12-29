@@ -20,6 +20,8 @@ export interface InPageFindToggles {
 interface InPageFindState {
   /** Whether the toolbar is mounted. */
   open: boolean
+  /** Counts `open$` calls, so asking again takes the open bar's field and selects its words. */
+  asked: number
   /** Current find string. */
   query: string
   /** Toggle row state. */
@@ -48,7 +50,10 @@ interface InPageFindState {
   /** How many of the matches a replace would leave (in a chip); set by `useInPageReplace`. */
   unreplaceable: number
 
-  /** Open the toolbar. If `selection` is provided, seed the query with it. */
+  /**
+   * Open the toolbar. If `selection` is provided, seed the query with it. Asked
+   * again for the same words, the open bar keeps its count and its place.
+   */
   open$: (selection?: string) => void
   /** Close the toolbar; preserve `query` into `lastQuery`. */
   close: () => void
@@ -83,6 +88,7 @@ const initialToggles: InPageFindToggles = {
 
 export const useInPageFindStore = create<InPageFindState>((set, get) => ({
   open: false,
+  asked: 0,
   query: '',
   toggles: initialToggles,
   totalMatches: 0,
@@ -107,8 +113,15 @@ export const useInPageFindStore = create<InPageFindState>((set, get) => ({
     } else {
       nextQuery = state.lastQuery
     }
+    const asked = state.asked + 1
+    // Nothing the matcher watches changes, so a cleared count would stay cleared.
+    if (state.open && nextQuery === state.query) {
+      set({ asked })
+      return
+    }
     set({
       open: true,
+      asked,
       query: nextQuery,
       totalMatches: 0,
       currentIndex: nextQuery.length > 0 ? 0 : -1,

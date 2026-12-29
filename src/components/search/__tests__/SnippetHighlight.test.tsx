@@ -124,6 +124,31 @@ describe('SnippetHighlight', () => {
     expect(Array.from(marks).map((m) => m.textContent)).toEqual(['a', 'b', 'c'])
   })
 
+  it('cuts a long text before the first mark to its last words, for a narrow row', () => {
+    const lead = 'We agreed to paint the walls before'
+    const shown = (snippet: string, maxLead?: number) =>
+      render(<SnippetHighlight snippet={snippet} maxLead={maxLead} />).container.textContent
+    const snippet = `${lead} the ${OPEN}guests${CLOSE} arrive on ${OPEN}Friday${CLOSE}`
+
+    expect(shown(snippet, 24)).toBe('…the walls before the guests arrive on Friday')
+    expect(shown(snippet, 40)).toBe(`${lead} the guests arrive on Friday`)
+    expect(shown(snippet)).toBe(`${lead} the guests arrive on Friday`)
+    expect(shown(`${'長'.repeat(30)}${OPEN}京${CLOSE}都`, 24)).toBe(`…${'長'.repeat(12)}京都`)
+    expect(shown(`${'長'.repeat(30)} ${OPEN}京${CLOSE}`, 24)).toBe(`…${'長'.repeat(11)} 京`)
+    expect(shown(lead, 24)).toBe(lead)
+  })
+
+  it('keeps the whole text for a list with the room, except one too wide for any', () => {
+    const cutWhenWide = (lead: string) => {
+      const { container } = render(
+        <SnippetHighlight snippet={`${lead}${OPEN}x${CLOSE}`} maxLead={24} wholeWhenWide />,
+      )
+      return container.querySelector('.hidden')?.textContent
+    }
+    expect(cutWhenWide('We agreed to paint the walls before the ')).toBe('We agreed to paint ')
+    expect(cutWhenWide('長'.repeat(101))).toBeUndefined()
+  })
+
   it('escapes literal `<` and `&` via React (text content, not parsed HTML)', () => {
     const { container } = render(<SnippetHighlight snippet={`a < b && c ${OPEN}x${CLOSE}`} />)
     expect(container.textContent).toBe('a < b && c x')

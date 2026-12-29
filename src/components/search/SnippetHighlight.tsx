@@ -1,12 +1,12 @@
 /**
- * SnippetHighlight — render a FTS5 `snippet()` string with PUA
+ * SnippetHighlight — render a result's snippet with PUA
  * sentinel boundaries as React nodes (no `dangerouslySetInnerHTML`).
  *
- * The backend emits snippets shaped like
+ * The backend emits the whole text of a short block, and a window around the
+ * match of a longer one, shaped like
  *
  *   "kicked off the \u{E000}alpha\u{E001} review …"
  *
- * by calling `snippet(fts_blocks, 1, '\u{E000}', '\u{E001}', '…', 32)`.
  * The OPEN (U+E000) / CLOSE (U+E001) Unicode Private-Use-Area sentinels are
  * the *only* markup the parser recognises — any other character (including
  * a literal `<mark>` typed into a block, or any `<` or `&`) is rendered as
@@ -17,9 +17,7 @@
  * and gives us a zero-XSS-surface highlighter regardless of source content.
  *
  * The parser is exported separately (`parseSnippet`) so unit tests can hit
- * it without the React chrome, and so the `<mark>` rendering can be
- * Threaded through alternate consumers ('s offset path will sit
- * alongside this one). The MCP search tool converts the sentinels back to
+ * it without the React chrome. The MCP search tool converts the sentinels back to
  * literal `<mark>` / `</mark>` for its agent-facing output.
  *
  * Edge cases:
@@ -97,12 +95,31 @@ export function parseSnippet(snippet: string | null | undefined): SnippetFragmen
   })
 }
 
+/** A Chinese, Japanese or Korean letter, and an emoji, is as wide as two others. */
+function widthOf(letters: string[]): number {
+  return letters.reduce((width, letter) => width + (letter >= '\u2E80' ? 2 : 1), 0)
+}
+
+/** How many of `letters` to cut from the front for the rest to fit `room`: up to a word's start near by. */
+function cutToFit(letters: string[], room: number): number {
+  let from = letters.length
+  while (from > 0 && widthOf(letters.slice(from - 1)) <= room) from--
+  return from === 0 ? 0 : from + letters.slice(from, from + 8).indexOf(' ') + 1
+}
+
 export interface SnippetHighlightProps {
-  /** The FTS5 `snippet()` string, or `null` when the row has no content match. */
+  /** The row's snippet, or `null` when the row has no content match. */
   snippet: string | null | undefined
   /** Optional className applied to the wrapping span (default: none). */
   className?: string
+  /** The letters that may stand before the first mark, for a row that cuts its text to show it. */
+  maxLead?: number | undefined
+  /** A result list with room for a whole short block on two lines shows it all. */
+  wholeWhenWide?: boolean
 }
+
+/** What a list of 44rem has room for on two lines. */
+const WIDE_LEAD = 200
 
 /**
  * Render a snippet string as alternating `<span>` / `<mark>` React nodes.
@@ -112,10 +129,20 @@ export interface SnippetHighlightProps {
 export function SnippetHighlight({
   snippet,
   className,
+  maxLead = Infinity,
+  wholeWhenWide = false,
 }: SnippetHighlightProps): React.ReactElement {
   const fragments = parseSnippet(snippet)
+  const [first] = fragments
+  const lead = first && !first.marked && fragments.length > 1 ? Array.from(first.text) : []
+  const cut = cutToFit(lead, maxLead)
+  const whole = wholeWhenWide && widthOf(lead) <= WIDE_LEAD
   return (
     <span className={className}>
+      {cut > 0 && whole && (
+        <span className="hidden @min-[44rem]/task-list:inline">{lead.slice(0, cut).join('')}</span>
+      )}
+      {cut > 0 && <span className={whole ? '@min-[44rem]/task-list:hidden' : undefined}>…</span>}
       {fragments.map((fragment, idx) => {
         const key = `${idx}-${fragment.marked ? 'm' : 't'}`
         if (fragment.marked) {
@@ -125,7 +152,9 @@ export function SnippetHighlight({
             </mark>
           )
         }
-        return <span key={key}>{fragment.text}</span>
+        return (
+          <span key={key}>{idx === 0 && cut > 0 ? lead.slice(cut).join('') : fragment.text}</span>
+        )
       })}
     </span>
   )

@@ -121,6 +121,10 @@ test.describe('Typing into the mobile search sheet keeps its input still @search
   })
 
   test('the all-pages input stays put as results narrow', async ({ page }) => {
+    // The first key typed is then what tells the app of a keyboard.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(Navigator.prototype, 'keyboard')
+    })
     await waitForBoot(page)
     await openSearchSheet(page)
     const input = page.getByTestId('command-palette-input')

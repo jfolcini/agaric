@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useJournalStore } from '@/stores/journal'
 import { MAX_NAV_HISTORY, selectNavHistory, useNavigationStore } from '@/stores/navigation'
-import { navigateBack, navigateForward } from '@/stores/navigation-history'
+import { navigateBack, navigateForward, steppedBackTo } from '@/stores/navigation-history'
 import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
@@ -75,6 +75,28 @@ describe('navigation history', () => {
       { kind: 'page', tabId: '0', pageId: 'P1', title: 'One' },
     ])
     expect(history().index).toBe(1)
+  })
+
+  it('tells a view Back opened from one gone to', async () => {
+    useNavigationStore.getState().setView('search')
+    // At once: the view reads it as it mounts, before the step is recorded.
+    expect(steppedBackTo('search')).toBe(false)
+    await settle()
+    useTabsStore.getState().navigateToPage('P1', 'One')
+    await settle()
+
+    navigateBack()
+    expect(steppedBackTo('search')).toBe(true)
+    expect(steppedBackTo('pages')).toBe(false)
+    await settle()
+    expect(steppedBackTo('search')).toBe(true)
+
+    navigateBack()
+    await settle()
+    useNavigationStore.getState().setView('search')
+    expect(steppedBackTo('search')).toBe(false)
+    await settle()
+    expect(steppedBackTo('search')).toBe(false)
   })
 
   it('goes Back and Forward across views, pages and journal days', async () => {
