@@ -158,14 +158,9 @@ export function isLeakedEmptyCandidate({
  * nothing (`block_links` behind `get_backlinks` holds both `((id))` and
  * `[[id]]`). A failed query, or no active space, keeps the block. The backlink
  * probe is space-scoped: cross-space links are refused at write time,
- * and one a "Move to space" left behind already renders broken. Properties
- * under the keys `but` do not count.
+ * and one a "Move to space" left behind already renders broken.
  */
-export async function carriesNothing(
-  blockId: string,
-  spaceId: string | null,
-  but: readonly string[] = [],
-): Promise<boolean> {
+async function carriesNothing(blockId: string, spaceId: string | null): Promise<boolean> {
   if (spaceId == null) return false
   try {
     const [properties, tags, attachments, backlinks] = await Promise.all([
@@ -177,7 +172,7 @@ export async function carriesNothing(
         .then(unwrap),
     ])
     return (
-      properties.every(({ key }) => but.includes(key)) &&
+      properties.length === 0 &&
       tags.length === 0 &&
       attachments.length === 0 &&
       backlinks.items.length === 0

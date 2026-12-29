@@ -379,6 +379,64 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
   })
 
+  for (const key of ['Tab', 'ArrowUp']) {
+    test(`${key} at once after a taken back Enter loses nothing`, async ({ page }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'Alpha'],
+        [0, 'Beta'],
+        [1, 'kid'],
+      ])
+      await edit(page, 'Blocks', ids, 1, 0)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press(key)
+      if (key === 'Tab') {
+        await expectStored(page, pageId, ['Alpha', '>Beta', '>>kid'])
+        return
+      }
+      await page.keyboard.type('word')
+      await page.keyboard.press('Escape')
+      await settleBackend(page)
+      // The arrow reaches the empty line or, once that is gone, Alpha.
+      const text = await stored(page, pageId)
+      expect(text.join(' ')).toMatch(/^(Alpha word|wordAlpha|Alphaword) Beta >kid$/)
+    })
+  }
+
+  test('one Ctrl+Z after a taken back Enter gives the numbered line back and takes the number off', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [[0, 'Beta']])
+    const style = async (id: string) =>
+      (await ipc<{ key: string }[]>(page, 'get_properties', { blockId: id })).some(
+        ({ key }) => key === 'listStyle',
+      )
+    await ipc(page, 'set_property', {
+      blockId: ids[0],
+      key: 'listStyle',
+      value: {
+        value_text: 'ordered',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.press('Enter')
+    await expectStored(page, pageId, ['', 'Beta'])
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => style(ids[0] as string)).toBe(false)
+    await outlastUndoGroup()
+    await page.keyboard.press('Backspace')
+    await expectStored(page, pageId, ['Beta'])
+    await expect.poll(() => style(ids[0] as string)).toBe(true)
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, ['', 'Beta'])
+    await expect.poll(() => style(ids[0] as string)).toBe(false)
+  })
+
   test('Enter before a typed property shows what is stored of the line', async ({ page }) => {
     const { pageId, ids } = await open(page, 'Blocks', [[0, 'red']])
     await edit(page, 'Blocks', ids, 0, 0)

@@ -17,23 +17,15 @@ import type { OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle, SettleShownListStyle } from '@/lib/list-style'
-import {
-  clearListStyle,
-  LIST_STYLE_KEY,
-  setListStyle,
-  shownListStyle,
-  showListStyle,
-} from '@/lib/list-style'
+import { clearListStyle, setListStyle, shownListStyle, showListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { setTodoState } from '@/lib/repeat-utils'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
-import { carriesNothing } from '@/stores/empty-block-cleanup'
 import type { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
-import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 import { classifyUnmountFlush, textToSave } from '@/stores/unmount-flush'
@@ -355,9 +347,6 @@ function placeOf(
   return nothingBefore ? 'start' : 'middle'
 }
 
-/** The properties that a list style and a task state are stored with. */
-const LINE_KIND_KEYS = [LIST_STYLE_KEY, 'created_at', 'completed_at']
-
 export function useBlockActionOrchestration({
   focusedBlockId,
   collapsedVisible,
@@ -402,6 +391,11 @@ export function useBlockActionOrchestration({
   // on). A restructure chord waits for it (`afterEnterSettles`).
   const enterInFlight = useRef<Promise<string | null> | null>(null)
 
+  // The empty lines Enter put above the focused block since the focus came to it,
+  // which Backspace there takes away again. Nothing was put in one yet.
+  const openedAbove = useRef(new Set<string>())
+  useLayoutEffect(() => () => openedAbove.current.clear(), [focusedBlockId])
+
   // Re-entrancy guard for merges, in flight until `merge_blocks` answers.
   // handleMergeById unmounts the roving editor (resetting its doc to empty)
   // meanwhile, so an autorepeat Backspace matches the Backspace-on-empty rule
@@ -432,10 +426,10 @@ export function useBlockActionOrchestration({
   // focuses the sibling, before the create and this write: the gesture it
   // exists for is a second Enter, which lands while they are in flight.
   const continueListStyle = useCallback(
-    async (blockId: string, style: ListStyle, shown: SettleShownListStyle): Promise<void> => {
-      if (style === 'none') return
+    async (blockId: string, style: ListStyle, shown: SettleShownListStyle): Promise<OpRef[]> => {
+      if (style === 'none') return []
       try {
-        await setListStyle(blockId, style)
+        return await setListStyle(blockId, style)
       } catch (err) {
         // `setListStyle` put back what was shown before it: the style shown on focus.
         shown(false)
@@ -446,6 +440,7 @@ export function useBlockActionOrchestration({
           err,
         )
         notify.error(t('blockTree.setListStyleFailed'))
+        return []
       }
     },
     [t],
@@ -923,33 +918,44 @@ export function useBlockActionOrchestration({
     t,
   ])
 
-  /** Whether `block` has no children, date or priority, which deleting it would take away. */
+  /** Whether the block has no children, date or priority, which deleting it would take away. */
   const isBare = useCallback(
-    (block: FlatBlock) =>
-      [block.priority, block.due_date, block.scheduled_date].every((value) => value === null) &&
-      !blocks.some((b) => b.parent_id === block.id),
-    [blocks],
+    (blockId: string) => {
+      const { blocks: live, blocksById } = pageStore.getState()
+      const block = blocksById.get(blockId)
+      return (
+        block !== undefined &&
+        [block.priority, block.due_date, block.scheduled_date].every((value) => value === null) &&
+        !live.some((b) => b.parent_id === blockId)
+      )
+    },
+    [pageStore],
   )
 
-  // Backspace under an empty line takes that line away: a merge into it would leave the
-  // focused block's dates, properties and links on a deleted block. The block gets the
-  // checkbox or list style the line had. False where the line carries more than that.
-  const takeEmptyLineAbove = useCallback(
-    async (blockId: string, above: FlatBlock): Promise<boolean> => {
-      // An Enter that made the line writes its task and style once the block exists.
+  // Backspace takes back the Enter that put the empty line `aboveId` over the block: a
+  // merge into it would leave the block's dates, properties and links on a deleted one.
+  // The block gets the checkbox or list style the line had.
+  const takeBackLineAbove = useCallback(
+    async (blockId: string, aboveId: string): Promise<void> => {
+      // That Enter writes the line's task and style once the block exists.
       await enterInFlight.current
-      const { currentSpaceId } = useSpaceStore.getState()
-      if (!(await carriesNothing(above.id, currentSpaceId, LINE_KIND_KEYS))) return false
-      const task = taskOf(above.id)
-      const style = focusedListStyle(above.id)
-      await holdUndoWhile(pageStore.getState().rootParentId, async () => {
-        await remove(above.id)
+      // An arrow into the line meanwhile makes it the user's.
+      const line = pageStore.getState().blocksById.get(aboveId)?.content
+      const entered = useBlockStore.getState().focusedBlockId === aboveId
+      if (entered || line !== '' || !isBare(aboveId)) return
+      const task = taskOf(aboveId)
+      const style = focusedListStyle(aboveId)
+      const { rootParentId } = pageStore.getState()
+      await holdUndoWhile(rootParentId, async () => {
+        await remove(aboveId)
         await continueTask(blockId, task)
-        await continueListStyle(blockId, style, () => undefined)
+        const refs = await continueListStyle(blockId, style, () => undefined)
+        if (rootParentId && refs.length > 0) {
+          useUndoStore.getState().onNewAction(rootParentId, refs)
+        }
       })
-      return true
     },
-    [continueListStyle, continueTask, focusedListStyle, pageStore, remove, taskOf],
+    [continueListStyle, continueTask, focusedListStyle, isBare, pageStore, remove, taskOf],
   )
 
   const handleMergeWithPrev = useCallback(async () => {
@@ -986,9 +992,9 @@ export function useBlockActionOrchestration({
 
     mergeInProgress.current = true
     try {
-      if (prevContent.trim() === '' && isBare(prevBlock)) {
-        if (await takeEmptyLineAbove(focusedBlockId, prevBlock)) return
-        if (focusedBlockIdRef.current !== focusedBlockId) return
+      if (openedAbove.current.has(prevBlock.id) && isBare(prevBlock.id)) {
+        await takeBackLineAbove(focusedBlockId, prevBlock.id)
+        return
       }
       const baseText = rovingEditorRef.current.storedMarkdown
       const typed = textToSave(
@@ -1054,7 +1060,7 @@ export function useBlockActionOrchestration({
     leaveList,
     taskOf,
     isBare,
-    takeEmptyLineAbove,
+    takeBackLineAbove,
     remountUnsaved,
     saveUnmounted,
     pageStore,
@@ -1084,7 +1090,7 @@ export function useBlockActionOrchestration({
       editor.isEmpty &&
       taskOf(block.id) === null &&
       focusedListStyle(block.id) === 'none' &&
-      isBare(block)
+      isBare(block.id)
     ) {
       handleDeleteBlock({ forward: true })
       return
@@ -1234,6 +1240,7 @@ export function useBlockActionOrchestration({
       style: ListStyle,
     ): Promise<void> => {
       const created = createAbove(id, createdId)
+      openedAbove.current.add(createdId)
       if (task !== null) showTask(createdId, null, task)
       const shown = style === 'none' ? () => undefined : showListStyle(createdId, style)
       // The flush took a typed task marker or `key:: value` line out of the text.
