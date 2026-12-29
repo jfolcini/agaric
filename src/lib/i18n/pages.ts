@@ -998,6 +998,15 @@ export const pages: Record<string, string> = {
   'journal.chooseYear': 'Choose year',
   'journal.goToWeek': 'Go to week {{weekNum}}',
 
+  // Translators: Every calendar, for screen readers: a day's whole date ({{day}}, e.g. "Tuesday,
+  // October 6th, 2026"), with "Today" before it and "selected" after it where they hold; the arrows
+  // that show another month; the name of a row ({{weekNum}} = the week number).
+  'calendar.dayToday': 'Today, {{day}}',
+  'calendar.daySelected': '{{day}}, selected',
+  'calendar.previousMonth': 'Go to the previous month',
+  'calendar.nextMonth': 'Go to the next month',
+  'calendar.week': 'Week {{weekNum}}',
+
   // Translators: PageHeader: screen-reader name of the breadcrumb (the path above the title of a
   // page named like "Projects/Work").
   'pageHeader.breadcrumbLabel': 'Page breadcrumb',

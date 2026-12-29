@@ -575,6 +575,11 @@ export const pages: Record<string, string> = {
   'journal.chooseMonth': 'Escolher mês',
   'journal.chooseYear': 'Escolher ano',
   'journal.goToWeek': 'Ir para a semana {{weekNum}}',
+  'calendar.dayToday': 'Hoje, {{day}}',
+  'calendar.daySelected': '{{day}}, selecionado',
+  'calendar.previousMonth': 'Ir para o mês anterior',
+  'calendar.nextMonth': 'Ir para o próximo mês',
+  'calendar.week': 'Semana {{weekNum}}',
   'pageHeader.breadcrumbLabel': 'Trilha de navegação da página',
   'templates.journalTooltip':
     'Este modelo é aplicado automaticamente ao criar novas entradas do diário',

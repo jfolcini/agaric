@@ -64,9 +64,11 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 
 The date picker marks days that have content with coloured dots, one per kind (page, due, scheduled, property), explained by a legend beneath it.
 Clicking a week number in the picker opens that week.
+Opened with the keyboard, it starts on the chosen day: the arrow keys walk the days and `Enter` opens one. Choosing the day already chosen opens it too.
 
 In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
 On a touch screen, swiping left or right over the days changes the month.
+The names of the months and days are in the app's language.
 
 ## Dragging a task to another day
 
