@@ -397,7 +397,8 @@ export function QueryResult({
 
   return (
     <div
-      className="query-result my-1 rounded-lg border bg-muted/20 text-sm"
+      // Opaque, or the hover of the block it is in would show through all but the title column.
+      className="query-result my-1 rounded-lg border bg-(--table-ground) text-sm [--table-ground:color-mix(in_srgb,var(--muted)_20%,var(--background))]"
       data-testid="query-result"
     >
       {/* Header */}

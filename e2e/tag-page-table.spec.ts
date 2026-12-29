@@ -410,6 +410,105 @@ test('a long title uses the room its column has @pages', async ({ page }) => {
   ).toBeLessThanOrEqual(0)
 })
 
+test('on a wide window the table leaves the reading column, no wider than its content or the pane @pages', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 900 })
+  await waitForBoot(page)
+  const keys = ['author', 'series', 'publisher', 'language', 'translator']
+  const book = await createTag(
+    page,
+    'book',
+    keys.map((key) => ({ key, type: 'text' })),
+  )
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, book)
+  for (const key of keys) await setProperty(page, dune, key, { value_text: `The ${key} of Dune` })
+  const table = await openTag(page, 'book')
+  const inner = table.locator('[data-slot="scroll-area-viewport"]')
+  const hidden = () => inner.evaluate((el) => el.scrollWidth - el.clientWidth)
+  const box = async (el: Locator) => {
+    const found = await el.boundingBox()
+    if (found === null) throw new Error('it has no box')
+    return { ...found, right: found.x + found.width }
+  }
+  const pane = page.locator('[data-slot="main-content"]')
+  const title = titles(table)
+
+  // Room enough: every column shows, under the page's title.
+  await expect.poll(hidden).toBeLessThanOrEqual(0)
+  const heading = await box(pageTitle(page))
+  // The heading's own box hangs its inset, 4 px.
+  expect(Math.abs((await box(title)).x - heading.x)).toBeLessThanOrEqual(4)
+  expect((await box(inner)).right).toBeLessThan((await box(pane)).right - 100)
+
+  // Less: it reaches to the left as well, and stays inside the pane.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const fromHeading = async () => (await box(title)).x - (await box(pageTitle(page))).x
+  await expect.poll(fromHeading).toBeLessThan(-40)
+  expect(await hidden()).toBeLessThanOrEqual(0)
+  const [narrow, narrowPane] = [await box(inner), await box(pane)]
+  expect(narrow.x).toBeGreaterThanOrEqual(narrowPane.x)
+  expect(narrow.right).toBeLessThanOrEqual(narrowPane.right)
+  await expectNoHorizontalOverflow(page)
+
+  // A table that needs no more than the reading column keeps to it.
+  await page.setViewportSize({ width: 1920, height: 900 })
+  for (const key of keys.slice(1)) await ipc(page, 'delete_property', { blockId: dune, key })
+  await setProperty(page, book, 'tag_properties', { value_list: ['author'] })
+  await expect(headings(table)).toHaveCount(3)
+  await expect
+    .poll(async () => Math.round((await box(inner)).right))
+    .toBeLessThanOrEqual(Math.round((await box(page.locator('.page-editor'))).right + 12))
+})
+
+test('a click anywhere in a cell opens it @pages', async ({ page }) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [RATING])
+  await tag(page, await createPage(page, 'Dune'), book)
+  const table = await openTag(page, 'book')
+  const cell = table.getByRole('row').filter({ hasText: 'Dune' }).locator('td').nth(1)
+  await cell.click({ position: { x: 3, y: 3 } })
+  await expect(cell.getByRole('spinbutton')).toBeFocused()
+})
+
+test('a checkbox stands in its cell, one click ticks it, and new rows still appear @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [{ key: 'owned', type: 'boolean' }])
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, book)
+  const owned = async () =>
+    (
+      await ipc<Array<Row & { value_bool: number | null }>>(page, 'get_properties', {
+        blockId: dune,
+      })
+    ).find((row) => row.key === 'owned')?.value_bool
+  const table = await openTag(page, 'book')
+  const row = table.getByRole('row').filter({ hasText: 'Dune' })
+  const checkbox = row.getByRole('checkbox', { name: 'Owned' })
+
+  await expect(checkbox).toHaveAttribute('aria-checked', 'mixed')
+  await row
+    .locator('td')
+    .nth(1)
+    .click({ position: { x: 3, y: 3 } })
+  await expect(checkbox).toBeChecked()
+  expect(await owned()).toBe(1)
+  await newField(page).fill('Emma')
+  await newField(page).press('Enter')
+  await expect(titles(table)).toHaveText(['Dune', 'Emma'])
+
+  await checkbox.press(' ')
+  await expect(checkbox).not.toBeChecked()
+  await expect(checkbox).toHaveAttribute('aria-checked', 'false')
+  expect(await owned()).toBe(0)
+  await undoToast(page, 'Owned updated').first().click()
+  await expect(checkbox).toBeChecked()
+  expect(await owned()).toBe(1)
+})
+
 test('120 pages load in batches, and a heading sorts all of them, kept on the tag @pages', async ({
   page,
 }) => {
@@ -626,6 +725,37 @@ test.describe('with a finger @pages', () => {
     if (box === null) throw new Error('the row has no box')
     await page.touchscreen.tap(box.x + 30, box.y + 4)
     await expect(pageTitle(page)).toHaveText('Dune')
+  })
+
+  test('the titles stay in view while the values scroll, and cover none at the end', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const book = await createTag(
+      page,
+      'book',
+      ['author', 'series', 'publisher', 'language'].map((key) => ({ key, type: 'text' })),
+    )
+    const long = 'Entangled Life: How Fungi Make Our Worlds, Change Our Minds and Shape Our Futures'
+    await tag(page, await createPage(page, long), book)
+    const table = await openTag(page, 'book')
+    const row = table.getByRole('row').filter({ hasText: 'Entangled Life' })
+    await table
+      .locator('[data-slot="scroll-area-viewport"]')
+      .evaluate((view) => view.scrollBy(view.scrollWidth, 0))
+
+    for (const first of [headings(table).first(), row.locator('td').first()]) {
+      await expect(first).toBeInViewport({ ratio: 1 })
+      expect((await first.boundingBox())?.width).toBeLessThanOrEqual(0.46 * 390)
+    }
+    const [cell, title] = [row.locator('td').first(), titles(table)]
+    const right = async (el: Locator) => {
+      const box = await el.boundingBox()
+      return box === null ? Number.NaN : box.x + box.width
+    }
+    expect(await right(title)).toBeLessThanOrEqual(await right(cell))
+    await row.getByRole('button', { name: 'Set Language' }).tap()
+    await expect(row.getByRole('textbox')).toBeFocused()
   })
 
   test('a hold and a drag move a column, a swipe scrolls the table, and a tap opens the sheet', async ({

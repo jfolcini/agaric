@@ -3526,6 +3526,21 @@ body:has(
   }
 }
 
+/* The title column of a table wider than its box: it stays while the others
+ * scroll under it, on the ground the table lies on (`--table-ground`, the page's
+ * unless its container says so) and with its row's hover. */
+@utility table-title-column {
+  --title-ground: var(--table-ground, var(--background));
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--title-ground);
+  box-shadow: inset -1px 0 var(--border);
+  tbody > tr:hover > & {
+    background-color: color-mix(in srgb, var(--muted) 40%, var(--title-ground));
+  }
+}
+
 /* With `touch-hit-area`, for a control on the line under a row's title: 32 px
  * down from the control's top edge. Centred, its 44 px covered the title's
  * bottom, and Chromium gave the control every tap on the title; past 32 px it

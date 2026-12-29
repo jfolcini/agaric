@@ -591,7 +591,7 @@ describe('QueryResultTable', () => {
 
   // The content cell must carry the same coarse-pointer padding as
   // the adjacent page cell so the row is consistently 44 px tall on touch.
-  it('content cell has coarse:py-3 to match the page cell', () => {
+  it('every cell is a touch target high on a coarse pointer', () => {
     const columns: TableColumn[] = [{ key: 'content', label: 'Content' }]
     const { container } = render(
       <QueryResultTable
@@ -616,7 +616,7 @@ describe('QueryResultTable', () => {
     // Every <td> in the body should have the coarse-pointer padding so the
     // Row sizing is consistent (visual mismatch fix).
     for (const cell of cells) {
-      expect((cell as HTMLElement).className).toContain('coarse:py-3')
+      expect((cell as HTMLElement).className).toContain('coarse:h-(--touch-target)')
     }
   })
 

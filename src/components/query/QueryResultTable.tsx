@@ -6,6 +6,7 @@ import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
 import { ColumnDrag, ColumnHeadings, type TableColumn } from '@/components/query/ColumnHeadings'
+import { QueryCheckboxCell } from '@/components/query/QueryCheckboxCell'
 import {
   QueryResultRowContent,
   useRefTitleResolver,
@@ -122,14 +123,14 @@ export function QueryResultTable({
   const pageOf = ({ block, pageTitle }: (typeof rows)[number]) =>
     pageTitle && block.parent_id && block.page_id ? { id: block.page_id, title: pageTitle } : null
   const showPage = rows.some((row) => pageOf(row) !== null)
-  const cellClass = roomy
-    ? 'relative h-10 px-3 py-1.5 coarse:h-(--touch-target)'
-    : 'relative px-3 py-1.5 coarse:py-3'
+  const cellClass = cn('px-3 py-1.5 coarse:h-(--touch-target)', roomy && 'h-10')
   return (
     <ColumnDrag columns={columns.slice(1)} onColumns={onColumns}>
       <ScrollArea
         orientation="horizontal"
         className="w-full"
+        // A cell the focus reaches scrolls clear of the titles.
+        viewportClassName="scroll-ps-[min(44%,22rem)]"
         viewportProps={SCROLL_ONLY_WHEN_WIDER}
       >
         <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
@@ -161,9 +162,20 @@ export function QueryResultTable({
                   className="hover:bg-muted/40 transition-colors"
                 >
                   {columns.map((col) => (
-                    <td key={col.key} className={cellClass}>
+                    <td
+                      key={col.key}
+                      className={cn(
+                        cellClass,
+                        col.key === 'content'
+                          ? 'table-title-column'
+                          : 'relative transition-colors has-[button:hover]:bg-muted/60',
+                      )}
+                    >
                       {col.key === 'content' ? (
-                        <div className="flex items-center gap-2">
+                        // The column asks for less than half a phone's window, to leave
+                        // room for the values, and for 22rem at most. A table with room
+                        // left gives it more: at layout the minimum wins.
+                        <div className="flex min-w-full max-w-[calc(min(44vw,22rem)-1.5rem)] items-center gap-2">
                           {block.todo_state && (
                             <TaskMarkerButton
                               blockId={block.id}
@@ -177,9 +189,7 @@ export function QueryResultTable({
                               type="button"
                               id={`${tableId}${block.id}`}
                               className={cn(
-                                'touch-hit-area focus-ring-visible block max-w-[300px] rounded-sm text-left font-note hover:underline',
-                                // A title asks for 300 px at most, and takes the whole
-                                // of its column: at layout the minimum wins.
+                                'touch-hit-area focus-ring-visible block max-w-full rounded-sm text-left font-note hover:underline',
                                 roomy && 'min-w-full',
                               )}
                               // See `resolveBlockDisplay` for why this string is
@@ -263,12 +273,16 @@ function ValueCell({
       <span className={cn('text-muted-foreground', QUERY_VALUE_CLASS)}>{display || '\u2014'}</span>
     )
   }
+  const def = defs.get(prop.key)
+  if (def?.value_type === 'boolean' && !def.multiple) {
+    return <QueryCheckboxCell block={block} label={col.label} prop={prop} />
+  }
   return (
     <QueryTableCell
       block={block}
       label={col.label}
       prop={prop}
-      def={defs.get(prop.key)}
+      def={def}
       display={display}
       onEditing={onEditing}
     />

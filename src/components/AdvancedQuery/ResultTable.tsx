@@ -60,7 +60,10 @@ export function ResultTable({
     onChange: onColumns,
   })
   return (
-    <div className={listCardVariants()} data-testid="advanced-query-table">
+    <div
+      className={listCardVariants({ className: '[--table-ground:var(--card)]' })}
+      data-testid="advanced-query-table"
+    >
       <QueryResultTable
         roomy
         {...table}

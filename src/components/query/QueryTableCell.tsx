@@ -38,6 +38,9 @@ const DateEditor = lazy(() =>
  */
 export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
 
+/** A control that takes a press anywhere in its cell (`relative` on the `td`). */
+export const QUERY_CELL_PRESS_CLASS = "before:absolute before:inset-0 before:content-['']"
+
 /**
  * An editor laid over its cell (`relative` on the `td`): the control takes the
  * cell's box and the value's place in it, and its ring stays inside, where the
@@ -287,7 +290,8 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
       ref={buttonRef}
       type="button"
       className={cn(
-        'touch-hit-area rounded-sm text-left text-muted-foreground hover:bg-muted/60 focus-ring-visible',
+        'rounded-sm text-left text-muted-foreground focus-ring-visible',
+        QUERY_CELL_PRESS_CLASS,
         QUERY_VALUE_CLASS,
       )}
       aria-label={
