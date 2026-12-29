@@ -50,7 +50,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab et Shift+Tab changent le retrait des blocs, au lieu de déplacer le focus.',
   'settings.editor.tabIndentInfo':
-    'Si l’option est désactivée, changez le retrait avec {{keys}}. Dans les deux cas, Escape quitte l’éditeur.',
+    'Si l’option est désactivée, changez le retrait depuis le menu du bloc, ou attribuez une touche à «\u00A0Augmenter le retrait du bloc\u00A0» dans Paramètres › Clavier. Dans les deux cas, Escape quitte l’éditeur.',
   'settings.editor.revealMarkdownLabel': 'Afficher la syntaxe Markdown autour du curseur',
   'settings.editor.revealMarkdownHelp':
     'Affiche les signes Markdown d’un texte mis en forme, d’un titre ou d’un lien tant que le curseur s’y trouve.',

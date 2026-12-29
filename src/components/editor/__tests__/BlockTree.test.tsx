@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
@@ -84,7 +84,7 @@ let mockGetMarkdownReturn: string | null = null
  * what every pre-existing test in this file assumes. Set it to a `{before,
  * after}` pair to drive the caret-split branch.
  */
-let mockSplitAtCaretReturn: { before: string; after: string } | null = null
+let mockSplitAtCaretReturn: { before: string; after: string; atStart: boolean } | null = null
 /** The text the mock editor's block was mounted with (`originalMarkdown`). */
 let mockOriginalMarkdown = ''
 /** The text the mock editor's block is stored as (`storedMarkdown`). */
@@ -1825,9 +1825,8 @@ describe('BlockTree slash command wiring', () => {
     expect(results?.some((r) => r.id === 'table')).toBe(true)
   })
 
-  it('slash command dialog uses standard max-sm breakpoint', async () => {
+  it('/template opens the picker on the templates', async () => {
     seedPageWith('BLOCK_01')
-    useMockEditor = true
 
     renderBlockTree({ autoCreateFirstBlock: false })
 
@@ -1864,54 +1863,8 @@ describe('BlockTree slash command wiring', () => {
     await act(async () => {
       capturedOnSlashCommand?.({ id: 'template', label: 'TEMPLATE' })
     })
-
-    const dialog = await screen.findByRole('dialog')
-    const classes = dialog.className
-
-    expect(classes).not.toContain('max-[479px]')
-    expect(classes).toContain('max-sm:')
-  })
-
-  it('slash command dialog has responsive max-width', async () => {
-    seedPageWith('BLOCK_01')
-    useMockEditor = true
-
-    renderBlockTree({ autoCreateFirstBlock: false })
-
-    useBlockStore.setState({ focusedBlockId: 'BLOCK_01' })
-
-    await waitFor(() => {
-      expect(capturedOnSlashCommand).toBeDefined()
-    })
-
-    stubBlockTree({
-      query_by_property: () => ({
-        items: [makeBlockRow({ id: 'TPL_01', block_type: 'page', content: 'My Template' })],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }),
-      list_blocks: () => ({
-        items: [
-          makeBlockRow({
-            id: 'CHILD_01',
-            content: 'Template preview text',
-            parent_id: 'TPL_01',
-            position: 0,
-          }),
-        ],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }),
-    })
-
-    await act(async () => {
-      capturedOnSlashCommand?.({ id: 'template', label: 'TEMPLATE' })
-    })
-
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog.className).toContain('max-w-[calc(100vw-2rem)]')
+    const picker = await screen.findByRole('dialog', { name: t('slash.templatePicker') })
+    expect(await within(picker).findByRole('option', { name: /My Template/ })).toBeInTheDocument()
   })
 })
 
@@ -4687,7 +4640,7 @@ describe('BlockTree moves over a folded heading (#7040)', () => {
 })
 
 // =========================================================================
-// handleIndent / handleDedent (Ctrl+Shift+ArrowRight / ArrowLeft in block tree context)
+// handleIndent / handleDedent
 // =========================================================================
 
 describe('BlockTree handleIndent / handleDedent', () => {
@@ -6230,27 +6183,12 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'STRANDED' })
   })
 
-  /** The `split_block` request a caret split at line start sends for SRC. */
-  const lineStartSplit = {
-    request: {
-      blockId: 'SRC',
-      before: '',
-      after: 'the whole line',
-      newBlockId: expect.any(String),
-      baseText: null,
-    },
-  }
-
-  /** The block the split created, as the store holds it. */
-  function splitOffBlock() {
+  /** The block Enter made, as the store holds it. */
+  function madeBlock() {
     return pageStore.getState().blocks.find((b) => b.id !== 'SRC' && b.id !== 'OTHER')
   }
 
-  it('keeps the source block Enter split at the START of a line', async () => {
-    // Enter at position 0 keeps `before = ''` in the source block and moves the
-    // whole line into a new sibling below, with focus following the text. That
-    // empty source is the user's blank line; deleting it would make the
-    // keystroke a visible no-op.
+  it('keeps the blank line Enter makes above a line it is pressed at the START of', async () => {
     pageStore.setState({
       blocks: [makeBlock({ id: 'SRC', content: 'the whole line', position: 0 })],
       loading: false,
@@ -6258,7 +6196,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     useBlockStore.setState({ focusedBlockId: 'SRC' })
     mockActiveBlockId = 'SRC'
     mockGetMarkdownReturn = 'the whole line'
-    mockSplitAtCaretReturn = { before: '', after: 'the whole line' }
+    mockSplitAtCaretReturn = { before: '', after: 'the whole line', atStart: true }
 
     renderBlockTree()
 
@@ -6270,33 +6208,30 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       await (capturedBlockKeyboardOpts as { onEnterSave: () => Promise<void> }).onEnterSave()
     })
 
-    // The text moved into a new sibling below, by one `split_block` …
-    expect(mockedInvoke).toHaveBeenCalledWith('split_block', lineStartSplit)
-    expect(splitOffBlock()?.content).toBe('the whole line')
-    // … and the source block, now empty, SURVIVES the focus-leave cleanup
-    // that `setFocused(newBlockId)` just triggered: it is the blank line the
-    // keystroke was for.
+    // The caret stays in the line, which nothing rewrote, under the blank one.
     await act(async () => {})
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'SRC' })
-    expect(pageStore.getState().blocksById.has('SRC')).toBe(true)
-    expect(pageStore.getState().blocksById.get('SRC')?.content).toBe('')
+    expect(useBlockStore.getState().focusedBlockId).toBe('SRC')
+    expect(pageStore.getState().blocks.map((b) => b.content)).toEqual(['', 'the whole line'])
+    expect(mockedInvoke).toHaveBeenCalledWith(
+      'create_block',
+      expect.objectContaining({ blockId: madeBlock()?.id, content: '', index: 0 }),
+    )
+    expect(mockedInvoke).not.toHaveBeenCalledWith('split_block', expect.anything())
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', expect.anything())
   })
 
-  it('keeps the source block when focus leaves it DURING the split round trip', async () => {
-    // Enter at line start shows the split (source emptied, after-text sibling
-    // below) at once and awaits `split_block`. A click elsewhere during that
-    // round trip moves focus off the already-empty source — so the exemption
-    // must already be registered, or the cleanup deletes the source and the
-    // blank line the keystroke was for is gone.
-    const splitGate = deferred<CommandReturns['split_block']>()
-    const releaseSplit = () =>
-      splitGate.resolve(
-        withOps({
-          block: makeBlockRow({ id: 'SRC', content: '' }),
-          created: makeBlockRow({ id: splitOffBlock()?.id ?? '', content: 'the whole line' }),
-        }),
-      )
-    mockBareBackend({ split_block: () => splitGate.promise })
+  it('keeps a line Enter emptied when focus leaves it DURING the create round trip', async () => {
+    // Enter with all the text selected leaves the line blank over the new one,
+    // and focus leaves it before `create_block` answers: the exemption must be
+    // registered by then, or the cleanup takes the line, and an undo of the
+    // emptying would have nothing to give the text back to.
+    const createGate = deferred<void>()
+    mockBareBackend({
+      create_block: async (args) => {
+        await createGate.promise
+        return withOps(makeBlockRow({ id: args['blockId'] as string, content: '' }))
+      },
+    })
     pageStore.setState({
       blocks: [
         makeBlock({ id: 'SRC', content: 'the whole line', position: 0 }),
@@ -6307,7 +6242,8 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     useBlockStore.setState({ focusedBlockId: 'SRC' })
     mockActiveBlockId = 'SRC'
     mockGetMarkdownReturn = 'the whole line'
-    mockSplitAtCaretReturn = { before: '', after: 'the whole line' }
+    mockUnmountReturn = ''
+    mockSplitAtCaretReturn = { before: '', after: '', atStart: true }
 
     renderBlockTree()
 
@@ -6319,22 +6255,17 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     await act(async () => {
       enter = (capturedBlockKeyboardOpts as { onEnterSave: () => Promise<void> }).onEnterSave()
     })
-    // The source is already empty in the store and `split_block` is still in
-    // flight when the user clicks another block.
-    expect(pageStore.getState().blocksById.get('SRC')?.content).toBe('')
     await act(async () => {
       useBlockStore.setState({ focusedBlockId: 'OTHER' })
     })
     await act(async () => {
-      releaseSplit()
+      createGate.resolve()
       await enter
     })
     await act(async () => {})
 
     expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'SRC' })
     expect(pageStore.getState().blocksById.get('SRC')?.content).toBe('')
-    expect(mockedInvoke).toHaveBeenCalledWith('split_block', lineStartSplit)
-    expect(splitOffBlock()?.content).toBe('the whole line')
   })
 
   // ── Dialogs that empty the block and then write back into it ──

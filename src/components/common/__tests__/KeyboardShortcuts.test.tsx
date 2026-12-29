@@ -106,9 +106,10 @@ describe('KeyboardShortcuts', () => {
     expect(screen.getByText(t('keyboard.saveBlockAndClose'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.deleteBlock'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.mergeWithPrevious'))).toBeInTheDocument()
-    // Ctrl+Shift+Arrow and Tab each indent / dedent.
+    // Tab indents / dedents, and a key of the user's own would.
     expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
     expect(screen.getAllByText(t('keyboard.dedentBlock'))).toHaveLength(2)
+    expect(screen.getAllByText(t('keyboard.settings.noKey'))).toHaveLength(2)
     expect(screen.getByText(t('keyboard.tagPicker'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.blockLinkPicker'))).toBeInTheDocument()
     expect(screen.getAllByText(t('keyboard.slashCommandMenu')).length).toBeGreaterThanOrEqual(1)
@@ -123,7 +124,7 @@ describe('KeyboardShortcuts', () => {
 
     // Verify key labels (one keycap per chord)
     expect(screen.getAllByText('Enter').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('Ctrl+Shift+→').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Ctrl+Shift+↑').length).toBeGreaterThanOrEqual(1)
     // Bare `@` and `[[` now also appear in the Essential
     // group's trigger kbds, so there can be more than one match.
     expect(screen.getAllByText('@').length).toBeGreaterThanOrEqual(1)
@@ -286,7 +287,7 @@ describe('KeyboardShortcuts', () => {
     expect(kbds.length).toBeGreaterThanOrEqual(15)
 
     const kbdTexts = Array.from(kbds).map((el) => el.textContent)
-    expect(kbdTexts).toContain('Ctrl+Shift+→')
+    expect(kbdTexts).toContain('Ctrl+Shift+↑')
     expect(kbdTexts).toContain('Ctrl+Z')
     expect(kbdTexts).toContain('Enter')
     // Previous block's second alternative is an arrow too, not the word "Left".

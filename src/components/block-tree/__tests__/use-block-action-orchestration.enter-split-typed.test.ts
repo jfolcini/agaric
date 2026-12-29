@@ -58,7 +58,7 @@ function makeEditor(blockId: string, doc: string, split: { before: string; after
       return active
     },
     getMarkdown: vi.fn(() => (active === null ? null : text)),
-    splitAtCaret: vi.fn(() => split),
+    splitAtCaret: vi.fn(() => ({ ...split, atStart: split.before === '' })),
     get originalMarkdown() {
       return baseline
     },
@@ -132,6 +132,7 @@ async function splitAndLeave(
         moveUp: s.moveUp,
         moveDown: s.moveDown,
         createBelow: s.createBelow,
+        createAbove: s.createAbove,
         discardDraft: vi.fn(),
         t,
       }),
@@ -143,7 +144,9 @@ async function splitAndLeave(
   })
   const newId = handle.activeBlockId
   expect(newId).not.toBeNull()
-  expect(newId).not.toBe(BLOCK_GS_1)
+  // Enter at the start keeps the caret in the block, which stays whole.
+  if (split.before === '') expect(newId).toBe(BLOCK_GS_1)
+  else expect(newId).not.toBe(BLOCK_GS_1)
   const editsBeforeLeave = editsOf(newId as string)
   if (typed !== undefined) type(typed)
 
@@ -259,8 +262,6 @@ describe('a block Enter splits off commits what it holds as typed when the caret
     expect(props.some((p) => p.key === 'status')).toBe(false)
   })
 
-  // Page mode keeps the id, and so the loaded text, with the half the split
-  // text starts in; block mode moves that text to the new block.
   it('Enter at the start keeps what the block was loaded with as text', async () => {
     const { newId, editsOnLeave } = await splitAndLeave('status:: done', {
       before: '',

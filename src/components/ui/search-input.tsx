@@ -69,6 +69,7 @@ const SearchInput = ({
   clearAriaLabelKey = 'action.clear',
   searchIcon,
   loading,
+  onKeyDown,
   ...props
 }: SearchInputProps) => {
   const { t } = useTranslation()
@@ -103,6 +104,15 @@ const SearchInput = ({
     input.focus()
   }, [onClear])
 
+  /** Escape empties the field; an empty one, and a dialog or popover it is in, keep the key. */
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(e)
+    if (e.key !== 'Escape' || !hasValue || e.defaultPrevented || e.nativeEvent.isComposing) return
+    if (e.currentTarget.closest('[role="dialog"], [data-radix-popper-content-wrapper]')) return
+    e.preventDefault()
+    handleClear()
+  }
+
   return (
     <div className={cn('relative', wrapperClassName)} data-slot="search-input">
       <Input
@@ -110,6 +120,7 @@ const SearchInput = ({
         type={props.type ?? 'text'}
         value={value}
         onChange={onChange}
+        onKeyDown={handleKeyDown}
         // pl-9 is the icon's left-3 inset, its 16 px, and a gap-2.
         className={cn(
           searchIcon && 'pl-9',

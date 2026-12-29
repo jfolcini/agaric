@@ -127,6 +127,54 @@ test.describe('Enter key with suggestion popup @editor', () => {
     ).toHaveText(best)
   })
 
+  test('[[ picker: a third letter keeps the title that starts with it above one that holds it', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Improve process', [])
+    await seedPage(page, 'Product roadmap', [])
+    await focusBlock(page)
+    await openPagePicker(page)
+    await page.keyboard.type('pro', { delay: 30 })
+    const options = activeSuggestionPopup(page).getByRole('option')
+    await expect(options.filter({ hasText: 'Improve process' })).toBeVisible()
+    const names = await options.allInnerTexts()
+    expect(names.indexOf('Product roadmap')).toBeGreaterThanOrEqual(0)
+    expect(names.indexOf('Product roadmap')).toBeLessThan(names.indexOf('Improve process'))
+  })
+
+  test('/ picker: a resting mouse chooses no row, and moving it does', async ({ page }) => {
+    await focusBlock(page)
+    const popup = await openSlashPicker(page)
+    const box = await popup.getByRole('option').nth(2).boundingBox()
+    if (box === null) throw new Error('the third row has no box')
+    await page.keyboard.press('Backspace')
+    await expect(activeSuggestionPopup(page)).toHaveCount(0)
+
+    await page.mouse.move(box.x + 60, box.y + 10, { steps: 5 })
+    await page.keyboard.type('/', { delay: 30 })
+    const rows = activeSuggestionPopup(page).getByRole('option')
+    await expect(rows.first()).toBeVisible()
+    await page.keyboard.type('t', { delay: 30 })
+    await page.keyboard.press('Backspace')
+    await expect(rows.first()).toHaveAttribute('aria-selected', 'true')
+
+    await page.mouse.move(box.x + 70, box.y + 10, { steps: 5 })
+    await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('# picker: Enter on a new tag that others only hold writes the tag typed', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    // "work" holds it.
+    await page.keyboard.type(' #ork', { delay: 30 })
+    const options = activeSuggestionPopup(page).getByRole('option')
+    await expect(options).toHaveText([/^Create/, 'work'])
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('block-editor').getByTestId('tag-ref-chip')).toHaveText('ork')
+  })
+
   test('@ picker: Enter selects highlighted tag', async ({ page }) => {
     await focusBlock(page)
     await openTagPicker(page)

@@ -10,6 +10,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
+import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { cn } from '@/lib/utils'
 
@@ -212,8 +213,18 @@ const PopoverSheetContent = ({
   </SheetContent>
 )
 
-const PopoverContent = (props: React.ComponentProps<typeof PopoverPrimitive.Content>) => {
+const PopoverContent = ({
+  onKeyDown,
+  ...rest
+}: React.ComponentProps<typeof PopoverPrimitive.Content>) => {
   const sheetTitle = use(PopoverSheetContext)
+  const props = {
+    ...rest,
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(e)
+      moveMenuFocus(e)
+    },
+  }
   if (sheetTitle === null) return <AnchoredPopoverContent {...props} />
   return <PopoverSheetContent {...props} sheetTitle={sheetTitle} />
 }

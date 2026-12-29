@@ -9,6 +9,7 @@ import type { RefObject } from 'react'
 import type { StoreApi } from 'zustand'
 
 import type { DatePickerMode, TFn } from '@/components/block-tree/use-block-slash-commands/types'
+import type { UseSlashCommandTemplateReturn } from '@/components/block-tree/use-block-slash-commands/useSlashCommandTemplate'
 import type { PickerItem } from '@/editor/SuggestionList'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import type { ListStyleSyntaxHandler } from '@/hooks/useListStyleSyntax'
@@ -45,7 +46,7 @@ export interface UseBlockSlashCommandsReturn {
   handleCheckboxSyntax: (state: TodoState) => void
   /** #4552 — persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
   handleListStyleSyntax: ListStyleSyntaxHandler
-  templatePickerOpen: boolean
+  TemplatePicker: UseSlashCommandTemplateReturn['TemplatePicker']
   templatePages: Array<{ id: string; content: string; preview: string | null }>
   setTemplatePickerOpen: (open: boolean) => void
   /** The `/table` size grid (`BlockTablePicker`). */

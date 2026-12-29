@@ -17,8 +17,9 @@
  *   7. deleting it would not leave the surface the user is
  *      looking at with nothing to click into               (local)
  *
- * Guard 7 has two arms: the page, and the zoom root, whose seeded empty child
- * (`useBlockZoomEmptySeed`) would be re-minted after every delete, churning ops.
+ * Guard 7 has two arms: the page, and the zoom root, which stays itself and keeps
+ * its seeded empty child (`useBlockZoomEmptySeed`), which would be re-minted after
+ * every delete, churning ops.
  *
  * Local guards run first; only a blank, childless, metadata-free block pays
  * the IPCs, and only once a save of it that lands past an IPC has landed.
@@ -114,6 +115,9 @@ export function isLeakedEmptyCandidate({
   const block = blocks.find((b) => b.id === blockId)
   if (!block) return false
 
+  // The pane of a zoomed block goes with it.
+  if (blockId === zoomedBlockId) return false
+
   // Guard 1 — a live content block; deleting a soft-deleted one twice would
   // append a second delete op.
   if (block.block_type !== 'content') return false
@@ -141,7 +145,7 @@ export function isLeakedEmptyCandidate({
   if (blocks.length <= 1) return false
 
   // Guard 7b — not the zoomed pane's last block.
-  if (zoomedBlockId !== null && zoomedBlockId !== blockId) {
+  if (zoomedBlockId !== null) {
     const paneIds = getDragDescendants(blocks, zoomedBlockId)
     if (paneIds.has(blockId) && paneIds.size <= 1) return false
   }

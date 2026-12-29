@@ -305,9 +305,10 @@ export const shortcuts: Record<string, string> = {
 
   // Translators: Warning under a row whose keys another action also uses; {{shortcuts}} = a
   // comma-separated list of action labels. "Customized" = very short badge on a changed binding
-  // (also in the help sheet).
+  // (also in the help sheet). "No key" = in place of the keys, for an action that has none.
   'keyboard.settings.conflictWarning': 'Conflicts with: {{shortcuts}}',
   'keyboard.settings.customized': 'Customized',
+  'keyboard.settings.noKey': 'No key',
 
   // Translators: Inline key-combination editor: input placeholder, format hint and error messages.
   // Key names (Ctrl, Shift, E, F1-F24, Escape, Enter, Tab, Page Up, Arrow Up…) are what the user

@@ -108,7 +108,6 @@ export const editor: Record<string, string> = {
   'slash.templateInsertFailed': 'No se ha podido insertar la plantilla',
   'slash.templatePicker': 'Seleccionar plantilla',
   'slash.manageTemplates': 'Gestionar plantillas…',
-  'slash.selectTemplate': 'Selecciona una plantilla',
   'slash.calloutFailed': 'No se ha podido insertar el destacado',
   'slash.numberedListFailed': 'No se ha podido insertar la lista numerada',
   'slash.bulletListFailed': 'No se ha podido insertar la lista con viñetas',

@@ -19,6 +19,7 @@ import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
+import { SearchInput } from '@/components/ui/search-input'
 import {
   findConflicts,
   getCurrentShortcuts,
@@ -145,7 +146,8 @@ export function KeyboardTab(): React.ReactElement {
         <CardContent className="space-y-4">
           <QuickCaptureRow />
           <div className="flex items-center gap-2">
-            <Input
+            <SearchInput
+              wrapperClassName="flex-1"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder={t('keyboard.filterPlaceholder')}
@@ -260,7 +262,13 @@ export function KeyboardTab(): React.ReactElement {
                             </>
                           ) : (
                             <span className="inline-flex flex-wrap items-center gap-1">
-                              <Kbd keys={shortcut.keys} />
+                              {shortcut.keys === '' ? (
+                                <span className="text-sm text-muted-foreground">
+                                  {t('keyboard.settings.noKey')}
+                                </span>
+                              ) : (
+                                <Kbd keys={shortcut.keys} />
+                              )}
                               {shortcut.isCustom && (
                                 <Badge tone="secondary" className="ml-1">
                                   {t('keyboard.settings.customized')}

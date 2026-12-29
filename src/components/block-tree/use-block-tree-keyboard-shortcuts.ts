@@ -464,10 +464,9 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
         // Flush any pending editor edits before navigating so the zoom
         // doesn't strand an unsaved buffer (mirrors the drag/zoom-out paths).
         handleFlush()
-        setFocused(null)
         zoomIn(ownedBlockId)
       }),
-    [focusedBlockId, pageStore, zoomIn, handleFlush, setFocused],
+    [focusedBlockId, pageStore, zoomIn, handleFlush],
   )
 
   // ── Keyboard shortcut for task cycling (`cycleTaskState`, default

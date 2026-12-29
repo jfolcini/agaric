@@ -156,6 +156,9 @@ export function useRovingTabindex(): UseRovingTabindexReturn {
 
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
+      // A menu opened from the toolbar is outside it in the DOM, and its keys bubble here
+      // through React.
+      if (!containerEl.current?.contains(e.target as Node)) return
       const items = getItems(containerEl.current)
       if (items.length === 0) return
 

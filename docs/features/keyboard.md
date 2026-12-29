@@ -19,8 +19,8 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
-The search field finds a shortcut by its action, its keys or its section.
-Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
+The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
+Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
@@ -39,21 +39,21 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 
 | Shortcut | Action |
 | --- | --- |
-| `Enter` | Split block at the cursor |
+| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
-| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` / `→` at the block's start / end go to the block above / below |
+| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |
 | `Shift+Enter` | Soft line break inside the current block |
-| `Backspace` (at block start) | Merge into the previous block |
-| `Ctrl+Shift+→` | Indent block (and any selected siblings) |
-| `Ctrl+Shift+←` | Dedent block |
+| `Backspace` (at block start) | Merge into the previous block; on a list block or a task, take its marker or checkbox off first |
+| `Delete` (at block end) | Merge the next block in; a task's checkbox goes first |
+| `Ctrl+Shift+←` / `Ctrl+Shift+→` | Select by word, the system's own keys |
 | `Ctrl+Shift+↑` | Move block up |
 | `Ctrl+Shift+↓` | Move block down |
 | `Enter` / `Shift+Enter` (in a table) | Go to the cell below; in the last row, add a row |
 | `Alt+Shift+↑` / `Alt+Shift+↓` (in a table) | Move the cursor's table row up / down; the header row stays first |
 | `Alt+Shift+←` / `Alt+Shift+→` (in a table) | Move the cursor's table column left / right. On macOS these four stay the system's selection keys (Option+Shift+arrows), so move from the Table menu or by dragging, or rebind them |
-| `Tab` / `Shift+Tab` | Indent / dedent the focused block. On by default; turn it off with *Tab indents blocks* in Settings → Editor to get plain focus navigation back. Suppressed while a picker popup is open |
+| `Tab` / `Shift+Tab` | Indent / dedent the focused block. On by default; turn it off with *Tab indents blocks* in Settings → Editor to get plain focus navigation back, and give *Indent block* and *Dedent block*, which have no other default key, one of your own in Settings → Keyboard. While a picker has something to pick, `Tab` picks it |
 | `Tab` / `Shift+Tab` (in a code block) | Put two spaces at the cursor / take two off the start of its line; with a selection, both act where it starts and on each further line it covers; follows *Tab indents blocks* too |
 | `Enter` / `F2` (on a selected equation) | Edit its LaTeX |
 | `Ctrl+.` | Collapse / expand block children |
@@ -113,8 +113,7 @@ The buffer uses the block editor's bindings, your rebinds included, on the block
 | --- | --- |
 | `Enter` | Start a new block; on a list line, continue the list with the same marker (on a line holding only its marker, end the list); in a fenced code block or the front matter, a new line |
 | `Shift+Enter` | Line break inside the block |
-| `Tab` / `Shift+Tab` | Indent / dedent the blocks at the cursor or selection, with their children (follows *Tab indents blocks*) |
-| `Ctrl+Shift+→` / `Ctrl+Shift+←` | Indent / dedent, whatever the Tab setting |
+| `Tab` / `Shift+Tab` | Indent / dedent the blocks at the cursor or selection, with their children (follows *Tab indents blocks*; a key of your own for *Indent block* and *Dedent block* works whatever that says) |
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
 | `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |

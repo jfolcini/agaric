@@ -108,7 +108,6 @@ export const editor: Record<string, string> = {
   'slash.templateInsertFailed': 'Die Vorlage konnte nicht eingefügt werden',
   'slash.templatePicker': 'Vorlagenauswahl',
   'slash.manageTemplates': 'Vorlagen verwalten…',
-  'slash.selectTemplate': 'Vorlage auswählen',
   'slash.calloutFailed': 'Der Hinweisblock konnte nicht eingefügt werden',
   'slash.numberedListFailed': 'Die nummerierte Liste konnte nicht eingefügt werden',
   'slash.bulletListFailed': 'Die Aufzählung konnte nicht eingefügt werden',
