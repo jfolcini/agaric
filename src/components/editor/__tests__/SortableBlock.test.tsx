@@ -213,7 +213,7 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
 // listAttachments — the badge count now flows from BatchAttachmentsProvider
 // (`useBatchAttachments()?.getCount(blockId)`). Tests render SortableBlock
 // without a provider, so attachmentCount falls back to 0 (no paperclip).
-const mockSetProperty = vi.fn().mockResolvedValue({})
+const mockSetProperty = vi.fn().mockResolvedValue({ op_refs: [] })
 // `usePropertyDefForEdit` now calls `getPropertyDef(key)`
 // which returns the row directly (or null) instead of paging the entire
 // vocabulary. The previous `pageOf([def])` / `pageOf([])` envelope helper
@@ -229,7 +229,7 @@ const mockGetProperties = vi.fn().mockResolvedValue([])
 // `delete_property`: an all-null `set_property` is only a legal "clear" for the
 // four reserved keys (`validate_set_property`, agaric-store/src/op.rs), so a
 // user-defined key has to be deleted.
-const mockDeleteProperty = vi.fn().mockResolvedValue({})
+const mockDeleteProperty = vi.fn().mockResolvedValue({ op_refs: [] })
 // The real (unmocked) `BlockPropertyEditor` rendered inside
 // `SortableBlock` now calls `commands.setProperty` from `@/lib/bindings`
 // directly instead of the hand-written wrapper. Route the same spy through
@@ -3139,7 +3139,7 @@ describe('SortableBlock property chip click-to-edit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUseSortable.mockReturnValue(makeSortable())
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
   })
 
   it('clicking a property chip shows edit input', async () => {
@@ -3390,7 +3390,7 @@ describe('SortableBlock inline chip typed-column wiring (#3275)', () => {
     // Definitions are per space; the block is in the active one.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     mockUseSortable.mockReturnValue(makeSortable())
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
   })
 
   afterEach(() => {
@@ -3834,7 +3834,7 @@ describe('SortableBlock property key rename', () => {
 
   it('renaming a property key creates new key and deletes old key', async () => {
     const user = userEvent.setup()
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
     // The rename now reads the OLD key's raw typed row via
     // `getProperties` instead of re-writing the flattened `p.value` string.
     mockGetProperties.mockResolvedValue([
@@ -3904,7 +3904,7 @@ describe('SortableBlock ref property picker', () => {
     vi.clearAllMocks()
     queryClient.clear()
     mockUseSortable.mockReturnValue(makeSortable())
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
     // The ref-page fetch (`usePropertyDefForEdit`) requires an active
     // space and short-circuits to an empty list otherwise; seed one so
     // `listAllPagesInSpace` runs and the page picker populates.

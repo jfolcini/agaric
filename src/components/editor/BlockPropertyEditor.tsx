@@ -26,7 +26,7 @@ import { useReferenceClasses } from '@/components/properties/use-reference-class
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { unwrap } from '@/lib/app-error'
-import type { PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatDatetimeForDisplay, isCanonicalDatetime } from '@/lib/datetime-value'
 import type { UiCopy } from '@/lib/i18n'
@@ -47,7 +47,10 @@ import {
 import { formatPropertyName } from '@/lib/property-utils'
 import { refusalReason, reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
+import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 // Lazy: react-day-picker loads when a date chip first opens, not with every block.
 const DateEditor = lazy(() =>
@@ -104,6 +107,24 @@ export function BlockPropertyEditor({
   const { t } = useTranslation()
   // The block is in the active space, whose definitions apply.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
+  const shownOn = usePageBlockStoreOptional((s) => s.rootParentId)
+
+  /** Runs `write`, whose ops go into `refs`, as one step of undo, which waits for it. */
+  const undoable = useCallback(
+    async <T,>(write: (refs: OpRef[]) => Promise<T>): Promise<T> => {
+      const refs: OpRef[] = []
+      const recorded = holdUndo(null)
+      try {
+        return await write(refs)
+      } finally {
+        if (shownOn) {
+          useUndoStore.getState().onNewAction(shownOn, refs, undefined, { merge: false })
+        }
+        recorded()
+      }
+    },
+    [shownOn],
+  )
 
   // Page mode reads the chips again when the editor closes, so a close follows each save, unless the
   // user has opened another chip meanwhile: that one's close comes later.
@@ -178,15 +199,16 @@ export function BlockPropertyEditor({
     async (opt: string): Promise<void> => {
       if (!editingProp) return
       try {
-        unwrap(
-          await commands.setProperty(blockId, editingProp.key, {
+        await undoable(async (refs) => {
+          const written = await commands.setProperty(blockId, editingProp.key, {
             value_text: opt,
             value_num: null,
             value_date: null,
             value_ref: null,
             value_bool: null,
-          }),
-        )
+          })
+          refs.push(...unwrap(written).op_refs)
+        })
       } catch (err) {
         reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
           blockId,
@@ -195,22 +217,23 @@ export function BlockPropertyEditor({
       }
       closeSavedProp()
     },
-    [blockId, editingProp, closeSavedProp, t],
+    [blockId, editingProp, closeSavedProp, t, undoable],
   )
 
   const saveRef = async (pageId: string): Promise<void> => {
     if (!editingProp) return
     const { key } = editingProp
     try {
-      unwrap(
-        await commands.setProperty(blockId, key, {
+      await undoable(async (refs) => {
+        const written = await commands.setProperty(blockId, key, {
           value_text: null,
           value_num: null,
           value_date: null,
           value_ref: pageId,
           value_bool: null,
-        }),
-      )
+        })
+        refs.push(...unwrap(written).op_refs)
+      })
     } catch (err) {
       reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
         blockId,
@@ -262,14 +285,17 @@ export function BlockPropertyEditor({
   const refClasses = useReferenceClasses(isRefProp && editingProp ? editingProp.key : null)
 
   /** Writes `typed` as the value. Answers why it is refused, or `null` once it is written. */
-  const saveTyped = async (key: string, typed: string): Promise<UiCopy | null> => {
+  const saveTyped = (key: string, typed: string): Promise<UiCopy | null> =>
+    undoable((refs) => writeTyped(key, typed, refs))
+
+  const writeTyped = async (key: string, typed: string, refs: OpRef[]): Promise<UiCopy | null> => {
     try {
       // An emptied chip means "remove this value", which for a user-defined key
       // is only expressible as a delete: the backend refuses both an empty
       // `value_text` and an all-null payload. No type is needed to clear, so
       // this runs before the definition is resolved.
       if (typed === '') {
-        unwrap(await commands.deleteProperty(blockId, key))
+        refs.push(...unwrap(await commands.deleteProperty(blockId, key)).op_refs)
         return null
       }
       // The definition for THIS key may not have resolved yet (`valueType ===
@@ -297,15 +323,14 @@ export function BlockPropertyEditor({
             : 'property.invalidNumber',
         )
       }
-      unwrap(
-        await commands.setProperty(result.params.blockId, result.params.key, {
-          value_text: result.params.valueText ?? null,
-          value_num: result.params.valueNum ?? null,
-          value_date: result.params.valueDate ?? null,
-          value_ref: result.params.valueRef ?? null,
-          value_bool: result.params.valueBool ?? null,
-        }),
-      )
+      const written = await commands.setProperty(result.params.blockId, result.params.key, {
+        value_text: result.params.valueText ?? null,
+        value_num: result.params.valueNum ?? null,
+        value_date: result.params.valueDate ?? null,
+        value_ref: result.params.valueRef ?? null,
+        value_bool: result.params.valueBool ?? null,
+      })
+      refs.push(...unwrap(written).op_refs)
       return null
     } catch (err) {
       logger.error('BlockPropertyEditor', 'property.saveFailed (IPC error)', { blockId, key }, err)
@@ -342,7 +367,10 @@ export function BlockPropertyEditor({
     )
   }
 
-  const renameKey = async (text: string): Promise<UiCopy | null> => {
+  const renameKey = (text: string): Promise<UiCopy | null> =>
+    undoable((refs) => writeKey(text, refs))
+
+  const writeKey = async (text: string, refs: OpRef[]): Promise<UiCopy | null> => {
     const typed = typedPropertyKey(text)
     if (!editingKey || typed === '') return null
     const refused = refusedName(typed)
@@ -446,7 +474,7 @@ export function BlockPropertyEditor({
         )
       }
       try {
-        unwrap(
+        const written = unwrap(
           await commands.setProperty(blockId, newKey, {
             // Non-optional access on purpose: `oldRow` is guaranteed
             // present by the guard above, and `?.` here is what let the
@@ -459,6 +487,7 @@ export function BlockPropertyEditor({
             ...(oldRow.value_list == null ? {} : { value_list: oldRow.value_list }),
           }),
         )
+        refs.push(...written.op_refs)
       } catch (err) {
         // The rename did not happen, so the declaration it created
         // must go. This is the tidy-up, NOT the guarantee: the
@@ -483,7 +512,7 @@ export function BlockPropertyEditor({
         throw err
       }
       // Remove the OLD key, now that the new one holds the value.
-      unwrap(await commands.deleteProperty(blockId, editingKey.oldKey))
+      refs.push(...unwrap(await commands.deleteProperty(blockId, editingKey.oldKey)).op_refs)
       if (openRef.current.editingKey === editingKey) renamedRef.current = newKey
     } catch (err) {
       logger.error(

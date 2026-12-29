@@ -25,7 +25,7 @@ import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { unwrap } from '@/lib/app-error'
-import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey, isListedPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
@@ -42,6 +42,7 @@ import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 // Properties designed for task blocks (content blocks with todo_state).
 // Filtered out of the "add property" popover for pages.
@@ -137,6 +138,12 @@ export function PagePropertyTable({
     [definitions],
   )
 
+  const recordWrite = useCallback(
+    (refs: OpRef[]) =>
+      useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false }),
+    [pageId],
+  )
+
   // Save / delete via shared hook
   const { handleSave: doSave, handleDelete: doDeleteProperty } = usePropertySave({
     blockId: pageId,
@@ -146,6 +153,7 @@ export function PagePropertyTable({
       deleteFailed: 'pageProperty.deleteFailed',
     },
     logTag: 'PagePropertyTable',
+    onWritten: recordWrite,
   })
 
   const forgetDraft = useCallback((key: string) => {
@@ -251,7 +259,7 @@ export function PagePropertyTable({
       try {
         const params = buildInitParams(pageId, def)
         if (!params) return
-        unwrap(
+        const { op_refs } = unwrap(
           await commands.setProperty(params.blockId, params.key, {
             value_text: params.valueText ?? null,
             value_num: params.valueNum ?? null,
@@ -260,6 +268,7 @@ export function PagePropertyTable({
             value_bool: params.valueBool ?? null,
           }),
         )
+        recordWrite(op_refs)
         const updated = unwrap(await commands.getProperties(pageId))
         setProperties((shown) => withUnfilledRows(updated, shown))
         focusAddedRow(def.key)
@@ -270,7 +279,7 @@ export function PagePropertyTable({
         })
       }
     },
-    [pageId, t, addDraftRow, properties, focusAddedRow],
+    [pageId, t, addDraftRow, properties, focusAddedRow, recordWrite],
   )
 
   const listed = properties.filter((p) => isListedPropertyKey(p.key))
@@ -340,8 +349,9 @@ export function PagePropertyTable({
                             prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
                           )
                         }}
-                        onRefSaved={() =>
+                        onRefSaved={(refs) =>
                           void (async () => {
+                            recordWrite(refs)
                             forgetDraft(prop.key)
                             const updated = unwrap(await commands.getProperties(pageId))
                             setProperties((shown) => withUnfilledRows(updated, shown))
@@ -359,7 +369,8 @@ export function PagePropertyTable({
                   definitions={definitions}
                   shownKeys={new Set(properties.map((p) => p.key))}
                   onSave={(key, def, raw) => void doSaveProperty(key, def, raw)}
-                  onWritten={() =>
+                  onWritten={(refs) => {
+                    recordWrite(refs)
                     void commands
                       .getProperties(pageId)
                       .then(unwrap)
@@ -372,7 +383,7 @@ export function PagePropertyTable({
                           err,
                         )
                       })
-                  }
+                  }}
                 />
               )}
 

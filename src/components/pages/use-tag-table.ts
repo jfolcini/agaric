@@ -13,6 +13,8 @@ import { readSortKeys, withoutKeys } from '@/lib/column-sort'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface TagTable {
   /** Empty: newest first. */
@@ -105,14 +107,16 @@ export function useTagTable(tagId: string): [TagTable, (next: TagTable) => void]
       ])
       const write = async () => {
         try {
-          if (isPlain(next)) unwrap(await commands.deleteProperty(tagId, TAG_TABLE_KEY))
-          else unwrap(await commands.setProperty(tagId, TAG_TABLE_KEY, textValue(next)))
+          const { op_refs } = isPlain(next)
+            ? unwrap(await commands.deleteProperty(tagId, TAG_TABLE_KEY))
+            : unwrap(await commands.setProperty(tagId, TAG_TABLE_KEY, textValue(next)))
+          useUndoStore.getState().onNewAction(tagId, op_refs, undefined, { merge: false })
         } catch (err) {
           reportIpcError('useTagTable', 'taggedItems.tableSaveFailed', err, t, { tagId })
           void queryClient.invalidateQueries({ queryKey, exact: true })
         }
       }
-      lastWrite = lastWrite.then(write)
+      lastWrite = lastWrite.then(write).finally(holdUndo(null))
     },
     [tagId, t],
   )

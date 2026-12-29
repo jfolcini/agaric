@@ -38,7 +38,7 @@ import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { announce } from '@/lib/announcer'
-import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { isInternalPropertyKey, isListedPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -54,6 +54,7 @@ import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { useUndoStore } from '@/stores/undo'
 
 const NO_DEFINITIONS: PropertyDefinition[] = []
 
@@ -115,6 +116,14 @@ export function BlockPropertyDrawer({
   const dueDate = block?.due_date ?? null
   const scheduledDate = block?.scheduled_date ?? null
 
+  const recordWrite = useCallback(
+    (refs: OpRef[]) => {
+      const pageId = pageStore.getState().rootParentId
+      if (pageId) useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+    },
+    [pageStore],
+  )
+
   // Load properties when blockId changes or drawer opens
   useEffect(() => {
     if (!blockId || !open) return
@@ -157,6 +166,7 @@ export function BlockPropertyDrawer({
     announceOnSave: 'property.saved',
     announceOnDelete: 'property.deleted',
     logTag: 'BlockPropertyDrawer',
+    onWritten: recordWrite,
   })
 
   // Determine property type from definitions
@@ -188,7 +198,7 @@ export function BlockPropertyDrawer({
     async (field: 'due_date' | 'scheduled_date') => {
       if (!blockId) return
       try {
-        await rescheduleTask({ id: blockId }, { [field]: null })
+        recordWrite((await rescheduleTask({ id: blockId }, { [field]: null })).refs)
         // Page mode's store is in no registry.
         pageStore.setState((s) => ({
           blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: null } : b)),
@@ -207,7 +217,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, t, pageStore],
+    [blockId, t, pageStore, recordWrite],
   )
 
   // Update a built-in date field
@@ -215,7 +225,7 @@ export function BlockPropertyDrawer({
     async (field: 'due_date' | 'scheduled_date', value: string) => {
       if (!blockId || !value) return
       try {
-        await rescheduleTask({ id: blockId }, { [field]: value })
+        recordWrite((await rescheduleTask({ id: blockId }, { [field]: value })).refs)
         // Page mode's store is in no registry.
         pageStore.setState((s) => ({
           blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: value } : b)),
@@ -235,7 +245,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, t, pageStore],
+    [blockId, t, pageStore, recordWrite],
   )
 
   const hasBuiltinDates = dueDate !== null || scheduledDate !== null
@@ -269,7 +279,7 @@ export function BlockPropertyDrawer({
       try {
         const params = buildInitParams(blockId, def)
         if (!params) return
-        await setProperty(params)
+        recordWrite((await setProperty(params)).op_refs)
         const updated = await getProperties(blockId)
         setProperties((shown) => withUnfilledRows(Array.isArray(updated) ? updated : [], shown))
         focusAddedRow(def.key)
@@ -286,7 +296,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, properties, t, setProperty, getProperties, focusAddedRow],
+    [blockId, properties, t, setProperty, getProperties, focusAddedRow, recordWrite],
   )
 
   const forgetDraft = useCallback((key: string) => {
@@ -410,7 +420,8 @@ export function BlockPropertyDrawer({
                             ? () => handleRemove(prop.key)
                             : undefined
                         }
-                        onRefSaved={() => {
+                        onRefSaved={(refs) => {
+                          recordWrite(refs)
                           forgetDraft(prop.key)
                           void reloadProperties()
                         }}
@@ -441,7 +452,10 @@ export function BlockPropertyDrawer({
                 definitions={definitions}
                 shownKeys={existingKeys}
                 onSave={(key, def, raw) => void handleSave(key, raw, def?.value_type ?? 'text')}
-                onWritten={() => void reloadProperties()}
+                onWritten={(refs) => {
+                  recordWrite(refs)
+                  void reloadProperties()
+                }}
               />
             )}
             {/* Add property from definitions — shown during load with a

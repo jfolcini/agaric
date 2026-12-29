@@ -449,7 +449,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   A pick from a popup and a pasted line are undone alone, without the words typed before them; what you typed to call the popup is left for the next `Ctrl+Z`.
   A line you emptied and left comes back, with its text, in one press.
 - **Outside the text, `Ctrl+Z` takes back the last thing you did since this screen came up**, whichever page it was written on.
-  That includes a task ticked in a list, a value set in a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, and a picture's size or caption.
+  That includes a task ticked in a list, a property changed from its chip, a side sheet, a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, and a picture's size or caption.
   A move to another space and a change to a property's definition are not undone this way, and `Ctrl+Z` does not take what you did before them in their place; a definition's message offers *Undo*.
   With no such change it undoes the open page's last operation, or in the journal that of the day you last worked in.
   It never reaches back to what you did on an earlier screen.

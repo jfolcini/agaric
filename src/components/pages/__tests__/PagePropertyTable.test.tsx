@@ -1646,12 +1646,14 @@ describe('PagePropertyTable removing the repeat rule against the real tauri-mock
     expect(screen.queryByLabelText(deleteLabel('repeat-seq'))).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
 
+    useUndoStore.setState({ pages: new Map() })
     await user.click(removeRule)
     await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.size).toBe(0)
     })
+    expect(useUndoStore.getState().pages.get(PAGE_ID)?.undoStack).toHaveLength(1)
     await waitFor(() => {
       expect(screen.queryByLabelText(deleteLabel('repeat-count'))).not.toBeInTheDocument()
     })
