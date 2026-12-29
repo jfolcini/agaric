@@ -341,7 +341,7 @@ describe('PageHeader Print… (#6558)', () => {
 
       await user.click(screen.getByRole('menuitem', { name: t('pageHeader.print') }))
 
-      expect(print).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
       await waitFor(() => {
         expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
       })
@@ -350,8 +350,10 @@ describe('PageHeader Print… (#6558)', () => {
     }
   })
 
-  it('shows an error toast when the print command rejects, as it can on macOS', async () => {
+  it('says so and lets the filled-in page go when the print command rejects, as it can on macOS', async () => {
     vi.stubGlobal('print', () => Promise.reject(new Error('not allowed')))
+    const letGo = vi.fn()
+    window.addEventListener('afterprint', letGo, { once: true })
     try {
       const user = userEvent.setup()
       renderHeader()
@@ -362,6 +364,7 @@ describe('PageHeader Print… (#6558)', () => {
       await waitFor(() => {
         expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('pageHeader.printFailed'))
       })
+      expect(letGo).toHaveBeenCalledOnce()
     } finally {
       vi.unstubAllGlobals()
     }

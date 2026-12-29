@@ -7,7 +7,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
-import { deferred } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { fetchAndCacheLinks } from '@/components/block-tree/use-block-link-resolve'
 import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
@@ -30,17 +30,14 @@ it.each<[command: string, read: () => unknown]>([
 ])('waits for %s', async (command, read) => {
   vi.useFakeTimers()
   const answer = deferred<unknown>()
-  const asked: string[] = []
-  vi.mocked(invoke).mockImplementation((cmd) => {
-    asked.push(cmd)
-    return answer.promise
-  })
+  // The strict fallback fails any read but the row's own.
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands({ [command]: () => answer.promise }))
   const printed = vi.fn()
 
   read()
   void fillPageForPrint().then(printed)
   await act(() => vi.advanceTimersByTimeAsync(FRAMES_MS))
-  expect(asked).toEqual([command])
+  expect(vi.mocked(invoke).mock.calls.map(([asked]) => asked)).toEqual([command])
   expect(printed).not.toHaveBeenCalled()
 
   answer.resolve(command === 'batch_resolve' ? [] : {})
