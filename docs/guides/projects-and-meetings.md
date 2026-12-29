@@ -48,10 +48,10 @@ Write a last line about how it went, and cancel the tasks you will not do: in th
 
 ## Go further
 
-- [Templates](../features/views.md#templates): dates and names that fill themselves in.
+- [Templates](../features/templates.md): dates and names that fill themselves in.
 - [Meetings and recordings](../features/editor.md#file-attachments): play a recording from a line of its transcript.
 - [Canvas](../features/editor.md#canvas): shapes, colours and labels.
-- [Advanced query](../features/views.md#query-advanced-query): group a board by a property of your own.
+- [Advanced query](../features/query.md): group a board by a property of your own.
 - [Plan your tasks](plan-your-tasks.md): give the next steps a day.
 
 ## What it does not do

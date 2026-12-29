@@ -1,0 +1,87 @@
+/* ── Print (#6558) ──────────────────────────────────────────────────
+ * The page alone: no sidebar, header, page toolbar, gutter controls or
+ * scrollbars, and the shell's fixed-height scroll boxes let the page run
+ * onto as many sheets as it needs. `useTheme` swaps to the light palette on
+ * `beforeprint`, and `useViewportObserver` fills in the rows block mode keeps
+ * as placeholders off screen.
+ */
+@media print {
+  /* The palette swap lands at once, not mid-fade. */
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
+  :is(
+    /* What the app draws outside its root: the menu that *Print…* sits in. */
+    body > :not(#root),
+    [data-slot='sidebar'],
+    [data-slot='side-pane'],
+    [data-slot='sidebar-inset'] > :is(header, [data-recents]),
+    [data-slot='scroll-area-scrollbar'],
+    [data-sonner-toaster],
+    [role='toolbar']:not([data-slot='breadcrumb'] > *),
+    .page-header [role='radiogroup'],
+    .page-header button,
+    .page-block-gutter,
+    .page-grip,
+    [data-testid='drag-handle'],
+    [data-testid='collapse-toggle']
+  ) {
+    display: none !important;
+  }
+  :is(
+    [data-slot='sidebar-wrapper'],
+    [data-slot='sidebar-inset'],
+    [data-slot='main-content'],
+    [data-slot='scroll-area'],
+    [data-slot='scroll-area-viewport']
+  ) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  [data-slot='sidebar-inset'] {
+    --recents-h: 0px !important;
+    --recents-shift: 0px !important;
+    --recents-foot: 0px !important;
+  }
+  /* A print dialog leaves backgrounds out unless told otherwise, and these are drawn as one.
+     Not the page's own ground, which would tint the whole sheet. */
+  :is(
+    .list-marker,
+    .task-checkbox,
+    .priority-badge,
+    .block-metadata-row,
+    :is(.block-static, .page-mode-editor) :is(mark, code, pre, blockquote),
+    .block-static .bg-muted:has(pre)
+  ) {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* No heading is the last line of a sheet, and nothing atomic is cut in two. */
+  :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+  :is(h1, h2, h3, h4, h5, h6, pre, img, svg, tr, blockquote) {
+    break-inside: avoid;
+  }
+  /* Paper cannot follow a link: its address prints after it. */
+  .external-link[href]::after {
+    content: ' (' attr(href) ')';
+    overflow-wrap: anywhere;
+  }
+  .external-link[data-href]::after {
+    content: ' (' attr(data-href) ')';
+    overflow-wrap: anywhere;
+  }
+  /* The address replaces the icon, and the end padding the icon sits in. */
+  .external-link,
+  .issue-state-link {
+    padding-inline-end: 0;
+  }
+  .external-link > :is(svg, .issue-state-icon),
+  .issue-state-link::after {
+    display: none;
+  }
+}

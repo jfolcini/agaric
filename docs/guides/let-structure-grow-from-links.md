@@ -47,7 +47,7 @@ Everything above works by touch. If the brackets are hard to reach on your keybo
 
 - [Links, references and embeds](../features/tags-and-links.md#block--page-links): labels, links to a heading, peeking at a reference.
 - [References](../features/tags-and-links.md#references): sort and filter what links to a page.
-- [Graph](../features/views.md#graph): walk from page to page.
+- [Graph](../features/graph.md): walk from page to page.
 - [Structure with tags and properties](structure-with-tags-and-properties.md), for when you want a table of similar things.
 
 ## What it does not do

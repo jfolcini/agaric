@@ -134,8 +134,8 @@ describe('formatRelativeTime', () => {
 // `sidebar.lastSyncedNever` when the timestamp is null. This guards that the
 // key exists and resolves to a non-empty English string.
 describe('lastSyncedNever i18n key (replaces hardcoded "Never synced")', () => {
-  it('is defined in the English common namespace', async () => {
-    const { common } = await import('@/lib/i18n/common')
-    expect(common['sidebar.lastSyncedNever']).toBe('Never synced')
+  it('is defined in the English sidebar namespace', async () => {
+    const { sidebar } = await import('@/lib/i18n/sidebar')
+    expect(sidebar['sidebar.lastSyncedNever']).toBe('Never synced')
   })
 })

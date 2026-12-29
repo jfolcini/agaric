@@ -237,7 +237,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(socket).toBeVisible()
   })
 
-  // The `?settings=<tab>` deep link (docs/features/views.md:114)
+  // The `?settings=<tab>` deep link (docs/features/settings.md)
   // was never exercised by any spec.
   test('?settings=<tab> deep link is written to the URL and restored on reload', async ({
     page,

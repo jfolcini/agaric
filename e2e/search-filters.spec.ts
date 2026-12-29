@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — search-view filters: the Add filter builder, chip
  * lifecycle, each structured-DSL token narrowing the rendered

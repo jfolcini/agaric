@@ -180,7 +180,7 @@ Consume via `usePreference` (which wraps `useLocalStoragePreference`) or the pur
 
 ## Reduced motion + a11y
 
-See `docs/UX.md § Accessibility` for the canonical rule. Frontend specifics: hooks that drive motion (`useScrollToFocus`, `useAutoScrollOnDrag`, `useKeyboardNavigableList`) check `prefers-reduced-motion` and skip the smooth path. Roving tabindex is used in `TabBar` — exactly one `tabindex=0` per group, arrows move it.
+See `docs/ux/accessibility.md` for the canonical rule. Frontend specifics: hooks that drive motion (`useScrollToFocus`, `useAutoScrollOnDrag`, `useKeyboardNavigableList`) check `prefers-reduced-motion` and skip the smooth path. Roving tabindex is used in `TabBar` — exactly one `tabindex=0` per group, arrows move it.
 
 ## Rewriting user prose (matchers built from runtime strings)
 
@@ -220,7 +220,7 @@ Read the arrow as "is depended on by": `src/lib/` may depend only on itself and 
 - **No baseline, no allowlist.** Any upward import fails the hook, reported as file, line and specifier.
 - **When you hit it.** Move the shared code down to the importing tier, or move the importing file up to the tier it actually belongs to (a `src/lib/` module that reads a store is a `src/stores/` module).
 
-The decomposition pattern (a "god component" with an `oxlint-disable-next-line eslint/complexity` suppression → orchestrator + per-concern children + a containing hook) is documented in `docs/UX.md § UI primitives`.
+The decomposition pattern (a "god component" with an `oxlint-disable-next-line eslint/complexity` suppression → orchestrator + per-concern children + a containing hook) is documented in `docs/ux/components.md`.
 
 ## Latest-value mirrors: `useEffectEvent`, else a layout effect
 

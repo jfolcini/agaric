@@ -1,3 +1,4 @@
+// @real-backend
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS, todayDate } from '../src/lib/tauri-mock/seed'

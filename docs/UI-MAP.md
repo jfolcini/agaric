@@ -35,7 +35,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **SpacesTab** | Settings › Spaces: create / rename / recolour / delete spaces. | `settings/SpacesTab.tsx` + `settings/SpacesTab/` |
 | **ConfirmDialog** | Unified confirm wrapper — async-aware, swaps to bottom Sheet on mobile. | `ConfirmDialog.tsx` |
 | **MenuPopoverContent** | Canonical popover content wrapper for menu-style popovers. Use over plain `PopoverContent` for any menu-shaped surface. | `ui/menu-popover-content.tsx` |
-| **Announcer** | Singleton `aria-live="polite"` region. See `docs/UX.md` § Accessibility for the coalescing rule. | `src/lib/announcer.ts` |
+| **Announcer** | Singleton `aria-live="polite"` region. See `docs/ux/accessibility.md` for the coalescing rule. | `src/lib/announcer.ts` |
 | **Toaster** | sonner; bottom-right on desktop, above the bottom bar on a phone (at the top while a bottom sheet is open). Use the `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
 | **`data-editor-portal`** | HTML attribute every overlay anchored from inside the editor must carry, so the roving editor's blur handler doesn't fire when you click into the overlay. | Read by `useEditorBlur` |
 
@@ -119,7 +119,7 @@ In a view that shows days, `RescheduleDragSourceProvider` lifts the tasks of its
 ## Navigation chrome
 
 - **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; an open page marks its bookmark, or Pages when no bookmark shows; Templates opens from the Pages header and the template picker), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state and width persist in localStorage.
-- **PageHeader** owns the page title, alias section, tag row ending in the Properties chip, the properties dialog it opens, and a kebab menu. See `docs/UX.md` § App-specific features → Kebab menu for the canonical action list.
+- **PageHeader** owns the page title, alias section, tag row ending in the Properties chip, the properties dialog it opens, and a kebab menu. See `docs/ux/app-features.md` → Kebab menu for the canonical action list.
 - **Keyboard shortcuts** live in `src/lib/keyboard-config/catalog.ts`; rebindable entries are user-customisable in Settings → Keyboard, while structural bindings and picker triggers are not. See [Keyboard](features/keyboard.md) and [Pickers & Slash Menu](features/pickers-and-slash.md#the-pickers) for the current catalogs.
 - **Search surfaces**: three distinct entry points:
   - **In-page find toolbar** — `Ctrl+F`, with `F3` / `Shift+F3` to cycle matches (`findInPage` in `src/lib/keyboard-config/catalog.ts`). Browser-style find over the current page; state in `src/stores/useInPageFindStore.ts`, UI in `src/components/query/InPageFind.tsx`. Does **not** open the Search view.
@@ -153,7 +153,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 - **44 px touch floor** via `coarse:` classes on the `--touch-target` token (`coarse:min-h-(--touch-target)`, etc.). Enforced in `Button` variants and in every menu row (`menuRowVariants`). Inline indicators (task marker, priority badge) intentionally use the `max-sm:` viewport breakpoint instead — they compete with content for space and are not touch-primary affordances. Don't unify the two — tests assert both.
 - **Sidebar mobile model**: Sheet overlay only, no persistent rail, so the width goes to content. Opened by the header hamburger or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header or a pull to the left. Sheet auto-closes on nav-item tap. On a touch phone Journal, Agenda, Pages and Search are in the bottom bar (`PhoneNavBar`) and not in the drawer.
 - **A phone's overlays are bottom sheets** (`usePhoneLayout`): a dialog through `useDialogOrSheet`, a popover holding a field through `Popover`'s `sheetTitle`, a menu through `MenuSheet`; a popover holding a small control (a swatch grid, a short list) stays anchored.
-- **ARIA, focus, announcer, reduced motion** — see `docs/UX.md` § Accessibility for the canonical rules. Notable here: roving tabindex (exactly one `tabindex=0` per group, arrows move it) is used in list-like chrome such as `QuickAccessBar` and `TabBar`; the block editor's mount/unmount-by-focus is a different pattern, the "roving editor".
+- **ARIA, focus, announcer, reduced motion** — see `docs/ux/accessibility.md` for the canonical rules. Notable here: roving tabindex (exactly one `tabindex=0` per group, arrows move it) is used in list-like chrome such as `QuickAccessBar` and `TabBar`; the block editor's mount/unmount-by-focus is a different pattern, the "roving editor".
 
 ## Pitfalls — things easy to get wrong
 

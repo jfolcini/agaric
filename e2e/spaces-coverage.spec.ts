@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E coverage for page creation flows route through the
  * `create_page_in_space` IPC so every new page lands with its `space`

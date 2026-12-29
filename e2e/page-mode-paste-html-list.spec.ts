@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * A list pasted into page mode as HTML, against the mock backend: each
  * item is a block with its list style, a nested item one deeper, as block
