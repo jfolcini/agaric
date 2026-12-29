@@ -121,19 +121,23 @@ test('a task planned for today and due later is under Today, and a drag moves it
   await expect.poll(() => headingOf(page, 'Draft the talk')).toContain('Tomorrow')
 })
 
-test('the Agenda left open overnight has moved on in the morning @journal @mock-only', async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date('2026-11-25T22:00:00'))
-  await page.reload()
-  await waitForBoot(page)
-  await seedSearchBlocks(page, [{ content: 'errand of the day', todo: 'TODO', due: '2026-11-25' }])
-  await navigateToView(page, 'Agenda')
-  expect(await headingOf(page, 'errand of the day')).toContain('Today')
-  await page.clock.setFixedTime(new Date('2026-11-26T08:00:00'))
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  await expect.poll(() => headingOf(page, 'errand of the day')).toContain('Overdue')
-})
+test(
+  'the Agenda left open overnight has moved on in the morning @journal',
+  { tag: '@mock-only' },
+  async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-25T22:00:00'))
+    await page.reload()
+    await waitForBoot(page)
+    await seedSearchBlocks(page, [
+      { content: 'errand of the day', todo: 'TODO', due: '2026-11-25' },
+    ])
+    await navigateToView(page, 'Agenda')
+    expect(await headingOf(page, 'errand of the day')).toContain('Today')
+    await page.clock.setFixedTime(new Date('2026-11-26T08:00:00'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect.poll(() => headingOf(page, 'errand of the day')).toContain('Overdue')
+  },
+)
 
 for (const [name, key] of [
   ['Ctrl+Enter', 'ControlOrMeta+Enter'],
@@ -198,7 +202,7 @@ test('a Completed date asks for finished tasks @journal', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Applied filters' })).toContainText('State: DONE')
 })
 
-test('a page link in a task opens its page, with Ctrl in a tab behind @journal @links', async ({
+test('a page link in a task opens its page, with Ctrl in a tab behind @journal @pages', async ({
   page,
 }) => {
   await seedSearchBlocks(page, [
