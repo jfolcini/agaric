@@ -430,13 +430,18 @@ test.describe('Graph view @graph @pages', () => {
       await expect(page.locator('[data-testid="graph-view"] svg g.node')).toHaveCount(93)
       const wide = parseScale(await fittedTransform(page)) ?? Number.NaN
 
+      // The layout settles for the new size before the fit, so the view holds still until then.
+      const g = page.locator('[data-testid="graph-svg"] > g').first()
+      const scale = async () => parseScale(await g.getAttribute('transform'))
+
       await page.setViewportSize({ width: 800, height: 700 })
+      await expect.poll(scale).toBeLessThan(wide)
       const halved = parseScale(await fittedTransform(page)) ?? Number.NaN
       expect(await nodesOutsideView(page)).toEqual([])
-      expect(halved).toBeLessThan(wide)
 
       await page.setViewportSize({ width: 1600, height: 700 })
-      expect(parseScale(await fittedTransform(page)) ?? Number.NaN).toBeGreaterThan(halved)
+      await expect.poll(scale).toBeGreaterThan(halved)
+      await fittedTransform(page)
       expect(await nodesOutsideView(page)).toEqual([])
     })
   }
