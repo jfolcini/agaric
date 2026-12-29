@@ -25,10 +25,10 @@
  *    `t('quickCapture.saveButton')` button; submitting an empty textarea via Cmd+Enter is a
  *    no-op (matches the disabled-button semantics).
  *
- * The global shortcut opens it on desktop, and its description names that
- * key combination. The button in the bottom bar opens it on a
- * touch phone, which registers no global shortcut, so there and wherever no
- * keyboard has shown itself the description has a wording that names no key.
+ * The global shortcut opens it on desktop, the button in the bottom bar on a
+ * touch phone, which registers no global shortcut. The line under the title
+ * names the space once there are two, and the key that saves where a keyboard
+ * is in use.
  * An `agaric://capture?text=…` link opens it holding the link's text;
  * the link never saves by itself.
  *
@@ -58,10 +58,8 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { isMobilePlatform } from '@/lib/platform'
 import { showKeyboard } from '@/lib/platform/android-share-bridge'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
-import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
@@ -92,9 +90,12 @@ export function QuickCaptureDialog({
   const [content, setContent] = usePreference(PREFERENCES.quickCaptureDraft)
   const [submitting, setSubmitting] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  // The key combination is system-wide, which a phone or tablet does not register (as
-  // `QuickCaptureRow` hides it there), and is pressed on a keyboard.
-  const showShortcut = useKeyboardHints() && !isMobilePlatform()
+  const keyboardHints = useKeyboardHints()
+  const space = useSpaceStore((s) =>
+    s.availableSpaces.length > 1
+      ? s.availableSpaces.find(({ id }) => id === s.currentSpaceId)?.name
+      : undefined,
+  )
 
   useEffect(() => {
     if (open) {
@@ -182,13 +183,14 @@ export function QuickCaptureDialog({
         <Header>
           <Title>{t('quickCapture.dialogTitle')}</Title>
           <Description>
-            {showShortcut ? (
+            {space === undefined
+              ? t('quickCapture.landsInJournal')
+              : t('quickCapture.landsInSpaceJournal', { space })}{' '}
+            {keyboardHints && (
               <Trans
-                i18nKey="quickCapture.descriptionShortcut"
-                components={{ keys: <Kbd keys={acceleratorToKeys(loadQuickCaptureShortcut())} /> }}
+                i18nKey="quickCapture.saveKey"
+                components={{ keys: <Kbd keys="Ctrl + Enter" /> }}
               />
-            ) : (
-              t('quickCapture.descriptionTouch')
             )}
           </Description>
         </Header>

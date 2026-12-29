@@ -29,7 +29,7 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
     await waitForBoot(page)
   })
 
-  test('Divider entry turns the focused block into a horizontal rule', async ({ page }) => {
+  test('Divider entry adds a horizontal rule below the focused block', async ({ page }) => {
     await openPage(page, 'Getting Started')
     const editor = await focusBlock(page)
     await page.keyboard.press('Control+a')
@@ -37,10 +37,10 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
 
     await openTurnInto(page)
     await page.getByRole('menuitem', { name: 'Divider' }).click()
-    await saveBlock(page)
 
-    const firstBlock = page.locator('[data-testid="sortable-block"]').first()
-    await expect(firstBlock.locator('[data-testid="horizontal-rule"]')).toBeVisible()
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    await expect(blocks.nth(0)).toContainText('divider test')
+    await expect(blocks.nth(1).locator('[data-testid="horizontal-rule"]')).toBeVisible()
   })
 
   test('Ordered list entry sets listStyle=ordered and renders a "1." marker', async ({ page }) => {

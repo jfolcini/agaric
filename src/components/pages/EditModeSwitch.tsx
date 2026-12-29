@@ -14,10 +14,10 @@
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { getShortcutKeys } from '@/lib/keyboard-config'
 import type { EditMode } from '@/lib/preferences'
 
 export interface EditModeSwitchProps {
@@ -68,9 +68,8 @@ export function EditModeSwitch({
           <TooltipTrigger asChild>{page}</TooltipTrigger>
           <TooltipContent>
             {/* On a canvas page the shortcut goes between the canvas and the outline. */}
-            {canvas
-              ? t('pageMode.pageHint')
-              : `${t('pageMode.pageHint')} (${getShortcutKeys('togglePageMode')})`}
+            {t('pageMode.pageHint')}
+            {!canvas && <ShortcutHint ids={['togglePageMode']} />}
           </TooltipContent>
         </Tooltip>
       </ToggleGroup>

@@ -63,12 +63,9 @@ function moveKind(e: KeyboardEvent): SelectionMoveKind | null {
   return null
 }
 
-/** The level of the priority key `e` is. With Shift held the digit keys type other characters. */
+/** The level of the priority key `e` is. */
 function priorityLevel(e: KeyboardEvent): string | null {
-  const { ctrlKey, metaKey, shiftKey, altKey } = e
-  const digit = { ctrlKey, metaKey, shiftKey, altKey, key: /^Digit(\d)$/.exec(e.code)?.[1] ?? '' }
-  const isKey = (id: string) => matchesShortcutBinding(e, id) || matchesShortcutBinding(digit, id)
-  return ['1', '2', '3'].find((level) => isKey(`priority${level}`)) ?? null
+  return ['1', '2', '3'].find((level) => matchesShortcutBinding(e, `priority${level}`)) ?? null
 }
 
 const isPlain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey

@@ -8,6 +8,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
+import { MarkerBefore } from '@/editor/extensions/typed-marker'
 
 describe('CheckboxInputRule extension', () => {
   it('creates without error', () => {
@@ -39,7 +40,9 @@ describe('CheckboxInputRule extension', () => {
 /** The extension's two rules: the direct `- [ ] ` one, then the bare `[ ] ` one. */
 function rulesOf(onCheckbox: ((state: string) => void) | null) {
   const ext = CheckboxInputRule.configure({ onCheckbox })
-  const rules = ext.config.addInputRules?.call({ options: ext.options } as any)
+  const storage = { before: new MarkerBefore(() => false) }
+  const context = { options: ext.options, storage, editor: { state: {} } }
+  const rules = ext.config.addInputRules?.call(context as any)
   const direct = rules?.[0]
   const bare = rules?.[1]
   if (!direct || !bare) throw new Error('the extension has two rules')
@@ -98,7 +101,11 @@ describe('CheckboxInputRule input rules', () => {
     (typed, state) => {
       const onCheckbox = vi.fn()
       const { direct } = rulesOf(onCheckbox)
-      const mockState = { tr: { delete: vi.fn() } }
+      const mockState = {
+        selection: { $from: { parent: { textBetween: () => typed }, parentOffset: 6 } },
+        doc: {},
+        tr: { delete: vi.fn() },
+      }
       const mockRange = { from: 1, to: 7 }
       direct.handler({
         state: mockState,
@@ -190,6 +197,55 @@ describe('CheckboxInputRule real-editor integration', () => {
     expect(onCheckbox).toHaveBeenCalledWith('TODO')
     // After the input rule deletes the trigger, the paragraph is empty.
     expect(editor.state.doc.child(0).textContent).toBe('')
+  })
+
+  /** Put `text` in as one piece, as a phone's keyboard sends the space with the next word. */
+  async function typePiece(ed: Editor, text: string): Promise<void> {
+    const { view } = ed
+    const { from, to } = view.state.selection
+    const insert = () => view.state.tr.insertText(text, from, to)
+    if (!view.someProp('handleTextInput', (f) => f(view, from, to, text, insert))) {
+      view.dispatch(insert())
+    }
+  }
+
+  /** Put `text` in as a composition, whose rule runs once it is in the document. */
+  async function compose(ed: Editor, text: string): Promise<void> {
+    const { view } = ed
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart'))
+    view.dispatch(view.state.tr.insertText(text))
+    view.dom.dispatchEvent(new CompositionEvent('compositionend'))
+    await flushInputRule()
+  }
+
+  it.each([
+    ['[ ]', ' call', 'TODO'],
+    ['- [x]', ' call', 'DONE'],
+    ['', '- [/] call', 'DOING'],
+  ])('%j and then %j in one piece is a task that keeps the words', async (typed, piece, state) => {
+    for (const put of [typePiece, compose]) {
+      const onCheckbox = vi.fn()
+      editor?.destroy()
+      editor = buildEditor(onCheckbox, typed)
+      editor.commands.focus('end')
+      await put(editor, piece)
+      expect(onCheckbox.mock.calls).toEqual([[state]])
+      expect(editor.state.doc.textContent).toBe('call')
+      expect(editor.state.selection.from).toBe(5)
+    }
+  })
+
+  it('leaves a checkbox the block keeps as text, however the text after it comes', async () => {
+    const onCheckbox = vi.fn()
+    for (const kept of ['[ ] one', '- [ ] one']) {
+      editor?.destroy()
+      editor = buildEditor(onCheckbox, kept)
+      editor.commands.focus('end')
+      await typePiece(editor, ' two')
+      await compose(editor, ' three')
+      expect(editor.state.doc.textContent).toBe(`${kept} two three`)
+    }
+    expect(onCheckbox).not.toHaveBeenCalled()
   })
 
   it('typing "- [x] " fires onCheckbox(DONE)', async () => {
@@ -290,12 +346,11 @@ describe('CheckboxInputRule real-editor integration', () => {
   it('appending after a paragraph that already starts with "- [ ] " does NOT re-trigger', async () => {
     // Initial paragraph already contains "- [ ] task". The cursor is at
     // the end; typing a single space should not refire the input rule
-    // because textBefore = "- [ ] task " does not match.
+    // because the checkbox was there before it.
     const onCheckbox = vi.fn()
     editor = buildEditor(onCheckbox, '- [ ] task')
     editor.commands.focus('end')
-    editor.commands.insertContent(' ', { applyInputRules: true })
-    await flushInputRule()
+    await typePiece(editor, ' ')
 
     expect(onCheckbox).not.toHaveBeenCalled()
     expect(editor.state.doc.child(0).textContent).toBe('- [ ] task ')

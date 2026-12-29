@@ -65,6 +65,8 @@ const NOT_IN_PAGE_MODE: Record<string, string> = {
     'makes a pasted task line a task paragraph; page mode keeps the checkbox as text, which the block takes once left',
   checkboxInputRule:
     'writes a typed checkbox to the block store; page mode keeps it as text, which the block takes once left',
+  dividerInputRule:
+    'makes the next block through the block tree; page mode makes it in its document (pageDividerRule)',
   listStyleInputRule: 'writes through the block store; page mode has its own `- ` and `1. ` keys',
   listMarkerDecoration:
     'draws the focused block’s marker; page mode’s node view draws every block’s',
@@ -87,6 +89,7 @@ const PAGE_MODE_ONLY = new Set([
   'pageDrag',
   'pagePaste',
   'pageCopyKeys',
+  'pageDividerRule',
 ])
 
 /** The block menu's rows page mode leaves out, and why. */

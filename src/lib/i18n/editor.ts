@@ -209,7 +209,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Failed to insert callout',
   'slash.numberedListFailed': 'Failed to insert numbered list',
   'slash.bulletListFailed': 'Failed to insert bullet list',
-  'slash.dividerFailed': 'Failed to insert divider',
   'slash.turnIntoFailed': 'Failed to change block type',
 
   // Translators: group headings in the slash (/) command menu and in the Slash commands
@@ -275,7 +274,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.table': 'Insert a table.',
   'slashCommand.description.numberedList': 'Make the block a numbered list item.',
   'slashCommand.description.bulletList': 'Make the block a bulleted list item.',
-  'slashCommand.description.divider': 'Replace the block with a horizontal line.',
+  'slashCommand.description.divider': 'Add a horizontal line below the text.',
   'slashCommand.description.turn': 'Type /turn to change the block’s type.',
   'slashCommand.description.duplicate': 'Copy the block and everything under it.',
   'slashCommand.description.move': 'Move the block and everything under it to another page.',

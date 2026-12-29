@@ -27,8 +27,9 @@
  */
 
 import { type Editor, Extension, getTextContentFromNodes, InputRule } from '@tiptap/core'
-import { type EditorState, PluginKey } from '@tiptap/pm/state'
+import { PluginKey } from '@tiptap/pm/state'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import {
   createPickerPlugin,
   pendingTextsIn,
@@ -83,13 +84,6 @@ export function completedTag(text: string): CompletedTag | null {
     }
   }
   return null
-}
-
-/** Whether `pos` is in a code block or inline code, where TipTap runs no input rule either. */
-function inCode(state: EditorState, pos: number): boolean {
-  const $pos = state.doc.resolve(pos)
-  if ($pos.parent.type.spec.code) return true
-  return ($pos.nodeBefore ?? $pos.nodeAfter)?.marks.some((mark) => mark.type.spec.code) ?? false
 }
 
 /** The `@` or `#` picker: one search, create and insertion for both triggers. */
@@ -194,34 +188,36 @@ export const AtTagPicker = Extension.create<AtTagPickerOptions>({
     const extensionOptions = this.options
     const editor = this.editor
     return [
-      new InputRule({
-        find: (text) => {
-          const tag = completedTag(text)
-          if (!tag) return null
-          const matched = tag.typed + tag.terminator
-          return { index: text.length - matched.length, text: matched, data: tag }
-        },
-        handler: ({ range, match }) => {
-          const tag = match.data as CompletedTag
-          const tagRange = { from: range.from, to: range.from + tag.typed.length }
-          // Enter picked a tag for it before the character that ends it.
-          if (pendingTextsIn(editor, tagRange).length > 0) return
-          // The document is left to the keystroke; the lookup replaces the tag.
-          void resolveAndInsertPickerToken({
-            editor,
-            text: tag.name,
-            typed: tag.typed,
-            range: tagRange,
-            items: extensionOptions.items,
-            matchItem: (items, text) =>
-              items.find((item) => !item.isCreate && nameKey(item.label) === nameKey(text)),
-            tokenFor: (id) => ({ type: 'tag_ref', attrs: { id } }),
-            onCreate: extensionOptions.onCreate,
-            loggerComponent: 'AtTagPicker',
-            errorMessage: 'Failed to resolve tag via input rule, falling back to plain text',
-          })
-        },
-      }),
+      outsideUnclosedCode(
+        new InputRule({
+          find: (text) => {
+            const tag = completedTag(text)
+            if (!tag) return null
+            const matched = tag.typed + tag.terminator
+            return { index: text.length - matched.length, text: matched, data: tag }
+          },
+          handler: ({ range, match }) => {
+            const tag = match.data as CompletedTag
+            const tagRange = { from: range.from, to: range.from + tag.typed.length }
+            // Enter picked a tag for it before the character that ends it.
+            if (pendingTextsIn(editor, tagRange).length > 0) return
+            // The document is left to the keystroke; the lookup replaces the tag.
+            void resolveAndInsertPickerToken({
+              editor,
+              text: tag.name,
+              typed: tag.typed,
+              range: tagRange,
+              items: extensionOptions.items,
+              matchItem: (items, text) =>
+                items.find((item) => !item.isCreate && nameKey(item.label) === nameKey(text)),
+              tokenFor: (id) => ({ type: 'tag_ref', attrs: { id } }),
+              onCreate: extensionOptions.onCreate,
+              loggerComponent: 'AtTagPicker',
+              errorMessage: 'Failed to resolve tag via input rule, falling back to plain text',
+            })
+          },
+        }),
+      ),
     ]
   },
 
@@ -235,9 +231,8 @@ export const AtTagPicker = Extension.create<AtTagPickerOptions>({
         // The tag rule below decides, whitespace of every kind included.
         allowedPrefixes: null,
         allow: ({ state, range }) =>
-          !inCode(state, range.to) &&
           completedTag(`${getTextContentFromNodes(state.doc.resolve(range.to))} `)?.typed ===
-            state.doc.textBetween(range.from, range.to),
+          state.doc.textBetween(range.from, range.to),
       }),
     ]
   },

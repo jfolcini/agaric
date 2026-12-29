@@ -42,7 +42,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Editar páginas como',
   'settings.editor.editModeHelp':
-    'Edite um bloco por vez ou a página inteira como um só texto; Ctrl+E alterna a página aberta.',
+    'Edite um bloco por vez ou a página inteira como um só texto; {{keys}} alterna a página aberta.',
   'settings.editor.editModeBlocks': 'Blocos',
   'settings.editor.editModePage': 'Página',
   'settings.editor.emojiPickerLabel': 'Seletor de emoji',
@@ -51,7 +51,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab e Shift+Tab mudam o recuo dos blocos, em vez de mover o foco.',
   'settings.editor.tabIndentInfo':
-    'Quando isto está desativado, mude o recuo com Ctrl/Cmd+Shift+Arrow. Nos dois casos, Escape sai do editor.',
+    'Quando isto está desativado, mude o recuo com {{keys}}. Nos dois casos, Escape sai do editor.',
   'settings.editor.revealMarkdownLabel': 'Mostrar a sintaxe Markdown ao redor do cursor',
   'settings.editor.revealMarkdownHelp':
     'Mostra os sinais Markdown de um texto formatado, de um título ou de um link enquanto o cursor está nele.',
@@ -144,13 +144,15 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Captura rápida (em todo o sistema)',
   'settings.quickCapture.description':
     'Pressione esta combinação de teclas de qualquer lugar para anotar uma linha no diário de hoje.',
+  'settings.quickCapture.descriptionWayland':
+    'Pressione esta combinação de teclas para anotar uma linha no diário de hoje. No Wayland, ela só funciona com o Agaric em primeiro plano.',
   'settings.quickCapture.editButton': 'Editar atalho',
   'settings.quickCapture.saveFailed':
     'Não foi possível registrar o atalho. Ele pode entrar em conflito com outro aplicativo.',
   'quickCapture.dialogTitle': 'Captura rápida',
-  'quickCapture.descriptionShortcut':
-    'Pressione <keys/> de qualquer lugar para anotar uma linha no diário de hoje.',
-  'quickCapture.descriptionTouch': 'Anote uma linha; ela vai para o diário de hoje.',
+  'quickCapture.landsInJournal': 'Vai para o diário de hoje.',
+  'quickCapture.landsInSpaceJournal': 'Vai para o diário de hoje em {{space}}.',
+  'quickCapture.saveKey': '<keys/> salva.',
   'quickCapture.captureInputLabel': 'Conteúdo da captura rápida',
   'quickCapture.placeholder': 'No que você está pensando?',
   'quickCapture.saveButton': 'Capturar',

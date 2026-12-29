@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { t } from '@/lib/i18n'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { consumePreDragFocus } from '@/lib/pre-drag-focus'
 import { useBlockStore } from '@/stores/blocks'
 
@@ -192,8 +193,29 @@ describe('BlockGutterControls tooltip visibility', () => {
     await user.hover(screen.getByTestId('drag-handle'))
 
     await waitFor(() => {
-      expect(screen.getByRole('tooltip', { name: t('block.reorderTip') })).toBeInTheDocument()
+      expect(screen.getByRole('tooltip')).toHaveTextContent('ReorderCtrl+Shift+↑/Ctrl+Shift+↓')
     })
+    expect(screen.getByTestId('drag-handle')).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Control+Shift+ArrowUp Control+Shift+ArrowDown',
+    )
+  })
+
+  it('draws the keys of the checkbox as they are on a Mac', async () => {
+    const mac = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15')
+    __resetPlatformCacheForTests()
+    try {
+      renderWithTooltip(<BlockGutterControls blockId="B1" isSelected onSelect={vi.fn()} />)
+      await userEvent.setup().hover(screen.getByTestId('block-select-checkbox'))
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Select — ⌘Click to multi-select, ⇧Click for range',
+      )
+    } finally {
+      mac.mockRestore()
+      __resetPlatformCacheForTests()
+    }
   })
 })
 

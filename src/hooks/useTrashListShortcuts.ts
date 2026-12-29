@@ -15,6 +15,7 @@ import { type RefObject, useEffect } from 'react'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 
 export interface UseTrashListShortcutsOptions {
   /** The list container, which gates Space and overlay keys (`pressesFocusedControl`). */
@@ -97,7 +98,7 @@ export function useTrashListShortcuts({
     function tryBatchShortcut(e: KeyboardEvent) {
       if (selectedSize === 0) return
       if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'R' || e.key === 'r') {
+      if (chordKey(e).toLowerCase() === 'r') {
         e.preventDefault()
         requestBatchRestore()
         return

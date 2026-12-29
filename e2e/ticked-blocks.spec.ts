@@ -293,7 +293,7 @@ test.describe('Ticked blocks @editor', () => {
     await page.mouse.move(at.x + 300, at.y)
     await page.mouse.move(at.x, at.y, { steps: 5 })
     const tip = page.locator('[data-slot="tooltip-content"]')
-    await expect(tip).toContainText('Drag to move, click for the menu')
+    await expect(tip).toContainText('Click for the menu, drag to move')
     await page.mouse.down()
     // Past the hold after which a pressed control shows its tooltip.
     await page.waitForTimeout(DEFAULT_LONG_PRESS_DELAY + 100)

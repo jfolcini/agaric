@@ -15,6 +15,7 @@
 import { Extension, InputRule } from '@tiptap/core'
 import { PluginKey } from '@tiptap/pm/state'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import {
   createPickerPlugin,
   resolveAndInsertPickerToken,
@@ -92,28 +93,31 @@ export const BlockRefPicker = Extension.create<BlockRefPickerOptions>({
     return [
       // Match ((text)) — auto-resolve to a block ref on typing the closing )).
       // An earlier `((` left open is not this ref's: it can be a pick still loading.
-      new InputRule({
-        find: /\(\(((?:(?!\(\()[^)])+)\)\)$/,
-        handler: ({ range, match }) => {
-          const innerText = (match[1] ?? '').trim()
-          if (!innerText) return
+      outsideUnclosedCode(
+        new InputRule({
+          find: /\(\(((?:(?!\(\()[^)])+)\)\)$/,
+          handler: ({ range, match }) => {
+            const innerText = (match[1] ?? '').trim()
+            if (!innerText) return
 
-          // The document is left to the keystroke; the lookup replaces the text.
-          void resolveAndInsertPickerToken({
-            editor,
-            text: innerText,
-            typed: match[0],
-            range,
-            items: ULID_RE.test(innerText)
-              ? () => [{ id: innerText, label: innerText }]
-              : extensionOptions.items,
-            matchItem: matchBlockRefItem,
-            tokenFor: (id) => ({ type: 'block_ref', attrs: { id } }),
-            loggerComponent: 'BlockRefPicker',
-            errorMessage: 'Failed to resolve block ref via input rule, falling back to plain text',
-          })
-        },
-      }),
+            // The document is left to the keystroke; the lookup replaces the text.
+            void resolveAndInsertPickerToken({
+              editor,
+              text: innerText,
+              typed: match[0],
+              range,
+              items: ULID_RE.test(innerText)
+                ? () => [{ id: innerText, label: innerText }]
+                : extensionOptions.items,
+              matchItem: matchBlockRefItem,
+              tokenFor: (id) => ({ type: 'block_ref', attrs: { id } }),
+              loggerComponent: 'BlockRefPicker',
+              errorMessage:
+                'Failed to resolve block ref via input rule, falling back to plain text',
+            })
+          },
+        }),
+      ),
     ]
   },
 

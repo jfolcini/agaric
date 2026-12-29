@@ -32,6 +32,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { PluginKey } from '@tiptap/pm/state'
 import { Calendar } from 'lucide-react'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import {
   createPickerPlugin,
   resolveAndInsertPickerToken,
@@ -386,72 +387,75 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
       // — unless a `#` makes it the tag `#[[text]]`. A `!` before
       // it is matched too, to make the link an embed where `embedsAt` holds. An
       // earlier `[[` left open is not this link's: it can be a pick still loading.
-      new InputRule({
-        find: /(?<!#)!?\[\[((?:(?!\[\[)[^\]])+)\]\]$/,
-        handler: ({ state, range, match }) => {
-          const body = match[1] ?? ''
-          const link = parseTypedLink(body)
-          const { findAnchor } = extensionOptions
+      outsideUnclosedCode(
+        new InputRule({
+          find: /(?<!#)!?\[\[((?:(?!\[\[)[^\]])+)\]\]$/,
+          handler: ({ state, range, match }) => {
+            const body = match[1] ?? ''
+            const link = parseTypedLink(body)
+            const { findAnchor } = extensionOptions
 
-          if (!link) {
-            // `[[#anchor]]` names a block of this editor's page, else stays text.
-            const anchor = ownPageAnchor(body)
-            if (anchor === undefined || !findAnchor) return
+            if (!link) {
+              // `[[#anchor]]` names a block of this editor's page, else stays text.
+              const anchor = ownPageAnchor(body)
+              if (anchor === undefined || !findAnchor) return
+              const { embed, ...taken } = typedLinkIn(state.doc, range, match[0])
+              void resolveAndInsertPickerToken({
+                editor,
+                text: anchor,
+                ...taken,
+                items: async () => {
+                  const block = await findAnchor(undefined, anchor)
+                  return block === undefined ? [] : [{ id: block, label: anchor }]
+                },
+                matchItem: (blocks) => blocks[0],
+                tokenFor: (id) => blockRefContent(id, embed),
+                loggerComponent: 'BlockLinkPicker',
+                errorMessage:
+                  'Failed to resolve an anchor via input rule, falling back to plain text',
+              })
+              return
+            }
+
             const { embed, ...taken } = typedLinkIn(state.doc, range, match[0])
+
+            // The first of the body's readings that names a page wins, with that
+            // reading's label and the block its anchor names; with none, the
+            // first-`|` split creates its base.
+            let found: PickerItem | undefined
+            let label: string | undefined
+            let block: string | undefined
             void resolveAndInsertPickerToken({
               editor,
-              text: anchor,
+              text: link.base,
               ...taken,
               items: async () => {
-                const block = await findAnchor(undefined, anchor)
-                return block === undefined ? [] : [{ id: block, label: anchor }]
+                for (const reading of linkBodyReadings(body)) {
+                  const named = await findTypedName(extensionOptions, reading.name)
+                  found = named.item
+                  label = reading.label
+                  if (found && named.anchor !== undefined) {
+                    block = await findAnchor?.(found.id, named.anchor)
+                  }
+                  if (found !== undefined) break
+                }
+                return found ? [found] : []
               },
-              matchItem: (blocks) => blocks[0],
-              tokenFor: (id) => blockRefContent(id, embed),
+              matchItem: () => found,
+              tokenFor: (id, item) => {
+                if (block !== undefined) return blockRefContent(block, embed)
+                return embed
+                  ? pageEmbedContent(id)
+                  : blockLinkNode(id, label, item ? (item.title ?? item.label) : link.base)
+              },
+              onCreate: extensionOptions.onCreate,
               loggerComponent: 'BlockLinkPicker',
               errorMessage:
-                'Failed to resolve an anchor via input rule, falling back to plain text',
+                'Failed to resolve block link via input rule, falling back to plain text',
             })
-            return
-          }
-
-          const { embed, ...taken } = typedLinkIn(state.doc, range, match[0])
-
-          // The first of the body's readings that names a page wins, with that
-          // reading's label and the block its anchor names; with none, the
-          // first-`|` split creates its base.
-          let found: PickerItem | undefined
-          let label: string | undefined
-          let block: string | undefined
-          void resolveAndInsertPickerToken({
-            editor,
-            text: link.base,
-            ...taken,
-            items: async () => {
-              for (const reading of linkBodyReadings(body)) {
-                const named = await findTypedName(extensionOptions, reading.name)
-                found = named.item
-                label = reading.label
-                if (found && named.anchor !== undefined) {
-                  block = await findAnchor?.(found.id, named.anchor)
-                }
-                if (found !== undefined) break
-              }
-              return found ? [found] : []
-            },
-            matchItem: () => found,
-            tokenFor: (id, item) => {
-              if (block !== undefined) return blockRefContent(block, embed)
-              return embed
-                ? pageEmbedContent(id)
-                : blockLinkNode(id, label, item ? (item.title ?? item.label) : link.base)
-            },
-            onCreate: extensionOptions.onCreate,
-            loggerComponent: 'BlockLinkPicker',
-            errorMessage: 'Failed to resolve block link via input rule, falling back to plain text',
-          })
-        },
-      }),
+          },
+        }),
+      ),
     ]
   },
 
