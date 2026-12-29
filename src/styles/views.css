@@ -44,7 +44,7 @@
   --recents-h: 0px;
   --recents-foot: 0px;
 }
-[data-slot='sidebar-inset']:has(> [data-recents]) {
+[data-slot='sidebar-inset'][data-recents-at] {
   --recents-h: calc(2.25rem + 1px);
   --recents-shift: 0px;
   --recents-foot: calc(var(--recents-h) + var(--recents-shift));
@@ -79,12 +79,9 @@
 }
 /* Away while the reader goes down, and while the text's own bar stands at the top; not
  * while the keyboard is on it. */
-[data-slot='sidebar-inset']:has(
-    > [data-recents='down'],
-    > [data-recents='up']
-      ~ [data-slot='main-content']
-      :is(.formatting-toolbar:not([data-pinned]), .batch-toolbar)
-  ):not(:has(> [data-recents] :focus-visible)) {
+[data-slot='sidebar-inset']:is([data-recents-at='down'], [data-recents-at='up'][data-text-bar]):not(
+    :has(> [data-recents] :focus-visible)
+  ) {
   --recents-shift: calc(-1 * var(--recents-h));
   > [data-recents] {
     visibility: hidden;

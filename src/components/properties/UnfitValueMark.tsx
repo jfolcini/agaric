@@ -20,7 +20,7 @@ interface UnfitValueMarkProps {
 
 export function UnfitValueMark({ propKey, value }: UnfitValueMarkProps): React.ReactElement {
   const { t } = useTranslation()
-  const label = t('property.unfitReview', { key: formatPropertyName(propKey), value })
+  const label = t('property.unfitReview', { key: formatPropertyName(propKey, t), value })
   return (
     <IconButton
       size="icon-xs"

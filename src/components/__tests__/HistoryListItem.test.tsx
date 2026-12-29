@@ -859,12 +859,12 @@ describe('HistoryListItem', () => {
     it('renders set_property with formatted name and value', () => {
       renderInListbox(
         defaultProps({
-          entry: makeEntry(1, 'set_property', { key: 'due_date', value_date: '2026-04-15' }),
+          entry: makeEntry(1, 'set_property', { key: 'due_date', value_date: '2020-04-15' }),
         }),
       )
 
       expect(screen.getByText(/Due Date/)).toBeInTheDocument()
-      expect(screen.getByText(/2026-04-15/)).toBeInTheDocument()
+      expect(screen.getByText('Due Date → Apr 15, 2020')).toBeInTheDocument()
     })
 
     it('renders delete_property with formatted name only', () => {
@@ -1280,11 +1280,11 @@ describe('BlockHistoryItem', () => {
   it('renders property payload display', () => {
     renderInList(
       blockDefaultProps({
-        entry: makeBlockEntry(1, 'set_property', { key: 'due_date', value_date: '2026-04-15' }),
+        entry: makeBlockEntry(1, 'set_property', { key: 'due_date', value_date: '2020-04-15' }),
       }),
     )
     expect(screen.getByText(/Due Date/)).toBeInTheDocument()
-    expect(screen.getByText(/2026-04-15/)).toBeInTheDocument()
+    expect(screen.getByText('Due Date → Apr 15, 2020')).toBeInTheDocument()
   })
 
   it('does not render checkbox (no selection in block history)', () => {

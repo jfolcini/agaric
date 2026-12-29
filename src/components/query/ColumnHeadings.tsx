@@ -42,6 +42,7 @@ import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { announce } from '@/lib/announcer'
 import type { SortKey } from '@/lib/bindings'
+import { stopContextMenu } from '@/lib/browser-menu'
 import type { ColumnFilter } from '@/lib/column-filter'
 import { pressHeading, sortDirection, sortPlace } from '@/lib/column-sort'
 import { cn } from '@/lib/utils'
@@ -246,7 +247,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
       }}
       onContextMenu={(e) => {
         if (!hasMenu) return
-        e.stopPropagation()
+        stopContextMenu(e)
         // From the menu itself, which React bubbles here.
         if (!e.currentTarget.contains(e.target as Node)) return
         e.preventDefault()

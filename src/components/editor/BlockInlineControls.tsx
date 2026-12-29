@@ -178,10 +178,7 @@ export function BlockCollapseControl({
             // collapsed block ALSO stays visible at rest (above): it is the
             // only affordance to reveal the hidden children.
             isCollapsed && 'text-foreground',
-            // A 44px box at the row's top edge (the row is `items-start`), its
-            // glyph 8px down: the centre of the text's first line (`py-1` + half a
-            // 24px line), measured in `e2e/block-dnd-touch.spec.ts`.
-            atRowEnd && 'touch-target items-start pt-2',
+            atRowEnd && 'touch-target h-block-line',
           )}
           data-testid="collapse-toggle"
           data-collapsed={isCollapsed}

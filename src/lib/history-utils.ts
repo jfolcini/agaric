@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import type { HistoryEntry } from '@/lib/bindings'
-import { displayPageTitle } from '@/lib/date-utils'
+import { displayPageTitle, formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 
 /** The `page_id` that asks `list_page_history` and `restore_page_to_op` for every page. */
@@ -198,9 +198,10 @@ export function getPropertyPayload(
   if (Array.isArray(list)) return { key, value: list.map(String).join(', ') }
   const ref = parsed['value_ref']
   if (typeof ref === 'string') return { key, ref }
+  const date = parsed['value_date']
   const value = [
     parsed['value_text'],
-    parsed['value_date'],
+    typeof date === 'string' ? formatCompactDate(date) : date,
     parsed['value_num'],
     parsed['value_bool'],
   ].find(

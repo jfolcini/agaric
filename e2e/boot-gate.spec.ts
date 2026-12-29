@@ -150,3 +150,29 @@ test.describe('A backend that could not start, on a phone @boot @mobile', () => 
     await expect(heading).toBeInViewport()
   })
 })
+
+test('a dark theme on a light system is dark before the app has loaded @boot @settings', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => {
+    localStorage.setItem('theme-preference', 'dark')
+    localStorage.setItem('agaric:look', 'spore')
+  })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/assets\/index-.*\.js$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await page.goto('/', { waitUntil: 'commit' })
+  await page.locator('#root').waitFor({ state: 'attached' })
+  await expect.poll(ground).not.toBe('rgba(0, 0, 0, 0)')
+  const before = await ground()
+  release()
+  await expect(page.locator('[data-slot="sidebar"]')).toBeVisible()
+  expect(before).toBe(await ground())
+})

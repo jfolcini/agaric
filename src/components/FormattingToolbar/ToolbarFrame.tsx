@@ -13,7 +13,7 @@
 import type { Editor } from '@tiptap/react'
 import { MoreHorizontal } from 'lucide-react'
 import type React from 'react'
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -36,6 +36,7 @@ import {
   type ToolbarItem,
   useToolbarOverflow,
 } from '@/hooks/useToolbarOverflow'
+import { marksTextBar } from '@/lib/mark-above'
 import { cn } from '@/lib/utils'
 
 export interface ToolbarFrameProps {
@@ -77,6 +78,7 @@ export function ToolbarFrame({
   const containerRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const overflowMenuId = useId()
+  useLayoutEffect(() => (isTouch ? undefined : marksTextBar(containerRef.current)), [isTouch])
 
   // WAI-ARIA toolbar roving-tabindex model: one tab stop, Arrow/Home/End
   // move focus between the visible buttons. The hook needs the container node;

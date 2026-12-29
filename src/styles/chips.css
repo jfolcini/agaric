@@ -215,16 +215,6 @@
   @apply focus-ring-visible;
 }
 
-.block-ref-chip,
-.tag-ref-chip {
-  @variant coarse {
-    font-size: 0.9em;
-    padding: 0.25em 0.75em;
-    /* These are taller than a line: without the room, chips on two lines overlap. */
-    margin-block: 0;
-  }
-}
-
 /* #6532 — a tag chip in a list row's text (`BlockListItem`, a projected
    occurrence) takes a 44 px tall touch area; in block text it would take taps
    and caret placement from the lines above and below. Only taller, not wider:

@@ -127,6 +127,9 @@ for (const width of [1100, 1440, 1680]) {
       expectOn(taskRight, {
         Group: (await ends(page.getByTestId('due-panel-group'))).right,
         'tabs hairline': (await ends(panel(page).getByRole('tablist'))).right,
+      })
+      // Beside the notes the list scrolls by itself, and its bar has 10 px of its own.
+      expectOn(taskRight - (beside ? 10 : 0), {
         'page name': (await textEnds(row.locator('.due-panel-breadcrumb').getByRole('link'))).right,
       })
     })
