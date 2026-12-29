@@ -243,15 +243,21 @@ describe('searchSlashCommands runs the command a word means', () => {
     expect(searchSlashCommands(query, [])[0]?.id).toBe(first)
   })
 
-  // A space closes the menu, so a name is typed without its own: `/heading2`.
-  it("a command's name offers a command that starts with it, from the second letter to the last", () => {
-    const typedName = (c?: PickerItem) => c && commandName(c).replaceAll(' ', '').toLowerCase()
-    const missed = ALL_SLASH_COMMANDS.flatMap((command) => {
-      const name = typedName(command) ?? ''
-      return Array.from({ length: name.length - 1 }, (_, i) => name.slice(0, i + 2))
-    }).filter((typed) => !typedName(searchSlashCommands(typed, [])[0])?.startsWith(typed))
-    expect([...new Set(missed)]).toEqual([])
-  })
+  // As the menu shows it, `/heading 2`, and without its spaces, `/heading2`.
+  it.each([
+    ['as shown', ' '],
+    ['without its spaces', ''],
+  ])(
+    "a command's name, %s, offers a command that starts with it, from the second letter to the last",
+    (_how, space) => {
+      const typedName = (c?: PickerItem) => c && commandName(c).replaceAll(' ', space).toLowerCase()
+      const missed = ALL_SLASH_COMMANDS.flatMap((command) => {
+        const name = typedName(command) ?? ''
+        return Array.from({ length: name.length - 1 }, (_, i) => name.slice(0, i + 2))
+      }).filter((typed) => !typedName(searchSlashCommands(typed, [])[0])?.startsWith(typed))
+      expect([...new Set(missed)]).toEqual([])
+    },
+  )
 
   it('ranks the name over an alias, and an alias over the description', () => {
     // LINE starts CODE's description word, DIVIDER's alias; CODE names one row and describes another.
