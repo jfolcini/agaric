@@ -608,7 +608,8 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
   })
 
   it('a refused divider leaves the caret in the block it was picked in', async () => {
-    mockedInvoke.mockRejectedValue(new Error('refused'))
+    const refuse = () => Promise.reject(new Error('refused'))
+    stubInvoke(mockedInvoke, { create_block: refuse, load_page_subtree: refuse })
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     await result.current.exact['divider']?.(ctx, { id: 'divider', label: 'Divider' })
