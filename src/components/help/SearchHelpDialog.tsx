@@ -25,6 +25,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { getShortcutKeys } from '@/lib/keyboard-config'
 
 interface SearchHelpDialogProps {
   open: boolean
@@ -290,7 +291,7 @@ function RegexSyntaxBody() {
         <Trans
           i18nKey="search.help.regex.seeAlso"
           components={{
-            mono,
+            keys: <Kbd keys={getShortcutKeys('findInPage')} />,
             // `lnk`, not `link`: `<link>` is a void element the Trans parser self-closes.
             lnk: (
               <a

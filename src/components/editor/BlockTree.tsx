@@ -92,6 +92,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import type { TextPoint } from '@/editor/click-caret'
+import { fenceToCode } from '@/editor/fence-to-code'
 import { pageFootnotes } from '@/editor/footnotes'
 import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
@@ -626,6 +627,7 @@ export function BlockTree({
     onSlashCommand: dispatch.thunks.slashCommand,
     onCheckbox: dispatch.thunks.checkbox,
     onListStyle: dispatch.thunks.listStyle,
+    nextBlock: dispatch.thunks.nextBlock,
     searchPropertyKeys: (query: string) =>
       searchPropertyKeys(query, useSpaceStore.getState().currentSpaceId),
     onPropertySelect: dispatch.thunks.propertySelect,
@@ -1238,9 +1240,12 @@ export function BlockTree({
   })
 
   const handleEnter = useCallback(() => {
+    const { editor } = rovingEditor
+    if (editor !== null && fenceToCode(editor.state, editor.view.dispatch)) return undefined
     if (focusedBlockId !== null) unfoldHeading(focusedBlockId)
     return handleEnterSave()
-  }, [focusedBlockId, unfoldHeading, handleEnterSave])
+  }, [focusedBlockId, unfoldHeading, handleEnterSave, rovingEditor])
+  dispatch.on('nextBlock', () => (ownsRovingBlock ? () => void handleEnter() : null))
 
   // ── Multi-selection handler (Ctrl+Click / Shift+Click) ──────────────
   const handleSelect = useCallback(

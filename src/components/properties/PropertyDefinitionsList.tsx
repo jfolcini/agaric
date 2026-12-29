@@ -46,6 +46,7 @@ import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { foldPropertyKey, isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import { shortcutText } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
@@ -285,7 +286,9 @@ export function PropertyDefinitionsList(): React.ReactElement {
               variant="icon"
               data-testid="todo-state-cycle-help"
               ariaLabel={t('propertiesView.taskCycleHelpLabel')}
-              content={t('propertiesView.taskCycleHelpContent')}
+              content={t('propertiesView.taskCycleHelpContent', {
+                keys: shortcutText('cycleTaskState'),
+              })}
             />
           )}
           {/* Type, use count and Built-in are one kind of chip: metadata. */}

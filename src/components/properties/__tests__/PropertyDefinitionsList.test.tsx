@@ -831,7 +831,7 @@ describe('PropertyDefinitionsList', () => {
       await user.click(screen.getByRole('button', { name: t('propertiesView.taskCycleHelpLabel') }))
       expect(
         await screen.findByRole('dialog', { name: t('propertiesView.taskCycleHelpLabel') }),
-      ).toHaveTextContent(t('propertiesView.taskCycleHelpContent'))
+      ).toHaveTextContent(t('propertiesView.taskCycleHelpContent', { keys: 'Ctrl+Enter' }))
       expect(await axe(container)).toHaveNoViolations()
     })
 

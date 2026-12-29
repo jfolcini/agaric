@@ -18,6 +18,7 @@ import {
   pageTitle,
   settleBackend,
   test,
+  ungroupAgenda,
   waitForBoot,
 } from './helpers'
 
@@ -30,7 +31,7 @@ const DESKTOP_LINES = [
   'Type / to add anything: a heading, a table, a photo.',
   'This is a link: Ideas. Type [[ to make your own.',
   'Tags gather lines from everywhere: example.',
-  'Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+  'Deleted something? Undo brings it back, and the Trash keeps it too.',
   'Done? Delete this page from its ⋮ menu.',
 ]
 
@@ -79,6 +80,7 @@ test.describe('the example page on a desktop @boot @pages @journal', () => {
     // The task due today is in the Agenda.
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: 'Agenda view' }).click()
+    await ungroupAgenda(page)
     const due = page
       .getByTestId('agenda-results-item')
       .filter({ hasText: 'This one is due today.' })

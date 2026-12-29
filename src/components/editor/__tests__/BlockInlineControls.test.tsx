@@ -388,10 +388,7 @@ describe('BlockCollapseControl (#1968)', () => {
 
   it('exposes the Ctrl+. collapse shortcut via aria-keyshortcuts (desktop)', () => {
     renderCollapse(makeCollapseProps())
-    expect(screen.getByTestId('collapse-toggle')).toHaveAttribute(
-      'aria-keyshortcuts',
-      t('block.collapseKeyshortcuts'),
-    )
+    expect(screen.getByTestId('collapse-toggle')).toHaveAttribute('aria-keyshortcuts', 'Control+.')
   })
 
   // The collapsed cue is the GLYPH (a solid caret), so the control
@@ -434,7 +431,7 @@ describe('BlockCollapseControl (#1968)', () => {
     expect(chevron.className).not.toContain('touch-none')
     expect(chevron.className).not.toContain('cursor-grab')
     expect(chevron).toHaveAttribute('data-context-trigger', 'true')
-    expect(chevron).toHaveAttribute('aria-keyshortcuts', t('block.collapseKeyshortcuts'))
+    expect(chevron).toHaveAttribute('aria-keyshortcuts', 'Control+.')
     expect(chevron).toHaveAttribute('aria-expanded', 'true')
   })
 })
@@ -811,10 +808,10 @@ describe('BlockMetadataRow', () => {
 
     // Aria-label and tooltip text mention the keyboard shortcut so
     // screen-reader users learn the binding alongside the count.
-    it('aria-label mentions the Ctrl+Shift+P keyboard shortcut', () => {
+    it('gives assistive tech the keys that open the properties', () => {
       renderMetadata(makeMetaProps({ filteredProperties: fourProps }))
       const overflow = screen.getByTestId('property-overflow')
-      expect(overflow.getAttribute('aria-label')).toContain('Ctrl+Shift+P')
+      expect(overflow).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+P')
     })
   })
 
@@ -1027,9 +1024,7 @@ describe('BlockMetadataRow', () => {
       renderMetadata(
         makeMetaProps({ filteredProperties: [{ key: 'a', value: 'v1' }], maxInlineProperties: 0 }),
       )
-      expect(
-        screen.getByRole('button', { name: 'Show all 1 property (Ctrl+Shift+P)' }),
-      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Show all 1 property' })).toBeInTheDocument()
     })
 
     it('uses plural wording in the property-overflow accessible name for 4 hidden properties', () => {
@@ -1043,9 +1038,7 @@ describe('BlockMetadataRow', () => {
           ],
         }),
       )
-      expect(
-        screen.getByRole('button', { name: 'Show all 4 properties (Ctrl+Shift+P)' }),
-      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Show all 4 properties' })).toBeInTheDocument()
     })
   })
 })

@@ -26,10 +26,11 @@ vi.mock('@/stores/block-command-bus', async (importOriginal) => {
 let roving: RovingEditorHandle
 let editor: Editor
 let unmountHook: () => void
+const onListStyle = vi.fn()
 
 beforeEach(async () => {
   vi.clearAllMocks()
-  const hook = renderHook(() => useRovingEditor())
+  const hook = renderHook(() => useRovingEditor({ onListStyle }))
   await waitFor(() => expect(hook.result.current.editor).not.toBeNull())
   roving = hook.result.current
   editor = roving.editor as Editor
@@ -149,5 +150,17 @@ describe('Ctrl+Z in the roving editor after a list block left its list', () => {
 
     expect(text()).toBe('\\# two')
     expect(await asked()).toEqual([])
+  })
+
+  it('nor does a marker typed in one block take the style of the next', async () => {
+    mount('BLOCK_1', '', 'none')
+    typeText('- ')
+    mount('BLOCK_2', '1\\. two', 'ordered')
+    expect(onListStyle.mock.calls).toEqual([['bullet']])
+    editor.view.dispatch(editor.state.tr.delete(1, 4))
+    editor.commands.undo()
+    expect(text()).toBe('1\\. two')
+    await asked()
+    expect(onListStyle).toHaveBeenCalledTimes(1)
   })
 })

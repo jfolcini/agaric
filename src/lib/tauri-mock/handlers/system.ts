@@ -126,6 +126,9 @@ export const systemHandlers = {
 
   log_frontend: returnNull,
 
+  // A spec stands in for a Wayland session with `localStorage['__mockWayland'] = '1'`.
+  get_on_wayland: () => globalThis.localStorage?.getItem('__mockWayland') === '1',
+
   // Read aloud: the Chromium mock stands in for Linux, which has no engine. A spec
   // stands in for macOS or Windows with `localStorage['__mockSpeechStatus'] = 'Webview'`, and
   // for Android, whose backend speaks, with `'Native'`; the mock engine ends each utterance at
@@ -259,6 +262,7 @@ export const systemHandlers = {
   | 'get_boot_failure'
   | 'log_frontend'
   | 'get_speech_status'
+  | 'get_on_wayland'
   | 'get_speech_engine_available'
   | 'speak_text'
   | 'stop_speaking'

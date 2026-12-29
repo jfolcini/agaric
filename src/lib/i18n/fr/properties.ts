@@ -457,7 +457,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Aucune propriété ne correspond à votre recherche',
   'propertiesView.taskCycleHelpLabel': 'Aide sur le cycle des tâches',
   'propertiesView.taskCycleHelpContent':
-    'Un clic sur la case d’une tâche la passe à DONE, et rouvre une tâche DONE ou CANCELLED. Faites un clic droit sur la case, ou maintenez-la appuyée sur un écran tactile, pour choisir n’importe quel état. Ctrl+Enter les parcourt dans un ordre fixe\u00A0: TODO → DOING → DONE → CANCELLED → aucun. CANCELLED ferme une tâche sans la terminer.',
+    'Un clic sur la case d’une tâche la passe à DONE, et rouvre une tâche DONE ou CANCELLED. Faites un clic droit sur la case, ou maintenez-la appuyée sur un écran tactile, pour choisir n’importe quel état. {{keys}} les parcourt dans un ordre fixe\u00A0: TODO → DOING → DONE → CANCELLED → aucun. CANCELLED ferme une tâche sans la terminer.',
   'properties.refPickerEmptyTitle': 'Aucune page trouvée',
   'properties.refPickerEmptyDescription': 'Essayez un autre terme de recherche.',
   'properties.createNewPageAction': 'Créer la page "{{name}}"',

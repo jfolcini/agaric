@@ -18,6 +18,7 @@ import {
   seedSearchBlocks,
   settleBackend,
   test,
+  ungroupAgenda,
   waitForBoot,
 } from './helpers'
 
@@ -71,6 +72,7 @@ test('the next occurrence has the steps, open and moved, and one undo takes them
 
   await settleBackend(page)
   await navigateToView(page, 'Agenda')
+  await ungroupAgenda(page)
   const listed = page.getByTestId('agenda-results-item').filter({ hasText: DATED_STEP })
   // A near day is shown in words, so read the day the chip stands for.
   await expect

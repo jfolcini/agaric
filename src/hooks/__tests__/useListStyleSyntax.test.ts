@@ -12,6 +12,7 @@ import { act } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makeBlock } from '@/__tests__/fixtures'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -55,6 +56,21 @@ describe('useListStyleSyntax', () => {
     })
 
     expect(mockedSetListStyle).toHaveBeenCalledWith('B1', 'ordered')
+  })
+
+  it('leaves a task its state when an undo takes the style off', async () => {
+    mockedSetListStyle.mockResolvedValue([])
+    const task = makeBlock({ id: 'B1', todo_state: 'TODO' })
+    pageStore.setState({ blocks: [task] })
+    const { result } = renderHook(() => useListStyleSyntax({ focusedBlockId: 'B1', t, pageStore }))
+
+    await act(async () => {
+      result.current('none')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(mockedSetListStyle).toHaveBeenCalledWith('B1', 'none')
+    expect(pageStore.getState().blocks[0]?.todo_state).toBe('TODO')
   })
 
   it('no-ops when no block is focused', async () => {

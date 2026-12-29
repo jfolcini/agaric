@@ -1,7 +1,7 @@
 /**
  * List-style syntax handler — invoked when the block-level `1. ` /
  * `- ` input rule (`list-style-input-rule.ts`) detects a marker typed at the
- * start of a block and strips it. Persists the block's `listStyle` property,
+ * start of a block and strips it, or an undo gives it back, with the style the block had. Persists the block's `listStyle` property,
  * mirroring `useCheckboxSyntax`'s shape (checkbox syntax is the existing
  * precedent for "a typed markdown-ish prefix commits an immediate property
  * write, not a content edit"). A task is a list kind: once the style
@@ -14,7 +14,7 @@ import type { StoreApi } from 'zustand'
 
 import type { OpRef } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
-import { setListStyle } from '@/lib/list-style'
+import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { clearTaskStates, type PageBlockState } from '@/stores/page-blocks'
@@ -27,7 +27,7 @@ export interface UseListStyleSyntaxParams {
   pageStore: StoreApi<PageBlockState>
 }
 
-export type ListStyleSyntaxHandler = (style: 'bullet' | 'ordered') => void
+export type ListStyleSyntaxHandler = (style: ListStyle) => void
 
 export function useListStyleSyntax({
   focusedBlockId,
@@ -35,7 +35,7 @@ export function useListStyleSyntax({
   pageStore,
 }: UseListStyleSyntaxParams): ListStyleSyntaxHandler {
   return useCallback(
-    (style: 'bullet' | 'ordered') => {
+    (style: ListStyle) => {
       if (!focusedBlockId) return
       void pageStore.getState().optimisticWrite(focusedBlockId, () => ({
         send: () => setListStyle(focusedBlockId, style),
@@ -47,7 +47,7 @@ export function useListStyleSyntax({
           const { rootParentId } = pageStore.getState()
           return holdUndoWhile(rootParentId, async () => {
             notifyUndoNewAction(rootParentId, opRefs)
-            await clearTaskStates(pageStore, [focusedBlockId])
+            if (style !== 'none') await clearTaskStates(pageStore, [focusedBlockId])
           })
         },
       }))

@@ -36,10 +36,11 @@ export const markdownReference: Record<string, string> = {
     'A colour emoji after the == colours the highlight: 🔴 🟠 🟡 🟢 🔵 🟣, as Obsidian writes it. The selection bubble picks one too.',
   'markdownReference.strike.title': 'Strikethrough',
   'markdownReference.strike.description': 'Crosses the text out.',
-  // Translators: "the tags" are the <u>…</u> HTML tags shown in the syntax example.
+  // Translators: "the tags" are the <u>…</u> HTML tags shown in the syntax example;
+  // {{underlineKeys}} is a key combination.
   'markdownReference.underline.title': 'Underline',
   'markdownReference.underline.description':
-    'Underlines the text: Ctrl+U in the editor, the tags in Edit as Markdown.',
+    'Underlines the text: {{underlineKeys}} in the editor, the tags in Edit as Markdown.',
   'markdownReference.inlineCode.title': 'Inline code',
   'markdownReference.inlineCode.description': 'Shows the text as code, exactly as typed.',
   'markdownReference.lineBreak.title': 'Line break',
@@ -71,11 +72,11 @@ export const markdownReference: Record<string, string> = {
   // Translators: backticks are the ` character.
   'markdownReference.codeBlock.title': 'Code block',
   'markdownReference.codeBlock.description':
-    'Three backticks and a space start a code block, which keeps the lines exactly as typed.',
+    'Three backticks and Enter or a space start a code block, which keeps the lines exactly as typed.',
   // Translators: a programming language's name, such as "js", typed after the backticks.
   'markdownReference.codeLanguage.title': 'Code language',
   'markdownReference.codeLanguage.description':
-    'A language name after the backticks, before the space, colors the code.',
+    'A language name right after the backticks colors the code.',
   'markdownReference.diagram.title': 'Diagram',
   'markdownReference.diagram.description':
     'A mermaid code block draws a diagram from the text in it.',

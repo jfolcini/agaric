@@ -57,7 +57,7 @@ export const boot: Record<string, string> = {
     'Digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
   'welcome.exampleLink': 'Isto é um link: {{ideas}}. Digite [[ para criar o seu.',
   'welcome.exampleTags': 'Etiquetas reúnem linhas de toda parte: {{tag}}.',
-  'welcome.exampleUndo': 'Excluiu algo? Ctrl+Z traz de volta, e a lixeira também guarda.',
+  'welcome.exampleUndo': 'Excluiu algo? Desfazer traz de volta, e a lixeira também guarda.',
   'welcome.exampleUndoTouch':
     'Excluiu algo? Desfazer está no ⋯ da barra de ferramentas, e a lixeira também guarda.',
   'welcome.exampleDone': 'Terminou? Exclua esta página pelo menu ⋮ dela.',

@@ -40,7 +40,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Editar páginas como',
   'settings.editor.editModeHelp':
-    'Edita un bloque cada vez o toda la página como un solo texto; Ctrl+E cambia la página en pantalla.',
+    'Edita un bloque cada vez o toda la página como un solo texto; {{keys}} cambia la página en pantalla.',
   'settings.editor.editModeBlocks': 'Bloques',
   'settings.editor.editModePage': 'Página',
   'settings.editor.emojiPickerLabel': 'Selector de emojis',
@@ -49,7 +49,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab y Shift+Tab cambian la sangría de los bloques, en lugar de mover el foco.',
   'settings.editor.tabIndentInfo':
-    'Si está desactivado, cambia la sangría con Ctrl/Cmd+Shift+Arrow. En ambos casos, Escape sale del editor.',
+    'Si está desactivado, cambia la sangría con {{keys}}. En ambos casos, Escape sale del editor.',
   'settings.editor.revealMarkdownLabel': 'Mostrar la sintaxis Markdown alrededor del cursor',
   'settings.editor.revealMarkdownHelp':
     'Muestra los signos Markdown de un texto con formato, un encabezado o un enlace mientras el cursor está en él.',
@@ -141,18 +141,21 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Captura rápida (en todo el sistema)',
   'settings.quickCapture.description':
     'Pulsa esta combinación de teclas desde cualquier lugar para añadir una línea al diario de hoy.',
+  'settings.quickCapture.descriptionWayland':
+    'Pulsa esta combinación de teclas para añadir una línea al diario de hoy. En Wayland solo funciona con Agaric en primer plano.',
   'settings.quickCapture.editButton': 'Editar atajo',
   'settings.quickCapture.saveFailed':
     'No se ha podido registrar el atajo. Puede que entre en conflicto con otra aplicación.',
   'quickCapture.dialogTitle': 'Captura rápida',
-  'quickCapture.descriptionShortcut':
-    'Pulsa <keys/> desde cualquier lugar para añadir una línea al diario de hoy.',
-  'quickCapture.descriptionTouch': 'Apunta una línea; irá al diario de hoy.',
+  'quickCapture.landsInJournal': 'Irá al diario de hoy.',
+  'quickCapture.landsInSpaceJournal': 'Irá al diario de hoy en {{space}}.',
+  'quickCapture.saveKey': '<keys/> guarda.',
   'quickCapture.captureInputLabel': 'Contenido de la captura rápida',
   'quickCapture.placeholder': '¿Qué tienes en mente?',
   'quickCapture.saveButton': 'Capturar',
   'quickCapture.successToast': 'Capturado en el diario de hoy',
   'quickCapture.failureToast': 'No se ha podido guardar la captura rápida',
+  'quickCapture.discarded': 'Nota descartada',
   'quickCapture.linkTooLong':
     'El texto del enlace es más largo de lo que cabe en un bloque, así que la captura rápida no se ha abierto.',
   'settings.tabHelp': 'Acerca de',

@@ -44,7 +44,7 @@ A **space** is a separate set of pages with a journal, tags and tasks of its own
 - A page in the wrong space: open it, then *Page actions* (⋮), *Move to space*.
 - *Manage spaces…*, at the end of the list, is where you add one, or give it another name and colour.
 
-Capture goes to the space you are in, so look at the name at the top before you send something private.
+Capture goes to the space you are in, which it names under its title, so look there before you send something private.
 
 Both spaces sync to both devices. You cannot keep *Work* off the phone.
 

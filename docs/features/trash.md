@@ -1,6 +1,6 @@
 # Trash
 
-Deleted pages and blocks.
+Deleted pages, blocks and tags.
 A delete doesn't remove anything for good — it lands here.
 Trash deletes items for good after 90 days, and says so under its title and when it is empty.
 

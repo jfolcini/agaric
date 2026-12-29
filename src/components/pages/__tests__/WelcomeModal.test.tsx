@@ -150,7 +150,7 @@ const exampleOutline = (today: string, touch = false): string[] => [
   '  Tags gather lines from everywhere: #[example].',
   touch
     ? "  Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too."
-    : '  Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+    : '  Deleted something? Undo brings it back, and the Trash keeps it too.',
   '  Done? Delete this page from its ⋮ menu.',
 ]
 

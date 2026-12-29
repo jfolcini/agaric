@@ -58,7 +58,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleLink': 'Voici un lien\u00A0: {{ideas}}. Tapez [[ pour créer le vôtre.',
   'welcome.exampleTags': 'Les étiquettes rassemblent des lignes de partout\u00A0: {{tag}}.',
   'welcome.exampleUndo':
-    'Vous avez supprimé quelque chose\u00A0? Ctrl+Z le ramène, et la corbeille le garde aussi.',
+    'Vous avez supprimé quelque chose\u00A0? Annuler le ramène, et la corbeille le garde aussi.',
   'welcome.exampleUndoTouch':
     'Vous avez supprimé quelque chose\u00A0? Annuler se trouve dans le ⋯ de la barre d’outils, et la corbeille le garde aussi.',
   'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page depuis son menu ⋮.',

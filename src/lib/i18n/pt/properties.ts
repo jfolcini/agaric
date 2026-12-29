@@ -450,7 +450,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Nenhuma propriedade corresponde à sua pesquisa',
   'propertiesView.taskCycleHelpLabel': 'Ajuda sobre o ciclo de tarefas',
   'propertiesView.taskCycleHelpContent':
-    'Um clique na caixa de uma tarefa a marca como DONE e reabre uma que esteja em DONE ou CANCELLED. Clique com o botão direito na caixa, ou mantenha-a pressionada na tela sensível ao toque, para escolher qualquer estado. Ctrl+Enter percorre os estados em uma ordem fixa: TODO → DOING → DONE → CANCELLED → nenhum. CANCELLED fecha uma tarefa sem concluí-la.',
+    'Um clique na caixa de uma tarefa a marca como DONE e reabre uma que esteja em DONE ou CANCELLED. Clique com o botão direito na caixa, ou mantenha-a pressionada na tela sensível ao toque, para escolher qualquer estado. {{keys}} percorre os estados em uma ordem fixa: TODO → DOING → DONE → CANCELLED → nenhum. CANCELLED fecha uma tarefa sem concluí-la.',
   'properties.refPickerEmptyTitle': 'Nenhuma página encontrada',
   'properties.refPickerEmptyDescription': 'Tente outro termo de pesquisa.',
   'properties.createNewPageAction': 'Criar nova página "{{name}}"',

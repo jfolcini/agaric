@@ -17,11 +17,14 @@ import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/
 import type { LucideIcon } from 'lucide-react'
 import { GripVertical } from 'lucide-react'
 import React, { useId } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
+import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { capturePreDragFocus } from '@/lib/pre-drag-focus'
 import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
@@ -49,6 +52,8 @@ interface GutterButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
   icon: LucideIcon
   /** Text shown inside the tooltip. */
   label: string
+  /** The shortcuts whose keys follow the label. */
+  shortcutIds?: readonly string[]
   ariaLabel: string
   testId?: string
   ref?: React.Ref<HTMLButtonElement>
@@ -64,6 +69,7 @@ export const GutterButton = ({
   ref,
   icon: Icon,
   label,
+  shortcutIds,
   ariaLabel,
   testId,
   className,
@@ -86,10 +92,13 @@ export const GutterButton = ({
     </TooltipTrigger>
     <TooltipContent side="bottom" sideOffset={4}>
       {label}
+      {shortcutIds && <ShortcutHint ids={shortcutIds} />}
     </TooltipContent>
   </Tooltip>
 )
 GutterButton.displayName = 'GutterButton'
+
+const MOVE_BLOCK_SHORTCUTS = ['moveBlockUp', 'moveBlockDown']
 
 /* ── BlockGutterControls ────────────────────────────────────────── */
 
@@ -176,7 +185,13 @@ export const BlockGutterControls = React.memo(
             </span>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>
-            {t('block.selectTip')}
+            <Trans
+              i18nKey="block.selectTip"
+              components={{
+                toggle: <Kbd keys="Ctrl + Click" />,
+                range: <Kbd keys="Shift + Click" />,
+              }}
+            />
           </TooltipContent>
         </Tooltip>
       ) : null
@@ -185,6 +200,7 @@ export const BlockGutterControls = React.memo(
       <GutterButton
         icon={GripVertical}
         label={t('block.reorderTip')}
+        shortcutIds={MOVE_BLOCK_SHORTCUTS}
         ariaLabel={t('block.reorder')}
         id={handleId}
         aria-labelledby={textId && `${handleId} ${textId}`}
@@ -200,7 +216,9 @@ export const BlockGutterControls = React.memo(
           selectCheckbox && 'absolute right-full top-1/2 -translate-y-1/2 mr-0.5',
         )}
         // B: expose the keyboard-reorder shortcut to assistive tech.
-        aria-keyshortcuts={t('block.reorderKeyshortcuts')}
+        aria-keyshortcuts={toAriaKeyshortcuts(
+          MOVE_BLOCK_SHORTCUTS.map(getShortcutKeys).join(' / '),
+        )}
         // Stable focus-fallback target for `BlockContextMenu`'s
         // `handleCloseWithFocus`. The drag handle is the only
         // gutter button guaranteed to render on every block.

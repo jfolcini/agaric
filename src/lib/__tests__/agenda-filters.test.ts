@@ -25,6 +25,7 @@ import {
   unionRanges,
 } from '@/lib/agenda-filters'
 import type { BlockRow, TagCacheRow } from '@/lib/bindings'
+import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { loadTemplatePageIds } from '@/lib/template-utils'
 
 // The template pages are read by `query_by_property` too; these tests count the agenda's own.
@@ -1498,13 +1499,89 @@ describe('executeAgendaFilters', () => {
       })
 
       const result = await executeAgendaFilters(
-        [{ dimension: 'status', values: ['TODO'] }],
+        [{ dimension: 'status', values: ['TODO', 'DONE'] }],
         'SPACE_1',
       )
 
       expect(result.hasMore).toBe(true)
       expect(result.cursor).toBe('CURSOR_NEXT')
       expect(result.blocks).toHaveLength(1)
+    })
+
+    it('reads a list of open tasks to its end, blank and template rows left out', async () => {
+      vi.mocked(loadTemplatePageIds).mockResolvedValueOnce(new Set(['TEMPLATE']))
+      const pages: Record<string, AgendaPage> = {
+        '': page([makeBlock({ id: 'A' })], { next_cursor: 'c1', has_more: true }),
+        c1: page([makeBlock({ id: 'BLANK', content: ' ' })], { next_cursor: 'c2', has_more: true }),
+        c2: page([makeBlock({ id: 'T', page_id: 'TEMPLATE' }), makeBlock({ id: 'B' })]),
+      }
+      stubAgenda({
+        filtered_blocks_query: (args) =>
+          pages[(args['cursor'] as string | null) ?? ''] ?? emptyPage,
+      })
+
+      const result = await executeAgendaFilters(
+        [
+          { dimension: 'priority', values: ['1'] },
+          { dimension: 'status', values: ['TODO', 'DOING'] },
+        ],
+        'SPACE_1',
+      )
+      expect(result.blocks.map((b) => b.id)).toEqual(['A', 'B'])
+      expect(result.hasMore).toBe(false)
+      expect(result.cursor).toBeNull()
+      expect(loadTemplatePageIds).toHaveBeenCalledTimes(1)
+    })
+
+    it.each<[string, AgendaFilter[]]>([
+      [
+        'a State filter that names none',
+        [
+          { dimension: 'status', values: [] },
+          { dimension: 'priority', values: ['1'] },
+        ],
+      ],
+      ['a State filter with a finished one', [{ dimension: 'status', values: ['TODO', 'DONE'] }]],
+      ['no State filter', [{ dimension: 'priority', values: ['1'] }]],
+    ])('keeps the pages of a list with %s', async (_, filters) => {
+      stubAgenda({
+        filtered_blocks_query: () =>
+          page([makeBlock({ id: 'A' })], { next_cursor: 'c1', has_more: true }),
+      })
+      const first = await executeAgendaFilters(filters, 'SPACE_1')
+      expect(first).toMatchObject({ hasMore: true, cursor: 'c1' })
+      const more = await loadMoreAgendaFilters(filters, 'c1', 'SPACE_1', first.today)
+      expect(more).toMatchObject({ hasMore: true, cursor: 'c1' })
+    })
+
+    it('stops reading open tasks once the answer is no longer wanted', async () => {
+      const run = new AbortController()
+      let reads = 0
+      stubAgenda({
+        filtered_blocks_query: () => {
+          reads += 1
+          if (reads === 2) run.abort()
+          return page([makeBlock({ id: `B${reads}` })], {
+            next_cursor: `c${reads}`,
+            has_more: true,
+          })
+        },
+      })
+      await executeAgendaFilters([{ dimension: 'status', values: ['TODO'] }], 'SPACE_1', run.signal)
+      expect(reads).toBe(2)
+    })
+
+    it('leaves blank rows out of the list without a filter too', async () => {
+      stubAgenda({
+        list_undated_tasks: () =>
+          page([
+            makeBlock({ id: 'BLANK', content: '' }),
+            makeBlock({ id: 'NULL', content: null }),
+            makeBlock({ id: 'A' }),
+          ]),
+      })
+      const result = await executeAgendaFilters([], 'SPACE_1')
+      expect(result.blocks.map((b) => b.id)).toEqual(['A'])
     })
 
     it('forwards hasMore=false / cursor=null when the page is exhausted', async () => {

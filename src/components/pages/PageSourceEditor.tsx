@@ -27,6 +27,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
+import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import type { PageSourceBufferHandle } from '@/components/pages/PageSourceBuffer'
 import { PageSourceChanges } from '@/components/pages/PageSourceChanges'
@@ -47,7 +48,7 @@ import { commands, type PageBuffer } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
-import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { diffLines } from '@/lib/line-diff'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -159,7 +160,10 @@ function PageModeLink({
             {t('pageMode.page')}
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{`${t('pageMode.pageHint')} (${getShortcutKeys('togglePageMode')})`}</TooltipContent>
+        <TooltipContent>
+          {t('pageMode.pageHint')}
+          <ShortcutHint ids={['togglePageMode']} />
+        </TooltipContent>
       </Tooltip>
       {blocked && (
         <InfoPopover variant="icon" ariaLabel={t('pageMode.blockedInfo')} content={blocked} />

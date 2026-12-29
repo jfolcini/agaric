@@ -228,6 +228,7 @@ beforeEach(() => {
 
   // Reset theme state.
   localStorage.removeItem('theme-preference')
+  localStorage.removeItem('agaric:draft:quick-capture')
   document.documentElement.classList.remove('dark')
 
   // Reset the boot-applied editor font size.
@@ -2723,7 +2724,7 @@ describe('App', () => {
       expect(vi.mocked(logger.error)).not.toHaveBeenCalled()
     })
 
-    it('Alt+1 inside a textarea does NOT switch space (typing is preserved)', async () => {
+    it('Alt with the number pad inside a textarea does NOT switch space (typing is preserved)', async () => {
       render(<App />)
       await waitFor(() => {
         expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
@@ -2737,7 +2738,7 @@ describe('App', () => {
       const textarea = document.createElement('textarea')
       document.body.append(textarea)
       try {
-        fireEvent.keyDown(textarea, { key: '1', altKey: true })
+        fireEvent.keyDown(textarea, { key: '1', code: 'Numpad1', altKey: true })
         await Promise.resolve()
         expect(useSpaceStore.getState().currentSpaceId).toBe(WORK.id)
       } finally {

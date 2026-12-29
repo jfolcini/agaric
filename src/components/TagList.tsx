@@ -41,10 +41,12 @@ import type { TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { editBlock } from '@/lib/edit-block'
+import { takenNameReason } from '@/lib/error-display'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { createBlock } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import {
+  invalidateNameCaches,
   notifyTagAdded,
   notifyTagRemoved,
   notifyTagRenamed,
@@ -128,6 +130,12 @@ function rowAt(rows: readonly TagRow[], index: number): TagRow {
   return row
 }
 
+interface DeleteTarget {
+  id: string
+  name: string
+  usage: number
+}
+
 interface TagListProps {
   /** Called when a tag name is clicked. */
   onTagClick?: (tagId: string, tagName: string) => void
@@ -142,16 +150,12 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   // and `tags=[]`, which rendered "No tags yet" over the failure.
   const [loadError, setLoadError] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<{
-    id: string
-    name: string
-    usage: number
-  } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null)
   const { tagColors, setColor, clearColor } = useTagColors()
   const [sort, setSort] = usePreference(PREFERENCES.tagSort)
   // The view stays mounted across a space switch, so the list must
-  // follow the live space; a delete on another space's row purges that tag.
+  // follow the live space; a delete on another space's row deletes that tag.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   // The text typed in one space finds nothing in the next, so it stays behind.
   const [typed, setTyped] = useState({ spaceId: currentSpaceId, text: '' })
@@ -270,45 +274,58 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
     setIsCreating(false)
   }, [query, t])
 
+  const handleRestoreTag = useCallback(
+    async (tagId: string, spaceId: string | null) => {
+      try {
+        unwrap(await commands.restoreBlocksByIds([tagId]))
+      } catch (error) {
+        logger.error('TagList', 'failed to restore tag', { tagId }, error)
+        notify.error(takenNameReason(error) ?? t('tags.restoreFailed'))
+        return
+      }
+      void useResolveStore.getState().refreshDeleted(spaceId)
+      // This list, if it still shows, and the `#` picker's.
+      invalidateNameCaches()
+      notify.success(t('tags.restored'))
+    },
+    [t],
+  )
+
   const handleDeleteTag = useCallback(
-    async (tagId: string) => {
-      // Captured before the awaited delete/purge IPCs, same as
-      // `handleCreateTag`'s `spaceId` above: the space this view's tag list
-      // was loaded for, not whatever happens to be active once the mutation
-      // settles.
+    async ({ id: tagId, name, usage }: DeleteTarget) => {
+      // Captured before the awaited delete, same as `handleCreateTag`'s
+      // `spaceId` above: the space this view's tag list was loaded for, not
+      // whatever happens to be active once the mutation settles.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
-        // purge_block_inner requires the block to be soft-deleted first
-        // (deleteBlock), then purged (purgeBlock). Without the soft-delete
-        // step, the purge returns InvalidOperation: "must be soft-deleted
-        // before purging" and the tag survives (BUG session 679).
         unwrap(await commands.deleteBlock(tagId))
-        setTags((prev) => prev.filter((tag) => tag.tag_id !== tagId))
-        useResolveStore.getState().set(tagId, '(deleted)', true)
-        // The `#` picker caches the tag list once per space and had
-        // no delete signal at all; without this it keeps offering a purged
-        // tag for the rest of the session. With no active space: see "When
-        // the caller has NO active space" in `src/lib/name-change-bus.ts`.
-        if (spaceId != null) notifyTagRemoved(tagId, spaceId)
       } catch (error) {
         logger.error('TagList', 'failed to delete tag', { tagId }, error)
         notify.error(t('tags.deleteFailed'))
         return
       }
-      try {
-        unwrap(await commands.purgeBlock(tagId))
-      } catch (error) {
-        logger.error('TagList', 'failed to purge deleted tag', { tagId }, error)
-        notify.error(t('tags.purgeFailed'))
-      }
+      setTags((prev) => prev.filter((tag) => tag.tag_id !== tagId))
+      useResolveStore.getState().markDeleted(spaceId, [tagId])
+      // The `#` picker caches the tag list once per space and had
+      // no delete signal at all; without this it keeps offering a deleted
+      // tag for the rest of the session. With no active space: see "When
+      // the caller has NO active space" in `src/lib/name-change-bus.ts`.
+      if (spaceId != null) notifyTagRemoved(tagId, spaceId)
+      const values = { name: `#${name}`, count: usage }
+      notify.success(usage ? t('tags.deleted', values) : t('tags.deletedUnused', values), {
+        action: {
+          label: t('action.undo'),
+          onClick: () => void handleRestoreTag(tagId, spaceId),
+        },
+      })
     },
-    [t],
+    [handleRestoreTag, t],
   )
 
   const handleConfirmDelete = useCallback(() => {
     if (deleteTarget) {
       // `handleDeleteTag` toasts its own failure; never rejects.
-      void handleDeleteTag(deleteTarget.id)
+      void handleDeleteTag(deleteTarget)
       setDeleteTarget(null)
     }
   }, [deleteTarget, handleDeleteTag])
@@ -511,6 +528,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         description={t('tags.renameDescription')}
         placeholder={t('tags.renamePlaceholder')}
         ariaLabel={t('tagList.renameInputLabel')}
+        isPath
         onConfirm={(newName) => void handleRenameTag(newName)}
       />
 
@@ -521,7 +539,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
           if (!open) setDeleteTarget(null)
         }}
         titleKey="tags.deleteTitle"
-        descriptionKey={deleteTarget?.usage ? 'tags.deleteDescription' : 'dialog.cannotUndo'}
+        descriptionKey={
+          deleteTarget?.usage ? 'tags.deleteDescription' : 'tags.deleteDescriptionUnused'
+        }
         confirmKey="tags.deleteConfirm"
         values={{ name: deleteTarget?.name ?? '', count: deleteTarget?.usage ?? 0 }}
         variant="destructive"

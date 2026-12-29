@@ -42,7 +42,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Seiten bearbeiten als',
   'settings.editor.editModeHelp':
-    'Bearbeite jeweils einen Block oder die ganze Seite als einen Text; Ctrl+E schaltet die angezeigte Seite um.',
+    'Bearbeite jeweils einen Block oder die ganze Seite als einen Text; {{keys}} schaltet die angezeigte Seite um.',
   'settings.editor.editModeBlocks': 'Blöcke',
   'settings.editor.editModePage': 'Seite',
   'settings.editor.emojiPickerLabel': 'Emoji-Auswahl',
@@ -51,7 +51,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab und Shift+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
   'settings.editor.tabIndentInfo':
-    'Ist dies aus, rückst du mit Ctrl/Cmd+Shift+Arrow ein. In beiden Fällen verlässt Escape den Editor.',
+    'Ist dies aus, rückst du mit {{keys}} ein. In beiden Fällen verlässt Escape den Editor.',
   'settings.editor.revealMarkdownLabel': 'Markdown-Syntax um den Cursor anzeigen',
   'settings.editor.revealMarkdownHelp':
     'Zeigt die Markdown-Zeichen von formatiertem Text, einer Überschrift oder einem Link, solange der Cursor darin steht.',
@@ -144,18 +144,21 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Schnellerfassung (systemweit)',
   'settings.quickCapture.description':
     'Drücke diese Tastenkombination von überall, um eine Zeile im heutigen Journal festzuhalten.',
+  'settings.quickCapture.descriptionWayland':
+    'Drücke diese Tastenkombination, um eine Zeile im heutigen Journal festzuhalten. Unter Wayland geht das nur, solange Agaric im Vordergrund ist.',
   'settings.quickCapture.editButton': 'Tastenkürzel bearbeiten',
   'settings.quickCapture.saveFailed':
     'Das Tastenkürzel konnte nicht registriert werden. Es kollidiert möglicherweise mit einer anderen App.',
   'quickCapture.dialogTitle': 'Schnellerfassung',
-  'quickCapture.descriptionShortcut':
-    'Drücke <keys/> von überall, um eine Zeile im heutigen Journal festzuhalten.',
-  'quickCapture.descriptionTouch': 'Notiere eine Zeile; sie landet im heutigen Journal.',
+  'quickCapture.landsInJournal': 'Landet im heutigen Journal.',
+  'quickCapture.landsInSpaceJournal': 'Landet im heutigen Journal im Bereich {{space}}.',
+  'quickCapture.saveKey': '<keys/> speichert.',
   'quickCapture.captureInputLabel': 'Inhalt der Schnellerfassung',
   'quickCapture.placeholder': 'Was geht dir durch den Kopf?',
   'quickCapture.saveButton': 'Erfassen',
   'quickCapture.successToast': 'Im heutigen Journal erfasst',
   'quickCapture.failureToast': 'Schnellerfassung konnte nicht gespeichert werden',
+  'quickCapture.discarded': 'Notiz verworfen',
   'quickCapture.linkTooLong':
     'Der Linktext ist länger, als ein Block aufnehmen kann, daher wurde die Schnellerfassung nicht geöffnet.',
   'settings.tabHelp': 'Über',

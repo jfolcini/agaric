@@ -152,6 +152,19 @@ describe('useListKeyboardNavigation', () => {
       expect(result.current.focusedIndex).toBe(1)
     })
 
+    it('the J and K keys of a Greek keyboard move too', () => {
+      const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 5, vim: true }))
+      const press = (key: string, code: string) =>
+        act(() => {
+          result.current.handleKeyDown(new KeyboardEvent('keydown', { key, code }))
+        })
+      press('ξ', 'KeyJ')
+      press('ξ', 'KeyJ')
+      expect(result.current.focusedIndex).toBe(2)
+      press('κ', 'KeyK')
+      expect(result.current.focusedIndex).toBe(1)
+    })
+
     it('k moves up when vim: true', () => {
       const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 5, vim: true }))
 
@@ -436,6 +449,17 @@ describe('useListKeyboardNavigation', () => {
       })
       expect(handled).toBe(false)
     })
+
+    it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'])(
+      'does not call onSelect on Enter with %s',
+      (modifier) => {
+        const onSelect = vi.fn()
+        const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 5, onSelect }))
+        const event = new KeyboardEvent('keydown', { key: 'Enter', [modifier]: true })
+        expect(result.current.handleKeyDown(event)).toBe(false)
+        expect(onSelect).not.toHaveBeenCalled()
+      },
+    )
 
     // A row that acted on the key itself has prevented its default; selecting the
     // cursor row too would act twice.

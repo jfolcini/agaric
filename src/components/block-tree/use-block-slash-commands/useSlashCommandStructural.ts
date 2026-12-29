@@ -11,6 +11,7 @@
 
 import type { Editor } from '@tiptap/react'
 import { useMemo } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
   applyContentEdit,
@@ -25,11 +26,11 @@ import type {
 import type { PickerItem } from '@/editor/SuggestionList'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
+import { newBlockId } from '@/lib/block-id'
 import {
   type BlockTypeToken,
   convertBlockContent,
   detectBlockType,
-  stripBlockMarker,
   turnIdToBlockType,
 } from '@/lib/block-type-convert'
 import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
@@ -37,6 +38,7 @@ import { listStyleForBlockType, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
+import { useBlockStore } from '@/stores/blocks'
 import { clearTaskStates } from '@/stores/page-blocks'
 import { holdUndoWhile } from '@/stores/undo-holds'
 
@@ -66,17 +68,16 @@ async function clearListStyleFor(ctx: SlashCommandContext, failKey: string): Pro
 
 function handleHeading(ctx: SlashCommandContext, level: number): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
-    const stripped = readCurrentContent(ctx).replace(/^#{1,6}\s/, '')
-    const newContent = `${'#'.repeat(level)} ${stripped}`
+    const newContent = convertBlockContent(readCurrentContent(ctx), `h${level}` as BlockTypeToken)
     if (!(await applyContentEdit(ctx, newContent, 'blockTree.setHeadingFailed'))) return
     await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
   })
 }
 
-function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
+/** `/callout` and the toolbar's callout picker. A callout's new type replaces the one it had. */
+export function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
-    // A callout's variant replaces the marker it had, as the toolbar's does.
-    const newContent = `> [!${calloutType.toUpperCase()}] ${stripBlockMarker(readCurrentContent(ctx))}`
+    const newContent = convertBlockContent(readCurrentContent(ctx), 'callout', calloutType)
     if (!(await applyContentEdit(ctx, newContent, 'slash.calloutFailed'))) return
     await clearListStyleFor(ctx, 'slash.calloutFailed')
   })
@@ -181,9 +182,40 @@ function turnInto(ctx: SlashCommandContext, type: BlockTypeToken): Promise<void>
   })
 }
 
-function handleDivider(ctx: SlashCommandContext): Promise<void> {
-  return holdUndoWhile(ctx.rootParentId, async () => {
-    await applyContentEdit(ctx, '---', 'slash.dividerFailed')
+/**
+ * `/divider` and *Turn into › Divider*: the rule goes in a new block below the
+ * block's words, or in the block when it holds none, and the caret in a new block
+ * below the rule. The focus moves before the creates answer, as Enter's does,
+ * so the next keys land there; leaving the block saves its words.
+ */
+export async function handleDivider(ctx: SlashCommandContext): Promise<void> {
+  if (ctx.insertDivider) {
+    ctx.insertDivider()
+    return
+  }
+  await holdUndoWhile(ctx.rootParentId, async () => {
+    // Out of the turn that picked the command: the editor's own transaction is still running in it.
+    await Promise.resolve()
+    const { blockId, rovingEditor } = ctx
+    const { createBelow, splitOff } = ctx.pageStore.getState()
+    const belowId = newBlockId()
+    let created: Promise<unknown>
+    if (readCurrentContent(ctx).trim() === '') {
+      const baseText = rovingEditor.storedMarkdown
+      rovingEditor.mount(blockId, '---')
+      created = splitOff(blockId, '---', '', belowId, { baseText })
+    } else {
+      const ruleId = newBlockId()
+      created = Promise.all([createBelow(blockId, '---', ruleId), createBelow(ruleId, '', belowId)])
+    }
+    flushSync(() => useBlockStore.getState().setFocused(belowId))
+    rovingEditor.editor?.view.focus()
+    await created
+    // A refused create has said so and taken its block away, and the caret with it.
+    const { focusedBlockId } = useBlockStore.getState()
+    if (focusedBlockId === belowId && !ctx.pageStore.getState().blocksById.has(belowId)) {
+      useBlockStore.getState().setFocused(blockId)
+    }
   })
 }
 

@@ -19,6 +19,8 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { describe, expect, it } from 'vitest'
 
+import { fenceToCode } from '@/editor/fence-to-code'
+import { openPage, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 
 /**
@@ -97,6 +99,31 @@ describe('toggleCodeBlockSafely', () => {
     const toggle = calls.find((c) => c.method === 'toggleCodeBlock')
     // `undefined` (a bare attributes arg) — TipTap treats this as "no attrs".
     expect(toggle?.args).toEqual([undefined])
+  })
+
+  it.each([
+    ['> one\n> two', '```js\none\ntwo\n```'],
+    ['> [!TIP] run *it*', '```js\nrun *it*\n```'],
+    ['> **a** and [l](https://e.example)', '```js\n**a** and [l](https://e.example)\n```'],
+    ['> - a\n> - b', '```js\n- a\n- b\n```'],
+    ['> arr\\[0\\] = a_b_c \\* 2', '```js\narr[0] = a_b_c * 2\n```'],
+    ['> **a\\*b** `c\\*d` $\\{x\\}$', '```js\n**a*b** `c\\*d` $\\{x\\}$\n```'],
+    ['> y\n> $$\n> \\{x\\} \\\\ a\\,b\n> $$', '```js\ny\n$$\n\\{x\\} \\\\ a\\,b\n$$\n```'],
+    ['> see $a\\$b\\_$ \\*', '```js\nsee $a\\$b\\_$ *\n```'],
+    ['> see [[01J00000000000000000000009]]', '```js\nsee [[01J00000000000000000000009]]\n```'],
+  ])('makes all of %j one code block, the caret at its end', (stored, code) => {
+    const editor = openPage([
+      ['01J00000000000000000000001', 0, stored],
+      ['01J00000000000000000000002', 0, 'next'],
+    ])
+    editor.commands.setTextSelection(4)
+
+    toggleCodeBlockSafely(editor, { language: 'js' })
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual([code, 'next'])
+    editor.commands.insertContent('!')
+    expect(rowsOf(editor.state.doc)[0]?.[2]).toBe(code.replace('\n```', '!\n```'))
+    editor.destroy()
   })
 
   it('passes the language attribute through to toggleCodeBlock', () => {
@@ -196,5 +223,42 @@ describe('toggleCodeBlockSafely', () => {
         cleanup()
       }
     })
+  })
+})
+
+describe('fenceToCode', () => {
+  const doc = (...texts: string[]) => ({
+    type: 'doc',
+    content: texts.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+  })
+
+  it.each([
+    ['```', null],
+    ['```js', 'js'],
+    ['```c++', 'c++'],
+  ])('makes the block %j code in the language %j', (typed, language) => {
+    const { editor, cleanup } = makeRealEditor(doc(typed))
+    editor.commands.focus('end')
+    expect(fenceToCode(editor.state, editor.view.dispatch)).toBe(true)
+    expect(editor.getJSON()).toEqual({
+      type: 'doc',
+      content: [{ type: 'codeBlock', attrs: { language } }],
+    })
+    editor.commands.insertContent('a')
+    expect(editor.state.doc.firstChild?.textContent).toBe('a')
+    cleanup()
+  })
+
+  it.each([
+    ['text around the fence', ['``` and more'], 'end'],
+    ['a fourth backtick', ['````'], 'end'],
+    ['another paragraph', ['```', 'more'], 4],
+    ['the caret before the fence', ['```'], 'start'],
+  ] as const)('leaves a block with %s', (_, texts, caret) => {
+    const { editor, cleanup } = makeRealEditor(doc(...texts))
+    editor.commands.focus(caret)
+    expect(fenceToCode(editor.state, editor.view.dispatch)).toBe(false)
+    expect(editor.getJSON()).toEqual(doc(...texts))
+    cleanup()
   })
 })

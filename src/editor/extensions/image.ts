@@ -15,6 +15,7 @@
 import { InputRule, mergeAttributes, Node } from '@tiptap/core'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
 import { ImageNodeView } from '@/editor/extensions/ImageNodeView'
 
@@ -121,19 +122,21 @@ export const Image = Node.create({
   addInputRules() {
     const type = this.type
     return [
-      new InputRule({
-        find: /!\[([^\]]*)\]\(([^)]+)\)$/,
-        handler: ({ state, range, match }) => {
-          const alt = match[1] ?? ''
-          const src = match[2] ?? ''
-          // Gate src like the link rule gates on `isValidHttpUrl`: an
-          // invalid/garbage/hostile-scheme src no-ops the rule, leaving the
-          // literal `![alt](src)` text instead of minting an image node whose
-          // src flows unvalidated into `<img src>`.
-          if (!isValidImageSrc(src)) return
-          state.tr.replaceWith(range.from, range.to, type.create({ alt, src }))
-        },
-      }),
+      outsideUnclosedCode(
+        new InputRule({
+          find: /!\[([^\]]*)\]\(([^)]+)\)$/,
+          handler: ({ state, range, match }) => {
+            const alt = match[1] ?? ''
+            const src = match[2] ?? ''
+            // Gate src like the link rule gates on `isValidHttpUrl`: an
+            // invalid/garbage/hostile-scheme src no-ops the rule, leaving the
+            // literal `![alt](src)` text instead of minting an image node whose
+            // src flows unvalidated into `<img src>`.
+            if (!isValidImageSrc(src)) return
+            state.tr.replaceWith(range.from, range.to, type.create({ alt, src }))
+          },
+        }),
+      ),
     ]
   },
 

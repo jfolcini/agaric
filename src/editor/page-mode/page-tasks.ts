@@ -715,8 +715,9 @@ function pasteBlockId(state: EditorState): string | null {
 // Configured only through `pageTasks`, so `tasks` is always set.
 const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
   name: 'pageTaskKeys',
-  // Ahead of page mode's own Enter (`PageKeys`) and the hard break's Mod-Enter.
-  priority: 1001,
+  // Ahead of the list keys' Enter (a `- [ ] ` being typed is a bullet with a task's text), page mode's
+  // own (`PageKeys`) and the hard break's Mod-Enter.
+  priority: 1002,
   addKeyboardShortcuts() {
     const { tasks } = this.options
     // The tasks Enter made whose state waits for the save that makes the block.

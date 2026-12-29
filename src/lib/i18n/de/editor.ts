@@ -113,7 +113,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Der Hinweisblock konnte nicht eingefügt werden',
   'slash.numberedListFailed': 'Die nummerierte Liste konnte nicht eingefügt werden',
   'slash.bulletListFailed': 'Die Aufzählung konnte nicht eingefügt werden',
-  'slash.dividerFailed': 'Die Trennlinie konnte nicht eingefügt werden',
   'slash.turnIntoFailed': 'Der Blocktyp konnte nicht geändert werden',
   'slashCommand.categories.tasks': 'Aufgaben',
   'slashCommand.categories.dates': 'Datumsangaben',
@@ -155,7 +154,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.table': 'Tabelle einfügen.',
   'slashCommand.description.numberedList': 'Block zu einem nummerierten Listenpunkt machen.',
   'slashCommand.description.bulletList': 'Block zu einem Aufzählungspunkt machen.',
-  'slashCommand.description.divider': 'Block durch eine waagerechte Linie ersetzen.',
+  'slashCommand.description.divider': 'Unter dem Text eine waagerechte Linie einfügen.',
   'slashCommand.description.turn': '/turn eingeben, um den Typ des Blocks zu ändern.',
   'slashCommand.description.duplicate': 'Block mit allem, was darunter liegt, kopieren.',
   'slashCommand.description.move':
@@ -261,6 +260,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Kommentiertes PDF wird gespeichert…',
   'pdfViewer.saved': 'Kommentierte Kopie gespeichert',
   'pdfViewer.saveFailed': 'Das kommentierte PDF konnte nicht gespeichert werden',
+  'pdfViewer.unsavedTitle': 'Hervorhebungen und Kommentare speichern?',
+  'pdfViewer.unsavedBody':
+    'Sie sind noch nicht im PDF. Wenn du sie verwirfst, bleibt das PDF, wie es war.',
+  'pdfViewer.discard': 'Verwerfen',
+  'pdfViewer.keepReading': 'Weiterlesen',
   'pdfViewer.annotationBlocksFailed':
     'Hervorhebungen und Kommentare wurden im PDF gespeichert, aber nicht als Blöcke hinzugefügt',
   'pdfViewer.source': '{{filename}} · S. {{page}}',

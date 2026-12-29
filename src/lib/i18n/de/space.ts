@@ -58,6 +58,6 @@ export const space: Record<string, string> = {
   'space.cancelLabel': 'Abbrechen',
   'space.accentBadge': 'Bereich {{name}} — zum Wechseln klicken',
 
-  'spaceSwitcher.shortcutHint': 'Tipp: Mit Alt+1–9 wechselst du den Bereich',
+  'spaceSwitcher.shortcutHint': 'Bereich über die Tastatur wechseln:',
   'spaceSwitcher.createAnotherHint': 'Weiteren Bereich erstellen…',
 }
