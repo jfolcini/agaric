@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode sends a structural edit as one batch: the blocks a paste
  * makes go out as one `create_blocks_batch` under the ids page mode gave them,

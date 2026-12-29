@@ -35,7 +35,7 @@ In CI, `scripts/classify-changes.sh` picks the lanes and, on a PR, the specs (`p
 
 ## The real backend, through the bridge (#6529)
 
-A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows are not one: `Bridge.backdate` writes them), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
+A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`: the specs whose first line is `// @real-backend`. Put it there when you write the spec, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows are not one: `Bridge.backdate` writes them), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
 
 The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRIDGE` names the `bridge` binary; with it set, each worker starts one bridge (`e2e/bridge.ts`), each test starts on a fresh copy of its template vault, and the page sends every app command to it (`src/lib/tauri-mock/bridge.ts`). Unset, nothing changes. `just e2e-bridge` builds the binary as `bridge-build` does, sets it, and runs the specs given, or every listed spec with none:
 
@@ -56,7 +56,7 @@ What a spec can rely on there differs from the mock:
 - **Not carried**: a `Channel` argument's messages (an import's progress).
 - **The mirror runs; MCP and sync do not**: each vault copy runs the Markdown mirror, which writes once a spec chooses a folder (`set_mirror_folder` with a temp directory of the spec's own). MCP and sync keep their state, so their Settings panels read it, but no server or peer runs behind them.
 
-Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`. The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project. Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
+Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job: the `real-backend` project, the `REAL_BACKEND_SPECS`, minus tests tagged `@mock-only`. The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project. Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
 
 ## The mock is a contract, not a convenience
 

@@ -1375,7 +1375,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           ui=$(git diff --no-renames --name-only HEAD^1 HEAD \
-            | grep -E '^(src/components/|src/editor/|src/index\.css$)' \
+            | grep -E '^(src/components/|src/editor/|src/index\.css$|src/styles/)' \
             | grep -vE '/__tests__/|\.test\.tsx?$' || true)
           [ -n "$ui" ] || exit 0
           specs=$(bash scripts/e2e-related.sh --stdin <<<"$ui" \
@@ -1442,8 +1442,8 @@ jobs:
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
-  # bridge-build / bridge-specs — #6529. The specs `playwright.config.ts` lists
-  # in `REAL_BACKEND_SPECS`, on the real commands through the `bridge` bin; the
+  # bridge-build / bridge-specs — #6529. The specs with a
+  # `// @real-backend` line, on the real commands through the `bridge` bin; the
   # mock lane above skips them. A Rust change runs them all, through the
   # commands they call; a frontend change runs the listed specs of the mock
   # lane's pick, or all of them when that lane runs whole (`bridge` and

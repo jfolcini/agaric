@@ -1,0 +1,204 @@
+/* ── Accessibility: prefers-contrast ───────────────────────────────── */
+@media (prefers-contrast: more) {
+  * {
+    --border: oklch(0.7 0 0);
+    /* Darker than --border: 3:1 or more on every theme's page and popover,
+     * so a field's outline shows where it begins. Input and Textarea drop
+     * their dark `bg-input/30` fill here: this grey would wash their
+     * placeholder under 4.5:1. */
+    --input: oklch(0.62 0 0);
+  }
+
+  /* Icons go back to their parent's ink in every theme: a palette tint is
+   * the lower-contrast choice. Later than the theme blocks, so it wins. */
+  :root {
+    --icon: currentColor;
+  }
+
+  /* Text goes to the default theme's ink, or its near-white, in every theme. */
+  .theme-light,
+  :root {
+    --foreground: oklch(0.2 0.008 70);
+    --secondary-foreground: oklch(0.3 0.01 70);
+    --muted-foreground: oklch(0.38 0.012 70);
+    /* And code to the inks this block raises below. */
+    --syntax-keyword: var(--alert-error-foreground);
+    --syntax-string: var(--alert-tip-foreground);
+    --syntax-number: var(--alert-info-foreground);
+    --syntax-title: var(--alert-note-foreground);
+    --syntax-type: var(--alert-warning-foreground);
+  }
+  .dark {
+    --foreground: oklch(0.98 0.004 70);
+    --secondary-foreground: var(--foreground);
+    --muted-foreground: oklch(0.85 0.008 70);
+  }
+
+  /* High-contrast siblings for the per-space accent palette.
+   * Boost chroma + push lightness toward the extremes so the
+   * SpaceAccentBadge and SpaceTopStripe stay distinguishable for
+   * users who request high-contrast UI (Windows High Contrast Mode,
+   * macOS Increase Contrast, etc.). Light themes only: these are darker, and
+   * a dark theme's own accents already stand further off its page. */
+  :root:not(.dark) {
+    --accent-emerald: oklch(0.55 0.22 162);
+    --accent-blue: oklch(0.5 0.24 252);
+    --accent-violet: oklch(0.5 0.25 295);
+    --accent-amber: oklch(0.65 0.2 80);
+    --accent-rose: oklch(0.55 0.25 12);
+    --accent-slate: oklch(0.4 0.06 257);
+    --accent-orange: oklch(0.6 0.22 50);
+  }
+
+  /* Token-coverage gap. Until this block landed, the
+   * `prefers-contrast: more` query only re-keyed the per-space accent
+   * palette; the StatusBadge chips kept
+   * their normal-contrast values. The result was that users in
+   * high-contrast mode saw boosted accents but the same washed-out
+   * status surfaces as everyone else. Boost chroma and
+   * push lightness toward the extremes (darker fg / lighter bg in light
+   * mode, lighter fg / brighter bg in dark mode) — same `oklch()`
+   * recipe as the accent block above, hue preserved so the semantic
+   * mapping (green = done, blue = active, etc.) is unchanged. */
+
+  /* Light theme — push backgrounds slightly darker (away from the
+   * page bg) and foregrounds toward black for higher legibility. */
+  :root {
+    --status-done: oklch(0.88 0.12 155);
+    --status-done-foreground: oklch(0.22 0.16 155);
+    --status-active: oklch(0.86 0.12 250);
+    --status-active-foreground: oklch(0.22 0.16 250);
+    --status-pending: oklch(0.9 0.12 90);
+    --status-pending-foreground: oklch(0.35 0.18 88);
+  }
+
+  /* Dark theme — push backgrounds slightly brighter (away from the
+   * page bg) and foregrounds toward white for higher legibility. */
+  .dark {
+    --status-done: oklch(0.32 0.12 155);
+    --status-done-foreground: oklch(0.9 0.16 160);
+    --status-active: oklch(0.32 0.1 250);
+    --status-active-foreground: oklch(0.9 0.14 250);
+    --status-pending: oklch(0.34 0.1 90);
+    --status-pending-foreground: oklch(0.94 0.16 95);
+  }
+
+  /* A11Y-HC1 — second-pass token-coverage gap. The audit flagged that
+   * `--alert-*`, `--op-move`, `--date-*`,
+   * `--task-*`, `--block-ref(-foreground)`, `--highlight`, and
+   * `--sync-*` were still on their default values inside
+   * `prefers-contrast: more`, so a11y users saw the same washed-out
+   * surfaces as everyone else. Same recipe as the StatusBadge block
+   * above: boost chroma toward the design-system maximum, push
+   * lightness toward the extreme that's furthest from the page bg
+   * (darker bg / darker fg in light mode, brighter bg / brighter fg
+   * in dark mode), hue preserved so semantic mapping is unchanged. */
+
+  /* Light theme — darker, more saturated surfaces; deeper foregrounds. */
+  .theme-light,
+  :root {
+    /* Graph nodes, and the edges drawn from them. */
+    --graph-node: oklch(0.4 0.01 70);
+
+    /* Alerts (callouts): bg slightly darker than page, fg/border deeper. */
+    --alert-info: oklch(0.94 0.06 255);
+    --alert-info-foreground: oklch(0.3 0.28 266);
+    --alert-info-border: oklch(0.6 0.2 254);
+    --alert-warning: oklch(0.94 0.16 102);
+    --alert-warning-foreground: oklch(0.4 0.22 66);
+    --alert-warning-border: oklch(0.65 0.2 102);
+    --alert-tip: oklch(0.93 0.13 142);
+    --alert-tip-foreground: oklch(0.3 0.24 152);
+    --alert-tip-border: oklch(0.55 0.18 142);
+    --alert-error: oklch(0.93 0.11 25);
+    --alert-error-foreground: oklch(0.35 0.28 25);
+    --alert-error-border: oklch(0.55 0.22 25);
+    --alert-note: oklch(0.92 0.05 305);
+    --alert-note-foreground: oklch(0.3 0.18 305);
+    --alert-note-border: oklch(0.5 0.16 305);
+
+    /* *Moved* in History. */
+    --op-move: oklch(0.32 0.25 303);
+
+    /* Date source chips. */
+    --date-due: oklch(0.92 0.1 75);
+    --date-due-foreground: oklch(0.36 0.1 62);
+    --date-scheduled: oklch(0.93 0.1 157);
+    --date-scheduled-foreground: oklch(0.25 0.18 153);
+    --date-property: oklch(0.92 0.1 307);
+    --date-property-foreground: oklch(0.3 0.25 304);
+
+    /* Task checkbox states (foreground-on-bg chips — push chroma + drop
+     * lightness so the glyph is unambiguous against the page). */
+    --task-done: oklch(0.45 0.28 149);
+    --task-doing: oklch(0.5 0.3 260);
+    --task-cancelled: oklch(0.4 0.06 260);
+    --task-custom: oklch(0.55 0.25 53);
+
+    /* Search highlight — push to the most saturated yellow we use so
+     * the band reads as a marker rather than a tint. */
+    --highlight: oklch(0.92 0.22 102);
+
+    /* Block-reference chip. */
+    --block-ref: oklch(0.87 0.05 215);
+    --block-ref-foreground: oklch(0.3 0.05 222);
+
+    /* Sync status pips (idle = green, active = amber — these are tiny
+     * dots, so boost chroma while staying within the accent-palette
+     * lightness convention). */
+    --sync-idle: oklch(0.55 0.22 162);
+    --sync-active: oklch(0.6 0.22 70);
+  }
+
+  /* Dark theme — brighter, more saturated surfaces; lifted foregrounds. */
+  .dark {
+    /* Graph nodes, and the edges drawn from them. */
+    --graph-node: oklch(0.8 0.006 70);
+
+    /* Alerts (callouts). */
+    --alert-info: oklch(0.36 0.14 268);
+    --alert-info-foreground: oklch(0.95 0.13 254);
+    --alert-info-border: oklch(0.65 0.25 266);
+    --alert-warning: oklch(0.38 0.12 58);
+    --alert-warning-foreground: oklch(0.98 0.18 102);
+    --alert-warning-border: oklch(0.7 0.2 66);
+    --alert-tip: oklch(0.36 0.13 152);
+    --alert-tip-foreground: oklch(0.95 0.18 142);
+    --alert-tip-border: oklch(0.6 0.22 152);
+    --alert-error: oklch(0.36 0.14 25);
+    --alert-error-foreground: oklch(0.95 0.18 25);
+    --alert-error-border: oklch(0.6 0.26 25);
+    --alert-note: oklch(0.36 0.12 305);
+    --alert-note-foreground: oklch(0.96 0.06 305);
+    --alert-note-border: oklch(0.65 0.2 305);
+
+    /* *Moved* in History. */
+    --op-move: oklch(0.85 0.22 302);
+
+    /* Date source chips. */
+    --date-due: oklch(0.38 0.1 55);
+    --date-due-foreground: oklch(0.95 0.18 66);
+    --date-scheduled: oklch(0.3 0.09 157);
+    --date-scheduled-foreground: oklch(0.95 0.2 156);
+    --date-property: oklch(0.3 0.1 305);
+    --date-property-foreground: oklch(0.92 0.18 304);
+
+    /* Task checkbox states — lift lightness + chroma so the glyph
+     * stays vivid against the dark surface. */
+    --task-done: oklch(0.85 0.25 149);
+    --task-doing: oklch(0.82 0.24 260);
+    --task-cancelled: oklch(0.75 0.04 260);
+    --task-custom: oklch(0.82 0.22 53);
+
+    /* Search highlight — a deeper wash under the light text. */
+    --highlight: oklch(0.36 0.075 95);
+
+    /* Block-reference chip. */
+    --block-ref: oklch(0.36 0.05 215);
+    --block-ref-foreground: oklch(0.93 0.05 212);
+
+    /* Sync status pips. */
+    --sync-idle: oklch(0.82 0.22 162);
+    --sync-active: oklch(0.88 0.24 70);
+  }
+}
