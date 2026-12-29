@@ -10,6 +10,7 @@ import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
 import {
   drawnEdges,
   guessedHeight,
+  nestedCounts,
   sameEdges,
   sceneFrom,
   type SceneCard,
@@ -172,6 +173,25 @@ describe('guessedHeight', () => {
     ['an embedded block', '{{embed ((01HZ00000000000000000000AA))}}', 324],
   ])('%s', (_what, content, height) => {
     expect(guessedHeight(content)).toBe(height)
+  })
+})
+
+describe('nestedCounts', () => {
+  it('counts the blocks under each card, at any depth', () => {
+    const blocks = [
+      card('A'),
+      card('A1', 'A'),
+      card('A2', 'A1'),
+      card('B'),
+      card('C'),
+      card('C1', 'C'),
+    ]
+
+    expect([...nestedCounts(PAGE, blocks)]).toEqual([
+      ['A', 2],
+      ['B', 0],
+      ['C', 1],
+    ])
   })
 })
 

@@ -12,6 +12,9 @@
  * every theme by `theme-contrast.test.ts`, which mirrors the shares. To a screen reader it is an
  * item of the canvas's tree, named by its first line and selected or not; its description says
  * its shape, colour and how many connectors it has.
+ *
+ * A task is only shown here, not changed: its checkbox and marks are pictures, and the Blocks view
+ * has the controls. *+N nested* in the corner counts the blocks under this one, and opens that view.
  */
 
 import type React from 'react'
@@ -22,12 +25,18 @@ import { INSCRIBED } from '@/components/canvas/engine/geometry'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { EditableBlock } from '@/components/editor/EditableBlock'
 import { StaticBlock } from '@/components/editor/StaticBlock'
+import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
+import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import { UnsavedMark } from '@/components/editor/UnsavedMark'
+import { metaChipVariants } from '@/components/ui/meta-chip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { untitledOr } from '@/lib/block-title'
 import type { CanvasColor, CanvasShape } from '@/lib/canvas-props'
 import { firstLineText, type LinkNames } from '@/lib/first-line-text'
 import { i18n } from '@/lib/i18n'
+import { isClosedTaskState, isTodoState, TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
+import type { FlatBlock } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
@@ -50,6 +59,10 @@ export interface CardViewProps {
   editor: RovingEditorHandle | null
   /** Follow a link in the card's text to block or page `id`. */
   onNavigate: (id: string) => void
+  /** How many blocks lie under this one, at any depth. */
+  nested: number
+  /** Show the page's outline at card `id`. */
+  openInOutline: ((id: string) => void) | undefined
 }
 
 /** What a screen reader calls a card with first line `line`: it, or "Empty card" if it is blank. */
@@ -85,6 +98,13 @@ const SHAPE_CLASSES: Readonly<Record<CanvasShape | 'rectangle', string>> = {
   diamond: 'items-center justify-center overflow-visible',
 }
 
+/** Where *+N nested* sits: a rectangle's corner, else the foot of the text box (`INSCRIBED`). */
+const NESTED_PLACE: Readonly<Record<CanvasShape | 'rectangle', string>> = {
+  rectangle: 'end-2 bottom-2',
+  ellipse: 'inset-x-0 bottom-[15%] mx-auto w-fit',
+  diamond: 'inset-x-0 bottom-1/4 mx-auto w-fit',
+}
+
 /** What a card's description says: its shape, colour and connector count. */
 function useDescription(
   shape: CanvasShape | undefined,
@@ -99,6 +119,137 @@ function useDescription(
   })
 }
 
+/** *+N nested*: how many blocks lie under the card's, which a press shows in the outline. */
+function NestedChip({
+  id,
+  nested,
+  shape,
+  openInOutline,
+}: Pick<CardViewProps, 'id' | 'nested' | 'openInOutline'> & {
+  shape: CanvasShape | 'rectangle'
+}): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          // Tab goes from card to card; from the keyboard the card's menu does this.
+          tabIndex={-1}
+          className={cn(
+            metaChipVariants({ tone: 'neutral' }),
+            'absolute touch-hit-area cursor-pointer focus-ring-visible',
+            NESTED_PLACE[shape],
+          )}
+          data-testid="canvas-card-nested"
+          onClick={() => openInOutline?.(id)}
+        >
+          {t('canvas.nested', { count: nested })}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{t('canvas.openInOutline')}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** The block's text, or only its first line, with its task's checkbox beside it and marks under. */
+function CardText({
+  id,
+  block,
+  line,
+  titleOnly,
+  tinted,
+  editor,
+  resolve,
+  onNavigate,
+}: Pick<CardViewProps, 'id' | 'editor' | 'resolve' | 'onNavigate'> & {
+  block: FlatBlock | undefined
+  line: string
+  titleOnly: boolean
+  tinted: boolean
+}): React.ReactElement {
+  const content = block?.content ?? ''
+  const state = block?.todo_state
+  // Text being edited is not struck through.
+  const done = isClosedTaskState(state) && !editor
+  return (
+    <>
+      <div
+        className={cn(
+          'flex items-start',
+          // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to
+          // 36 px in the world, where a short title still fits a default card.
+          titleOnly &&
+            'gap-[0.4em] text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium',
+        )}
+      >
+        {state && (
+          <span
+            className={cn(
+              'flex shrink-0 items-center',
+              titleOnly ? 'h-[1lh]' : 'min-h-block-line ps-(--block-inset)',
+            )}
+          >
+            <TaskCheckbox state={state} />
+          </span>
+        )}
+        <div
+          className={cn(
+            'min-w-0 flex-1',
+            done && 'line-through',
+            // Muted text does not read on every tint (`theme-contrast.test.ts`).
+            done && !tinted && 'text-muted-foreground',
+          )}
+        >
+          {editor ? (
+            // At any zoom: zooming out to titles leaves the card being edited its text.
+            // The viewport is `select-none`, under which WebKit lets no caret into the text.
+            <div className="select-text" data-card-editor="">
+              <EditableBlock
+                blockId={id}
+                content={content}
+                isFocused
+                rovingEditor={editor}
+                oneBlock
+                resolveBlockTitle={resolve.title}
+                resolveTagName={resolve.tagName}
+                resolveBlockStatus={resolve.status}
+                resolveTagStatus={resolve.tagStatus}
+              />
+            </div>
+          ) : titleOnly ? (
+            <p className="line-clamp-3 break-words" data-testid="canvas-card-title">
+              {untitledOr(line)}
+            </p>
+          ) : (
+            <StaticBlock
+              blockId={id}
+              content={content}
+              onFocus={noFocus}
+              onNavigate={onNavigate}
+              resolveBlockTitle={resolve.title}
+              resolveTagName={resolve.tagName}
+              resolveBlockStatus={resolve.status}
+              resolveTagStatus={resolve.tagStatus}
+            />
+          )}
+        </div>
+      </div>
+      {block && hasTaskMarks(block) && !titleOnly && (
+        <div className="flex flex-wrap gap-1 px-(--block-inset) pb-1">
+          <TaskRowMarks
+            task={null}
+            taskState={state}
+            priority={block.priority}
+            dueDate={block.due_date}
+            scheduledDate={block.scheduled_date}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
 function CardViewInner({
   store,
   id,
@@ -107,6 +258,8 @@ function CardViewInner({
   measure,
   editor,
   onNavigate,
+  nested,
+  openInOutline,
 }: CardViewProps): React.ReactElement | null {
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
@@ -120,8 +273,11 @@ function CardViewInner({
     [store],
   )
   const connections = useSyncExternalStore(subscribeEdges, () => store.connections(id))
-  const description = useDescription(card?.shape, card?.color, connections)
-  const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
+  const { t } = useTranslation()
+  const look = useDescription(card?.shape, card?.color, connections)
+  const block = usePageBlockStore((s) => s.blocksById.get(id))
+  const content = block?.content ?? ''
+  const markNames = useTaskMarkNames()
   // The resolvers are stable and read a cache: its version is what says a name changed.
   const resolveVersion = useResolveStore((s) => s.version)
   const line = useMemo(
@@ -131,6 +287,15 @@ function CardViewInner({
   )
   if (!card) return null
   const shape = card.shape ?? 'rectangle'
+  const state = block?.todo_state
+  const description = [
+    isTodoState(state) ? t(TASK_STATE_LABEL_KEYS[state]) : state,
+    ...(block ? markNames(block) : []),
+    nested > 0 && t('canvas.nested', { count: nested }),
+    look,
+  ]
+    .filter(Boolean)
+    .join(', ')
   const descriptionId = `canvas-card-desc-${id}`
   return (
     <>
@@ -190,48 +355,25 @@ function CardViewInner({
           Over the diamond's polygon. */}
         <div
           ref={far ? undefined : measure}
-          className="relative p-2"
+          className={cn('relative p-2', nested > 0 && !far && 'pb-9')}
           style={{ width: `${INSCRIBED[shape] * 100}%` }}
           data-testid="canvas-card-text"
         >
-          {editor ? (
-            // At any zoom: zooming out to titles leaves the card being edited its text.
-            // The viewport is `select-none`, under which WebKit lets no caret into the text.
-            <div className="select-text" data-card-editor="">
-              <EditableBlock
-                blockId={id}
-                content={content}
-                isFocused
-                rovingEditor={editor}
-                oneBlock
-                resolveBlockTitle={resolve.title}
-                resolveTagName={resolve.tagName}
-                resolveBlockStatus={resolve.status}
-                resolveTagStatus={resolve.tagStatus}
-              />
-            </div>
-          ) : far ? (
-            // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
-            // in the world, where a short title still fits a default card.
-            <p
-              className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
-              data-testid="canvas-card-title"
-            >
-              {untitledOr(line)}
-            </p>
-          ) : (
-            <StaticBlock
-              blockId={id}
-              content={content}
-              onFocus={noFocus}
-              onNavigate={onNavigate}
-              resolveBlockTitle={resolve.title}
-              resolveTagName={resolve.tagName}
-              resolveBlockStatus={resolve.status}
-              resolveTagStatus={resolve.tagStatus}
-            />
-          )}
+          <CardText
+            id={id}
+            block={block}
+            line={line}
+            titleOnly={far && !editor}
+            tinted={card.color !== undefined}
+            editor={editor}
+            resolve={resolve}
+            onNavigate={onNavigate}
+          />
         </div>
+        {/* Not over an open editor, which going to the outline would have to save first. */}
+        {nested > 0 && !far && !editor && (
+          <NestedChip id={id} nested={nested} shape={shape} openInOutline={openInOutline} />
+        )}
       </div>
       {/* Beside the card, not in it: its text is the card's text. Hidden, so the tree's browse
           mode does not read it again: a description is read from a hidden element it names. */}

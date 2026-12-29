@@ -151,6 +151,39 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @ed
     await expect(page.getByTestId('block-editor')).toBeInViewport()
   })
 
+  test('a card with blocks nested under it says how many, and that opens the outline at it', async ({
+    page,
+  }) => {
+    const { alpha } = await seedBoard(page)
+    let parentId = alpha
+    for (const content of ['Child', 'Grandchild']) {
+      const { id } = await ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId,
+        index: null,
+        scope: SCOPE,
+        blockId: null,
+      })
+      parentId = id
+    }
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    // Fitted, this board shows titles only; at 100 % on the card it is all there.
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(selectedCard(page)).toHaveAttribute('data-card-id', alpha)
+
+    const nested = card(page, 'Alpha card').getByRole('button', { name: '+2 nested' })
+    await expect(nested).toBeInViewport()
+    await expect(page.getByTestId('canvas-card-nested')).toHaveCount(1)
+    await nested.click()
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', alpha)
+    await expect(page.getByText('Grandchild', { exact: true })).toBeVisible()
+  })
+
   test('a [[page]] link in a card opens its page, and a ((block)) ref selects and centres its card', async ({
     page,
   }) => {

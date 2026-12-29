@@ -11,7 +11,7 @@
  * same reason.
  *
  * It takes only what editing text and the `[[`, `#` and `((` pickers need: a typed `- `, `1. ` or
- * `[ ] ` stays text, as a card has no list style or task state to give it. New cards come from
+ * `[ ] ` stays text, as a card gives its block no list style or task state. New cards come from
  * here too (`useNewCard`), as their edit decides whether they stay.
  *
  * A link or tag in a card, edited or not, is followed as an outline's is (`useBlockNavigateToLink`):
@@ -125,8 +125,8 @@ export function useCardEditor(
     onTagClick,
     listInputRules: false,
   })
-  // The toolbar's block buttons send commands only an outline answers, and a card shows no task
-  // state, priority, date or property to change.
+  // The toolbar's block buttons send commands only an outline answers, and a card only
+  // shows its task state, priority and dates.
   const surface = useMemo<EditorSurfaceComponent | null>(
     () =>
       editorSurface &&

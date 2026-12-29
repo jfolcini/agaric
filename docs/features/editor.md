@@ -281,7 +281,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
 - **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
   The keys work as soon as the canvas has opened.
-  Zoomed far out, a card shows only its first line.
+  Zoomed far out, a card shows only its first line, and a task's checkbox beside it.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
   A click or tap on a link, block reference or tag in a card follows it, whether the card is being edited or not: another page opens there, and a card of the same canvas is selected and centred.
@@ -291,6 +291,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step), a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
   Each move, resize or restyle is one undo step.
+- **Tasks on cards**: a card shows its block's checkbox, a done or cancelled one struck through, with its priority and dates under the text.
+  They are there to read: tick a task or change its date in the Blocks view.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
   From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen, the connector selected; a card it already runs to is marked, and choosing it selects that connector.
@@ -302,7 +304,10 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
   Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it; it stays in sight as the keyboard comes up.
   On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
-- **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
+- **Nested blocks**: a nested block is not drawn on the canvas.
+  *+2 nested* in a card's corner says how many blocks lie under it, at any depth; a click or tap on it opens the Blocks view at that block.
+  Deleting such a card says how many blocks went to the Trash with it, with an *Undo*.
+- **Elsewhere**: the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
 
 ## File attachments
 

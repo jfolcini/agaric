@@ -50,7 +50,7 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 
 | Module | Owns |
 | --- | --- |
-| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, a row as far below the last as that one's longest text needs (`guessedHeight`, from the text alone: no card is drawn yet). A place is given once per view, so no drawn card moves when another arrives |
+| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, a row as far below the last as that one's longest text needs (`guessedHeight`, from the text alone: no card is drawn yet). A place is given once per view, so no drawn card moves when another arrives. `nestedCounts`: how many blocks lie under each card |
 | `engine/store.ts` | `CanvasStore`: the transient state of one mounted view — card records, measured text heights, selection, the visible set, the tier and whether a gesture or write is under way. A plain class with one listener set per card id, not a Zustand store |
 | `engine/geometry.ts` | Shapes, the inscribed text box (`INSCRIBED`, `fitHeight`), side points, the Bézier and arrowheads |
 | `engine/sessions.ts` | What each gesture makes of the cards it began with, pure: drag, nudge, resize, marquee, toggle, connect, restyle |
@@ -66,8 +66,9 @@ A read that began before a gesture or a write and answered after it is dropped a
 
 - A world element holds the connector SVG (`EdgesLayer`), the cards (`CardView`) and the handles; the controller writes its transform, so a pan frame renders nothing in React.
 - Only the visible set is mounted: the cards within the viewport and half a viewport around it, found through a grid index. React state changes only when that set does. The connector SVG is not culled.
-- Below `FAR_ZOOM`, with hysteresis, cards show only their first line, enlarged against the zoom, and the background dots hide.
+- Below `FAR_ZOOM`, with hysteresis, cards show only their first line and a task's checkbox, enlarged against the zoom, and the background dots hide.
 - A card is drawn at least its rect's height and grows to show its text in its shape's inscribed box; the width is the user's.
+- A card's task state, priority and dates are the list rows' own pictures (`TaskCheckbox`, `TaskRowMarks`), without their controls. A closed task's text is muted only on a card without a colour, as muted text is too faint on some tints.
 - The rectangle and ellipse are CSS; the diamond is an SVG polygon. All three touch their box at the side midpoints, which is where connectors attach.
 
 ## The write path and undo
@@ -88,7 +89,7 @@ Undo, redo, sync and MCP writes reach a mounted canvas through the page store's 
 Click, Shift- or Ctrl-click, a marquee on empty canvas, Ctrl+A and Esc select.
 A drag or the arrow keys move the selection on a grid of `SNAP`; a held arrow key is one gesture.
 A single selected card has eight resize handles (`ResizeHandles`), and Alt+Shift with an arrow key resizes it; a card never gets shorter than its text.
-Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`.
+Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`; a toast counts the nested ones, which the board never showed.
 Shape and colour come from the floating `SelectionToolbar`, as one write for every selected card.
 Its `⋯` menu holds, for a single card, *Edit text*, *Connect to…*, *Connections*, *Open in Blocks view* and *Copy block link*, and *Delete* for any selection.
 

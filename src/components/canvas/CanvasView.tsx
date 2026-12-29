@@ -25,6 +25,7 @@ import { ConnectPreview } from '@/components/canvas/ConnectPreview'
 import { EdgeLabels } from '@/components/canvas/EdgeLabel'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { tabToCard } from '@/components/canvas/engine/reading-order'
+import { nestedCounts } from '@/components/canvas/engine/scene'
 import { CanvasStore, type EdgeEnds } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
@@ -139,6 +140,8 @@ function CanvasSurface({
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const active = useOnlySelected(store)
+  const blocks = usePageBlockStore((s) => s.blocks)
+  const nested = useMemo(() => nestedCounts(pageId, blocks), [pageId, blocks])
   const label = t('canvas.label', { title: pageTitle })
 
   // A navigation's target (`selectedBlockId`: a search result, a backlink, a link) is selected and
@@ -263,6 +266,8 @@ function CanvasSurface({
                   measure={controller.measure}
                   editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
                   onNavigate={cardEditor.navigate}
+                  nested={nested.get(id) ?? 0}
+                  openInOutline={openInOutline}
                 />
               ))}
             </div>

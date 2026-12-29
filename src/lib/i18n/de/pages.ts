@@ -300,6 +300,10 @@ export const pages: Record<string, string> = {
   'canvas.editInOutline': 'In der Ansicht "Blöcke" bearbeiten',
   'canvas.deleteHint':
     'Verschiebt die ausgewählten Karten in den Papierkorb, mit allen darunter verschachtelten Blöcken',
+  'canvas.nested_one': '+{{count}} verschachtelt',
+  'canvas.nested_other': '+{{count}} verschachtelt',
+  'canvas.nestedDeleted_one': 'Mit {{count}} verschachteltem Block gelöscht',
+  'canvas.nestedDeleted_other': 'Mit {{count}} verschachtelten Blöcken gelöscht',
   'canvas.styleFailed': 'Der Stil der Karten wurde nicht geändert: {{reason}}',
   'canvas.styleTooMany':
     'Zu viele Karten, um ihren Stil auf einmal zu ändern: Wähle höchstens {{max}} aus.',

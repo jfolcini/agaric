@@ -527,6 +527,12 @@ export const pages: Record<string, string> = {
   'canvas.openInOutline': 'Open in Blocks view',
   'canvas.editInOutline': 'Edit in Blocks view',
   'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
+  // Translators: "+2 nested" is a chip in a card's corner: how many blocks lie under its block in
+  // the page. "Deleted with" is a toast after a card was deleted, those blocks along with it.
+  'canvas.nested_one': '+{{count}} nested',
+  'canvas.nested_other': '+{{count}} nested',
+  'canvas.nestedDeleted_one': 'Deleted with {{count}} nested block',
+  'canvas.nestedDeleted_other': 'Deleted with {{count}} nested blocks',
   'canvas.styleFailed': 'The cards were not restyled: {{reason}}',
   'canvas.styleTooMany': 'Too many cards to restyle at once: select {{max}} or fewer.',
   'canvas.colorNone': 'no color',

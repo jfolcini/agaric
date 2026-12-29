@@ -296,6 +296,10 @@ export const pages: Record<string, string> = {
   'canvas.openInOutline': 'Abrir na visualização Blocos',
   'canvas.editInOutline': 'Editar na visualização Blocos',
   'canvas.deleteHint': 'Move os cartões selecionados para a Lixeira, com os blocos aninhados neles',
+  'canvas.nested_one': '+{{count}} aninhado',
+  'canvas.nested_other': '+{{count}} aninhados',
+  'canvas.nestedDeleted_one': 'Excluído com {{count}} bloco aninhado',
+  'canvas.nestedDeleted_other': 'Excluído com {{count}} blocos aninhados',
   'canvas.styleFailed': 'O estilo dos cartões não foi alterado: {{reason}}',
   'canvas.styleTooMany':
     'Cartões demais para mudar o estilo de uma vez: selecione no máximo {{max}}.',

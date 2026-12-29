@@ -9,6 +9,7 @@ import {
   ipc,
   openPage,
   reopenPage,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -26,6 +27,7 @@ const EMPTY = 'Empty canvas board'
 const TIERED = 'Tiered canvas board'
 const WIDE = 'Wide canvas board'
 const TALL = 'Tall canvas board'
+const TASKS = 'Task canvas board'
 /** In sibling order: two placed far apart, then one with no rect. */
 const CARD_TEXTS = ['Alpha card', 'Beta card', 'Gamma card']
 const NESTED = 'Nested under alpha'
@@ -364,6 +366,50 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     )
     await expect(tall).toHaveCount(1)
     await expect(tall.getByText('Line 70', { exact: true })).toBeInViewport()
+  })
+
+  test('a card shows its task: the checkbox, a finished one struck through, its priority and dates; axe passes on every tint', async ({
+    page,
+  }) => {
+    const pageId = await seedCanvasPage(page, TASKS)
+    const seedTask = async (content: string, x: number, state: string, color?: string) => {
+      const blockId = await seedBlock(page, pageId, content)
+      await ipc(page, 'set_property', {
+        blockId,
+        key: 'canvas_rect',
+        value: text(`[${x},0,240,120]`),
+      })
+      if (color !== undefined) {
+        await ipc(page, 'set_property', { blockId, key: 'canvas_color', value: text(color) })
+      }
+      await ipc(page, 'set_todo_state', { blockId, state })
+      await ipc(page, 'set_priority', { blockId, level: '2' })
+      await ipc(page, 'set_due_date', { blockId, date: '2020-01-02' })
+      await seedBlock(page, blockId, 'Nested')
+    }
+    await seedTask('Open task', 0, 'TODO')
+    await seedTask('Finished task', 280, 'DONE')
+    await seedTask('Finished in rose', 560, 'DONE', 'rose')
+    await settleBackend(page)
+    await openPage(page, TASKS)
+    await expect(cards(page)).toHaveCount(3)
+
+    const open = card(page, 'Open task')
+    await expect(open.getByTestId('task-checkbox-todo')).toBeVisible()
+    await expect(open.getByTestId('priority-badge')).toHaveText('P2')
+    await expect(open.locator('.due-date-chip')).toBeVisible()
+    await expect(open.locator('.line-through')).toHaveCount(0)
+    const finished = card(page, 'Finished task')
+    await expect(finished.getByTestId('task-checkbox-done')).toBeVisible()
+    await expect(finished.locator('.line-through')).toHaveText('Finished task')
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+
+    // Zoomed out to titles the state still shows.
+    for (let i = 0; i < 5; i++) await page.keyboard.press('-')
+    await expect(finished.getByTestId('canvas-card-title')).toBeVisible()
+    await expect(finished.getByTestId('task-checkbox-done')).toBeVisible()
+    await expect(open.getByTestId('priority-badge')).toHaveCount(0)
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
   })
 
   test('the populated canvas passes axe', async ({ page }) => {

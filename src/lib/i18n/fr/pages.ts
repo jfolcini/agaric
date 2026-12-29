@@ -300,6 +300,10 @@ export const pages: Record<string, string> = {
   'canvas.editInOutline': 'Modifier dans la vue Blocs',
   'canvas.deleteHint':
     'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
+  'canvas.nested_one': '+{{count}} imbriqué',
+  'canvas.nested_other': '+{{count}} imbriqués',
+  'canvas.nestedDeleted_one': 'Supprimé avec {{count}} bloc imbriqué',
+  'canvas.nestedDeleted_other': 'Supprimé avec {{count}} blocs imbriqués',
   'canvas.styleFailed': 'Le style des cartes n’a pas été modifié\u00A0: {{reason}}',
   'canvas.styleTooMany':
     'Trop de cartes dont changer le style en une fois\u00A0: sélectionnez-en {{max}} au maximum.',

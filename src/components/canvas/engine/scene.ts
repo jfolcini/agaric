@@ -159,6 +159,20 @@ function nextSlot(base: UnplacedGrid, slots: ReadonlyMap<string, Slot>, h: numbe
   return { x: base.x + col * (CARD_SIZE.w + GAP), y, h }
 }
 
+/** How many blocks lie under each of the page's direct children, at any depth; `blocks` in order. */
+export function nestedCounts(
+  pageId: string,
+  blocks: ReadonlyArray<{ id: string; parent_id: string | null }>,
+): Map<string, number> {
+  const counts = new Map<string, number>()
+  let card = ''
+  for (const { id, parent_id } of blocks) {
+    if (parent_id === pageId) card = id
+    counts.set(card, parent_id === pageId ? 0 : (counts.get(card) ?? 0) + 1)
+  }
+  return counts
+}
+
 export function sceneFrom(
   pageId: string,
   blocks: ReadonlyArray<{ id: string; parent_id: string | null; content: string | null }>,
