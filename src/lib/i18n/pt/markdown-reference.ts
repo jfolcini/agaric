@@ -52,10 +52,10 @@ export const markdownReference: Record<string, string> = {
     'Em Editar como Markdown, uma caixa NOTE, INFO, TIP, WARNING ou ERROR, com o texto depois dela como título. No editor, use /callout.',
   'markdownReference.codeBlock.title': 'Bloco de código',
   'markdownReference.codeBlock.description':
-    'Três crases e um espaço iniciam um bloco de código, que mantém as linhas exatamente como foram digitadas.',
+    'Três crases e Enter ou um espaço iniciam um bloco de código, que mantém as linhas exatamente como foram digitadas.',
   'markdownReference.codeLanguage.title': 'Linguagem do código',
   'markdownReference.codeLanguage.description':
-    'O nome de uma linguagem depois das crases, antes do espaço, colore o código.',
+    'O nome de uma linguagem logo depois das crases colore o código.',
   'markdownReference.diagram.title': 'Diagrama',
   'markdownReference.diagram.description':
     'Um bloco de código mermaid desenha um diagrama a partir do texto dentro dele.',

@@ -19,6 +19,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { describe, expect, it } from 'vitest'
 
+import { fenceToCode } from '@/editor/fence-to-code'
 import { openPage, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 
@@ -216,5 +217,42 @@ describe('toggleCodeBlockSafely', () => {
         cleanup()
       }
     })
+  })
+})
+
+describe('fenceToCode', () => {
+  const doc = (...texts: string[]) => ({
+    type: 'doc',
+    content: texts.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+  })
+
+  it.each([
+    ['```', null],
+    ['```js', 'js'],
+    ['```c++', 'c++'],
+  ])('makes the block %j code in the language %j', (typed, language) => {
+    const { editor, cleanup } = makeRealEditor(doc(typed))
+    editor.commands.focus('end')
+    expect(fenceToCode(editor.state, editor.view.dispatch)).toBe(true)
+    expect(editor.getJSON()).toEqual({
+      type: 'doc',
+      content: [{ type: 'codeBlock', attrs: { language } }],
+    })
+    editor.commands.insertContent('a')
+    expect(editor.state.doc.firstChild?.textContent).toBe('a')
+    cleanup()
+  })
+
+  it.each([
+    ['text around the fence', ['``` and more'], 'end'],
+    ['a fourth backtick', ['````'], 'end'],
+    ['another paragraph', ['```', 'more'], 4],
+    ['the caret before the fence', ['```'], 'start'],
+  ] as const)('leaves a block with %s', (_, texts, caret) => {
+    const { editor, cleanup } = makeRealEditor(doc(...texts))
+    editor.commands.focus(caret)
+    expect(fenceToCode(editor.state, editor.view.dispatch)).toBe(false)
+    expect(editor.getJSON()).toEqual(doc(...texts))
+    cleanup()
   })
 })

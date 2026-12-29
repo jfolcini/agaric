@@ -503,6 +503,16 @@ describe('Enter splitting a block', () => {
     ])
   })
 
+  it('after a typed fence makes the block code, and Ctrl+Z gives the fence back', () => {
+    const ed = build([[A, 0, '\\`\\`\\`js']])
+    caret(ed, 0, 5)
+
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```js\n\n```']])
+    ed.commands.undo()
+    expect(ed.state.doc.textContent).toBe('```js')
+  })
+
   it('asked without a dispatch, as a check, splits nothing', () => {
     const ed = build([[A, 0, 'ab']])
     caret(ed, 0, 1)

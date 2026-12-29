@@ -40,6 +40,7 @@ import { emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import { propertyPickerPluginKey } from '@/editor/extensions/property-picker'
 import { queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { openSlashPicker, slashCommandPluginKey } from '@/editor/extensions/slash-command'
+import { fenceToCode } from '@/editor/fence-to-code'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import {
   hiddenBlocks,
@@ -97,8 +98,9 @@ export function inOwnTextblock($pos: ResolvedPos): boolean {
   return $pos.depth === 2 && $pos.parent.isTextblock
 }
 
-/** Enter: split the block at the cursor; past a heading's end the new block is a paragraph. */
+/** Enter: split the block at the cursor; past a heading's end the new block is a paragraph. A typed fence becomes code. */
 export const splitPageBlock: Command = (state, dispatch) => {
+  if (inOwnTextblock(state.selection.$from) && fenceToCode(state, dispatch)) return true
   const tr = state.tr.deleteSelection()
   const { $from } = tr.selection
   if (!inOwnTextblock($from) || $from.parent.type.spec.code === true) return false

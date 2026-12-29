@@ -1,5 +1,4 @@
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 
 import { serialize } from '@/editor/markdown-serializer'
@@ -78,9 +77,9 @@ function quoteToCode(editor: Editor, attributes?: { language: string }): boolean
         if (!codeBlock) return false
         const code = codeBlock.create(attributes, text === '' ? null : state.schema.text(text))
         tr.replaceWith(from, from + quote.nodeSize, code)
-        tr.setSelection(TextSelection.create(tr.doc, from + 1 + text.length))
         return true
       })
+      .setTextSelection(from + 1 + text.length)
       .run()
   }
   return false
