@@ -86,6 +86,11 @@ export const data: Record<string, string> = {
     'Die Links zwischen den importierten Notizen konnten nicht vervollständigt werden: {{reason}}',
   'data.importSpaceFileFailed':
     'Die Datei .agaric/space.json des Exports konnte nicht wiederhergestellt werden: {{reason}}',
+  'data.importTimeDropped': '{{name}}: „{{line}}“ wurde als Tag gelesen, ohne die Uhrzeit.',
+  'data.importOldEncoding':
+    '{{name}} ist nicht UTF-8. Die Datei wurde als ältere Windows-Textdatei gelesen: Prüfe ihre Umlaute und Akzente.',
+  'data.importBrokenLetters':
+    'Einige Buchstaben von {{name}} konnten nicht gelesen werden und erscheinen als \uFFFD.',
   'data.importPropertyDefFailed':
     'Die Eigenschaft “{{key}}” konnte nicht wiederhergestellt werden: {{reason}}',
   'data.importTagFailed': 'Der Tag “{{name}}” konnte nicht wiederhergestellt werden: {{reason}}',
@@ -191,6 +196,8 @@ export const data: Record<string, string> = {
   'data.mirrorAdopted': 'Agaric hält „{{name}}“ mit seinem Bereich auf dem gleichen Stand.',
   'data.mirrorFailed': 'Der Spiegelordner wurde nicht geändert: {{reason}}',
   'data.mirrorPaused': 'Pausiert: {{reason}}',
+  'data.mirrorPausedFolderMissing': 'Der Markdown-Spiegel ist pausiert: Sein Ordner fehlt',
+  'data.mirrorPausedNotice': 'Der Markdown-Spiegel ist pausiert',
   'data.mirrorDivergedHeading': 'Außerhalb von Agaric geändert; noch nicht eingelesen',
   'data.mirrorDivergedNone': 'Keine Datei wurde außerhalb von Agaric geändert.',
   'data.mirrorFailedHeading': 'Konnte nicht geschrieben oder gelesen werden',

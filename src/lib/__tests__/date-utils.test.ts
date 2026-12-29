@@ -16,6 +16,7 @@ import {
   formatJournalTitle,
   formatNearDay,
   formatRelativeDay,
+  formatWeekOf,
   formatWeekRange,
   getCalendarMonthRange,
   getDateRangeForFilter,
@@ -334,6 +335,38 @@ describe('formatNearDay (#7590)', () => {
       'Dec 2',
       'Jan 4, 2027',
     ])
+  })
+})
+
+describe('formatWeekOf', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  const MONDAYS = ['2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11']
+  it.each([
+    ['en', ['Dec 21 – 27', 'This week', 'Next week', 'Jan 11 – 17, 2027']],
+    ['de', ['21.–27. Dez.', 'Diese Woche', 'Nächste Woche', '11.–17. Jan. 2027']],
+  ])('names a week by its days, this one and the next in words (%s)', async (lng, expected) => {
+    await i18n.changeLanguage(lng)
+    // The range formatter writes thin spaces.
+    const names = (today: string) =>
+      MONDAYS.map((day) => formatWeekOf(day, today).replaceAll(/\s/g, ' '))
+    expect(names('2026-12-28')).toEqual(expected)
+    expect(names('2026-12-31')).toEqual(expected)
+  })
+
+  it('a week over New Year has both years, seen from either', () => {
+    for (const today of ['2026-11-30', '2027-02-01']) {
+      expect(formatWeekOf('2026-12-28', today).replaceAll(/\s/g, ' ')).toBe(
+        'Dec 28, 2026 – Jan 3, 2027',
+      )
+    }
+  })
+
+  it('on New Year’s Day the week that began last year is still this one', () => {
+    expect(formatWeekOf('2026-12-28', '2027-01-01')).toBe('This week')
+    expect(formatWeekOf('2026-12-28', '2027-01-03')).toBe('This week')
   })
 })
 

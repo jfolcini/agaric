@@ -67,13 +67,18 @@ function shiftByDays(base: Day, days: number): Day | null {
   return inCalendarRail(utcDay(base.year, base.month - 1, base.day + days))
 }
 
-/** `shift_by_months`: the day clamped to the destination month's length. */
-function shiftByMonths(base: Day, months: number): Day | null {
+/**
+ * `shift_by_months`: the day clamped to the destination month's length. From a
+ * month's last day it is `monthDay`, if later: the day a shorter month took.
+ */
+function shiftByMonths(base: Day, months: number, monthDay: number | null): Day | null {
   const total = base.year * 12 + base.month - 1 + months
   const year = Math.floor(total / 12)
   if (!(year >= MIN_CALENDAR_YEAR && year <= MAX_CALENDAR_YEAR)) return null
   const month = total - year * 12 + 1
-  return { year, month, day: Math.min(base.day, daysInMonth(year, month)) }
+  const onLastDay = base.day === daysInMonth(base.year, base.month)
+  const day = onLastDay ? Math.max(base.day, monthDay ?? 0) : base.day
+  return { year, month, day: Math.min(day, daysInMonth(year, month)) }
 }
 
 /**
@@ -93,7 +98,11 @@ function parseI64(s: string): number | null {
 }
 
 /** `try_shift_date_once`: `base` moved one interval, or why not. */
-export function tryShiftDateOnce(base: Day, interval: string): Day | ShiftFailure {
+export function tryShiftDateOnce(
+  base: Day,
+  interval: string,
+  monthDay: number | null,
+): Day | ShiftFailure {
   switch (interval) {
     case 'daily': {
       return shiftByDays(base, 1) ?? 'overflow'
@@ -102,13 +111,10 @@ export function tryShiftDateOnce(base: Day, interval: string): Day | ShiftFailur
       return shiftByDays(base, 7) ?? 'overflow'
     }
     case 'yearly': {
-      return shiftByMonths(base, 12) ?? 'overflow'
+      return shiftByMonths(base, 12, monthDay) ?? 'overflow'
     }
-    // An arm of its own on the backend, which `shift_by_months(base, 1)`
-    // answers the same. The month-end clamp is sticky, as the next step
-    // shifts the clamped day.
     case 'monthly': {
-      return shiftByMonths(base, 1) ?? 'overflow'
+      return shiftByMonths(base, 1, monthDay) ?? 'overflow'
     }
   }
   const split = splitCountUnit(interval.startsWith('+') ? interval.slice(1) : interval)
@@ -123,10 +129,10 @@ export function tryShiftDateOnce(base: Day, interval: string): Day | ShiftFailur
       return shiftByDays(base, n * 7) ?? 'overflow'
     }
     case 'm': {
-      return shiftByMonths(base, n) ?? 'overflow'
+      return shiftByMonths(base, n, monthDay) ?? 'overflow'
     }
     case 'y': {
-      return shiftByMonths(base, n * 12) ?? 'overflow'
+      return shiftByMonths(base, n * 12, monthDay) ?? 'overflow'
     }
     default: {
       return 'interval'
@@ -135,8 +141,8 @@ export function tryShiftDateOnce(base: Day, interval: string): Day | ShiftFailur
 }
 
 /** `shift_date_once`. */
-export function shiftDateOnce(base: Day, interval: string): Day | null {
-  const shifted = tryShiftDateOnce(base, interval)
+export function shiftDateOnce(base: Day, interval: string, monthDay: number | null): Day | null {
+  const shifted = tryShiftDateOnce(base, interval, monthDay)
   return typeof shifted === 'string' ? null : shifted
 }
 
@@ -166,7 +172,7 @@ export function isValidRepeatRuleMock(rule: string): boolean {
   const normalized = normalizeRepeatRule(rule)
   if (normalized === '') return false
   const [, interval] = splitRepeatRule(normalized)
-  return tryShiftDateOnce(REPEAT_PROBE, interval) !== 'interval'
+  return tryShiftDateOnce(REPEAT_PROBE, interval, null) !== 'interval'
 }
 
 /** `shift_date`'s read of a date: three numbers, `-`-separated, naming a real day. */
@@ -194,18 +200,25 @@ function okDay(day: Day | null): ShiftedDate {
  * `shift_date`: `date` shifted by `rule`, from the date itself (`+`, or no
  * prefix), from today (`.+`), or stepped from the date until it passes today
  * (`++`). Only `++` can fail: when a step overflows, or the step budget runs
- * out before it catches up.
+ * out before it catches up. `firstDate` is the date of the first task of the
+ * series, null when that is gone.
  */
-export function shiftDate(date: string, rule: string, now: Date): ShiftedDate {
+export function shiftDate(
+  date: string,
+  rule: string,
+  now: Date,
+  firstDate: string | null,
+): ShiftedDate {
   const original = parseDay(date)
   if (original === null) return { ok: null }
+  const monthDay = firstDate === null ? null : (parseDay(firstDate)?.day ?? null)
   const today: Day = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() }
   const [mode, interval] = splitRepeatRule(normalizeRepeatRule(rule))
-  if (mode === 'dot_plus') return okDay(shiftDateOnce(today, interval))
-  if (mode === 'default') return okDay(shiftDateOnce(original, interval))
+  if (mode === 'dot_plus') return okDay(shiftDateOnce(today, interval, null))
+  if (mode === 'default') return okDay(shiftDateOnce(original, interval, monthDay))
   let current = original
   for (let step = 0; step < PLUS_PLUS_MAX_STEPS; step++) {
-    const next = tryShiftDateOnce(current, interval)
+    const next = tryShiftDateOnce(current, interval, monthDay)
     // A malformed interval is skipped, as under the other two modes.
     if (next === 'interval') return { ok: null }
     if (next === 'overflow') {

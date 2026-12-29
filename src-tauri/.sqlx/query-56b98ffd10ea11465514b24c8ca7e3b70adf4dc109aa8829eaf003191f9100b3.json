@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.id AS \"id: agaric_core::ulid::BlockId\",\n                b.due_date, b.scheduled_date,\n                bp.value_text AS repeat_rule,\n                bp_until.value_date AS repeat_until,\n                bp_count.value_num AS repeat_count,\n                bp_seq.value_num AS repeat_seq,\n                origin.due_date AS \"first_due_date?\",\n                origin.scheduled_date AS \"first_scheduled_date?\"\n         FROM blocks b\n         JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'\n         LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'\n         LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'\n         LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'\n         LEFT JOIN block_properties bp_origin ON bp_origin.block_id = b.id AND bp_origin.key = 'repeat-origin'\n         LEFT JOIN blocks origin ON origin.id = COALESCE(bp_origin.value_text, b.id)\n         WHERE b.id IN (\n               SELECT ?1 UNION ALL\n               SELECT block_id FROM block_properties\n               WHERE key = 'repeat-origin' AND value_text = ?1\n           )\n           AND b.deleted_at IS NULL\n           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))\n           AND bp.value_text IS NOT NULL\n           AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)\n           AND NOT EXISTS (\n               SELECT 1 FROM block_properties tp\n               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')\n                 AND tp.value_text = 'true'\n           )",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: agaric_core::ulid::BlockId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "due_date",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "due_date"
+          }
+        }
+      },
+      {
+        "name": "scheduled_date",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "scheduled_date"
+          }
+        }
+      },
+      {
+        "name": "repeat_rule",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_text"
+          }
+        }
+      },
+      {
+        "name": "repeat_until",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_date"
+          }
+        }
+      },
+      {
+        "name": "repeat_count",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_num"
+          }
+        }
+      },
+      {
+        "name": "repeat_seq",
+        "ordinal": 6,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_num"
+          }
+        }
+      },
+      {
+        "name": "first_due_date?",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "due_date"
+          }
+        }
+      },
+      {
+        "name": "first_scheduled_date?",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "scheduled_date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "56b98ffd10ea11465514b24c8ca7e3b70adf4dc109aa8829eaf003191f9100b3"
+}

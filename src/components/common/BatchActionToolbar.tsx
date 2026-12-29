@@ -17,12 +17,13 @@
  */
 
 import type React from 'react'
-import { type RefObject, useLayoutEffect, useRef } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
 import { Badge } from '@/components/ui/badge'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { cn } from '@/lib/utils'
 
 // ---------------------------------------------------------------------------
@@ -33,6 +34,8 @@ export interface BatchActionToolbarProps {
   selectedCount: number
   /** The list whose selection this acts on; focus returns to it (see below). */
   listRef: RefObject<HTMLElement | null>
+  /** Ends the selection: Android's Back does so before it leaves the view. */
+  onClear: () => void
   children: React.ReactNode
   className?: string
   /**
@@ -51,6 +54,7 @@ export interface BatchActionToolbarProps {
 export function BatchActionToolbar({
   selectedCount,
   listRef,
+  onClear,
   children,
   className,
   suppressRangeSelectHint,
@@ -73,6 +77,14 @@ export function BatchActionToolbar({
       tabStop?.focus({ preventScroll: true })
     }
   }, [listRef])
+  useEffect(
+    () =>
+      registerBackHandler(() => {
+        onClear()
+        return true
+      }, BACK_PRIORITY_ZOOM),
+    [onClear],
+  )
   const phoneLayout = usePhoneLayout()
   usePinToolbar(phoneLayout)
   // The actions wrap, so the bar is taller than the one it replaces. The scrollers' foot

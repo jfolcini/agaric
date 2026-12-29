@@ -63,6 +63,7 @@ import { useFocusMode } from '@/hooks/useFocusMode'
 import { useFontSize } from '@/hooks/useFontSize'
 import { useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useJournalFollowsToday } from '@/hooks/useJournalFollowsToday'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useLeftOutNotices } from '@/hooks/useLeftOutNotices'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
@@ -561,6 +562,9 @@ function App() {
   // Android updates by installing a newer APK from the releases page. Empty-deps;
   // safe to slot adjacent to the other boot hooks.
   useUpdateCheck()
+
+  // The journal left open on today goes to the new today.
+  useJournalFollowsToday()
 
   // ── Android system back button ─────────────────────────────
   // Bridges hardware/gesture back into the in-app priority chain:

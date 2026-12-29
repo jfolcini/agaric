@@ -4744,7 +4744,7 @@ fn bench_list_page_links(c: &mut Criterion) {
 /// from a sort of every row sharing the window's first date into an
 /// index-ordered scan of one page.
 ///
-/// The recurrence grammar itself (sticky monthly clamp, `.+`/`++`
+/// The recurrence grammar itself (monthly clamp, `.+`/`++`
 /// today-anchored catch-up, 10K safety bound) is still stateful Rust and thus
 /// un-pushable into SQL; #2601's win is moving that expansion to write time
 /// behind a bounded horizon, not translating it to a CTE.

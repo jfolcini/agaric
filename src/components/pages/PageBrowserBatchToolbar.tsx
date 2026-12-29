@@ -84,6 +84,8 @@ export interface PageBrowserBatchToolbarProps {
   currentSpaceId: string | null
   /** Select every visible page. */
   onSelectAll: () => void
+  /** Whether *Select all* is still reading the rest of the list. */
+  selectingAll?: boolean
   /** Clear the selection. */
   onClearSelection: () => void
   /** The pages list; focus returns to it when the selection empties from here. */
@@ -108,6 +110,7 @@ export function PageBrowserBatchToolbar({
   selectedIds,
   currentSpaceId,
   onSelectAll,
+  selectingAll = false,
   onClearSelection,
   listRef,
   onMutated,
@@ -487,10 +490,17 @@ export function PageBrowserBatchToolbar({
     <BatchActionToolbar
       selectedCount={selectedIds.length}
       listRef={listRef}
+      onClear={onClearSelection}
       className="page-browser-batch-toolbar"
       suppressRangeSelectHint
     >
-      <Button variant="outline" size="sm" onClick={onSelectAll} disabled={busy}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={onSelectAll}
+        disabled={busy}
+        loading={selectingAll}
+      >
         {t('pageBrowser.select.selectAll')}
       </Button>
       <Button variant="ghost" size="sm" onClick={onClearSelection} disabled={busy}>

@@ -157,6 +157,36 @@ describe('PropertyDefinitionsList', () => {
     expect(name).toHaveAccessibleDescription(t('propertiesView.duplicateKey'))
   })
 
+  it('creates a name with spaces as a key with hyphens, and refuses other signs as they are typed', async () => {
+    const user = userEvent.setup()
+    stubDefs(pageOf([makePropDef('reading_time')]))
+    render(<PropertyDefinitionsList />)
+    await screen.findByText('Reading Time')
+    stubInvoke({ create_property_def: () => withOps(makePropDef('Read-by')) })
+
+    const name = screen.getByLabelText(t('propertiesView.createKey'))
+    const create = screen.getByRole('button', { name: t('propertiesView.create') })
+    await user.type(name, 'Reading time')
+    expect(name).toHaveAccessibleDescription(t('propertiesView.duplicateKey'))
+
+    await user.clear(name)
+    await user.type(name, 'Größe')
+    expect(name).toHaveAccessibleDescription(t('propertiesView.keySigns'))
+    expect(name).toBeInvalid()
+    expect(create).toBeDisabled()
+
+    await user.clear(name)
+    await user.type(name, 'Read by')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(create)
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'create_property_def',
+        expect.objectContaining({ key: 'Read-by' }),
+      ),
+    )
+  })
+
   it('shows loading state initially', () => {
     stubInvoke({ list_property_defs: () => new Promise<never>(() => {}) })
 

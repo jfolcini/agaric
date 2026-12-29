@@ -58,11 +58,12 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 })
 
 const mockLoggerError = vi.fn()
+const mockLoggerWarn = vi.fn()
 vi.mock('@/lib/logger', () => ({
   logger: {
     debug: vi.fn(),
     info: vi.fn(),
-    warn: vi.fn(),
+    warn: (...a: unknown[]) => mockLoggerWarn(...a),
     error: (...a: unknown[]) => mockLoggerError(...a),
   },
 }))
@@ -186,6 +187,77 @@ describe('useImportRunner', () => {
       failures: [{ name: 'bad.md', reason: 'bad' }],
       navTitle: 'ok',
     })
+  })
+
+  it('declares the date keys a space has no definition for, once, and tells what a unit read otherwise', async () => {
+    const imported = {
+      page_title: 'P',
+      blocks_created: 1,
+      properties_set: 1,
+      page_id: 'PAGE',
+      collapsed: [],
+      anchors: [],
+      deferred: [],
+      warnings: ['from the backend'],
+    }
+    mockImportMarkdown.mockResolvedValue(imported)
+    const created: unknown[] = []
+    stubInvoke(vi.mocked(invoke), {
+      list_property_defs: () => ({
+        items: [
+          { key: 'due_date', value_type: 'date', options: null, created_at: '', builtin: true },
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+      create_property_def: (args: unknown) => {
+        // Before the note that holds the values: they land as dates.
+        created.push([args, mockImportMarkdown.mock.calls.length])
+        throw new Error('in use')
+      },
+      list_all_tags_in_space: () => [],
+      batch_resolve: () => [],
+      get_batch_properties: () => ({}),
+    })
+    const dated = (name: string): ImportUnit => ({
+      ...unit(name),
+      load: async () => ({
+        ...(await unit(name).load()),
+        dateKeys: ['due-date', 'met-on'],
+        warnings: [`${name} read otherwise`],
+      }),
+    })
+    const { result } = renderHook(() => useImportRunner())
+
+    await act(async () => {
+      await run({
+        activeSpaceId: 'SPACE',
+        units: [dated('a.md'), dated('b.md')],
+        notes: false,
+        loggerFailLabel: 'file import failed',
+      })
+    })
+
+    expect(created).toEqual([
+      [expect.objectContaining({ spaceId: 'SPACE', key: 'met-on', valueType: 'date' }), 0],
+    ])
+    // A refused declaration costs the key its type, never the note.
+    expect(result.current.importResult).toMatchObject({
+      importedCount: 2,
+      warnings: [
+        'a.md read otherwise',
+        'from the backend',
+        'b.md read otherwise',
+        'from the backend',
+      ],
+    })
+    expect(mockLoggerWarn).toHaveBeenCalledWith(
+      'DataSettingsTab',
+      'an imported date property was not declared',
+      { key: 'met-on' },
+      expect.anything(),
+    )
   })
 
   it('seeds initial warnings/failures and reports notes-based single-unit title', async () => {

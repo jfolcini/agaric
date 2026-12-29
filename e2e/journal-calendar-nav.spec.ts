@@ -15,6 +15,8 @@ import { expect, ipc, navigateToView, setMockLatency, test, waitForBoot } from '
 const NOW = new Date('2026-10-14T10:00:00')
 
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Date picker' })
+const pickerDay = (page: Page, iso: string) =>
+  picker(page).locator(`[role="gridcell"][data-day="${iso}"]`).getByRole('button')
 const dateDisplay = (page: Page) => page.getByTestId('date-display')
 
 async function expectMode(page: Page, tab: string): Promise<void> {
@@ -22,7 +24,7 @@ async function expectMode(page: Page, tab: string): Promise<void> {
 }
 
 async function pickDay(page: Page, iso: string): Promise<void> {
-  await picker(page).locator(`[role="gridcell"][data-day="${iso}"]`).getByRole('button').click()
+  await pickerDay(page, iso).click()
   await expect(picker(page)).toHaveCount(0)
 }
 
@@ -46,8 +48,32 @@ test.describe('journal date navigation @journal', () => {
       await expect(picker(page)).toBeVisible()
       await pickDay(page, iso)
       await expectMode(page, 'Daily view')
-      await expect(dateDisplay(page)).toHaveText(shown)
+      await expect(dateDisplay(page)).toHaveText(shown, { useInnerText: true })
     }
+  })
+
+  test('the date picker opens on the day it is on, the arrow keys walk the days, and Enter opens one', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: /Open calendar picker$/ }).click()
+    await expect(pickerDay(page, '2026-10-14')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(pickerDay(page, '2026-10-13')).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await expect(pickerDay(page, '2026-09-29')).toBeFocused()
+    await expect(picker(page).getByRole('grid')).toHaveAccessibleName('September 2026')
+    await page.keyboard.press('Enter')
+    await expect(picker(page)).toHaveCount(0)
+    await expect(dateDisplay(page)).toHaveText('Sep 29', { useInnerText: true })
+  })
+
+  test('the day already chosen opens too: today, from Stream', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Continuous stream view' }).click()
+    await page.getByRole('button', { name: 'Open calendar picker', exact: true }).click()
+    await pickDay(page, '2026-10-14')
+    await expectMode(page, 'Daily view')
+    await expect(dateDisplay(page)).toHaveText('Oct 14', { useInnerText: true })
   })
 
   test('Previous Month shows the month before, and its week number opens Weekly on that week', async ({
@@ -90,7 +116,7 @@ test.describe('journal date navigation @journal', () => {
       .getByRole('button', { name: '1 reference, click to view' })
       .click()
     await expectMode(page, 'Daily view')
-    await expect(dateDisplay(page)).toHaveText('Oct 14')
+    await expect(dateDisplay(page)).toHaveText('Oct 14', { useInnerText: true })
     const references = page.locator('#journal-references-panel')
     await expect(references.getByText('Retro notes from')).toBeVisible()
     // Today's Daily view opens at its top, and the Due panel above the references fits there.

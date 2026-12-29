@@ -11,7 +11,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -20,6 +20,8 @@ import {
   SWIPE_MIN_DISTANCE,
   YEAR_PICKER_SPAN,
 } from '@/components/ui/calendar'
+import { i18n } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 
 /** Helper: querySelector that throws on null. */
 function q(container: HTMLElement, selector: string): Element {
@@ -300,6 +302,62 @@ describe('Calendar', () => {
       })
       fireEvent.touchEnd(grid, { changedTouches: [{ clientX: 100, clientY: 100 }] })
       expect(screen.getByRole('grid')).toHaveAccessibleName('June 2025')
+    })
+  })
+
+  describe('in German', () => {
+    beforeEach(async () => {
+      await loadLocale('de')
+      await i18n.changeLanguage('de')
+    })
+    afterEach(async () => {
+      await i18n.changeLanguage('en')
+    })
+
+    it('names the month, the weekdays, the days and its buttons in German', async () => {
+      const day = new Date(2027, 4, 4)
+      const { container } = render(
+        <Calendar
+          mode="single"
+          today={day}
+          selected={day}
+          month={day}
+          weekStartsOn={0}
+          showWeekNumber
+        />,
+      )
+      expect([...container.querySelectorAll('[scope="col"]')].map((th) => th.textContent)).toEqual([
+        '',
+        'So',
+        'Mo',
+        'Di',
+        'Mi',
+        'Do',
+        'Fr',
+        'Sa',
+      ])
+      for (const name of [
+        'Heute, Dienstag, 4. Mai 2027, ausgewählt',
+        'Mittwoch, 5. Mai 2027',
+        'Mai · Monat wählen',
+        'Zum vorigen Monat',
+        'Zum nächsten Monat',
+      ]) {
+        expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      }
+      expect(screen.getByRole('rowheader', { name: 'Woche 18' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mai · Monat wählen' }))
+      const months = within(screen.getByRole('group', { name: 'Monat wählen' }))
+      expect(months.getByRole('button', { name: 'Dez' })).toBeInTheDocument()
+    })
+
+    it('counts the weeks around New Year as Germans do', () => {
+      const { container } = render(
+        <Calendar month={new Date(2027, 0, 1)} weekStartsOn={1} showWeekNumber />,
+      )
+      const weeks = [...container.querySelectorAll('[scope="row"]')].map((th) => th.textContent)
+      expect(weeks).toEqual(['53', '01', '02', '03', '04'])
     })
   })
 

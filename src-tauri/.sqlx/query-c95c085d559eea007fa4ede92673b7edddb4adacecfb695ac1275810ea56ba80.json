@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT due_date, scheduled_date FROM blocks WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "due_date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "due_date"
+          }
+        }
+      },
+      {
+        "name": "scheduled_date",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "scheduled_date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "c95c085d559eea007fa4ede92673b7edddb4adacecfb695ac1275810ea56ba80"
+}

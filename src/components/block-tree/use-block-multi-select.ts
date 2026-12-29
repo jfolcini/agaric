@@ -7,6 +7,7 @@ import { moveTasks, tagBlocks } from '@/hooks/block-value-write'
 import { NO_DATE } from '@/hooks/useDropDay'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
 import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { clearListStyles } from '@/lib/list-style'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -14,7 +15,7 @@ import { setTodoStateBatch } from '@/lib/repeat-utils'
 import { buildIndexById, computeSelectionRoots, getDragDescendants } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, openAction } from '@/stores/undo-holds'
 
 export interface UseBlockMultiSelectParams {
   /**
@@ -60,6 +61,8 @@ export interface UseBlockMultiSelectReturn {
   handleBatchSetDate: (day: string | null) => Promise<void>
   handleBatchAddTag: (tag: TagCacheRow) => Promise<void>
   handleBatchDelete: () => Promise<void>
+  /** Run a batch after the ones before it have answered. */
+  inTurn: (batch: () => Promise<unknown>) => Promise<void>
 }
 
 /**
@@ -154,6 +157,9 @@ async function writeTodoStates(
   return true
 }
 
+/** What each action has deleted so far, on every day of a journal view: one toast tells of it all. */
+const deletions = new WeakMap<object, { id: string; count: number; undos: (() => void)[] }>()
+
 export function useBlockMultiSelect({
   selectedBlockIds,
   clearSelected,
@@ -186,19 +192,23 @@ export function useBlockMultiSelect({
   const deleting = useRef(false)
 
   // The selection stays, so a second change can come before the first is written: it goes after it.
-  const inTurn = useCallback(async (batch: () => Promise<unknown>) => {
-    setRunning((n) => n + 1)
-    const run = lastBatch.current.then(batch)
-    lastBatch.current = run.then(
-      () => undefined,
-      () => undefined,
-    )
-    try {
-      await run
-    } finally {
-      setRunning((n) => n - 1)
-    }
-  }, [])
+  const inTurn = useCallback(
+    async (batch: () => Promise<unknown>) => {
+      markTreeInteracted(pageStore)
+      setRunning((n) => n + 1)
+      const run = lastBatch.current.then(batch)
+      lastBatch.current = run.then(
+        () => undefined,
+        () => undefined,
+      )
+      try {
+        await run
+      } finally {
+        setRunning((n) => n - 1)
+      }
+    },
+    [pageStore],
+  )
 
   const handleBatchSetTodo = useCallback(
     (state: string | null) =>
@@ -308,14 +318,22 @@ export function useBlockMultiSelect({
       } else if (rootParentId) {
         // One Undo for the whole batch, as a single block's delete offers.
         const pageId = rootParentId
-        notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }), {
+        const action = openAction(pageId) ?? {}
+        const all = deletions.get(action) ?? { id: `deleted-${deleted[0]}`, count: 0, undos: [] }
+        deletions.set(action, all)
+        all.count += deleted.length
+        all.undos.push(() => {
+          void useUndoStore
+            .getState()
+            .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load())
+        })
+        notify.success(t('blockTree.deletedMessageUndo', { count: all.count }), {
+          id: all.id,
           duration: 5000,
           action: {
             label: t('action.undo'),
             onClick: () => {
-              void useUndoStore
-                .getState()
-                .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load())
+              for (const undo of all.undos) undo()
             },
           },
         })
@@ -345,5 +363,6 @@ export function useBlockMultiSelect({
     handleBatchSetDate,
     handleBatchAddTag,
     handleBatchDelete,
+    inTurn,
   }
 }

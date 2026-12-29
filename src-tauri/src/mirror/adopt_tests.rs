@@ -96,6 +96,46 @@ impl Fx {
         files
     }
 
+    /// Edit the page's block at `index` of its first level to `content`.
+    async fn edit(&self, page_id: &str, index: i64, content: &str) {
+        let block: String = sqlx::query_scalar(
+            "SELECT id FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
+             ORDER BY position LIMIT 1 OFFSET ?",
+        )
+        .bind(page_id)
+        .bind(index)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap();
+        let block = BlockId::from_trusted(&block);
+        edit_block_inner(&self.pool, DEV, &self.mat, block, content.into())
+            .await
+            .unwrap();
+    }
+
+    /// Set the page's `key` to the text `value`.
+    async fn set(&self, page_id: &str, key: &str, value: &str) {
+        let page = crate::ulid::verify_active(&self.pool, &BlockId::from_trusted(page_id))
+            .await
+            .unwrap();
+        let value = Some(value.to_owned());
+        crate::commands::properties::set_property_inner(
+            &self.pool,
+            DEV,
+            &self.mat,
+            page,
+            key.into(),
+            value,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    }
+
     async fn adopt(&self, files: Vec<AdoptFile>) -> Result<super::super::MirrorStatus, AppError> {
         adopt_mirror_folder_inner(
             &self.pool,
@@ -116,6 +156,7 @@ impl Fx {
             materializer: self.mat.clone(),
             notify: Arc::new(|_| {}),
             notify_held: Arc::new(move |folders| told.lock().unwrap().push(folders)),
+            notify_paused: Arc::new(|_| {}),
         };
         Mirror::open(self.pool.clone(), DEV.to_owned(), self.state.clone())
             .await
@@ -730,6 +771,153 @@ async fn an_edit_in_agaric_keeps_the_lines_agaric_reads_otherwise_in_an_adopted_
     .unwrap();
     fx.ticks(&mut mirror, 2).await;
     assert_eq!(fx.files()["Messy.md"], own.replace("- Second", "- SECOND"));
+}
+
+/// A front matter line no property can hold is a block at the page's top, which
+/// its file does not hold: the file keeps its own lines as another block is
+/// edited in Agaric, until a property changes, which moves that one to the body,
+/// where an edit of the file then leaves it.
+#[tokio::test]
+async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
+    let own = "---\nrating: 4\naño: 1967\n---\n* One\n* Two\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], own);
+
+    fx.edit(&page, 1, "ONE").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], own.replace("* One", "- ONE"));
+
+    fx.set(&page, "rating", "5").await;
+    fx.ticks(&mut mirror, 2).await;
+
+    let written = "---\nrating: 5\n---\n\naño: 1967\n\n- ONE\n* Two\n";
+    assert_eq!(fx.files()["Book.md"], written);
+
+    std::fs::write(fx.vault.join("Book.md"), written.replace("Two", "TWO")).unwrap();
+    fx.ticks(&mut mirror, 4).await;
+    let blocks: Vec<String> = sqlx::query_scalar(
+        "SELECT content FROM blocks WHERE parent_id = ? AND deleted_at IS NULL ORDER BY position",
+    )
+    .bind(&page)
+    .fetch_all(&fx.pool)
+    .await
+    .unwrap();
+    assert_eq!(blocks, ["año: 1967", "ONE", "TWO"]);
+}
+
+/// A value its property refuses is a line the front matter can be read with, so
+/// it is told from the block by its id alone.
+#[tokio::test]
+async fn a_refused_value_stays_once_in_the_adopted_file_over_edits_of_its_body() {
+    let own = "---\npriority: someday\n---\n* One\n* Two\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    fx.edit(&page, 1, "ONE").await;
+    fx.ticks(&mut mirror, 2).await;
+    fx.edit(&page, 2, "TWO").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(
+        fx.files()["Book.md"],
+        own.replace("* One", "- ONE").replace("* Two", "- TWO")
+    );
+
+    fx.edit(&page, 0, "Someday").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], "Someday\n\n- ONE\n- TWO\n");
+}
+
+/// The import takes no block from a heading that repeats the file's name, so the
+/// file holds as many blocks as the page with its kept line.
+#[tokio::test]
+async fn front_matter_kept_as_text_is_not_taken_for_the_adopted_files_title_heading() {
+    let own = "---\nrating: 4\naño: 1967\n---\n# Book\n\n* One\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], own);
+
+    fx.set(&page, "rating", "5").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(
+        fx.files()["Book.md"],
+        "---\nrating: 5\n---\n\naño: 1967\n\n- One\n"
+    );
+}
+
+/// Once the property holds the value, the front matter is its own again and the
+/// block stands in the body, where a later write leaves it.
+#[tokio::test]
+async fn front_matter_kept_as_text_is_the_bodys_once_its_property_holds_the_value() {
+    let fx = Fx::new(&[("Book.md", "---\nmood: wild\n---\n* One\n* Two\n")]).await;
+    crate::commands::properties::create_property_def_inner(
+        &fx.pool,
+        DEV,
+        &fx.mat,
+        TEST_SPACE_ID,
+        "mood".into(),
+        "select".into(),
+        Some(r#"["calm"]"#.into()),
+    )
+    .await
+    .unwrap();
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    crate::commands::properties::update_property_def_options_inner(
+        &fx.pool,
+        DEV,
+        &fx.mat,
+        TEST_SPACE_ID,
+        "mood".into(),
+        r#"["calm","wild"]"#.into(),
+    )
+    .await
+    .unwrap();
+    fx.set(&page, "mood", "wild").await;
+    fx.ticks(&mut mirror, 2).await;
+    fx.edit(&page, 0, "Waiting for Anna").await;
+    fx.ticks(&mut mirror, 2).await;
+    fx.edit(&page, 1, "ONE").await;
+    fx.ticks(&mut mirror, 2).await;
+
+    assert_eq!(
+        fx.files()["Book.md"],
+        "---\nmood: wild\n---\nWaiting for Anna\n\n- ONE\n* Two\n"
+    );
+}
+
+#[tokio::test]
+async fn front_matter_kept_as_text_leaves_the_adopted_files_front_matter_once_edited() {
+    let fx = Fx::new(&[("Book.md", "---\nrating: 4\naño: 1967\n---\n* One\n")]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    fx.edit(&page, 0, "The year is 1967").await;
+    fx.ticks(&mut mirror, 2).await;
+
+    assert_eq!(
+        fx.files()["Book.md"],
+        "---\nrating: 4\n---\n\nThe year is 1967\n\n* One\n"
+    );
 }
 
 /// A folder refused while another is adopted leaves the adoption as it was:

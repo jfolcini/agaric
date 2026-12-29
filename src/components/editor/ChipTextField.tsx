@@ -17,6 +17,8 @@ export interface ChipTextFieldProps {
   inputMode?: 'decimal' | undefined
   /** Writes the changed text; answers why it is refused, or `null` once it is written. */
   save: (text: string) => Promise<UiCopy | null>
+  /** Why the text cannot be saved, said as it is typed; `null` when it may. */
+  check?: ((text: string) => UiCopy | null) | undefined
   /** True while the open field's save runs, whose answer then closes the popup or keeps it. */
   savingRef: React.RefObject<boolean>
   onDone: () => void
@@ -25,7 +27,7 @@ export interface ChipTextFieldProps {
 }
 
 export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
-  const { label, stored, inputMode, save, savingRef, onDone, onTyped } = props
+  const { label, stored, inputMode, save, check, savingRef, onDone, onTyped } = props
   const [text, setText] = useState(stored)
   const [refused, setRefused] = useState<{ text: string; reason: UiCopy } | null>(null)
   const errorId = useId()
@@ -42,23 +44,24 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
     // oxlint-disable-next-line react/exhaustive-deps -- the caret goes behind the text once, as the field opens
   }, [])
 
+  const typed = text.trim()
   const commit = async (): Promise<void> => {
-    const typed = text.trim()
     if (typed === stored) {
       onDone()
       return
     }
     if (savingRef.current || typed === refused?.text) return
     savingRef.current = true
-    const reason = await save(typed)
+    const answer = await save(typed)
     if (isOpen.current) savingRef.current = false
-    if (reason === null) onDone()
-    else if (isOpen.current) setRefused({ text: typed, reason })
+    if (answer === null) onDone()
+    else if (isOpen.current) setRefused({ text: typed, reason: answer })
     // Escape or another chip has closed it meanwhile.
-    else notify.error(reason)
+    else notify.error(answer)
   }
 
-  const isRefused = refused !== null && refused.text === text.trim()
+  const reason = check?.(typed) ?? (refused?.text === typed ? refused.reason : null)
+  const isRefused = reason !== null
   return (
     <>
       <Input
@@ -73,7 +76,7 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
         value={text}
         aria-label={label}
         aria-invalid={isRefused}
-        data-unsaved={text.trim() !== stored || undefined}
+        data-unsaved={typed !== stored || undefined}
         aria-describedby={isRefused ? errorId : undefined}
         onChange={(e) => {
           setText(e.target.value)
@@ -86,7 +89,7 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
           void commit()
         }}
       />
-      {isRefused && <FieldError id={errorId}>{refused.reason}</FieldError>}
+      {isRefused && <FieldError id={errorId}>{reason}</FieldError>}
     </>
   )
 }

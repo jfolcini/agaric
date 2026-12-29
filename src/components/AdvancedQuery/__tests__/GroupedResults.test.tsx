@@ -9,6 +9,7 @@
  *                   map the member rows use), falling back to the raw id.
  *   - BlockType   → the `content`/`page`/`tag` enum code mapped to its label.
  *   - Priority    → the bare level `1`/`2`/`3` shown as the `P1`–`P3` badge.
+ *   - DateBucket  → a week's Monday as its name, a day or a month verbatim.
  *   - State       → the engine key verbatim (the canonical app-wide token).
  *   - "none"      → the friendly "(none)" i18n string.
  *
@@ -136,6 +137,21 @@ describe('GroupedResults header labels (#1447)', () => {
       />,
     )
     expect(groupKeyText()).toBe('P1')
+  })
+
+  it.each([
+    ['week', '2020-01-06', 'Jan 6 – 12, 2020'],
+    ['month', '2020-01', '2020-01'],
+    ['day', '2020-01-06', '2020-01-06'],
+  ] as const)('names a %s bucket keyed %s "%s"', (unit, key, name) => {
+    render(
+      <GroupedResults
+        groups={[makeGroup({ key })]}
+        groupBy={{ key: { type: 'DateBucket', source: 'due', unit } } satisfies GroupSpec}
+        pageTitles={new Map()}
+      />,
+    )
+    expect(groupKeyText().replaceAll(/\s/g, ' ')).toBe(name)
   })
 
   it('maps a BlockType enum code to its display label (content → Content)', () => {

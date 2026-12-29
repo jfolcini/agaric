@@ -13,10 +13,11 @@ It goes on when you leave Settings, or switch to another space: the pages still 
 One import runs at a time.
 Then a summary gives the blocks created, properties set and existing pages updated, a *View* button opens the imported page, and an expandable list names each file that failed, with the reason, and each warning.
 A file that cannot be read is one of those: the rest of the folder still imports, except that a Logseq graph whose `logseq/config.edn` cannot be read imports nothing, since that file says how its journals are dated.
-A warning does not say which file it came from.
+A warning does not say which file it came from, except one about a file's letters or its dates' dropped times.
 
 - **Files and folders.**
   Each `.md`, `.markdown`, `.mdx` or `.txt` file becomes a page titled by its file name; each `.org` file goes through the Org import below.
+  A Markdown or text file that is not UTF-8 is read as an older Windows text file, and one that is UTF-8 with broken letters shows them as `�`; a warning names the file either way.
   A folder imports every such file, and the folder path becomes a namespaced title (`Projects/Plan`).
   Hidden files and folders (`.obsidian/`, `.DS_Store`) are skipped, and so are other files no note embeds or links.
 
@@ -38,9 +39,10 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   `key:: value` lines and YAML front matter become properties, lists included.
   `aliases`/`alias` and `tags`/`tag` become the page's aliases and tags, as Logseq's leading `alias::` and `tags::` lines do.
   Keys match existing ones ignoring case and `-`/`_` (`Priority::`, `due-date::`).
-  A value the property's type refuses stays in the block as text, with a warning; in front matter it is skipped.
+  A value the property's type refuses stays in the block as text, with a warning; in front matter, the line becomes text in the page's first block.
   Only `template: true` makes a page a template; another value, such as Obsidian's `template: Daily`, is kept on the page, unseen, and written back on export.
   A ref property takes a page title, `[[Title]]` or a block id.
+  A select value matches its option ignoring case (`Done` is `done`), and spaces in a front matter name become hyphens (`Reading time` is `Reading-time`).
   Only YAML front matter is read; TOML and JSON front matter stay text.
   An `icon` that is one emoji becomes the [page's icon](page-editor.md); any other text is kept on the page, unseen, and written back on export.
 - **Blocks.**
@@ -76,7 +78,8 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
 
 A folder with `logseq/config.edn`, or with both `pages/` and `journals/`, is read as a Logseq graph.
 `a___b.md` is the page `a/b`, and a leading `title::` line names the page instead.
-Journals become journal pages, and links to them by their Logseq date title resolve, following the graph's configured date formats.
+Journals become journal pages, and links to days by their Logseq date title, with a journal file or without, resolve, following the graph's configured date formats.
+A link to a page by its `alias::` or `aliases::` links that page.
 A page the graph also uses as a `#tag` imports as that tag's page (`pages/project.md` with a `#project` anywhere becomes `Tag/project`), and the graph's `[[project]]` links follow it.
 The `logseq/` folder is not imported.
 
@@ -120,9 +123,12 @@ Not imported: reference-style and HTML links to notes (they stay Joplin links), 
 
 Unzip Notion's *Markdown & CSV* export and pick the folder; a folder whose files carry Notion's page ids in their names is recognised as one.
 
-- **Kept:** each page, titled without the id and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Tags` the page's tags); `<aside>` as a note callout; a `<details>` toggle as an open callout titled by its summary.
+- **Kept:** each page, titled without the id and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Finished?` becomes `finished`, `Tags` the page's tags); `<aside>` as a note callout; a `<details>` toggle as an open callout titled by its summary.
 - **Dropped:** the database tables (`.csv`), counted in one warning; each row is also a page of the export and imports with its properties.
-  A property value its definition refuses (such as `Status: In progress` against the built-in `status`) is skipped with a warning.
+  A date loses its time, with a warning, since a date property holds none.
+- **Dates:** a value that is one date (`December 30, 2026`, with or without a time) becomes a date, and its property, when new, a date property, unless an earlier page of the import held other text under it; a range stays text.
+- **Values Agaric lacks:** one its property refuses (such as `Status: In progress` against the built-in `status`) becomes text in the page's first block, with a warning.
+  An empty value is left out, but lines under a first line that ends in its colon (`Ingredients:`) stay text.
 
 ### Org (`.org`)
 
@@ -215,7 +221,7 @@ Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before r
 
 **Safety.**
 The mirror never empties or rolls back your notes.
-It pauses, writing and reading nothing, with the reason in Settings, when the folder is missing or emptied, its `.agaric-mirror` marker is gone or names another device, or the notes are older than the folder (after a restore from a backup, or a [daily snapshot restore](#daily-snapshot-settings--data)).
+It pauses, writing and reading nothing, with a notice that stays until it resumes and the reason in Settings, when the folder is missing or emptied, its `.agaric-mirror` marker is gone or names another device, or the notes are older than the folder (after a restore from a backup, or a [daily snapshot restore](#daily-snapshot-settings--data)).
 Choosing the folder again resumes it: every page is written, no file is removed, and a file that differs from its page is listed rather than read in.
 A folder opened in place (below) does not resume that way: put its files back if it was emptied; if the notes are older, turn the mirror off and open the folder again, which imports it into another new space.
 A folder whose marker names another device, as when two devices mirror one synced folder, does not resume: give each device an empty folder of its own.
@@ -255,6 +261,6 @@ If the vault will not start, see [Troubleshooting](../TROUBLESHOOTING.md#8-agari
 - **Importing the same files on two devices makes two copies.**
   After they sync, one device renames its newer pages `Title (2)` ([sync.md](sync.md#how-sync-runs)).
   Import on one device, then sync.
-- **Front-matter lines Agaric cannot read are skipped, with a warning;** the page and the rest of its front matter still import.
+- **Front-matter lines Agaric cannot read become text in the page's first block, with a warning that names each;** the page and the rest of its front matter still import.
   Text between two `---` lines at the top of a file or a paste that names no key is not front matter: it is read as text.
 - **Export does not include device-local state** (drafts, recent pages, sidebar width, keyboard customisations).

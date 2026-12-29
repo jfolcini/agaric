@@ -296,6 +296,8 @@ function tryAmbiguousNumeric(input: string): string | null {
   const b = Number.parseInt(match[2] as string, 10)
   const year = Number.parseInt(match[3] as string, 10)
 
+  // Dates with dots are written day first everywhere.
+  if (input.includes('.')) return buildDate(year, b, a)
   // If first number > 12, it must be a day → DD-MM-YYYY
   if (a > 12) {
     return buildDate(year, b, a)
@@ -305,6 +307,21 @@ function tryAmbiguousNumeric(input: string): string | null {
   if (mmdd) return mmdd
   // Fall back to DD-MM-YYYY
   return buildDate(year, b, a)
+}
+
+/**
+ * A day written with dots and no full year: "1.12." or "1.12" is the next such
+ * day, "24.12.26" a day of 2026. For a date field only: `parseDate` must not
+ * take these, a query's "1.12" is a number or a version.
+ */
+export function parseDottedDay(input: string): string | null {
+  const match = input.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2})?)?$/)
+  if (!match) return null
+  const [day, month] = [Number(match[1]), Number(match[2])]
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const year = match[3] === undefined ? defaultYear(month, day, today) : 2000 + Number(match[3])
+  return buildDate(year, month, day)
 }
 
 /**

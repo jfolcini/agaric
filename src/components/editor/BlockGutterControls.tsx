@@ -19,6 +19,7 @@ import { GripVertical } from 'lucide-react'
 import React, { useId } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
+import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Kbd } from '@/components/ui/kbd'
@@ -75,9 +76,8 @@ export const GutterButton = ({
   className,
   ...buttonProps
 }: GutterButtonProps) => (
-  // `openOnLongPress` surfaces the gutter button's label on a touch
-  // press-and-hold, since Radix hover tooltips never open on a coarse-pointer tap.
-  <Tooltip openOnLongPress>
+  // No `openOnLongPress`: a grip held before it is dragged would keep its tooltip through the drag.
+  <Tooltip>
     <TooltipTrigger asChild>
       <button
         ref={ref}
@@ -90,7 +90,7 @@ export const GutterButton = ({
         <Icon className="size-[1em]" />
       </button>
     </TooltipTrigger>
-    <TooltipContent side="bottom" sideOffset={4}>
+    <TooltipContent side="left" sideOffset={4}>
       {label}
       {shortcutIds && <ShortcutHint ids={shortcutIds} />}
     </TooltipContent>
@@ -228,6 +228,14 @@ export const BlockGutterControls = React.memo(
         // come AFTER `{...dragListeners}` so it wins the `onPointerDown` slot;
         // it re-invokes dnd-kit's own listener so the drag still activates.
         onPointerDown={handleDragHandlePointerDown}
+        // Enter and Space pick the block up instead.
+        onClick={(e) => {
+          if (e.detail === 0) return
+          const { left, bottom } = e.currentTarget.getBoundingClientRect()
+          e.currentTarget.dispatchEvent(
+            new BlockMenuRequest(false, { clientX: left, clientY: bottom }),
+          )
+        }}
       />
     )
 

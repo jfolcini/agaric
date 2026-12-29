@@ -101,12 +101,14 @@ export const history: Record<string, string> = {
 
   // Translators: Toolbar shown in the History view while entries are ticked: the revert button and
   // its text while working ("Revert" = undo the selected changes), a button that unticks
-  // everything, and a hint where Space and Enter are keyboard keys. "Clear selection" is also the
+  // everything, a hint where Space and Enter are keyboard keys, and a note shown while more of the
+  // list is still to load. "Clear selection" is also the
   // screen-reader label of the ✕ button in the toolbar for blocks selected in a page.
   'history.revertingButton': 'Reverting...',
   'history.revertSelectedButton': 'Revert selected',
   'history.clearSelectionButton': 'Clear selection',
   'history.keyboardHint': 'Space to toggle, Enter to revert',
+  'history.olderNotSelected': 'Older changes are not loaded yet, so they are not selected',
 
   // Translators: Button in the History view's load-error banner: try loading again.
   'history.retryButton': 'Retry',

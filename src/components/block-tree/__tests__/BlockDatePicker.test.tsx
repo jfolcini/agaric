@@ -36,7 +36,8 @@ vi.mock('@/hooks/useWeekStart', () => ({
 
 // parseDate — controllable mock for preview tests
 const mockParseDate = vi.fn()
-vi.mock('@/lib/parse-date', () => ({
+vi.mock('@/lib/parse-date', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/parse-date')>()),
   parseDate: (...args: unknown[]) => mockParseDate(...args),
 }))
 
@@ -122,10 +123,7 @@ describe('BlockDatePicker', () => {
     const input = screen.getByRole('textbox', { name: 'Type a date' })
     await user.type(input, '2025-03-15')
 
-    // The preview should show the parsed date in a <strong> tag
-    expect(screen.getByText('2025-03-15')).toBeInTheDocument()
-    // The "Parsed:" label is part of a mixed-content <p>; use substring match
-    expect(screen.getByText(/Parsed:/)).toBeInTheDocument()
+    expect(screen.getByText('Sat, Mar 15, 2025 · Enter')).toBeInTheDocument()
   })
 
   it('marks the field while its text is no date, without interrupting the typing', async () => {

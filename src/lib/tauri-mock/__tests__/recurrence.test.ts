@@ -36,7 +36,9 @@ function fromToday(n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const shift = (date: string, rule: string) => shiftDate(date, rule, NOW)
+/** `first` is the date of the first task of the series, as Rust's `first_date`. */
+const shift = (date: string, rule: string, first: string | null = null) =>
+  shiftDate(date, rule, NOW, first)
 
 describe('shift_date', () => {
   it('shifts from the date itself under the default mode', () => {
@@ -108,10 +110,32 @@ describe('shift_date', () => {
     expect(shift('2025-12-31', 'monthly')).toEqual({ ok: '2026-01-31' })
   })
 
-  it('keeps the clamped day on the next step (#679)', () => {
-    expect(shift('2025-01-31', 'monthly')).toEqual({ ok: '2025-02-28' })
-    expect(shift('2025-02-28', 'monthly')).toEqual({ ok: '2025-03-28' })
-    expect(shift('2025-03-28', 'monthly')).toEqual({ ok: '2025-04-28' })
+  it.each([
+    ['2025-02-28', 'monthly', '2025-01-31', '2025-03-31'],
+    ['2025-04-30', 'monthly', '2025-01-31', '2025-05-31'],
+    ['2025-02-28', '+1m', '2025-01-30', '2025-03-30'],
+    ['2026-11-30', '+3m', '2025-08-31', '2027-02-28'],
+    ['2027-02-28', '+1y', '2024-02-29', '2028-02-29'],
+    // Past today (Oct 24 2026), the clamped June and September on the way.
+    ['2026-06-30', '++monthly', '2026-01-31', '2026-10-31'],
+  ])('moves %s by %s, a series begun on %s, to %s (#8023)', (date, rule, first, expected) => {
+    expect(shift(date, rule, first)).toEqual({ ok: expected })
+  })
+
+  it.each([
+    ['is gone', '2025-02-28', null, '2025-03-28'],
+    ['has a day it cannot read', '2025-02-28', 'soon', '2025-03-28'],
+    ['has an earlier day', '2025-02-28', '2025-01-15', '2025-03-28'],
+    ['was left, as the task is no longer on a month end', '2025-03-15', '2025-01-31', '2025-04-15'],
+  ])('keeps its own day when the first task %s (#8023)', (_why, date, first, expected) => {
+    expect(shift(date, 'monthly', first)).toEqual({ ok: expected })
+  })
+
+  it('takes no day from the first task under `.+`', () => {
+    const onMonthEnd = new Date(2027, 1, 28, 12)
+    expect(shiftDate('2027-01-31', '.+monthly', onMonthEnd, '2026-12-31')).toEqual({
+      ok: '2027-03-28',
+    })
   })
 
   it.each([
@@ -159,16 +183,16 @@ describe('shift_date_once', () => {
   })
 
   it('clamps a month-end day and rolls December into January', () => {
-    expect(shiftDateOnce(day('2025-01-31'), 'monthly')).toEqual(day('2025-02-28'))
-    expect(shiftDateOnce(day('2025-12-31'), 'monthly')).toEqual(day('2026-01-31'))
+    expect(shiftDateOnce(day('2025-01-31'), 'monthly', null)).toEqual(day('2025-02-28'))
+    expect(shiftDateOnce(day('2025-12-31'), 'monthly', null)).toEqual(day('2026-01-31'))
   })
 
   it('shifts by a count of days, weeks or months', () => {
-    expect(shiftDateOnce(day('2025-06-15'), '3d')).toEqual(day('2025-06-18'))
-    expect(shiftDateOnce(day('2025-06-15'), '2w')).toEqual(day('2025-06-29'))
-    expect(shiftDateOnce(day('2025-06-15'), '2m')).toEqual(day('2025-08-15'))
-    expect(shiftDateOnce(day('2026-01-15'), '3m')).toEqual(day('2026-04-15'))
-    expect(shiftDateOnce(day('2026-11-15'), '3m')).toEqual(day('2027-02-15'))
+    expect(shiftDateOnce(day('2025-06-15'), '3d', null)).toEqual(day('2025-06-18'))
+    expect(shiftDateOnce(day('2025-06-15'), '2w', null)).toEqual(day('2025-06-29'))
+    expect(shiftDateOnce(day('2025-06-15'), '2m', null)).toEqual(day('2025-08-15'))
+    expect(shiftDateOnce(day('2026-01-15'), '3m', null)).toEqual(day('2026-04-15'))
+    expect(shiftDateOnce(day('2026-11-15'), '3m', null)).toEqual(day('2027-02-15'))
   })
 
   it.each([
@@ -183,15 +207,15 @@ describe('shift_date_once', () => {
     ['2025-03-08', '+2d', '2025-03-10'],
     ['2024-10-05', '+2d', '2024-10-07'],
   ])('shifts %s by %s to %s whatever the daylight-saving changes', (base, rule, expected) => {
-    expect(shiftDateOnce(day(base), rule)).toEqual(day(expected))
+    expect(shiftDateOnce(day(base), rule, null)).toEqual(day(expected))
   })
 
   it('refuses a shift that leaves the calendar rail (#1887)', () => {
-    expect(shiftDateOnce(day('2025-06-15'), '100000m')).toBeNull()
-    expect(shiftDateOnce(day('2025-06-15'), '-100000m')).toBeNull()
-    expect(shiftDateOnce(day('1900-01-01'), '20000w')).toBeNull()
-    expect(shiftDateOnce(day('2200-12-01'), 'monthly')).toBeNull()
-    expect(shiftDateOnce(day('2000-01-01'), '+9999999999d')).toBeNull()
+    expect(shiftDateOnce(day('2025-06-15'), '100000m', null)).toBeNull()
+    expect(shiftDateOnce(day('2025-06-15'), '-100000m', null)).toBeNull()
+    expect(shiftDateOnce(day('1900-01-01'), '20000w', null)).toBeNull()
+    expect(shiftDateOnce(day('2200-12-01'), 'monthly', null)).toBeNull()
+    expect(shiftDateOnce(day('2000-01-01'), '+9999999999d', null)).toBeNull()
   })
 })
 
@@ -305,7 +329,7 @@ describe('the `repeat` grammar gate (#3647)', () => {
   )
 
   it('overflows the probe day on `9999m`', () => {
-    expect(tryShiftDateOnce(day('2000-01-01'), '9999m')).toBe('overflow')
+    expect(tryShiftDateOnce(day('2000-01-01'), '9999m', null)).toBe('overflow')
   })
 
   it.each([
@@ -327,7 +351,7 @@ describe('the `repeat` grammar gate (#3647)', () => {
   ])('reads %j as malformed or not from every base day alike', (rule) => {
     const [, interval] = splitRepeatRule(normalizeRepeatRule(rule))
     const verdicts = ['2000-01-01', '1900-01-01', '2024-02-29', '2200-12-31', '2100-06-15'].map(
-      (base) => tryShiftDateOnce(day(base), interval) === 'interval',
+      (base) => tryShiftDateOnce(day(base), interval, null) === 'interval',
     )
     expect(new Set(verdicts).size).toBe(1)
   })

@@ -3,6 +3,7 @@ import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PageIcon } from '@/components/common/PageIcon'
+import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
 import { ColumnDrag, ColumnHeadings, type TableColumn } from '@/components/query/ColumnHeadings'
@@ -17,6 +18,7 @@ import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
 import type { ColumnFilter } from '@/lib/column-filter'
+import { formatCompactDate } from '@/lib/date-utils'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
@@ -83,6 +85,12 @@ function cellProperty(
   if (col.propKey) return propertyRows?.[block.id]?.find((row) => row.key === key) ?? empty
   const value = block[col.key as keyof BlockRow] as string | null
   return DATE_COLUMNS.has(key) ? { ...empty, value_date: value } : { ...empty, value_text: value }
+}
+
+/** A cell's value as the rest of the app writes it: "Feb 14", "P1". */
+function shownValue(value: string, prop: PropertyRow): string {
+  if (prop.value_date !== null) return formatCompactDate(value)
+  return prop.key === 'priority' && value !== '' ? priorityLabel(value) : value
 }
 
 export function QueryResultTable({
@@ -207,7 +215,7 @@ export function QueryResultTable({
                         <ValueCell
                           block={block}
                           col={col}
-                          display={
+                          value={
                             (col.propKey
                               ? customProps?.get(block.id)?.get(col.propKey)
                               : (block[col.key as keyof BlockRow] as string)) || ''
@@ -245,18 +253,19 @@ export function QueryResultTable({
 function ValueCell({
   block,
   col,
-  display,
+  value,
   prop,
   defs,
   onEditing,
 }: {
   block: BlockRow
   col: TableColumn
-  display: string
+  value: string
   prop: PropertyRow
   defs: ReturnType<typeof useSpacePropertyDefs>
   onEditing: QueryResultTableProps['onEditing']
 }): React.ReactElement {
+  const display = shownValue(value, prop)
   // A named column can be any key; the app's own (`created_at`, `space`) are not the user's to set.
   if (defs === undefined || (col.propKey !== undefined && isExcludedColumnKey(col.propKey))) {
     return (

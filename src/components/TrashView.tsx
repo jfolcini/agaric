@@ -41,6 +41,7 @@ import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListMultiSelect } from '@/hooks/useListMultiSelect'
 import { useLoadMore } from '@/hooks/useLoadMore'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { useSelectAll } from '@/hooks/useSelectAll'
 import { useTrashBreadcrumbs } from '@/hooks/useTrashBreadcrumbs'
 import { useTrashDescendantCounts } from '@/hooks/useTrashDescendantCounts'
 import { useTrashFilter } from '@/hooks/useTrashFilter'
@@ -184,8 +185,22 @@ export function TrashView(): React.ReactElement {
   const listRef = useRef<HTMLDivElement>(null)
 
   // ── Multi-select (extracted hook) ────────────────────────────────
-  const { selected, toggleSelection, selectAll, clearSelection, handleRowClick } =
-    useListMultiSelect({ items: filteredBlocks, getItemId: (b: BlockRow) => b.id })
+  const {
+    selected,
+    toggleSelection,
+    selectAll: selectLoaded,
+    clearSelection,
+    handleRowClick,
+  } = useListMultiSelect({ items: filteredBlocks, getItemId: (b: BlockRow) => b.id })
+  const { selectAll, selectingAll } = useSelectAll({
+    basis: `${currentSpaceId ?? ''}|${debouncedFilter}`,
+    hasMore,
+    loading,
+    isError,
+    loadMore,
+    selected,
+    selectAll: selectLoaded,
+  })
   const [confirmBatchPurge, setConfirmBatchPurge] = useState(false)
   const [confirmBatchRestore, setConfirmBatchRestore] = useState(false)
   const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false)
@@ -643,10 +658,11 @@ export function TrashView(): React.ReactElement {
         <BatchActionToolbar
           selectedCount={selected.size}
           listRef={listRef}
+          onClear={clearSelection}
           className="trash-selection-toolbar"
           suppressRangeSelectHint
         >
-          <Button variant="outline" size="sm" onClick={selectAll}>
+          <Button variant="outline" size="sm" onClick={selectAll} loading={selectingAll}>
             {t('trash.selectAllButton')}
           </Button>
           <Button variant="ghost" size="sm" onClick={clearSelection}>

@@ -47,15 +47,16 @@ async fn import_frontmatter_aliases(
 /// Apply the leading YAML frontmatter as page-level properties. Returns
 /// the (possibly moved-through) transaction.
 ///
-/// A key names the reserved key or definition it folds to, and a
-/// value its definition refuses is skipped with a warning naming it:
-/// front matter has no block to keep it in as text.
+/// A key names the reserved key or definition it folds to. A value its
+/// definition refuses is kept as text with a warning naming it, in the block
+/// [`keep_text_at_top`] puts before the page's others.
 pub(super) async fn apply_frontmatter_properties(
     ctx: &mut ImportCtx<'_>,
     mut tx: CommandTx,
-    parse_output: &import::ParseOutput,
+    parse_output: &mut import::ParseOutput,
     counters: &mut ImportCounters,
 ) -> Result<CommandTx, AppError> {
+    let mut text = std::mem::take(&mut parse_output.frontmatter_text);
     let materializer = ctx.materializer;
     let device_id = ctx.device_id;
     let page_id = ctx.page_id.clone();
@@ -117,10 +118,14 @@ pub(super) async fn apply_frontmatter_properties(
         let declaration = lines.declaration(&key);
         let args = match lines.read(HeldBy::FrontMatter, &key, value) {
             Ok(args) => args,
+            Err(reason) if value.trim().is_empty() => {
+                warnings.push(format!("front matter `{key}:` was skipped: {reason}"));
+                continue;
+            }
             Err(reason) => {
-                warnings.push(format!(
-                    "front matter `{key}: {value}` was skipped: {reason}"
-                ));
+                let line = format!("{key}: {value}");
+                warnings.push(format!("front matter `{line}` was kept as text: {reason}"));
+                text.push(line);
                 continue;
             }
         };
@@ -140,7 +145,23 @@ pub(super) async fn apply_frontmatter_properties(
         counters.properties_set += 1;
         tx.enqueue_background(prop_op);
     }
+    ctx.blocks_total += keep_text_at_top(parse_output, &text);
     Ok(tx)
+}
+
+/// Put the front matter lines `text` in one block before the others, and
+/// return how many blocks that adds. A `[[` in them stays text: a line no
+/// property could hold links no page and makes none.
+fn keep_text_at_top(parse_output: &mut import::ParseOutput, text: &[String]) -> u64 {
+    if text.is_empty() {
+        return 0;
+    }
+    let block = import::verbatim_block(property_lines::escape_page_links(&text.join("\n")), 0);
+    parse_output.blocks.insert(0, block);
+    for index in &mut parse_output.collapsed {
+        *index += 1;
+    }
+    1
 }
 
 /// The front matter's `(key, value)` pairs, a YAML list's value its items'

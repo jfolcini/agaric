@@ -52,6 +52,7 @@ import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRes
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useDeleteSavedView } from '@/hooks/useSavedViews'
+import { useSelectAll } from '@/hooks/useSelectAll'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
@@ -364,12 +365,21 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     selected: multiSelected,
     handleRowClick: handleMultiSelectRowClick,
     toggleSelection,
-    selectAll: selectAllPages,
+    selectAll: selectLoadedPages,
     clearSelection: clearMultiSelection,
   } = useListMultiSelect({
     items: groupedRows.filter((row) => row.kind === 'page'),
     getItemId: (row) => row.page.id,
     getRowKey: pageBrowserRowId,
+  })
+  const { selectAll: selectAllPages, selectingAll } = useSelectAll({
+    basis: `${currentSpaceId ?? ''}|${filterText}|${sortOption}|${wireFiltersKey}`,
+    hasMore,
+    loading,
+    isError,
+    loadMore,
+    selected: multiSelected,
+    selectAll: selectLoadedPages,
   })
 
   const toggleMultiSelect = useCallback(
@@ -586,6 +596,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
       selectedIds={Array.from(multiSelected)}
       currentSpaceId={currentSpaceId}
       onSelectAll={selectAllPages}
+      selectingAll={selectingAll}
       onClearSelection={clearMultiSelection}
       listRef={listRef}
       onMutated={reload}

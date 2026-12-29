@@ -105,6 +105,7 @@ impl Fx {
             materializer: mat.clone(),
             notify: Arc::new(move |event| seen.lock().unwrap().push(event)),
             notify_held: Arc::new(|_| {}),
+            notify_paused: Arc::new(|_| {}),
         };
         let mirror = Mirror::open(pool.clone(), DEV.to_owned(), state.clone())
             .await

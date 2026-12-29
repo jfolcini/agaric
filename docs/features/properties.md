@@ -100,6 +100,7 @@ Five properties drive recurrence on a task:
 | `repeat-origin` | Links each occurrence to the first task of its chain. Set by the app. |
 
 Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
+A monthly or yearly repeat that began on the 29th, 30th or 31st falls on the last day of a shorter month and goes back to its own day after it: 31 January, 28 February, 31 March. With `.+`, which counts from the day you finish, it doesn't, nor once the first task of the chain is deleted for good.
 The next occurrence carries the task's priority, tags and properties, but not the values the app sets itself, such as `completed_at`.
 
 It also brings a copy of every line under the task, in the same order, with every task in it a TODO again; the completed one keeps its own lines and ticks, and a step left open there stays open.
@@ -179,7 +180,7 @@ Inline lines follow the same rules as imported files:
 
 - The whole line (after trimming) must be `key:: value`, a space or a tab after the `::`.
   A `::`-plus-space appearing mid-sentence, or `::` without a following space (`std::vector`), never matches.
-- Keys are 1–64 characters of letters, digits, `-` and `_`.
+- Keys are 1–64 characters of the letters a to z, digits, `-` and `_`.
   A key names the built-in key or definition it matches ignoring case and treating `-` and `_` alike, and is stored in that spelling: `Priority::` sets the priority, `due-date::` the due date.
   There are no aliases: `due::` is its own key, not `due_date`.
   A key that matches two definitions this way is kept as typed.
@@ -232,6 +233,8 @@ History lists it as *Property option renamed*, `key: old → new`.
 
 **Rename**, a new *Name* in the sheet, moves a definition and every value under it to a new key, and every tag that lists the key ([Properties for tagged blocks](tags-and-links.md)) lists the new one.
 The new key must be free in that space: not a built-in, not a key the app keeps for itself (`template`, `accent_color`, …; those are never renamed either), not declared, and not held by any block.
+Spaces in a name you type, for a new property or a renamed one, become hyphens (`Reading time` is `Reading-time`), and a name with any other sign a key cannot hold is refused under the field.
+A name that differs from a property's only in case, spaces, `-` or `_` is that property (`Due Date` is `due_date`), not a second one.
 **Merge into…** folds one definition into another of the same type: each value moves to the target key, a block that already holds the target keeps its own value and loses the merged one, and a select target gains the merged key's options it lacks; the merged definition goes away, and a tag that lists it lists the target.
 Undoing a merge restores each moved value as it was before the merge, so an edit made to it since is lost.
 A saved query or filter that names the old key in its text is not rewritten.

@@ -64,6 +64,7 @@ const mirrorStatus = (): MirrorStatus => ({
   supported: true,
   folder: adopted,
   paused: null,
+  folder_missing: false,
   diverged: [],
   failed: [],
   last_pass_ms: null,
