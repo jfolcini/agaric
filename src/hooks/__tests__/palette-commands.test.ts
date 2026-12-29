@@ -39,6 +39,7 @@ import {
   readPreference,
   writePreference,
 } from '@/lib/preferences'
+import { SETTINGS_INDEX } from '@/lib/settings-index'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -363,12 +364,11 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
     expect(useNavigationStore.getState().pendingSettingsTab).toBe(tab)
   })
 
-  it('ends with one command per Settings section, App health last', () => {
-    expect(
-      allPaletteCommands()
-        .slice(-13)
-        .map(({ id }) => id),
-    ).toEqual([
+  it('has one command per Settings section, App health last, then one per setting', () => {
+    const last = allPaletteCommands().slice(
+      allPaletteCommands().findIndex(({ id }) => id === 'settings-general'),
+    )
+    expect(last.slice(0, 13).map(({ id }) => id)).toEqual([
       'settings-general',
       'settings-appearance',
       'settings-editor',
@@ -383,6 +383,16 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
       'settings-help',
       'go-status',
     ])
+    expect(new Set(last.map(({ setting }) => setting))).toEqual(new Set(SETTINGS_INDEX))
+    expect(last).toHaveLength(SETTINGS_INDEX.length)
+    expect(new Set(last.slice(13).map(({ category }) => category))).toEqual(new Set(['setting']))
+  })
+
+  it('opens Settings on the row a setting is', () => {
+    run('setting-settings.zoomLabel')
+    const { currentView, pendingSetting } = useNavigationStore.getState()
+    expect(currentView).toBe('settings')
+    expect(pendingSetting).toMatchObject({ tab: 'appearance', labelKey: 'settings.zoomLabel' })
   })
 
   it.each([

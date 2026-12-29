@@ -147,10 +147,16 @@ test.describe('a touch phone @mobile @pages @editor @attachments', () => {
     })
   })
 
-  test('shows an image’s resize cues faintly at rest', async ({ page }) => {
+  test('has a button for an image’s size bar, and its corner faint at rest', async ({ page }) => {
     await waitForBoot(page)
     const { hint, handle } = await imageCues(page, openPageMobile)
-    await expect(hint).toHaveCSS('opacity', '0.5')
+    await expect(hint).toHaveCount(0)
     await expect(handle).toHaveCSS('opacity', '0.6')
+    const arrows = page
+      .getByTestId('image-resize-wrapper')
+      .getByRole('button', { name: 'Toggle resize toolbar' })
+    await expect(arrows).toHaveCSS('opacity', '1')
+    expect((await arrows.boundingBox())?.width).toBe(36)
+    await expect(arrows).toHaveClass(/touch-hit-area/)
   })
 })

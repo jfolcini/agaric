@@ -48,6 +48,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
+import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
@@ -246,13 +247,35 @@ export function PageHeader({
     }
   }, [pageId, title, t])
 
-  const handlePrint = useCallback(() => {
+  const openPageId = useRef<string | null>(null)
+  useEffect(() => {
+    openPageId.current = pageId
+    return () => {
+      openPageId.current = null
+    }
+  }, [pageId])
+
+  const handlePrint = useCallback(async () => {
     setKebabOpen(false)
-    // On macOS Tauri replaces `window.print` with a command call, whose promise can reject.
-    Promise.resolve(window.print() as unknown).catch((err: unknown) => {
+    if (isPrintFilling()) return
+    const toastId = notify.loading(t('pageHeader.printPreparing'))
+    await fillPageForPrint()
+    notify.dismiss(toastId)
+    if (openPageId.current !== pageId) {
+      // The reader went elsewhere meanwhile, and the print would be of that. What stays open,
+      // such as the side pane, lets its filled-in rows go.
+      window.dispatchEvent(new Event('afterprint'))
+      return
+    }
+    try {
+      // On macOS Tauri replaces `window.print` with a command call, whose promise can reject.
+      await (window.print() as unknown)
+    } catch (err) {
       logger.warn('PageHeader', 'print failed', { pageId }, err)
       notify.error(t('pageHeader.printFailed'))
-    })
+      // No print dialog came, so none will close and let the filled-in rows go.
+      window.dispatchEvent(new Event('afterprint'))
+    }
   }, [pageId, t])
 
   // The link `useDeepLinkRouter` opens, for a calendar entry or a task manager.
@@ -597,7 +620,7 @@ export function PageHeader({
         onExport={() => void handleExport()}
         onSaveMarkdownFile={() => void handleSaveMarkdownFile()}
         // Not on Android: printing there is out of scope.
-        onPrint={isAndroid() ? undefined : handlePrint}
+        onPrint={isAndroid() ? undefined : () => void handlePrint()}
         onCopyAppLink={() => void handleCopyAppLink()}
         onEditSource={handleEditSource}
         editMode={editMode}

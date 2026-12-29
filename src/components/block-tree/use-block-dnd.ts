@@ -17,6 +17,7 @@ import {
   type DragStartEvent,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
   TouchSensor,
   useSensor,
   useSensors,
@@ -32,6 +33,7 @@ import {
   useState,
 } from 'react'
 
+import { scrollBlockIntoView } from '@/components/block-tree/use-block-action-orchestration'
 import { INDENT_WIDTH } from '@/components/editor/SortableBlock'
 import { moveTasks } from '@/hooks/block-value-write'
 import type { PlacedTask } from '@/hooks/task-dates'
@@ -263,10 +265,15 @@ export function useBlockDnD({
     dropDayOf(dayDrag)?.dataset['dropDate'] ?? (ownDay || null),
   )
   const collisionDetection = useCallback<CollisionDetection>(
-    (args) =>
-      dayDrag && args.pointerCoordinates && isOffNotes(args.pointerCoordinates, dayDrag)
-        ? []
-        : closestCenter(args),
+    (args) => {
+      if (dayDrag && args.pointerCoordinates && isOffNotes(args.pointerCoordinates, dayDrag)) {
+        return []
+      }
+      // The row under the pointer first: the lifted chip is one line high, so in a tall row the
+      // middle of the row before it can be nearer than the middle of its own.
+      const under = pointerWithin(args)
+      return under.length > 0 ? under : closestCenter(args)
+    },
     [dayDrag],
   )
 
@@ -493,12 +500,19 @@ export function useBlockDnD({
 
       // On success restore focus on the dragged block so EditableBlock's
       // `isFocused` effect re-fires `scrollIntoView` and the viewport tracks it.
+      // A finger's drop only scrolls to it, unless it was being edited: the focus
+      // would bring the keyboard up over what is being arranged.
       // Only restore on success — if the move fails, leave focus cleared.
       // Terminal handler: the `.catch` below ends the chain, so callers have
       // nothing left to await or handle.
       const restoreFocusOnSuccess = (label: string, p: Promise<boolean>): void => {
         p.then((moved) => {
-          if (moved) setFocused(blockId)
+          if (!moved) return
+          if (event.activatorEvent.type === 'touchstart' && preDragFocusedId !== blockId) {
+            scrollBlockIntoView(blockId)
+          } else {
+            setFocused(blockId)
+          }
         }).catch((err: unknown) => {
           logger.warn('useBlockDnD', `${label} failed after drag — focus cleared`, { blockId }, err)
         })
