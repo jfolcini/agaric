@@ -56,7 +56,8 @@ vi.mock('@/components/editor/useLazyRovingEditor', () => ({
   }),
 }))
 
-vi.mock('@/editor/use-block-keyboard', () => ({
+vi.mock('@/editor/use-block-keyboard', async (importActual) => ({
+  ...(await importActual<typeof import('@/editor/use-block-keyboard')>()),
   useBlockKeyboard: () => {},
 }))
 
