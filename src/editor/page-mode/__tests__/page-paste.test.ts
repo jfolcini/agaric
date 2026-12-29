@@ -546,6 +546,33 @@ describe('pasting Markdown text in page mode', () => {
     }
   })
 
+  it('keeps a list pasted in a table’s cell in that cell, and its items in a list', async () => {
+    const html = (tag: string) => `<${tag}><li>pears</li><li>figs</li></${tag}>`
+    for (const tag of ['ul', 'ol']) {
+      const ed = open([
+        [A, 0, '| a | b |\n| --- | --- |\n| 1 | 2 |'],
+        [B, 0, '> - x'],
+      ])
+      const before = (text: string) => {
+        ed.state.doc.descendants((node, pos) => {
+          if (node.isText && node.text === text) ed.commands.setTextSelection(pos)
+        })
+      }
+      before('1')
+      pasteHtml(ed, html(tag), 'pears\nfigs')
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('figs'))
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, '| a | b |\n| --- | --- |\n| pears figs1 | 2 |'],
+        [B, 0, '> - x'],
+      ])
+
+      before('x')
+      pasteHtml(ed, html(tag), 'pears\nfigs')
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('figsx'))
+      expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '> - pears\n> - figsx'])
+    }
+  })
+
   it('keeps one line pasted into code as its text', () => {
     const ed = open([[A, 0, '```\ncode\n```']])
     caret(ed, 0, 0)

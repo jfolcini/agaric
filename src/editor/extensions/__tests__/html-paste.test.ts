@@ -831,6 +831,19 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     ])
   })
 
+  it('pastes an address into a table cell as text where the editor has no links', async () => {
+    editor = await buildEditor(TABLE_DOC)
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+
+    expect(paste(editor, 'https://news.example/one\nb')).toBe(true)
+
+    expect(editor.state.doc.child(0).child(1).child(0).child(0).toJSON().content).toEqual([
+      { type: 'text', text: 'onehttps://news.example/one' },
+      { type: 'hardBreak' },
+      { type: 'text', text: 'b' },
+    ])
+  })
+
   it('leaves cells to the table they are pasted in, and takes them anywhere else', async () => {
     const CELLS = '<table><tr><td>x</td><td>y</td></tr></table>'
     editor = await buildEditor(TABLE_DOC)

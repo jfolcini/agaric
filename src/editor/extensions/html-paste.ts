@@ -299,7 +299,7 @@ export function spliceAround(root: PMNode, from: number, to: number): PasteSplic
  * markdown read into them (trailing line breaks dropped), but for the lines that
  * are an address, which are links when `link`.
  */
-function literalLines(view: EditorView, text: string, link = false): Slice {
+function literalLines(view: EditorView, text: string, link?: boolean): Slice {
   const { schema } = view.state
   const hardBreak = schema.nodes['hardBreak']
   const nodes: PMNode[] = []
@@ -314,7 +314,7 @@ function literalLines(view: EditorView, text: string, link = false): Slice {
 }
 
 /** Paste `text` into the block as literal lines, replacing the selection. */
-function insertLiteralLines(view: EditorView, text: string, link = false): void {
+function insertLiteralLines(view: EditorView, text: string, link?: boolean): void {
   view.dispatch(view.state.tr.replaceSelection(literalLines(view, text, link)))
 }
 

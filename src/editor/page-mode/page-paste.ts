@@ -74,6 +74,7 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state'
+import { isInTable } from '@tiptap/pm/tables'
 import type { Mappable } from '@tiptap/pm/transform'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
@@ -538,9 +539,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       try {
         const text = await htmlToDocument(body)
         if (view.isDestroyed) return
-        // Code would break a table's row, or a list's item, in lines of its own.
-        const code = body.querySelector('pre') !== null
-        if (code && insideListOrTable(view.state.selection.$from))
+        // Code would break a table's row, or a list's item, in lines of its own; a list, only a row.
+        const breaks = body.querySelector(isInTable(view.state) ? 'pre, ul, ol' : 'pre') !== null
+        if (breaks && insideListOrTable(view.state.selection.$from))
           view.pasteText(plain || body.textContent)
         // ProseMirror's own paste reads what the conversion made of another app's HTML too.
         else pasteDocument(view, body.innerHTML, text, false)

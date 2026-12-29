@@ -202,6 +202,12 @@ const CELL_PASTES: Array<{ what: string; text: string; html?: string; becomes: s
     html: `<p>Then:</p><pre>${CODE}</pre>`,
     becomes: CODE_IN_A_CELL,
   },
+  {
+    what: 'a list from a web page',
+    text: 'apples\npears',
+    html: '<ul><li>apples</li><li>pears</li></ul>',
+    becomes: 'apples pears',
+  },
 ]
 
 test.beforeEach(async ({ page }) => {
