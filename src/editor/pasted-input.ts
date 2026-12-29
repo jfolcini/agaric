@@ -53,7 +53,7 @@ export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
  *
  * @internal Exported for testing.
  */
-export function parseUsableHtmlBody(html: string): ParentNode | null {
+export function parseUsableHtmlBody(html: string): HTMLElement | null {
   if (typeof DOMParser === 'undefined') return null
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   if (body.querySelector('*') === null) return null
@@ -103,7 +103,7 @@ export function ownCopy(html: string, plain: string): PasteInput | null {
   return { kind: 'blocks', text: copied, cut: copied === lastCut?.text ? lastCut.ids : [] }
 }
 
-/** `body` as Document text; the converter is loaded on first use. */
+/** `body` as Document text, leaving it as a web page writes it; the converter is loaded on first use. */
 export async function htmlToDocument(body: ParentNode): Promise<string> {
   const [{ createInlineTurndown }, outline] = await Promise.all([
     import('@/editor/inline-turndown'),

@@ -367,6 +367,51 @@ describe('htmlBodyToOutline — fenced code blocks (Phase 2)', () => {
   })
 })
 
+describe('htmlBodyToOutline — code and cells other programs wrote', () => {
+  const VSCODE = 'font-family: Menlo, monospace; white-space: pre;'
+  it.each([
+    ['one line of VS Code', `<div style="${VSCODE}"><div>total += x</div></div>`, 'total += x'],
+    [
+      'one line of VS Code with its line break',
+      `<div style="${VSCODE}"><div>total += x</div><br></div>`,
+      'total += x',
+    ],
+    [
+      'lines in another font',
+      '<div style="font-family: Arial; white-space: pre;"><div>a</div><div>b</div></div>',
+      'a|b',
+    ],
+    [
+      'lines in a monospace font that wrap',
+      '<div style="font-family: monospace;"><div>a</div><div>b</div></div>',
+      'a|b',
+    ],
+    [
+      'a line for each element of a code block, one empty',
+      '<pre><div>a</div><div><br></div><div><div>  b</div></div></pre>',
+      '```\na\n\n  b\n```',
+    ],
+    ['a cell of two paragraphs', '<table><tr><td><p>a</p><p>b</p></td></tr></table>', 'a|b'],
+    ['a heading cell alone', '<table><tr><th>a</th></tr></table>', 'a'],
+    [
+      'an emoji of another chat, by its name',
+      'go <img alt=":wave::skin-tone-4:" src="https://x.example/1f44b-1f3fd.png"> now',
+      'go 👋🏽 now',
+    ],
+    [
+      'a picture',
+      'go <img alt="map" src="https://x.example/a.png">',
+      'go|![map](https://x.example/a.png)',
+    ],
+  ])('%s', (_, html, blocks) => {
+    expect(
+      convert(html)
+        .map(({ content }) => content)
+        .join('|'),
+    ).toBe(blocks)
+  })
+})
+
 describe('htmlBodyToOutline — images (Phase 2)', () => {
   it('emits ![alt](src) for a block-level http(s) image', () => {
     const blocks = convert('<img src="https://x.com/c.png" alt="cat">')
