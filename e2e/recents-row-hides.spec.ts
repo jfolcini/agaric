@@ -9,7 +9,6 @@ import {
   navigateToView,
   openPage,
   runAxe,
-  seedBulkPages,
   test,
   typeSlashCommand,
   waitForBoot,
@@ -50,11 +49,14 @@ async function openLongPage(page: Page): Promise<void> {
   await expect(row(page)).toBeVisible()
 }
 
-async function openLongPages(page: Page): Promise<void> {
+async function openLongAgenda(page: Page): Promise<void> {
   await waitForBoot(page)
   await openPage(page, 'Quick Notes')
-  await seedBulkPages(page, 60)
-  await navigateToView(page, 'Pages')
+  await page.evaluate(() => {
+    const mock = window as unknown as { __addMockAgendaItems: (n: number) => string[] }
+    mock.__addMockAgendaItems(60)
+  })
+  await navigateToView(page, 'Agenda')
 }
 
 /**
@@ -171,10 +173,10 @@ const VIEWS: { name: string; open: (page: Page) => Promise<Locator> }[] = [
     },
   },
   {
-    name: 'Pages',
+    name: 'the Agenda',
     open: async (page) => {
-      await openLongPages(page)
-      return page.getByRole('grid').first()
+      await openLongAgenda(page)
+      return page.getByTestId('agenda-results-item').first()
     },
   },
 ]

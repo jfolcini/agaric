@@ -24,7 +24,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computeOverflow,
   OVERFLOW_TRIGGER_WIDTH_PX,
-  POPOVER_TRIGGER_VARIABLE_RESERVE_PX,
   type ToolbarItem,
   useToolbarOverflow,
 } from '@/hooks/useToolbarOverflow'
@@ -198,24 +197,6 @@ describe('computeOverflow', () => {
     const result = computeOverflow(items, 100, widths, 28)
     expect(result.visible.map((i) => i.key)).toEqual(['a', 's1', 'b'])
     expect(result.overflowed.map((i) => i.key)).toEqual(['c'])
-  })
-
-  it('reserves +24 px for popover-trigger items via isPopoverTrigger', () => {
-    // single popover-trigger button. Its measured base width is 30, so
-    // effective width = 30 + 24 = 54. Container = 60 → fits inline.
-    const items: ToolbarItem[] = [
-      { kind: 'button', key: 'pop', group: 0, priority: 90, isPopoverTrigger: true },
-    ]
-    const widths = new Map([['pop', 30]])
-    expect(POPOVER_TRIGGER_VARIABLE_RESERVE_PX).toBe(24)
-
-    const fits = computeOverflow(items, 60, widths, 28)
-    expect(fits.overflowed).toEqual([])
-
-    // Container = 50 → 54 doesn't fit, must overflow. Budget = 50 - 28 = 22, < 54.
-    const overflows = computeOverflow(items, 50, widths, 28)
-    expect(overflows.visible).toEqual([])
-    expect(overflows.overflowed.map((i) => i.key)).toEqual(['pop'])
   })
 
   it('returns deterministic order on repeated calls (stable)', () => {

@@ -173,7 +173,7 @@ export function ToolbarFrame({
         // Touch: pinned to the screen's foot, beside a pinned sidebar (`SidebarInset`); desktop:
         // inline, beside its editor.
         isTouch
-          ? 'fixed right-0 bottom-0 left-(--sidebar-cover,0px) z-30 gap-1 overflow-x-auto border-t py-1.5 bg-muted'
+          ? 'fixed right-0 bottom-0 left-(--sidebar-cover,0px) z-30 gap-1 overflow-x-auto border-t px-1.5 py-1.5 bg-muted'
           : // `rounded-t-md` matches the frame it heads (Edit as Markdown).
             cn('relative rounded-t-md border-b', className),
       )}

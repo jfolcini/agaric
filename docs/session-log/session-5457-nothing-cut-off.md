@@ -8,6 +8,8 @@ The fourteen boxes of #8042: what a row, a bar, a title, a sheet or a list shows
 - **Its minimum height has to be a set one.** With `min-height: auto` until the first row is there, the wrapper was as tall as the whole list for one frame, and the virtualizer mounted every row (239 of 300 tags). The spec watches the most rows any frame holds.
 - **React holds a suspended part back for 300 ms** however fast its chunk comes, so fetching the chunk ahead is not enough: the component has to come through `lazyWithPreload`'s synchronous thenable. `lazyPart` does both.
 - **"Sync" in every language.** The issue asked for the short label in German. The layout test showed the state cut off beside *Sincronizar* and *Synchroniser* as well.
+- **A bar that fits by two mistakes.** The formatting bar left out the gaps between its buttons and most of its More button, and added 24 px each for a badge *Format* and *Turn into* no longer have. On a phone the two nearly cancelled out, at 600 and 820 px the More button hung over the edge. Counting only the gaps took Outdent off the bar at 412 px, so the reserve went as well.
+- **An instant popover meets the closing one.** A date pressed within about 80 ms of an Escape in the Agenda's *View* closes again, as the closing popover takes the focus back. `main` does so from the second opening on; the 300 ms wait hid it for the first. `ungroupAgenda` waits until the popover is gone.
 - **The performance API keeps 250 entries.** The dev server and the bundle both load more files than that, so a spec that looks for a late chunk there never finds it; `waitForResponse` does.
 
 ## Choices
@@ -28,4 +30,6 @@ The fourteen boxes of #8042: what a row, a bar, a title, a sheet or a list shows
 
 - `AppSidebar.test.tsx`, `App.test.tsx`, `sync-happy-paths`, `sync-events` and `sheets-drawer-rows`: the Sync row's long words.
 - `phone-view-headers`: the page scrolling around the list of Pages.
+- `recents-row-hides`: over Pages the row left when the page round the list scrolled. The case is the Agenda now, whose page still scrolls; a list with its own scroller never moved the row.
+- `useToolbarOverflow.test.ts`: the test of the 24 px reserve went with it.
 - `block-ref-chip-css.test.ts`: takes a length in `min(…)`.

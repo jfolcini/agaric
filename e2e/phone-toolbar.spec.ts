@@ -69,7 +69,11 @@ async function reopen(page: Page, title: string): Promise<void> {
 
 // New line stays on a phone's bar: its keyboard has no key for a line break.
 const PHONES = [
-  { name: 'Pixel 7', width: 412, onBar: ['Make this a task', 'Indent', 'Outdent', 'New line'] },
+  {
+    name: 'Pixel 7',
+    width: 412,
+    onBar: ['Make this a task', 'Cycle priority', 'Indent', 'Outdent', 'New line'],
+  },
   { name: 'Galaxy S8', width: 360, onBar: ['Make this a task', 'Indent', 'New line'] },
 ] as const
 

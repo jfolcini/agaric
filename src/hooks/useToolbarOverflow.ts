@@ -44,13 +44,6 @@ export const OVERFLOW_TRIGGER_WIDTH_PX = 28
 /** The same button on touch, as tall and wide as a finger needs (`--touch-target`). */
 export const TOUCH_OVERFLOW_TRIGGER_WIDTH_PX = 44
 
-/**
- * Reserve added to popover-trigger items (heading, code block) to absorb
- * width drift caused by the variable inner badge (level number /
- * Language label).
- */
-export const POPOVER_TRIGGER_VARIABLE_RESERVE_PX = 24
-
 export interface ToolbarItemBase {
   /** Stable identifier — used as React key + sentinel data attribute. */
   key: string
@@ -63,7 +56,6 @@ export interface ToolbarItemBase {
 export type ToolbarItem =
   | (ToolbarItemBase & {
       kind: 'button'
-      isPopoverTrigger?: boolean
       /** In the overflow menu whatever the width. */
       inMore?: boolean
     })
@@ -108,13 +100,7 @@ export function computeOverflow<T extends ToolbarItem>(
   }
 
   // ── Helpers ───────────────────────────────────────────────────────
-  const widthOf = (item: T): number => {
-    const base = (itemWidths.get(item.key) ?? 0) + gap
-    if (item.kind === 'button' && item.isPopoverTrigger) {
-      return base + POPOVER_TRIGGER_VARIABLE_RESERVE_PX
-    }
-    return base
-  }
+  const widthOf = (item: T): number => (itemWidths.get(item.key) ?? 0) + gap
 
   /** Count of kept (non-dropped) buttons across the whole list. */
   const countKeptButtons = (droppedKeys: Set<string>): number => {

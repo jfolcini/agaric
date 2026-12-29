@@ -12,6 +12,7 @@ import {
   activeSheet,
   emitMockEvent,
   expect,
+  focusBlock,
   expect44,
   ipc,
   keepSyncChannels,
@@ -530,6 +531,22 @@ test.describe('The bars of a tablet @pages @journal @mobile', () => {
     await close.click({ position: { x: 3, y: 3 } })
     await expect(strip).toHaveCount(0)
   })
+
+  for (const width of [600, 820]) {
+    test(`the More button of a block's toolbar is whole at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1180 })
+      await waitForBoot(page)
+      await focusBlock(page, 0)
+      const bar = await page.getByTestId('formatting-toolbar').boundingBox()
+      const more = page.getByTestId('formatting-toolbar').getByRole('button', { name: 'More' })
+      await expect
+        .poll(async () => {
+          const box = await more.boundingBox()
+          return (bar?.x ?? 0) + (bar?.width ?? 0) - (box?.x ?? 0) - (box?.width ?? 0)
+        })
+        .toBeGreaterThanOrEqual(0)
+    })
+  }
 
   test('Today keeps clear of the edges of the bar', async ({ page }) => {
     await waitForBoot(page)
