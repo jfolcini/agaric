@@ -42,17 +42,17 @@ mod tests {
         // either error path (no `++` loop, no overflow), so we unwrap the
         // outer `Result` once and pattern-match the `Option` as before.
         assert_eq!(
-            shift_date("2025-06-15", "daily").unwrap(),
+            shift_date("2025-06-15", "daily", None).unwrap(),
             Some("2025-06-16".into()),
             "daily should shift by one day"
         );
         assert_eq!(
-            shift_date("2025-06-15", "weekly").unwrap(),
+            shift_date("2025-06-15", "weekly", None).unwrap(),
             Some("2025-06-22".into()),
             "weekly should shift by seven days"
         );
         assert_eq!(
-            shift_date("2025-06-15", "+3d").unwrap(),
+            shift_date("2025-06-15", "+3d", None).unwrap(),
             Some("2025-06-18".into()),
             "+3d should shift by three days"
         );
@@ -69,7 +69,7 @@ mod tests {
         // Two `unwrap`s: the outer one peels the new `Result<_, AppError>` (the
         // `.+` arm cannot raise the `++` overflow / cap errors), the inner one
         // peels the `Option<String>` parse-success channel.
-        let result = shift_date("2020-01-01", ".+weekly").unwrap().unwrap();
+        let result = shift_date("2020-01-01", ".+weekly", None).unwrap().unwrap();
         assert_eq!(
             result, expected_str,
             ".+weekly should shift from today, not from 2020-01-01"
@@ -79,7 +79,7 @@ mod tests {
         let expected_daily = (today + chrono::Duration::days(1))
             .format("%Y-%m-%d")
             .to_string();
-        let result_daily = shift_date("2020-01-01", ".+daily").unwrap().unwrap();
+        let result_daily = shift_date("2020-01-01", ".+daily", None).unwrap().unwrap();
         assert_eq!(
             result_daily, expected_daily,
             ".+daily should shift from today"
@@ -89,7 +89,7 @@ mod tests {
         let expected_3d = (today + chrono::Duration::days(3))
             .format("%Y-%m-%d")
             .to_string();
-        let result_3d = shift_date("2020-01-01", ".+3d").unwrap().unwrap();
+        let result_3d = shift_date("2020-01-01", ".+3d", None).unwrap().unwrap();
         assert_eq!(result_3d, expected_3d, ".+3d should shift from today");
     }
 
@@ -105,7 +105,7 @@ mod tests {
         // Two `unwrap`s after: outer for `Result`,
         // inner for `Option<String>`. A 21-day origin is well under the
         // 10 000-iteration cap so the `++` arm returns `Ok(Some(_))`.
-        let result = shift_date(&past_str, "++weekly").unwrap().unwrap();
+        let result = shift_date(&past_str, "++weekly", None).unwrap().unwrap();
         let result_date = chrono::NaiveDate::parse_from_str(&result, "%Y-%m-%d").unwrap();
 
         assert!(
@@ -131,7 +131,7 @@ mod tests {
         let past_str = past.format("%Y-%m-%d").to_string();
 
         // Same double-unwrap as above (outer `Result`, inner `Option`).
-        let result = shift_date(&past_str, "++daily").unwrap().unwrap();
+        let result = shift_date(&past_str, "++daily", None).unwrap().unwrap();
         let result_date = chrono::NaiveDate::parse_from_str(&result, "%Y-%m-%d").unwrap();
 
         assert!(
@@ -159,7 +159,7 @@ mod tests {
     fn shift_date_once_monthly_clamps_day() {
         // Jan 31 + 1 month → Feb 28 (non-leap)
         let base = chrono::NaiveDate::from_ymd_opt(2025, 1, 31).unwrap();
-        let result = shift_date_once(base, "monthly").unwrap();
+        let result = shift_date_once(base, "monthly", None).unwrap();
         assert_eq!(
             result,
             chrono::NaiveDate::from_ymd_opt(2025, 2, 28).unwrap(),
@@ -172,17 +172,17 @@ mod tests {
         let base = chrono::NaiveDate::from_ymd_opt(2025, 6, 15).unwrap();
 
         assert_eq!(
-            shift_date_once(base, "3d"),
+            shift_date_once(base, "3d", None),
             Some(chrono::NaiveDate::from_ymd_opt(2025, 6, 18).unwrap()),
             "3d should shift by three days"
         );
         assert_eq!(
-            shift_date_once(base, "2w"),
+            shift_date_once(base, "2w", None),
             Some(chrono::NaiveDate::from_ymd_opt(2025, 6, 29).unwrap()),
             "2w should shift by two weeks"
         );
         assert_eq!(
-            shift_date_once(base, "2m"),
+            shift_date_once(base, "2m", None),
             Some(chrono::NaiveDate::from_ymd_opt(2025, 8, 15).unwrap()),
             "2m should shift by two months"
         );
@@ -311,7 +311,7 @@ mod tests {
 
         for (y, m, d, rule, expected, desc) in cases {
             let base = chrono::NaiveDate::from_ymd_opt(*y, *m, *d).unwrap();
-            let actual = shift_date_once(base, rule);
+            let actual = shift_date_once(base, rule, None);
             let expected_date =
                 expected.map(|(ey, em, ed)| chrono::NaiveDate::from_ymd_opt(ey, em, ed).unwrap());
             assert_eq!(actual, expected_date, "{desc}");
@@ -326,17 +326,17 @@ mod tests {
         // signals. The compute caller treats `Ok(None)` as "skip the shift
         // silently", preserving the pre-fix behaviour for these cases.
         assert_eq!(
-            shift_date("not-a-date", "daily").unwrap(),
+            shift_date("not-a-date", "daily", None).unwrap(),
             None,
             "invalid date should return Ok(None)"
         );
         assert_eq!(
-            shift_date("2025-06-15", "xyz").unwrap(),
+            shift_date("2025-06-15", "xyz", None).unwrap(),
             None,
             "unknown interval should return Ok(None)"
         );
         assert_eq!(
-            shift_date("2025-06-15", "").unwrap(),
+            shift_date("2025-06-15", "", None).unwrap(),
             None,
             "empty rule should return Ok(None)"
         );
@@ -357,7 +357,7 @@ mod tests {
     #[test]
     fn shift_date_plus_plus_malformed_interval_is_ok_none_3281() {
         for rule in ["++2weeks", "++xyz", "++0d", "++-3d", "++5x", "++w"] {
-            let got = shift_date("2026-08-01", rule);
+            let got = shift_date("2026-08-01", rule, None);
             assert!(
                 matches!(got, Ok(None)),
                 "#3281: malformed `{rule}` must be Ok(None) (a parse error), \
@@ -373,14 +373,14 @@ mod tests {
     fn shift_date_plus_plus_real_overflow_still_errs_3281() {
         // `in_calendar_rail` rejects the shifted date, so `shift_date_once`
         // returns `None` for a genuine arithmetic/rail reason.
-        let overflow = shift_date("262142-01-01", "++1y");
+        let overflow = shift_date("262142-01-01", "++1y", None);
         assert!(
             overflow.is_err(),
             "#3281: genuine date-arithmetic overflow must stay an Err, got {overflow:?}"
         );
         // `+1d` from 1900 (inside the calendar rail) burns the whole
         // 10 000-iteration budget without catching up to today.
-        let cap = shift_date("1900-01-01", "++1d");
+        let cap = shift_date("1900-01-01", "++1d", None);
         assert!(
             cap.is_err(),
             "#3281: the 10 000-iteration cap must stay an Err, got {cap:?}"
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn shift_date_yearly_is_supported_3281() {
         assert_eq!(
-            shift_date("2026-08-01", "yearly").unwrap(),
+            shift_date("2026-08-01", "yearly", None).unwrap(),
             Some("2027-08-01".into()),
             "#3281: bare `yearly` (written by /repeat-yearly) must shift by one year"
         );
@@ -406,7 +406,7 @@ mod tests {
         // that is a separate change.
         // Leap-day clamp, matching the `+1y` arm's documented behaviour.
         assert_eq!(
-            shift_date("2024-02-29", "yearly").unwrap(),
+            shift_date("2024-02-29", "yearly", None).unwrap(),
             Some("2025-02-28".into()),
             "#3281: `yearly` must clamp Feb 29 like `+1y`"
         );
@@ -415,53 +415,57 @@ mod tests {
     #[test]
     fn shift_date_monthly_from_string() {
         assert_eq!(
-            shift_date("2025-01-31", "monthly").unwrap(),
+            shift_date("2025-01-31", "monthly", None).unwrap(),
             Some("2025-02-28".into()),
             "Jan 31 monthly should clamp to Feb 28"
         );
         assert_eq!(
-            shift_date("2025-06-15", "monthly").unwrap(),
+            shift_date("2025-06-15", "monthly", None).unwrap(),
             Some("2025-07-15".into()),
             "Jun 15 monthly should yield Jul 15"
         );
     }
 
+    /// The vectors of the mock's port (`src/lib/tauri-mock/__tests__/recurrence.test.ts`).
     #[test]
-    fn monthly_clamp_is_sticky_three_step_chain() {
-        // The month-end clamp is INTENTIONALLY sticky (Org-mode
-        // in-place shift). Each recurrence step shifts the PREVIOUS shifted
-        // date — not the series origin — so once Jan-31 clamps to Feb-28 the
-        // day-of-month is never restored to 31. This test pins the full
-        // three-step chain so a future "restore the original day" change
-        // cannot silently regress the documented behavior.
-        //
-        // Step 1: Jan-31 → Feb-28 (clamp; Feb 2025 is non-leap, max day 28).
-        let step1 = shift_date("2025-01-31", "monthly")
-            .expect("monthly parses cleanly")
-            .expect("monthly yields a date");
-        assert_eq!(step1, "2025-02-28", "Jan-31 monthly clamps to Feb-28");
-
-        // Step 2: base is the *clamped* Feb-28, so this yields Mar-28 — NOT
-        // Mar-31. This is the crux of the sticky behavior.
-        let step2 = shift_date(&step1, "monthly")
-            .expect("monthly parses cleanly")
-            .expect("monthly yields a date");
+    fn a_series_begun_on_a_month_end_goes_back_to_it_8023() {
+        for (date, rule, first, expected) in [
+            ("2025-02-28", "monthly", "2025-01-31", "2025-03-31"),
+            ("2025-04-30", "monthly", "2025-01-31", "2025-05-31"),
+            ("2025-02-28", "+1m", "2025-01-30", "2025-03-30"),
+            ("2026-11-30", "+3m", "2025-08-31", "2027-02-28"),
+            ("2027-02-28", "+1y", "2024-02-29", "2028-02-29"),
+            // The first task began on an earlier day.
+            ("2025-02-28", "monthly", "2025-01-15", "2025-03-28"),
+            // No longer on a month's last day.
+            ("2025-03-15", "monthly", "2025-01-31", "2025-04-15"),
+        ] {
+            assert_eq!(
+                shift_date(date, rule, Some(first)).unwrap(),
+                Some(expected.into()),
+                "{date} {rule}, begun on {first}"
+            );
+        }
+        let clamped = shift_date("2025-02-28", "monthly", None).unwrap();
         assert_eq!(
-            step2, "2025-03-28",
-            "sticky clamp: Feb-28 monthly must yield Mar-28, NOT Mar-31"
+            clamped,
+            Some("2025-03-28".into()),
+            "with the first task gone the clamped day stays"
         );
-        assert_ne!(
-            step2, "2025-03-31",
-            "day-31 must NOT be restored after the Feb clamp (Org-mode in-place shift)"
-        );
+    }
 
-        // Step 3: Mar-28 → Apr-28, confirming the clamped day persists.
-        let step3 = shift_date(&step2, "monthly")
-            .expect("monthly parses cleanly")
-            .expect("monthly yields a date");
+    /// `++` steps through the clamped months; `.+` starts over from today.
+    #[test]
+    fn only_catching_up_takes_the_first_day_8023() {
+        use chrono::{Datelike, Local, NaiveDate};
+        let caught_up = shift_date("2020-02-29", "++monthly", Some("2020-01-31"));
+        let day: NaiveDate = caught_up.unwrap().unwrap().parse().unwrap();
+        assert_eq!(day.day(), days_in_month(day.year(), day.month()));
+
+        let today = Local::now().date_naive();
         assert_eq!(
-            step3, "2025-04-28",
-            "sticky clamp persists: Mar-28 monthly yields Apr-28"
+            shift_date("2020-01-31", ".+monthly", Some("2020-01-31")).unwrap(),
+            shift_date_once(today, "monthly", None).map(|d| d.to_string())
         );
     }
 
@@ -471,7 +475,7 @@ mod tests {
         // Exercises the `month == 12` branch in `shift_by_months` that sets
         // month = 1 and increments the year.
         let base = chrono::NaiveDate::from_ymd_opt(2025, 12, 31).unwrap();
-        let result = shift_date_once(base, "monthly").unwrap();
+        let result = shift_date_once(base, "monthly", None).unwrap();
         assert_eq!(
             result,
             chrono::NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(),
@@ -483,13 +487,13 @@ mod tests {
     fn shift_date_monthly_december_rolls_year() {
         // End-to-end string path for the December → January year rollover.
         assert_eq!(
-            shift_date("2025-12-15", "monthly").unwrap(),
+            shift_date("2025-12-15", "monthly", None).unwrap(),
             Some("2026-01-15".into()),
             "monthly shift from 2025-12-15 must produce 2026-01-15"
         );
         // Also pin the mid-month case from shift_date_once above via the string API.
         assert_eq!(
-            shift_date("2025-12-31", "monthly").unwrap(),
+            shift_date("2025-12-31", "monthly", None).unwrap(),
             Some("2026-01-31".into()),
             "monthly shift from 2025-12-31 must produce 2026-01-31"
         );
@@ -503,7 +507,7 @@ mod tests {
     fn shift_date_once_months_normal() {
         // 2026-01 + 3 months = 2026-04
         let base = chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
-        let result = shift_date_once(base, "3m");
+        let result = shift_date_once(base, "3m", None);
         assert_eq!(
             result,
             Some(chrono::NaiveDate::from_ymd_opt(2026, 4, 15).unwrap()),
@@ -515,7 +519,7 @@ mod tests {
     fn shift_date_once_months_year_rollover() {
         // 2026-11 + 3 months = 2027-02
         let base = chrono::NaiveDate::from_ymd_opt(2026, 11, 15).unwrap();
-        let result = shift_date_once(base, "3m");
+        let result = shift_date_once(base, "3m", None);
         assert_eq!(
             result,
             Some(chrono::NaiveDate::from_ymd_opt(2027, 2, 15).unwrap()),
@@ -527,7 +531,7 @@ mod tests {
     fn shift_date_once_months_extreme_positive_returns_none() {
         // +100000 months should exceed the 2200 year cap
         let base = chrono::NaiveDate::from_ymd_opt(2025, 6, 15).unwrap();
-        let result = shift_date_once(base, "100000m");
+        let result = shift_date_once(base, "100000m", None);
         assert_eq!(
             result, None,
             "Extreme positive month shift should return None"
@@ -538,7 +542,7 @@ mod tests {
     fn shift_date_once_months_extreme_negative_returns_none() {
         // -100000 months should go below the 1900 year floor
         let base = chrono::NaiveDate::from_ymd_opt(2025, 6, 15).unwrap();
-        let result = shift_date_once(base, "-100000m");
+        let result = shift_date_once(base, "-100000m", None);
         assert_eq!(
             result, None,
             "Extreme negative month shift should return None"
@@ -554,7 +558,7 @@ mod tests {
         // Rejection stays on the `Ok(None)` channel.
         for rule in ["-1d", "-1w", "-1m", "-3w", "-2m", "-7d"] {
             assert_eq!(
-                shift_date("2025-06-15", rule).unwrap(),
+                shift_date("2025-06-15", rule, None).unwrap(),
                 None,
                 "negative interval {rule} must be rejected"
             );
@@ -569,7 +573,7 @@ mod tests {
         // Zero-count rejection stays on `Ok(None)`.
         for rule in ["0d", "0w", "0m", "+0d", "+0w", "+0m"] {
             assert_eq!(
-                shift_date("2025-06-15", rule).unwrap(),
+                shift_date("2025-06-15", rule, None).unwrap(),
                 None,
                 "zero interval {rule} must be rejected"
             );
@@ -590,7 +594,7 @@ mod tests {
         // Malformed-rule rejection stays on `Ok(None)`.
         for rule in ["5x", "w", "3.5d", "invalid"] {
             assert_eq!(
-                shift_date("2025-06-15", rule).unwrap(),
+                shift_date("2025-06-15", rule, None).unwrap(),
                 None,
                 "malformed interval {rule} must be rejected"
             );

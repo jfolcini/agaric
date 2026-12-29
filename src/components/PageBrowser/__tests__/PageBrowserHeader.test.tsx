@@ -48,7 +48,7 @@ function makeProps(overrides: Partial<PageBrowserHeaderProps> = {}): PageBrowser
     activeSavedView: null,
     onApplySavedView: vi.fn(),
     onDeleteSavedView: vi.fn(),
-    onSaveCurrentView: vi.fn(),
+    onSaveCurrentView: vi.fn(async () => null),
     ...overrides,
   }
 }

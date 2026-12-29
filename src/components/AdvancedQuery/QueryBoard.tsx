@@ -43,6 +43,7 @@ import {
   QueryResultRowContent,
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
+import { QueryResultTarget } from '@/components/query/QueryResultTarget'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -185,48 +186,50 @@ function BoardCard({
           />
         </div>
       )}
-      <button
-        type="button"
-        className={cn(
-          'flex min-w-0 flex-1 cursor-pointer flex-col gap-y-1 rounded-lg p-3 text-left text-sm transition-colors hover:bg-muted/40 focus-ring-visible coarse:[-webkit-touch-callout:none]',
-          block.todo_state && 'pl-1.5',
-        )}
-        data-testid="query-board-card"
-        data-board-card
-        data-block-id={block.id}
-        tabIndex={tabIndex}
-        // The name carries what the card shows: the state, the text, the marks, the page.
-        aria-label={[block.todo_state, title, ...markNames(block), pageTitle]
-          .filter(Boolean)
-          .join(' ')}
-        onClick={() => {
-          if (block.page_id) onNavigate?.(block.page_id, pageTitles.get(block.page_id))
-        }}
-        {...listeners}
-      >
-        <span id={textId} className="line-clamp-3 font-note">
-          <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
-          {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
-        </span>
-        {(pageTitle || hasTaskMarks(block)) && (
-          <span className="flex max-w-full flex-wrap items-center gap-1.5">
-            {/* Pictures: the card is one button. */}
-            <TaskRowMarks
-              task={null}
-              taskState={block.todo_state}
-              priority={block.priority}
-              dueDate={block.due_date}
-              scheduledDate={block.scheduled_date}
-            />
-            {pageTitle && (
-              <span className="min-w-0 truncate text-xs text-muted-foreground">
-                <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
-                {pageTitle}
-              </span>
-            )}
+      <QueryResultTarget block={block} pageTitle={pageTitles.get(block.page_id ?? '') ?? title}>
+        <button
+          type="button"
+          className={cn(
+            'flex min-w-0 flex-1 cursor-pointer flex-col gap-y-1 rounded-lg p-3 text-left text-sm transition-colors hover:bg-muted/40 focus-ring-visible coarse:[-webkit-touch-callout:none]',
+            block.todo_state && 'pl-1.5',
+          )}
+          data-testid="query-board-card"
+          data-board-card
+          data-block-id={block.id}
+          tabIndex={tabIndex}
+          // The name carries what the card shows: the state, the text, the marks, the page.
+          aria-label={[block.todo_state, title, ...markNames(block), pageTitle]
+            .filter(Boolean)
+            .join(' ')}
+          onClick={() => {
+            if (block.page_id) onNavigate?.(block.page_id, pageTitles.get(block.page_id))
+          }}
+          {...listeners}
+        >
+          <span id={textId} className="line-clamp-3 font-note">
+            <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
+            {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
           </span>
-        )}
-      </button>
+          {(pageTitle || hasTaskMarks(block)) && (
+            <span className="flex max-w-full flex-wrap items-center gap-1.5">
+              {/* Pictures: the card is one button. */}
+              <TaskRowMarks
+                task={null}
+                taskState={block.todo_state}
+                priority={block.priority}
+                dueDate={block.due_date}
+                scheduledDate={block.scheduled_date}
+              />
+              {pageTitle && (
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
+                  {pageTitle}
+                </span>
+              )}
+            </span>
+          )}
+        </button>
+      </QueryResultTarget>
       <MoveCardMenu targets={targets} tabIndex={tabIndex} onMove={onMove} />
     </li>
   )
@@ -410,6 +413,8 @@ function QueryBoardColumn({
 
       {!error && !isEmpty && (
         <ScrollArea
+          // The cards take the column's width: Radix lays its content out as a table, as wide as its longest line.
+          viewportClassName="[&>div]:!block"
           className={cn('max-h-[70vh]', loading && 'pointer-events-none opacity-60')}
           aria-busy={loading}
         >
@@ -460,14 +465,16 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
   const targets = labelled.filter((target) => target.column.kind !== 'other')
 
   // A card that moves takes its buttons away under the focus.
-  const focusColumn = (id: string) =>
-    boardRef.current?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(id)}"]`)?.focus()
+  const focusColumn = (id: string, options?: FocusOptions) =>
+    boardRef.current
+      ?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(id)}"]`)
+      ?.focus(options)
 
   // The menu's pick and a drop both end here.
-  const move = (from: BoardColumn, block: BlockRow, target: MoveTarget) => {
+  const move = (from: BoardColumn, block: BlockRow, target: MoveTarget, focus?: FocusOptions) => {
     // The column it left takes the focus, or the one it went to when the last
     // card out of "Other values" removes that column.
-    focusColumn(from.kind === 'other' ? target.column.id : from.id)
+    focusColumn(from.kind === 'other' ? target.column.id : from.id, focus)
     void writeBlockValue(block, target.column, {
       done: t('advancedQuery.board.moved', { column: target.label }),
       failed: t('advancedQuery.board.moveFailed'),
@@ -485,7 +492,8 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
     const card = active.data.current as CardDrag | undefined
     const target = targets.find((candidate) => candidate.column.id === over?.id)
     if (card === undefined || target === undefined || target.column.id === card.from.id) return
-    move(card.from, card.block, target)
+    // The card is under the pointer: the board stays there.
+    move(card.from, card.block, target, { preventScroll: true })
   }
 
   return (
@@ -509,7 +517,7 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
       )}
     >
       <ScrollArea orientation="horizontal" data-testid="query-board" viewportRef={viewportRef}>
-        <div ref={boardRef} className="flex items-start gap-3 pb-3">
+        <div ref={boardRef} className="flex min-h-[50vh] items-stretch gap-3 pb-3">
           {labelled.map(({ column, label }) => (
             <QueryBoardColumn
               key={column.id}

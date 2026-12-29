@@ -142,6 +142,18 @@ async function nameRefused(spaceId: string, exceptId: string | null, name: strin
   )
 }
 
+async function writePayload(id: string, payload: SavedViewPayload): Promise<void> {
+  unwrap(
+    await commands.setProperty(id, SAVED_VIEW_PROPERTY_KEY, {
+      value_text: encodeSavedView(payload),
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    }),
+  )
+}
+
 /**
  * Callers check that `name` is free first: `create_page_in_space` resolves a
  * title a page already holds to that page, and stamping it would hide
@@ -155,15 +167,7 @@ async function createViewPage(
 ): Promise<SavedView> {
   const id = unwrap(await commands.createPageInSpace(null, name, spaceId))
   try {
-    unwrap(
-      await commands.setProperty(id, SAVED_VIEW_PROPERTY_KEY, {
-        value_text: encodeSavedView(payload),
-        value_num: null,
-        value_date: null,
-        value_ref: null,
-        value_bool: null,
-      }),
-    )
+    await writePayload(id, payload)
   } catch (err) {
     // Without its property the page would be a plain empty page in every list.
     unwrap(await commands.deleteBlock(id))
@@ -182,6 +186,12 @@ export async function saveView(
   const view = await createViewPage(spaceId, name, payload)
   invalidateSavedViews()
   return view
+}
+
+/** Make `payload` what view `id` holds, under the name it has. */
+export async function updateSavedView(id: string, payload: SavedViewPayload): Promise<void> {
+  await writePayload(id, payload)
+  invalidateSavedViews()
 }
 
 /** Rename view `id` of `spaceId`; `false` when the name is taken there or is a date. */

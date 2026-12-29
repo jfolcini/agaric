@@ -25,7 +25,7 @@ beforeEach(async () => {
 })
 
 function header(): HTMLElement {
-  return within(screen.getByTestId('query-result')).getAllByRole('button')[0] as HTMLElement
+  return screen.getByTestId('query-result').firstElementChild as HTMLElement
 }
 
 describe('QueryResult in the search syntax', () => {

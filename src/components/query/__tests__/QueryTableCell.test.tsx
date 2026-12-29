@@ -19,6 +19,7 @@ import type { TableColumn } from '@/components/query/ColumnHeadings'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { formatCompactDate } from '@/lib/date-utils'
 import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -177,7 +178,7 @@ describe('a query table cell against the mock backend', () => {
     await user.clear(screen.getByRole('textbox'))
     await user.keyboard('2026-12-01{Enter}')
 
-    const cell = await editCell(due, '2026-12-01')
+    const cell = await editCell(due, formatCompactDate('2026-12-01'))
     expect(cell).toHaveFocus()
     expect(writes()).toEqual(['set_property'])
 
@@ -211,6 +212,53 @@ describe('a query table cell against the mock backend', () => {
       t('queryResult.cell.updated', { column: 'Owner' }),
       expect.objectContaining({ action: expect.anything() }),
     )
+  })
+
+  it('draws a yes/no value as a checkbox that one press writes, with no editor', async () => {
+    await invoke('create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'billable',
+      valueType: 'boolean',
+      options: null,
+      multiple: false,
+    })
+    mockedInvoke.mockClear()
+    const user = userEvent.setup()
+    const { container } = render(<QueryResult expression={`${QUERY} columns:billable`} />)
+    await screen.findByRole('button', { name: 'Weekly standup notes' })
+    const checkbox = () =>
+      within(row('Weekly standup notes')).getByRole('checkbox', { name: 'Billable' })
+
+    // Nobody has said yet, which is neither yes nor no.
+    expect(checkbox()).toBePartiallyChecked()
+    expect(await axe(container)).toHaveNoViolations()
+    await user.click(checkbox())
+    await waitFor(() => expect(checkbox()).toBeChecked())
+    await user.click(checkbox())
+    await waitFor(() => expect(checkbox()).toHaveAttribute('aria-checked', 'false'))
+    expect(writes()).toEqual(['set_property', 'set_property'])
+    expect(toast).toHaveBeenLastCalledWith(
+      t('queryResult.cell.updated', { column: 'Billable' }),
+      expect.objectContaining({ action: expect.anything() }),
+    )
+  })
+
+  it('keeps a value that is no yes or no readable beside its checkbox', async () => {
+    await invoke('set_property', {
+      blockId: SEED_IDS.BLOCK_MTG_1,
+      key: 'billable',
+      value: { value_text: 'ask Ann' },
+    })
+    await invoke('create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'billable',
+      valueType: 'boolean',
+      options: null,
+      multiple: false,
+    })
+    render(<QueryResult expression={`${QUERY} columns:billable`} />)
+    const cell = (await screen.findByText('ask Ann')).closest('td') as HTMLElement
+    expect(within(cell).getByRole('checkbox', { name: 'Billable' })).toBePartiallyChecked()
   })
 
   // A key that holds several values: the cell shows the items and edits

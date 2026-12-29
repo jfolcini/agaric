@@ -1012,6 +1012,38 @@ describe('StaticBlock', () => {
       expect(onFocus).toHaveBeenCalledWith('B1')
     })
 
+    it('query-block variant: a press on the header edits it, one on a result opens the result', async () => {
+      const onFocus = vi.fn()
+      const onNavigate = vi.fn()
+      const user = userEvent.setup()
+      stubInvoke(mockedInvoke, {
+        list_tags_by_prefix: () => [],
+        batch_resolve: () => [],
+        run_advanced_query: () => ({
+          rows: [makeBlockRow({ id: 'R1', content: 'A result', page_id: 'P1' })],
+          nextCursor: null,
+          hasMore: false,
+          totalCount: 1,
+        }),
+      })
+      const { container } = render(
+        <StaticBlock
+          blockId="B1"
+          content="{{query type:tag expr:project}}"
+          onFocus={onFocus}
+          onNavigate={onNavigate}
+        />,
+      )
+      await user.click(await screen.findByText('A result'))
+      expect(onNavigate).toHaveBeenCalledWith('P1')
+      expect(onFocus).not.toHaveBeenCalled()
+
+      await user.click(screen.getByText('expr: project'))
+      expect(onFocus).toHaveBeenCalledWith('B1')
+      expect(onNavigate).toHaveBeenCalledTimes(1)
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
     it('query-block variant: clicking the chevron toggle does NOT call onFocus', async () => {
       stubEmptyQuery()
       // The capture handler must yield the click to real <button> / <a> /

@@ -249,7 +249,7 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
   ([`src-tauri/src/commands/advanced_query.rs`](../../src-tauri/src/commands/advanced_query.rs))
   is a thin IPC wrapper over `query::compile_and_run`
   ([`src-tauri/agaric-store/src/query/engine.rs`](../../src-tauri/agaric-store/src/query/engine.rs)).
-- **Request:** `AdvancedQueryRequest { space_id, filter, sort, cursor, limit, fulltext, group_by, aggregates }`.
+- **Request:** `AdvancedQueryRequest { space_id, filter, sort, cursor, limit, fulltext, group_by, aggregates, in_groups }`.
   `filter` is a `FilterExpr` defaulting to `And { children: [] }` (the TRUE
   expression → every block in the space but template pages and their blocks,
   the journal template's tasks, and saved views). `fulltext`, `group_by` and `aggregates` are optional.
@@ -259,7 +259,9 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
   the bucket page and `rows` stays empty. `GroupSpec::inner` splits each bucket
   by a second key into its own `groups` (at most `SUBGROUP_PREVIEW`, with
   `group_count` for the rest), and `GroupSpec::sort` orders both levels by the
-  row count or by one of the request's aggregates.
+  row count or by one of the request's aggregates. A bucket's `members` are its
+  first `GROUP_MEMBER_PREVIEW` rows; a flat request naming the bucket in
+  `in_groups` (one pair of key and value per level) has all of them.
 
 ### Pipeline
 
