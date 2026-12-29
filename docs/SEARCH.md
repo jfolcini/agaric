@@ -53,17 +53,19 @@ Unlike the Search view it tells accents apart: `cafe` does not find *café*.
 
 Find searches every block of the page, including rows scrolled away and the children of collapsed blocks, but not buttons or the References sections.
 Moving to a match expands and scrolls to it.
+The first match shown is the next one from your cursor, or from the top of what you see when the cursor is elsewhere; a match you step to is where the next words start from.
+Words that are not found, or deleted again, take the page back to where it was.
 In page mode and the journal's month grid it searches the visible text.
 
 ### Bindings
 
 | Key | Action |
 |---|---|
-| `Ctrl+F` | Open the find bar. The selected text, if any, becomes the query; otherwise the previous query comes back. |
+| `Ctrl+F` | Open the find bar. The selected text, if any, becomes the query; otherwise the previous query comes back. In the open bar it selects the words, to type new ones over. |
 | `Ctrl+Shift+F` | Open the Search view. |
 | `F3` / `Shift+F3` | Next / previous match while the bar is open, even with focus outside it. |
 | `Enter` / `Shift+Enter` | Next / previous match from the bar's input. |
-| `Esc` or the bar's `✕` | Close the bar; focus returns where it was. |
+| `Esc` or the bar's `✕` | Close the bar with the current match selected in its block, to go on typing there; without a match, the cursor goes back where it was. |
 | `Ctrl+H` | Open the bar with its replace row (see [Replace](#replace)). On macOS it is the Control key: `Cmd+H` hides the app. |
 
 ### Toggles
