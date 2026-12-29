@@ -165,6 +165,8 @@ export interface PageBlockState {
     blockId?: string,
     firstChild?: boolean,
   ) => Promise<string | null>
+  /** Create an empty block `blockId` right above `beforeBlockId`, as `createBelow` does below. */
+  createAbove: (beforeBlockId: string, blockId: string) => Promise<string | null>
   /**
    * Edit a block's content; `false` when the write failed and was told. The
    * text of a failed write stays in the block as not saved (`unsaved-edits`),

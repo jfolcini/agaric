@@ -19,6 +19,11 @@
  * splices the returned row into the flat tree right after the zoom root, at
  * `zoomRoot.depth + 1`, leaving the rest of the page untouched.
  *
+ * The seed is there to type in: once the zoom ends, by any way out, one left
+ * empty is deleted, with no undo step, as its create had none
+ * (`deleteBlockIfLeakedEmpty`). A caret still in it leaves it to the cleanup that
+ * runs when the caret leaves an empty block.
+ *
  * A per-root in-flight guard prevents duplicate creates while still allowing
  * the effect to re-arm when a previously-seeded root becomes a leaf again.
  */
@@ -34,6 +39,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { getDragDescendants } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
+import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
@@ -71,6 +77,8 @@ export function useBlockZoomEmptySeed({
   t,
 }: UseBlockZoomEmptySeedParams): void {
   const inFlightRootsRef = useRef(new Set<string>())
+  /** Each zoom root's seed, as what deletes it if it was left empty. */
+  const seedsRef = useRef(new Map<string, () => void>())
   const currentContextRef = useRef<{
     zoomedBlockId: string | null
     pageStore: ReturnType<typeof usePageBlockStoreApi>
@@ -85,6 +93,15 @@ export function useBlockZoomEmptySeed({
     currentContextRef.current = context
     return () => {
       if (currentContextRef.current === context) currentContextRef.current = null
+    }
+  }, [zoomedBlockId, pageStore])
+
+  useEffect(() => {
+    if (zoomedBlockId === null) return undefined
+    const seeds = seedsRef.current
+    return () => {
+      seeds.get(zoomedBlockId)?.()
+      seeds.delete(zoomedBlockId)
     }
   }, [zoomedBlockId, pageStore])
 
@@ -141,12 +158,25 @@ export function useBlockZoomEmptySeed({
           blocks.splice(rootIdx + 1, 0, newBlock)
           return { blocks }
         })
+        const dropIfEmpty = () =>
+          void deleteBlockIfLeakedEmpty({
+            blockId: result.id,
+            zoomedBlockId: null,
+            spaceId,
+            remove: pageStore.getState().remove,
+            readBlocks: () => pageStore.getState().blocks,
+            isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
+            isStillBlurred: () => useBlockStore.getState().focusedBlockId !== result.id,
+          })
         const currentContext = currentContextRef.current
         if (
           currentContext?.zoomedBlockId === zoomedBlockId &&
           currentContext.pageStore === pageStore
         ) {
+          seedsRef.current.set(zoomedBlockId, dropIfEmpty)
           useBlockStore.setState({ focusedBlockId: result.id })
+        } else {
+          dropIfEmpty()
         }
       })
       .catch((err: unknown) => {

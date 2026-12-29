@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { trackShownListStyles } from '@/__tests__/helpers/shown-list-styles'
@@ -142,7 +142,7 @@ function makeDefaultParams(
       unmount: vi.fn(() => null as string | null),
       getMarkdown: vi.fn(() => null as string | null),
       originalMarkdown: '' as string,
-      splitAtCaret: vi.fn(() => null as { before: string; after: string } | null),
+      splitAtCaret: vi.fn(() => null as { before: string; after: string; atStart: boolean } | null),
       storedMarkdown: '' as string,
       readAsTyped: vi.fn(),
       markCommitted: vi.fn(),
@@ -164,6 +164,7 @@ function makeDefaultParams(
     moveUp: vi.fn(async () => true),
     moveDown: vi.fn(async () => true),
     createBelow: vi.fn(async () => 'NEW_1' as string | null),
+    createAbove: vi.fn(async () => 'NEW_1' as string | null),
     discardDraft: vi.fn(),
     t: vi.fn((key: string) => key) as unknown as TFunction,
     ...rest,
@@ -205,7 +206,7 @@ describe('useBlockActionOrchestration handleFocusPrev', () => {
 
     expect(params.handleFlush).toHaveBeenCalledOnce()
     expect(params.setFocused).toHaveBeenCalledWith('A')
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('A', 'Alpha')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('A', 'Alpha', { cursorPlacement: 'end' })
   })
 
   it('announces the block being edited', () => {
@@ -262,7 +263,9 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
 
     expect(params.handleFlush).toHaveBeenCalledOnce()
     expect(params.setFocused).toHaveBeenCalledWith('C')
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('C', 'Charlie')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('C', 'Charlie', {
+      cursorPlacement: 'start',
+    })
   })
 
   it('does nothing when at last block, the editor kept unsaved', () => {
@@ -293,7 +296,9 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
 
       expect(revealNextMounted).toHaveBeenCalledTimes(1)
       expect(params.setFocused).toHaveBeenCalledWith('D')
-      expect(params.rovingEditor.mount).toHaveBeenCalledWith('D', 'Delta')
+      expect(params.rovingEditor.mount).toHaveBeenCalledWith('D', 'Delta', {
+        cursorPlacement: 'start',
+      })
     })
 
     it('stays a no-op at the true last row (nothing left to reveal)', () => {
@@ -415,7 +420,7 @@ describe('useBlockActionOrchestration handleDeleteBlock', () => {
     })
   })
 
-  it('does not apply the cursorPlacement hint when deleting the first block (next block gets default caret)', () => {
+  it('puts the caret at the start of the next block when the first one is deleted', () => {
     const params = makeDefaultParams({ focusedBlockId: 'A' })
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -423,7 +428,9 @@ describe('useBlockActionOrchestration handleDeleteBlock', () => {
       result.current.handleDeleteBlock({ cursorPlacement: 'end' })
     })
 
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'Beta')
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'Beta', {
+      cursorPlacement: 'start',
+    })
   })
 
   // The roving editor holds only the focused block's OWN text, so a
@@ -1044,6 +1051,107 @@ describe('useBlockActionOrchestration  scrollIntoView', () => {
     })
 
     expect(scrollSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('useBlockActionOrchestration handleMergeWithNext', () => {
+  /** The editor holds B as `text`; the caret at its end. */
+  function atEndOfB(text: string, overrides: Parameters<typeof makeDefaultParams>[0] = {}) {
+    const params = makeDefaultParams(overrides)
+    pageStore.setState({ blocks: params.blocks as FlatBlock[] })
+    const setTextSelection = vi.fn()
+    ;(params.rovingEditor as { editor: unknown }).editor = {
+      isEmpty: text === '',
+      schema: { nodeFromJSON: () => ({}) },
+      commands: { setTextSelection },
+    }
+    params.rovingEditor.getMarkdown = vi.fn(() => text)
+    unmountsTo(params, 'Beta', text === 'Beta' ? null : text)
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+    const press = () => act(async () => result.current.handleMergeWithNext())
+    return { params, press, setTextSelection }
+  }
+  const rows = (next: Partial<FlatBlock>) => [
+    makeBlock({ id: 'B', depth: 0, content: 'Beta' }),
+    makeBlock({ id: 'C', depth: 0, content: 'Charlie', ...next }),
+  ]
+  const page = (next: Partial<FlatBlock>) => ({ collapsedVisible: rows(next), blocks: rows(next) })
+
+  it('joins the next line to this one, as typed, and keeps the caret here', async () => {
+    const { params, press } = atEndOfB('Beta typed', page({ content: '# Charlie' }))
+
+    await press()
+
+    expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('C', 'B', 'Beta typedCharlie', {
+      baseText: 'Beta',
+    })
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'Beta typedCharlie')
+    expect(params.setFocused).not.toHaveBeenCalled()
+  })
+
+  it('joins nothing to the page’s last line, nor code, a table, a divider or a folded line', async () => {
+    const actual = await vi.importActual<typeof import('@/editor/markdown-serializer')>(
+      '@/editor/markdown-serializer',
+    )
+    const mocked = vi.mocked(parse).getMockImplementation() as typeof parse
+    vi.mocked(parse).mockImplementation(actual.parse)
+    onTestFinished(() => void vi.mocked(parse).mockImplementation(mocked))
+    const cases = [
+      atEndOfB('Beta', { collapsedVisible: rows({}).slice(0, 1), blocks: rows({}).slice(0, 1) }),
+      atEndOfB('Beta', page({ content: '```\ncode\n```' })),
+      atEndOfB('Beta', page({ content: '| a |\n| --- |\n| 1 |' })),
+      atEndOfB('Beta', page({ content: '---' })),
+      atEndOfB('```\ncode\n```', page({})),
+      atEndOfB('Beta', { ...page({}), isFoldedParent: (id: string) => id === 'C' }),
+    ]
+    for (const { params, press } of cases) {
+      await press()
+      expect(params.mergeInto).not.toHaveBeenCalled()
+      expect(params.remove).not.toHaveBeenCalled()
+      expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
+    }
+  })
+
+  it('takes a task’s checkbox off first, then joins it', async () => {
+    const setTodoState = vi
+      .spyOn(commands, 'setTodoState')
+      .mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
+    const { params, press } = atEndOfB('Beta', page({ todo_state: 'TODO' }))
+
+    await press()
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('C', null, false)
+    expect(params.mergeInto).not.toHaveBeenCalled()
+
+    await press()
+    expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('C', 'B', 'BetaCharlie', {
+      baseText: 'Beta',
+    })
+  })
+
+  it('takes an empty line away and goes to the start of the next, whole', async () => {
+    const { params, press } = atEndOfB('', page({ todo_state: 'TODO' }))
+
+    await press()
+
+    expect(params.remove).toHaveBeenCalledExactlyOnceWith('B')
+    expect(params.mergeInto).not.toHaveBeenCalled()
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('C', 'Charlie', {
+      cursorPlacement: 'start',
+    })
+  })
+
+  it('a failed join gives the line back with what was typed at the join', async () => {
+    const { params, press } = atEndOfB('Beta', {
+      ...page({}),
+      mergeInto: vi.fn<OrchestrationParams['mergeInto']>(async () => {
+        params.rovingEditor.unmount = vi.fn(() => 'Beta and Charlie')
+        return false
+      }),
+    })
+
+    await press()
+
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'Beta and ')
   })
 })
 
@@ -2088,7 +2196,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   it('splits at caret: before-text stays, after-text seeds the new block', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.storedMarkdown = 'helloworld'
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: 'world' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: 'hello',
+      after: 'world',
+      atStart: false,
+    }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2110,7 +2222,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
 
   it('caret at end (after === "") uses the legacy empty-block path', async () => {
     const params = makeDefaultParams()
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: '' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: '', atStart: false }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2127,7 +2239,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   it('a failed splitOff restores the full content and deletes nothing', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.getMarkdown = vi.fn(() => 'hello world')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello ', after: 'world' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: 'hello ',
+      after: 'world',
+      atStart: false,
+    }))
     params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => false)
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -2156,7 +2272,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
       .fn<() => string | null>()
       .mockReturnValueOnce('hello world')
       .mockReturnValue('big world')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello ', after: 'world' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: 'hello ',
+      after: 'world',
+      atStart: false,
+    }))
     params.splitOff = vi.fn<OrchestrationParams['splitOff']>(
       () =>
         new Promise<boolean>((resolve) => {
@@ -2194,7 +2314,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
       pageStore.setState({ edit })
       const params = makeDefaultParams()
       params.rovingEditor.getMarkdown = vi.fn(() => 'hello world')
-      params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: 'world' }))
+      params.rovingEditor.splitAtCaret = vi.fn(() => ({
+        before: 'hello',
+        after: 'world',
+        atStart: false,
+      }))
       unmountsTo(params, 'hello', typed)
       params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => {
         // After Enter has moved the focus to the new block.
@@ -2220,7 +2344,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
       .fn<() => string | null>()
       .mockReturnValueOnce('**bold**')
       .mockReturnValue('**ld**')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '**bo**', after: '**ld**' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: '**bo**',
+      after: '**ld**',
+      atStart: false,
+    }))
     params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => {
       params.rovingEditor.activeBlockId = 'NEW_1'
       return false
@@ -2235,24 +2363,49 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     expect(params.rovingEditor.markCommitted).not.toHaveBeenCalled()
   })
 
-  // The failure path must withdraw the exemption registered for an Enter
-  // at line start, or the restored block is never cleaned up when left blank.
-  it('a failed splitOff restores the source editor and withdraws the empty-source exemption', async () => {
+  // The failure path must withdraw the exemption registered for an Enter over
+  // all of a block's text, or the restored block is never cleaned up when left blank.
+  it('a failed create over all the text gives it back and withdraws the empty-source exemption', async () => {
     const preserveEmptyBlockIds = { current: new Set<string>() }
     const params = makeDefaultParams({ preserveEmptyBlockIds })
     params.rovingEditor.getMarkdown = vi.fn(() => 'hello world')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'hello world' }))
-    params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => false)
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: '', atStart: true }))
+    let keptAtCreate = false
+    params.createBelow = vi.fn<OrchestrationParams['createBelow']>(async () => {
+      keptAtCreate = preserveEmptyBlockIds.current.has('B')
+      return null
+    })
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       await result.current.handleEnterSave()
     })
 
-    expect(params.remove).not.toHaveBeenCalled()
+    expect(keptAtCreate).toBe(true)
     expect(preserveEmptyBlockIds.current.has('B')).toBe(false)
-    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'hello world')
-    expect(params.setFocused).toHaveBeenLastCalledWith('B')
+  })
+
+  it('Enter at the start makes an empty block above and keeps this one, its caret at the start', async () => {
+    const params = makeDefaultParams()
+    params.rovingEditor.getMarkdown = vi.fn(() => '## Beta')
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: '## ',
+      after: '## Beta',
+      atStart: true,
+    }))
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(params.createAbove).toHaveBeenCalledExactlyOnceWith('B', expect.any(String))
+    expect(params.splitOff).not.toHaveBeenCalled()
+    expect(params.createBelow).not.toHaveBeenCalled()
+    expect(params.setFocused).not.toHaveBeenCalled()
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', '## Beta', {
+      cursorPlacement: 'start',
+    })
   })
 
   // The caret-split branch unmounts the roving editor directly
@@ -2262,7 +2415,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   // `discardDraft` runs for the OLD block once `split.before` commits.
   it('discards the departed block draft after a successful caret split', async () => {
     const params = makeDefaultParams()
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: 'world' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: 'hello',
+      after: 'world',
+      atStart: false,
+    }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2280,7 +2437,11 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   it('does not discard the draft when the split fails (block never departed)', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.getMarkdown = vi.fn(() => 'hello world')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello ', after: 'world' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: 'hello ',
+      after: 'world',
+      atStart: false,
+    }))
     params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => false)
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -2385,7 +2546,7 @@ describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', (
 
   it('the after-caret sibling of a caret split carries the style too', async () => {
     const params = styledParams('bullet', 'Beta')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'Be', after: 'ta' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'Be', after: 'ta', atStart: false }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2576,6 +2737,7 @@ describe('useBlockActionOrchestration task continuation', () => {
       pageStore.setState((s) => ({ blocks: [...s.blocks, makeBlock({ id, content: text })] }))
       return id as string | null
     })
+    params.createAbove = vi.fn((_before: string, id: string) => params.createBelow('A', '', id))
     params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async (_from, _before, after, id) => {
       pageStore.setState((s) => ({ blocks: [...s.blocks, makeBlock({ id, content: after })] }))
       return true
@@ -2616,7 +2778,7 @@ describe('useBlockActionOrchestration task continuation', () => {
 
   it('the after-caret block of a split is an unchecked task', async () => {
     const params = taskParams('DOING', 'Beta')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'Be', after: 'ta' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'Be', after: 'ta', atStart: false }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2627,26 +2789,23 @@ describe('useBlockActionOrchestration task continuation', () => {
     expect(taskOf('NEW_1')).toBe('TODO')
   })
 
-  it('the text Enter at the start of a task moves down keeps its state; the block left above is an unchecked task', async () => {
+  it('Enter at the start of a task leaves its state; the block it makes above is an unchecked task', async () => {
     const params = taskParams('DONE', 'Beta')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta', atStart: true }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       await result.current.handleEnterSave()
     })
 
-    expect(setTodoState.mock.calls).toEqual([
-      ['NEW_1', 'DONE', false],
-      ['B', 'TODO', false],
-    ])
-    expect(taskOf('NEW_1')).toBe('DONE')
-    expect(taskOf('B')).toBe('TODO')
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO', false)
+    expect(taskOf('NEW_1')).toBe('TODO')
+    expect(taskOf('B')).toBe('DONE')
   })
 
   it('Enter at the start of an unchecked task writes only the block it makes', async () => {
     const params = taskParams('TODO', 'Beta')
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta', atStart: true }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2833,7 +2992,11 @@ describe('useBlockActionOrchestration listStyle strip-then-merge (#4552 slice 3)
 describe('latency samples', () => {
   it('a caret split logs one enter-split sample once the split answers', async () => {
     const params = makeDefaultParams()
-    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: 'world' }))
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({
+      before: 'hello',
+      after: 'world',
+      atStart: false,
+    }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
