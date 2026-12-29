@@ -36,11 +36,11 @@ import { type StoreApi, useStore } from 'zustand'
 import { FormattingToolbar } from '@/components/FormattingToolbar'
 import { useViewToolbar, VIEW_TOOLBAR_CLASS } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
-import { blockIdsBetween } from '@/editor/page-mode/page-block-actions'
+import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentBlocks, outdentBlocks } from '@/editor/page-mode/page-keys'
 import type { PageLists } from '@/editor/page-mode/page-lists'
-import { caretBlockId } from '@/editor/page-mode/page-tasks'
+import { caretBlockId, selectionTodo } from '@/editor/page-mode/page-tasks'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import type { ListStyle } from '@/lib/list-style'
@@ -57,6 +57,7 @@ export interface PageToolbarActions {
   setTodo: (ids: string[], state: string | null) => void
   setListStyle: (id: string, style: ListStyle) => void
   cyclePriority: (id: string) => void
+  cyclePriorities: (ids: string[]) => void
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
   openDateLinkPicker: () => void
   openPropertyDrawer: (id: string) => void
@@ -71,11 +72,6 @@ const TIPS = { 'toolbar.todoToggle': 'pageMode.todoToggleTip' }
 const ITEMS = new Map(
   [...SLASH_COMMANDS, ...TURN_INTO_COMMANDS, ...CALLOUT_COMMANDS].map((item) => [item.id, item]),
 )
-
-const selectedBlocks = (editor: Editor): string[] => {
-  const { from, to } = editor.state.selection
-  return blockIdsBetween(editor.state.doc, from, to)
-}
 
 /** Open the block menu below `anchor` on the caret's block, as the grip opens its block's. */
 function openBlockMenu(editor: Editor, anchor: HTMLElement): void {
@@ -95,7 +91,7 @@ export function pageToolbarCommands(
   const onSelected = (itemId: string): void => {
     const item = ITEMS.get(itemId)
     if (item === undefined) return
-    for (const id of selectedBlocks(editor)) actions.current.turnInto(id, item)
+    for (const id of selectedBlockIds(editor.state)) actions.current.turnInto(id, item)
   }
   const onCaret = (itemId: string) => (): void => {
     const item = ITEMS.get(itemId)
@@ -108,12 +104,18 @@ export function pageToolbarCommands(
     INSERT_CALLOUT: (_id, detail) => onSelected(`callout-${typeOf(detail) ?? 'info'}`),
     INSERT_DIVIDER: onCaret('divider'),
     TOGGLE_TODO_STATE: () => {
-      const ids = selectedBlocks(editor)
+      const ids = shownOf(editor.state, selectedBlockIds(editor.state))
       const { blocksById } = pageStore.getState()
-      const tasks = ids.every((id) => (blocksById.get(id)?.todo_state ?? null) !== null)
-      actions.current.setTodo(ids, tasks ? null : 'TODO')
+      actions.current.setTodo(
+        ids,
+        selectionTodo(ids, (id) => blocksById.get(id)?.todo_state),
+      )
     },
-    CYCLE_PRIORITY: (id) => actions.current.cyclePriority(id),
+    CYCLE_PRIORITY: (id) => {
+      const ids = shownOf(editor.state, selectedBlockIds(editor.state))
+      if (ids.length > 1) actions.current.cyclePriorities(ids)
+      else actions.current.cyclePriority(id)
+    },
     OPEN_DATE_PICKER: () => actions.current.openDateLinkPicker(),
     OPEN_DUE_DATE_PICKER: (id) => actions.current.openDatePicker(id, 'due'),
     OPEN_SCHEDULED_DATE_PICKER: (id) => actions.current.openDatePicker(id, 'schedule'),
@@ -171,7 +173,7 @@ export function PageToolbar({
       currentPriority={priority}
       listStyle={listStyle}
       onTurnIntoCode={() => {
-        for (const id of selectedBlocks(editor)) actions.current.setListStyle(id, 'none')
+        for (const id of selectedBlockIds(editor.state)) actions.current.setListStyle(id, 'none')
       }}
       tips={TIPS}
       className={VIEW_TOOLBAR_CLASS}

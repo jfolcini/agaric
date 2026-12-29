@@ -1514,6 +1514,15 @@ describe('RichContentRenderer', () => {
     expect(h1s).toHaveLength(2)
   })
 
+  it('breaks the line between two paragraphs, and not in a one-line preview', () => {
+    const breaks = (markdown: string, options = {}) =>
+      render(renderRichContent(markdown, options)).container.querySelectorAll('.paragraph-break')
+    expect(breaks('one\n\ntwo\n\nthree')).toHaveLength(2)
+    expect(breaks('one\n# two')).toHaveLength(0)
+    expect(breaks('# one\ntwo')).toHaveLength(0)
+    expect(breaks('one\n\ntwo', { inline: true })).toHaveLength(0)
+  })
+
   // -- a11y per block type ----------------------------------------------------
 
   it('has no a11y violations for ordered list', async () => {

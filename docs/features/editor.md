@@ -247,23 +247,31 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Blocks stay blocks.**
   Each paragraph is a block at its depth and keeps its id, so references, history and sync follow it.
   Enter splits, Backspace and Delete join, `Tab` / `Shift+Tab` indent and outdent with children, and `Ctrl+Alt+1`–`6` make headings, all as in block mode.
+  Enter at the end of a block whose sub-lines show starts the first of them.
+  In a quote or callout, Enter on an empty last line starts a block after it, and so does a third Enter at the end of a code block.
   With only the caret in a block, `Ctrl+C` and `Ctrl+X` take the block as in block mode, and `Ctrl+A` selects the whole page at once.
   Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes plain lines.
+- **Dividers, equations, images and tables take part in the text.**
+  Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
+  With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
+  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line.
+- **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
+  Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
   A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).
 - **Switching keeps your place** (cursor and scroll).
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
-- **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
-  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode.
+- **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit; on touch, on every block), list markers, attachments, reference counts, query results and embeds.
+  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and `Ctrl+Shift+1`–`3` and `Ctrl+Shift+J` (duplicate, the text only) act on them all. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
   A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
-- **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into* and the task button act on every block the selection touches.
+- **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into*, the task button and the priority button act on every block the selection touches.
   `/duplicate`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
-  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
+  Drag the grip to move the block and its children, or every selected block when it is one of several, which stay selected; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
   *Insert emoji…* puts one where you right-clicked, or at the cursor from the keyboard.
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them, except *Turn into*, which converts the block you clicked.
   Collapsing is shared with block mode.
@@ -463,4 +471,4 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Pasting them a second time makes copies.
   Until they are pasted they are in the Trash, and after a restart of the app a paste makes copies.
 - **One pasted line reads its Markdown**; a page link in Logseq's, Obsidian's or Agaric's form links (or creates) that page, and other apps' highlight and math syntax becomes Agaric's ([import-export.md](import-export.md#import-settings--data)).
-- **A block stored with several paragraphs stays one block** unless an edit adds paragraphs to it; then the extra paragraphs become blocks of their own when you leave it.
+- **A block stored with several paragraphs stays one block**, showing them half a line apart, unless an edit adds paragraphs to it; then the extra paragraphs become blocks of their own when you leave it.

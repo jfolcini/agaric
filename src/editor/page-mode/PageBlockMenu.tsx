@@ -35,14 +35,15 @@ import {
 import { BlockContextMenu } from '@/components/editor/BlockContextMenu'
 import { takesEmoji } from '@/editor/insert-emoji'
 import {
-  blockIdsBetween,
   canMerge,
   deleteBlocks,
-  duplicateBlock,
+  duplicateBlocks,
   mergeBlock,
   moveBlocks,
+  selectedBlockIds,
+  shownOf,
 } from '@/editor/page-mode/page-block-actions'
-import { type Fold, foldOf, toggleFold } from '@/editor/page-mode/page-collapse'
+import { type Fold, foldOf, isCollapsed, toggleFold } from '@/editor/page-mode/page-collapse'
 import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentIds, outdentIds, treeRows } from '@/editor/page-mode/page-keys'
@@ -129,8 +130,7 @@ function caretIn(view: EditorView, blockId: string): number {
 
 /** The blocks the menu acts on: the selection's, if it spans several and holds `blockId`. */
 function selectedBlocks(view: EditorView, blockId: string): string[] {
-  const { from, to } = view.state.selection
-  const ids = blockIdsBetween(view.state.doc, from, to)
+  const ids = selectedBlockIds(view.state)
   return ids.length > 1 && ids.includes(blockId) ? ids : [blockId]
 }
 
@@ -316,10 +316,14 @@ function menuActions(
   const run = (command: Command) => command(view.state, view.dispatch, view)
   const mergeable = menu.selectedIds.length === 1 && canMerge(view.state, menu.blockId)
   const bag: BlockActions = {
-    onToggleTodo: (id) => actions.current.cycle(id),
-    onBatchSetTodo: (state) => actions.current.setTodo(menu.selectedIds, state),
+    // Called for each block selected.
+    onToggleTodo: (id) => {
+      if (shownOf(view.state, [id]).length > 0) actions.current.cycle(id)
+    },
+    onBatchSetTodo: (state) =>
+      actions.current.setTodo(shownOf(view.state, menu.selectedIds), state),
     onTogglePriority: (id) => actions.current.cyclePriority(id),
-    onBatchCyclePriority: (ids) => actions.current.cyclePriorities(ids),
+    onBatchCyclePriority: (ids) => actions.current.cyclePriorities(shownOf(view.state, ids)),
     onOpenDatePicker: (id, mode) => actions.current.openDatePicker(id, mode),
     onShowProperties: (id) => actions.current.openPropertyDrawer(id),
     onShowHistory: (id) => actions.current.openHistory(id),
@@ -329,10 +333,15 @@ function menuActions(
     onMoveDown: once('moveDown', () => run(moveBlocks(roots, 1))),
     onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
-    onDuplicate: (id) => run(duplicateBlock(id)),
+    onDuplicate: (id) => run(duplicateBlocks([id])),
     onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
     onPaste: (id) => pasteAfterBlock(view, id),
     onToggleCollapse: (id) => run(toggleFold(id)),
+    onBatchToggleCollapse: (ids, fold) => {
+      for (const id of shownOf(view.state, ids)) {
+        if (isCollapsed(view.state, id) !== fold) run(toggleFold(id))
+      }
+    },
     onTurnInto: (id, blockType, calloutType) => {
       const itemId = calloutType === undefined ? `turn-${blockType}` : `callout-${calloutType}`
       const item = [...TURN_INTO_COMMANDS, ...CALLOUT_COMMANDS].find((c) => c.id === itemId)

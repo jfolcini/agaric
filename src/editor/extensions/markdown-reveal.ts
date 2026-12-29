@@ -560,6 +560,19 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
           clicked = stopForClick(view, event)
           if (event.button !== 0) return
           primaryButtonDown = true
+          // ProseMirror missed the second press where that was handled below, so it takes the
+          // third for no triple click, and the browser's own runs on into the next block.
+          if (event.detail === 3) {
+            const third = pressAt(view, event)
+            if (third === null) return
+            const { tr, doc } = view.state
+            // On a marker at the line's start the press is before its text.
+            const { $from } = Selection.near(doc.resolve(third.char))
+            if (!$from.parent.isTextblock) return
+            view.dispatch(tr.setSelection(TextSelection.create(doc, $from.start(), $from.end())))
+            event.preventDefault()
+            return
+          }
           // Any other press may be a double click's first: its second comes right after it.
           if (event.detail !== 2) {
             firstPress = pressAt(view, event)
