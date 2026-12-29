@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { setActiveEditor } from '@/editor/active-editor'
-import { holdCaret } from '@/editor/held-caret'
+import { heldBlockLetGo, holdCaret, keepHeldBlock } from '@/editor/held-caret'
 import { useRovingEditor } from '@/editor/use-roving-editor'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockContext, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -190,5 +190,25 @@ describe('holdCaret', () => {
     roving.unmount()
     editor.destroy()
     expect(reopen?.()).toBeNull()
+  })
+})
+
+describe('heldBlockLetGo', () => {
+  it('waits for every hold on the block, one made meanwhile too', async () => {
+    await heldBlockLetGo('A')
+    const first = keepHeldBlock('A')
+    let letGo = false
+    const waiting = heldBlockLetGo('A').then(() => {
+      letGo = true
+    })
+    const nested = keepHeldBlock('A')
+    first()
+    await heldBlockLetGo('B')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(letGo).toBe(false)
+
+    nested()
+    await waiting
+    expect(letGo).toBe(true)
   })
 })

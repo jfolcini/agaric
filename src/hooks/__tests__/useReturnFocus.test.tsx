@@ -8,7 +8,7 @@ import { Editor } from '@tiptap/react'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { noteMenuOpener, rememberFocus } from '@/hooks/useReturnFocus'
+import { noteOpener, rememberFocus } from '@/hooks/useReturnFocus'
 
 function Layer({
   open,
@@ -61,7 +61,7 @@ describe('useReturnFocus', () => {
       <div
         role="menu"
         ref={(el) => {
-          if (el) noteMenuOpener(el, opener)
+          if (el) noteOpener(el, opener)
         }}
       >
         <button type="button" role="menuitem">
@@ -74,6 +74,28 @@ describe('useReturnFocus', () => {
     menu.unmount()
     rerender(<Layer open={false} />)
     await waitFor(() => expect(button).toHaveFocus())
+  })
+
+  it('goes back to what opened the first of two layers, each opened from the one before', async () => {
+    const button = focusedButton('Written here')
+    const first = render(<Layer open />)
+    screen.getByLabelText('Field').focus()
+    const second = render(<Layer open />)
+    first.unmount()
+    second.rerender(<Layer open={false} />)
+    await waitFor(() => expect(button).toHaveFocus())
+  })
+
+  it('stays in the modal behind it when the control there that opened the layer is gone', async () => {
+    const button = focusedButton('Written here')
+    render(<Layer open />)
+    const field = screen.getByLabelText('Field')
+    field.focus()
+    const second = render(<Layer open />)
+    field.remove()
+    second.rerender(<Layer open={false} />)
+    await anExit()
+    expect(button).not.toHaveFocus()
   })
 
   it('leaves the focus where the caller’s own handler asks', async () => {
@@ -110,6 +132,18 @@ describe('useReturnFocus', () => {
       for (const key of ' back') fireEvent.keyDown(document.body, { key })
       await waitFor(() => expect(editor.getText()).toBe('Welcome back home'))
       expect(editor.view.dom).toHaveFocus()
+    })
+
+    it('keeps it too for a layer opened from another one', async () => {
+      const editor = focusedEditor()
+      const first = render(<Layer open />)
+      screen.getByLabelText('Field').focus()
+      const second = render(<Layer open />)
+      first.unmount()
+      await anExit()
+      second.rerender(<Layer open={false} />)
+      for (const key of ' back') fireEvent.keyDown(document.body, { key })
+      await waitFor(() => expect(editor.getText()).toBe('Welcome back home'))
     })
 
     it('leaves the keys to what took the focus instead', async () => {

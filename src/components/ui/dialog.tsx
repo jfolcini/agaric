@@ -57,12 +57,11 @@ const DialogContent = ({
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) => {
-  const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus)
+  const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus, ref)
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
-        ref={ref}
         data-slot="dialog-content"
         className={cn(DIALOG_CONTENT_BASE, className)}
         onBlur={keepFocusFromBehind}
@@ -70,7 +69,7 @@ const DialogContent = ({
           keepOpenOnToast(event)
           onInteractOutside?.(event)
         }}
-        onCloseAutoFocus={returnFocus}
+        {...returnFocus}
         {...props}
       >
         {children}

@@ -79,6 +79,50 @@ export function PageEditor({
   )
 }
 
+/**
+ * What puts the caret into the page's text, at the start of the first block on the screen, and says
+ * whether it did; undefined where the page shows no text to write in.
+ */
+function useWriteInText(
+  canvasShown: boolean,
+  pageModeOffered: boolean,
+  { wanted, editorRef: pageModeRef }: Pick<ReturnType<typeof usePageMode>, 'wanted' | 'editorRef'>,
+  handleAddBlock: () => Promise<void>,
+): (() => boolean) | undefined {
+  const pageStore = usePageBlockStoreApi()
+  const setFocused = useBlockStore((s) => s.setFocused)
+  const hasText = pageModeOffered && !canvasShown
+  const writeInText = useCallback((): boolean => {
+    const { loading, blocks: loaded } = pageStore.getState()
+    if (loading) return false
+    const first = scrollPlace()?.blockId
+    // Scrolled past the text, as down to the references: none of it is on the screen.
+    if (first === undefined && loaded.length > 0) return false
+    if (wanted) pageModeRef.current?.writeAt?.(first)
+    else if (first === undefined) void handleAddBlock()
+    else setFocused(first, 'start')
+    return true
+  }, [pageStore, wanted, pageModeRef, handleAddBlock, setFocused])
+
+  // Enter while nothing has the focus, as on a page just opened from the keyboard.
+  useEffect(() => {
+    if (!hasText) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented) return
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+      const nothing = [document.body, document.getElementById('main-content')]
+      if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
+      // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
+      if (useBlockStore.getState().selectionFocusId !== null) return
+      if (writeInText()) e.preventDefault()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [hasText, writeInText])
+
+  return hasText ? writeInText : undefined
+}
+
 function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): React.ReactElement {
   const { t } = useTranslation()
   const blocks = usePageBlockStore((s) => s.blocks)
@@ -379,31 +423,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     }
   }, [setFocused, pageId, t, pageStore])
 
-  // The caret into the page's text, at the start of the first block on the screen.
-  const { editorRef: pageModeRef } = pageMode
-  const writeInText = useCallback((): boolean => {
-    if (canvasShown || sourceMode || isTagPage !== false) return false
-    const first = scrollPlace()?.blockId
-    if (pageMode.wanted) pageModeRef.current?.writeAt?.(first)
-    else if (first === undefined) void handleAddBlock()
-    else setFocused(first, 'start')
-    return true
-  }, [canvasShown, sourceMode, isTagPage, pageMode.wanted, pageModeRef, handleAddBlock, setFocused])
-
-  // Enter while nothing has the focus, as on a page just opened from the keyboard.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.defaultPrevented) return
-      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
-      const nothing = [document.body, document.getElementById('main-content')]
-      if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
-      // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
-      if (useBlockStore.getState().selectionFocusId !== null) return
-      if (writeInText()) e.preventDefault()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [writeInText])
+  const onWriteInText = useWriteInText(canvasShown, pageModeOffered, pageMode, handleAddBlock)
 
   // ── Click on page background whitespace closes active editor ──
   const handleBackgroundMouseDown = useCallback((e: React.PointerEvent) => {
@@ -458,7 +478,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
         onToggleCanvas={toggleCanvas}
-        onWriteInText={writeInText}
+        onWriteInText={onWriteInText}
       />
 
       {isTagPage === false && tagOfPageTitle(title) !== null && <TagPageLink pageTitle={title} />}

@@ -278,6 +278,7 @@ export function InPageFind({
   // browser's native Ctrl+F snap.
   useLayoutEffect(() => {
     if (!open) {
+      returnFocusRef.current?.letGo()
       returnFocusRef.current = null
       startRef.current = null
       return
@@ -286,6 +287,7 @@ export function InPageFind({
     // Asked again from the toolbar itself, both stand.
     if (!toolbarRef.current?.contains(element)) {
       const { container: page } = useInPageFindStore.getState()
+      returnFocusRef.current?.letGo()
       returnFocusRef.current = rememberFocus()
       startRef.current = page && findStart(page, treeStoresIn(page).length > 0)
     }

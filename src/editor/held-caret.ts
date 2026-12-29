@@ -42,6 +42,29 @@ function mapped(pos: number, held: PMNode, now: PMNode): number | null {
   return pos >= end.a + overlap ? pos + end.b - end.a : null
 }
 
+/** By block, what will give its caret back once it closes. */
+const holds = new Map<string, Set<Promise<void>>>()
+
+/** Keeps block `blockId`, left empty, from being cleaned up until the returned function is called. */
+export function keepHeldBlock(blockId: string): () => void {
+  let resolve = (): void => {}
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  const all = holds.get(blockId) ?? new Set()
+  holds.set(blockId, all.add(promise))
+  return () => {
+    all.delete(promise)
+    if (all.size === 0) holds.delete(blockId)
+    resolve()
+  }
+}
+
+/** Resolves once nothing is left that may give block `blockId` its caret back. */
+export async function heldBlockLetGo(blockId: string): Promise<void> {
+  for (let all = holds.get(blockId); all; all = holds.get(blockId)) await Promise.all(all)
+}
+
 /** Null when no block's roving editor has the focus. */
 export function holdCaret(): ReopenHeldCaret | null {
   const editor = getActiveEditor()

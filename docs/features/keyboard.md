@@ -77,8 +77,8 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 
 | Shortcut | Action |
 | --- | --- |
-| `Enter` | Save the title and go on in the page's text: the caret is at the start of the first block on screen, or in a new one on an empty page. A page shown as a canvas or as Markdown keeps the caret where it was |
-| `↓` (on the title's last line) | The same |
+| `Enter` | Save the title and go on in the page's text: the caret is at the start of the first block on screen, or in a new one on an empty page. On a page shown as a canvas or as Markdown, and on a tag's page, it only saves the title |
+| `↓` (on the title's last line) | The same; where the page has no text to go to, the caret stays |
 | `↑` (on the first line of the page's first block) | Back into the title, at its end |
 | `Escape` | Take back what was typed since the title was last saved, and leave it |
 

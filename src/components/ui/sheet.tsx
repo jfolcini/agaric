@@ -138,7 +138,7 @@ const SheetContent = ({
 }) => {
   const close = use(SheetCloseContext)
   const open = use(ModalOpenContext)
-  const returnFocus = useReturnFocus(open, onCloseAutoFocus)
+  const returnFocus = useReturnFocus(open, onCloseAutoFocus, ref)
   const pull = useSheetPull(side, open, () => {
     // What keeps a tap outside from closing it (a recording) keeps a pull from it too.
     const event = new CustomEvent('sheet.pull', {
@@ -152,7 +152,6 @@ const SheetContent = ({
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
-        ref={ref}
         data-slot="sheet-content"
         className={cn(
           SHEET_CONTENT_BASE,
@@ -176,7 +175,7 @@ const SheetContent = ({
           keepOpenOnToast(event)
           onInteractOutside?.(event)
         }}
-        onCloseAutoFocus={returnFocus}
+        {...returnFocus}
         {...pull}
         {...props}
       >

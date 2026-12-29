@@ -597,8 +597,9 @@ function App() {
       const focused = document.activeElement
       const taken = focused !== before && isEditableTarget(focused)
       if (focused !== main && (taken || main?.contains(focused))) return
-      // The arrow keys go on from tab to tab.
-      if (focused?.closest('[role="tablist"]')) return
+      // The arrow keys go on from tab to tab; after a click, the keys are the page's.
+      const byPointer = document.documentElement.hasAttribute('data-pointer')
+      if (!byPointer && focused?.closest('[role="tablist"]')) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
         main?.focus({ preventScroll: true, focusVisible: false })

@@ -111,18 +111,19 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
 
     await expect(toast(page, '4 pages renamed')).toBeVisible()
     expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...WELLNESS])
-    await expect(link).toHaveAttribute('title', 'Wellness/Meal plan')
+    // Enter went on in the block, which shows the whole name while it is written in.
+    await expect(link).toHaveText('Wellness/Meal plan')
     await expect(tab(page, 'Wellness/Sleep')).toBeVisible()
 
     await page.keyboard.press('Control+z')
     await expect(pageTitle(page)).toHaveText('Health')
-    await expect(link).toHaveAttribute('title', 'Health/Meal plan')
+    await expect(link).toHaveText('Health/Meal plan')
     await expect(tab(page, 'Health/Sleep')).toBeVisible()
     expect(await titles(page, 'Health', 'Wellness')).toEqual([...HEALTH, 'Healthy'])
 
     await page.keyboard.press('Control+y')
     await expect(pageTitle(page)).toHaveText('Wellness')
-    await expect(link).toHaveAttribute('title', 'Wellness/Meal plan')
+    await expect(link).toHaveText('Wellness/Meal plan')
     await expect(tab(page, 'Wellness/Sleep')).toBeVisible()
     expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...WELLNESS])
 

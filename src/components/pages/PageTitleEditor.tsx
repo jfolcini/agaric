@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { focusEndOf } from '@/lib/page-title-focus'
 import { cn } from '@/lib/utils'
 
 export interface PageTitleEditorProps {
@@ -109,7 +110,7 @@ export function PageTitleEditor({
           onFocus={() => {
             setEditing(true)
             requestAnimationFrame(() => {
-              titleRef.current?.focus()
+              if (titleRef.current) focusEndOf(titleRef.current)
             })
           }}
           onKeyDown={(e) => {

@@ -130,6 +130,7 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     const rows = Array.from({ length: 60 }, (_, i) => [0, `line ${i}`] as const)
     const garden = await seedPage(page, TITLE, rows)
     await openPageByTitle(page, TITLE)
+    await expect(page.getByTestId('block-static').first()).toBeVisible()
     await page.keyboard.press('Space')
     await expect.poll(() => main(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
     await expect(
@@ -142,5 +143,67 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     const written = async () =>
       (await backendTexts(page, garden.pageId)).findIndex((text) => text.startsWith('here '))
     await expect.poll(written).toBeGreaterThan(5)
+  })
+
+  test('Enter down at the references writes nothing', async ({ page }) => {
+    const garden = await seedPage(page, TITLE, [
+      [0, 'roses'],
+      [0, 'herbs'],
+    ])
+    const rows = Array.from({ length: 30 }, (_, i) => [0, `[[${garden.pageId}]] ${i}`] as const)
+    await seedPage(page, 'Shed', rows)
+    await openPageByTitle(page, TITLE)
+    const roses = page.getByTestId('block-static').first()
+    await expect(roses).toBeVisible()
+    await expect(async () => {
+      await main(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      await expect(page.getByTestId('sortable-block').last()).not.toBeInViewport({ timeout: 500 })
+    }).toPass()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('red')
+    await expect(page.getByTestId('block-editor')).toHaveCount(0)
+    expect(await backendTexts(page, garden.pageId)).toEqual(['roses', 'herbs'])
+  })
+
+  test('Up goes to the end of a title with a link in it', async ({ page }) => {
+    const herbs = await seedPage(page, 'Herbs', [[0, 'mint']])
+    const garden = await seedPage(page, TITLE, [[0, 'roses']])
+    await openPageByTitle(page, TITLE)
+    const linked = `${TITLE} [[${herbs.pageId}]]`
+    await pageTitle(page).fill(linked)
+    await page.keyboard.press('Tab')
+    await expect(pageTitle(page)).not.toHaveAttribute('contenteditable')
+    await page.getByTestId('block-static').first().click()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowUp')
+    await expect(pageTitle(page)).toHaveAttribute('contenteditable', 'true')
+    await expect(pageTitle(page)).toBeFocused()
+    await page.keyboard.type(' plan')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => storedTitle(page, garden)).toBe(`${linked} plan`)
+  })
+
+  test('Down stays in the title of a page edited as Markdown', async ({ page }) => {
+    await seedPage(page, TITLE, [[0, 'roses']])
+    await openPageByTitle(page, TITLE)
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit as Markdown' }).click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await pageTitle(page).click()
+    await page.keyboard.press('ArrowDown')
+    await expect(pageTitle(page)).toBeFocused()
+  })
+
+  test('a page whose tab is clicked scrolls with Space', async ({ page }) => {
+    const rows = Array.from({ length: 60 }, (_, i) => [0, `line ${i}`] as const)
+    await seedPage(page, TITLE, rows)
+    await seedPage(page, 'Shed', [[0, 'spade']])
+    await openPageByTitle(page, TITLE)
+    await page.locator('[data-slot="sidebar"]').getByRole('button', { name: 'Pages' }).click()
+    await page.locator('.page-browser-item', { hasText: 'Shed' }).click({ button: 'middle' })
+    await page.getByRole('tab', { name: TITLE }).click()
+    await expect(page.getByTestId('block-static').first()).toHaveText('line 0')
+    await page.keyboard.press('Space')
+    await expect.poll(() => main(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
   })
 })

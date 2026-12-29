@@ -1,6 +1,8 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
+import { useComposedRefs } from 'radix-ui/internal'
+import { type Ref, useCallback, useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 
-import { holdCaret } from '@/editor/held-caret'
+import { getActiveRoving } from '@/editor/active-editor'
+import { holdCaret, keepHeldBlock } from '@/editor/held-caret'
 import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { focusIsFree, giveFocusTo } from '@/hooks/useFocusOnClose'
 
@@ -11,25 +13,33 @@ export interface RememberedFocus {
   keepTyped: () => void
   /** Something else took the focus. */
   dropTyped: () => void
+  /** The block whose caret this holds. */
+  blockId: string | null
+  /** Done with that block: left empty, it may go. `giveBack` and `dropTyped` do this too. */
+  letGo: () => void
 }
 
-/** By open menu: a layer opened from one of its rows outlives the row. */
-const menuOpeners = new WeakMap<Element, RememberedFocus>()
+/** By menu or modal: a layer opened from inside one outlives it. */
+const openers = new WeakMap<Element, RememberedFocus>()
 
-/** For a menu that no trigger opens: what a layer opened from a row of it falls back on. */
-export function noteMenuOpener(menu: Element, opener: RememberedFocus): void {
-  menuOpeners.set(menu, opener)
+/** What a layer opened from inside `layer` falls back on once that is gone. */
+export function noteOpener(layer: Element, opener: RememberedFocus): void {
+  openers.set(layer, opener)
 }
 
 /** Remembers what has the focus now: the block being written, with its caret, or the control. */
 export function rememberFocus(): RememberedFocus {
   const reopen = holdCaret()
   const element = document.activeElement
-  const menu = element?.closest('[role="menu"]')
-  const opener = menu ? menuOpeners.get(menu) : undefined
+  const layer = element?.closest('[role="menu"], [role$="dialog"]')
+  const opener = layer ? openers.get(layer) : undefined
+  const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? null
+  const letGo = blockId === null ? () => {} : keepHeldBlock(blockId)
   let typeAhead: TypeAhead | null = null
+  let keeping = false
 
   const keepTyped = () => {
+    keeping = true
     if (!element?.matches('.ProseMirror')) {
       opener?.keepTyped()
       return
@@ -41,11 +51,13 @@ export function rememberFocus(): RememberedFocus {
   const dropTyped = () => {
     typeAhead?.drop()
     typeAhead = null
+    keeping = false
     opener?.dropTyped()
+    letGo()
   }
-  const giveBack = () => {
+  const refocus = () => {
     // A block's line opens a frame later, and the first letters come sooner.
-    if (typeAhead === null) keepTyped()
+    if (!keeping) keepTyped()
     const editor = reopen?.()
     if (editor) {
       editor.commands.focus()
@@ -58,15 +70,23 @@ export function rememberFocus(): RememberedFocus {
       element instanceof HTMLElement &&
       element !== document.body &&
       element.isConnected &&
+      layer?.getAttribute('data-state') !== 'closed' &&
       !inText
     ) {
       giveFocusTo(element)
       if (document.activeElement === element) return true
     }
     typeAhead?.drop()
+    // Behind a modal that is still open, the focus is not to go.
+    if (layer?.isConnected && layer.getAttribute('data-state') === 'open') return false
     return opener?.giveBack() ?? false
   }
-  return { giveBack, keepTyped, dropTyped }
+  const giveBack = () => {
+    const given = refocus()
+    letGo()
+    return given
+  }
+  return { giveBack, keepTyped, dropTyped, blockId, letGo }
 }
 
 /**
@@ -97,14 +117,15 @@ export function useGiveBackOnClose(open: boolean, remembered: RememberedFocus | 
  * trigger, and most of ours are opened by a key, a command or a menu row that has gone.
  *
  * `own` is the caller's `onCloseAutoFocus`: it decides at the end of the exit, and its
- * `preventDefault` keeps the focus from going back. Returns the handler for the primitive.
+ * `preventDefault` keeps the focus from going back. Returns the props for the primitive.
  *
  * Read while rendering: an `autoFocus` field in the modal takes the focus before any effect runs.
  */
 export function useReturnFocus(
   open: boolean,
   own: ((event: Event) => void) | undefined,
-): (event: Event) => void {
+  ref: Ref<HTMLDivElement> | undefined,
+): { ref: Ref<HTMLDivElement>; onCloseAutoFocus: (event: Event) => void } {
   const [wasOpen, setWasOpen] = useState(false)
   const [remembered, setRemembered] = useState<RememberedFocus | null>(null)
   if (open !== wasOpen) {
@@ -112,9 +133,18 @@ export function useReturnFocus(
     if (open) setRemembered(rememberFocus())
   }
   useGiveBackOnClose(open, own === undefined ? remembered : null)
-  return (event) => {
+  const noteContent = useCallback(
+    (content: HTMLDivElement | null) => {
+      if (content && remembered) noteOpener(content, remembered)
+    },
+    [remembered],
+  )
+  const onCloseAutoFocus = (event: Event) => {
     own?.(event)
-    if (event.defaultPrevented) return
-    if (!focusIsFree() || remembered?.giveBack() === true) event.preventDefault()
+    if (!event.defaultPrevented && (!focusIsFree() || remembered?.giveBack() === true)) {
+      event.preventDefault()
+    }
+    remembered?.letGo()
   }
+  return { ref: useComposedRefs(ref, noteContent), onCloseAutoFocus }
 }

@@ -7,7 +7,7 @@ The first box went into the dialog primitives (`useReturnFocus`), not into each 
 Traps on the way:
 
 - The type-ahead has to be handed over before the editor takes the focus, and started as `open` turns false, or the first letters are lost either way.
-- A layer opened from a row of the block menu remembers the row, which is gone when it closes. The menu notes what it was opened from (`noteMenuOpener`), and the layer falls back on that.
+- A layer opened from a row of the block menu remembers the row, which is gone when it closes. The menu notes what it was opened from (`noteOpener`), and the layer falls back on that. So does every modal, for what the command palette opens.
 - An image opened from page mode gave the focus back to its button inside the editor's text, where `Ctrl+K` and Escape do nothing. A control in an editor's text gets no focus back.
 - The page header is not inside `.page-editor` in the document: it is drawn in the view's header outlet. Up from the first line looks for the title there.
 - A block opened by `setFocused` alone has its caret at the end; the store's opening place takes `'start'` now.
@@ -15,4 +15,11 @@ Traps on the way:
 
 Not seen on a phone: that Android's Back leaves the field focused. The spec grows the window by a keyboard's height, which is what the webview sees.
 
-Every new test was run red on the build before its fix. Suites: the related unit tests, and the e2e specs of dialogs, menus, pages, journal, phone and page mode on the mock and on the bridge.
+The independent review found four more, fixed here:
+
+- A new, still empty line was cleaned up while the dialog opened from it was up, so there was nothing to go back to. The cleanup now waits for whatever holds the block's caret (`heldBlockLetGo`), which replaces the wait for the palette alone.
+- *No block on the screen* is not *an empty page*: Enter down at the references made a block. It writes nothing there now, nor while the page loads.
+- A page tab that was clicked kept the focus, and Space no longer scrolled.
+- `↓` left the title of a page that has no text to go to.
+
+Every new test was run red on the build before its fix, but three: Escape in find and the empty line that goes with the page hold what already worked, and the palette on an empty line was a race the old build lost only sometimes. Suites: the related unit tests, and the e2e specs of dialogs, menus, pages, journal, phone and page mode on the mock and on the bridge.

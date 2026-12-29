@@ -49,16 +49,15 @@ const AlertDialogContent = ({
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) => {
-  const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus)
+  const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus, ref)
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
-        ref={ref}
         data-slot="alert-dialog-content"
         className={cn(DIALOG_CONTENT_BASE, className)}
         onBlur={keepFocusFromBehind}
-        onCloseAutoFocus={returnFocus}
+        {...returnFocus}
         {...props}
       />
     </AlertDialogPortal>

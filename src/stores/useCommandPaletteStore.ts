@@ -1,9 +1,8 @@
 /**
  * Command palette (Cmd/Ctrl+K) state. The `>` prefix enters `'commands'`
  * mode and backspacing it returns to `'search'`. `previousFocusedElement` and
- * `previousSelectionRange` are where a `[[page]]` link is inserted and where
- * focus returns on close. cmdk keeps its own highlighted item; matching lives
- * in `CommandPalette.tsx`.
+ * `previousSelectionRange` are where a `[[page]]` link is inserted. cmdk keeps
+ * its own highlighted item; matching lives in `CommandPalette.tsx`.
  */
 
 import { create } from 'zustand'
@@ -55,8 +54,8 @@ interface CommandPaletteState {
   /** Handoff slot for escalating to the search view, consumed by `SearchPanel` on mount. */
   pendingViewQuery: string | null
   /**
-   * The element focused when the palette opened: where a `[[page]]` link goes
-   * and where focus returns. `null` when opened cold; autocomplete then only
+   * The element focused when the palette opened: where a `[[page]]` link goes.
+   * `null` when opened cold; autocomplete then only
    * navigates.
    */
   previousFocusedElement: HTMLElement | null
@@ -163,15 +162,3 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
     set({ pendingViewQuery: q })
   },
 }))
-
-/** Resolves once the palette is closed; at once when it is. */
-export function paletteClosed(): Promise<void> {
-  if (!useCommandPaletteStore.getState().open) return Promise.resolve()
-  return new Promise((resolve) => {
-    const stop = useCommandPaletteStore.subscribe((state) => {
-      if (state.open) return
-      stop()
-      resolve()
-    })
-  })
-}

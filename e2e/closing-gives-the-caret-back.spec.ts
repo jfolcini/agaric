@@ -14,12 +14,20 @@ import {
   expect,
   ipc,
   openPage,
+  runPaletteCommand,
   selectedCheckboxes,
   selectEditorRange,
   test,
   waitForBoot,
 } from './helpers'
-import { PAGE_EDITOR, caret, openInPageMode, seedPage } from './page-mode'
+import {
+  PAGE_EDITOR,
+  backendTexts,
+  caret,
+  openInPageMode,
+  openPageByTitle,
+  seedPage,
+} from './page-mode'
 
 const LINE = SEED_IDS.BLOCK_GS_1
 const TEXT = 'Welcome to Agaric! This is your personal knowledge base.'
@@ -85,6 +93,11 @@ const LAYERS: {
     },
     shown: activeRoleDialog,
   },
+  ...['Keyboard shortcuts', 'Quick capture', 'Create new page'].map((command) => ({
+    name: `“${command}” run from the palette`,
+    open: (page: Page) => runPaletteCommand(page, command),
+    shown: activeRoleDialog,
+  })),
 ]
 
 test.beforeEach(async ({ page }) => {
@@ -100,6 +113,46 @@ for (const { name, open, shown } of LAYERS) {
     await expectWritingGoesOn(page)
   })
 }
+
+for (const [name, key] of [
+  ['New page', 'Control+n'],
+  ['find in page', 'Control+f'],
+  ['the command palette', 'Control+p'],
+] as const) {
+  test(`Escape in ${name} goes on in the new line it was opened from @editor @pages @search`, async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page, 'Garden', [
+      [0, 'roses'],
+      [0, 'herbs'],
+    ])
+    await openPageByTitle(page, 'Garden')
+    await page.getByTestId('block-static').first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', '', 'herbs'])
+    await page.keyboard.press(key)
+    const field = page.locator('input:focus')
+    await expect(field).toBeVisible()
+    await field.press('Escape')
+    await page.keyboard.type('mint')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', 'mint', 'herbs'])
+  })
+}
+
+test('a new line left empty for another page is not kept @editor @pages @search', async ({
+  page,
+}) => {
+  const { pageId } = await seedPage(page, 'Garden', [[0, 'roses']])
+  await openPageByTitle(page, 'Garden')
+  await page.getByTestId('block-static').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', ''])
+  await openPageByTitle(page, 'Quick Notes')
+  await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses'])
+})
 
 // Typing the command moves the caret to the line's end, so that is where it was.
 for (const [query, option] of [

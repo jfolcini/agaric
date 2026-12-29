@@ -73,7 +73,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { noteMenuOpener, rememberFocus, useGiveBackOnClose } from '@/hooks/useReturnFocus'
+import { noteOpener, rememberFocus, useGiveBackOnClose } from '@/hooks/useReturnFocus'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
@@ -964,7 +964,7 @@ export function BlockContextMenu({
   const setMenu = useCallback(
     (menu: HTMLDivElement | null) => {
       menuRef.current = menu
-      if (menu) noteMenuOpener(menu, opener)
+      if (menu) noteOpener(menu, opener)
     },
     [opener],
   )

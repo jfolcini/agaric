@@ -583,7 +583,8 @@ export function PageHeader({
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
     const plainKey = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
-    if (e.key === 'Enter' || (e.key === 'ArrowDown' && plainKey && onLastLine(e.currentTarget))) {
+    const down = e.key === 'ArrowDown' && plainKey && onWriteInText !== undefined
+    if (e.key === 'Enter' || (down && onLastLine(e.currentTarget))) {
       e.preventDefault()
       // The one that could not be saved, once more.
       if (typedTitle?.refused) unsavedTitleRef.current = typedTitle
