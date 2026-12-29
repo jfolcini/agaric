@@ -94,7 +94,7 @@ export function PropertyRowEditor({
 
   return (
     <div className="property-row flex items-center gap-2 text-sm">
-      <PropertyFieldLabel icon={icon} label={formatPropertyName(prop.key)} />
+      <PropertyFieldLabel icon={icon} label={formatPropertyName(prop.key, t)} />
       <div className="min-w-0 flex-1">
         {listDef ? (
           <ListEditor

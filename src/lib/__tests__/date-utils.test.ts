@@ -882,24 +882,27 @@ describe('week helpers (getWeekRange / getWeekDays / formatWeekRange)', () => {
     ])
   })
 
-  it('formatWeekRange renders "MMM d - MMM d, yyyy"', () => {
-    expect(formatWeekRange(FRIDAY)).toBe('Apr 6 - Apr 12, 2026')
+  // CLDR sets thin spaces around the dash.
+  const range = (d: Date) => formatWeekRange(d).replace(/\s/g, ' ')
+
+  it('formatWeekRange names a month once, and the year once', () => {
+    expect(range(FRIDAY)).toBe('Apr 6 – 12, 2026')
   })
 
-  it('formatWeekRange prints the year of the END of a week crossing the new year', () => {
-    // Wed Dec 31 2025 -> Mon Dec 29 2025 .. Sun Jan 4 2026. Only the end of
-    // the range carries the year, so a week straddling January pins which
-    // side of the range the `yyyy` token is attached to.
-    expect(formatWeekRange(new Date(2025, 11, 31))).toBe('Dec 29 - Jan 4, 2026')
+  it('formatWeekRange gives both years of a week crossing the new year', () => {
+    expect(range(new Date(2025, 11, 31))).toBe('Dec 29, 2025 – Jan 4, 2026')
   })
 
-  // `formatWeekRange`'s two `format()` calls never passed a
-  // `locale:` option. Pins the tracking behaviour, not a literal.
-  it('formatWeekRange resolves through the app date locale', async () => {
-    await withTestLocale(() => {
-      expect(formatWeekRange(FRIDAY)).toBe('abr 6 - abr 12, 2026')
-    })
-    expect(formatWeekRange(FRIDAY)).toBe('Apr 6 - Apr 12, 2026')
+  it.each([
+    ['de', '6.–12. Apr. 2026'],
+    ['es', '6–12 abr 2026'],
+  ])('formatWeekRange writes the range as %s does', async (language, expected) => {
+    await i18n.changeLanguage(language)
+    try {
+      expect(range(FRIDAY)).toBe(expected)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })
 

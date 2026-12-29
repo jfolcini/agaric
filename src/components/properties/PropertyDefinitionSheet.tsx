@@ -322,7 +322,7 @@ export function PropertyDefinitionSheet({
           }}
         >
           <Header>
-            <Title>{formatPropertyName(key)}</Title>
+            <Title>{formatPropertyName(key, t)}</Title>
             <Description>{t('propertiesView.editDescription')}</Description>
           </Header>
           {parts.isMobile ? body : <DialogBody>{body}</DialogBody>}

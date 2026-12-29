@@ -152,10 +152,12 @@ export function formatRetryQueue(summary: BugReport['retry_queue']): string {
  *  index pages, then rows and payload bytes per op type, largest payload
  *  first. Answers whether full-text `edit_block` payloads dominate the vault. */
 export function formatOpLog(summary: NonNullable<BugReport['op_log']>): string {
+  // English, whatever the app's language: the issue is.
+  const size = (bytes: number) => formatBytes(bytes, 'en')
   const byType = summary.by_op_type
     .toSorted((a, b) => b.payload_bytes - a.payload_bytes)
-    .map((t) => `${t.op_type} ${t.rows} rows / ${formatBytes(t.payload_bytes)}`)
-  const sizes = `table ${formatBytes(summary.table_bytes)}, indexes ${formatBytes(summary.index_bytes)}`
+    .map((t) => `${t.op_type} ${t.rows} rows / ${size(t.payload_bytes)}`)
+  const sizes = `table ${size(summary.table_bytes)}, indexes ${size(summary.index_bytes)}`
   return byType.length === 0 ? `${sizes}; empty` : `${sizes}; ${byType.join(', ')}`
 }
 

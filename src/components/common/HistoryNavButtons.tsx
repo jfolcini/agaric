@@ -20,6 +20,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
+import { marksBack } from '@/lib/mark-above'
 import { type NavHistory, selectNavHistory, useNavigationStore } from '@/stores/navigation'
 import { canStep, navigateBack, navigateForward } from '@/stores/navigation-history'
 import { useResolveStore } from '@/stores/resolve'
@@ -38,6 +39,7 @@ export function PhoneBackButton(): React.ReactElement | null {
   if (!canStep(useNavHistory(), -1)) return null
   return (
     <Button
+      ref={marksBack}
       variant="ghost"
       size="icon-xs"
       data-bar-back

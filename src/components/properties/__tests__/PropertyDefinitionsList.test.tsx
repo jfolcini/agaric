@@ -21,7 +21,7 @@ import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
 import type { AppError, PageResponse, PropertyDefinition } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
@@ -226,6 +226,22 @@ describe('PropertyDefinitionsList', () => {
     expect(screen.getByText('Priority')).toBeInTheDocument()
     expect(screen.queryByText('Status')).not.toBeInTheDocument()
     expect(screen.queryByText('Due Date')).not.toBeInTheDocument()
+  })
+
+  it('search finds a built-in by the name the app’s language gives it', async () => {
+    const english = t('propertiesView.builtinName.dueDate')
+    i18n.addResource('en', 'translation', 'propertiesView.builtinName.dueDate', 'Fälligkeitsdatum')
+    try {
+      const user = userEvent.setup()
+      stubDefs(pageOf([makePropDef('due_date', 'date'), makePropDef('effort', 'number')]))
+      render(<PropertyDefinitionsList />)
+      expect(await screen.findByText('Effort')).toBeInTheDocument()
+      await user.type(screen.getByPlaceholderText('Search properties...'), 'fällig')
+      expect(screen.getByText('Fälligkeitsdatum')).toBeInTheDocument()
+      expect(screen.queryByText('Effort')).not.toBeInTheDocument()
+    } finally {
+      i18n.addResource('en', 'translation', 'propertiesView.builtinName.dueDate', english)
+    }
   })
 
   // Unicode-aware fold via `matchesSearchFolded`.

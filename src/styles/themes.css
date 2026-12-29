@@ -692,8 +692,8 @@
   --sync-active: oklch(0.81 0.12 80);
 }
 
-/* The page before the script puts a theme and look on it: the ground of the default
- * look, or every start would flash white. */
+/* The page before a theme and look are on it, on a device's first start
+ * (`public/theme.js`): the ground of the default look, or it would flash white. */
 :root:not([data-look]) {
   --background: oklch(0.972 0.014 88);
 }

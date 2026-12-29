@@ -202,7 +202,9 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       // The key is sourced from the `deleteBlock` catalog entry
       // (positional, documentation-only); the "(when empty)" condition follows
       // it as the row's `shortcutNote`.
-      ...(isBulk ? {} : { shortcut: shortcutHint('deleteBlock'), shortcutNote: '(when empty)' }),
+      ...(isBulk
+        ? {}
+        : { shortcut: shortcutHint('deleteBlock'), shortcutNote: t('contextMenu.whenEmpty') }),
     },
   ]
 }
@@ -302,7 +304,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
             icon: <Merge />,
             action: () => handleAction(onMerge),
             shortcut: shortcutHint('mergeWithPrevious'),
-            shortcutNote: '(at start)',
+            shortcutNote: t('contextMenu.atStart'),
             indented: true,
             disclosureId: moveArrangeGroupId,
             disclosureLabel,

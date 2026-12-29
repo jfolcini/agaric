@@ -14,33 +14,11 @@ vi.mock('@/lib/notify', () => ({
   notify: { error: mockNotifyError, success: mockNotifySuccess },
 }))
 
-import { formatSize, openAttachmentLink, saveBlob } from '@/lib/attachment-utils'
+import { openAttachmentLink, saveBlob } from '@/lib/attachment-utils'
 import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 
 describe('attachment-utils', () => {
-  describe('formatSize', () => {
-    it('formats bytes', () => {
-      expect(formatSize(512)).toBe('512 B')
-    })
-
-    it('formats kilobytes', () => {
-      expect(formatSize(2048)).toBe('2.0 KB')
-    })
-
-    it('formats megabytes', () => {
-      expect(formatSize(1048576)).toBe('1.0 MB')
-    })
-
-    it('formats zero bytes', () => {
-      expect(formatSize(0)).toBe('0 B')
-    })
-
-    it('formats fractional kilobytes', () => {
-      expect(formatSize(1536)).toBe('1.5 KB')
-    })
-  })
-
   describe('openAttachmentLink (#6032)', () => {
     afterEach(() => {
       vi.restoreAllMocks()

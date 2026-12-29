@@ -9,6 +9,8 @@
  * VSCode-inspired themes (solarized-light, solarized-dark, dracula, one-dark-pro)
  */
 
+import { readFileSync } from 'node:fs'
+
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,10 +19,12 @@ import {
   __resetThemeStoreForTests,
   applyStoredTheme,
   cycleThemePreference,
+  THEME_CLASSES,
   type ThemePreference,
   useTheme,
 } from '@/hooks/useTheme'
 import type { AndroidThemeBridge } from '@/lib/platform/android-theme-bridge'
+import { LOOK_NAMES } from '@/lib/preferences'
 
 // Mock matchMedia
 let mockDarkQuery = false
@@ -467,6 +471,38 @@ describe('useTheme', () => {
       expect([shown(), classList.contains('dark')]).toEqual(['plain', false])
       window.dispatchEvent(new Event('afterprint'))
       expect([shown(), classList.contains('dark')]).toEqual(['spore', true])
+    })
+
+    describe('public/theme.js, before the app has loaded', () => {
+      const script = readFileSync('public/theme.js', 'utf8')
+      // oxlint-disable-next-line no-eval -- the file is a classic script, with nothing to import
+      const start = () => window.eval(script)
+      /** What `put` leaves on `<html>`, from a bare one. */
+      const leaves = (put: () => void) => {
+        document.documentElement.className = ''
+        document.documentElement.removeAttribute('data-look')
+        put()
+        return `${document.documentElement.className} / ${shown()}`
+      }
+
+      it.each([...Object.keys(THEME_CLASSES), 'auto', 'no such theme'])(
+        'puts on %s what the app does',
+        (theme) => {
+          localStorage.setItem('theme-preference', theme)
+          for (const look of LOOK_NAMES)
+            for (mockDarkQuery of [false, true])
+              for (mockPlainOnlyQuery of [false, true]) {
+                localStorage.setItem('agaric:look', look)
+                expect(leaves(start)).toBe(leaves(applyStoredTheme))
+              }
+        },
+      )
+
+      it('leaves the first look to the app', () => {
+        localStorage.setItem('theme-preference', 'dark')
+        expect(leaves(start)).toBe(' / null')
+        expect(localStorage.getItem('agaric:look')).toBeNull()
+      })
     })
 
     it('applyStoredTheme puts the stored theme and look on the page without React', () => {
