@@ -35,7 +35,7 @@ const TABLE_LINK_RE = new RegExp(String.raw`^\[([^\]]*)\]\((${DEST})\.csv\)\s*$`
 const RELATED_RE = new RegExp(String.raw`(?:^|, ).+? \((${DEST}\.md)\)(?=, |$)`, 'y')
 
 /** A to-do's marker, after which Notion writes two spaces. */
-const TODO_RE = /^((?:> ?|\s)*- \[[ x]\]) {2,}(?=\S)/
+const TODO_RE = /^([>\s]*- \[[ x]\]) {2,}(?=\S)/
 
 /** The image Notion writes for one of its own icons. */
 const NOTION_ICON_RE = /<img\b[^>]*\bsrc="https:\/\/(?:www\.)?notion\.so\/icons\/[^>]*>/g

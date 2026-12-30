@@ -298,6 +298,14 @@ describe("Notion's markup", () => {
     )
   })
 
+  it('reads a quote nested thirty deep at once', async () => {
+    const nested = `${'> '.repeat(30)}text`
+    const start = performance.now()
+    expect(await body(nested)).toBe(nested)
+    // Seconds, doubled by each level more, where the to-do pattern can split `> ` two ways.
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('reads the day a page was `Created at` as its `created`, and keeps other text under that name', async () => {
     expect(await body('Created at: November 3, 2026 10:12 AM\nOwner: Ann\n\nx')).toBe(
       'created:: 2026-11-03\nowner:: Ann\n\nx',
