@@ -130,14 +130,14 @@ Not imported: reference-style and HTML links to notes (they stay Joplin links), 
 
 Unzip Notion's *Markdown & CSV* export and any `.zip` inside it, and pick the folder; a folder whose files carry Notion's page ids in their names is recognised as one.
 
-- **Kept:** each page, titled by its heading, which holds what its file name cut or left out (`Trip: Oslo`), and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Finished?` becomes `finished`, `Tags` the page's tags); a relation as links to its pages, in a property that takes pages when it is new; `<aside>` as a note callout with its emoji; a `<details>` toggle as an open callout titled by its summary.
+- **Kept:** each page, titled by its heading, which holds what its file name cut or left out (`Trip: Oslo`; a heading with `[`, `]`, `|` or `#` stays a heading, and the file name is the title), and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Finished?` becomes `finished`, `Tags` the page's tags); a relation as links to its pages, in a property that takes pages when it is new, but as text when two pages have one of those titles; `<aside>` as a note callout with its emoji; a `<details>` toggle as an open callout titled by its summary.
 - **Databases:** each row imports as a page with its properties, and the link to the database's table (`.csv`) becomes a [query block](../SEARCH.md#filter-syntax) that shows those pages as a table.
   A table no page links to is skipped, counted in one warning.
 - **Dropped:** a date loses its time, with a warning, since a date property holds none.
 - **Dates:** a value that is one date (`December 30, 2026`, with or without a time) becomes a date, and its property, when new, a date property, unless an earlier page of the import held other text under it; a range stays text.
 - **Values Agaric lacks:** one its property refuses (such as `Status: In progress` against the built-in `status`) becomes text in the page's first block, with a warning.
   A property whose name has no letter a to z or digit (`状态`), or is one the app reserves (`Space`), stays text above the page's own, with a warning.
-  `Created at` becomes the property `created`.
+  `Created at` becomes the property `created`, which is text.
   An empty value is left out, but lines under a first line that ends in its colon (`Ingredients:`) stay text.
 
 ### Org (`.org`)

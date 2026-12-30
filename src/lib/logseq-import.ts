@@ -326,7 +326,10 @@ function ownProperty(line: string): string | null {
 /** `line` with each {@link MEDIA_MACRO_RE} outside inline code as its URL. */
 function mediaLinks(line: string): string {
   return line.replace(MEDIA_MACRO_RE, (macro, url: string, at: number) =>
-    line.slice(0, at).split('`').length % 2 === 0 ? macro : url,
+    line.slice(0, at).split('`').length % 2 === 0
+      ? macro
+      : // Text right after the macro would read as more of the address.
+        url + (/^\S/.test(line.slice(at + macro.length)) ? ' ' : ''),
   )
 }
 
@@ -359,6 +362,14 @@ function linkedNames(value: string): string[] | null {
   return [...value.matchAll(PAGE_LINK_RE)].map((match) => (match[1] as string).trim())
 }
 
+/** The property keys the import reads itself, so that none is declared as a list of pages. */
+export const KEYS_WITH_A_MEANING: ReadonlySet<string> = new Set([
+  'tags',
+  'alias',
+  'aliases',
+  'title',
+])
+
 /**
  * The property keys, as {@link foldPropertyKey} folds them, that every value in
  * a graph's `texts` gives nothing but links, so that a space without them gets
@@ -367,7 +378,7 @@ function linkedNames(value: string): string[] | null {
  */
 export function logseqRefKeys(texts: readonly string[]): Set<string> {
   const refs = new Set<string>()
-  const others = new Set(['tags', 'alias', 'aliases', 'title', ...FOLDED_RESERVED_KEYS])
+  const others = new Set([...KEYS_WITH_A_MEANING, ...FOLDED_RESERVED_KEYS])
   for (const line of texts.flatMap((text) => text.split('\n'))) {
     const [, key, value] = PROPERTY_RE.exec(line) ?? []
     if (key === undefined || value === undefined) continue

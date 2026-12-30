@@ -93,13 +93,20 @@ describe("a Notion page's own name", () => {
     ])
   })
 
-  it('stays the file name beside a heading with brackets, or none', async () => {
+  it.each(['Plan [draft]', 'Plan | draft', 'Plan #draft'])(
+    'stays the file name beside the heading %s, which no link can name',
+    async (heading) => {
+      const notes = await load({ [`Plan draft ${id('plan')}.md`]: `# ${heading}\n\nx` })
+
+      expect(notes.get('Plan draft.md')?.content).toBe(`# ${heading}\n\nx`)
+    },
+  )
+
+  it('stays the file name without a heading', async () => {
     const notes = await load({
-      [`Plan draft ${id('plan')}.md`]: '# Plan [draft]\n\nx',
       [`Bare ${id('bare')}.md`]: 'x',
     })
 
-    expect(notes.get('Plan draft.md')?.content).toBe('# Plan [draft]\n\nx')
     expect(notes.get('Bare.md')?.content).toBe('x')
   })
 
@@ -161,6 +168,37 @@ describe('a Notion relation', () => {
     expect(notes.get('Tasks/Bread.md')?.content).toBe(`client:: ${bakery}\n\nx`)
     expect(notes.get('Tasks/Cake.md')?.content).toBe(`client:: ${other}\n\nx`)
     expect(notes.get('Tasks/Bread.md')?.typedKeys).toEqual([])
+  })
+})
+
+describe('a Notion relation to one of two pages of one title', () => {
+  it('stays as written, since a link by title leads to the other', async () => {
+    const [first, second] = ['a', 'b'].map((n) => `Meetings/Weekly sync ${id(n)}.md`) as [
+      string,
+      string,
+    ]
+    const value = `Weekly sync (${enc(`../${second}`)})`
+    const notes = await load({
+      [first]: '# Weekly sync\n\n15 December',
+      [second]: '# weekly sync\n\n22 December',
+      [`Tasks/Bread ${id('bread')}.md`]: `# Bread\n\nMeeting: ${value}\n\nx`,
+    })
+
+    expect(notes.get('Tasks/Bread.md')?.content).toBe(`meeting:: ${value}\n\nx`)
+    expect(notes.get('Tasks/Bread.md')?.typedKeys).toEqual([])
+  })
+})
+
+describe('a Notion relation called Tags', () => {
+  it('tags the page, and declares no property', async () => {
+    const work = `Topics/work ${id('work')}.md`
+    const notes = await load({
+      [work]: '# work\n\nx',
+      [`Bread ${id('bread')}.md`]: `# Bread\n\nTags: work (${enc(work)})\n\nx`,
+    })
+
+    expect(notes.get('Bread.md')?.content).toBe('tags:: [[Topics/work]]\n\nx')
+    expect(notes.get('Bread.md')?.typedKeys).toEqual([])
   })
 })
 
@@ -228,6 +266,26 @@ describe("Notion's markup", () => {
     expect(await body(aside)).toBe(`> [!note] ${first}\n>\n> More`)
   })
 
+  it.each([
+    '### Heading\ntext',
+    '- one\n- two',
+    '- [ ] one',
+    '1. one',
+    '> quote',
+    '| a |\n| - |',
+    '```\ncode\n```',
+    '---',
+  ])('leaves the emoji of a callout above %j', async (inner) => {
+    const quoted = inner.split('\n').map((line) => `> ${line}`)
+    expect(await body(`<aside>\n💡\n\n${inner}\n</aside>`)).toBe(
+      ['> [!note] 💡', '>', ...quoted].join('\n'),
+    )
+  })
+
+  it('puts the emoji of a callout before bold text', async () => {
+    expect(await body('<aside>\n💡\n\n**Note:** hi\n</aside>')).toBe('> [!note] 💡 **Note:** hi')
+  })
+
   it('keeps a picture and an emoji alone in a callout', async () => {
     const image = '<img src="https://example.com/a.png" />'
     expect(await body(`<aside>\n${image}\nText\n</aside>`)).toBe(`> [!note] ${image}\n> Text`)
@@ -244,6 +302,9 @@ describe("Notion's markup", () => {
     expect(await body('Created at: November 3, 2026 10:12 AM\nOwner: Ann\n\nx')).toBe(
       'created:: 2026-11-03\nowner:: Ann\n\nx',
     )
+    // Text, not a date, as an Evernote note's: a date would refuse its time.
+    const created = await load({ [`A ${id('a')}.md`]: '# A\n\nCreated at: November 3, 2026\n\nx' })
+    expect(created.get('A.md')?.typedKeys).toEqual([])
     expect(await body('Created at: the lake\nOwner: Ann\n\nx')).toBe(
       'owner:: Ann\n\nCreated at: the lake\n\nx',
     )

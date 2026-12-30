@@ -13,6 +13,7 @@
 
 import { sanitizeNoteTitleToFilename } from '@/lib/enex-import'
 import { FOLDED_RESERVED_KEYS, foldPropertyKey } from '@/lib/inline-property-parse'
+import { KEYS_WITH_A_MEANING } from '@/lib/logseq-import'
 import { isOneEmoji } from '@/lib/page-icons'
 
 /** The id Notion appends to a file or folder name, before any extension. */
@@ -99,16 +100,22 @@ export interface NotionPick {
   holds: (path: string) => boolean
   /** The title a page or a folder at `path`, without extension, imports as. */
   title: (path: string) => string
+  /** Whether one page of the export alone has `title`, so that a `[[link]]` leads to it. */
+  isOnlyOne: (title: string) => boolean
   /** Whether a page of the export is somewhere in `folder`. */
   holdsFolder: (folder: string) => boolean
   /** The property keys that hold nothing but relations to pages of the export. */
   refKeys: ReadonlySet<string>
 }
 
+/** What a `[[link]]` reads as its end, its label or its anchor: it cannot name a title with one. */
+const NO_LINK_TITLE_RE = /[[\]|#]/
+
 const withoutMd = (path: string): string => path.slice(0, -'.md'.length)
 
 /** `text`'s letters and digits: what Notion keeps of a title in a file name. */
-const lettersOf = (text: string): string => text.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '')
+const lettersOf = (text: string): string =>
+  text.normalize('NFC').replace(/[^\p{L}\p{N}\p{M}]+/gu, '')
 
 /**
  * The name of the page whose file is called `name` without its id: its heading,
@@ -119,8 +126,8 @@ const lettersOf = (text: string): string => text.normalize('NFC').replace(/[^\p{
 function pageName(content: string, name: string): string {
   const heading = /^# (.+)/.exec(content)?.[1]?.trim() ?? ''
   const start = lettersOf(name)
-  // `[[ ]]` cannot name a title with brackets.
-  const named = start !== '' && lettersOf(heading).startsWith(start) && !/[[\]]/.test(heading)
+  const named =
+    start !== '' && lettersOf(heading).startsWith(start) && !NO_LINK_TITLE_RE.test(heading)
   return named ? sanitizeNoteTitleToFilename(heading) : name
 }
 
@@ -150,9 +157,15 @@ export function notionPick(pages: ReadonlyMap<string, string | null>): NotionPic
       })
       .join('/')
   }
+  const uses = new Map<string, number>()
+  for (const path of pages.keys()) {
+    const used = title(withoutMd(path)).toLowerCase()
+    uses.set(used, (uses.get(used) ?? 0) + 1)
+  }
   const pick: NotionPick = {
     holds: (path) => pages.has(path),
     title,
+    isOnlyOne: (name) => uses.get(name.toLowerCase()) === 1,
     holdsFolder: (folder) => folders.has(folder),
     refKeys: new Set(),
   }
@@ -197,8 +210,7 @@ function relatedTitles(value: string, from: string, pick: NotionPick): string[] 
     const path = linkedPath(RELATED_RE.exec(value)?.[1] ?? '', from)
     if (path === null || !pick.holds(path)) return null
     const title = pick.title(withoutMd(path))
-    // A `[[link]]` would read these as its anchor or its label.
-    if (/[[\]|#]/.test(title)) return null
+    if (NO_LINK_TITLE_RE.test(title) || !pick.isOnlyOne(title)) return null
     titles.push(title)
   }
   return titles
@@ -299,7 +311,7 @@ export function notionToMarkdown(
   const head = (properties?.held ?? []).map(({ key, value }) => {
     const related = pick?.refKeys.has(key) === true ? relatedTitles(value, from, pick) : null
     if (related === null) return `${key}:: ${value}`
-    refKeys.push(key)
+    if (!KEYS_WITH_A_MEANING.has(key)) refKeys.push(key)
     return `${key}:: ${related.map((name) => `[[${name}]]`).join(', ')}`
   })
   if (properties !== null) head.push('')
@@ -367,7 +379,8 @@ function propertyLines(block: readonly string[]): PageProperties | null {
     for (let n = 2; taken.has(foldPropertyKey(key)); n += 1) key = `${property.key}-${n}`
     taken.add(foldPropertyKey(key))
     const date = dayOf(property.value)
-    if (date !== null) dateKeys.push(key)
+    // `created` is text, as an Evernote note's and a Logseq page's are.
+    if (date !== null && !property.isCreatedAt) dateKeys.push(key)
     if (date?.timed === true) timesDropped.push(line.trim())
     held.push({ key, value: date?.day ?? property.value })
   }
@@ -402,7 +415,9 @@ function fenceAfter(open: string | null, line: string): string | null {
  * reserves (`Space`), but a date the page was `Created at` is its `created`, as
  * an Evernote note's is.
  */
-function propertyLine(line: string): { key: string | null; value: string } | null {
+function propertyLine(
+  line: string,
+): { key: string | null; value: string; isCreatedAt?: boolean } | null {
   const match = PROPERTY_LINE_RE.exec(line.trim())
   if (match === null || MARKDOWN_LINE_RE.test(line.trim())) return null
   const key = (match[1] as string)
@@ -413,7 +428,7 @@ function propertyLine(line: string): { key: string | null; value: string } | nul
     .replace(/^-+|-+$/g, '')
   const value = (match[2] ?? '').trim()
   if (foldPropertyKey(key) === 'created_at' && dayOf(value) !== null) {
-    return { key: 'created', value }
+    return { key: 'created', value, isCreatedAt: true }
   }
   const none = key === '' || FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))
   return { key: none ? null : key, value }
@@ -455,14 +470,21 @@ function htmlBlocksToCallouts(lines: readonly string[]): string[] {
   return out
 }
 
-/** A callout's `lines` with its emoji on the line of its text, and without an icon of Notion's own. */
+/** A line that opens a heading, a list, a quote, a table, code or HTML, or is a divider or a picture. */
+const BLOCK_LINE_RE = /^(?:\s|(?:[-+*]|#{1,6}|\d+[.)])\s|[>|<]|```|~~~|\$\$|!\[|([-*_])\1{2,}\s*$)/
+
+/**
+ * A callout's `lines` with its emoji on the line of its text, unless that line is
+ * more than text, and without an icon of Notion's own.
+ */
 function withIcon(lines: readonly string[]): string[] {
   const kept = lines.map((line) => line.replace(NOTION_ICON_RE, ''))
   while (kept[0]?.trim() === '') kept.shift()
   const icon = kept[0]?.trim() ?? ''
   if (!isOneEmoji(icon)) return kept
   const next = kept.findIndex((line, i) => i > 0 && line.trim() !== '')
-  return next === -1 ? kept : [`${icon} ${kept[next]}`, ...kept.slice(next + 1)]
+  if (next === -1 || BLOCK_LINE_RE.test(kept[next] ?? '')) return kept
+  return [`${icon} ${kept[next]}`, ...kept.slice(next + 1)]
 }
 
 /** The index of the line closing the `tag` block opened at `open`, or -1. */
