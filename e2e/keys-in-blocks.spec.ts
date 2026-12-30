@@ -245,6 +245,80 @@ for (const mode of MODES) {
       }
     })
 
+    for (const key of ['Backspace', 'Delete']) {
+      /** Press `key` where it joins line `index` to the empty one above it. */
+      const joinUp = async (page: Page, ids: string[], index: number) => {
+        await edit(page, mode, ids, key === 'Backspace' ? index : index - 1, 0)
+        await page.keyboard.press(key)
+      }
+
+      test(`${key} between an empty line and the next goes to the empty one where each carries something`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, ''],
+          [0, 'Call the yard'],
+        ])
+        const [linked = '', yard = ''] = ids
+        const link = `see ((${linked}))`
+        await ipc(page, 'create_block', {
+          blockType: 'content',
+          content: link,
+          parentId: pageId,
+          index: null,
+          scope: SCOPE,
+        })
+        await ipc(page, 'set_due_date', { blockId: yard, date: '2027-01-15' })
+        await show(page, mode)
+        await joinUp(page, ids, 1)
+        // Block mode asks what each carries before the caret goes.
+        if (mode === 'Blocks') await expect.poll(() => editing(page)).toBe(linked)
+        await page.keyboard.type('Then')
+        await page.keyboard.press('Escape')
+        await expectStored(page, pageId, ['Then', 'Call the yard', link])
+        expect(await rowOf(page, pageId, linked)).toMatchObject({ content: 'Then' })
+        expect(await rowOf(page, pageId, yard)).toMatchObject({ due_date: '2027-01-15' })
+      })
+
+      test(`${key} between a dated empty line and the next puts the text in the dated one`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, ''],
+          [0, 'Pay rent'],
+          [1, 'by card'],
+        ])
+        const dated = ids[0] as string
+        await ipc(page, 'set_due_date', { blockId: dated, date: '2027-01-15' })
+        await show(page, mode)
+        await joinUp(page, ids, 1)
+        await expectStored(page, pageId, ['Pay rent', '>by card'])
+        const due = { due_date: '2027-01-15' }
+        expect(await rowOf(page, pageId, dated)).toMatchObject({ content: 'Pay rent', ...due })
+        await page.keyboard.press('Control+z')
+        await expectStored(page, pageId, ['', 'Pay rent', '>by card'])
+        expect(await rowOf(page, pageId, dated)).toMatchObject({ content: '', ...due })
+      })
+
+      test(`one Ctrl+Z after ${key} took an empty line away brings it back`, async ({ page }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, ''],
+          [1, 'Pay rent'],
+          [2, 'by card'],
+          [2, 'in full'],
+        ])
+        const rent = ids[1] as string
+        await ipc(page, 'set_due_date', { blockId: rent, date: '2027-01-15' })
+        await show(page, mode)
+        await joinUp(page, ids, 1)
+        await expectStored(page, pageId, ['Pay rent', '>by card', '>in full'])
+        expect(await rowOf(page, pageId, rent)).toMatchObject({ due_date: '2027-01-15' })
+        await page.keyboard.press('Control+z')
+        await expectStored(page, pageId, ['', '>Pay rent', '>>by card', '>>in full'])
+        expect(await rowOf(page, pageId, rent)).toMatchObject({ due_date: '2027-01-15' })
+      })
+    }
+
     test('Enter after a list with no result starts the next line and keeps the words', async ({
       page,
     }) => {

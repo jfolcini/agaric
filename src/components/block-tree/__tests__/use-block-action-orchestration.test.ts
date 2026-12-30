@@ -1055,6 +1055,26 @@ describe('useBlockActionOrchestration  scrollIntoView', () => {
   })
 })
 
+const CARRIES = {
+  'a property': ['getProperties', [{ key: 'effort' }]],
+  'a tag': ['listTagsForBlock', ['T']],
+  'a file': ['listAttachments', [{}]],
+  'a link to it': ['getBacklinks', { items: [{}] }],
+} as const
+
+/** The backend's answers about the blocks: nothing for each, but for what `ids` carry. */
+function carrying(what: keyof typeof CARRIES | null = null, ids: readonly string[] = []): void {
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+  for (const [command, data] of Object.values(CARRIES)) {
+    const nothing = Array.isArray(data) ? [] : { items: [] }
+    const carried = what !== null && CARRIES[what][0] === command
+    vi.spyOn(commands, command).mockImplementation(
+      async (id: string) =>
+        ({ status: 'ok', data: carried && ids.includes(id) ? data : nothing }) as never,
+    )
+  }
+}
+
 describe('useBlockActionOrchestration handleMergeWithNext', () => {
   /** The editor holds B as `text`; the caret at its end. */
   function atEndOfB(text: string, overrides: Parameters<typeof makeDefaultParams>[0] = {}) {
@@ -1090,9 +1110,55 @@ describe('useBlockActionOrchestration handleMergeWithNext', () => {
     expect(params.setFocused).not.toHaveBeenCalled()
   })
 
-  it('joins the first sub-item to an empty line, which keeps the others', async () => {
-    const child = { parent_id: 'B', depth: 1 }
-    const { params, press } = atEndOfB('', page(child))
+  /** B, stored empty too, over C, under Z; the caret in B. */
+  function inEmptyB(next: Partial<FlatBlock> = {}, line: Partial<FlatBlock> = {}) {
+    const blocks = [
+      makeBlock({ id: 'Z', depth: 0, content: 'Zero', parent_id: 'PAGE_1' }),
+      makeBlock({ id: 'B', depth: 0, content: '', parent_id: 'PAGE_1', ...line }),
+      makeBlock({ id: 'C', depth: 0, content: 'Charlie', parent_id: 'PAGE_1', ...next }),
+      makeBlock({ id: 'D', depth: 1, content: 'Delta', parent_id: 'B' }),
+    ].slice(0, next.parent_id === 'B' ? 4 : 3)
+    const setFocused = vi.fn((id: string | null) => useBlockStore.setState({ focusedBlockId: id }))
+    return atEndOfB('', { collapsedVisible: blocks, blocks, setFocused })
+  }
+
+  it('goes to the start of the first sub-item of an empty line, which takes its place over the others', async () => {
+    carrying()
+    const { params, press } = inEmptyB({ parent_id: 'B', depth: 1, due_date: '2027-01-15' })
+
+    await press()
+
+    expect(params.mergeInto).not.toHaveBeenCalled()
+    expect(vi.mocked(params.moveBlocks).mock.calls).toEqual([
+      [['C'], 'PAGE_1', 1],
+      [['D'], 'C', 0],
+    ])
+    expect(params.remove).toHaveBeenCalledExactlyOnceWith('B')
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('C', 'Charlie', {
+      cursorPlacement: 'start',
+    })
+  })
+
+  it('gives the next line the checkbox of an empty one, whose task was made on a day', async () => {
+    const setTodo = vi
+      .spyOn(commands, 'setTodoState')
+      .mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
+    carrying()
+    vi.spyOn(commands, 'getProperties').mockResolvedValue({
+      status: 'ok',
+      data: [{ key: 'created_at' }] as never,
+    })
+    const { params, press } = inEmptyB({ due_date: '2027-01-15' }, { todo_state: 'TODO' })
+
+    await press()
+
+    expect(params.remove).toHaveBeenCalledExactlyOnceWith('B')
+    expect(setTodo.mock.calls.map(([id, state]) => [id, state])).toEqual([['C', 'TODO']])
+  })
+
+  it('joins the next line to an empty one that alone carries something', async () => {
+    carrying('a link to it', ['B'])
+    const { params, press } = inEmptyB()
 
     await press()
 
@@ -1100,6 +1166,42 @@ describe('useBlockActionOrchestration handleMergeWithNext', () => {
     expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('C', 'B', 'Charlie', {
       baseText: 'Beta',
     })
+  })
+
+  it.each([
+    { both: 'carry something', next: {}, ids: ['B', 'C'] },
+    { both: 'carry something, the next one a date', next: { due_date: '2027-01-15' }, ids: ['B'] },
+  ])(
+    'leaves an empty line and the next where they $both, the checkbox too',
+    async ({ next, ids }) => {
+      const setTodo = vi.spyOn(commands, 'setTodoState')
+      carrying('a property', ids)
+      const { params, press } = inEmptyB({ todo_state: 'TODO', ...next })
+
+      await press()
+
+      for (const write of [params.remove, params.mergeInto, params.rovingEditor.unmount, setTodo]) {
+        expect(write).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it('leaves a line that was typed in, or left, before the answer', async () => {
+    for (const meanwhile of ['typed', 'left']) {
+      carrying()
+      const { params, press } = inEmptyB()
+      vi.spyOn(commands, 'getProperties').mockImplementation(async () => {
+        if (meanwhile === 'left') useBlockStore.setState({ focusedBlockId: 'Z' })
+        else
+          (params.rovingEditor as unknown as { editor: { isEmpty: boolean } }).editor.isEmpty =
+            false
+        return { status: 'ok', data: [] }
+      })
+      await press()
+      expect(params.remove).not.toHaveBeenCalled()
+      expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
+      useBlockStore.setState({ focusedBlockId: 'B' })
+    }
   })
 
   it('joins nothing to the page’s last line, nor code, a table, a divider or a folded line', async () => {
@@ -1142,6 +1244,7 @@ describe('useBlockActionOrchestration handleMergeWithNext', () => {
   })
 
   it('takes an empty line away and goes to the start of the next, whole', async () => {
+    carrying()
     const { params, press } = atEndOfB('', page({ todo_state: 'TODO' }))
 
     await press()
@@ -1260,16 +1363,22 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     })
 
     it.each([
-      { what: 'was given a date', above: { due_date: '2027-02-01' } },
-      { what: 'was given text by a sync', above: { content: 'synced' } },
-    ])('joins the line when it $what', async ({ above }) => {
+      {
+        what: 'goes to the line when it was given a date',
+        above: { due_date: '2027-02-01' },
+        joined: 0,
+      },
+      {
+        what: 'joins the line when it was given text by a sync',
+        above: { content: 'synced' },
+        joined: 1,
+      },
+    ])('$what', async ({ above, joined }) => {
       const { params, press } = await enterAbove(above)
       await act(press)
       expect(params.remove).not.toHaveBeenCalled()
-      const { content = '' } = above as Partial<FlatBlock>
-      expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('B', 'NEW_1', `${content}Beta`, {
-        baseText: content,
-      })
+      expect(params.mergeInto).toHaveBeenCalledTimes(joined)
+      expect(params.setFocused).toHaveBeenLastCalledWith('NEW_1')
     })
 
     it('logs a line that stays, and leaves the block without its checkbox', async () => {
@@ -1341,11 +1450,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
   describe('under an empty line that was there before', () => {
     const answer = (data: unknown) => ({ status: 'ok', data }) as never
     function under(rows: FlatBlock[], focusedBlockId = 'B') {
-      vi.spyOn(commands, 'getProperties').mockResolvedValue(answer([]))
-      vi.spyOn(commands, 'listTagsForBlock').mockResolvedValue(answer([]))
-      vi.spyOn(commands, 'listAttachments').mockResolvedValue(answer([]))
-      vi.spyOn(commands, 'getBacklinks').mockResolvedValue(answer({ items: [] }))
-      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      carrying()
       pageStore.setState({ blocks: rows })
       const params = makeDefaultParams({ focusedBlockId, blocks: rows, collapsedVisible: rows })
       params.rovingEditor.unmount = vi.fn(() => null)
@@ -1369,11 +1474,15 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
       },
     )
 
-    it('joins the line the caret is in from the block menu, and leaves the caret there', async () => {
+    it('takes the line the caret is in away from the block menu too, the caret to the block', async () => {
       const { params, result } = under([line('A', ''), line('B', 'Beta')], 'A')
+      ;(params.rovingEditor as { editor: unknown }).editor = { isEmpty: true }
+      useBlockStore.setState({ focusedBlockId: 'A' })
       await act(async () => result.current.handleMergeById('B'))
-      expect(params.remove).not.toHaveBeenCalled()
-      expect(params.mergeInto).toHaveBeenCalledOnce()
+      expect(params.remove).toHaveBeenCalledExactlyOnceWith('A')
+      expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'Beta', {
+        cursorPlacement: 'start',
+      })
     })
 
     it('puts a block the line holds in its place, over the others it holds', async () => {
@@ -1392,17 +1501,39 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
       expect(params.remove).toHaveBeenCalledExactlyOnceWith('A')
     })
 
-    it.each([
-      ['a property', 'getProperties', [{ key: 'effort' }]],
-      ['a tag', 'listTagsForBlock', ['T']],
-      ['a file', 'listAttachments', [{}]],
-      ['a link to it', 'getBacklinks', { items: [{}] }],
-    ] as const)('joins a line that carries %s', async (_what, command, data) => {
+    it.each(Object.keys(CARRIES) as (keyof typeof CARRIES)[])(
+      'joins a line that alone carries %s, and stays apart where both do, the caret in the line',
+      async (what) => {
+        const alone = under([line('A', ''), line('B', 'Beta')])
+        carrying(what, ['A'])
+        await act(async () => alone.result.current.handleMergeWithPrev())
+        expect(alone.params.mergeInto).toHaveBeenCalledExactlyOnceWith('B', 'A', 'Beta', {
+          baseText: '',
+        })
+
+        const both = under([line('A', ''), line('B', 'Beta')])
+        carrying(what, ['A', 'B'])
+        useBlockStore.setState({ focusedBlockId: 'B' })
+        await act(async () => both.result.current.handleMergeWithPrev())
+        await act(async () => both.result.current.handleMergeById('B'))
+        expect(both.params.mergeInto).not.toHaveBeenCalled()
+        expect(both.params.handleFlush).toHaveBeenCalledOnce()
+        expect(both.params.setFocused).toHaveBeenCalledExactlyOnceWith('A')
+        expect(both.params.rovingEditor.mount).toHaveBeenLastCalledWith('A', '', {
+          cursorPlacement: 'end',
+        })
+        for (const { params } of [alone, both]) expect(params.remove).not.toHaveBeenCalled()
+      },
+    )
+
+    it('leaves the caret with a word begun before the answer that both carry something', async () => {
       const { params, result } = under([line('A', ''), line('B', 'Beta')])
-      vi.spyOn(commands, command).mockResolvedValue(answer(data))
+      carrying('a file', ['A', 'B'])
+      params.rovingEditor.getMarkdown = vi.fn(() => 'WoBeta').mockReturnValueOnce('Beta')
       await act(async () => result.current.handleMergeWithPrev())
-      expect(params.remove).not.toHaveBeenCalled()
-      expect(params.mergeInto).toHaveBeenCalledExactlyOnceWith('B', 'A', 'Beta', { baseText: '' })
+      expect(params.setFocused).not.toHaveBeenCalled()
+      expect(params.rovingEditor.mount).not.toHaveBeenCalled()
+      expect(params.mergeInto).not.toHaveBeenCalled()
     })
 
     it('gives the block the list style, all the line carries', async () => {

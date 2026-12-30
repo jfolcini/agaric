@@ -416,8 +416,12 @@ export function useBlockActionOrchestration({
       settle()
     }
   }, [])
-  /** The keys, as the latest render has them, for `pressAfter`. */
-  const keys = useRef({ enter: () => undefined as unknown, backspace: () => undefined as unknown })
+  /** The keys, as the latest render has them, for `pressAfter` and `handleMergeById`. */
+  const keys = useRef({
+    enter: () => undefined as unknown,
+    backspace: () => undefined as unknown,
+    delete: () => undefined as unknown,
+  })
   const pressAfter = useCallback((settled: Promise<unknown>, key: 'enter' | 'backspace') => {
     void settled.then(() => keys.current[key]())
   }, [])
@@ -942,6 +946,18 @@ export function useBlockActionOrchestration({
     t,
   ])
 
+  /** Whether the block has no date or priority. */
+  const isUndated = useCallback(
+    (blockId: string) => {
+      const block = pageStore.getState().blocksById.get(blockId)
+      return (
+        block !== undefined &&
+        [block.priority, block.due_date, block.scheduled_date].every((value) => value === null)
+      )
+    },
+    [pageStore],
+  )
+
   /**
    * Whether the block has no children, date or priority, which deleting it would take away.
    * One that holds `child` may have others beside it.
@@ -949,16 +965,14 @@ export function useBlockActionOrchestration({
   const isBare = useCallback(
     (blockId: string, child?: string) => {
       const { blocks: live, blocksById } = pageStore.getState()
-      const block = blocksById.get(blockId)
       return (
-        block !== undefined &&
-        [block.priority, block.due_date, block.scheduled_date].every((value) => value === null) &&
+        isUndated(blockId) &&
         (child === undefined
           ? !live.some((b) => b.parent_id === blockId)
           : blocksById.get(child)?.parent_id === blockId)
       )
     },
-    [pageStore],
+    [isUndated, pageStore],
   )
 
   /** `child` where `parentId` holds it: what `isBare` lets it hold. */
@@ -969,20 +983,20 @@ export function useBlockActionOrchestration({
   )
 
   /**
-   * Whether Backspace at the start of `blockId` takes the line above it away, and joins nothing:
-   * a blank one that is bare but for `blockId` itself. Asked for only where there is such a line,
-   * so any other join shows before an answer.
+   * What becomes of the blank line `lineId` where `blockId`, the block under it, would join it. It
+   * `goes` when it carries nothing but `blockId` itself, and `joins` when only the line carries
+   * something. Both carry something: it `stays`, as a join keeps what one of them carries.
    */
-  const goesForBlock = useCallback(
-    (blockId: string, above: FlatBlock): false | Promise<boolean> => {
-      if ((above.content ?? '').trim() !== '') return false
-      if (!isBare(above.id, heldBy(above.id, blockId))) return false
-      if (openedAbove.current.has(above.id)) return Promise.resolve(true)
-      return carriesNothing(above.id, useSpaceStore.getState().currentSpaceId, {
-        listStyle: false,
-      })
+  const fateOfBlank = useCallback(
+    async (lineId: string, blockId: string): Promise<'goes' | 'joins' | 'stays'> => {
+      const { currentSpaceId } = useSpaceStore.getState()
+      const nothing = (id: string) => carriesNothing(id, currentSpaceId, { ownKind: false })
+      if (isBare(lineId, heldBy(lineId, blockId))) {
+        if (openedAbove.current.has(lineId) || (await nothing(lineId))) return 'goes'
+      }
+      return isUndated(blockId) && (await nothing(blockId)) ? 'joins' : 'stays'
     },
-    [heldBy, isBare],
+    [heldBy, isBare, isUndated],
   )
 
   // The blocks an empty line held go under `blockId`, the first of them, which takes the
@@ -1044,6 +1058,80 @@ export function useBlockActionOrchestration({
     ],
   )
 
+  const goToEndOf = useCallback(
+    (block: FlatBlock) => {
+      handleFlush()
+      setFocused(block.id)
+      rovingEditorRef.current.mount(block.id, block.content ?? '', { cursorPlacement: 'end' })
+    },
+    [handleFlush, rovingEditorRef, setFocused],
+  )
+
+  /**
+   * Backspace in `blockId` under the blank line `above`: the line goes, or the caret goes into it
+   * (`fateOfBlank`). Resolves false where the two are to join.
+   */
+  const settleUnderBlank = useCallback(
+    async (blockId: string, above: FlatBlock): Promise<boolean> => {
+      const child = heldBy(above.id, blockId)
+      const before = rovingEditorRef.current.getMarkdown()
+      const fate = await fateOfBlank(above.id, blockId)
+      if (fate === 'goes') {
+        await removeLineAbove(blockId, above.id, child)
+        return true
+      }
+      // The user moved on while that was asked.
+      if (useBlockStore.getState().focusedBlockId !== blockId) return true
+      if (fate === 'joins') return false
+      // A word begun meanwhile stays in one line.
+      if (rovingEditorRef.current.getMarkdown() === before) goToEndOf(above)
+      return true
+    },
+    [fateOfBlank, goToEndOf, heldBy, removeLineAbove, rovingEditorRef],
+  )
+
+  /**
+   * Delete in the empty line `lineId` over `next`: the line goes, or nothing does (`fateOfBlank`).
+   * Resolves false where the two are to join.
+   */
+  const settleBlankAbove = useCallback(
+    async (lineId: string, next: FlatBlock): Promise<boolean> => {
+      const plain = taskOf(lineId) === null && focusedListStyle(lineId) === 'none'
+      const child = heldBy(lineId, next.id)
+      const settled = startMerge()
+      const fate = await fateOfBlank(lineId, next.id).finally(settled)
+      // Something was typed in the line, or the user moved on, while that was asked.
+      const { editor } = rovingEditorRef.current
+      if (useBlockStore.getState().focusedBlockId !== lineId || !editor?.isEmpty) return true
+      if (fate !== 'goes') return fate === 'stays'
+      if (plain && child === undefined) {
+        handleDeleteBlock({ forward: true })
+        return true
+      }
+      // The line's checkbox or list style goes to `next`, once a task there has lost its own.
+      if (!plain && taskOf(next.id) !== null) return false
+      preserveEmptyBlockIds?.current.add(lineId)
+      handleFlush()
+      setFocused(next.id)
+      rovingEditorRef.current.mount(next.id, next.content ?? '', { cursorPlacement: 'start' })
+      await removeLineAbove(next.id, lineId, child)
+      return true
+    },
+    [
+      fateOfBlank,
+      focusedListStyle,
+      handleDeleteBlock,
+      handleFlush,
+      heldBy,
+      preserveEmptyBlockIds,
+      removeLineAbove,
+      rovingEditorRef,
+      setFocused,
+      startMerge,
+      taskOf,
+    ],
+  )
+
   const handleMergeWithPrev = useCallback(async () => {
     const startedAt = performance.now()
     if (!focusedBlockId) return
@@ -1071,24 +1159,16 @@ export function useBlockActionOrchestration({
     // typing and just move the caret to the end of the previous block,
     // keeping both blocks intact.
     if (endsInVerbatimBlock(prevDoc)) {
-      handleFlush()
-      setFocused(prevBlock.id)
-      rovingEditorRef.current.mount(prevBlock.id, prevContent, { cursorPlacement: 'end' })
+      goToEndOf(prevBlock)
       return
     }
 
     const mergeSettled = startMerge()
     try {
-      const child = heldBy(prevBlock.id, focusedBlockId)
-      const goes = goesForBlock(focusedBlockId, prevBlock)
-      if (goes !== false) {
-        if (await goes) {
-          await removeLineAbove(focusedBlockId, prevBlock.id, child)
-          return
-        }
-        // The user moved on while that was asked.
-        if (useBlockStore.getState().focusedBlockId !== focusedBlockId) return
-      }
+      // Asked only of a blank line, so any other join shows before an answer.
+      if (prevContent.trim() === '' && (await settleUnderBlank(focusedBlockId, prevBlock))) return
+      // Keys pressed meanwhile moved the caret in the block, whose text is all of the join.
+      const caret = prevContent === '' ? captureEditor().selection : null
       const baseText = rovingEditorRef.current.storedMarkdown
       const typed = textToSave(
         rovingEditorRef.current.unmount(),
@@ -1110,12 +1190,13 @@ export function useBlockActionOrchestration({
 
       // The caret goes to the join now, not once the writes land, so keys typed
       // meanwhile go there.
-      rovingEditorRef.current.mount(prevBlock.id, mergedContent)
+      if (caret === null) rovingEditorRef.current.mount(prevBlock.id, mergedContent)
+      else rovingEditorRef.current.mount(prevBlock.id, mergedContent, { cursorPlacement: caret })
       flushSync(() => setFocused(prevBlock.id))
       const editor = rovingEditorRef.current.editor
       if (editor) {
         const joinPoint = getSelectionProbe()?.atEndTo(editor.schema.nodeFromJSON(prevDoc))
-        if (joinPoint !== undefined) editor.commands.setTextSelection(joinPoint)
+        if (caret === null && joinPoint !== undefined) editor.commands.setTextSelection(joinPoint)
         // As Enter's `focusCreated`: the commit dropped the editor's focus.
         editor.view.focus()
       }
@@ -1149,18 +1230,17 @@ export function useBlockActionOrchestration({
     collapsedVisible,
     mergeInto,
     setFocused,
-    handleFlush,
     focusedListStyle,
     leaveList,
     taskOf,
-    goesForBlock,
-    heldBy,
-    removeLineAbove,
+    captureEditor,
     remountUnsaved,
     saveUnmounted,
     pageStore,
     pressAfter,
     startMerge,
+    goToEndOf,
+    settleUnderBlank,
   ])
 
   /** The row Delete at the end of the focused one joins to it; null where there is none to join. */
@@ -1182,16 +1262,7 @@ export function useBlockActionOrchestration({
     const [block, next] = rows
     const doc = parse(rovingEditorRef.current.getMarkdown() ?? '')
     const nextContent = next.content ?? ''
-    // An empty line has nothing to join: it goes, and the next line stays whole.
-    if (
-      editor.isEmpty &&
-      taskOf(block.id) === null &&
-      focusedListStyle(block.id) === 'none' &&
-      isBare(block.id)
-    ) {
-      handleDeleteBlock({ forward: true })
-      return
-    }
+    if (editor.isEmpty && (await settleBlankAbove(block.id, next))) return
     if (
       isFoldedParent(next.id) ||
       endsInVerbatimBlock(doc) ||
@@ -1233,16 +1304,14 @@ export function useBlockActionOrchestration({
     )
   }, [
     rowBelow,
-    isBare,
-    focusedListStyle,
     isFoldedParent,
     taskOf,
     writeTask,
-    handleDeleteBlock,
     mergeInto,
     remountUnsaved,
     saveUnmounted,
     pageStore,
+    settleBlankAbove,
   ])
 
   const handleMergeById = useCallback(
@@ -1257,15 +1326,22 @@ export function useBlockActionOrchestration({
       // No safe textual join into a verbatim prev block (see
       // handleMergeWithPrev) — the context-menu merge is simply a no-op.
       if (endsInVerbatimBlock(parse(prevContent))) return
+      // A blank line the caret is in: the same as Delete there.
+      if (focusedBlockIdRef.current === prevBlock.id && rovingEditorRef.current.editor?.isEmpty) {
+        await keys.current.delete()
+        return
+      }
 
       const mergeSettled = startMerge()
       try {
         const child = heldBy(prevBlock.id, blockId)
-        const goes = goesForBlock(blockId, prevBlock)
-        // Not a line being edited: the caret is in it.
-        if (focusedBlockIdRef.current !== prevBlock.id && goes !== false && (await goes)) {
-          await removeLineAbove(blockId, prevBlock.id, child)
-          return
+        if (prevContent.trim() === '') {
+          const fate = await fateOfBlank(prevBlock.id, blockId)
+          if (fate === 'goes') {
+            await removeLineAbove(blockId, prevBlock.id, child)
+            return
+          }
+          if (fate === 'stays') return
         }
         const baseText = rovingEditorRef.current.storedMarkdown
         const editorContent =
@@ -1299,7 +1375,7 @@ export function useBlockActionOrchestration({
     },
     [
       collapsedVisible,
-      goesForBlock,
+      fateOfBlank,
       heldBy,
       mergeInto,
       removeLineAbove,
@@ -1565,6 +1641,7 @@ export function useBlockActionOrchestration({
         if (editor.isEmpty) handleDeleteBlock({ cursorPlacement: 'end' })
         else void handleMergeWithPrev()
       },
+      delete: handleMergeWithNext,
     }
   })
 
