@@ -421,6 +421,25 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // Cut and pasted, undone, and a block typed that reads the same: its copy is not that cut.
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: null,
+        failures: null,
+      },
+      { action: { kind: 'cutPaste', from: 0, count: 1, to: 0 }, peer: null, failures: null },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: null,
+        failures: null,
+      },
+      { action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 }, peer: null, failures: null },
+    ],
+  ],
   [
     [
       [B1, 0, ''],

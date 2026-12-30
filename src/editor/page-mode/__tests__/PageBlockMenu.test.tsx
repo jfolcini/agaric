@@ -50,6 +50,7 @@ vi.mock('@/components/editor/BlockHistorySheet', (original) => {
 vi.mock('@/lib/clipboard', () => ({
   writeCopy: vi.fn().mockResolvedValue(undefined),
   writeText: vi.fn().mockResolvedValue(undefined),
+  lastCopied: () => null,
 }))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
