@@ -147,6 +147,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Activer ou désactiver le mode concentration',
   'keyboard.createNewPage': 'Créer une page',
   'keyboard.showKeyboardShortcuts': 'Afficher les raccourcis clavier',
+  'keyboard.openSettings': 'Ouvrir les paramètres',
   'keyboard.exportPageMarkdown': 'Copier la page en Markdown',
   'keyboard.showPageInGraph': 'Afficher cette page dans le graphe',
   'keyboard.togglePageMode':
@@ -233,9 +234,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.conflictWarning': 'En conflit avec\u00A0: {{shortcuts}}',
   'keyboard.settings.customized': 'Personnalisé',
   'keyboard.settings.noKey': 'Aucune touche',
-  'keyboard.settings.typeNewBinding': 'Saisissez la nouvelle combinaison de touches...',
-  'keyboard.settings.formatHint': 'Format\u00A0: Ctrl + Maj + E',
-  'keyboard.settings.emptyBinding': 'La combinaison de touches ne peut pas être vide',
+  'keyboard.settings.typeNewBinding': 'Appuyez sur les nouvelles touches',
+  'keyboard.settings.formatHint':
+    'Appuyez sur les touches, ou saisissez-les comme dans {{keys}}. Laissez vide pour aucune touche.',
   'keyboard.settings.validationModifierOnly':
     'La combinaison doit inclure au moins une touche autre qu’un modificateur',
   'keyboard.settings.validationUnknownKey':

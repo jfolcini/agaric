@@ -54,16 +54,18 @@ test.describe('Datetime property @editor @pages', () => {
     await openSettingsTab(page, 'Properties')
     const settings = page.getByTestId('settings-panel-properties')
     await settings.getByRole('textbox', { name: 'Property key' }).fill('standup')
-    await chooseSelectOption(page, 'Type', 'datetime')
+    await chooseSelectOption(page, 'Type', 'date and time')
     await settings.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(settings.getByRole('listitem').filter({ hasText: 'Standup' })).toContainText(
-      'datetime',
+      'date and time',
     )
 
     await openPage(page, 'Getting Started')
     const sheet = await openBlockDrawer(page, GS_1)
     await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
-    await activePopover(page).getByRole('button', { name: 'Standup datetime', exact: true }).click()
+    await activePopover(page)
+      .getByRole('button', { name: 'Standup date and time', exact: true })
+      .click()
     await sheet.getByRole('button', { name: 'standup value, date', exact: true }).click()
     await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill('2026-11-14')
     await page.keyboard.press('Enter')
@@ -82,11 +84,14 @@ test.describe('Datetime property @editor @pages', () => {
       )
       .toBe('2026-11-14T08:30Z')
     await sheet.getByRole('button', { name: 'Close', exact: true }).click()
-    const chips = blockRow(page, GS_1).getByTestId('property-chip')
-    await expect(chips).toHaveText(['Standup:2026-11-14 09:30'])
+    // The chip's text leaves the year out for part of the test's life, its name never does.
+    const chip = blockRow(page, GS_1).getByRole('group', {
+      name: /^Standup: .*November 14, 2026 09:30$/,
+    })
+    await expect(chip).toBeVisible()
 
     await reopenPage(page, 'Getting Started')
-    await expect(chips).toHaveText(['Standup:2026-11-14 09:30'])
+    await expect(chip).toBeVisible()
     const reopened = await openBlockDrawer(page, GS_1)
     await expect(reopened.getByLabel('standup value, time', { exact: true })).toHaveValue('09:30')
   })

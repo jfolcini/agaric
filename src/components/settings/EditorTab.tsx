@@ -70,7 +70,11 @@ export function EditorTab(): React.ReactElement {
         <SettingRow
           label={t('settings.editor.editModeLabel')}
           controlId="edit-mode-select"
-          description={t('settings.editor.editModeHelp', { keys: shortcutText('togglePageMode') })}
+          description={
+            keyboardHints
+              ? t('settings.editor.editModeHelpKeys', { keys: shortcutText('togglePageMode') })
+              : t('settings.editor.editModeHelp')
+          }
         >
           <Select
             value={editMode}

@@ -670,6 +670,27 @@ describe('AgendaView', () => {
     })
   })
 
+  it('does not ask for a filter without values, while its chip stays (#8049)', async () => {
+    render(<AgendaView />)
+    await waitFor(() => {
+      expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-loading', 'false')
+    })
+    act(() =>
+      filterChangeRef.current?.([
+        { dimension: 'status', values: [] },
+        { dimension: 'priority', values: ['1'] },
+      ]),
+    )
+    await waitFor(() => {
+      expect(mockedExecuteAgendaFilters).toHaveBeenLastCalledWith(
+        [{ dimension: 'priority', values: ['1'] }],
+        'SPACE_1',
+        expect.anything(),
+      )
+    })
+    expect(screen.getByTestId('agenda-filter-builder')).toHaveAttribute('data-filter-count', '2')
+  })
+
   // 9. #1744 — "Clear filters" restores the DEFAULT view (TODO + DOING),
   // NOT an empty filter array (which would broaden to the completed-
   // inclusive unfiltered superset). The label means "neutral reset to

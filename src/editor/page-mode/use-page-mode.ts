@@ -31,6 +31,7 @@ import { type EditMode, PREFERENCES, usePreference } from '@/lib/preferences'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
+import { closePalette } from '@/stores/close-palette'
 import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
 export interface PageModeState {
@@ -248,6 +249,7 @@ export function useEditModeShortcut(
       if (!matchesShortcutBinding(e, 'togglePageMode')) return
       e.preventDefault()
       if (isPageCovered()) return
+      closePalette()
       leaveUnsavedField()
       toggle()
     }

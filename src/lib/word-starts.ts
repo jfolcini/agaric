@@ -6,6 +6,11 @@ function wordsOf(text: string): string[] {
     .filter((word) => word !== '')
 }
 
+/** How many letters and digits `text` has, which is what `wordsBegin` compares: one for "c++". */
+export function letterCount(text: string): number {
+  return wordsOf(text).join('').length
+}
+
 /**
  * Whether every word of `typed` begins a word of `text`. Beginnings only, or
  * German "hell" would find "Schnellerfassung". Nothing typed finds nothing.

@@ -13,6 +13,7 @@ import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
 import { FILTER_ICONS } from '@/components/filters/filter-icons'
 import { FilterBar } from '@/components/filters/FilterBar'
@@ -51,6 +52,15 @@ function formatPropertyPill(values: string[]): string {
   const value = colonIdx > 0 ? first.slice(colonIdx + 1) : ''
   if (value) return `${key} = ${value}`
   return key
+}
+
+/** What a choice is called: a priority as its badge calls it. */
+const choiceLabel = (dimension: AgendaFilterDimension, value: string): string =>
+  dimension === 'priority' ? priorityLabel(value) : value
+
+function choicePill({ dimension, values }: AgendaFilter): string {
+  if (values.length === 0) return dimensionLabel(dimension)
+  return `${dimensionLabel(dimension)}: ${values.map((v) => choiceLabel(dimension, v)).join(', ')}`
 }
 
 /**
@@ -161,7 +171,13 @@ function ValuePicker({ dimension, selected, onChange }: ValuePickerProps): React
 
   if (choices) {
     return (
-      <ChoiceValuePicker choices={choices} label={label} selected={selected} onChange={onChange} />
+      <ChoiceValuePicker
+        choices={choices}
+        nameOf={(choice) => choiceLabel(dimension, choice)}
+        label={label}
+        selected={selected}
+        onChange={onChange}
+      />
     )
   }
 
@@ -250,7 +266,14 @@ function EditFilterPopover({
   const [open, setOpen] = useState(false)
 
   return (
-    <Popover open={open} onOpenChange={setOpen} sheetTitle={dimensionLabel(filter.dimension)}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next && filter.values.length === 0) onRemove()
+      }}
+      sheetTitle={dimensionLabel(filter.dimension)}
+    >
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" className="w-56" aria-label={dimensionLabel(filter.dimension)}>
         <div className="flex flex-col gap-2">
@@ -363,7 +386,7 @@ export function AgendaFilterBuilder({
                 const isProperty = filter.dimension === 'property'
                 const pillLabel = isProperty
                   ? formatPropertyPill(filter.values)
-                  : `${dimensionLabel(filter.dimension)}: ${filter.values.join(', ')}`
+                  : choicePill(filter)
 
                 // A valued property chip is subsumed (and inert) when a
                 // bare is-set chip exists for the same key. Grey/disable it and

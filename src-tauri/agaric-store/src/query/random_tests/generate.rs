@@ -380,14 +380,14 @@ fn last_edited() -> impl Strategy<Value = LastEditedSpec> {
     ]
 }
 
-/// `text` with the case of its ASCII letters swapped.
+/// `text` with the case of its letters swapped.
 fn other_case(text: &str) -> String {
     text.chars()
-        .map(|c| {
-            if c.is_ascii_lowercase() {
-                c.to_ascii_uppercase()
+        .flat_map(|c| {
+            if c.is_lowercase() {
+                c.to_uppercase().collect::<Vec<_>>()
             } else {
-                c.to_ascii_lowercase()
+                c.to_lowercase().collect()
             }
         })
         .collect()
