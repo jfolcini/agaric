@@ -22,6 +22,7 @@ import type { Locator } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   expect,
   navigateToView,
   openAddFilter,
@@ -261,4 +262,29 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
     await expect(dateDisplay).not.toHaveText(before ?? '')
   })
+})
+
+// ===========================================================================
+// 5. The page menu and the page under it
+// ===========================================================================
+
+test('a scroll that takes the page menu’s button away closes the menu and stays where it is @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  const menu = page.getByRole('menu', { name: 'Page actions' })
+  await expect(menu).toBeVisible()
+
+  const title = page.locator('[aria-label="Page title"]')
+  const top = async () => (await title.boundingBox())?.y ?? 0
+  const before = await top()
+  await page.mouse.move(300, 300)
+  await page.mouse.wheel(0, 80)
+  await expect(menu).toHaveCount(0)
+  // The focus goes back to the button out of view, without a scroll to it.
+  await afterFrame(page)
+  expect(await top()).toBeLessThan(before - 32)
 })

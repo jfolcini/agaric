@@ -139,6 +139,16 @@ pub enum ValidationCode {
     /// Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
     /// message's *Undo* can take it for done, not for a failure.
     AlreadyReversed,
+    /// A folder chosen for the Markdown mirror that holds files the mirror did
+    /// not write. Coded, like the two below, so Settings can say it in the
+    /// user's language.
+    MirrorFolderNotEmpty,
+    /// A folder chosen for the Markdown mirror, or to open in place, that is
+    /// another device's mirror.
+    MirrorFolderOtherDevice,
+    /// A folder chosen for the Markdown mirror, or to open in place, that
+    /// holds the app's data or is inside it.
+    MirrorFolderHoldsData,
 }
 
 /// Helper struct matching the `{ kind, message, code? }` JSON shape that
@@ -996,6 +1006,9 @@ mod tests {
                 ValidationCode::MoveUnderItself => "MoveUnderItself",
                 ValidationCode::MoveTooDeep => "MoveTooDeep",
                 ValidationCode::AlreadyReversed => "AlreadyReversed",
+                ValidationCode::MirrorFolderNotEmpty => "MirrorFolderNotEmpty",
+                ValidationCode::MirrorFolderOtherDevice => "MirrorFolderOtherDevice",
+                ValidationCode::MirrorFolderHoldsData => "MirrorFolderHoldsData",
             }
         }
         for code in [
@@ -1018,6 +1031,9 @@ mod tests {
             ValidationCode::MoveUnderItself,
             ValidationCode::MoveTooDeep,
             ValidationCode::AlreadyReversed,
+            ValidationCode::MirrorFolderNotEmpty,
+            ValidationCode::MirrorFolderOtherDevice,
+            ValidationCode::MirrorFolderHoldsData,
         ] {
             assert_eq!(
                 serde_json::to_value(code).expect("code serializes"),

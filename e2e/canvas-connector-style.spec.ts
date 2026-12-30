@@ -176,6 +176,25 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     expect(heads?.match(/M/g)).toHaveLength(2)
   })
 
+  test('a right click selects a connector, and opens a card’s menu where it was pressed', async ({
+    page,
+  }) => {
+    await seedBoard(page)
+    await openBoard(page)
+    const { x, y } = await nearConnector(page)
+    await page.mouse.click(x, y, { button: 'right' })
+    await expect(selectedEdges(page)).toHaveCount(1)
+    await expect(toolbar(page)).toBeVisible()
+
+    const at = await centre(cards(page).filter({ hasText: 'Alpha card' }))
+    await page.mouse.click(at.x, at.y, { button: 'right' })
+    const menu = page.getByRole('dialog', { name: 'More actions' })
+    await expect(menu).toBeVisible()
+    await expect
+      .poll(async () => Math.round((await menu.boundingBox())?.x ?? 0))
+      .toBe(Math.round(at.x))
+  })
+
   test('Delete removes the selected connector and only it, and Ctrl+Z brings it back', async ({
     page,
   }) => {

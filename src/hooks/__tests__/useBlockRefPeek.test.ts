@@ -129,6 +129,26 @@ describe('useBlockRefPeek', () => {
     expect(result.current.refId).toBe(REF)
   })
 
+  it('opens on no chip that was pressed first, and a press closes the one that is open', () => {
+    const { container, chip, label } = mountChip()
+    const { result } = renderHook(() => useBlockRefPeek(container))
+    act(() => {
+      fireEvent.pointerEnter(chip, { pointerType: 'mouse' })
+      fireEvent.pointerDown(label, { pointerType: 'mouse', button: 2 })
+      vi.advanceTimersByTime(5000)
+    })
+    expect(result.current.refId).toBeNull()
+
+    act(() => {
+      fireEvent.pointerLeave(chip, { pointerType: 'mouse' })
+      fireEvent.pointerEnter(chip, { pointerType: 'mouse' })
+      vi.advanceTimersByTime(350)
+    })
+    expect(result.current.refId).toBe(REF)
+    act(() => void fireEvent.pointerDown(label, { pointerType: 'mouse', button: 2 }))
+    expect(result.current.refId).toBeNull()
+  })
+
   it('closes when the pointer skims onto a second chip and off before its dwell', () => {
     const { container, chip: chipA } = mountChip()
     const chipB = document.createElement('span')

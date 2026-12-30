@@ -27,6 +27,9 @@ import { notify } from '@/lib/notify'
 import type { VaultEntry } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
 
+/** The toast of a folder the mirror refused, which goes once one is taken. */
+export const FOLDER_FAILED_TOAST_ID = 'mirror-folder-failed'
+
 /** The folder's last segment, by either separator. */
 export function folderName(folder: string): string {
   return (
@@ -88,6 +91,7 @@ export async function adoptFolder(): Promise<void> {
     if (question === null || !(await ask('adoptionQuestion', question))) return
     unwrap(await commands.adoptMirrorFolder(folder, question.spaceId, question.files, true))
     folderAdopted()
+    notify.dismiss(FOLDER_FAILED_TOAST_ID)
     notify.success(t('data.mirrorAdopted', { name }))
   } catch (err) {
     logger.error('MirrorSection', 'opening a folder of notes failed', undefined, err)

@@ -16,7 +16,7 @@ From the keyboard, `Enter` or `F2` edits the block under the selection cursor, w
 The block being edited sits in a box that holds its whole row: a task's checkbox, the text and the chips under it.
 Page mode draws no box per block.
 While a block's menu is open, the block is tinted.
-A page's first block shows *Start writing, or type / for commands* while it is empty.
+An empty block is a blank line; one that is all the page holds shows *Start writing, or type / for commands*.
 A click on the empty part of a page or a journal day below its blocks starts a new one, or goes to the last one when that is empty.
 
 While you edit, a formatting toolbar sits under the view header (above the keyboard on touch), one for the whole view, the journal's week and stream views included.
@@ -149,7 +149,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is, unless the empty one has a date or the like: then the two are treated as by `Backspace`. In blocks, a divider, code, a table and a folded block are never merged in |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
-| Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream one bar acts on the blocks of every day. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks |
+| Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream a range goes on from one day into the next, and one bar acts on the blocks of every day. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks; the menu of a block outside it, but by a hold, ends it too |
 | Block menu | Click the grip beside a block, right-click the block, or press the menu key / `Shift+F10` on a selected one; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
@@ -157,9 +157,9 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. The caret goes on in the block after them, or the one before. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
-| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
-| Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
-| Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
+| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it, and so does a tap anywhere else. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
+| Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it. It stays closed where it lands, or open if you were writing in it, and what was selected stays selected |
+| Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty. A heading with nothing indented under it has no zoom: its section stands beside it |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
 `Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
@@ -333,7 +333,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader announces each card and each change.
   A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step); a drag held at the edge moves the canvas on, and so does the wheel under it.
   A single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
-  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
+  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, which opens it there, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
   A selected card shows over the ones it overlaps.
   Each move, resize or restyle is one undo step, and the message of an undo names it.
   Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code and `$$` formulas stay as they are.
@@ -342,7 +342,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
   From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen, the connector selected; a card it already runs to is marked, and choosing it selects that connector.
-  The mouse over a connector shows a hand and a thicker line; a click selects it, and its toolbar sets its line, ends and colour, or deletes it.
+  The mouse over a connector shows a hand and a thicker line; a click, or a right-click, selects it, and its toolbar sets its line, ends and colour, or deletes it.
   *Connections* in the card's `⋯` menu lists its connectors, to and from it, and selects the one chosen, so `F6` reaches its toolbar.
   A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
   The label shows in a chip at the middle of the connector, two lines at most with all of it on hover, and hides when zoomed far out.
@@ -433,6 +433,8 @@ Plasma says only that the session is ending, from 6.9 on, and waits for nothing.
 Agaric saves and does not end itself at any of these, so a log-out that is cancelled before the system ends Agaric leaves it running.
 Nothing waits on a Linux desktop whose portal says neither (Xfce, an older Plasma, a bare window manager), after `systemctl poweroff`, or when an installer closes the running app on Windows: a change made in the last moment can be lost there, except for text the autosave above already keeps.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
+In a block another device made, a start that had to rebuild Agaric's state from its last save point shows the restored text before sync can read it: the next sync puts that device's text back in the block, and the start after it writes your words again, beside what the other device wrote meanwhile.
+If you edit that block before the sync, or put the cursor in it between the sync and that start, the restored words are not written again, and an edit made before the sync is lost with them.
 
 ### Text that could not be saved
 

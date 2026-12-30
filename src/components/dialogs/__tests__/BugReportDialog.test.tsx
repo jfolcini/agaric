@@ -515,7 +515,7 @@ describe('BugReportDialog', () => {
     })
 
     await user.click(screen.getByRole('checkbox', { name: t('bugReport.confirmCheckbox') }))
-    await user.click(screen.getByRole('button', { name: t('bugReport.openGitHubIssue') }))
+    await user.click(screen.getByRole('button', { name: t('bugReport.openIssue') }))
 
     await waitFor(() => {
       expect(openUrlMock).toHaveBeenCalledTimes(1)
@@ -691,9 +691,9 @@ describe('BugReportDialog', () => {
       expect(pre.textContent ?? '').toHaveLength(500)
       expect(pre.textContent).not.toContain('END')
       // Truncation notice with the total byte count is rendered.
-      const total = longContent.length
+      expect(longContent).toHaveLength(603)
       expect(
-        screen.getByText(t('bugReport.previewTruncated', { shown: 500, total })),
+        screen.getByText(t('bugReport.previewTruncated', { shown: '500 B', total: '603 B' })),
       ).toBeInTheDocument()
     })
 
@@ -1082,6 +1082,8 @@ describe('BugReportDialog', () => {
       expect(
         screen.getByRole('checkbox', { name: t('bugReport.confirmCheckbox') }),
       ).toBeInTheDocument()
+      // The sheet's × closes it.
+      expect(screen.queryByRole('button', { name: t('bugReport.cancel') })).toBeNull()
     })
 
     it('renders form body on desktop (Dialog path)', async () => {

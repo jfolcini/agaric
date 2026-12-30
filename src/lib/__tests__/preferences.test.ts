@@ -566,6 +566,8 @@ describe('a choice kept on this device', () => {
     ['tag-fields-collapsed', choice(PREFERENCES.tagFieldsCollapsed, true, false)],
     ['agaric:keep-running-explained', choice(PREFERENCES.keepRunningExplained, false, true)],
     ['agaric:look', choice(PREFERENCES.look, 'default', 'spore')],
+    ['agaric:last-light-theme', choice(PREFERENCES.lastLightTheme, 'light', 'solarized-light')],
+    ['agaric:last-dark-theme', choice(PREFERENCES.lastDarkTheme, 'dark', 'dracula')],
     ['agaric:note-font', choice(PREFERENCES.noteFont, 'default', 'literata')],
     ['agaric:accent', choice(PREFERENCES.accent, 'default', 'accent-rose')],
     ['agaric:agenda:groupBy', choice(PREFERENCES.agendaGroupBy, 'date', 'none')],

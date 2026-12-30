@@ -22,7 +22,6 @@ function blockRow(page: Page, blockId: string) {
 }
 
 async function zoomInto(page: Page, blockId: string): Promise<void> {
-  await page.keyboard.press('Escape')
   await blockRow(page, blockId).click({ button: 'right' })
   await page.getByRole('menu').getByRole('menuitem', { name: 'Zoom in' }).click()
 }
@@ -64,6 +63,7 @@ test.describe('Zoom in the navigation history @editor @pages', () => {
       .poll(() => blockRow(page, childId).evaluate((el) => getComputedStyle(el).paddingLeft))
       .not.toBe('0px')
 
+    await page.keyboard.press('Escape')
     await zoomInto(page, parentId)
     await expectZoomedInto(page, parentId)
     await zoomInto(page, childId)

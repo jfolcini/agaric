@@ -121,7 +121,7 @@ export function PropertyChip({
           className={cn(
             'property-key-label max-w-48 shrink-0 font-normal hover:underline cursor-pointer rounded-sm',
             'focus-ring-visible',
-            Icon && 'inline-flex items-center gap-0.5',
+            Icon && 'inline-flex items-center gap-1',
           )}
           // The chip lives outside the contenteditable, so a plain press
           // would blur the block's editor and end the edit. preventDefault on
@@ -141,7 +141,7 @@ export function PropertyChip({
     <span
       className={cn(
         'property-key-label max-w-48 shrink-0 font-normal',
-        Icon && 'inline-flex items-center gap-0.5',
+        Icon && 'inline-flex items-center gap-1',
       )}
     >
       {icon}
@@ -208,7 +208,7 @@ export function PropertyChip({
       aria-label={groupLabel}
       className={cn(
         badgeVariants({ tone: 'property' }),
-        'property-chip min-w-0 max-w-[min(100%,28rem)] h-(--block-chip-height) py-0 gap-0.5 text-block-chip leading-none select-none',
+        'property-chip min-w-0 max-w-[min(100%,28rem)] h-(--block-chip-height) py-0 text-block-chip leading-none select-none',
         unfit && 'border-alert-warning-border bg-alert-warning text-alert-warning-foreground',
         onClick &&
           (unfit

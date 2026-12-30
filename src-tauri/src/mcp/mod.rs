@@ -130,7 +130,9 @@ impl agents::McpAgentMode {
                 read_tools_primer!(),
                 "Writes: `list_spaces` gives your `access` to each space; a write in a \
                  space you may only read is refused. A write that creates blocks returns them with their ids. `capture` \
-                 also takes `today` or `yesterday` as its date.\n\
+                 also takes `today` or `yesterday` as its date. Give `update_block_content` the \
+                 content you read as `base`: the user may have changed the block since, and \
+                 the call is then refused with the content it holds now.\n\
                  Undo: a write that changed something returns `op_refs`; pass them to \
                  `undo` to revert it. `delete_block` is a soft delete that `restore_block` \
                  reverses.\n\

@@ -84,4 +84,10 @@ export const errors: Record<string, string> = {
   'errorCode.moveTooDeep':
     'Los bloques quedarían anidados a demasiada profundidad, así que no se ha movido nada.',
   'errorCode.alreadyReversed': 'Eso ya está deshecho.',
+  'errorCode.mirrorFolderNotEmpty':
+    'Esa carpeta contiene archivos. Elige una carpeta vacía o una que este dispositivo ya use como espejo.',
+  'errorCode.mirrorFolderOtherDevice':
+    'Esa carpeta es el espejo de otro dispositivo. Cada dispositivo necesita su propia carpeta.',
+  'errorCode.mirrorFolderHoldsData':
+    'Esa carpeta contiene los datos de Agaric o está dentro de ellos. Elige otra.',
 }

@@ -19,6 +19,7 @@ import {
   openPage,
   openSettingsTab,
   pauseClock,
+  runPaletteCommand,
   seedSearchBlocks,
   switchToSpace,
   test,
@@ -146,6 +147,60 @@ test.describe('Settings › Appearance @settings @search', () => {
     await navigateToView(page, 'Journal')
     await openAppearance(page)
     await expect(themeCard(page, 'Light')).toBeChecked()
+  })
+
+  test('Toggle theme goes between the light and the dark theme that were picked', async ({
+    page,
+  }) => {
+    const html = page.locator('html')
+    await openAppearance(page)
+    await pickTheme(page, 'Dracula')
+    await pickTheme(page, 'System')
+    await navigateToView(page, 'Journal')
+
+    await runPaletteCommand(page, 'Toggle theme')
+    await expect(html).toHaveClass(/theme-dracula/)
+    await runPaletteCommand(page, 'Toggle theme')
+    await expect(html).not.toHaveClass(DARK_CLASS)
+    await runPaletteCommand(page, 'Toggle theme')
+    await expect(html).toHaveClass(/theme-dracula/)
+  })
+
+  test('a change of theme draws no colour between the two, and keeps a diagram on the page', async ({
+    page,
+  }) => {
+    await seedSearchBlocks(page, [{ content: '```mermaid\ngraph TD; A-->B\n```' }])
+    await openPage(page, 'Projects')
+    const diagram = page.getByTestId('mermaid-diagram')
+    await expect(diagram.locator('svg')).toBeVisible()
+    const before = await diagram.innerHTML()
+
+    // What each frame draws, from now until the diagram has the new colours.
+    await page.evaluate(() => {
+      const watched = { colours: [] as string[], heights: [] as number[] }
+      ;(window as unknown as { watched: typeof watched }).watched = watched
+      const button = document.querySelector('[data-testid="header-search-button"]') as Element
+      const look = () => {
+        watched.colours.push(getComputedStyle(button).color)
+        const drawing = document.querySelector('[data-testid="mermaid-diagram"] svg')
+        watched.heights.push(Math.round(drawing?.getBoundingClientRect().height ?? 0))
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveClass(DARK_CLASS)
+    await expect.poll(() => diagram.innerHTML()).not.toBe(before)
+
+    const drawn = await page.evaluate(() => {
+      const { colours, heights } = (
+        window as unknown as { watched: { colours: string[]; heights: number[] } }
+      ).watched
+      return { colours: new Set(colours).size, heights: [...new Set(heights)] }
+    })
+    expect(drawn.colours).toBe(2)
+    expect(drawn.heights).toHaveLength(1)
+    expect(drawn.heights[0]).toBeGreaterThan(0)
   })
 
   test('the cards lay four to a row in the window the app opens with', async ({ page }) => {

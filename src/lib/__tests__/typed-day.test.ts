@@ -85,19 +85,27 @@ it.each(['tom', 'eow', 'eom', '3d', '3 days', '15th'])(
 
 it.each([
   ['1.12.', '2027-12-01'],
-  ['24.12', '2026-12-24'],
   // Today is the next 23 December.
   ['23.12.', '2026-12-23'],
   ['1.1.', '2027-01-01'],
   ['29.2.', '2028-02-29'],
-  ['24.12.26', '2026-12-24'],
-  ['1.12.2026', '2026-12-01'],
   ['1.13.', null],
   ['31.4.', null],
-])('a date field reads %j as %j, and the palette and queries do not', (text, day) => {
+])('a date field and the palette read %j as %j, and queries do not', (text, day) => {
+  expect([readDateField(text), typedDay(text)]).toEqual([day, day])
+  expect(parseDate(text)).toBeNull()
+})
+
+it.each([
+  ['24.12', '2026-12-24'],
+  ['24.12.26', '2026-12-24'],
+])('only a date field reads %j as %j: elsewhere it is a number or a version', (text, day) => {
   expect(readDateField(text)).toBe(day)
-  if (!/\d{4}/.test(text)) {
-    expect(typedDay(text)).toBeNull()
-    expect(parseDate(text)).toBeNull()
-  }
+  expect([typedDay(text), parseDate(text)]).toEqual([null, null])
+})
+
+it('reads a dotted day with its year everywhere', () => {
+  expect([readDateField, typedDay, parseDate].map((read) => read('1.12.2026'))).toEqual(
+    Array(3).fill('2026-12-01'),
+  )
 })

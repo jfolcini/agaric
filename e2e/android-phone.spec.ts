@@ -107,8 +107,8 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     // A ZIP's local file header, base64-encoded: the bytes are the archive.
     expect(file?.bytes.startsWith('UEsDB')).toBe(true)
     await expect(page.getByText(`Saved ${file?.fileName} to Downloads`)).toBeVisible()
-    // The save's toast is the one that says it worked: no second "Export complete".
-    await expect(page.getByText('Export complete')).toHaveCount(0)
+    // The save's toast is the one that says it worked: no second one from the export.
+    await expect(page.getByText('Exported as')).toHaveCount(0)
   })
 
   test('text shared from another app opens Quick Capture; only Capture saves it (#6555)', async ({

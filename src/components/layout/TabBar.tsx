@@ -32,7 +32,7 @@ import { closestCenter, DndContext, type DragEndEvent, type UniqueIdentifier } f
 import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cva } from 'class-variance-authority'
-import { ChevronDown, Plus, X } from 'lucide-react'
+import { ArrowRightToLine, ChevronDown, CopyX, Plus, X } from 'lucide-react'
 import type React from 'react'
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -434,14 +434,20 @@ export function TabBar(): React.ReactElement | null {
                     heldWidth={held.tabs[tab.id]}
                     onClose={() => closeUnderPointer(i)}
                     menu={[
-                      { label: t('tabs.close'), onSelect: () => closeAndStay(() => closeTab(i)) },
                       {
+                        icon: <X />,
+                        label: t('tabs.close'),
+                        onSelect: () => closeAndStay(() => closeTab(i)),
+                      },
+                      {
+                        icon: <CopyX />,
                         label: t('tabs.closeOthers'),
                         onSelect: () => closeAndStay(() => closeOtherTabs(i)),
                       },
                       ...(i < tabs.length - 1
                         ? [
                             {
+                              icon: <ArrowRightToLine />,
                               label: t('tabs.closeToTheRight'),
                               onSelect: () => closeAndStay(() => closeOtherTabs(i, 'right')),
                             },
