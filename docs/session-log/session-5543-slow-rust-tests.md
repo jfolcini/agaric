@@ -1,4 +1,4 @@
-# Session 5542 — Every Rust test under two seconds
+# Session 5543 — Every Rust test under two seconds
 
 The maintainer asked for every slow test to be fixed. Slow meant over 2 s alone on a quiet machine. The whole workspace suite was run once to find candidates, then the candidates one at a time (`cargo nextest run --workspace -j1 -E '…'`). About 110 tests were over 2 s; none is now. The full suite went from 464 s to between 313 and 345 s in three runs on the same four cores.
 
