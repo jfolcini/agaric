@@ -1,4 +1,4 @@
-# Session 5546 — the journal, day by day
+# Session 5554 — the journal, day by day
 
 Asked: the entries of #8048 for the journal, first half. The rule over all of them: no key typed in the journal is lost, and no day moves while somebody writes in it.
 

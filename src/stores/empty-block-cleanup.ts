@@ -30,6 +30,7 @@
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
+import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -158,9 +159,14 @@ export function isLeakedEmptyCandidate({
  * nothing (`block_links` behind `get_backlinks` holds both `((id))` and
  * `[[id]]`). A failed query, or no active space, keeps the block. The backlink
  * probe is space-scoped: cross-space links are refused at write time,
- * and one a "Move to space" left behind already renders broken.
+ * and one a "Move to space" left behind already renders broken. With
+ * `listStyle: false` a list style counts for nothing.
  */
-async function carriesNothing(blockId: string, spaceId: string | null): Promise<boolean> {
+export async function carriesNothing(
+  blockId: string,
+  spaceId: string | null,
+  { listStyle = true } = {},
+): Promise<boolean> {
   if (spaceId == null) return false
   try {
     const [properties, tags, attachments, backlinks] = await Promise.all([
@@ -172,7 +178,7 @@ async function carriesNothing(blockId: string, spaceId: string | null): Promise<
         .then(unwrap),
     ])
     return (
-      properties.length === 0 &&
+      !properties.some(({ key }) => listStyle || key !== LIST_STYLE_KEY) &&
       tags.length === 0 &&
       attachments.length === 0 &&
       backlinks.items.length === 0

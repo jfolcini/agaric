@@ -650,8 +650,8 @@ test('in Month a task’s line goes to a dimmed day of the next month, by the da
   // The line still opens its day.
   await cell(plan).getByText('Renew the visa').click()
   await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
-    'data-state',
-    'active',
+    'aria-selected',
+    'true',
   )
 })
 

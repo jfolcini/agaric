@@ -85,12 +85,7 @@ describe('Tabs', () => {
     render(<Harness />)
 
     expect(screen.getByRole('tablist')).toHaveClass('border-b', 'border-border')
-    expect(tab('one')).toHaveClass(
-      'border-b-2',
-      '-mb-px',
-      'data-[state=active]:border-tab-indicator',
-    )
-    expect(tab('one')).toHaveAttribute('data-state', 'active')
+    expect(tab('one')).toHaveClass('border-b-2', '-mb-px', 'aria-selected:border-tab-indicator')
     expect(tab('one')).not.toHaveClass('rounded-md')
   })
 

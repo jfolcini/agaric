@@ -112,6 +112,21 @@ async function turnInto(page: Page, name: string): Promise<void> {
   await expect(menu).toBeHidden()
 }
 
+/** Keep every `command` from the backend until the returned function is called. */
+async function hold(page: Page, command: string): Promise<() => Promise<void>> {
+  await page.evaluate((held) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: Record<string, unknown> })
+      .__TAURI_INTERNALS__
+    const invoke = internals['invoke'] as (...args: unknown[]) => Promise<unknown>
+    const released = new Promise((resolve) => {
+      window.addEventListener('release-held', resolve, { once: true })
+    })
+    internals['invoke'] = (...args: unknown[]) =>
+      args[0] === held ? released.then(() => invoke(...args)) : invoke(...args)
+  }, command)
+  return () => page.evaluate(() => void window.dispatchEvent(new Event('release-held')))
+}
+
 async function reopen(page: Page): Promise<void> {
   await openPageByTitle(page, 'Getting Started')
   await openPageByTitle(page, TITLE)
@@ -228,6 +243,59 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
     await expect(page.locator(`${EDITOR} [data-page-block-id="${ids[1]}"] h2`)).toHaveText('beta')
     await expect(page.locator(`${EDITOR} [data-page-block-id="${ids[4]}"] table`)).toHaveCount(1)
     await page.screenshot({ path: 'test-results/page-mode-toolbar.png' })
+  })
+
+  test('Turn into on several lines is one step to undo, and leaves them selected', async ({
+    page,
+  }) => {
+    const { pageId } = await seed(page, ['one', 'two', 'three'])
+    await openPageByTitle(page, TITLE)
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
+    await select(page, 0, 2)
+    // The list styles it also writes are slow: the text does not wait for them, or it would be
+    // written over what is typed meanwhile.
+    const release = await hold(page, 'delete_property')
+    await turnInto(page, 'Heading 2')
+    await expect(page.locator(`${EDITOR} h2`)).toHaveCount(3)
+    await release()
+    await expect.poll(() => contents(page, pageId)).toEqual(['## one', '## two', '## three'])
+    await expect(page.locator(EDITOR)).toBeFocused()
+    expect(await page.evaluate(() => getSelection()?.toString().split(/\n+/))).toEqual([
+      'one',
+      'two',
+      'three',
+    ])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => contents(page, pageId)).toEqual(['one', 'two', 'three'])
+  })
+
+  test('Turn into leaves the caret in a line you went on to while it waited for a save', async ({
+    page,
+  }) => {
+    const { pageId } = await seed(page, ['one', 'two', 'three', 'last'])
+    await openPageByTitle(page, TITLE)
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(4)
+    const release = await hold(page, 'edit_block')
+    await select(page, 1)
+    await page.keyboard.type('!')
+    await select(page, 0, 2)
+    await turnInto(page, 'Heading 2')
+    await select(page, 3)
+    await page.keyboard.type(' and')
+    await release()
+    await expect(page.locator(`${EDITOR} h2`)).toHaveCount(3)
+    await page.keyboard.type(' more')
+    await expect
+      .poll(() => contents(page, pageId))
+      .toEqual(['## one', '## two!', '## three', 'last and more'])
   })
 
   test('the heading chords make each heading level and clear a list style, which stay', async ({

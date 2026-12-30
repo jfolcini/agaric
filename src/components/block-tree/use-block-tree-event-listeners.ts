@@ -243,24 +243,9 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     // lands it in the focused block (`blockId` is the focused, owned block —
     // the bus only routes here when this tree's store owns the focus).
     const onPasteBlocks: BlockCommandHandler = (blockId, detail) => {
-      const payload = detail as
-        | (Partial<PastePayload> & { targetBlockId?: string | null })
-        | undefined
+      const payload = detail as Partial<PastePayload> | undefined
       const input = payload?.input
       if (!input) return
-      // The editor's paste handler captures the focused block id
-      // synchronously at paste time and threads it as `targetBlockId`. The
-      // HTML conversion is async, so focus may have moved by the time the bus
-      // routes this command. If the resolved (now-focused) block no longer
-      // matches the captured target, no-op rather than dumping structured
-      // content into the wrong block.
-      if (payload?.targetBlockId != null && payload.targetBlockId !== blockId) {
-        logger.warn('BlockTree', 'Discarding paste: focus moved since paste', {
-          targetBlockId: payload.targetBlockId,
-          blockId,
-        })
-        return
-      }
       const target = {
         blockId,
         rootParentId,
