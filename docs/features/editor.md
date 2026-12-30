@@ -372,8 +372,10 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The file stays where another block still names the image, also one in the Trash, where the block has a size, an alignment or a caption for it, and while it is what you last copied or cut.
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
   The bar shows inside the image, or above a narrow one, while the mouse is on either; on touch, the button with the two arrows opens and closes it.
+  `Escape` gives up a drag of its edge, or a caption being typed.
   Alignment and caption belong to attached images: one in the text has neither.
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
+  Once seen on this device, an attached image keeps its place while its file is read, and one that cannot be shown leaves its file to download.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   It opens at the page where you left it on this device, and `Space` and the up and down arrows scroll it at once.
@@ -389,8 +391,9 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.
   Each later *Save* moves every such block to the newer copy.
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
-- **Audio attachments** play inline, and play on when their line scrolls out of sight.
+- **Audio attachments** play inline, one at a time, and play on when their line scrolls out of sight.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  The bar under the clock shows how loud the microphone hears you.
   Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
@@ -433,7 +436,7 @@ On macOS, Windows and Android the OS voice reads a block with its descendants, f
 *Read page aloud* in the command palette reads the open page from its title.
 *Read selection aloud* in the block menu reads the text selected in the block being edited.
 It speaks what the block shows: links and tags by their titles, code, formulas, diagrams, embeds and queries named, and properties skipped.
-The block being spoken is highlighted.
+The block being spoken is highlighted, and stays in view unless you scroll away from it.
 A toast offers Stop, and closing the toast stops too; *Stop reading aloud* in the palette, navigating away or closing the page also ends it.
 Voice and rate are the OS's; on macOS and Windows, with no voice installed, a toast points to the OS speech settings.
 On Android *Read aloud* shows once the system's text-to-speech engine has a voice installed.

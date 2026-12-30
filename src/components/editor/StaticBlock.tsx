@@ -25,6 +25,7 @@ import { pressForRange } from '@/components/editor/range-press'
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
+import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 
@@ -56,10 +57,11 @@ export interface StaticBlockProps {
   onRemoveBrokenLink?: ((contentWithoutLink: string) => void | Promise<void>) | undefined
 }
 
-/** An empty block at rest is a blank line, but for the hint in a page that holds nothing else. */
-function EmptyText(): React.ReactElement {
+/** An empty block at rest is a blank line, but for the hint in a page that holds nothing else; none for one that holds a picture or a file. */
+function EmptyText({ blockId }: { blockId: string }): React.ReactElement | null {
   const { t } = useTranslation()
   const isOnly = usePageBlockStoreOptional((s) => s.blocks.length < 2)
+  if (useBatchAttachments()?.get(blockId)?.length) return null
   return (
     <span className="block-placeholder text-muted-foreground before:content-['\200b'] print:invisible">
       {isOnly && t('block.emptyPlaceholder')}
@@ -185,7 +187,7 @@ function StaticBlockInner({
       onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
     >
       <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
-      {richContent ?? <EmptyText />}
+      {richContent ?? <EmptyText blockId={blockId} />}
     </div>
   )
 }
