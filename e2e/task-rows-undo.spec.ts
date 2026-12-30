@@ -94,9 +94,8 @@ test('ticking a repeating task in the Tasks panel makes its next occurrence, and
   await expect(onPage.getByTestId('task-checkbox-todo')).toHaveCount(2)
 })
 
-test('a row that leaves its list hands the focus to the next: Agenda, Completed, a query @journal @search', async ({
-  page,
-}) => {
+/** Three due tasks that leave their lists one by one. */
+async function seedFerns(page: Page): Promise<void> {
   await seedSearchBlocks(
     page,
     ['Water the ferns', 'Turn the ferns', 'Mist the ferns'].map((content) => ({
@@ -106,32 +105,43 @@ test('a row that leaves its list hands the focus to the next: Agenda, Completed,
       props: { context: 'fern-care' },
     })),
   )
-  /** By keyboard, from the first row on: two tasks leave, and the focus stays in the list. */
-  const tickTwo = async (rows: Locator) => {
-    await expect(rows).toHaveCount(3)
-    await rows.first().focus()
-    for (const left of [2, 1]) {
-      await page.keyboard.press('Tab')
-      await page.keyboard.press('Space')
-      await expect(rows).toHaveCount(left)
-      await expect(rows.first()).toBeFocused()
-    }
-    await rows.first().getByTestId('task-marker').click()
-    await expect(rows).toHaveCount(0)
-  }
+}
 
+/** By keyboard, from the first row on: two tasks leave, and the focus stays in the list. */
+async function tickTwo(page: Page, rows: Locator): Promise<void> {
+  await expect(rows).toHaveCount(3)
+  await rows.first().focus()
+  for (const left of [2, 1]) {
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Space')
+    await expect(rows).toHaveCount(left)
+    await expect(rows.first()).toBeFocused()
+  }
+  await rows.first().getByTestId('task-marker').click()
+  await expect(rows).toHaveCount(0)
+}
+
+test('a row that leaves its list hands the focus to the next: Agenda, Completed @journal @search', async ({
+  page,
+}) => {
+  await seedFerns(page)
   await openToday(page)
   await navigateToView(page, 'Agenda')
-  await tickTwo(page.getByTestId('agenda-results-item').filter({ hasText: 'the ferns' }))
+  await tickTwo(page, page.getByTestId('agenda-results-item').filter({ hasText: 'the ferns' }))
   await openToday(page)
-  await tickTwo(page.locator('.done-panel-item').filter({ hasText: 'the ferns' }))
+  await tickTwo(page, page.locator('.done-panel-item').filter({ hasText: 'the ferns' }))
+})
 
+test('a row that leaves its list hands the focus to the next: a query @journal @search', async ({
+  page,
+}) => {
+  await seedFerns(page)
   await openPage(page, 'Getting Started')
   await focusBlock(page)
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('{{query state:TODO prop:context=fern-care}}', { delay: 20 })
   await saveBlock(page)
-  await tickTwo(page.getByTestId('query-result-item'))
+  await tickTwo(page, page.getByTestId('query-result-item'))
 
   // A table's rows take no focus of their own: the next row's checkbox has it.
   await focusBlock(page)

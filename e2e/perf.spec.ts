@@ -90,6 +90,8 @@ interface PerfProbe {
   mock: Array<{ start: number; dur: number }>
   /** Every IPC command name, in call order. */
   ipc: string[]
+  /** How many of them wait for their answer. */
+  pending: number
   commits: number
   peakBlocks: number
   peakNodes: number
@@ -111,6 +113,7 @@ function installProbes(): void {
     events: [],
     mock: [],
     ipc: [],
+    pending: 0,
     commits: 0,
     peakBlocks: 0,
     peakNodes: 0,
@@ -164,13 +167,14 @@ function installProbes(): void {
     (cmd, args, opts) =>
       new Promise((resolve, reject) => {
         probe.ipc.push(cmd)
+        probe.pending += 1
         setTimeout(() => {
           const t0 = performance.now()
-          try {
-            inner(cmd, args, opts).then(resolve, reject)
-          } catch (err) {
-            reject(err)
-          }
+          void (async () => inner(cmd, args, opts))()
+            .finally(() => {
+              probe.pending -= 1
+            })
+            .then(resolve, reject)
           probe.mock.push({ start: t0, dur: performance.now() - t0 })
         }, 0)
       })
@@ -1234,18 +1238,25 @@ test('opening a 500-block page renders only the initial window in full (#5329) @
 })
 
 /**
- * Opening each list view on `SEEDED_ROWS` rows. The rendered rows stay
- * under the bound: a view that renders every row reads about 500. The
+ * Opening each list view on its `count` of rows. The rendered rows stay
+ * under the bound: a view that renders every row reads about that many. The
  * view's IPC from the click until it settles is pinned to the measured count,
  * so a call per row, even per rendered row, fails it. A deliberate change to a
  * view's open path re-measures and updates its `ipcOnOpen`.
  */
 const SEEDED_ROWS = 500
-/** Outlasts every timer on an open path: the search debounce (300 ms), the prefetch dwell (120 ms). */
-const QUIET_MS = 1000
+/** Where seeding `SEEDED_ROWS` takes seconds; still over three times the bound. */
+const SEEDED_FEWER = 200
+/**
+ * Outlasts every timer on an open path: the search debounce (300 ms), the prefetch dwell (120 ms).
+ * Counted by the page's own timers, so a busy machine holds it up as it holds up those.
+ */
+const QUIET_MS = 500
+const LOOK_MS = 50
 
 interface ListView {
   name: string
+  count: number
   /** One rendered data row. */
   rows: string
   ipcOnOpen: number
@@ -1255,7 +1266,7 @@ interface ListView {
   tag?: string
 }
 
-const indices = Array.from({ length: SEEDED_ROWS }, (_, i) => String(i).padStart(4, '0'))
+const indices = Array.from({ length: SEEDED_FEWER }, (_, i) => String(i).padStart(4, '0'))
 
 /** Send one `cmd` call per `calls` entry through the mock's IPC, in order. */
 async function invokeEach(
@@ -1277,6 +1288,7 @@ async function invokeEach(
 const LIST_VIEWS: ListView[] = [
   {
     name: 'Agenda',
+    count: SEEDED_ROWS,
     rows: '[data-testid="agenda-results-item"]',
     // list_projected_agenda, filtered_blocks_query for each 200 of the open tasks,
     // get_batch_properties; beside the second, list_template_page_ids_in_space
@@ -1295,6 +1307,7 @@ const LIST_VIEWS: ListView[] = [
   },
   {
     name: 'Pages',
+    count: SEEDED_FEWER,
     rows: '[id^="page-row-"]',
     // set_title, list_pages_with_metadata, and query_by_property for the
     // space's saved views; its page icons are read by then, for the journal's
@@ -1315,6 +1328,7 @@ const LIST_VIEWS: ListView[] = [
   },
   {
     name: 'Tags',
+    count: SEEDED_FEWER,
     rows: '[data-testid^="tag-item-"]',
     // set_title, list_all_tags_in_space
     ipcOnOpen: 2,
@@ -1335,11 +1349,12 @@ const LIST_VIEWS: ListView[] = [
   },
   {
     name: 'Search',
+    count: SEEDED_FEWER,
     rows: '[data-testid^="search-result-row-"]',
     // set_title, search_blocks, resolve_page_by_alias, batch_resolve
     ipcOnOpen: 4,
     // Every block of the big page holds `**bold**`.
-    seed: (page) => seedBigPage(page, []),
+    seed: (page) => seedBigPage(page, [], SEEDED_FEWER),
     open: async (page) => {
       await navigateToView(page, 'Search')
       await page.getByPlaceholder('Search blocks...').fill('bold')
@@ -1347,28 +1362,30 @@ const LIST_VIEWS: ListView[] = [
   },
 ]
 
-/** Resolves once neither the `rows` count nor the IPC log has moved for `QUIET_MS`. */
+/** Resolves once no call waits, and neither the `rows` count nor the IPC log has moved, for `QUIET_MS`. */
 async function settle(page: Page, rows: string): Promise<void> {
-  const state = () =>
-    page.evaluate(
-      (selector) => `${document.querySelectorAll(selector).length}:${window.__perf__?.ipc.length}`,
-      rows,
-    )
-  await expect
-    .poll(
-      async () => {
-        const before = await state()
-        await page.waitForTimeout(QUIET_MS)
-        return (await state()) === before
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true)
+  await page.evaluate(
+    ({ selector, every, looks }) =>
+      new Promise<void>((resolve) => {
+        const probe = window.__perf__ as PerfProbe
+        let last = ''
+        let still = 0
+        const look = (): void => {
+          const now = `${document.querySelectorAll(selector).length}:${probe.ipc.length}`
+          still = now === last && probe.pending === 0 ? still + 1 : 0
+          last = now
+          if (still === looks) resolve()
+          else setTimeout(look, every)
+        }
+        look()
+      }),
+    { selector: rows, every: LOOK_MS, looks: QUIET_MS / LOOK_MS },
+  )
 }
 
 for (const view of LIST_VIEWS) {
   test(
-    `opening ${view.name} on ${SEEDED_ROWS} rows renders a window and pins its IPC (#5366) @editor @pages @journal @search`,
+    `opening ${view.name} on ${view.count} rows renders a window and pins its IPC (#5366) @editor @pages @journal @search`,
     {
       tag: view.tag ?? [],
     },
@@ -1522,9 +1539,6 @@ test('creating a page and picking a date list no pages (#6527) @editor @pages @j
   await page.addInitScript(installProbes)
   await page.goto('/')
   await page.locator(blocks).first().waitFor()
-  await expect
-    .poll(() => page.evaluate(() => window.__perf__?.ipc.includes('list_peer_refs')))
-    .toBe(true)
   await navigateToView(page, 'Pages')
   await page.locator('[id^="page-row-"]').first().waitFor()
   await settle(page, '[id^="page-row-"]')
@@ -1534,6 +1548,10 @@ test('creating a page and picking a date list no pages (#6527) @editor @pages @j
     .click()
   const title = page.getByTestId('new-page-dialog').getByRole('textbox', { name: 'New page title' })
   await title.fill('Perf new page')
+  // Its boot sync comes 2 s after the start.
+  await expect
+    .poll(() => page.evaluate(() => window.__perf__?.ipc.includes('list_peer_refs')))
+    .toBe(true)
   await settle(page, '[data-testid="new-page-dialog"] *')
 
   const measure = async (act: () => Promise<void>): Promise<string[]> => {
