@@ -26,6 +26,7 @@ import {
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { CanvasView } from '@/components/canvas/CanvasView'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
+import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import type { BlockRow } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { t } from '@/lib/i18n'
@@ -121,6 +122,9 @@ function aSecondLater(): void {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(Date.now() + 1000)
 }
+
+/** Let `ms` go by, with what it brings, on the clock `useFakeTimers` started. */
+const goBy = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 /** Undo on `pageId` as Ctrl+Z does, once every answer so far has landed. */
 const undo = (pageId: string) =>
@@ -348,6 +352,7 @@ describe('CanvasView new cards: ending the edit', () => {
   ])(
     'a card whose saved text was erased goes, its erase %s, and the next undo is the action before',
     async (_when, delay) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
       const { pageId, alpha, beta } = await openBoard()
       const nudge = await nudgeAlpha(pageId)
       // Written at once, answered `delay` later.
@@ -361,15 +366,12 @@ describe('CanvasView new cards: ending the edit', () => {
       fireEvent.keyDown(viewport(), { key: 'n' })
       const { id, editor } = await newCardEditor([alpha, beta])
       act(() => void editor.commands.insertContent('Hel'))
-      await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
-        timeout: 2000,
-      })
+      await goBy(CONTENT_COMMIT_DEBOUNCE_MS)
+      expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel')
       act(() => void editor.commands.clearContent(true))
       press(editor, 'Escape')
       await waitFor(() => expect(cardIds()).toEqual([alpha, beta]))
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, delay + 50))
-      })
+      await goBy(delay + 50)
 
       expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
       expect(undoStack(pageId)).toEqual([nudge])
@@ -422,14 +424,14 @@ describe('CanvasView new cards: ending the edit', () => {
   })
 
   it('a card whose saved text was erased goes when another card opens, after that erase is saved', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { pageId, alpha, beta } = await openBoard()
     const nudge = await nudgeAlpha(pageId)
     fireEvent.keyDown(viewport(), { key: 'n' })
     const { editor } = await newCardEditor([alpha, beta])
     act(() => void editor.commands.insertContent('Hel'))
-    await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
-      timeout: 2000,
-    })
+    await goBy(CONTENT_COMMIT_DEBOUNCE_MS)
+    expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel')
     // Erased in the editor alone: saved only as the other card takes it.
     act(() => void editor.commands.clearContent(true))
 
@@ -480,13 +482,13 @@ describe('CanvasView new cards: ending the edit', () => {
   })
 
   it('a card erased in the editor goes when the view goes, which saves the erase', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { pageId, alpha, beta } = await openBoard()
     fireEvent.keyDown(viewport(), { key: 'n' })
     const { editor } = await newCardEditor([alpha, beta])
     act(() => void editor.commands.insertContent('Hel'))
-    await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
-      timeout: 2000,
-    })
+    await goBy(CONTENT_COMMIT_DEBOUNCE_MS)
+    expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel')
     act(() => void editor.commands.clearContent(true))
 
     cleanup()
@@ -495,6 +497,7 @@ describe('CanvasView new cards: ending the edit', () => {
   })
 
   it('a card opened again while its erased text is still being saved stays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { pageId, alpha, beta } = await openBoard()
     let answer = (): void => {}
     withBackend(async (cmd, args) => {
@@ -506,9 +509,8 @@ describe('CanvasView new cards: ending the edit', () => {
     fireEvent.keyDown(viewport(), { key: 'n' })
     const { id, editor } = await newCardEditor([alpha, beta])
     act(() => void editor.commands.insertContent('Hel'))
-    await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
-      timeout: 2000,
-    })
+    await goBy(CONTENT_COMMIT_DEBOUNCE_MS)
+    expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel')
     act(() => void editor.commands.clearContent(true))
     press(editor, 'Escape')
 
@@ -525,6 +527,7 @@ describe('CanvasView new cards: ending the edit', () => {
   })
 
   it('text saved slower than the undo window still joins the create’s one entry', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { pageId, alpha, beta } = await openBoard()
     withBackend(async (cmd) => {
       if (cmd === 'edit_block') {
@@ -537,10 +540,9 @@ describe('CanvasView new cards: ending the edit', () => {
     const { editor } = await newCardEditor([alpha, beta])
     act(() => void editor.commands.insertContent('Hello'))
     press(editor, 'Escape')
-    await waitFor(() => expect(undoStack(pageId)).toHaveLength(1), { timeout: 2000 })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, UNDO_GROUP_WINDOW_MS + 200))
-    })
+    await goBy(UNDO_GROUP_WINDOW_MS + 100)
+    expect(undoStack(pageId)).toHaveLength(1)
+    await goBy(UNDO_GROUP_WINDOW_MS + 200)
 
     expect(storedBlocks(pageId).map((b) => b.content)).toEqual(['Alpha', 'Beta', 'Hello'])
     expect(undoStack(pageId)).toHaveLength(1)

@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/sidebar'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
+import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -88,6 +89,13 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
   const fullTitle = displayPageTitle(stored)
   // The leaf first: a date format may hold slashes.
   const label = displayPageTitle(getPageDisplayName(stored, 'leaf').label)
+  const openInPane = useOpenInSidePane()
+  const menuItems = [
+    ...(openInPane
+      ? [{ label: t('sidePane.openIn'), onSelect: () => openInPane(pageId, title) }]
+      : []),
+    { label: t('journal.dayRemoveBookmark'), onSelect: () => onRemove(pageId) },
+  ]
 
   return (
     <SidebarMenuItem
@@ -97,7 +105,13 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
       style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
       className={cn(isDragging && 'z-10 rounded-md bg-sidebar-accent')}
     >
-      <NewTabTarget pageId={pageId} title={title}>
+      <NewTabTarget
+        pageId={pageId}
+        title={title}
+        items={menuItems}
+        newTabFirst
+        menuTitle={fullTitle}
+      >
         <SidebarMenuButton
           ref={setActivatorNodeRef}
           tooltip={fullTitle}
@@ -135,7 +149,7 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = usePreference(PREFERENCES.bookmarksCollapsed)
 
-  const { starredIds, loaded, toggle, move } = useStarredPages()
+  const { starredIds, loaded, remove, move } = useStarredPages()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   // Re-resolve when the cache lands new titles, a rename edits one, or a
   // space switch flushes the previous space's entries.
@@ -319,7 +333,7 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
                       title={page.title}
                       isOpen={page.pageId === openPageId}
                       onOpen={openBookmark}
-                      onRemove={toggle}
+                      onRemove={remove}
                     />
                   ))}
                 </SidebarMenu>

@@ -171,6 +171,43 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
     await expect(page.locator('#sr-announcer')).toHaveText('Opened Quick Notes in the side pane')
     await expect(mainTitle(page)).toHaveText('Getting Started')
     await expect(menu).toHaveCount(0)
+    await expect(link).toBeFocused()
+  })
+
+  test('a click on its title opens the page in the view, with Ctrl in a tab behind', async ({
+    page,
+  }) => {
+    await openQuickNotesInPane(page)
+    const title = sidePane(page).getByRole('button', { name: 'Quick Notes' })
+    await title.click({ modifiers: ['ControlOrMeta'] })
+    await expect(page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')).toHaveText([
+      'Getting Started',
+      'Quick Notes',
+    ])
+    await expect(mainTitle(page)).toHaveText('Getting Started')
+
+    await title.click()
+    await expect(mainTitle(page)).toHaveText('Quick Notes')
+    await expect(sidePane(page)).toHaveCount(0)
+  })
+
+  test('a heading and a quote carry no dot there, as on the page', async ({ page }) => {
+    await ipc(page, 'edit_block', { blockId: QN_1, toText: '## A heading' })
+    const quote = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: '> A quote',
+      parentId: PAGE_QN,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await openQuickNotesInPane(page)
+    const dot = (blockId: string) => paneRow(page, blockId).locator('.embed-row-marker')
+    await expect(paneRow(page, QN_1).getByRole('heading', { name: 'A heading' })).toBeVisible()
+    await expect(paneRow(page, quote.id).locator('blockquote')).toBeVisible()
+    await expect(dot(QN_2)).toBeVisible()
+    await expect(dot(QN_1)).toBeHidden()
+    await expect(dot(quote.id)).toBeHidden()
   })
 
   test('the divider resizes the pane, by drag and by arrow key', async ({ page }) => {

@@ -325,6 +325,14 @@ describe('countPagesByFolder', () => {
   })
 })
 
+describe('an address as a title', () => {
+  it('is one row, not a folder without a name', () => {
+    const [row, ...others] = buildPageTree([{ id: 'P', content: 'https://example.com' }])
+    expect(others).toEqual([])
+    expect(row).toMatchObject({ name: 'https://example.com', pageId: 'P', children: [] })
+  })
+})
+
 describe('a typed path', () => {
   it.each([
     ['Garden/', 'Garden', 'Garden/'],
@@ -332,6 +340,12 @@ describe('a typed path', () => {
     ['/Garden//Beds/ ', 'Garden/Beds', 'Garden/Beds/'],
     [' / ', '', ''],
     ['Plans', 'Plans', 'Plans'],
+    ['https://example.com', 'https://example.com', 'https://example.com'],
+    [
+      'Links / https://example.com//a/',
+      'Links/https://example.com/a',
+      'Links/https://example.com/a/',
+    ],
   ])('%j is the path %j, and as a new page %j', (typed, path, name) => {
     expect(cleanPath(typed)).toBe(path)
     expect(typedPageName(typed)).toBe(name)

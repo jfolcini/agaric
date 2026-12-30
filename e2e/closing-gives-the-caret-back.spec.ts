@@ -12,7 +12,7 @@ import {
   activeRoleDialog,
   blurEditors,
   expect,
-  focusBlock,
+  focusBlockById,
   ipc,
   openPage,
   runPaletteCommand,
@@ -123,12 +123,12 @@ for (const [name, key] of [
   test(`Escape in ${name} goes on in the new line it was opened from @editor @pages @search`, async ({
     page,
   }) => {
-    const { pageId } = await seedPage(page, 'Garden', [
+    const { pageId, ids } = await seedPage(page, 'Garden', [
       [0, 'roses'],
       [0, 'herbs'],
     ])
     await openPageByTitle(page, 'Garden')
-    await focusBlock(page)
+    await focusBlockById(page, ids[0] as string)
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', '', 'herbs'])
@@ -145,9 +145,9 @@ for (const [name, key] of [
 test('a new line left empty for another page is not kept @editor @pages @search', async ({
   page,
 }) => {
-  const { pageId } = await seedPage(page, 'Garden', [[0, 'roses']])
+  const { pageId, ids } = await seedPage(page, 'Garden', [[0, 'roses']])
   await openPageByTitle(page, 'Garden')
-  await focusBlock(page)
+  await focusBlockById(page, ids[0] as string)
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', ''])

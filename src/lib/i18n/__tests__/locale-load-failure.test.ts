@@ -43,9 +43,6 @@ describe('a locale catalog chunk that fails to load', () => {
     vi.restoreAllMocks()
   })
 
-  // A language stays loaded for the rest of the file once a test has loaded it, so
-  // the retry has one of its own.
-
   it('leaves the app on its current language and logs', async () => {
     const error = vi.spyOn(logger, 'error').mockImplementation(() => {})
 
@@ -58,6 +55,7 @@ describe('a locale catalog chunk that fails to load', () => {
   })
 
   it('does not cache the failure, so picking the language again retries', async () => {
+    // French, not Spanish: this test loads it, and a language stays loaded for the rest of the file.
     await expect(loadLocale('fr')).rejects.toThrow('chunk load failed')
     expect(i18n.hasResourceBundle('fr', 'translation')).toBe(false)
 

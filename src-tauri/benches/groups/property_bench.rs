@@ -516,6 +516,7 @@ fn filter_vault_request(
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     }
 }
 

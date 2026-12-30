@@ -9,7 +9,7 @@ export const pageSource: Record<string, string> = {
   'pageSource.editorLabel': 'Source Markdown',
   'pageSource.blockMenuTip': 'Actions pour le bloc sous le curseur',
   'pageSource.hint':
-    'Une ligne vide sépare les blocs\u00A0; les éléments de liste n’en ont pas besoin. Enter commence un nouveau bloc et Shift+Enter une nouvelle ligne dans le même bloc. Chaque bloc garde son identifiant pendant que vous le modifiez, et un bloc coupé puis collé est déplacé. Supprimer les lignes d’un bloc le supprime, et joindre deux blocs supprime le second. Escape quitte l’éditeur, en demandant d’abord confirmation si vous l’avez modifié.',
+    'Une ligne vide sépare les blocs\u00A0; les éléments de liste n’en ont pas besoin. Entrée commence un nouveau bloc et Maj+Entrée une nouvelle ligne dans le même bloc. Chaque bloc garde son identifiant pendant que vous le modifiez, et un bloc coupé puis collé est déplacé. Supprimer les lignes d’un bloc le supprime, et joindre deux blocs supprime le second. Échap quitte l’éditeur, en demandant d’abord confirmation si vous l’avez modifié.',
   'pageSource.draftRestored': 'Vos modifications non enregistrées ont été restaurées.',
   'pageSource.ulidHint': 'Pointe vers {{title}}',
   'pageSource.ulidHintDeleted': 'Pointe vers {{title}}, supprimé ou introuvable',
@@ -67,7 +67,7 @@ export const pageSource: Record<string, string> = {
   'pageMode.saveFailedCopyNow':
     'Certaines modifications de cette page n’ont pas pu être enregistrées, et aucune copie de sécurité de votre texte n’a pu être conservée. Copiez-le maintenant.',
   'pageMode.placeholder':
-    'Tapez [[ pour lier, @ pour étiqueter, (( pour référencer un bloc · Shift+Enter pour un saut de ligne',
+    'Tapez [[ pour lier, @ pour étiqueter, (( pour référencer un bloc · Maj+Entrée pour un saut de ligne',
   'pageMode.footerHint.markdown': 'Prend en charge Markdown',
   'pageMode.footerHint.commands': 'Tapez / pour les commandes',
   'referenceSheet.markdown.title': 'Markdown',
