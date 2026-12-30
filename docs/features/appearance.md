@@ -58,7 +58,7 @@ Block text shown in lists (the agenda, search results, references, history, tras
 The rest of the interface, page names in the sidebar, tabs and breadcrumbs included, keeps its size: use *Zoom* for that.
 
 *Zoom* (desktop only, 50% to 250%) scales the whole interface, sidebar, menus and dialogs included, and the layout reflows rather than magnifies.
-`Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable).
+`Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable), and a message says the new level, with *Reset* back to 100%.
 Note text size applies on top of it.
 Android has no Zoom; whether the app follows the system font size there is not yet checked.
 
@@ -85,7 +85,7 @@ Printing is checked on Linux only so far: on macOS and Windows the print dialog 
 ## Custom CSS
 
 Settings › Appearance › *Custom CSS* takes a stylesheet of your own, applied after the app's own as you type, so your rule wins a tie.
-The switch beside it turns it off without losing it, and its *Token reference* button opens this page.
+The switch beside it turns it off without losing it, and the *Token reference* button under the field opens this page.
 If a stylesheet hides the app, open `agaric://settings/safe-mode`: it turns the switch off and opens Settings › Appearance, with the stylesheet kept for you to fix.
 That link does not work on Android yet ([agent-access.md](agent-access.md#agaric-deep-links)).
 A remote `@import` or web font does not load (the app's content security policy blocks both); a font installed on the device, or embedded as a `data:` URL, does.

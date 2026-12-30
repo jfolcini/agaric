@@ -93,6 +93,8 @@ export interface BlockMetadataRowProps {
   onShowProperties?: ((blockId: string) => void) | undefined
   /** Follows a ref property's chip to its target. */
   onNavigate?: ((id: string) => void) | undefined
+  /** A chip wrote its property itself, with no editor to close: page mode reads the chips again. */
+  onPropertyWritten?: (() => void) | undefined
   /** How many blocks reference this one (#6746); none shows no chip. */
   refCount?: number | undefined
   /** Opens this block's references: block mode zooms it. Takes the row's own id. */
@@ -250,6 +252,7 @@ function InlineProperties({
   onEditKey,
   onShowProperties,
   onNavigate,
+  onPropertyWritten,
   readOnly,
 }: {
   blockId: string
@@ -260,6 +263,7 @@ function InlineProperties({
   onEditKey: (keyInfo: { oldKey: string; value: string }) => void
   onShowProperties?: ((blockId: string) => void) | undefined
   onNavigate?: ((id: string) => void) | undefined
+  onPropertyWritten?: (() => void) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
   const defs = useSpacePropertyDefs()
@@ -277,7 +281,8 @@ function InlineProperties({
             onNavigate={onNavigate}
             onShowProperties={onShowProperties}
             unfit={isUnfit(p.key, p.kind ?? 'text', p.value, def, p.items ?? null)}
-            refItems={def?.value_type === 'ref'}
+            valueType={def?.value_type}
+            onWritten={onPropertyWritten}
             readOnly={readOnly}
           />
         )
@@ -483,6 +488,7 @@ export const BlockMetadataRow = React.memo(
     onEditKey,
     onShowProperties,
     onNavigate,
+    onPropertyWritten,
     refCount = 0,
     onOpenReferences,
     readOnly = false,
@@ -581,6 +587,7 @@ export const BlockMetadataRow = React.memo(
             onEditKey={onEditKey}
             onShowProperties={onShowProperties}
             onNavigate={onNavigate}
+            onPropertyWritten={onPropertyWritten}
             readOnly={readOnly}
           />
         )}

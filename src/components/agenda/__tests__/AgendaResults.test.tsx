@@ -77,12 +77,12 @@ const mockBatchResolve = vi.fn().mockResolvedValue([])
 // instead of the hand-written wrapper. Route the same spy through both
 // surfaces, wrapping the resolved value in the `{status:'ok', data}`
 // envelope that `unwrap` expects.
-const mockedMoveToToday = vi.hoisted(() =>
-  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+const mockedMoveLateTasks = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveLateTasks>(async () => true),
 )
 vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
-  moveToToday: mockedMoveToToday,
+  moveLateTasks: mockedMoveLateTasks,
 }))
 
 // `DependencyIndicator` moved its blocking-task title lookup
@@ -335,11 +335,11 @@ describe('AgendaResults', () => {
     expect(onNavigateToPage).toHaveBeenCalledWith('PAGE1', 'Page Title', 'B1')
   })
 
-  // 5. Empty state without filters shows "No tasks yet"
-  it('shows "No tasks yet" empty state when no filters active', () => {
+  // 5. Empty state without filters shows "No open tasks"
+  it('shows "No open tasks" empty state when no filters active', () => {
     render(<AgendaResults {...defaultProps({ blocks: [], hasActiveFilters: false })} />)
 
-    expect(screen.getByText(/No tasks yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No open tasks/)).toBeInTheDocument()
   })
 
   // 6. Empty state with filters shows "No blocks match" + clear button
@@ -353,7 +353,7 @@ describe('AgendaResults', () => {
 
     expect(screen.getByText(/No blocks match your filters\./)).toBeInTheDocument()
 
-    const clearBtn = screen.getByRole('button', { name: /clear all filters/i })
+    const clearBtn = screen.getByRole('button', { name: /show open tasks/i })
     expect(clearBtn).toBeInTheDocument()
 
     await user.click(clearBtn)
@@ -361,7 +361,7 @@ describe('AgendaResults', () => {
   })
 
   // 6b. Error state renders a distinct error card (NOT the benign
-  // "No tasks yet" empty state) so a backend failure is distinguishable
+  // "No open tasks" empty state) so a backend failure is distinguishable
   // from a genuinely empty agenda; Retry re-invokes onRetry.
   it('#1345: renders error card (not empty state) and Retry re-runs the query', async () => {
     const user = userEvent.setup()
@@ -417,6 +417,25 @@ describe('AgendaResults', () => {
     await user.click(loadMoreBtn)
     expect(onLoadMore).toHaveBeenCalledOnce()
   })
+
+  it.each(['{Enter}', ' '])(
+    'loads more, and opens no task, on "%s" on the button (#8049)',
+    async (key) => {
+      const user = userEvent.setup()
+      const onLoadMore = vi.fn()
+      const onNavigateToPage = vi.fn()
+      const blocks = [makeBlock({ id: 'B1', page_id: 'P1', content: 'First batch' })]
+      render(
+        <AgendaResults
+          {...defaultProps({ blocks, hasMore: true, onLoadMore, onNavigateToPage })}
+        />,
+      )
+      screen.getByRole('button', { name: /load more tasks/i }).focus()
+      await user.keyboard(key)
+      expect(onLoadMore).toHaveBeenCalledOnce()
+      expect(onNavigateToPage).not.toHaveBeenCalled()
+    },
+  )
 
   // 7b. Hides load more when hasMore=false
   it('hides load more button when hasMore is false', () => {
@@ -606,7 +625,7 @@ describe('AgendaResults', () => {
     expect(await axe(container)).toHaveNoViolations()
 
     await userEvent.setup().click(button)
-    expect(mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((task) => task.id))).toEqual([
+    expect(mockedMoveLateTasks.mock.calls.map(([tasks]) => tasks.map((task) => task.id))).toEqual([
       ['LATE', 'LATER'],
     ])
   })

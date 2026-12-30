@@ -131,7 +131,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
   })
 
   test('priority alone, then clearing restores the full list', async ({ page }) => {
-    await addFilter(page, 'Priority', check('1'))
+    await addFilter(page, 'Priority', check('P1'))
     await expectListed(page, [
       'Buy groceries',
       'Ship v2.0 release',
@@ -155,7 +155,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
     page,
   }) => {
     await addFilter(page, 'State', check('TODO'))
-    await addFilter(page, 'Priority', check('1'))
+    await addFilter(page, 'Priority', check('P1'))
     await expectListed(page, ['Buy groceries', 'Ship v2.0 release', 'Submit report'])
 
     await addFilter(page, 'Tag', pickErrand)
@@ -236,7 +236,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
 
 /**
  * The Scheduled, Completed and Created date dimensions, each applied chip
- * edited in its popover, and the no-match state's Clear all filters.
+ * edited in its popover, and the no-match state's Show open tasks.
  * Seed dates are relative to the run's day: Ship v2.0 release is scheduled
  * today and Design new dashboard tomorrow; the backend stamps `created_at` on
  * the open tasks and `completed_at` on the DONE ones with today, and the spec
@@ -360,7 +360,7 @@ test.describe('Agenda date dimensions and the chip edit popover (#7343) @journal
     await expectListed(page, OPEN_TASKS)
   })
 
-  test('a filter that matches nothing offers Clear all filters, which returns the default list', async ({
+  test('a filter that matches nothing offers Show open tasks, which returns the default list', async ({
     page,
   }) => {
     await openClearedAgenda(page)
@@ -370,7 +370,7 @@ test.describe('Agenda date dimensions and the chip edit popover (#7343) @journal
     await expect(noMatch).toBeVisible()
     await expect(page.getByTestId('agenda-results-item')).toHaveCount(0)
 
-    await noMatch.getByRole('button', { name: 'Clear all filters', exact: true }).click()
+    await noMatch.getByRole('button', { name: 'Show open tasks', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Edit State: TODO, DOING filter' })).toBeVisible()
     await expectListed(page, OPEN_TASKS)
   })
@@ -401,7 +401,7 @@ test('the filter survives opening a task and coming back, and stays in its space
 }) => {
   await waitForBoot(page)
   await page.getByRole('tab', { name: 'Agenda view' }).click()
-  await addFilter(page, 'Priority', check('1'))
+  await addFilter(page, 'Priority', check('P1'))
   const listed = ['Buy groceries', 'Ship v2.0 release', 'Fix login bug', 'Submit report']
   await expectListed(page, listed)
 
