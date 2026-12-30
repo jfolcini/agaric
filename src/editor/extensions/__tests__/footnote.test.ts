@@ -175,6 +175,10 @@ describe('the footnote reference node (#6033)', () => {
       ['b', 1],
       ['a', 2],
     ]),
+    references: new Map([
+      ['b', 'REF_B'],
+      ['a', 'REF_A'],
+    ]),
     definitions: new Map([['a', 'DEF_A']]),
   }
 
@@ -193,6 +197,16 @@ describe('the footnote reference node (#6033)', () => {
     expect(onNavigate).toHaveBeenCalledOnce()
   })
 
+  it('a click on the number that opens a definition goes back, in block mode too', () => {
+    const onNavigate = vi.fn()
+    const ed = blockEditor('[^a]: alpha, see [^a]', () => numbering, onNavigate)
+    const [own, inText] = refs(ed) as [HTMLElement, HTMLElement]
+    own.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(onNavigate).toHaveBeenLastCalledWith('REF_A')
+    inText.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(onNavigate).toHaveBeenLastCalledWith('DEF_A')
+  })
+
   it('numbers page mode by first reference across its blocks, and renumbers as you type', () => {
     const onNavigate = vi.fn()
     const ed = pageEditor(
@@ -209,6 +223,9 @@ describe('the footnote reference node (#6033)', () => {
     ;(refs(ed)[1] as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith(blockId(3))
     expect(refs(ed)[0]).toHaveClass('footnote-ref-missing')
+    // The definition's own number goes back.
+    ;(refs(ed)[2] as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onNavigate).toHaveBeenLastCalledWith(blockId(2))
 
     caret(ed, 0, 5)
     typeText(ed, ' [^a]')

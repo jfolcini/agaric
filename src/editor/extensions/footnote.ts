@@ -3,7 +3,8 @@
  *
  * Atomic inline node, attr `label`. It shows its label's number on the page
  * (`options.footnotes`), muted with a tooltip when no block defines the label,
- * and a click focuses the defining block. Typing `[^label]` converts on the
+ * and a click focuses the defining block; one that opens a definition goes back to the block that
+ * refers to it first. Typing `[^label]` converts on the
  * closing `]`; one undo restores the typed text.
  *
  * Page mode's document holds the whole page, so by default the numbering is
@@ -13,7 +14,7 @@
 
 import { mergeAttributes, Node } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import type { Node as PMNode, NodeType } from '@tiptap/pm/model'
+import type { Node as PMNode, NodeType, ResolvedPos } from '@tiptap/pm/model'
 import { Plugin } from '@tiptap/pm/state'
 
 import {
@@ -22,6 +23,7 @@ import {
   type FootnoteNumbering,
   numberFootnotes,
 } from '@/editor/footnotes'
+import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
 import { blockDocJson } from '@/editor/page-mode/page-document'
 import { blockIdOf } from '@/editor/token-ids'
 import { t } from '@/lib/i18n'
@@ -29,7 +31,7 @@ import { t } from '@/lib/i18n'
 export interface FootnoteRefOptions {
   /** The numbering of the page the editor's document is on. */
   footnotes: (doc: PMNode) => FootnoteNumbering
-  /** Focuses a block of the page: the definition a clicked reference names. */
+  /** Focuses a block of the page: the definition a clicked reference names, or back. */
   onNavigate?: ((id: string) => void) | undefined
 }
 
@@ -71,7 +73,24 @@ function sameMap<V>(a: ReadonlyMap<string, V>, b: ReadonlyMap<string, V>): boole
 }
 
 function sameNumbering(a: FootnoteNumbering, b: FootnoteNumbering): boolean {
-  return sameMap(a.numbers, b.numbers) && sameMap(a.definitions, b.definitions)
+  return (
+    sameMap(a.numbers, b.numbers) &&
+    sameMap(a.references, b.references) &&
+    sameMap(a.definitions, b.definitions)
+  )
+}
+
+/** Whether the reference at `$pos` is a definition's own marker, as `definedLabel` reads one. */
+function opensDefinition($pos: ResolvedPos): boolean {
+  // Page mode's blocks are nodes of their own around the paragraph.
+  const depth = $pos.node(1).type.name === PAGE_BLOCK ? 2 : 1
+  return (
+    $pos.depth === depth &&
+    $pos.parent.type.name === 'paragraph' &&
+    $pos.index(depth - 1) === 0 &&
+    $pos.parentOffset === 0 &&
+    $pos.parent.maybeChild(1)?.text?.startsWith(': ') === true
+  )
 }
 
 /** The text before the caret a typed `]` closes into a reference: `[^label`. */
@@ -144,7 +163,7 @@ export const FootnoteRef = Node.create<FootnoteRefOptions, FootnoteRefStorage>({
 
   addNodeView() {
     const { options, storage } = this
-    return ({ node, editor }) => {
+    return ({ node, editor, getPos }) => {
       const dom = document.createElement('sup')
       let label = node.attrs['label'] as string
       let definition: string | undefined
@@ -172,10 +191,15 @@ export const FootnoteRef = Node.create<FootnoteRefOptions, FootnoteRefStorage>({
       storage.views.add(render)
 
       const clickHandler = (event: MouseEvent) => {
-        if (definition === undefined) return
+        const pos = getPos()
+        const target =
+          pos !== undefined && opensDefinition(editor.state.doc.resolve(pos))
+            ? options.footnotes(editor.state.doc).references.get(label)
+            : definition
+        if (target === undefined) return
         event.preventDefault()
         event.stopPropagation()
-        options.onNavigate?.(definition)
+        options.onNavigate?.(target)
       }
       dom.addEventListener('click', clickHandler)
 
