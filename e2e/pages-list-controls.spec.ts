@@ -124,7 +124,7 @@ test('Create page stands right under what the search found, and in view under a 
 
   await search.fill('Bulk')
   await expect(create).toBeInViewport({ ratio: 1 })
-  await search.fill('Bulk Page 060')
+  await search.fill('Bulk 060')
   await expect(rows).toHaveCount(1)
   const last = await rows.last().boundingBox()
   const row = await create.boundingBox()
