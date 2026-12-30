@@ -19,7 +19,7 @@
   The browser's own outline is thinner and differs by engine.
   A variant or `aria-invalid` never tints the ring: a destructive button or an invalid field keeps it, and the field's red border says invalid (a ring at 20% alpha fell under 3:1).
   A focusable inside a box that clips (`truncate`, a scroller), a menu row or a list row draws it inside (`focus-visible:-outline-offset-3`), or takes 5 px of padding back with a negative margin, so the ring is not cut (#7040).
-  A journal mode or another tab (`Tabs`) draws none after a click, which Chromium would ring when a text field had the focus before (`<html data-pointer>`).
+  A journal mode or another tab (`Tabs`), and the row a menu opens on, draw none after a click, which Chromium would ring when a text field had the focus before (`<html data-pointer>`).
   A touch device draws no ring until a hardware keyboard has shown itself (`bare-touch`, `<html data-keyboard>`); a text field keeps its `--ring` border.
 - **Editor blur boundary contract.**
   Any overlay anchored from inside the editor (popover, picker, calendar, drawer, context menu) must set `data-editor-portal=""` on its outermost portal node.
