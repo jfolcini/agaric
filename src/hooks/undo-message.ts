@@ -10,6 +10,7 @@ import { takenNameReason } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify, type UndoMessageOptions } from '@/lib/notify'
+import { formatPropertyName } from '@/lib/property-utils'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { isUndone, latestUndoEntry, useUndoStore } from '@/stores/undo'
@@ -53,6 +54,23 @@ export function offerUndo(
     onDismiss: stopWatching,
     ...opts,
   })
+}
+
+/**
+ * Say that the property `key` is gone, by `refs`, a step of `pageId`'s undo; *Undo* takes it
+ * back and then calls `onUndone`.
+ */
+export function offerPropertyBack(
+  pageId: string,
+  key: string,
+  refs: readonly OpRef[],
+  onUndone?: () => void,
+): void {
+  offerUndo(
+    t('property.deleted', { name: formatPropertyName(key, t) }),
+    refs,
+    () => void takeBack([pageId], refs).then(onUndone),
+  )
 }
 
 /** Whether the page's newest step is `refs` and nothing else. */

@@ -389,7 +389,7 @@ test.describe('Ctrl+click opens a link in a background tab, and Alt+Enter follow
   test('Alt+Enter with the caret right after a link in a block follows it', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await focusBlockById(page, LINK_BLOCK)
-    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.press('End')
     for (const _ of ' for tips.') await page.keyboard.press('ArrowLeft')
     // The editor has taken the caret's move once it draws the link's syntax beside it.
     await expect(page.getByTestId('md-reveal-chip-marker')).toHaveText(['[[', ']]'])

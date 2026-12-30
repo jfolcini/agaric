@@ -6,8 +6,10 @@
  * drives the real one).
  */
 
+import { renderHook } from '@testing-library/react'
 import { Editor, Node } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
+import HorizontalRule from '@tiptap/extension-horizontal-rule'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state'
@@ -18,7 +20,9 @@ import {
   type BlockKeyboardCallbacks,
   type EditorLike,
   handleBlockKeyDown,
+  useBlockKeyboard,
 } from '@/editor/use-block-keyboard'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 
 beforeAll(() => {
   setSelectionProbe({
@@ -31,7 +35,14 @@ let editor: Editor | undefined
 afterEach(() => {
   editor?.destroy()
   editor = undefined
+  vi.restoreAllMocks()
+  __resetPlatformCacheForTests()
 })
+
+function onMac(): void {
+  __resetPlatformCacheForTests()
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+}
 
 const FIRST = 'first paragraph'
 const SECOND = 'second paragraph'
@@ -68,6 +79,8 @@ function callbacks() {
   return {
     onFocusPrev: vi.fn(),
     onFocusNext: vi.fn(),
+    onPageStep: vi.fn(),
+    onFocusEdge: vi.fn(),
     onSelectWithNeighbour: vi.fn(),
     onDeleteBlock: vi.fn(),
     onIndent: vi.fn(),
@@ -80,8 +93,9 @@ function callbacks() {
   } satisfies BlockKeyboardCallbacks
 }
 
-function press(key: string, shiftKey = false) {
-  return { key, shiftKey, ctrlKey: false, metaKey: false, altKey: false, preventDefault: vi.fn() }
+function press(key: string, shiftKey = false, mods: Partial<KeyboardEvent> = {}) {
+  const none = { ctrlKey: false, metaKey: false, altKey: false }
+  return { key, shiftKey, ...none, ...mods, preventDefault: vi.fn() }
 }
 
 describe('Arrow Up / Down between blocks (#6537)', () => {
@@ -182,6 +196,149 @@ describe('ArrowLeft / ArrowRight in a right-to-left paragraph (#7040)', () => {
     handleBlockKeyDown(press('ArrowLeft'), arabic(END, 'left'), cb)
     expect(cb.onFocusNext).toHaveBeenCalledOnce()
     expect(cb.onFocusPrev).not.toHaveBeenCalled()
+  })
+})
+
+describe('Left / Right by word at the block edge', () => {
+  it.each([
+    ['Ctrl', false, { ctrlKey: true }],
+    ['Option on macOS', true, { altKey: true }],
+  ])('%s+Arrow goes on into the neighbour, from the very edge only', (_name, mac, mods) => {
+    if (mac) onMac()
+    const cb = callbacks()
+    handleBlockKeyDown(press('ArrowLeft', false, mods), twoParagraphs(1, 1, true), cb)
+    expect(cb.onFocusPrev).toHaveBeenCalledExactlyOnceWith(undefined)
+    handleBlockKeyDown(press('ArrowRight', false, mods), twoParagraphs(DOC_END, DOC_END, true), cb)
+    expect(cb.onFocusNext).toHaveBeenCalledExactlyOnceWith(undefined)
+
+    const inside = press('ArrowRight', false, mods)
+    handleBlockKeyDown(inside, twoParagraphs(IN_FIRST, IN_FIRST, true), cb)
+    expect(inside.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Alt', false, { altKey: true }],
+    ['Cmd on macOS', true, { metaKey: true }],
+    ['Ctrl on macOS', true, { ctrlKey: true }],
+  ])('%s+Arrow stays the browser’s', (_name, mac, mods) => {
+    if (mac) onMac()
+    const cb = callbacks()
+    const event = press('ArrowLeft', false, mods)
+    handleBlockKeyDown(event, twoParagraphs(1, 1, true), cb)
+    expect(event.preventDefault).not.toHaveBeenCalled()
+    expect(cb.onFocusPrev).not.toHaveBeenCalled()
+  })
+})
+
+describe('a block that is one node, selected', () => {
+  function divider(): EditorLike {
+    editor = new Editor({
+      extensions: [Document, Paragraph, Text, HorizontalRule],
+      content: { type: 'doc', content: [{ type: 'horizontalRule' }] },
+    })
+    const { state } = editor
+    return {
+      state: state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0))),
+      isEmpty: false,
+      view: { endOfTextblock: () => false, coordsAtPos: () => ({ left: 42 }) },
+    }
+  }
+
+  it.each([
+    ['ArrowUp', 'onFocusPrev', 42],
+    ['ArrowLeft', 'onFocusPrev', undefined],
+    ['ArrowDown', 'onFocusNext', 42],
+    ['ArrowRight', 'onFocusNext', undefined],
+  ] as const)('%s leaves it', (key, callback, x) => {
+    const cb = callbacks()
+    handleBlockKeyDown(press(key), divider(), cb)
+    expect(cb[callback]).toHaveBeenCalledExactlyOnceWith(x)
+  })
+})
+
+describe('page keys', () => {
+  it('PageUp and PageDown step a page, and with Shift are the browser’s', () => {
+    const cb = callbacks()
+    handleBlockKeyDown(press('PageUp'), twoParagraphs(IN_FIRST, IN_FIRST, false), cb)
+    handleBlockKeyDown(press('PageDown'), twoParagraphs(IN_FIRST, IN_FIRST, false), cb)
+    handleBlockKeyDown(press('PageDown', true), twoParagraphs(IN_FIRST, IN_FIRST, false), cb)
+    expect(cb.onPageStep.mock.calls).toEqual([[-1], [1]])
+  })
+
+  it.each([
+    ['Ctrl+Home / Ctrl+End', false, 'Home', 'End', { ctrlKey: true }],
+    ['Cmd+Up / Cmd+Down on macOS', true, 'ArrowUp', 'ArrowDown', { metaKey: true }],
+  ])('%s leave for the ends of the page from the ends of the block', (_n, mac, up, down, mods) => {
+    if (mac) onMac()
+    const cb = callbacks()
+    const inside = press(up, false, mods)
+    handleBlockKeyDown(inside, twoParagraphs(IN_FIRST, IN_FIRST, true), cb)
+    expect(inside.preventDefault).not.toHaveBeenCalled()
+    expect(cb.onFocusEdge).not.toHaveBeenCalled()
+
+    handleBlockKeyDown(press(up, false, mods), twoParagraphs(1, 1, true), cb)
+    handleBlockKeyDown(press(down, false, mods), twoParagraphs(DOC_END, DOC_END, true), cb)
+    expect(cb.onFocusEdge.mock.calls).toEqual([['first'], ['last']])
+  })
+})
+
+describe('a run of ArrowDown', () => {
+  /** The hook on a one-line block whose caret the browser draws at `x`. */
+  function setup() {
+    const element = document.createElement('div')
+    document.body.append(element)
+    editor = new Editor({ element, extensions: [Document, Paragraph, Text], content: '<p>x</p>' })
+    const { view } = editor
+    const at = { x: 200 }
+    vi.spyOn(view, 'endOfTextblock').mockReturnValue(true)
+    vi.spyOn(view, 'coordsAtPos').mockImplementation(() => ({
+      left: at.x,
+      right: at.x,
+      top: 0,
+      bottom: 0,
+    }))
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+    const cb = callbacks()
+    const { unmount } = renderHook(() => useBlockKeyboard(editor as Editor, cb))
+    const key = (name: string, init: KeyboardEventInit = {}) =>
+      view.dom.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }),
+      )
+    const cleanup = () => {
+      unmount()
+      vi.unstubAllGlobals()
+      element.remove()
+    }
+    return { at, cb, key, cleanup, paint: () => frames.splice(0).forEach((frame) => frame(0)) }
+  }
+
+  it('keeps the x it started at until another key or a press', () => {
+    const { at, cb, key, cleanup } = setup()
+    key('ArrowDown')
+    at.x = 30
+    key('ArrowDown')
+    key('Shift')
+    key('ArrowDown')
+    at.x = 50
+    document.dispatchEvent(new Event('pointerdown'))
+    key('ArrowDown')
+    expect(cb.onFocusNext.mock.calls).toEqual([[200], [200], [30], [50]])
+    cleanup()
+  })
+
+  it('held, takes no step while the last one is not drawn', () => {
+    const { cb, key, paint, cleanup } = setup()
+    key('ArrowDown')
+    expect(key('ArrowDown', { repeat: true })).toBe(false)
+    expect(cb.onFocusNext).toHaveBeenCalledTimes(1)
+    // A press of its own always steps.
+    key('ArrowDown')
+    expect(cb.onFocusNext).toHaveBeenCalledTimes(2)
+    paint()
+    key('ArrowDown', { repeat: true })
+    expect(cb.onFocusNext).toHaveBeenCalledTimes(3)
+    cleanup()
   })
 })
 

@@ -32,6 +32,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { rescheduleTask } from '@/hooks/task-dates'
+import { offerPropertyBack } from '@/hooks/undo-message'
 import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
@@ -44,7 +45,6 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isUnfit, valueForm } from '@/lib/property-fit'
 import {
-  buildInitParams,
   opensDraftRow,
   APP_MANAGED_BUILTIN_KEYS,
   SYSTEM_MANAGED_PROPERTY_KEYS,
@@ -96,8 +96,7 @@ export function BlockPropertyDrawer({
   } = useSpacePropertyDefList(open)
   const loading = propertiesLoading || defsPending
   // Keys of properties added but not yet persisted (`opensDraftRow`).
-  // Such properties have no valid empty value (the real backend rejects it),
-  // so we render a local DRAFT row for value entry and only write on the first
+  // We render a local DRAFT row for value entry and only write on the first
   // non-empty save; a ref draft is written by its page picker instead, a list
   // by its first item. A draft is dropped (no backend call) if the user leaves it empty
   // or removes it.
@@ -173,32 +172,22 @@ export function BlockPropertyDrawer({
     })
   }, [defsError, blockId, t])
 
-  // Save / delete via shared hook
-  const { handleSave, handleDelete } = usePropertySave({
-    blockId,
-    setProperties,
-    announceOnSave: 'property.saved',
-    announceOnDelete: 'property.deleted',
-    logTag: 'BlockPropertyDrawer',
-    onWritten: recordWrite,
-  })
-
-  // Determine property type from definitions
-  const getType = useCallback(
-    (key: string) => definitions.find((d) => d.key === key)?.value_type ?? 'text',
-    [definitions],
-  )
-
-  // Reload properties after ref picker saves a value
+  // Reload the rows after a write that answers none of them
+  const shownRef = useRef<string | null>(null)
+  useEffect(() => {
+    shownRef.current = open ? blockId : null
+  }, [open, blockId])
   const reloadProperties = useCallback(async () => {
     if (!blockId) return
     try {
       const props = await getProperties(blockId)
+      // An Undo can be pressed once the drawer shows another block.
+      if (shownRef.current !== blockId) return
       setProperties((shown) => withUnfilledRows(Array.isArray(props) ? props : [], shown))
     } catch (err) {
       logger.warn(
         'BlockPropertyDrawer',
-        'Failed to reload properties after ref save',
+        'Failed to reload properties after a write',
         {
           blockId,
         },
@@ -206,6 +195,30 @@ export function BlockPropertyDrawer({
       )
     }
   }, [blockId, getProperties])
+
+  const offerBack = useCallback(
+    (key: string, refs: OpRef[]) => {
+      const pageId = pageStore.getState().rootParentId
+      if (pageId) offerPropertyBack(pageId, key, refs, () => void reloadProperties())
+    },
+    [pageStore, reloadProperties],
+  )
+
+  // Save / delete via shared hook
+  const { handleSave, handleDelete } = usePropertySave({
+    blockId,
+    setProperties,
+    announceOnSave: 'property.saved',
+    logTag: 'BlockPropertyDrawer',
+    onWritten: recordWrite,
+    onDeleted: offerBack,
+  })
+
+  // Determine property type from definitions
+  const getType = useCallback(
+    (key: string) => definitions.find((d) => d.key === key)?.value_type ?? 'text',
+    [definitions],
+  )
 
   // Clear a built-in date field (due_date or scheduled_date)
   const handleClearBuiltinDate = useCallback(
@@ -272,13 +285,6 @@ export function BlockPropertyDrawer({
     async (def: PropertyDefinition) => {
       // A key the block holds keeps its value: creating it again answers its definition.
       if (!blockId || properties.some((p) => p.key === def.key)) return
-      // `opensDraftRow` names the definitions with no valid empty
-      // initializer: the backend rejects an empty `value_text`, a ref with no
-      // target, for select any value outside the definition's options, and
-      // anything but a list under a list definition. Add a local draft
-      // row for value entry instead of persisting an invalid placeholder; it
-      // writes on the first non-empty save (see handleSaveField), or, for a
-      // ref or a list, once its picker picks a page or its first item is added.
       if (opensDraftRow(def)) {
         setDraftKeys((prev) => {
           if (prev.has(def.key)) return prev
@@ -291,9 +297,9 @@ export function BlockPropertyDrawer({
         return
       }
       try {
-        const params = buildInitParams(blockId, def)
-        if (!params) return
-        await recorded(setProperty(params).then((r) => r.op_refs))
+        await recorded(
+          setProperty({ blockId, key: def.key, valueBool: false }).then((r) => r.op_refs),
+        )
         const updated = await getProperties(blockId)
         setProperties((shown) => withUnfilledRows(Array.isArray(updated) ? updated : [], shown))
         focusAddedRow(def.key)
@@ -331,7 +337,7 @@ export function BlockPropertyDrawer({
   )
 
   // Save wrapper for editable value rows. For a not-yet-persisted
-  // DRAFT (text/select/url) row, an empty value means "nothing entered": drop the
+  // DRAFT row, an empty value means "nothing entered": drop the
   // draft locally without a backend call (an empty `value_text` would be
   // rejected). A non-empty value clears the draft flag and persists via the
   // shared save hook (the reload then replaces the draft with the stored row).
