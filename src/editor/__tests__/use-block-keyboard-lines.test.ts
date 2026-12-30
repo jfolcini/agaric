@@ -74,6 +74,7 @@ function callbacks() {
     onDedent: vi.fn(),
     onFlush: vi.fn(() => null),
     onMergeWithPrev: vi.fn(),
+    onMergeWithNext: vi.fn(),
     onEnterSave: vi.fn(),
     onEscapeSave: vi.fn(),
   } satisfies BlockKeyboardCallbacks

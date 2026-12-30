@@ -166,6 +166,7 @@ function makeDefaultParams(
     moveDown: vi.fn(async () => true),
     createBelow: vi.fn(async () => 'NEW_1' as string | null),
     createAbove: vi.fn(async () => 'NEW_1' as string | null),
+    isFoldedParent: (_id: string) => false,
     discardDraft: vi.fn(),
     t: vi.fn((key: string) => key) as unknown as TFunction,
     ...rest,

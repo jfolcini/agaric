@@ -294,7 +294,7 @@ export interface UseBlockActionOrchestrationParams {
   /** An empty block right above another, as the page store's `createAbove`. */
   createAbove: (beforeBlockId: string, blockId: string) => Promise<string | null>
   /** Whether `blockId` is folded over blocks: Delete joins none, as it would hide or free them. */
-  isFoldedParent?: ((blockId: string) => boolean) | undefined
+  isFoldedParent: (blockId: string) => boolean
   /**
    * Whether Enter at the end of `blockId` creates the first of the blocks under
    * it (a folded heading's) instead of the block after them.
@@ -1107,7 +1107,7 @@ export function useBlockActionOrchestration({
       return
     }
     if (
-      isFoldedParent?.(next.id) === true ||
+      isFoldedParent(next.id) ||
       endsInVerbatimBlock(doc) ||
       opensWithVerbatimBlock(parse(nextContent))
     ) {

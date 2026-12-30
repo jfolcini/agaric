@@ -145,6 +145,7 @@ function renderOnA(handle: RovingEditorHandle, setFocused: (id: string | null) =
       createBelow: state.createBelow,
       createAbove: state.createAbove,
       discardDraft: vi.fn(),
+      isFoldedParent: () => false,
       t,
     })
   })
@@ -348,6 +349,7 @@ describe('#5272 — a caret split is one split_block, all or nothing (#6531)', (
         createBelow: s.createBelow,
         createAbove: s.createAbove,
         discardDraft: vi.fn(),
+        isFoldedParent: () => false,
         t,
       }),
     )
@@ -492,6 +494,7 @@ describe('a block chord pressed while Enter is creating acts on the block Enter 
           return created
         },
         discardDraft: vi.fn(),
+        isFoldedParent: () => false,
         t,
       }),
     )

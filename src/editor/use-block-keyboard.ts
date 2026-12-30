@@ -172,7 +172,7 @@ export interface BlockKeyboardCallbacks {
   /** Merge current block with previous (Backspace at start of non-empty block). */
   onMergeWithPrev: () => void | Promise<void>
   /** Join the next block to the current one (Delete at its end). */
-  onMergeWithNext?: (() => void | Promise<void>) | undefined
+  onMergeWithNext: () => void | Promise<void>
   /** Flush current content and close the editor. Called on Enter. */
   onEnterSave: () => void | Promise<void>
   /** Escape pressed — save, leave editing, select the block (#5160 D17). */
@@ -767,7 +767,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       !isSuggestionPopupVisible(),
     handle: (e, cb) => {
       e.preventDefault()
-      void cb.onMergeWithNext?.()
+      void cb.onMergeWithNext()
     },
   },
 ]
