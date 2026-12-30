@@ -39,7 +39,7 @@ pub use history::{list_block_history, list_page_history};
 pub use links::{OutgoingLinkRow, list_backlinks, list_outgoing_links};
 pub use properties::query_by_property;
 pub use tags::list_by_tag;
-pub use trash::{list_trash, trash_descendant_counts};
+pub use trash::{TrashMatch, list_trash, search_trash, trash_descendant_counts};
 pub use undated::list_undated_tasks;
 
 // ---------------------------------------------------------------------------
@@ -538,6 +538,8 @@ pub struct HistoryEntry {
     /// (replicated rows are not locally revertible; see
     /// `reverse::reject_replicated_targets`). Local-authored ops are `false`.
     pub is_replicated: bool,
+    /// `true` for an op that an undo or a revert wrote (`op_log.is_undo`).
+    pub is_undo: bool,
     /// The name of the MCP agent that wrote the op (`op_log.origin =
     /// 'agent:<name>'`), `None` for every other origin.
     pub agent: Option<String>,

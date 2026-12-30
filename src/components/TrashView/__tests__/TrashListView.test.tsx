@@ -88,7 +88,6 @@ function renderList(props: Partial<React.ComponentProps<typeof TrashListView>> =
   const node = (
     <TrashListView
       blocks={blocks}
-      filteredBlocks={props.filteredBlocks ?? blocks}
       loading={props.loading ?? false}
       debouncedFilter={props.debouncedFilter ?? ''}
       hasMore={props.hasMore ?? false}
@@ -132,7 +131,7 @@ describe('TrashListView virtualization (#740)', () => {
 
   // 1b. Uses @tanstack/react-virtual with the same overscan as the
   //     sibling lists (DonePanel / PageBrowser use overscan: 5).
-  it('constructs the virtualizer with overscan 5 over the filtered count', () => {
+  it('constructs the virtualizer with overscan 5 over the row count', () => {
     renderList({ blocks: makeBlocks(50) })
 
     expect(useVirtualizer).toHaveBeenCalledWith(expect.objectContaining({ count: 50, overscan: 5 }))
@@ -177,7 +176,6 @@ describe('TrashListView behaviour preserved through virtualization', () => {
     render(
       <TrashListView
         blocks={blocks}
-        filteredBlocks={blocks}
         loading={false}
         hasMore={false}
         onLoadMore={vi.fn()}
@@ -213,7 +211,6 @@ describe('TrashListView behaviour preserved through virtualization', () => {
     render(
       <TrashListView
         blocks={blocks}
-        filteredBlocks={blocks}
         loading={false}
         hasMore={false}
         onLoadMore={vi.fn()}
@@ -247,7 +244,7 @@ describe('TrashListView behaviour preserved through virtualization', () => {
 
   // 7. Empty trash → empty state (not a grid).
   it('shows the empty state when there are no blocks', () => {
-    renderAll({ blocks: [], filteredBlocks: [] })
+    renderAll({ blocks: [] })
 
     expect(screen.getByText(t('trash.emptyMessage'))).toBeInTheDocument()
     expect(screen.queryByRole('grid')).not.toBeInTheDocument()
@@ -256,13 +253,11 @@ describe('TrashListView behaviour preserved through virtualization', () => {
   // 8. Active filter with zero matches → no-match state + clear button.
   it('shows the no-match state when a filter excludes every row', async () => {
     const user = userEvent.setup()
-    const blocks = makeBlocks(3)
     const onClearFilter = vi.fn()
     virtualState.window = null
     render(
       <TrashListView
-        blocks={blocks}
-        filteredBlocks={[]}
+        blocks={[]}
         loading={false}
         hasMore={false}
         onLoadMore={vi.fn()}

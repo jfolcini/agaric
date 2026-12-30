@@ -385,7 +385,7 @@ const BLOCK_ATTRS = ['parent_id', 'page_id', 'position', 'deleted_at'] as const
 
 /** Attributes of a `ResolvedBlock` — `title` is the RENAMED `content` column
  *  and `deleted` the derived tombstone flag. Mirrors `RESOLVED_ATTRS`. */
-const RESOLVED_ATTRS = ['title', 'block_type', 'deleted'] as const
+const RESOLVED_ATTRS = ['title', 'block_type', 'deleted', 'page_id'] as const
 
 /**
  * The wire keys each command's response is read through. Deliberately literal:
@@ -403,7 +403,7 @@ const TAG_TOKEN = { kind: 'id', idKey: 'tag_id', attrKeys: ['name', 'usage_count
 const HISTORY_TOKEN = {
   kind: 'id',
   idKey: 'op_type',
-  attrKeys: ['is_replicated', 'agent'],
+  attrKeys: ['is_replicated', 'is_undo', 'agent'],
 } as const
 /** A `PropertyDefinition`: the registry `key` plus what the
  *  declaration says. `created_at` is a wall clock and stays off the token.
@@ -695,6 +695,12 @@ const WIRE: Readonly<Record<string, WireShape>> = {
   list_trash: {
     rows: PAGED,
     token: BLOCK_TOKEN,
+    hasMoreKey: 'has_more',
+    totalKey: 'total_count',
+  },
+  search_trash: {
+    rows: PAGED,
+    token: { kind: 'id', idKey: 'id', attrKeys: ['deleted_at', 'inside'] },
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },

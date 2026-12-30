@@ -50,6 +50,15 @@ async function seedPage(page: Page): Promise<string[]> {
   return ids
 }
 
+async function openPage(page: Page): Promise<void> {
+  await page.keyboard.press('Control+k')
+  await page.locator('[cmdk-input]').first().fill(TITLE)
+  await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().waitFor()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)
+  await afterFrame(page)
+}
+
 interface Frame {
   /** Where block `id` starts in the viewport, below the room a heading keeps above it; null when not drawn. */
   top: number | null
@@ -97,7 +106,7 @@ async function startSampling(page: Page, id: string): Promise<void> {
       w.__frames.push({
         top: (mine?.querySelector('.sortable-block') ?? mine)?.getBoundingClientRect().top ?? null,
         drawn: drawn.length,
-        held: document.querySelector('[data-testid="mode-swap-outgoing"]') !== null,
+        held: document.querySelector('[data-slot="mode-swap-outgoing"]') !== null,
         below: swap?.nextElementSibling?.getBoundingClientRect().top ?? null,
       })
       if (w.__stop) observer.disconnect()
@@ -143,12 +152,7 @@ test.describe('switching modes is seamless (#5691) @editor @pages', () => {
   }) => {
     await waitForBoot(page)
     const ids = await seedPage(page)
-    await page.keyboard.press('Control+k')
-    await page.locator('[cmdk-input]').first().fill(TITLE)
-    await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().waitFor()
-    await page.keyboard.press('Enter')
-    await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)
-    await afterFrame(page)
+    await openPage(page)
 
     // Block mode's tree and its Add block button keep the page's gap, wrapped for the switch.
     const gap = await page
@@ -185,7 +189,7 @@ test.describe('switching modes is seamless (#5691) @editor @pages', () => {
     await page.keyboard.press('Control+e')
     const editor = page.getByTestId('page-mode-editor')
     await expect(editor).toBeFocused()
-    await expect(page.getByTestId('mode-swap-outgoing')).toHaveCount(0)
+    await expect(page.locator('[data-slot="mode-swap-outgoing"]')).toHaveCount(0)
     expectSeamless(await stopSampling(page), true)
 
     await startSampling(page, topId)
@@ -194,5 +198,33 @@ test.describe('switching modes is seamless (#5691) @editor @pages', () => {
     // Block mode's tree puts the place back once it has read the page and measured its rows, a
     // few frames on (`page-mode.spec.ts` pins where): drawn all the way, not still all the way.
     expectSeamless(await stopSampling(page), false)
+  })
+  test('a switch at the top of the page leaves its title where it was and the lines broken where they were', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const ids = await seedPage(page)
+    await openPage(page)
+    /** Where the title starts, and where the text of the long paragraph ends and how high it is. */
+    const look = (text: string) =>
+      page.evaluate((selector) => {
+        const range = document.createRange()
+        const el = document.querySelector(selector) as HTMLElement
+        range.selectNodeContents(el)
+        const title = document.querySelector('[aria-label="Page title"]') as HTMLElement
+        return {
+          title: title.getBoundingClientRect().top,
+          end:
+            el.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(el).paddingRight),
+          lines: new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size,
+        }
+      }, text)
+    const blocks = await look(`li[data-block-id="${ids[3]}"] [data-testid="block-static"]`)
+
+    await page.keyboard.press('Control+e')
+    await expect(page.getByTestId('page-mode-editor')).toBeVisible()
+    await expect(page.locator('[data-slot="mode-swap-outgoing"]')).toHaveCount(0)
+
+    expect(await look(`[data-page-block-id="${ids[3]}"] .page-block-content > p`)).toEqual(blocks)
   })
 })

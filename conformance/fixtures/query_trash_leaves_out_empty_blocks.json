@@ -268,7 +268,7 @@
         }
       },
       "command": "count_trash",
-      "comment": "S3, S4, S6 and S7; S5 is empty itself, so it is no more counted than S2.",
+      "comment": "S3, S4, S6 and S7: S5 went with S4, and S2 holds nothing.",
       "name": "count_without_the_empty_blocks"
     }
   ],

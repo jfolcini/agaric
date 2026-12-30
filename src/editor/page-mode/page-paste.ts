@@ -242,6 +242,13 @@ export const AS_TEXT = 'pastedAsText'
 /** What made room for a paste yet to land, whose undo takes both back. */
 const roomKey = new PluginKey<Transaction | null>()
 
+/** Marks a paste put in here, which has no `uiEvent` as ProseMirror's own has. */
+const LANDED = 'pageModePaste'
+
+/** Whether `tr` puts pasted or dropped text into the document. */
+export const isPaste = (tr: Transaction): boolean =>
+  tr.getMeta(LANDED) === true || ['paste', 'drop'].includes(tr.getMeta('uiEvent'))
+
 /** Mark `tr` as making room for the paste that follows it. */
 export const makeRoom = (tr: Transaction): Transaction => closeHistory(tr).setMeta(roomKey, tr)
 
@@ -256,7 +263,7 @@ function landNodes(
   nodesAt: (depth: number) => PMNode[],
   landing: (block: PMNode, pos: number) => Landing,
 ): number[] {
-  const { tr } = view.state
+  const tr = view.state.tr.setMeta(LANDED, true)
   const room = roomKey.getState(view.state)
   // One undo with what made room for it, else its own, apart from what was typed just before.
   if (room) tr.setMeta('appendedTransaction', room).setMeta(roomKey, null)

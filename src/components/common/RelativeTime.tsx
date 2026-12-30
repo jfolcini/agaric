@@ -6,7 +6,7 @@
  * and again back. The swap is announced, since the button's name is its text; a
  * live region would read out every minute's change too.
  *
- * It sits inside selectable rows (History), so a press on it does not reach
+ * It sits inside selectable rows (History, Trash), so a press on it does not reach
  * the row.
  */
 
@@ -24,9 +24,14 @@ export interface RelativeTimeProps {
   /** ISO 8601 string or epoch milliseconds. */
   value: string | number
   className?: string
+  tabIndex?: number
 }
 
-export function RelativeTime({ value, className }: RelativeTimeProps): React.ReactElement {
+export function RelativeTime({
+  value,
+  className,
+  tabIndex,
+}: RelativeTimeProps): React.ReactElement {
   const { t } = useTranslation()
   const [exact, setExact] = useState(false)
   // Re-renders each minute, so "3m ago" ages while the list stays open.
@@ -38,6 +43,7 @@ export function RelativeTime({ value, className }: RelativeTimeProps): React.Rea
     <button
       type="button"
       data-slot="relative-time"
+      tabIndex={tabIndex}
       className={cn(
         'w-fit bg-transparent p-0 text-xs text-muted-foreground tabular-nums cursor-pointer hover:text-foreground touch-hit-area focus-ring-visible',
         className,
@@ -46,6 +52,9 @@ export function RelativeTime({ value, className }: RelativeTimeProps): React.Rea
         e.stopPropagation()
         setExact(!exact)
         announce(shown(!exact))
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
       }}
     >
       <time {...(Number.isNaN(date.getTime()) ? {} : { dateTime: date.toISOString() })}>

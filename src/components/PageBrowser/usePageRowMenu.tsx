@@ -1,6 +1,7 @@
 /**
- * usePageRowMenu — what a page row's menu offers in the Pages view beside
- * *Open in new tab*, and the dialogs its *Rename* and *Move to space…* open.
+ * usePageRowMenu — what the menus of a page row, beside *Open in new tab*, and
+ * of a folder row offer in the Pages view, and the dialogs their *Rename* and
+ * *Move to space…* open.
  *
  * `menuItems` keeps its identity while nothing it offers changed, so the rows'
  * `React.memo` holds.
@@ -15,12 +16,15 @@ import type { TargetMenuItem } from '@/components/common/NewTabTarget'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { MoveToSpaceDialog } from '@/components/PageBrowser/MoveToSpaceDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import type { SpaceRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
-import { renameNested } from '@/stores/nested-rename'
+import { renameFolder, renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { notifyRenameFailure, renameRefusal, savePageTitle } from '@/stores/page-rename'
 import { useSpaceStore } from '@/stores/space'
@@ -49,12 +53,14 @@ export function usePageRowMenu({
   onDeleteRequest,
 }: PageRowMenuActions): {
   menuItems: (page: PageRowMenuPage) => TargetMenuItem[]
+  folderMenuItems: (path: string) => TargetMenuItem[]
   dialogs: React.ReactElement
 } {
   const { t } = useTranslation()
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const spaces = useSpaceStore((s) => s.availableSpaces)
   const [renaming, setRenaming] = useState<Target | null>(null)
+  const [renamingFolder, setRenamingFolder] = useState<string | null>(null)
   const [moving, setMoving] = useState<Target | null>(null)
   const { requestMove, confirmation, confirm, dismiss } = useSpaceMove()
 
@@ -115,6 +121,56 @@ export function usePageRowMenu({
     [spaces, t, onCreateUnder, onToggleStar, onDeleteRequest],
   )
 
+  const folderMenuItems = useCallback(
+    (path: string): TargetMenuItem[] => [
+      {
+        icon: <Plus />,
+        label: t('pageTree.createUnder', { path }),
+        onSelect: () => onCreateUnder(path),
+      },
+      // A tag's page is renamed with its tag.
+      ...(tagOfPageTitle(`${path}/`) === null
+        ? [
+            {
+              icon: <Pencil />,
+              label: t('pageBrowser.rowMenu.rename'),
+              onSelect: () => setRenamingFolder(path),
+            },
+          ]
+        : []),
+    ],
+    [t, onCreateUnder],
+  )
+
+  /** Answers why the name was refused. */
+  const renameOpenFolder = async (from: string, to: string): Promise<UiCopy | null> => {
+    if (to === from || spaceId === null) return null
+    try {
+      const { ids, opRefs, taken } = await renameFolder(from, to, spaceId)
+      if (taken) return t('nestedRename.pagesTaken')
+      if (ids.length === 0) {
+        notify.error(t('nestedRename.pagesFailed'))
+        return null
+      }
+      recordOffPage(ids, opRefs)
+      offerUndo(
+        t('nestedRename.pagesDone', { count: ids.length }),
+        opRefs,
+        () => void takeBack(ids, opRefs),
+        { kind: 'success' },
+      )
+    } catch (err) {
+      logger.error('PageBrowser', 'Failed to rename a folder', { from, to }, err)
+      const refusal = renameRefusal(err, t)
+      if (refusal !== null) return refusal
+      // The dialog, which shows why a name is refused, is gone by then.
+      notify.retry(t('nestedRename.pagesFailed'), () => {
+        void renameOpenFolder(from, to).then((refused) => refused && notify.error(refused))
+      })
+    }
+    return null
+  }
+
   /** Answers why the title was refused. */
   const rename = async ({ id, title }: Target, to: string): Promise<string | null> => {
     if (to === title) return null
@@ -150,6 +206,7 @@ export function usePageRowMenu({
 
   return {
     menuItems,
+    folderMenuItems,
     dialogs: (
       <>
         <RenameDialog
@@ -163,6 +220,20 @@ export function usePageRowMenu({
           maxLength={null}
           isPath
           onConfirm={(name) => (renaming ? rename(renaming, name) : undefined)}
+        />
+        <RenameDialog
+          open={renamingFolder !== null}
+          onOpenChange={() => setRenamingFolder(null)}
+          currentName={renamingFolder ?? ''}
+          title={t('pageBrowser.renameFolderDialog.title')}
+          description={t('pageBrowser.renameFolderDialog.description')}
+          placeholder={t('pageBrowser.renameFolderDialog.name')}
+          ariaLabel={t('pageBrowser.renameFolderDialog.name')}
+          maxLength={null}
+          isPath
+          onConfirm={(name) =>
+            renamingFolder === null ? undefined : renameOpenFolder(renamingFolder, name)
+          }
         />
         <MoveToSpaceDialog
           pageTitle={moving?.title ?? null}

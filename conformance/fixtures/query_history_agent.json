@@ -62,9 +62,9 @@
       "has_more": false,
       "name": "page_history_names_the_agent",
       "rows": [
-        "edit_block#is_replicated=false#agent=claude-desktop",
-        "set_property#is_replicated=false#agent=claude-desktop",
-        "edit_block#is_replicated=false#agent=null"
+        "edit_block#is_replicated=false#is_undo=false#agent=claude-desktop",
+        "set_property#is_replicated=false#is_undo=false#agent=claude-desktop",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -74,9 +74,9 @@
       "has_more": false,
       "name": "block_history_names_the_agent",
       "rows": [
-        "edit_block#is_replicated=false#agent=claude-desktop",
-        "set_property#is_replicated=false#agent=claude-desktop",
-        "edit_block#is_replicated=false#agent=null"
+        "edit_block#is_replicated=false#is_undo=false#agent=claude-desktop",
+        "set_property#is_replicated=false#is_undo=false#agent=claude-desktop",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -85,7 +85,7 @@
       "error": null,
       "has_more": true,
       "name": "global_history_page_1",
-      "rows": ["edit_block#is_replicated=false#agent=claude-desktop"],
+      "rows": ["edit_block#is_replicated=false#is_undo=false#agent=claude-desktop"],
       "total_count": null
     },
     {
@@ -93,7 +93,7 @@
       "error": null,
       "has_more": true,
       "name": "global_history_page_2",
-      "rows": ["set_property#is_replicated=false#agent=claude-desktop"],
+      "rows": ["set_property#is_replicated=false#is_undo=false#agent=claude-desktop"],
       "total_count": null
     }
   ],

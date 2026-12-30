@@ -191,7 +191,7 @@ function GraphShell({ children }: { children: React.ReactNode }): React.ReactEle
   const { t } = useTranslation()
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col gap-3">
-      <FeaturePageHeader title={t('sidebar.graph')} />
+      <FeaturePageHeader title={t('sidebar.graph')} className="mb-1" />
       {children}
     </div>
   )

@@ -304,6 +304,10 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     const left = async (locator: Locator) => (await locator.boundingBox())?.x ?? Number.NaN
     const taskText = await left(block(page, ids[0]).locator('.page-block-content'))
 
+    await pointAt(page, ids[1])
+    await grip(page).hover()
+    await expect(page.getByRole('tooltip')).toContainText('drag to move')
+
     await drag(page, ids[1], await lowerHalf(page, ids[0]), { dx: 72, hold: true })
     const bar = page.getByTestId('page-drop-indicator')
     await expect(bar).toBeVisible()
@@ -312,8 +316,16 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
         getComputedStyle(document.documentElement).getPropertyValue('--indent-width'),
       ),
     )
-    // One indent step past the task's text, as the block's text lands.
+    // One indent step past the task's text, as the block's text lands, to the text's end.
     expect(await left(bar)).toBeCloseTo(taskText + step, 0)
+    const right = async (locator: Locator) => {
+      const box = await locator.boundingBox()
+      return (box?.x ?? Number.NaN) + (box?.width ?? 0)
+    }
+    expect(await right(bar)).toBeCloseTo(
+      await right(block(page, ids[0]).locator('.page-block-content')),
+      0,
+    )
     await page.mouse.up()
 
     await expect(block(page, ids[1])).toHaveAttribute('data-depth', '1')

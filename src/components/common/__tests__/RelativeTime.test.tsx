@@ -3,7 +3,7 @@
  * exact date and time on a press, and back, without acting on its row.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -89,6 +89,21 @@ describe('RelativeTime', () => {
 
     await user.click(screen.getByRole('button'))
     expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it('keeps its own keys from the row around it, and passes on the others', () => {
+    const onRowKey = vi.fn()
+    render(
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- stands in for a Trash row
+      <div onKeyDown={(e) => onRowKey(e.key)}>
+        <RelativeTime value={THREE_HOURS_AGO} />
+      </div>,
+    )
+
+    for (const key of ['Enter', ' ', 'ArrowDown']) {
+      fireEvent.keyDown(screen.getByRole('button'), { key })
+    }
+    expect(onRowKey.mock.calls).toEqual([['ArrowDown']])
   })
 
   it('renders an unparseable value without a datetime instead of throwing', () => {

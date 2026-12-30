@@ -224,7 +224,7 @@ test('in German, the lists, menus and dates of every day hold no English @settin
   )
   expect(cut).toBe(0)
 
-  // A block's menu: when its keys do that, and the slash menu's name.
+  // A block's menu: the names of its keys, and the slash menu's name.
   await page
     .getByRole('row')
     .filter({ hasText: 'Getting Started' })
@@ -233,7 +233,7 @@ test('in German, the lists, menus and dates of every day hold no English @settin
     .click()
   const block = page.locator(`[data-block-id="${blockId}"]`)
   await block.getByTestId('block-static').click({ button: 'right' })
-  await expect(page.getByRole('menuitem', { name: /^Löschen/ })).toContainText('(wenn leer)')
+  await expect(page.getByRole('menuitem', { name: /^Löschen/ })).toHaveText('LöschenEntf/Rücktaste')
   await page.keyboard.press('Escape')
   await focusBlock(page, 0)
   await page.keyboard.press('End')

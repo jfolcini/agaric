@@ -20,6 +20,7 @@ import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
+import { recordBlockPropertyChange } from '@/lib/block-property-events'
 import { formatCompactDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -192,6 +193,18 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => {
       expect(screen.getByText('No properties set')).toBeInTheDocument()
     })
+  })
+
+  it('shows a change made elsewhere while it is open, as an undo is', async () => {
+    let props = [makeProp('status', { value_text: 'new' })]
+    setupMock([], [], { get_properties: () => props })
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+    await screen.findByDisplayValue('new')
+
+    props = [makeProp('status', { value_text: 'old' })]
+    act(() => recordBlockPropertyChange())
+
+    expect(await screen.findByDisplayValue('old')).toBeInTheDocument()
   })
 
   it('delete button calls deleteProperty', async () => {

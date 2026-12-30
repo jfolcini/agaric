@@ -90,7 +90,8 @@ function TrashHarness({ onClearSelection }: HarnessProps) {
   })
   useTrashListShortcuts({
     listRef,
-    filteredBlocks: blocks,
+    blocks,
+    restoreRow: () => {},
     focusedIndex,
     selectedSize: 1,
     navHandleKeyDown: handleKeyDown,

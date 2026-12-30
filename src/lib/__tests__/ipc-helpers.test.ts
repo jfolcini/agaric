@@ -455,7 +455,7 @@ describe('restoreAllDeletedInSpace', () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_trash: () => trashPage(ids),
-        restore_blocks_by_ids: () => ({ affected_count: 1000 }),
+        restore_blocks_by_ids: () => ({ affected_count: 9000 }),
       }),
     )
 
@@ -467,7 +467,8 @@ describe('restoreAllDeletedInSpace', () => {
     const call1Args = restoreCalls[1]?.[1] as { blockIds: string[] } | undefined
     expect(call0Args?.blockIds).toHaveLength(MAX_BATCH_BLOCK_IDS)
     expect(call1Args?.blockIds).toHaveLength(500)
-    expect(result).toEqual({ affected_count: 2000 })
+    // The rows of the Trash, not the blocks in them, which is what each chunk answers.
+    expect(result).toEqual({ affected_count: MAX_BATCH_BLOCK_IDS + 500 })
   })
 
   it('propagates errors from listTrash', async () => {

@@ -25,6 +25,7 @@ import {
   indentRange,
   insertTagTrigger,
   insertTrigger,
+  MARK_SYNTAX,
   moveRange,
   type SourceBlock,
   turnInto,
@@ -85,12 +86,12 @@ export const SOURCE_TOOLBAR_MENUS: ReadonlySet<string> = new Set([
 
 /** Each of Format's marks as the markdown that wraps the selection. */
 export const SOURCE_MARKS: Readonly<Record<string, readonly [open: string, close: string]>> = {
-  'toolbar.bold': ['**', '**'],
-  'toolbar.italic': ['*', '*'],
-  'toolbar.code': ['`', '`'],
-  'toolbar.strikethrough': ['~~', '~~'],
-  'toolbar.highlight': ['==', '=='],
-  'toolbar.underline': ['<u>', '</u>'],
+  'toolbar.bold': MARK_SYNTAX.bold,
+  'toolbar.italic': MARK_SYNTAX.italic,
+  'toolbar.code': MARK_SYNTAX.inlineCode,
+  'toolbar.strikethrough': MARK_SYNTAX.strikethrough,
+  'toolbar.highlight': MARK_SYNTAX.highlight,
+  'toolbar.underline': MARK_SYNTAX.underline,
 }
 
 /** The toolbar buttons the buffer leaves out, each with why. */
