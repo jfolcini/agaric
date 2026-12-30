@@ -1,6 +1,6 @@
-# Session 5520 — What a late answer broke: a paste, a rename, a task and two undos
+# Session 5520 — What a late answer broke: a paste, a rename, a task, a title and two undos
 
-The browser specs of the real backend named p to z were run with every answer of the backend held for up to 300 ms (`E2E_LATE_ANSWERS=300`), as on a slow phone or a large vault. What failed was the app four times and the tests' own waits otherwise.
+The browser specs of the real backend named p to z were run with every answer of the backend held for up to 300 ms (`E2E_LATE_ANSWERS=300`), as on a slow phone or a large vault. What failed was the app five times and the tests' own waits otherwise.
 
 **The app was at fault.**
 
@@ -9,6 +9,8 @@ The browser specs of the real backend named p to z were run with every answer of
 - *Enter right after typing `- [ ] ` made the next line a bullet and no task.* The task waited for the write that had made the line a bullet, and Enter copied what was there until then. The task shows at once now.
 - *Ctrl+Z right after a picture's caption, width or side, or a page's icon, took back the change before.* Undo did not know of their writes. `useSaveImageProperty` now carries the hold for all four picture writes, which each had their own copy of the call.
 
-**The tests were at fault five times.** `outlastUndoGroup` counted the 500 ms from the moment a change was on screen; the app counts from the answer, so two changes could still join. It now waits for the answers first. The third letter in `suggestion-keyboard`, the ids in `paste-lands` and the first run's message in `search-replace` were read too early. The soak's own `settleBackend` did not wait for the answers the soak held.
+- *Enter or Down in the title of a page still opening put the letters typed next in the title, or nowhere.* The page's text was not there yet to go to. The title now waits for it, for up to five seconds and only while the cursor is still in it. This is why `page-keys-into-text` *Down goes from the title into the text* and `rename-nested` failed by chance in CI.
+
+**The tests were at fault in ten places.** `outlastUndoGroup` counted the 500 ms from the moment a change was on screen; the app counts from the answer, so two changes could still join. It now waits for the answers first. The third letter in `suggestion-keyboard`, the ids in `paste-lands` and the first run's message in `search-replace` were read too early. Two tests of `undo-last-thing` and one of `undo-redo-blocks` left a view, or made the next change, before the step they had made was answered, which gives it to the next view or to the next place in the order. `tag-page-table` measured a table before its scroll area had seen the narrower window, and `tag-suggested-properties` opened a list while the table above it was still coming in. The soak's own `settleBackend` did not wait for the answers the soak held.
 
 Left as they are: `ticked-blocks` *a menu row leaves the page where it is* sets 45 tasks one by one, which is on purpose (the batch command makes no repeats), and `tag-page-table` seeds by some 360 calls. Both only run out of time while every answer is held.
