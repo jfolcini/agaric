@@ -1,4 +1,4 @@
-import { CornerDownRight, Plus, Smile } from 'lucide-react'
+import { CornerDownRight, LayoutTemplate, Plus, Smile } from 'lucide-react'
 import { Fragment, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -22,6 +22,7 @@ import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
+import { useNavigationStore } from '@/stores/navigation'
 
 /** A tag set on the page itself: the tag chip, in the tag's colour, which opens the tag, with its remove button. */
 function AppliedTag({
@@ -54,6 +55,8 @@ function AppliedTag({
 }
 
 export interface PageTagSectionProps {
+  /** What template the page is, which its last chip says, and opens Templates. */
+  template?: 'page' | 'journal' | null
   appliedTags: TagEntry[]
   availableTags: TagEntry[]
   allTags: TagEntry[]
@@ -72,6 +75,7 @@ export interface PageTagSectionProps {
 }
 
 export function PageTagSection({
+  template = null,
   appliedTags,
   availableTags,
   allTags,
@@ -147,7 +151,7 @@ export function PageTagSection({
             tag={tag}
             onRemoveTag={onRemoveTag}
             onFocusLost={() => {
-              const rowStays = appliedTags.length > 1 || propertyCount > 0
+              const rowStays = appliedTags.length > 1 || propertyCount > 0 || template !== null
               ;(rowStays ? addTagRef : returnFocusRef).current?.focus()
             }}
           />
@@ -251,6 +255,18 @@ export function PageTagSection({
           onClick={onOpenProperties}
         >
           <SectionCount label={t('pageProperty.propertiesButton')} count={propertyCount} />
+        </Button>
+      )}
+
+      {template !== null && (
+        <Button
+          variant={template === 'journal' ? 'secondary' : 'ghost'}
+          size="xs"
+          className={template === 'page' ? 'text-muted-foreground' : undefined}
+          onClick={() => useNavigationStore.getState().setView('templates')}
+        >
+          <LayoutTemplate />
+          {t(template === 'journal' ? 'templates.journalIndicator' : 'templates.pageIndicator')}
         </Button>
       )}
 

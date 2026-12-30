@@ -358,7 +358,8 @@ export function useListKeyboardNavigation(
 }
 
 /**
- * Whether a key a list hears at the document belongs to something else. Every
+ * Whether a key a list hears at the document belongs to something else. One
+ * that was used already does, as the arrows that move a picked-up bookmark. Every
  * key pressed inside an open overlay (a dialog, or a Radix popper such as a
  * select's listbox) is the overlay's: Escape closes it, the arrows move in it.
  * Enter and Space press the focused control: a button, a checkbox. A list acts
@@ -369,6 +370,7 @@ export function useListKeyboardNavigation(
  * the cursor's row.
  */
 export function pressesFocusedControl(e: KeyboardEvent, list: Element | null): boolean {
+  if (e.defaultPrevented) return true
   const target = e.target as Element
   const overlay = '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]'
   if (target instanceof Element && target.closest(overlay) != null) return true

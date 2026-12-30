@@ -12,6 +12,8 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
 - **Formatting** — bold / italic / strike / code / highlight + heading levels + code block.
 - **Search and navigation** — `Ctrl+F` finds within the current page and goes to the search box of a view that has one, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
+- **Between the parts of the window** — `F6` / `Shift+F6` go round the sidebar, the page and the side pane (`focusPart`, `src/hooks/window-parts.ts`).
+  A surface with parts of its own takes `F6` first and prevents the default, as a canvas does for its toolbar.
 - **What `Escape` does**, one thing a press, the first that applies: end a drag; close the open menu, dialog, suggestion list or link preview, or the find bar or side pane the focus is in, or *Edit as Markdown*; empty the search field the focus is in; leave the block (it stays selected), or the page title, taking back what was typed; clear the selection; zoom out; in Focus mode, close the find bar, then leave the mode.
   A new handler takes its place in that order: it returns on `defaultPrevented`, prevents the default when it acts, and yields to `isPopupOpen` (`src/lib/overlay-events.ts`).
 - **Under a dialog or a sheet** no shortcut of the app acts, so the page a question is about stays the one behind it: `isPageCovered` (`src/stores/back-handlers.ts`).
