@@ -505,29 +505,46 @@ describe('useBlockPaste', () => {
 
     it('a page holds in itself go to the last block pasted', async () => {
       const { pageStore } = setup(['A'])
+      pageStore.setState({ rootParentId: 'PAGE_1' })
       const attached = stubAttach()
-      pageStore.__pasteBlocks.mockResolvedValue(['N1', 'N2'])
+      pageStore.__pasteBlocks.mockImplementation(async (_anchor, _input, _splice, onPasted) => {
+        useUndoStore.getState().onNewAction('PAGE_1', [{ device_id: 'D', seq: 7 }])
+        onPasted(null)
+        return ['N1', 'N2']
+      })
       const picture = `<img alt="x" src="data:image/png;base64,${'AAAA'.repeat(60)}">`
 
-      pasteEvent({ 'text/html': `<p>one</p>${picture}<p>two</p>`, 'text/plain': 'one two' })
+      pasteEvent({ 'text/html': `<p>one ${picture}</p><p>two</p>`, 'text/plain': 'one two' })
 
       await waitFor(() => expect(attached).toEqual([['N2', 'image.png']]))
       expect(pageStore.__pasteBlocks.mock.calls[0]?.[1]).toEqual({
         kind: 'text',
         text: 'one\n\ntwo\n',
       })
+      // The attachment is the newest step, which its Undo would take back instead.
+      await waitFor(() => expect(useBlockStore.getState().selectedBlockIds).toEqual(['N1', 'N2']))
+      expect(vi.mocked(toast)).not.toHaveBeenCalled()
     })
 
-    it('alone get a block of their own', async () => {
+    it.each([
+      ['a file', {}, [new File(['x'], 'image.png', { type: 'image/png' })]],
+      [
+        'one in HTML, with what describes it',
+        {
+          'text/html': `<img alt="logo" src="data:image/png;base64,${'AAAA'.repeat(60)}">`,
+          'text/plain': 'logo',
+        },
+        [],
+      ],
+    ])('alone get a block of their own: %s', async (_, data, files) => {
       const { pageStore } = setup([])
       const attached = stubAttach()
       const createBelow = vi.fn().mockResolvedValue('NEW')
       pageStore.setState({ createBelow })
 
-      const file = new File(['x'], 'leaf.png', { type: 'image/png' })
-      expect(pasteEvent({}, document.body, [file]).defaultPrevented).toBe(true)
+      expect(pasteEvent(data, document.body, files).defaultPrevented).toBe(true)
 
-      await waitFor(() => expect(attached).toEqual([['NEW', 'leaf.png']]))
+      await waitFor(() => expect(attached).toEqual([['NEW', 'image.png']]))
       expect(createBelow).toHaveBeenCalledExactlyOnceWith('B')
       await waitFor(() => expect(useBlockStore.getState().selectedBlockIds).toEqual(['NEW']))
     })

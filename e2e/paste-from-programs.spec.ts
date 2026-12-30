@@ -442,8 +442,9 @@ for (const mode of ['block', 'page'] as const)
     await copyFrom(page, 'milk\neggs\nbread')
 
     await page.keyboard.press('Control+v')
-    await expect.poll(() => backendTexts(page, pageId)).toHaveLength(3)
-    // Page mode makes a line its task once the caret leaves it.
+    // Page mode makes a line its task once the caret leaves it, which is in the last.
+    const last = expect.stringContaining('bread')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['milk', 'eggs', last])
     if (mode === 'page') await caret(page, 0, 0)
 
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['milk', 'eggs', 'bread'])
