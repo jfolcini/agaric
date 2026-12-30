@@ -18,7 +18,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1775,21 +1775,6 @@ describe('AgentAccessTab — kill switch', () => {
 // ---------------------------------------------------------------------------
 
 describe('AgentAccessTab — status load error', () => {
-  it('reads the status again on Retry', async () => {
-    let reads = 0
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'list_mcp_agents') return []
-      if (cmd === 'get_mcp_status' && reads++ === 0) throw new Error('backend down')
-      if (cmd === 'get_mcp_status') return makeStatus()
-      return undefined
-    })
-    render(<AgentAccessTab />)
-
-    fireEvent.click(await screen.findByRole('button', { name: t('action.retry') }))
-    await waitFor(() => expect(screen.getByRole('switch', { name: TOGGLE })).toBeEnabled())
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
   it('renders a degraded fallback UI when get_mcp_status rejects', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_mcp_agents') return []

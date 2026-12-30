@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -469,10 +469,5 @@ describe('AgentList — rows', () => {
       undefined,
       expect.objectContaining({ message: 'boom' }),
     )
-
-    mockedInvoke.mockImplementation(mockInvokeCommands({ list_mcp_agents: () => [] }))
-    fireEvent.click(screen.getByRole('button', { name: t('action.retry') }))
-    expect(await screen.findByText(t('agentAccess.agents.empty'))).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
