@@ -510,6 +510,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         title={title}
         onEditSource={isTagPage === false && !sourceMode ? handleEditSource : undefined}
         kebabRef={kebabRef}
+        isTagPage={isTagPage === true}
         editMode={pageModeOffered ? pageMode.mode : 'blocks'}
         onEditModeChange={pageModeOffered ? canvas.leave : undefined}
         editModeBlocked={pageMode.blocked}

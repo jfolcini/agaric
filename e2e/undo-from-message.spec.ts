@@ -158,7 +158,7 @@ test('a picture’s caption and a file’s name come back before the words typed
   await openPage(page, 'Quick Notes')
   await openPageByTitle(page, TITLE)
   await focusBlockById(page, last)
-  await page.keyboard.press('Control+End')
+  await page.keyboard.press('End')
   await page.keyboard.type(' end')
   await saveBlock(page, 'Escape')
   await page.getByRole('button', { name: /^\d attachments?$/ }).click()

@@ -138,9 +138,9 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     for (const key of ['shelf', 'isbn']) {
       await section.getByRole('button', { name: 'Add property', exact: true }).click()
       const picker = activePopover(page)
-      await picker.getByLabel('Search definitions').fill(key)
+      await picker.getByLabel('Find or create a property').fill(key)
       await picker.getByRole('button', { name: new RegExp(`^Create "${key}"`) }).click()
-      await picker.getByRole('button', { name: 'Create definition', exact: true }).click()
+      await picker.getByRole('button', { name: 'Create property', exact: true }).click()
       await expect(
         section.getByRole('button', { name: `Remove ${key}`, exact: true }),
       ).toBeVisible()
