@@ -135,6 +135,7 @@ describe('useBlockPaste', () => {
   it('pastes over a highlight with the clipboard read when no paste event comes, but not under a window', async () => {
     class Transfer {
       data: Record<string, string> = {}
+      items = new Set<File>()
       setData(type: string, value: string) {
         this.data[type] = value
       }
@@ -142,7 +143,7 @@ describe('useBlockPaste', () => {
     vi.stubGlobal('DataTransfer', Transfer)
     const over = vi.fn((_: DataTransfer) => Promise.resolve())
     const pageStore = makePageStore([{ id: 'A' }])
-    const { unmount } = renderHook(() => useBlockPaste(pageStore, vi.fn(), () => over))
+    const { unmount } = renderHook(() => useBlockPaste(pageStore, null, vi.fn(), () => over))
     mockReadText.mockResolvedValue('words')
     fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
     await waitFor(() => expect(over).toHaveBeenCalledTimes(1))
@@ -157,9 +158,12 @@ describe('useBlockPaste', () => {
 
     expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(true)
     expect(over).toHaveBeenCalledTimes(2)
+    const picture = new File(['x'], 'image.png', { type: 'image/png' })
+    expect(pasteEvent({}, document.body, [picture]).defaultPrevented).toBe(true)
+    expect(over.mock.calls[2]?.[0]).toMatchObject({ items: new Set([picture]) })
     openWindowOverPage()
     expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(false)
-    expect(over).toHaveBeenCalledTimes(2)
+    expect(over).toHaveBeenCalledTimes(3)
     unmount()
     vi.unstubAllGlobals()
   })
