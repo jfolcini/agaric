@@ -699,8 +699,14 @@ class PageBlockView implements NodeView {
    */
   stopEvent(event: Event): boolean {
     const target = event.target as Element
-    const files = 'dataTransfer' in event && carriesFiles(event.dataTransfer as DataTransfer)
-    if (files && target.closest('.block-editor') === null) return false
+    // Null for a typed letter's `beforeinput`.
+    const { dataTransfer } = event as Partial<DragEvent>
+    if (
+      dataTransfer != null &&
+      carriesFiles(dataTransfer) &&
+      target.closest('.block-editor') === null
+    )
+      return false
     return [this.gutter, this.checkbox, this.rendered, this.metadata].some(
       (control) => control?.element?.contains(target) === true,
     )

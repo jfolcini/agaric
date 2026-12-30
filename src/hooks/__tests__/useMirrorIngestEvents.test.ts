@@ -374,7 +374,7 @@ describe('useMirrorIngestEvents', () => {
     getMirrorStatus.mockRejectedValue(new Error('gone'))
     renderHook(() => useMirrorIngestEvents())
 
-    await waitFor(() => expect(warn).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(warn).toHaveBeenCalledOnce())
     expect(notify.warning).not.toHaveBeenCalled()
   })
 

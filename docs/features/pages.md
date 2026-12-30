@@ -7,7 +7,7 @@ Search takes focus when you open the view with a mouse or trackpad, never on a t
 Search looks through every page, loading the rest of the list while it finds few or none.
 In the search box `Enter` opens the first page found, or the New page dialog with the name typed when no page matches, and `↑` / `↓` choose another page while the typing goes on.
 If a part of the list fails to load, an error card offers *Retry*.
-While the search text names no page, the results start with a **Create page "…"** row that opens the New page dialog with that title.
+While the search text names no page, a **Create page "…"** row after the results, or in their place when there are none, opens the New page dialog with that title.
 A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.
 
 - **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
@@ -21,15 +21,18 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
   Every sort orders all the pages in the space, not just the loaded ones.
   Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
+  Sorted by *Created*, each row says how long ago its page was made instead of last edited.
 - **Filter chips** narrow the list.
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
   On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
+  With the arrow keys on a page, `Space` selects it. `Shift`+click selects from the page picked last to the one clicked, and a second one shortens or turns that range.
+  While pages are selected, a tap on a touch screen picks a page instead of opening it.
   *Select all* takes every page the list has, those further down that are not loaded yet too, but not the pages in a closed folder. `Escape`, or Back on Android, ends the selection.
   The bar that appears at the foot of the view moves no row; it trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it and goes on in the text, and leaving the title or the page saves it too; `Esc` takes back what was typed.
   *Rename* in the menu opens with the page's own name selected, without its folder, so typing replaces it.
-  A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it; `Esc` gives the old one back.
+  A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it, in the menu's *Rename* too; `Esc` gives the old one back.
   When it failed for another reason than the title, the message offers *Retry*.
   A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
   What you paste or drop into a title becomes one line of plain text.

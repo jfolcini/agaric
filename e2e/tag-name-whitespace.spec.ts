@@ -5,24 +5,22 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   activePopover,
-  clearConsoleErrors,
-  createTagInView,
   expect,
-  getConsoleErrors,
   ipc,
   navigateToView,
   openPage,
   pickTagAction,
+  tagField,
   test,
   waitForBoot,
 } from './helpers'
 
 /**
  * A new tag name holds no whitespace, which Obsidian's `#tag` cannot
- * spell. Creating or renaming a tag to one in the Tags view is refused with a
- * toast that says to use `-`, and nothing is written: re-read from the mock
- * backend after navigating away and back. A picker's Create row offers the
- * dashed name instead, and creates it.
+ * spell. The Tags view's Create row and a picker's offer the dashed name
+ * instead, and create it. The rename dialog refuses one and says to use `-`,
+ * and nothing is written: re-read from the backend after navigating away and
+ * back.
  */
 
 const MESSAGE = "A tag name can't contain spaces. Use - instead, as in deep-work."
@@ -32,10 +30,6 @@ async function tagNames(page: Page): Promise<string[]> {
     scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
   })
   return rows.map((row) => row.name).toSorted()
-}
-
-function toast(page: Page) {
-  return page.locator('[data-sonner-toast]').getByText(MESSAGE, { exact: true })
 }
 
 async function reopenTags(page: Page): Promise<void> {
@@ -49,27 +43,24 @@ test.describe('A tag name holds no whitespace (#6278 I4) @pages', () => {
     await navigateToView(page, 'Tags')
   })
 
-  test('creating `deep work` says to use a dash and makes no tag', async ({ page }) => {
-    await createTagInView(page, 'deep work')
+  test('`deep work` in the field creates `deep-work`', async ({ page }) => {
+    await tagField(page).fill('deep work')
+    await page.getByRole('button', { name: 'Create "#deep-work"', exact: true }).click()
 
-    await expect(toast(page)).toBeVisible()
-    // The Tags view logs a refused create as an error.
-    expect(getConsoleErrors(page)).toEqual([
-      expect.stringContaining("the tag name 'deep work' holds whitespace"),
-    ])
-    clearConsoleErrors(page)
+    await expect(page.getByTestId('tag-item-deep-work')).toBeVisible()
     await reopenTags(page)
-    await expect(page.getByTestId('tag-item-work')).toBeVisible()
-    expect(await tagNames(page)).toEqual(['idea', 'personal', 'work'])
+    await expect(page.getByTestId('tag-item-deep-work')).toBeVisible()
+    expect(await tagNames(page)).toEqual(['deep-work', 'idea', 'personal', 'work'])
   })
 
   test('renaming to `deep work` says to use a dash and keeps the name', async ({ page }) => {
     await pickTagAction(page, 'idea', 'Rename tag')
     const dialog = activeDialog(page)
     await dialog.getByLabel('New tag name').fill('deep work')
-    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog.getByRole('alert')).toHaveText(MESSAGE)
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-    await expect(toast(page)).toBeVisible()
+    await page.keyboard.press('Escape')
     await reopenTags(page)
     await expect(page.getByTestId('tag-item-idea')).toBeVisible()
     expect(await tagNames(page)).toEqual(['idea', 'personal', 'work'])

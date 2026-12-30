@@ -89,7 +89,7 @@ import { useBlockNavigateToLink } from '@/components/block-tree/use-block-naviga
 import {
   cyclePriorityOnBlocks,
   setBlockPriority,
-  setPriorityOnBlocks,
+  setColumnOnBlocks,
   useBlockProperties,
 } from '@/components/block-tree/use-block-properties'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
@@ -1164,7 +1164,7 @@ function PageModeDocument({
         void afterSave(id, () => setBlockPriority(pageStore, pageId, id, level)),
       setPriorities: (ids, level) =>
         void afterSaveAll(ids, async (saved) => {
-          await setPriorityOnBlocks(pageStore, pageId, saved, () => level)
+          await setColumnOnBlocks(pageStore, pageId, saved, 'priority', () => level)
         }),
       duplicate: (ids) => {
         // As in `pasteOnBlockPath`.

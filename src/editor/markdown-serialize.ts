@@ -540,7 +540,10 @@ function serializeInlineText(
   activeMarks.clear()
   for (const m of desired) activeMarks.add(m)
   const prev = transition === '' ? before : (transition.at(-1) as string)
-  return transition + (isCode(child) ? spelled(child) : escapeText(child.text, prev, after))
+  return (
+    transition +
+    (isCode(child) ? serializeInlineCode(child.text) : escapeText(child.text, prev, after))
+  )
 }
 
 const isText = (node: InlineNode | undefined): node is TextNode => node?.type === 'text'

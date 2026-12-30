@@ -79,17 +79,7 @@ export function cyclePriorityOnBlocks(
   rootParentId: string | null,
   ids: string[],
 ): Promise<boolean> {
-  return setPriorityOnBlocks(pageStore, rootParentId, ids, nextPriority)
-}
-
-/** Give each block of `ids` the priority `next` makes of its own. */
-export function setPriorityOnBlocks(
-  pageStore: StoreApi<PageBlockState>,
-  rootParentId: string | null,
-  ids: string[],
-  next: (current: string | null) => string | null,
-): Promise<boolean> {
-  return setColumnOnBlocks(pageStore, rootParentId, ids, 'priority', next)
+  return setColumnOnBlocks(pageStore, rootParentId, ids, 'priority', nextPriority)
 }
 
 const COLUMN_FAILED = {
