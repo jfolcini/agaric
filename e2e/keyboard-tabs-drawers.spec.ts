@@ -58,7 +58,7 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     const input = page.getByTestId('command-palette-input')
     await expect(input).toBeFocused()
     await expect(page.getByTestId('palette-footer-hint')).toHaveText(
-      /^Enteropen in a new tabEscclose$/,
+      /^Enteropen in a new tabTabactionsEscclose$/,
     )
 
     // Escape changes nothing, and the next Ctrl+K opens in place again.

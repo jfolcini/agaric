@@ -21,6 +21,7 @@ import { foldForSearch } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
 import { searchBlocksLimit } from '@/lib/safe-limit'
+import { quoteOperatorWords } from '@/lib/search-query/serialize'
 import { requireActiveScope, requireActiveSearchScope } from '@/lib/space-scope'
 import { pageOnScreen } from '@/stores/page-on-screen'
 import { getRecentPagesForSpace } from '@/stores/recent-pages'
@@ -466,7 +467,7 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
   const spaceId = useSpaceStore.getState().currentSpaceId
   if (spaceId == null) return []
   const resp = unwrap(
-    await commands.searchBlocks(q, null, searchBlocksLimit(PAGE_ROWS_SHOWN), {
+    await commands.searchBlocks(quoteOperatorWords(q), null, searchBlocksLimit(PAGE_ROWS_SHOWN), {
       parentId: null,
       tagIds: [],
       scope: requireActiveSearchScope(spaceId),

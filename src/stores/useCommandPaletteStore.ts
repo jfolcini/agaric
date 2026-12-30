@@ -111,7 +111,9 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   open$: () => {
     // `HTMLElement` so `.focus()` is callable; `<body>` means nothing was focused.
     const active = document.activeElement
-    const focused = active instanceof HTMLElement && active !== document.body ? active : null
+    // The search sheet opens it with the palette's own field focused, where no link can go.
+    const taken = active === document.body || active?.closest('[cmdk-root]')
+    const focused = active instanceof HTMLElement && !taken ? active : null
     // Cloned, so a later `selectionchange` cannot mutate it; `getSelection` can
     // be absent in DOM-light environments.
     let snapshotRange: Range | null = null

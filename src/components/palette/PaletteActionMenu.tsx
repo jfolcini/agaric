@@ -1,41 +1,17 @@
 /**
- * PaletteActionMenu.
- *
- * Per-row action sheet for the palette. Anchored to the row that had
- * focus when Tab was pressed (or to the `…` button on mouse hover);
- * exposes a small list of buttons with arrow-key navigation, Escape
- * to close, and click-outside dismissal.
- *
- * Implementation notes:
- *  - This is intentionally a small hand-rolled menu rather than a
- *    Radix DropdownMenu. Radix's controlled open requires a single
- *    trigger element while we want any cmdk-row to act as the anchor;
- *    a controlled-anchor pattern with Radix is more lines of glue
- *    than the menu itself. The keyboard nav is short (Arrow + Enter
- *    + Escape) and well-trodden — no shortcut to a higher-level
- *    primitive is justified.
- *  - Positioning uses the row's `getBoundingClientRect()` captured at
- *    the moment Tab fired. Scrolling the list while the menu is open
- *    would desync this, but the menu closes on Escape / click /
- *    action — so the desync window is bounded.
- *  - Each `<button>` is the shared menu row (`menuRowVariants`), which
- *    owns the 44 px touch floor and the pressed fill.
+ * What can be done with one row of the palette: a menu under that row, opened with Tab, a right
+ * click or a hold. A popover placed at the row rather than a `ContextMenu`, whose trigger only
+ * opens from the pointer.
  */
 
 import type React from 'react'
-import { useLayoutEffect, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Kbd } from '@/components/ui/kbd'
-import { menuRowVariants } from '@/components/ui/menu-row'
-import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
-import { cn } from '@/lib/utils'
-
-/** Gap between the anchor row and the menu edge, in px. */
-const GAP = 4
-/** Minimum breathing room kept between the menu and the viewport edge, in px. */
-const VIEWPORT_MARGIN = 16
-/** Floor for a clamped (scrolling) menu so it never collapses to a sliver. */
-const MIN_MAX_HEIGHT = 88
+import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
+import { Popover, PopoverAnchor } from '@/components/ui/popover'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { noteOpener, rememberFocus } from '@/hooks/useReturnFocus'
 
 export interface PaletteAction {
   /** Stable id passed back to `onAction`. */
@@ -47,8 +23,8 @@ export interface PaletteAction {
 }
 
 export interface PaletteActionMenuProps {
-  /** Position anchor — the row's bounding rect at the moment the menu opened. */
-  anchor: DOMRect
+  /** The row the menu is about. */
+  row: HTMLElement
   /** Ordered list of actions to render. Empty list = menu does not render. */
   actions: ReadonlyArray<PaletteAction>
   /** Called with the action id when the user selects an action. */
@@ -58,130 +34,54 @@ export interface PaletteActionMenuProps {
 }
 
 export function PaletteActionMenu({
-  anchor,
+  row,
   actions,
   onAction,
   onClose,
 }: PaletteActionMenuProps): React.ReactElement | null {
-  const menuRef = useRef<HTMLDivElement>(null)
-  const firstRef = useRef<HTMLButtonElement>(null)
-
-  // Vertical placement. Default is "below the anchor" (`anchor.bottom + 4`);
-  // after mount we measure the rendered menu and flip above the anchor when
-  // it would overflow the viewport bottom. `maxHeight` caps a menu that is
-  // taller than the available space in either direction (then it scrolls).
-  const [placement, setPlacement] = useState<{
-    top: number
-    maxHeight: number | undefined
-  }>(() => ({ top: anchor.bottom + GAP, maxHeight: undefined }))
-
-  // Focus the first action on mount so keyboard users can press
-  // Enter immediately.
-  useEffect(() => {
-    firstRef.current?.focus()
-  }, [])
-
-  // Collision handling (mirrors Radix Popper): measure the menu's rendered
-  // height, then choose below / above / clamp so the body stays on-screen.
-  // Runs before paint (useLayoutEffect) to avoid a visible jump.
-  useLayoutEffect(() => {
-    const el = menuRef.current
-    if (el == null) return
-    const viewportH = window.innerHeight
-    const height = el.offsetHeight
-    const spaceBelow = viewportH - anchor.bottom - GAP - VIEWPORT_MARGIN
-    const spaceAbove = anchor.top - GAP - VIEWPORT_MARGIN
-
-    if (height <= spaceBelow) {
-      // Fits below as-is.
-      setPlacement({ top: anchor.bottom + GAP, maxHeight: undefined })
-    } else if (height <= spaceAbove) {
-      // Flip above the anchor.
-      setPlacement({ top: anchor.top - GAP - height, maxHeight: undefined })
-    } else if (spaceBelow >= spaceAbove) {
-      // Doesn't fully fit either way → use the larger side and scroll.
-      setPlacement({
-        top: anchor.bottom + GAP,
-        maxHeight: Math.max(spaceBelow, MIN_MAX_HEIGHT),
-      })
-    } else {
-      setPlacement({
-        top: VIEWPORT_MARGIN,
-        maxHeight: Math.max(spaceAbove, MIN_MAX_HEIGHT),
-      })
-    }
-  }, [anchor.bottom, anchor.top])
-
-  // Click-outside closes the menu. Uses pointerdown rather than click
-  // so the close fires before any focus-shift the click would cause.
-  useEffect(() => {
-    function handlePointer(e: PointerEvent) {
-      if (menuRef.current == null) return
-      if (menuRef.current.contains(e.target as Node)) return
-      onClose()
-    }
-    document.addEventListener('pointerdown', handlePointer)
-    return () => document.removeEventListener('pointerdown', handlePointer)
-  }, [onClose])
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      // Also stop the native event so Radix Dialog's Escape handler
-      // (attached via a portal at the document root rather than via
-      // React bubbling) does not also fire and close the palette
-      // along with the menu.
-      e.nativeEvent.stopImmediatePropagation()
-      onClose()
-      return
-    }
-    moveMenuFocus(e)
-  }
-
+  // A dialog a shortcut opens from in here gives the focus back past the menu and the palette.
+  const [opener] = useState(rememberFocus)
+  const noteMenu = useCallback(
+    (menu: HTMLDivElement | null) => {
+      if (menu) noteOpener(menu, opener)
+    },
+    [opener],
+  )
   if (actions.length === 0) return null
-
   return (
-    <div
-      ref={menuRef}
-      role="menu"
-      tabIndex={-1}
-      onKeyDown={handleKeyDown}
-      data-testid="palette-action-menu"
-      // `fixed` so the menu floats above the palette dialog without
-      // requiring a portal. The palette's z-index baseline is 50;
-      // we sit on top at 60.
-      style={{
-        position: 'fixed',
-        top: placement.top,
-        left: Math.min(anchor.left, window.innerWidth - 220),
-        minWidth: 200,
-        maxHeight: placement.maxHeight,
-        overflowY: placement.maxHeight != null ? 'auto' : undefined,
-        zIndex: 60,
-      }}
-      className="rounded-md border border-border bg-popover p-1 shadow-(--shadow-floating)"
-    >
-      {actions.map((a, i) => (
-        <button
-          key={a.id}
-          ref={i === 0 ? firstRef : undefined}
-          type="button"
-          role="menuitem"
-          onClick={() => onAction(a.id)}
-          data-testid={`palette-action-${a.id}`}
-          className={cn(menuRowVariants(), 'focus:bg-accent focus:text-accent-foreground')}
-        >
-          <span className="flex-1 text-left">{a.label}</span>
-          {a.hint != null && (
-            // Decorative within an interactive row → aria-hidden. `Kbd` shows
-            // `Ctrl` as this platform's mod key.
-            <span aria-hidden="true" data-testid={`palette-action-${a.id}-hint`}>
-              <Kbd keys={a.hint} tone="muted" />
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+    <Popover open onOpenChange={onClose}>
+      <PopoverAnchor virtualRef={{ current: row }} />
+      <MenuPopoverContent
+        ref={noteMenu}
+        role="menu"
+        aria-label={row.textContent}
+        align="start"
+        data-testid="palette-action-menu"
+        // The palette has given the focus to its field, or to what the action opened.
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        // The list the menu is in would run its lit row on this Enter too.
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.stopPropagation()
+        }}
+      >
+        {actions.map((a) => (
+          <PopoverMenuItem
+            key={a.id}
+            role="menuitem"
+            onClick={() => onAction(a.id)}
+            data-testid={`palette-action-${a.id}`}
+          >
+            <span className="flex-1 text-left">{a.label}</span>
+            {a.hint != null && (
+              // Decorative within an interactive row → aria-hidden. `Kbd` shows
+              // `Ctrl` as this platform's mod key.
+              <span aria-hidden="true" data-testid={`palette-action-${a.id}-hint`}>
+                <Kbd keys={a.hint} tone="muted" />
+              </span>
+            )}
+          </PopoverMenuItem>
+        ))}
+      </MenuPopoverContent>
+    </Popover>
   )
 }
