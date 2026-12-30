@@ -12,8 +12,8 @@ import { expect, navigateToView, renderedFrame, test, waitForBoot } from './help
  * tap needs that: its blur is not held until the release the way a mouse
  * press's is (`useEditorBlur`).
  * The mock answers synchronously, so the desktop test injects the backend's IPC
- * latency test-side and drives the click as mousedown / mouseup with a
- * human-sized gap.
+ * latency test-side and drives the click as mousedown / mouseup with a drawn
+ * frame between them.
  */
 
 const IPC_LATENCY_MS = 120
