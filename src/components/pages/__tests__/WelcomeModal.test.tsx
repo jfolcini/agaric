@@ -442,7 +442,19 @@ describe('WelcomeModal', () => {
     await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe(last.id))
   })
 
-  it('"Start writing" leaves a line alone that was written and left before today was read', async () => {
+  it.each([
+    [
+      'a line alone that was written and left',
+      (line: string) => {
+        useBlockStore.getState().setFocused(line)
+        useBlockStore.getState().setFocused(null)
+      },
+    ],
+    [
+      'the caret out of a journal that was left',
+      () => useNavigationStore.getState().setView('pages'),
+    ],
+  ])('"Start writing" leaves %s before today was read', async (_what, meanwhile) => {
     const { add } = installExampleIpc()
     const today = add('page', getTodayString())
     const line = add('content', 'Line', today.id)
@@ -458,8 +470,7 @@ describe('WelcomeModal', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('load_page_subtree', expect.anything()),
     )
 
-    useBlockStore.getState().setFocused(line.id)
-    useBlockStore.getState().setFocused(null)
+    meanwhile(line.id)
     lines.resolve({ blocks: [makeBlockRow({ ...line })], total: 1, truncated: false })
     await act(async () => {})
 

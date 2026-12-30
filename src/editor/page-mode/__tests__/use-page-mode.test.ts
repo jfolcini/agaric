@@ -7,17 +7,18 @@ import { usePageMode } from '@/editor/page-mode/use-page-mode'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 
-describe('usePageMode, switched from Page to Blocks', () => {
+describe('usePageMode, while it waits for a save and a read', () => {
   beforeEach(() => {
     useBlockStore.setState({ focusedBlockId: null })
   })
 
-  /** The switch pressed with page mode's caret in block B; `read` answers the page read it waits for. */
-  async function switchToBlocks() {
+  /** Page mode on PAGE with its caret in block B; `answer` answers the read `changeMode` and `afterFlush` wait for. */
+  function pageMode() {
     const read = deferred<void>()
     const store = createPageBlockStore('PAGE')
     store.setState({ load: vi.fn(() => read.promise) })
-    const view = renderHook(() => usePageMode('PAGE'), {
+    const view = renderHook(({ pageId }) => usePageMode(pageId), {
+      initialProps: { pageId: 'PAGE' },
       wrapper: ({ children }: { children: ReactNode }) =>
         createElement(PageBlockContext.Provider, { value: store }, children),
     })
@@ -25,21 +26,37 @@ describe('usePageMode, switched from Page to Blocks', () => {
       flush: async () => true,
       cursor: () => ({ blockId: 'B', pos: 0 }),
     }
-    await act(async () => view.result.current.changeMode('blocks'))
     return { ...view, answer: () => act(async () => read.resolve()) }
   }
+  const focused = () => useBlockStore.getState().focusedBlockId
 
-  it('puts the caret where it was', async () => {
-    const { answer } = await switchToBlocks()
-    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  it('puts the caret where it was once Blocks shows', async () => {
+    const { answer, result } = pageMode()
+    await act(async () => result.current.changeMode('blocks'))
+    expect(focused()).toBeNull()
     await answer()
-    expect(useBlockStore.getState().focusedBlockId).toBe('B')
+    expect(focused()).toBe('B')
   })
 
-  it('leaves the caret alone once the page was left, or the block opens at the next visit', async () => {
-    const { answer, unmount } = await switchToBlocks()
-    unmount()
-    await answer()
-    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  it.each([
+    ['closed', (view: ReturnType<typeof pageMode>) => view.unmount()],
+    [
+      'left for another page',
+      (view: ReturnType<typeof pageMode>) => view.rerender({ pageId: 'NEXT' }),
+    ],
+  ])('leaves the caret alone once the page is %s', async (_how, leave) => {
+    for (const wait of ['changeMode', 'afterFlush'] as const) {
+      const view = pageMode()
+      const then = vi.fn()
+      await act(async () => {
+        if (wait === 'changeMode') view.result.current.changeMode('blocks')
+        else view.result.current.afterFlush(then)
+      })
+      leave(view)
+      useBlockStore.setState({ focusedBlockId: 'ON_THE_NEXT_PAGE' })
+      await view.answer()
+      expect(focused(), wait).toBe('ON_THE_NEXT_PAGE')
+      expect(then).toHaveBeenCalledTimes(wait === 'afterFlush' ? 1 : 0)
+    }
   })
 })

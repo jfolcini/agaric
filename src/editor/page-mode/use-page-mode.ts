@@ -80,6 +80,21 @@ function placeOnFocus(caret: BlockCaret): void {
   document.addEventListener('focusin', onFocusIn)
 }
 
+/**
+ * Whether `pageId` is on screen still, asked once a save or a read is answered: of a page left by
+ * then, the caret would be taken from the next one, or a block open by itself at the next visit.
+ */
+export function useIsShown(pageId: string): () => boolean {
+  const shown = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    shown.current = pageId
+    return () => {
+      shown.current = null
+    }
+  }, [pageId])
+  return useCallback(() => shown.current === pageId, [pageId])
+}
+
 /** `chosenFor`: what the switch chooses a mode for, a journal day, whose page a sync can replace. */
 export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const [setting] = usePreference(PREFERENCES.editMode)
@@ -96,13 +111,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const loading = usePageBlockStore((s) => s.loading)
   const editorRef = useRef<PageModeEditorHandle>(null)
   const switching = useRef(false)
-  const pageShown = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    pageShown.current = pageId
-    return () => {
-      pageShown.current = null
-    }
-  }, [pageId])
+  const isShown = useIsShown(pageId)
   const pageStore = usePageBlockStoreApi()
   const setFocused = useBlockStore((s) => s.setFocused)
 
@@ -147,12 +156,12 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             .getState()
             .load()
             .finally(() => {
-              takeCursor()
+              if (isShown()) takeCursor()
               then()
             })
         })
     },
-    [saved, pageStore, takeCursor],
+    [saved, pageStore, isShown, takeCursor],
   )
 
   const onBlocked = useCallback(
@@ -200,14 +209,13 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             switching.current = false
             if (place !== null) placeInBlocks.current = { place, read: false }
             setChosen({ chosenFor, mode: 'blocks' })
-            // Left meanwhile, the block would open by itself at the next visit.
-            if (at === null || pageShown.current !== pageId) return
+            if (at === null || !isShown()) return
             placeOnFocus(at)
             setFocused(at.blockId)
           })
       })
     },
-    [saved, chosenFor, pageId, pageStore, setFocused, takeCursor],
+    [saved, chosenFor, pageStore, isShown, setFocused, takeCursor],
   )
 
   const wanted = mode === 'page' && blocker === null
