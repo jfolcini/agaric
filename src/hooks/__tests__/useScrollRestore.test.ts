@@ -568,6 +568,22 @@ describe('the place the app was hidden at', () => {
     expect(other.scrollTop).toBe(0)
     other.remove()
   })
+
+  it('is still the old one when the app is hidden before the view has drawn that far', () => {
+    localStorage.setItem(
+      'agaric:lastPlace',
+      JSON.stringify({ viewKey: 'page', place: null, top: 420 }),
+    )
+    const loading = createClampingContainer(() => 100)
+    const { unmount } = renderHook(() => useScrollRestore(loading, 'page'))
+    expect(loading.scrollTop).toBeLessThan(420)
+    hide()
+    unmount()
+
+    const again = createScrollContainer()
+    renderHook(() => useScrollRestore(again, 'page'))
+    expect(again.scrollTop).toBe(420)
+  })
 })
 
 describe('journalPlaceKey', () => {

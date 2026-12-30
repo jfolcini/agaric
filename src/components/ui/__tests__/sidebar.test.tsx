@@ -250,7 +250,9 @@ describe('SidebarProvider interactions', () => {
   })
 
   it('sidebar width is persisted to localStorage', () => {
-    localStorage.setItem('sidebar_width', '200')
+    // Wider than half of this window: CSS caps what is drawn, and the width is there again in a
+    // larger one.
+    localStorage.setItem('sidebar_width', '600')
 
     render(
       <SidebarProvider>
@@ -259,7 +261,7 @@ describe('SidebarProvider interactions', () => {
     )
 
     const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(200px, 50vw)')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(600px, 50vw)')
   })
 
   it('sidebar width falls back to default when localStorage is empty', () => {
