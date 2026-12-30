@@ -538,9 +538,9 @@ function EditableBlockInner({
     [attachHere],
   )
 
-  // At rest the block takes a file as it does while edited. A page dragged onto
-  // it from a list (`page-drag.ts`) is linked at its end: a static block has no caret to drop at. On the block the editor is
-  // on, `BlockLink` takes the drop where it lands.
+  // At rest the block takes a file as it does while edited. A page dragged onto it from a list
+  // (`page-drag.ts`) is linked at its end: a static block has no caret to drop at. On the block
+  // the editor is on, `BlockLink` takes the drop where it lands.
   const handleStaticDragOver = useCallback(
     (e: React.DragEvent) => {
       handleDragOver(e)
