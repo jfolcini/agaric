@@ -106,14 +106,16 @@ export function formatRelativeDay(offset: number): string {
   return capitalized(relativeDay(offset))
 }
 
-/** A YYYY-MM-DD day inside a sentence: "today", "tomorrow", else "Thu, Dec 24", its year when not this one. */
+/** A YYYY-MM-DD day inside a sentence: "today", "tomorrow", else "Thu, Dec 24", its year when not this one. A line never ends inside it. */
 export function dayInSentence(dateStr: string): string {
   const date = parseISO(dateStr)
   const today = new Date()
   const offset = differenceInCalendarDays(date, today)
   if (Math.abs(offset) <= 1) return relativeDay(offset)
   const year = date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' as const }
-  return dateFormatter({ weekday: 'short', month: 'short', day: 'numeric', ...year }).format(date)
+  return dateFormatter({ weekday: 'short', month: 'short', day: 'numeric', ...year })
+    .format(date)
+    .replaceAll(' ', '\u00A0')
 }
 
 /**
