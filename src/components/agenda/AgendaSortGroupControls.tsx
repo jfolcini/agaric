@@ -14,6 +14,7 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import type { AgendaGroupBy, AgendaSortBy } from '@/lib/agenda-sort'
+import { cn } from '@/lib/utils'
 
 const GROUP_OPTIONS: { value: AgendaGroupBy; labelKey: string }[] = [
   { value: 'date', labelKey: 'agenda.groupDate' },
@@ -32,6 +33,8 @@ const SORT_OPTIONS: { value: AgendaSortBy; labelKey: string }[] = [
 
 interface ChoiceListProps<T extends string> {
   label: string
+  /** The sheet the list is in has the label for its title. */
+  labelHidden?: boolean
   value: T
   options: ReadonlyArray<{ value: T; labelKey: string }>
   onChange: (value: T) => void
@@ -40,6 +43,7 @@ interface ChoiceListProps<T extends string> {
 /** A titled list of choices, the current one checked. */
 export function ChoiceList<T extends string>({
   label,
+  labelHidden = false,
   value,
   options,
   onChange,
@@ -48,7 +52,13 @@ export function ChoiceList<T extends string>({
   const labelId = useId()
   return (
     <div>
-      <p id={labelId} className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+      <p
+        id={labelId}
+        className={cn(
+          'px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground',
+          labelHidden && 'sr-only',
+        )}
+      >
         {label}
       </p>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-labelledby={labelId}>

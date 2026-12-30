@@ -23,8 +23,8 @@
 //!    `edit_block` or `create_block` op already exists in `op_log` after the
 //!    draft's `updated_at` timestamp. If not, the draft was never flushed and a
 //!    synthetic `edit_block` op is created to recover it.
-//! 3. All draft rows are deleted regardless of whether they were recovered or
-//!    already flushed.
+//! 3. A draft row is deleted once it is recovered, already flushed or an
+//!    orphan. One that waits for its block is kept (`DraftWrite::Waits`).
 //!
 //! # No pending-snapshot cleanup
 //!
@@ -73,7 +73,8 @@ pub use boot::reset_recovery_guard;
 pub struct RecoveryReport {
     /// Block IDs whose drafts were recovered as synthetic `edit_block` ops.
     pub drafts_recovered: Vec<String>,
-    /// Number of draft rows that already had a matching op and just needed deletion.
+    /// Number of draft rows with nothing to write: superseded, orphaned, or
+    /// waiting for their block with the text already in its row.
     pub drafts_already_flushed: u64,
     /// Wall-clock duration of the entire recovery pass, in milliseconds.
     pub duration_ms: u64,

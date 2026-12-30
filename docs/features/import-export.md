@@ -5,10 +5,10 @@
 
 Settings → Data has one import button per source: *Markdown, text or Org files*; *Folder* (a Logseq graph, a Notion export or any folder of Markdown, recognised automatically); *Obsidian vault*; *Evernote* (`.enex`); *Joplin* (`.jex`); and *Bibliography* (`.bib`, `.json`).
 On desktop the folder and Obsidian vault buttons open the system folder dialog; on Android they ask the system for a folder, which has not been tried on a phone yet (#6513).
-Imports land in the **active space**, which the card names under its buttons; to import into another space, switch first.
+Imports land in the **active space**, which the card names under its title; to import into another space, switch first.
 The one exception is restoring an all-spaces export, below.
 
-While an import runs, the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files and reads *Stopping...* until the one under way is done.
+While an import runs, the button you pressed says *Importing...* and the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files and reads *Stopping...* until the one under way is done.
 It goes on when you leave Settings, or switch to another space: the pages still go to the space it started in, coming back shows where it is, and its questions and a toast with the outcome appear wherever you are.
 One import runs at a time.
 Then a summary gives the pages imported, blocks created, properties set and existing pages updated, a *View* button opens the imported page, or Pages after more than one, and a list names each file that failed, with the reason, and each warning; it is folded when it holds more than three.
@@ -103,7 +103,7 @@ Any other folder, a single space's export among them, imports into the active sp
 ### Re-importing
 
 A file whose title names an existing page with content updates that page in place, as an *Edit as Markdown* save would: lines pair with blocks by id or text, new lines add blocks, and missing ones go to the Trash.
-The import lists those pages and asks first; a page's history can revert its update.
+The import lists those pages and asks first, except about a page with only empty lines and no properties, tags or aliases of its own, such as a day you opened and left; a page's history can revert its update.
 An update too large to undo in one step fails that file.
 Re-importing the same file, or an export of the space, changes nothing.
 Two files of one import with the same title make two pages (`Title (2)`), with a warning.
@@ -221,14 +221,14 @@ A file keeps its own formatting (`*` bullets, indents, key order, CRLF line ends
 - A deleted file sends its page to the Trash after a few seconds, in case it turns up renamed.
 - One Undo reverts a change read in while its page is open, the page's history any change at any time, and one toast sums up pages created, renamed, moved or trashed.
 
-Until read, an edited file is listed under *Changed outside Agaric; not read in yet*; a file that cannot be read (empty, not UTF-8, or too large a change to undo) is listed under *Could not be written or read*.
+Until read, an edited file is listed under *Changed outside Agaric; not read in yet*, unless the mirror is paused, when it does not look; a file that cannot be read (empty, not UTF-8, or too large a change to undo) is listed under *Could not be written or read*.
 With *Read changes back* off, Agaric still writes every page and never overwrites a file changed elsewhere, but nothing outside reaches Agaric, so a folder kept in git or a synced backup can be rolled back safely.
 Turning it on, or choosing a folder that changed while the mirror was off, lists the changed files as *Edited*, *New* and *Gone* and reads them only after *Read them in*.
 
 **When many files change.**
-Many files of one space changed or deleted at once (a subfolder removed, a checkout, a replace across files) are held: nothing is read back, *Read changes back* turns off, a toast says so, and Settings › Data lists the files with a *Show the setting* button.
-Turning *Read changes back* on again lists them and asks; putting the files back turns it on by itself.
-Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before reading in many changes* to read such changes unasked.
+Many files of one space changed or deleted at once (a subfolder removed, a checkout, a replace across files) are held: nothing is read back, *Read changes back* turns off, a toast says so, and Settings › Data names the space with a *Review…* button.
+*Review…*, or turning *Read changes back* on again, lists the files and asks; putting the files back turns it on by itself.
+Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before reading in many changes*, which *Show the setting* in that question goes to, to read such changes unasked.
 
 **Safety.**
 The mirror never empties or rolls back your notes.
@@ -251,7 +251,7 @@ Each day, shortly after it starts (or after midnight in a session left open), Ag
 Attachments are not in it; they are files in the same folder.
 A day with too little free disk space, or a failed write, takes no snapshot; the log says why and Agaric runs either way.
 
-The Data tab's *Daily snapshot* row says when the last one was taken; on desktop its *Open folder* button opens the data folder (on Android the folder is private to the app).
+The *Daily snapshot* row, on the Data tab's *Backup* card, says when the last one was taken; on desktop its *Open folder* button opens the data folder (on Android the folder is private to the app).
 
 **Restoring one.**
 *Restore…* lists the snapshots and, once you confirm, restarts Agaric with the chosen snapshot in place of your notes.

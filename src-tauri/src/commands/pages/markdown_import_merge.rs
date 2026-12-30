@@ -83,6 +83,10 @@ struct TitlePage {
     id: String,
     title: String,
     has_blocks: bool,
+    /// Whether it holds more than its title and the one empty line a page opened
+    /// and left starts with: a block with something in it, or a property, tag or
+    /// alias of its own, which a merge would drop too.
+    has_content: bool,
 }
 
 /// The page each of `titles` names in `space_id` as a file's title (#5160
@@ -100,14 +104,29 @@ async fn title_pages(
         .map(|title| matches.folded.get(&agaric_core::tag_norm::name_key(title)))
         .collect();
     let ids_json = serde_json::to_string(&ids.iter().flatten().collect::<Vec<_>>())?;
-    let with_blocks: HashSet<String> = sqlx::query_scalar!(
-        r#"SELECT DISTINCT parent_id AS "id!: String" FROM blocks
-           WHERE parent_id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NULL"#,
+    // A block is empty by the rule `list_trash` leaves one out by.
+    let with_blocks: HashMap<String, bool> = sqlx::query!(
+        r#"SELECT b.parent_id AS "id!: String",
+                  MAX(TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
+                      OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
+                      OR EXISTS (SELECT 1 FROM blocks c
+                                 WHERE c.parent_id = b.id AND c.deleted_at IS NULL)
+                      OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
+                      OR COALESCE(p.todo_state, p.priority, p.due_date, p.scheduled_date) IS NOT NULL
+                      OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id IN (b.id, p.id))
+                      OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id IN (b.id, p.id))
+                      OR EXISTS (SELECT 1 FROM page_aliases pa WHERE pa.page_id = p.id)
+                  ) AS "has_content!: bool"
+           FROM blocks b
+           JOIN blocks p ON p.id = b.parent_id
+           WHERE b.parent_id IN (SELECT value FROM json_each(?1)) AND b.deleted_at IS NULL
+           GROUP BY b.parent_id"#,
         ids_json,
     )
     .fetch_all(&mut *conn)
     .await?
     .into_iter()
+    .map(|row| (row.id, row.has_content))
     .collect();
     Ok(ids
         .into_iter()
@@ -115,7 +134,8 @@ async fn title_pages(
             id.map(|id| TitlePage {
                 id: id.clone(),
                 title: matches.titles[id].clone(),
-                has_blocks: with_blocks.contains(id),
+                has_blocks: with_blocks.contains_key(id),
+                has_content: with_blocks.get(id).copied().unwrap_or(false),
             })
         })
         .collect())
@@ -203,20 +223,21 @@ pub(super) async fn merge_into_page(
     let content = outline.map_or(file.content, |outline| outline.text.as_str());
     let stripped = import::strip_title_heading(content, file.title);
     let mut source = merge_source(&stripped, &vault, &held, &own, file.property_names);
-    let (text, mut anchors) = anchor_free(&source.text, file.property_names);
+    let names = file.property_names;
+    let (text, mut anchors) = anchor_free(&source.text, names);
     let placeholders = outline.map(|_| anchors.clone());
     for anchor in &mut anchors {
         if anchor.as_deref().is_some_and(|id| !own.contains(id)) {
             *anchor = None;
         }
     }
-    let (text, named) = strip_named_anchors(&text);
+    let (text, named) = strip_named_anchors(&text, names);
     let mut line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &text, &anchors);
     let mut text = text;
     if !named.is_empty() {
         // The links to a name are refs to its block once its line has paired,
         // and the lines holding them pair again as refs.
-        let (linked, fresh) = link_named_anchors(&text, file.title, &named, &line_ids);
+        let (linked, fresh) = link_named_anchors(&text, file.title, &named, &line_ids, names);
         line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors);
         (text, source.named) = (linked, fresh);
     }
@@ -224,7 +245,7 @@ pub(super) async fn merge_into_page(
         // A block's placeholder is the id of the block its line paired with,
         // and the lines holding refs to it pair again as refs.
         let (linked, fresh, folds) =
-            link_outline_ids(&text, placeholders, &line_ids, &outline.collapsed);
+            link_outline_ids(&text, placeholders, &line_ids, &outline.collapsed, names);
         line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors);
         text = linked;
         source.named.extend(fresh);
@@ -305,8 +326,9 @@ pub struct ImportMerge {
 
 /// The pages of `space_id` that importing `filenames`, each a Markdown file
 /// sent with no vault, merges into, as the import dialog lists them: the page
-/// each file's title names that holds blocks, once each, in the order the
-/// files name them.
+/// each file's title names that holds content, once each, in the order the
+/// files name them. A page with nothing but empty blocks loses
+/// nothing to a merge.
 ///
 /// # Errors
 ///
@@ -331,7 +353,7 @@ pub async fn list_import_merges_inner(
     Ok(pages
         .into_iter()
         .flatten()
-        .filter(|page| page.has_blocks && listed.insert(page.id.clone()))
+        .filter(|page| page.has_content && listed.insert(page.id.clone()))
         .map(|page| ImportMerge {
             page_id: page.id,
             title: page.title,

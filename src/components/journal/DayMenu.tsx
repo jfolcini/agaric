@@ -10,6 +10,7 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -73,8 +74,10 @@ export function DayMenu({
         <Bookmark aria-hidden="true" fill={starred ? 'currentColor' : 'none'} />
         {t(starred ? 'journal.dayRemoveBookmark' : 'journal.dayBookmark')}
       </PopoverMenuItem>
+      <Separator className="my-1" />
       <PopoverMenuItem
         role="menuitem"
+        tone="destructive"
         onClick={() => {
           deleteOnClose.current = true
           setOpen(false)

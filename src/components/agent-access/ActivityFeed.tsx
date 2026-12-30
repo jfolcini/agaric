@@ -3,6 +3,7 @@
  *
  * Renders one `<li>` per `ActivityEntry` (newest-first), with:
  *   - the tool-name badge, summary, and relative timestamp;
+ *   - the page the call read or wrote, which opens it;
  *   - a per-entry Undo button on agent-authored RW successes
  * (slice 3);
  *   - a session-header row above the first-seen entry of any session
@@ -18,7 +19,7 @@
 
 import { Activity, Undo2 } from 'lucide-react'
 import type React from 'react'
-import { Fragment, useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SessionRevertControls } from '@/components/agent-access/SessionRevertControls'
@@ -34,11 +35,15 @@ import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { isNonReversible, unwrap } from '@/lib/app-error'
 import { commands, type OpRef } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import { takenNameReason } from '@/lib/error-display'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
+import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 import { withoutStep } from '@/stores/undo'
 
 // The dedicated non-reversible toast branches on the SHARED
@@ -52,6 +57,50 @@ import { withoutStep } from '@/stores/undo'
 
 const opKey = (ref: OpRef): string => `${ref.device_id}:${ref.seq}`
 
+interface FeedPage {
+  title: string
+  spaceId: string
+  deleted: boolean
+}
+
+/**
+ * The pages `entries` name, by id. An agent works in any space, and a page
+ * is found only through the space that holds it, so each one is asked.
+ */
+function useFeedPages(entries: ActivityEntry[]): ReadonlyMap<string, FeedPage> {
+  const spaces = useSpaceStore((s) => s.availableSpaces)
+  const [pages, setPages] = useState<ReadonlyMap<string, FeedPage>>(new Map())
+  useEffect(() => {
+    const ids = [...new Set(entries.flatMap((entry) => entry.pageId ?? []))]
+    if (ids.length === 0) return
+    let stale = false
+    void (async () => {
+      const found = new Map<string, FeedPage>()
+      await Promise.all(
+        spaces.map(async ({ id: spaceId }) => {
+          const rows = unwrap(await commands.batchResolve(ids, requireActiveScope(spaceId)))
+          for (const { id, title, deleted } of rows) {
+            if (title !== null) found.set(id, { title, spaceId, deleted })
+          }
+        }),
+      )
+      if (!stale) setPages(found)
+    })().catch((err: unknown) => {
+      logger.warn('ActivityFeed', 'failed to look up the pages of the feed', undefined, err)
+    })
+    return () => {
+      stale = true
+    }
+  }, [entries, spaces])
+  return pages
+}
+
+/** Tabs are partitioned per space, so the switch comes first. */
+function openFeedPage(pageId: string, { title, spaceId }: FeedPage): void {
+  useSpaceStore.getState().setCurrentSpace(spaceId)
+  useTabsStore.getState().navigateToPage(pageId, title)
+}
+
 export interface ActivityFeedProps {
   entries: ActivityEntry[]
 }
@@ -59,6 +108,7 @@ export interface ActivityFeedProps {
 export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement {
   const { t } = useTranslation()
   const now = useMinuteClock()
+  const pages = useFeedPages(entries)
   // Per-entry loading state for the Undo button on agent-authored RW
   // activity rows, keyed by `${device_id}:${seq}`.  Buttons disable +
   // swap to a spinner while their key is in the set.
@@ -272,6 +322,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                 const sessionOps = undoableBySession.get(entry.sessionId) ?? []
                 const isFirstSeenOfSession = firstSeenIdxBySession.get(entry.sessionId) === idx
                 const showSessionHeader = isFirstSeenOfSession && sessionOps.length >= 2
+                const page = entry.pageId === undefined ? undefined : pages.get(entry.pageId)
                 const isRevertingSession = revertingSessions.has(entry.sessionId)
                 return (
                   <Fragment
@@ -301,6 +352,20 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                         >
                           {entry.summary}
                         </span>
+                        {/* One in the trash has nothing to open, but Undo brings it back. */}
+                        {page?.deleted === true && (
+                          <span className="block break-words">{displayPageTitle(page.title)}</span>
+                        )}
+                        {entry.pageId !== undefined && page?.deleted === false && (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="h-auto max-w-full justify-start p-0"
+                            onClick={() => openFeedPage(entry.pageId ?? '', page)}
+                          >
+                            <span className="truncate">{displayPageTitle(page.title)}</span>
+                          </Button>
+                        )}
                         {entry.actorKind === 'agent' && entry.agentName !== undefined && (
                           <span className="block text-xs text-muted-foreground break-words">
                             {entry.agentName}

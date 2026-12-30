@@ -2045,18 +2045,27 @@ pub(crate) async fn name_refs(
     texts: Vec<&mut String>,
 ) -> Result<(), AppError> {
     let mut tx = pool.begin().await?;
+    name_refs_on(&mut tx, space_id, texts).await
+}
+
+/// [`name_refs`] on the caller's connection.
+pub(crate) async fn name_refs_on(
+    tx: &mut sqlx::SqliteConnection,
+    space_id: &str,
+    texts: Vec<&mut String>,
+) -> Result<(), AppError> {
     let contents: Vec<&str> = texts.iter().map(|text| text.as_str()).collect();
     // The texts are of many pages, so no block ref is to "this page".
-    let mut refs = resolve_references(&mut tx, "", &contents).await?;
+    let mut refs = resolve_references(&mut *tx, "", &contents).await?;
     if refs.tag_names.is_empty() && refs.page_titles.is_empty() && refs.block_ref_titles.is_empty()
     {
         return Ok(());
     }
     let replacement = &mut refs.block_ref_replacement;
-    let headings = resolve_heading_refs(&mut tx, replacement, &refs.block_ref_titles).await?;
+    let headings = resolve_heading_refs(&mut *tx, replacement, &refs.block_ref_titles).await?;
     let page = (space_id, "");
     let names =
-        load_name_snapshot(&mut tx, page, &contents, &refs, &HashMap::new(), headings).await?;
+        load_name_snapshot(&mut *tx, page, &contents, &refs, &HashMap::new(), headings).await?;
     for text in texts {
         let is_code = import::verbatim_block(text.clone(), 0).is_code;
         let (tags, pages) = (&refs.tag_names, &refs.page_titles);

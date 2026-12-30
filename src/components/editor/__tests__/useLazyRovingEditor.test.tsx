@@ -10,7 +10,7 @@
 
 import { act, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { EditorSurfaceProps } from '@/components/editor/editor-surface-context'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
@@ -152,6 +152,26 @@ describe('useLazyRovingEditor (#2939)', () => {
     expect(stub.activeBlockId).toBe('BLK_LIVE')
     expect(stub.storedMarkdown).toBe('stored')
     expect(stub.mountCount).toBe(2)
+  })
+
+  it('loads the editor for what waits for it, and lets it go with the tree', async () => {
+    // A busy browser: only what waits loads it.
+    vi.stubGlobal('requestIdleCallback', () => 0)
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const { unmount } = render(<Harness />)
+    const settled = vi.fn()
+    void latest?.editorLoaded().then(settled)
+    await waitFor(() => expect(capturedOnReady).not.toBeNull())
+    expect(settled).not.toHaveBeenCalled()
+    act(() => capturedOnReady?.(makeLiveHandle(), MockSurface))
+    await waitFor(() => expect(settled).toHaveBeenCalledTimes(1))
+    await latest?.editorLoaded()
+    unmount()
+
+    const gone = render(<Harness />)
+    void latest?.editorLoaded().then(settled)
+    gone.unmount()
+    await waitFor(() => expect(settled).toHaveBeenCalledTimes(2))
   })
 
   it('ignores an onReady whose editor is not yet live (waits for a real editor)', async () => {

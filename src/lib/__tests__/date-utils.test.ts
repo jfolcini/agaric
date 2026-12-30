@@ -308,7 +308,8 @@ describe('a day from today (#7603)', () => {
     ['fr', ['lun. 28 déc.', 'hier', 'aujourd’hui', 'demain', 'ven. 1 janv. 2027']],
   ])('names a day inside a sentence (%s)', async (lng, expected) => {
     await i18n.changeLanguage(lng)
-    expect(DAYS.map(dayInSentence)).toEqual(expected)
+    // Its spaces do not break.
+    expect(DAYS.map(dayInSentence)).toEqual(expected.map((day) => day.replaceAll(' ', '\u00A0')))
   })
 })
 

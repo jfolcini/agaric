@@ -47,6 +47,7 @@ import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentIds, outdentIds, treeRows } from '@/editor/page-mode/page-keys'
 import { blockText } from '@/editor/page-mode/page-slash-commands'
+import { linkAtCaret } from '@/editor/revealed-markers'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
 import { type BlockTypeToken, detectBlockType } from '@/lib/block-type-convert'
@@ -228,9 +229,11 @@ export function PageBlockMenu({
       if (blockId === null) return
       e.preventDefault()
       const caret = view.coordsAtPos(head)
+      const pageLinkId = linkAtCaret(view.state)
       show({
         blockId,
         position: { x: caret.left, y: caret.bottom },
+        ...(pageLinkId === null ? {} : { pageLinkId }),
         caret: head,
         selectedIds: selectedBlocks(view, blockId),
       })

@@ -9,7 +9,8 @@
  *  - a11y compliance
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -634,6 +635,28 @@ describe('KeyboardShortcuts', () => {
     expect(screen.queryByTestId('shortcuts-filter')).not.toBeInTheDocument()
     expect(screen.queryByTestId('keyboard-customize-button')).not.toBeInTheDocument()
     expect(await axe(baseElement)).toHaveNoViolations()
+  })
+
+  it('a filter hides the essentials, so the first row is a match', async () => {
+    const user = userEvent.setup()
+    render(<KeyboardShortcuts open onOpenChange={vi.fn()} />)
+    const headers = [t('keyboard.shortcutHeader'), t('keyboard.actionHeader')]
+
+    await user.type(screen.getByTestId('shortcuts-filter'), 'zoom')
+    expect(screen.queryByTestId('essential-table')).not.toBeInTheDocument()
+    const list = screen.getByTestId('shortcuts-list-table')
+    expect(
+      within(list)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(headers)
+    for (const row of list.querySelectorAll('tbody tr:has(kbd)')) {
+      expect(row).toHaveTextContent(/zoom/i)
+    }
+
+    await user.clear(screen.getByTestId('shortcuts-filter'))
+    expect(screen.getByTestId('essential-table')).toBeInTheDocument()
+    expect(within(list).queryByRole('columnheader')).not.toBeInTheDocument()
   })
 
   // The prominent "Essential" cheat sheet must source its chord entries

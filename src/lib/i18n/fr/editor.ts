@@ -237,6 +237,8 @@ export const editor: Record<string, string> = {
   'editor.brokenLinkState': '(lien rompu)',
   'editor.brokenRefTooltip': 'Référence rompue — bloc cible supprimé',
   'editor.footnoteLink': 'Note de bas de page {{number}}',
+  'editor.footnoteBackLink':
+    'Revenir à l’endroit où la note de bas de page {{number}} est utilisée',
   'editor.footnoteMissing': 'Aucun bloc de cette page ne définit cette note de bas de page',
   'attachments.loadFailed': 'Échec du chargement des pièces jointes',
   'attachments.deleteFailed': 'Impossible de supprimer la pièce jointe',
@@ -314,7 +316,8 @@ export const editor: Record<string, string> = {
   'imageResize.large': 'Grande (75\u00A0%)',
   'imageResize.full': 'Pleine largeur (100\u00A0%)',
   'mermaid.loading': 'Rendu du diagramme…',
-  'mermaid.error': 'Erreur de diagramme',
+  'mermaid.error': 'Ce diagramme contient une erreur',
+  'mermaid.errorOnLine': 'Ce diagramme contient une erreur à la ligne {{line}}',
   'mermaid.label': 'Diagramme Mermaid',
   'mermaid.editSource': 'Modifier la source',
   'mermaid.showDiagram': 'Afficher le diagramme',

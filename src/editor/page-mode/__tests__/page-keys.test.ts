@@ -553,6 +553,17 @@ describe('keys inside a block', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\ncode\n\n```']])
   })
 
+  it('Enter in code keeps the indent of its line, and pressed on two blank ones leaves the code', () => {
+    const ed = build([[A, 0, '```\n  ab\n```']])
+    caret(ed, 0, 3)
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\n  a\n  b\n```']])
+
+    caret(ed, 0, 8)
+    for (let i = 0; i < 3; i++) press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc).map(([, , text]) => text)).toEqual(['```\n  a\n  b\n```', ''])
+  })
+
   it('Tab in a code block indents its line by two spaces, Shift+Tab takes them off, and the block stays put', () => {
     const ed = build([
       [A, 0, 'a'],
@@ -1368,6 +1379,25 @@ describe('Backspace and Delete between an empty line and the one under it', () =
 })
 
 describe('Backspace and Delete joining blocks', () => {
+  it('Backspace at the start of code or a quote makes it plain text, and again joins it', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '```js\nx = 1\n```'],
+      [C, 0, '> quote'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Backspace')
+    ed.commands.setTextSelection(posIn(ed, 2, 0) + 1)
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, 'x = 1'],
+      [C, 0, 'quote'],
+    ])
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, 'x = 1quote'])
+  })
+
   it('join with Ctrl or Shift held too, which delete a word within a line', () => {
     const ed = build([
       [A, 0, 'a'],

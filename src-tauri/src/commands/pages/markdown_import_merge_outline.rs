@@ -198,6 +198,7 @@ pub(super) fn link_outline_ids(
     anchors: &[Option<String>],
     line_ids: &[Option<String>],
     collapsed: &[String],
+    names: &PropertyNames,
 ) -> (String, Vec<NewNamedBlock>, Vec<Fold>) {
     let mut linked = text.to_owned();
     let mut lines: HashMap<&str, usize> = HashMap::new();
@@ -210,7 +211,7 @@ pub(super) fn link_outline_ids(
             linked = linked.replace(&format!("(({placeholder}))"), &format!("(({id}))"));
         }
     }
-    let blocks = import::parse_document_outline(&linked).blocks;
+    let blocks = import::parse_document_outline_of(&linked, names).blocks;
     let new_block = |placeholder: &str| -> Option<NewNamedBlock> {
         let line = *lines.get(placeholder)?;
         let block = blocks.iter().find(|block| block.line == Some(line + 1))?;

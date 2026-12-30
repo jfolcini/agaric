@@ -27,6 +27,7 @@ import {
   searchSlashCommands,
 } from '@/lib/slash-commands'
 import { insertTemplateBlocks } from '@/lib/template-utils'
+import { detectTouch } from '@/lib/touch'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { addRecentCommand, getRecentCommands, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
@@ -47,6 +48,10 @@ vi.mock('@/editor/markdown-serializer', () => ({
 vi.mock('@/lib/repeat-utils', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/repeat-utils')>()),
   formatRepeatLabel: vi.fn((v: string) => v),
+}))
+vi.mock('@/lib/touch', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/touch')>()),
+  detectTouch: vi.fn(() => false),
 }))
 vi.mock('@/lib/template-utils', () => ({
   insertTemplateBlocks: vi.fn(async () => ['NEW_1']),
@@ -407,6 +412,26 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
 
     expect(params.setDatePickerMode).toHaveBeenCalledWith('date')
     expect(params.setDatePickerOpen).toHaveBeenCalledWith(true)
+  })
+
+  it('puts a 3 by 3 table in at once for /table on touch', async () => {
+    vi.mocked(detectTouch).mockReturnValueOnce(true)
+    const insertTable = vi.fn()
+    const chain = {
+      focus: () => chain,
+      insertTable: (size: unknown) => (insertTable(size), chain),
+      run: () => true,
+    }
+    const params = makeDefaultParams()
+    params.rovingEditor.editor = { chain: () => chain } as never
+    const { result } = renderHook(() => useBlockSlashCommands(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleSlashCommand({ id: 'table', label: 'TABLE' })
+    })
+
+    expect(insertTable).toHaveBeenCalledExactlyOnceWith({ rows: 3, cols: 3, withHeaderRow: true })
+    expect(result.current.tablePickerOpen).toBe(false)
   })
 
   it('opens the table size grid for /table', async () => {

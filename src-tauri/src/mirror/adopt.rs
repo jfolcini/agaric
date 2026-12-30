@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use sqlx::SqlitePool;
 
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 use agaric_engine::import::{fold_property_key, front_matter_fence, parse_document_outline_of};
 
 use super::store::{self, Adoption, PageState, Shadow, StateDir};
@@ -156,6 +156,7 @@ pub async fn adopt(
 /// [`super::check_folder`], it may hold files: they are the ones adopted.
 fn check_folder(folder: &Path, device_id: &str, app_data_dir: &Path) -> Result<(), AppError> {
     let refuse = |why: &str| Err(AppError::validation(why.to_owned()));
+    let refuse_as = |code, why: &str| Err(AppError::validation_coded(code, why));
     if !folder.is_absolute() {
         return refuse("the folder must be an absolute path");
     }
@@ -170,7 +171,10 @@ fn check_folder(folder: &Path, device_id: &str, app_data_dir: &Path) -> Result<(
         .canonicalize()
         .unwrap_or_else(|_| app_data_dir.to_path_buf());
     if canonical.starts_with(&data) || data.starts_with(&canonical) {
-        return refuse("the folder cannot hold Agaric's data or be inside it");
+        return refuse_as(
+            ValidationCode::MirrorFolderHoldsData,
+            "the folder cannot hold Agaric's data or be inside it",
+        );
     }
     if is_logseq_graph(folder) {
         // The mirror aims at Obsidian's files; Logseq's are imported, as
@@ -178,7 +182,10 @@ fn check_folder(folder: &Path, device_id: &str, app_data_dir: &Path) -> Result<(
         return refuse("that folder is a Logseq graph: import it instead");
     }
     match store::marker_device(folder).map_err(unreadable)? {
-        Some(owner) if owner != device_id => refuse("that folder is another device's mirror"),
+        Some(owner) if owner != device_id => refuse_as(
+            ValidationCode::MirrorFolderOtherDevice,
+            "that folder is another device's mirror",
+        ),
         _ => Ok(()),
     }
 }

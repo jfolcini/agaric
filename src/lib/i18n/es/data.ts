@@ -133,8 +133,7 @@ export const data: Record<string, string> = {
   'data.exportButton': 'Exportar este espacio',
   'data.exportCurrentSpaceLabel': 'Espacio actual',
   'data.exportAllSpacesLabel': 'Todos los espacios',
-  'data.exporting': 'Exportando...',
-  'data.exportSuccess': 'Exportación completada',
+  'data.exportSuccess': 'Exportado como {{fileName}}',
   'data.exportFailed': 'No se ha podido exportar',
   'data.exportNoSpace': 'No se ha podido exportar: no queda espacio en este dispositivo.',
   'data.exportPartial': 'La exportación ha terminado con algunos elementos omitidos: {{detail}}',
@@ -145,10 +144,8 @@ export const data: Record<string, string> = {
   'data.exportAllSpacesDesc':
     'Descarga todos los espacios en un único ZIP, con una carpeta por espacio.',
   'data.exportAllSpacesButton': 'Exportar todos los espacios',
-  'data.exportingAllSpaces': 'Exportando todos los espacios...',
-  'data.exportAllSpacesSuccess_one': 'Se ha exportado {{count}} espacio',
-  'data.exportAllSpacesSuccess_other': 'Se han exportado {{count}} espacios',
   'data.savedToDownloads': '{{fileName}} se ha guardado en Descargas',
+  'data.snapshotTitle': 'Copia de seguridad',
   'data.snapshotLabel': 'Instantánea diaria',
   'data.snapshotDesc':
     'Agaric guarda una copia de tus notas cada día; al restaurar una, ocupa su lugar.',
@@ -188,13 +185,17 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'No se abrió la carpeta: {{reason}}',
   'data.mirrorAdoptTitle': '¿Conservar «{{name}}» tal como está?',
   'data.mirrorAdoptDescription':
-    'Sus notas son páginas del nuevo espacio «{{name}}». Agaric no escribe ahora ningún archivo de la carpeta. Un bloque que cambies en Agaric se escribe en su archivo con el formato de Agaric; una página que renombres renombra su archivo en su carpeta, y solo lo mueve si cambia la parte anterior a su última /; una página que borres envía su archivo a la papelera del sistema.',
+    'Sus notas están en el espacio nuevo «{{name}}». Agaric no toca tus archivos hasta que cambies una nota aquí. Entonces reescribe las líneas cambiadas de esa nota.',
+  'data.mirrorAdoptPages': 'Si renombras o borras una página aquí, lo mismo pasa con su archivo.',
+  'data.mirrorAdoptPagesInfoLabel': 'Más sobre páginas renombradas y borradas',
+  'data.mirrorAdoptPagesInfo':
+    'El archivo de una página renombrada cambia de nombre en su carpeta, y solo se mueve si cambia la parte anterior a la última / del título. También cambian los enlaces a ella en tus otras notas. El archivo de una página borrada va a la papelera del sistema.',
   'data.mirrorAdoptConfirm': 'Conservarla donde está',
   'data.mirrorAdoptDecline': 'Ahora no',
   'data.mirrorAdoptChangesHeading_one':
-    '{{count}} archivo tiene líneas que Agaric escribe con su propio formato cuando cambia su bloque',
+    '{{count}} archivo tiene líneas que Agaric escribiría de otra forma',
   'data.mirrorAdoptChangesHeading_other':
-    '{{count}} archivos tienen líneas que Agaric escribe con su propio formato cuando cambia su bloque',
+    '{{count}} archivos tienen líneas que Agaric escribiría de otra forma',
   'data.mirrorAdoptNoChanges': 'Agaric lee cada nota tal como está escrita.',
   'data.mirrorAdoptLeftAloneHeading_one':
     '{{count}} archivo sin tocar: no es una nota que Agaric haya importado, o no está en UTF-8',
@@ -270,6 +271,7 @@ export const data: Record<string, string> = {
   'data.mirrorMassChangeTurnOff':
     'Si cambias muchos archivos a la vez a propósito, como al cambiar el nombre de una nota a la que enlazan muchas otras, puedes hacer que Agaric deje de preguntar.',
   'data.mirrorMassChangeShowSetting': 'Mostrar la opción',
+  'data.mirrorMassChangeReview': 'Revisar…',
   'data.mirrorHeld':
     'Muchos archivos de {{spaces}} han cambiado o desaparecido a la vez fuera de Agaric, así que no se lee nada hasta que los revises',
   'data.mirrorReadPendingTitle': '¿Leer lo que ha cambiado?',

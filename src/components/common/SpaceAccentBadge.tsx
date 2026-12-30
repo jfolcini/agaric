@@ -11,7 +11,7 @@
  *
  * Accessibility:
  *  - `aria-label` carries the space name + click affordance.
- *  - `title` (tooltip) shows the name + click affordance.
+ *  - The tooltip shows the name, as the other icons of the rail show theirs.
  *  - 44px touch target on `coarse:` per AGENTS.md.
  *  - `focus-ring-visible` matches the Button / Input focus pattern.
  *
@@ -22,6 +22,7 @@
 
 import { useTranslation } from 'react-i18next'
 
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { SpaceRow } from '@/lib/bindings'
 import { accentInitialFill } from '@/lib/space-accent'
 import { cn } from '@/lib/utils'
@@ -84,31 +85,36 @@ export function SpaceAccentBadge({
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      aria-label={t('space.accentBadge', { name: space.name })}
-      data-testid="space-accent-badge"
-      data-space-id={space.id}
-      style={{ backgroundColor: accentInitialFill(space.accent_color) }}
-      className={cn(
-        'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
-        'text-sm font-semibold text-white shadow-(--shadow-resting)',
-        // Touch target — bumps the hit area to 44px on coarse pointers
-        // without changing the 32px visual footprint, matching
-        // AGENTS.md "Mandatory patterns" for touch-target sizing.
-        'coarse:h-(--touch-target) coarse:w-(--touch-target)',
-        // Focus ring matches the Button / Input pattern in the design
-        // system — see AGENTS.md "Mandatory patterns".
-        'outline-none focus-ring-visible',
-        // Subtle hover affordance — the colour stays the same; only
-        // the ring widens so the click target remains visually
-        // anchored to the accent colour.
-        'transition-shadow duration-fast hover:ring-2 hover:ring-ring/30',
-        className,
-      )}
-    >
-      <span aria-hidden="true">{firstChar}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={handleClick}
+          aria-label={t('space.accentBadge', { name: space.name })}
+          data-testid="space-accent-badge"
+          data-space-id={space.id}
+          style={{ backgroundColor: accentInitialFill(space.accent_color) }}
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+            'text-sm font-semibold text-white shadow-(--shadow-resting)',
+            // Touch target — bumps the hit area to 44px on coarse pointers
+            // without changing the 32px visual footprint, matching
+            // AGENTS.md "Mandatory patterns" for touch-target sizing.
+            'coarse:h-(--touch-target) coarse:w-(--touch-target)',
+            // Focus ring matches the Button / Input pattern in the design
+            // system — see AGENTS.md "Mandatory patterns".
+            'outline-none focus-ring-visible',
+            // Subtle hover affordance — the colour stays the same; only
+            // the ring widens so the click target remains visually
+            // anchored to the accent colour.
+            'transition-shadow duration-fast hover:ring-2 hover:ring-ring/30',
+            className,
+          )}
+        >
+          <span aria-hidden="true">{firstChar}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right">{space.name}</TooltipContent>
+    </Tooltip>
   )
 }
