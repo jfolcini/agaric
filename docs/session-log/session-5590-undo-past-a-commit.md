@@ -1,4 +1,4 @@
-# Session 5588 — an undo past a committed marker and tag, one past a peer's text, and a rare draw of page mode's random test
+# Session 5590 — an undo past a committed marker and tag, one past a peer's text, and a rare draw of page mode's random test
 
 `page-mode.property.test.ts` draws some fifty random runs each time, with a new seed. Of 67,500 more, drawn at once after #8120, two came out red.
 
