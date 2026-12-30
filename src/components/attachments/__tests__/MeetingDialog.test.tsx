@@ -17,6 +17,7 @@ import { axe } from 'vitest-axe'
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import { MeetingDialog } from '@/components/attachments/MeetingDialog'
+import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { AddMeetingInput, MeetingResult, OpRef, WithOps } from '@/lib/bindings'
 import { formatCompactDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
@@ -24,6 +25,7 @@ import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { newestInView, useUndoStore } from '@/stores/undo'
@@ -507,6 +509,39 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(2))
     expect(selectPageStack(useTabsStore.getState())).toMatchObject([{ pageId: page_id }])
+  })
+
+  it('takes the meeting back only once what was typed in it is saved', async () => {
+    const user = userEvent.setup()
+    meetingOf(['Agenda', ''])
+    const onClose = vi.fn()
+    render(<MeetingDialog open onClose={onClose} onCreated={vi.fn()} onOpenPage={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    const order: string[] = []
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'undo_ops') order.push('undone')
+      return answer(cmd, args)
+    })
+    let saved = () => {}
+    const save = new Promise<void>((resolve) => {
+      saved = resolve
+    })
+    const unregister = registerActiveDraftFlush('LINE', async () => {
+      void trackWrite(save).then(() => order.push('saved'))
+    })
+
+    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+    const action = (options as { action?: { onClick: () => void } } | undefined)?.action
+    action?.onClick()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve))
+      saved()
+    })
+
+    await waitFor(() => expect(order).toHaveLength(2))
+    unregister()
+    expect(order).toEqual(['saved', 'undone'])
   })
 
   it('stays where it is when the new page cannot be read to open', async () => {

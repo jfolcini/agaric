@@ -47,7 +47,9 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
   // Chain-recording editor stubs in component tests don't model `state`;
   // they keep the historical single-node chain shape (same fallback pattern
   // as use-block-keyboard's structural probes for test doubles).
-  if ((editor.state?.doc?.childCount ?? 1) === 1) {
+  // With text in the node the caret is in it, and stays where it is.
+  const doc = editor.state?.doc
+  if ((doc?.childCount ?? 1) === 1 && !doc?.firstChild?.content.size) {
     chain.focus('end')
   }
   chain.run()

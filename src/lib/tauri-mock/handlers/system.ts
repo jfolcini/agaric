@@ -126,6 +126,9 @@ export const systemHandlers = {
 
   log_frontend: returnNull,
 
+  // A browser marks misspelt words by itself.
+  set_spell_check_language: returnNull,
+
   // What another program copied, selected or drags here: nothing in the mock's Chromium,
   // whose own events give it.
   read_outside_files: () => [],
@@ -270,6 +273,7 @@ export const systemHandlers = {
   | 'read_primary_selection'
   | 'get_speech_status'
   | 'get_on_wayland'
+  | 'set_spell_check_language'
   | 'get_speech_engine_available'
   | 'speak_text'
   | 'stop_speaking'
