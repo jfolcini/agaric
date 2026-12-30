@@ -1,4 +1,4 @@
-# Session 5559 — sync, pairing and import
+# Session 5572 — sync, pairing and import
 
 Asked: the first half of the second heading of the approved UX list (#8055), entries V8-06 to V8-02. All are built but V8-08+V9-20, which the settings PR ended. What two devices send each other is unchanged.
 
