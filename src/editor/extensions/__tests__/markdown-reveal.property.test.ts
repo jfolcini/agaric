@@ -291,17 +291,20 @@ function expectSameSaves(level: number, segments: Segment[], ops: Op[]): void {
 }
 
 describe('MarkdownReveal never changes what is saved', () => {
-  it('saves the same Markdown and undo history as the plain editor under the same edits', async () => {
-    await fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 6 }),
-        fc.array(arbSegment, { minLength: 1, maxLength: 8 }),
-        fc.array(arbOp, { minLength: 1, maxLength: 12 }),
-        expectSameSaves,
-      ),
-      { numRuns: NUM_RUNS },
-    )
-  })
+  it.each([1, 2, 3, 4])(
+    'saves the same Markdown and undo history as the plain editor under the same edits (%i of 4)',
+    async () => {
+      await fc.assert(
+        fc.property(
+          fc.integer({ min: 0, max: 6 }),
+          fc.array(arbSegment, { minLength: 1, maxLength: 8 }),
+          fc.array(arbOp, { minLength: 1, maxLength: 12 }),
+          expectSameSaves,
+        ),
+        { numRuns: NUM_RUNS / 4 },
+      )
+    },
+  )
 
   const address = (href: string): Segment => ({ text: href, marks: [], href })
   const words = (text: string, href: string | null = null): Segment => ({ text, marks: [], href })
