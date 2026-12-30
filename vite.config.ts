@@ -48,6 +48,21 @@ function e2ePdfjsPreviewAsset(): Plugin {
   }
 }
 
+// Every e2e test loads the app afresh from this machine, where compressing it
+// costs more than sending it whole.
+function e2eUncompressedPreview(): Plugin {
+  return {
+    name: 'e2e-uncompressed-preview',
+    apply: 'serve',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        delete req.headers['accept-encoding']
+        next()
+      })
+    },
+  }
+}
+
 // KaTeX lists a woff and a ttf after each woff2, and Vite ships every file a
 // stylesheet names. Every webview the app runs in reads woff2 (Inter ships as
 // nothing else), so the other two are dead weight in the binary.
@@ -120,7 +135,7 @@ export default defineConfig({
       : []),
     tailwindcss(),
     katexWoff2Only(),
-    ...(e2e ? [e2ePdfjsPreviewAsset()] : []),
+    ...(e2e ? [e2ePdfjsPreviewAsset(), e2eUncompressedPreview()] : []),
     ...(analyze
       ? [
           visualizer({
