@@ -322,8 +322,12 @@ export async function holdAnswer(page: Page, command: string, toText = ''): Prom
     ([held, start]) => {
       const w = window as unknown as HeldAnswerWindow
       const { invoke } = w.__TAURI_INTERNALS__
+      const answerEarlier = w.__answerHeld
       const answered = new Promise<void>((resolve) => {
-        w.__answerHeld = resolve
+        w.__answerHeld = () => {
+          answerEarlier?.()
+          resolve()
+        }
       })
       w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
         const answer = await invoke(cmd, args, opts)
@@ -336,6 +340,7 @@ export async function holdAnswer(page: Page, command: string, toText = ''): Prom
   )
 }
 
+/** Every command held so far answers, in the same moment. */
 export const answerHeld = (page: Page) =>
   page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())
 

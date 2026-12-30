@@ -5,17 +5,20 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   afterFrame,
   activeMenu,
+  answerHeld,
   blurEditors,
   deleteBlockViaContextMenu,
   emitMockEvent,
   expect,
   focusBlock,
   focusBlockById,
+  holdAnswer,
   ipc,
   navigateToView,
   openPage,
   outlastUndoGroup,
   reopenPage,
+  saveBlock,
   settleBackend,
   test,
   waitForBoot,
@@ -114,6 +117,37 @@ test.describe('Block-level undo/redo @editor', () => {
 
     await reopenPage(page, 'Getting Started')
     await expect(rows(page)).toHaveCount(countBefore)
+  })
+
+  test('Ctrl+Z as a blank line just left is tidied away takes it back without an error', async ({
+    page,
+  }) => {
+    const { ids } = await seedPage(page, 'Left blank', [[0, 'one']])
+    await openPageByTitle(page, 'Left blank')
+    await focusBlockById(page, ids[0] as string)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await expect(rows(page)).toHaveCount(2)
+    const blank = (await rows(page).nth(1).getAttribute('data-block-id')) ?? ''
+    await expect.poll(() => storedText(page, blank)).toBe('')
+
+    // The tidying waits to hear that nothing links to the line, and the page to hear of the undo:
+    // the line is shown while the backend has already taken it back. The tidying then asks for a
+    // delete of a line that is gone, whose refusal the console gate would report.
+    await holdAnswer(page, 'get_backlinks')
+    await holdAnswer(page, 'undo_op')
+    await saveBlock(page, 'Escape')
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => storedText(page, blank)).toBeNull()
+    await expect(rows(page)).toHaveCount(2)
+    await answerHeld(page)
+
+    await expect(page.getByLabel('Notifications F8').getByText('Undid')).toBeVisible()
+    await expect(rows(page)).toHaveCount(1)
+
+    await page.keyboard.press('Control+y')
+    await expect(rows(page)).toHaveCount(2)
+    expect(await storedText(page, blank)).toBe('')
   })
 
   test('undo and redo of an edit keep what another device wrote in the line', async ({
