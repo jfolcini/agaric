@@ -51,6 +51,39 @@ describe('RenameDialog', () => {
     expect(screen.getByRole('textbox', { name: /device name/i })).toHaveValue('Laptop')
   })
 
+  it('stays open until an answer comes, and with the reason of a refusal', async () => {
+    const user = userEvent.setup()
+    const answers: Array<(reason: string | null) => void> = []
+    const onConfirm = vi.fn(
+      () => new Promise<string | null>((resolve) => void answers.push(resolve)),
+    )
+    const onOpenChange = vi.fn()
+    render(
+      <RenameDialog open onOpenChange={onOpenChange} onConfirm={onConfirm} currentName="Plans" />,
+    )
+    const input = screen.getByRole('textbox', { name: /device name/i })
+    await user.type(input, '2{Enter}{Enter}')
+    // The second Enter is not a second rename.
+    expect(onConfirm.mock.calls).toEqual([['Plans2']])
+    // Closed, a refusal would have nowhere to stand; typed now, a name would be lost.
+    await user.type(input, '3{Escape}')
+    expect(input).toHaveValue('Plans2')
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    await act(async () => answers[0]?.('Taken'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Taken')
+    expect(input).toHaveValue('Plans2')
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    await user.type(input, '4')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    await act(async () => answers[1]?.(null))
+    expect(onOpenChange.mock.calls).toEqual([[false]])
+  })
+
   it('calls onConfirm with trimmed value when Save is clicked', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()

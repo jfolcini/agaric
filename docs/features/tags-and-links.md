@@ -27,7 +27,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Managing tags**: the field of the Tags view finds a tag as you type, in any case and without its accents, and offers *Create "#name"* while no tag has exactly that name.
   `Enter` opens the tag of the name you typed, else the first match, and creates the tag when nothing matches.
   The list sorts by name (*Alphabetical*) or by use (*Most used*), and keeps your choice on this device.
-  A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
+  A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it, and so does a right-click on the row, or a hold on touch, which offers *Open in new tab* too, as a middle click does.
   A deleted tag goes to the Trash, with *Undo*: it comes off its blocks, shows struck through where it is written in their text, and is back on all of them once restored.
   It is not restored while another tag has its name.
 - **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
@@ -102,7 +102,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.
   It works as for [pages](pages.md); a nested tag with a space in its name keeps it.
   A name another page or tag already holds is refused.
-- **No spaces in a new name**: creating or renaming a tag to a name with a space is refused with a hint to use `-` (`deep-work`), since `#tag` ends at a space; a picker's *Create* row offers the dashed name instead.
+- **No spaces in a new name**: `#tag` ends at a space, so every *Create* row offers the name with dashes (`deep-work` for `deep work`), and a rename to a name with a space is refused with a hint to use `-`.
   An imported or pasted `#[[multi word]]` naming no tag becomes `multi-word`, with a warning.
   An existing tag whose name holds a space keeps working through `#[[…]]` until it is renamed.
 
