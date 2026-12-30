@@ -16,7 +16,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage } from './page-mode'
+import { backendTexts, modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage } from './page-mode'
 
 type Mode = 'Blocks' | 'Page'
 const MODES = ['Blocks', 'Page'] as const
@@ -187,6 +187,21 @@ for (const mode of MODES) {
       expect(parent.block_type).toBe('page')
     })
 
+    test('Enter in code keeps the indent, and Down from its last line adds none', async ({
+      page,
+    }) => {
+      const { id, row } = await open(page, mode, '```js\n  ab\n```')
+      await clickInto(page, row.locator('pre'))
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('c')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.type('X')
+      await blurEditors(page)
+      await expect(page.getByText('after', { exact: false }).filter({ hasText: 'X' })).toBeVisible()
+      await expect.poll(() => stored(page, id)).toBe('```js\n  ab\n  c\n```')
+    })
+
     test('Shift+Tab with only the indent of a line of code selected takes it off', async ({
       page,
     }) => {
@@ -243,6 +258,26 @@ for (const mode of MODES) {
       await expect
         .poll(() => stored(page, id))
         .toBe('| h1 | h2 | h3 |\n| --- | --- | --- |\n| a | Yb | c |\n| d | Xe | f |')
+    })
+
+    test('Up leaves a table from any cell of its first row, Down from any of its last', async ({
+      page,
+    }) => {
+      const { id, row } = await open(page, mode, PEOPLE)
+      await clickInto(page, cell(row, 'Ben'))
+      await clickInto(page, cell(row, 'Ben'))
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('End')
+      await page.keyboard.type('Y')
+      await expect(page.getByText('afterY', { exact: true })).toBeVisible()
+      await clickInto(page, cell(row, 'Phone'))
+      await clickInto(page, cell(row, 'Phone'))
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('End')
+      await page.keyboard.type('X')
+      await expect(page.getByText('beforeX', { exact: true })).toBeVisible()
+      await blurEditors(page)
+      expect(await stored(page, id)).toBe(PEOPLE)
     })
 
     test('the controls around a table cover none of its cells', async ({ page }) => {
@@ -319,6 +354,29 @@ test.describe('equations and the keys between blocks @editor', () => {
     await blurEditors(page)
     await expect.poll(() => stored(page, id)).toBe('$$\nab\n$$')
   })
+})
+
+test('Down in a table or code that ends the page in Blocks mode writes on under it @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const { pageId, ids } = await seedPage(page, 'Ends in a table', [
+    [0, 'before'],
+    [0, PEOPLE],
+  ])
+  await openPageByTitle(page, 'Ends in a table')
+  const row = page.locator(`[data-testid="sortable-block"][data-block-id="${ids[1]}"]`)
+  await clickInto(page, cell(row, 'Ben'))
+  await clickInto(page, cell(row, 'Ben'))
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.type('```js ')
+  await page.keyboard.type('x')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.type('under')
+  await blurEditors(page)
+  await expect
+    .poll(() => backendTexts(page, pageId))
+    .toEqual(['before', PEOPLE, '```js\nx\n```', 'under'])
 })
 
 test.describe('code at rest @editor', () => {

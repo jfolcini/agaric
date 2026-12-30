@@ -343,6 +343,25 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
       }
     return {
       ...parent,
+      // The new line starts under the text of the one above. The spaces of a line with nothing
+      // else on it go, so two blank lines still leave the code where it is indented.
+      Enter: (props) => {
+        const { $from, $to, from, to, empty } = this.editor.state.selection
+        if ($from.parent.type !== this.type || !$from.sameParent($to)) return false
+        const before = $from.parent.textContent.slice(0, $from.parentOffset)
+        const line = before.slice(before.lastIndexOf('\n') + 1)
+        const indent = /^[ \t]*/.exec(line)?.[0] ?? ''
+        const blank = indent === line ? indent.length : 0
+        const atEnd = $from.parentOffset === $from.parent.content.size
+        if (empty && atEnd && before.slice(0, before.length - blank).endsWith('\n\n')) {
+          if (blank > 0) this.editor.commands.deleteRange({ from: from - blank, to })
+          return parent['Enter']?.(props) ?? false
+        }
+        return this.editor.commands.command(({ tr }) => {
+          tr.insertText(`\n${indent}`, from - blank, to).scrollIntoView()
+          return true
+        })
+      },
       Tab: indents('Tab'),
       'Shift-Tab': (props) => {
         // TipTap would put back an empty text node, which throws: take the line's indent off.
@@ -642,6 +661,8 @@ export function contentExtensions(o: ContentExtensionOptions) {
     CodeBlockWithShortcut.configure({
       lowlight,
       HTMLAttributes: { dir: 'ltr' },
+      // It looks for a next line inside the block alone and adds one; both editors go to the next block.
+      exitOnArrowDown: false,
       enableTabIndentation: true,
       tabSize: 2,
     }),
