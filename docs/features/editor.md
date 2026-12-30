@@ -322,7 +322,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
   A selected card shows over the ones it overlaps.
   Each move, resize or restyle is one undo step, and the message of an undo names it.
-  Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, code and formulas stay as they are.
+  Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code and `$$` formulas stay as they are.
 - **Tasks on cards**: a card shows its block's checkbox, a done or cancelled one struck through, with its priority and dates under the text.
   They are there to read: tick a task or change its date in the Blocks view.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.

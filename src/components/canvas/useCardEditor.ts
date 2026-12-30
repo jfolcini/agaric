@@ -79,16 +79,20 @@ export interface CardEditor extends CardEditing {
 }
 
 const NUMBERED = /^\d+\./
+const CALLOUT = /^\s*>\s\[!/
+
+/** `line` without what puts it in a quote, the indent after that kept; itself in none. */
+const unquoted = (line: string): string =>
+  CALLOUT.test(line) ? stripBlockMarker(line.trimStart()) : line.replace(/^(\s*)>(?:\s|$)/, '$1')
 
 /**
- * A line of Markdown without what makes it a heading, a list item or a quote. Its indent stays, and
- * what says something as text too: a numbered item's number and a task's box.
+ * A line of Markdown without what makes it a heading or a list item. Its indent stays, and what
+ * says something as text too: a numbered item's number and a task's box.
  */
 function unmarked(line: string): string {
   const text = line.trimStart()
   if (NUMBERED.test(text)) return line
-  const indent = line.slice(0, line.length - text.length)
-  return indent + (text === '>' ? '' : stripBlockMarker(text))
+  return line.slice(0, line.length - text.length) + stripBlockMarker(text)
 }
 
 const isMathFence = (line: string): boolean => line.trim() === '$$'
@@ -97,22 +101,29 @@ const isMathFence = (line: string): boolean => line.trim() === '$$'
 function verbatimEnd(line: string): ((line: string) => boolean) | null {
   const fence = documentFenceOpener(line)
   if (fence !== null) return (later) => closesFence(later, fence)
-  return isMathFence(unmarked(line)) ? isMathFence : null
+  return isMathFence(stripBlockMarker(line.trimStart())) ? isMathFence : null
 }
 
 /**
  * `text` as one block's inline content: each line's inline Markdown, a line break between lines. The
- * lines of code and of display math keep every sign.
+ * lines of code and of display math keep every sign but that of a quote around them.
  */
 function asLines(text: string): InlineNode[] {
   const nodes: InlineNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
-  let ends: ((line: string) => boolean) | null = null
+  let verbatim: { ends: (line: string) => boolean; quoted: boolean } | null = null
   for (const [at, line] of lines.entries()) {
     if (at > 0) nodes.push({ type: 'hardBreak' })
-    nodes.push(...parseLine(ends === null ? unmarked(line) : line))
-    if (ends === null) ends = verbatimEnd(line)
-    else if (ends(line)) ends = null
+    const inner = unquoted(line)
+    if (verbatim === null) {
+      nodes.push(...parseLine(unmarked(inner)))
+      const ends = verbatimEnd(inner)
+      if (ends !== null) verbatim = { ends, quoted: inner !== line }
+      continue
+    }
+    const kept = verbatim.quoted ? inner : line
+    nodes.push(...parseLine(kept))
+    if (verbatim.ends(kept)) verbatim = null
   }
   return nodes
 }
