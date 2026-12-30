@@ -2,7 +2,7 @@ import * as React from 'react'
 
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { isEditableTarget } from '@/lib/keyboard-config/match'
-import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
+import { openWindowCount, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
 
 /**
  * Keyboard shortcut handler for the Sidebar primitive.
@@ -29,6 +29,9 @@ export function useSidebarKeyboard(toggleSidebar: () => void): void {
       if (target?.isContentEditable || target?.getAttribute?.('contenteditable') === 'true') return
       // A plain field has no bold, but types a key the shortcut was rebound to without a modifier.
       if (isEditableTarget(target) && !event.ctrlKey && !event.metaKey) return
+      // On a narrow window it closes its own sheet.
+      const own = document.querySelector('[data-slot="sidebar"][data-state="open"]') ? 1 : 0
+      if (openWindowCount() > own) return
       event.preventDefault()
       toggle()
     }

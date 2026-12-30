@@ -23,6 +23,7 @@ import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { INTERACTIONS, traceInteraction } from '@/lib/observability'
+import { openWindowCount } from '@/lib/overlay-events'
 import { consumePrefetchedPageSubtree } from '@/lib/prefetch-page-subtree'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { stopReading } from '@/lib/speech/read-aloud'
@@ -72,8 +73,8 @@ export function storeOwnsBlock(
 
 /**
  * Register a `document` listener whose handler runs only when `store` owns
- * `blockId` ({@link storeOwnsBlock}), so the ownership gate cannot be forgotten at
- * a call site. `blockId` is captured at registration and reaches `handler`
+ * `blockId` ({@link storeOwnsBlock}) and no window covers the page, so neither gate can be
+ * forgotten at a call site. `blockId` is captured at registration and reaches `handler`
  * narrowed to `string`. Returns the cleanup; return it from a `useEffect`.
  */
 export function addOwnedBlockListener<K extends keyof DocumentEventMap>(
@@ -84,7 +85,7 @@ export function addOwnedBlockListener<K extends keyof DocumentEventMap>(
   options?: boolean | AddEventListenerOptions,
 ): () => void {
   const listener = (event: DocumentEventMap[K]): void => {
-    if (!storeOwnsBlock(store, blockId)) return
+    if (!storeOwnsBlock(store, blockId) || openWindowCount() > 0) return
     handler(event, blockId)
   }
   document.addEventListener(type, listener, options)
@@ -621,6 +622,22 @@ function unregisterPageStore(pageId: string, store: StoreApi<PageBlockState>): v
  */
 export function getPageStore(pageId: string): StoreApi<PageBlockState> | undefined {
   return pageBlockSlots.get(pageId)?.store
+}
+
+/**
+ * The block being typed in and the store of its page: `focusedBlockId` of the tree of `own`, or a
+ * block of another page, open in an embed there.
+ */
+export function typedBlock(
+  focusedBlockId: string | null,
+  own: StoreApi<PageBlockState>,
+): { blockId: string; pageStore: StoreApi<PageBlockState> } | null {
+  if (focusedBlockId !== null) return { blockId: focusedBlockId, pageStore: own }
+  const embedded = useBlockStore.getState().focusedBlockId
+  for (const { store } of pageBlockSlots.values()) {
+    if (storeOwnsBlock(store, embedded)) return { blockId: embedded, pageStore: store }
+  }
+  return null
 }
 
 /** Every mounted page store, one per pageId. */

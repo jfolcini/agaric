@@ -2373,6 +2373,7 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
             }),
             aggregates: args.aggregate,
             in_groups: Vec::new(),
+            week_starts_sunday: false,
         },
     )
     .await?;

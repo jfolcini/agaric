@@ -611,6 +611,69 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     })
   })
 
+  it('opens the line a middle click is on, and pastes the text selected last where it is', async () => {
+    const chosen = runScopedMarker('wdio-mid-closed')
+    const line = runScopedMarker('wdio-mid-below')
+    await openNewPage()
+    await typeMarkerVerified(line)
+    await browser.keys(['Escape'])
+    await browser.execute((text: string) => {
+      const field = document.createElement('input')
+      field.id = 'other-program'
+      field.value = text
+      document.body.append(field)
+      field.focus()
+    }, chosen)
+    await browser.keys(['Control', 'a'])
+    await browser.waitUntil(async () => (await invoke('read_primary_selection')) === chosen, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the selected text never became the primary selection',
+    })
+    await browser.execute(() => document.getElementById('other-program')?.remove())
+
+    await expect($(EDITOR)).not.toExist()
+    await middleClick('.block-static')
+    await browser.waitUntil(
+      async () => (await $(EDITOR).isExisting()) && (await $(EDITOR).getText()).includes(chosen),
+      {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: 'the middle click did not paste into the closed line',
+      },
+    )
+    // The click was a few letters in.
+    const text = await $(EDITOR).getText()
+    expect(text.replace(chosen, '')).toBe(line)
+    expect(text.startsWith(chosen) || text.endsWith(chosen)).toBe(false)
+  })
+
+  it('undoes what was typed and pasted in the page’s title with Ctrl+Z', async () => {
+    await copyFromField({ 'text/plain': 'pasted' })
+    const title = $('[role="textbox"][aria-label="Page title"]')
+    await title.click()
+    await browser.keys(['End'])
+    const before = await title.getText()
+    await browser.keys(' typed'.split(''))
+    await browser.keys(['Control', 'v'])
+    await browser.waitUntil(async () => (await title.getText()).includes('typedpasted'), {
+      timeout: ACTION_TIMEOUT,
+    })
+    await browser.keys(['Control', 'z'])
+    await browser.waitUntil(async () => (await title.getText()).endsWith('typed'), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+Z did not take back the paste',
+    })
+    await browser.keys(['Control', 'z'])
+    await browser.waitUntil(async () => (await title.getText()) === before, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+Z did not take back the typing',
+    })
+    await browser.keys(['Control', 'Shift', 'z'])
+    await browser.waitUntil(async () => (await title.getText()).endsWith('typed'), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+Shift+Z did not bring the typing back',
+    })
+  })
+
   it('attaches a file copied in a file manager (#8033)', async () => {
     const line = runScopedMarker('wdio-file-line')
     const file = path.join(appVaultDir(), 'copied leaf.txt')

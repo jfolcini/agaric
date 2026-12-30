@@ -167,6 +167,7 @@ beforeEach(() => {
   mockedUseIsMobile.mockReturnValue(false)
   mockedUseIsTouch.mockReturnValue(false)
   useNavigationStore.setState({ currentView: 'journal', pendingSettingsTab: null })
+  useJournalStore.setState({ mode: 'daily', currentDate: new Date() })
   useBootStore.setState({ state: 'ready', error: null, boot: noopBoot })
   useSpaceStore.setState({
     currentSpaceId: 'SPACE_TEST',
@@ -383,6 +384,15 @@ describe('WelcomeModal', () => {
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
       expect(keepsLetter()).toBe(true)
+    })
+
+    it('are the app’s again in a week, whose days get no line by themselves', async () => {
+      useJournalStore.setState({ mode: 'weekly' })
+      render(<WelcomeModal />)
+
+      pressEscape()
+
+      await waitFor(() => expect(keepsLetter()).toBe(false), { timeout: 1000 })
     })
 
     it('stay the app’s when the close leads to Settings', () => {

@@ -100,6 +100,7 @@ async fn paged(pool: &SqlitePool, sort: &[SortKey], limit: i64) -> Vec<usize> {
                 group_by: None,
                 aggregates: Vec::new(),
                 in_groups: Vec::new(),
+                week_starts_sunday: false,
             },
         )
         .await

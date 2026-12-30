@@ -14,6 +14,7 @@ import {
   formatDateDisplay,
   formatFullDate,
   formatJournalTitle,
+  formatMonthOf,
   formatNearDay,
   formatRelativeDay,
   formatWeekOf,
@@ -371,6 +372,30 @@ describe('formatWeekOf', () => {
   it('on New Year’s Day the week that began last year is still this one', () => {
     expect(formatWeekOf('2026-12-28', '2027-01-01')).toBe('This week')
     expect(formatWeekOf('2026-12-28', '2027-01-03')).toBe('This week')
+  })
+})
+
+describe('formatWeekOf a week that starts on a Sunday', () => {
+  it('is this one from its Sunday to its Saturday', () => {
+    const names = (today: string) =>
+      ['2026-12-27', '2027-01-03'].map((day) => formatWeekOf(day, today))
+    expect(names('2026-12-27')).toEqual(['This week', 'Next week'])
+    expect(names('2027-01-02')).toEqual(['This week', 'Next week'])
+    expect(names('2027-01-03')[1]).toBe('This week')
+  })
+})
+
+describe('formatMonthOf', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it.each([
+    ['en', 'December 2026'],
+    ['pt', 'Dezembro de 2026'],
+  ])('names a month in full (%s)', async (lng, name) => {
+    await i18n.changeLanguage(lng)
+    expect(formatMonthOf('2026-12')).toBe(name)
   })
 })
 

@@ -1016,10 +1016,10 @@ describe('#4156: an emphasis span wrapping only whitespace', () => {
   it.each([
     ['underline', doc(paragraph(underline(' y'))), '<u> y</u>', doc(paragraph(underline(' y')))],
     [
-      'italic+code, where code is exclusive',
+      'italic+code',
       doc(paragraph(text(' y', [{ type: 'italic' }, { type: 'code' }]))),
-      '`  y `',
-      doc(paragraph(code(' y'))),
+      '*`  y `*',
+      doc(paragraph(text(' y', [{ type: 'italic' }, { type: 'code' }]))),
     ],
   ])('%s keeps the space inside', (_label, d, expected, reparsed) => {
     const md = serialize(d)
