@@ -686,6 +686,40 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
     expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['one!', 'last'])
   })
 
+  /** Copy or cut block `index` of the page, one line, as the menu does. */
+  const byMenu = (ed: Editor, index: number, cut: boolean) =>
+    copyPageBlocks(ed.view, [rowsOf(ed.state.doc)[index]?.[0] as string], cut)
+  /** The same by a key, its words selected. */
+  const byKey = async (ed: Editor, index: number, cut: boolean) => {
+    const end = ed.state.doc.child(index).textContent.length
+    ed.commands.setTextSelection({ from: posIn(ed, index, 0), to: posIn(ed, index, end) })
+    send(ed, cut ? 'cut' : 'copy', new DataTransfer())
+  }
+
+  it.each([
+    ['the menu, as a block of its own', byMenu, 'last', 1],
+    ['a key, as words of the block pasted into', byKey, 'samelast', 0],
+  ])('stay away once a block that reads the same is copied: %s', async (_, take, text, blocks) => {
+    const { ed } = openRows([
+      ['same', 0],
+      ['last', 0],
+      ['same', 0],
+    ])
+    const [, last, twin] = rowsOf(ed.state.doc).map(([id]) => id)
+    await take(ed, 0, true)
+    const left = ed.state.doc.childCount
+    await take(ed, left - 1, false)
+    ed.commands.setTextSelection(posIn(ed, left - 2, 0))
+
+    pasteCopied(ed)
+
+    expect(rowsOf(ed.state.doc).slice(left - 2)).toEqual([
+      [last, 0, text],
+      [twin, 0, 'same'],
+    ])
+    expect(routed).toHaveLength(blocks)
+  })
+
   it('go to the block path as a copy when pasted again', async () => {
     const page = openRows([
       ['cut', 0],

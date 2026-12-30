@@ -154,6 +154,11 @@ const exampleOutline = (today: string, touch = false): string[] => [
   '  Done? Delete this page from its ⋮ menu.',
 ]
 
+afterEach(() => {
+  // What is typed as the welcome closes is kept for some seconds, until a press of the pointer.
+  fireEvent.pointerDown(document.body)
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
@@ -323,11 +328,6 @@ describe('WelcomeModal', () => {
 
     const pressEscape = () =>
       fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-
-    afterEach(() => {
-      // A press of the pointer ends the keeping, which else goes on for some seconds.
-      fireEvent.pointerDown(document.body)
-    })
 
     // `fireEvent` only: `userEvent` waits for the timer that gives the caret back.
     it.each([
