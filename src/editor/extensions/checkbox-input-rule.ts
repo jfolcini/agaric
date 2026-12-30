@@ -16,17 +16,22 @@
  * (`- [ ] ` matched in one shot, e.g. applyInputRules) still hits the direct
  * rule. Text that comes in one piece with the checkbox's space, as a phone's
  * keyboard sends it, stays after it.
+ *
+ * Ctrl+Z gives the checkbox back as text, and with it the state the block had (`onCheckbox(null)`).
  */
 
 import { Extension, InputRule } from '@tiptap/core'
+import { isHistoryTransaction } from '@tiptap/pm/history'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import { type EditorState, TextSelection } from '@tiptap/pm/state'
 
-import { MarkerBefore } from '@/editor/extensions/typed-marker'
+import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 import type { TodoState } from '@/lib/task-states'
 import { taskStateFromMarker } from '@/lib/task-states'
 
 export interface CheckboxInputRuleOptions {
-  onCheckbox: ((state: TodoState) => void) | null
+  /** The typed state; `null` puts back the one the block had before it. */
+  onCheckbox: ((state: TodoState | null) => void) | null
 }
 
 /** A checkbox of the shared alphabet and its space; group 1 is the marker. */
@@ -52,9 +57,19 @@ function checkboxLength({ selection: { $from } }: EditorState): number {
   return STARTS_RE.exec(before)?.[0].length ?? 0
 }
 
+/** Whether the block, a whole document, starts with a checkbox as text. */
+function startsWithCheckbox(doc: PMNode): boolean {
+  let text = doc.firstChild
+  while (text && !text.isTextblock) text = text.firstChild
+  return text !== null && STARTS_RE.test(text.textContent)
+}
+
+/** The document is its one block. */
+const THE_BLOCK = ''
+
 export const CheckboxInputRule = Extension.create<
   CheckboxInputRuleOptions,
-  { before: MarkerBefore }
+  { before: MarkerBefore; given: GivenByMarker<TodoState | null> }
 >({
   name: 'checkboxInputRule',
 
@@ -63,7 +78,10 @@ export const CheckboxInputRule = Extension.create<
   },
 
   addStorage() {
-    return { before: new MarkerBefore((state) => checkboxLength(state) > 0) }
+    return {
+      before: new MarkerBefore((state) => checkboxLength(state) > 0),
+      given: new GivenByMarker(),
+    }
   },
 
   addProseMirrorPlugins() {
@@ -77,7 +95,9 @@ export const CheckboxInputRule = Extension.create<
       storage.before.isIn(state, editor.state) ? 0 : checkboxLength(state)
     const fire = (match: RegExpMatchArray): void => {
       const todoState = taskStateFromMarker(match[1] || ' ')
-      if (todoState) this.options.onCheckbox?.(todoState)
+      if (!todoState) return
+      storage.given.give(THE_BLOCK, null, todoState)
+      this.options.onCheckbox?.(todoState)
     }
 
     // Direct path: `- [ ] ` matched at the start of a textblock that was
@@ -134,5 +154,17 @@ export const CheckboxInputRule = Extension.create<
     })
 
     return [directRule, bareRule]
+  },
+
+  onTransaction({ transaction }) {
+    const { given } = this.storage
+    if (!transaction.docChanged) {
+      // How `mount` empties the history: what this held was the last block's.
+      if (isHistoryTransaction(transaction)) given.forget()
+      return
+    }
+    for (const [, state] of given.changed(transaction, this.editor.state, startsWithCheckbox)) {
+      this.options.onCheckbox?.(state)
+    }
   },
 })

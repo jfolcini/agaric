@@ -7,7 +7,13 @@
 
 import { Extension } from '@tiptap/core'
 import { closeHistory, undo } from '@tiptap/pm/history'
-import { type EditorState, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
+import {
+  type EditorState,
+  Plugin,
+  type Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 
 const EMPHASIS = [['italic'], ['bold'], ['bold', 'italic']]
 
@@ -20,13 +26,20 @@ const MARKS_OF: Readonly<Record<string, ReadonlyArray<readonly string[]>>> = {
   '=': [['highlight']],
 }
 
+/** The selection; for Ctrl+A, which selects around the text too, all of the text. */
+function selectedText({ selection, doc }: EditorState): Selection {
+  if (selection.from > 0 || selection.to < doc.content.size || 'node' in selection) return selection
+  const { from } = TextSelection.atStart(doc)
+  return TextSelection.create(doc, from, TextSelection.atEnd(doc).to)
+}
+
 /** What the selection holds without the spaces at its ends, in one block of text, or null. */
 function selectedWords(state: EditorState): { from: number; to: number } | null {
-  const { selection, doc } = state
+  const selection = selectedText(state)
   const { $from, $to } = selection
   if (selection.empty || !('$cursor' in selection) || !$from.sameParent($to)) return null
   if ($from.parent.type.spec.code) return null
-  const text = doc.textBetween(selection.from, selection.to, undefined, '\uFFFC')
+  const text = state.doc.textBetween(selection.from, selection.to, undefined, '\uFFFC')
   const from = selection.from + text.length - text.trimStart().length
   const to = selection.to - (text.length - text.trimEnd().length)
   return from < to ? { from, to } : null
@@ -79,6 +92,8 @@ export const WrapSelection = Extension.create({
       new Plugin({
         props: {
           handleTextInput(view, from, to, text) {
+            // A dead key's sign is on its way to a letter: `~` and a make ã.
+            if (view.composing) return false
             const { selection, doc } = view.state
             if (from !== selection.from || to !== selection.to) return false
             const before = last

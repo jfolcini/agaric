@@ -756,7 +756,7 @@ export interface RovingEditorOptions {
   /** Execute a selected slash command. */
   onSlashCommand?: (item: PickerItem) => void
   /** Called when a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`, after `- ` or bare) is typed at the block's start. */
-  onCheckbox?: ((state: TodoState) => void) | null
+  onCheckbox?: ((state: TodoState | null) => void) | null
   /** What makes the block below the focused one, as Enter does, once `---` made that a divider; null where none can. */
   nextBlock?: (() => (() => void) | null) | undefined
   /** Called when the block-level `1. ` / `- ` list-marker syntax is detected during typing (#4552). */
@@ -1092,7 +1092,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         ? [
             // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `onCheckboxRef` fires when a typed markdown checkbox pattern (`[ ]`, `[/]`, `[x]`, `[-]`) completes; see #4406
             CheckboxInputRule.configure({
-              onCheckbox: (state: TodoState) => onCheckboxRef.current?.(state),
+              onCheckbox: (state: TodoState | null) => onCheckboxRef.current?.(state),
             }),
             // Block-level `1. ` / `- ` list-marker syntax. Its
             // bullet rule excludes a leading `[` precisely so it never competes
