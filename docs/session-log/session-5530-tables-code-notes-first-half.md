@@ -16,6 +16,7 @@ The first 16 entries under *Tables, code, equations, footnotes* of #8046. One wa
 - A code block's third Enter reads two line breaks before the caret; with the indent kept, the blank lines would hold spaces. Enter on a line of spaces alone takes them off.
 - ProseMirror's tables leave Shift+arrow at the edge to the browser, which starts a new selection in the first heading. The key is taken there.
 - The mermaid view shows its source while the selection is in it, and a document just opened has its selection at its start. It asks for the editor's focus too.
+- The production build rewrote `:dir()` into a list of languages, which never matches a `dir="auto"` direction, while the dev server left it alone: the fade of a right-to-left table was right in one and wrong in the other. `vite.config.ts` keeps the selector now.
 
 ## Tests
 
