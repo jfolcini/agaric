@@ -29,6 +29,8 @@ test('a date page created from the block date picker shows in Day mode @editor @
   await expect(popup).toBeVisible()
   await popup.locator(`[role="gridcell"][data-day="${TARGET}"] button`).click()
   await expect(popup).toBeHidden()
+  // The link goes in once the page is made; the editor left before then has nowhere to put it.
+  await expect(page.locator('[data-testid="block-editor"]').getByText(TARGET)).toBeVisible()
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Next day' }).click()

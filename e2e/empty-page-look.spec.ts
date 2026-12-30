@@ -102,6 +102,8 @@ test.describe('an empty page looks the same in both editing modes @editor @pages
       const frame = scope.locator(FRAME)
       const line = frame.locator('p.is-editor-empty')
       await expect(line).toHaveAttribute('data-placeholder', ASK)
+      // An empty page takes the caret a frame after it shows.
+      await expect(frame.getByRole('textbox')).toBeFocused()
       await blurEditors(page)
       expect(await painted(line)).toBe(`"${ASK}"`)
       await expect(frame).toHaveCSS('border-top-color', TRANSPARENT)
