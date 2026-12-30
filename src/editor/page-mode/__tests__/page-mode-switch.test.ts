@@ -74,6 +74,13 @@ describe('placeToOpen', () => {
     expect(placeToOpen(asked)).toBeNull()
   })
 
+  it('is the block at the top of a zoomed tree with nothing scrolled, as page mode shows the page', () => {
+    scroller(
+      '<div data-slot="mode-swap-outgoing"><a data-zoom-crumb="Z"></a><li data-block-id="Z" data-box="60 90"></li></div>',
+    )
+    expect(placeToOpen(asked)).toEqual({ blockId: 'Z', top: 10 })
+  })
+
   it('is the place asked for where page mode takes over from no tree', () => {
     scroller('<div data-page-block-id="A" data-box="60 90"></div>').scrollTop = 40
     expect(placeToOpen(asked)).toBe(asked)

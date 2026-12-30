@@ -173,6 +173,9 @@ export class PageGutter {
   }
 }
 
+/** Fired on the grip's button as it hides, for its tooltip (`PageGripTip`). */
+export const GRIP_HIDDEN = 'griphidden'
+
 /** The editor's one grip, placed on the block under the pointer. */
 export class PageGrip {
   /** Its frame, a sibling of the editor's root, on which a press starts a drag. */
@@ -372,7 +375,9 @@ export class PageGrip {
     this.frame = 0
     this.block?.removeAttribute(GRIP_ON)
     this.block = null
+    if (this.element.hidden) return
     this.element.hidden = true
+    this.button.dispatchEvent(new Event(GRIP_HIDDEN))
   }
 
   private readonly click = (): void => {

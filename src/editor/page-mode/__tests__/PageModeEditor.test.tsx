@@ -2088,14 +2088,23 @@ describe('PageModeEditor tasks (#5743)', () => {
   it('the grip shows block mode’s tooltip, and a click on it still opens the menu', async () => {
     const { pageId } = seedPage(['first'])
     const { container } = renderPageMode(pageId)
-    await editorIn(container)
+    const editor = await editorIn(container)
     fireEvent.pointerMove(container.querySelector('[data-page-block-id]') as HTMLElement)
 
     const tip = await screen.findByTestId('page-grip-tip')
     fireEvent.pointerMove(tip, { pointerType: 'mouse' })
     expect(await screen.findByRole('tooltip')).toHaveTextContent(t('block.reorderTip'))
 
-    fireEvent.click(tip)
+    // A key hides the grip, and with it the tooltip.
+    act(() => editor.view.dispatch(editor.state.tr.insertText('x', at(editor, 0, 0))))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+
+    const block = container.querySelector('[data-page-block-id]') as HTMLElement
+    fireEvent.pointerMove(block)
+    await waitFor(() => {
+      expect(block).toHaveAttribute('data-page-grip-on')
+    })
+    fireEvent.click(screen.getByTestId('page-grip-tip'))
     expect(await screen.findByRole('menu')).toBeInTheDocument()
   })
 
@@ -2115,23 +2124,33 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(backendState(ids[1] as string)).toBeNull()
   })
 
-  it('a marker that comes in with other text becomes the task with the caret still in the block', async () => {
-    const { pageId, ids } = seedPage(['first', ''])
+  it('a marker that comes in with other text, not pasted, stays text while the caret is in the block', async () => {
+    const { pageId, ids } = seedPage(['first', 'about [ ] milk'])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
+    const save = () =>
+      act(async () => {
+        await flushActiveDraft()
+      })
+
     act(() => editor.view.focus())
-
-    typeAt(editor, 1, 0, '[ ] buy milk #na')
-
-    await waitFor(() => {
-      expect(backendState(ids[1] as string)).toBe('TODO')
+    // Enter in front of brackets that are text.
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 6))
     })
-    await waitFor(() => {
-      expect(docTexts(editor)).toEqual(['first', 'buy milk #na'])
-    })
-    expect(backendText(ids[1] as string)).toBe('buy milk #na')
-    expect(editor.state.selection.$from.index(0)).toBe(1)
-    await checkbox(container, ids[1] as string)
+    press(editor, 'Enter')
+    await save()
+    expect(docTexts(editor)).toEqual(['first', 'about ', '\\[ \\] milk'])
+    act(() => void editor.commands.undo())
+    await save()
+    expect(docTexts(editor)).toEqual(['first', 'about \\[ \\] milk'])
+    expect(backendState(ids[1] as string)).toBeNull()
+
+    // What a phone's keyboard brings while it composes.
+    typeAt(editor, 0, 0, '[ ] be ')
+    await save()
+    expect(docTexts(editor)[0]).toBe('\\[ \\] be first')
+    expect(backendState(ids[0] as string)).toBeNull()
   })
 
   it('a marker typed and left while an earlier save runs becomes the task after the next one', async () => {
@@ -2380,7 +2399,7 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(backendText(ids[2] as string)).toBe('TODO later')
   })
 
-  it('pasted task lines each become a task once left', async () => {
+  it('pasted task lines each become a task, the last with the caret still in it', async () => {
     const { pageId, ids } = seedPage(['first', ''])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -2390,7 +2409,6 @@ describe('PageModeEditor tasks (#5743)', () => {
       editor.view.pasteText('- [ ] one\n[/] two')
     })
     const pasted = blockIdOf(editor.state.doc.child(2)) as string
-    caretTo(editor, 0)
 
     await waitFor(() => {
       expect(backendState(ids[1] as string)).toBe('TODO')
@@ -2401,6 +2419,7 @@ describe('PageModeEditor tasks (#5743)', () => {
     await waitFor(() => {
       expect(docTexts(editor)).toEqual(['first', 'one', 'two'])
     })
+    expect(editor.state.selection.$from.index(0)).toBe(2)
   })
 
   it('a marker whose state write is refused stays text, and says so', async () => {

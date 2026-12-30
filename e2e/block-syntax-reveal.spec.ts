@@ -328,7 +328,7 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
     // Page mode's Enter names the block before the backend has created it.
     await expect.poll(() => storedOnceCreated(page, id)).toBe('```js\nconst x = 42\nd\n```')
     await reopenPage(page, TITLE)
-    await expect(page.getByTestId('block-static')).toHaveCount(CONTENTS.length + 1)
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(CONTENTS.length + 1)
     expect(await stored(page, [id])).toEqual(['```js\nconst x = 42\nd\n```'])
   })
 
@@ -355,7 +355,7 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
     await expect.poll(() => stored(page, ids)).toEqual(saved)
     // The page reopens in blocks, the mode the setting gives it.
     await reopenPage(page, TITLE)
-    await expect(page.getByTestId('block-static')).toHaveCount(CONTENTS.length)
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(CONTENTS.length)
     expect(await stored(page, ids)).toEqual(saved)
   })
 })
@@ -414,7 +414,7 @@ test.describe('block syntax revealed around the cursor in block mode (#5691) @ed
     ]
     await expect.poll(() => stored(page, ids)).toEqual(saved)
     await reopenPage(page, TITLE)
-    await expect(page.getByTestId('block-static')).toHaveCount(CONTENTS.length)
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(CONTENTS.length)
     expect(await stored(page, ids)).toEqual(saved)
   })
 })

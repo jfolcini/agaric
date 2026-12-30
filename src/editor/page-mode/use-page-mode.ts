@@ -18,6 +18,7 @@ import { blockerIn, blockerMessage, type PageModeBlocker } from '@/editor/page-m
 import {
   type BlockCaret,
   type PageModeOpening,
+  placeForPage,
   placeToKeep,
   restoreScrollPlace,
   type ScrollPlace,
@@ -109,7 +110,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
     setOpening({
       pageId,
       cursor: focused === null ? null : (blockModeCaret(focused) ?? { blockId: focused, pos: 0 }),
-      place: placeToKeep(),
+      place: placeForPage(),
     })
     // The shortcut leaves the block focused: its blur commits it to the store page mode opens on.
     getActiveEditor()?.view.dom.blur()

@@ -299,6 +299,10 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     const left = async (locator: Locator) => (await locator.boundingBox())?.x ?? Number.NaN
     const taskText = await left(block(page, ids[0]).locator('.page-block-content'))
 
+    await pointAt(page, ids[1])
+    await grip(page).hover()
+    await expect(page.getByRole('tooltip')).toContainText('drag to move')
+
     await drag(page, ids[1], await lowerHalf(page, ids[0]), { dx: 72, hold: true })
     const bar = page.getByTestId('page-drop-indicator')
     await expect(bar).toBeVisible()

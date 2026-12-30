@@ -25,7 +25,7 @@ import { MarkerBefore, TakenMarkers } from '@/editor/extensions/typed-marker'
 import type { ListStyle } from '@/lib/list-style'
 
 const MARKER_RE = /^(?:\s*[-+*]|(\d+)\.)\s/
-/** Not on Enter, whose text is `\n`, and not a whole checkbox: `CheckboxInputRule`'s, or in page mode the save's. */
+/** Not on Enter, whose text is `\n`, and not a whole checkbox: `CheckboxInputRule`'s, or page mode's rule's. */
 const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]\]\s)|\d+\.\s)[^\n]*$/
 
 /** The marker `block`, a document of one block or a page mode block, starts with as text. */

@@ -68,9 +68,16 @@ export function placeToKeep(): ScrollPlace | null {
   return (scroller()?.scrollTop ?? 0) === 0 ? null : scrollPlace()
 }
 
+/** `placeToKeep` for page mode, which has no zoom: a zoomed block is a place too with nothing scrolled. */
+export function placeForPage(): ScrollPlace | null {
+  const zoomed = document.querySelector('#main-content [data-zoom-crumb]') !== null
+  return zoomed ? scrollPlace() : placeToKeep()
+}
+
 /** Where page mode opens: where the tree it takes over from shows the page by now (`ModeSwap`), else `asked`. */
 export function placeToOpen(asked: ScrollPlace | null): ScrollPlace | null {
-  return document.querySelector('[data-slot="mode-swap-outgoing"]') === null ? asked : placeToKeep()
+  const outgoing = document.querySelector('[data-slot="mode-swap-outgoing"]')
+  return outgoing === null ? asked : placeForPage()
 }
 
 /** Where block `blockId` starts in the view; null when it does not. */

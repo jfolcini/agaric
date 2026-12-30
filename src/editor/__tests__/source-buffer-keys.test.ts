@@ -271,6 +271,24 @@ describe('indent and dedent', () => {
     expect(typed()).toBe('- one **two** three<u>four</u>!')
   })
 
+  it('bold and italic at one caret go around each other, and come off one at a time', () => {
+    const ed = build([['', A]])
+    const typed = () => lines(ed)[0]?.[0]
+
+    press(ed, 'b', { ctrlKey: true })
+    press(ed, 'i', { ctrlKey: true })
+    ed.commands.insertContent('x')
+    expect(typed()).toBe('***x***')
+
+    ed.commands.setTextSelection({ from: at(ed, 0, 3), to: at(ed, 0, 4) })
+    press(ed, 'i', { ctrlKey: true })
+    expect(typed()).toBe('**x**')
+    press(ed, 'i', { ctrlKey: true })
+    expect(typed()).toBe('***x***')
+    press(ed, 'b', { ctrlKey: true })
+    expect(typed()).toBe('*x*')
+  })
+
   it('with Tab indents blocks off, Tab is left to the browser and the key set for it still indents', () => {
     writePreference(PREFERENCES.tabIndentsBlocks, false)
     const ed = build([

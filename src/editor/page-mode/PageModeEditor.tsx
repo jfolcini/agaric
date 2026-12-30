@@ -123,6 +123,7 @@ import {
 import {
   type BlockPathPaste,
   caretAtJoin,
+  isPaste,
   landOnBlockPath,
   mapPaste,
   pasteAsText,
@@ -1329,7 +1330,7 @@ function PageModeDocument({
       },
     }
 
-    /** Commit the task marker that came into the caret's block with other text; one typed is out of it already (`page-tasks.ts`). */
+    /** Commit the task marker a paste left in the caret's block. */
     const takePastedTask = (before: PMNode): void => {
       if (caretIn === null || gainsTask(caretIn, before, editor.state.doc) === false) return
       pastedTasks.add(caretIn)
@@ -1373,7 +1374,7 @@ function PageModeDocument({
             if (loaded !== null || !known) typedIn.set(id, loaded)
           }
         }
-        if (!undone) takePastedTask(transaction.before)
+        if (isPaste(transaction)) takePastedTask(transaction.before)
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
         timer = setTimeout(
