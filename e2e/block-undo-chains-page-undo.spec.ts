@@ -165,7 +165,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
 
     await page.keyboard.press('Control+z')
     // An undo that did not wait lands first, and the merge's entry then clears its redo.
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await answerHeld(page)
     await expect(rows(page)).toHaveCount(before)
     await expectEditing(page, GS_2)
@@ -187,7 +187,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     // Stored, but its command has not answered yet.
     await page.keyboard.press('Control+z')
     // However late the answer: the typing and its command are one step.
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await answerHeld(page)
     await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
     await expect(editor(page)).toHaveText(GS_3_TEXT)
@@ -239,7 +239,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await saveBlock(page, 'Escape')
     await expect.poll(() => stored(page, GS_1)).toBe('earlier edit')
     // Past the undo store's grouping window, so the edit is a step of its own.
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await focusBlockById(page, GS_3)
     await insertOutsideHistory(page)
 

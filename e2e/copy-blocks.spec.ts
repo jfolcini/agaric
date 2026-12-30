@@ -905,7 +905,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
         [alpha as string, 6],
         [delta as string, 3],
       ] as const
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
       await highlight(page, ends[upward ? 1 : 0], ends[upward ? 0 : 1])
       await page.keyboard.press('Delete')
       await expect.poll(() => stored(page, seeded.pageId)).toEqual(after)
@@ -1053,7 +1053,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     await expect(row(page, below).locator('img')).toBeVisible()
     const before = await stored(page, seeded.pageId)
     const remove = async (from: number, to: { x: number; y: number }) => {
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
       await pressAndDrag(page, await pointAt(text(page, first), from), to)
       await page.mouse.up()
       await expect.poll(() => highlighted(page)).toContain('line')
@@ -1150,7 +1150,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await page
         .locator(`li[data-block-id="${seeded.upper.ids[0]}"]`)
         .evaluate((el) => el.scrollIntoView({ block: 'center' }))
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
       const both = async () => [
         ...(await stored(page, seeded.upper.pageId)),
         ...(await stored(page, seeded.lower.pageId)),
@@ -1218,13 +1218,13 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await step(page, 'Control+Shift+z', () => expect.poll(both).toEqual(after))
       await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
       await page.keyboard.press('Escape')
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
 
       await remove()
       await focusBlockById(page, lower.ids[1] as string)
       await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
       await page.keyboard.press('Escape')
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
 
       await remove()
       await openWeek(page)
@@ -1273,7 +1273,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await page.keyboard.press('Delete')
       await expect.poll(both).toEqual(lines('upper ', 'keeps this'))
       await settleBackend(page)
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
       await page.keyboard.type('NEW')
       await focusBlockById(page, last)
       await expect.poll(both).toEqual(lines('upper NEW', 'keeps this'))
@@ -1380,7 +1380,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     }).toPass({ timeout: 30_000 })
     await dragTo(page, await pointAt(last, 4))
     await page.mouse.up()
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     // The system can take longer over the copy than the next key does.
     await page.evaluate(() => {

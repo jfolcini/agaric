@@ -67,13 +67,13 @@ async function capture(page: Page): Promise<void> {
   await expect(dialog.getByRole('textbox')).toHaveValue(NOTE)
   await page.keyboard.press('Control+Enter')
   await expect(dialog).toHaveCount(0)
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
 }
 
 /** Press Ctrl+Z where it takes nothing, and give what it could take the time to go. */
 async function undoNothing(page: Page): Promise<void> {
   await page.locator('body').press('Control+z')
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   await settleBackend(page)
 }
 
@@ -97,7 +97,7 @@ async function typed(page: Page, mode: 'block' | 'page') {
   const texts = () => backendTexts(page, pageId)
   await blurEditors(page)
   await expect.poll(texts).toEqual(['Hello there', 'Tail'])
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   return { pageId, first, texts }
 }
 
@@ -156,7 +156,7 @@ test('an option added and one renamed on a page leave the words typed before the
 
 /** The next Ctrl+Z after a change of its own finds nothing to undo, and the capture before it stays. */
 async function captureStays(page: Page): Promise<void> {
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   await undoNothing(page)
   expect(await trash(page)).not.toContain(NOTE)
 }
@@ -212,7 +212,7 @@ test('a view saved on the Pages list leaves a page deleted before it in the Tras
   await page.getByTestId('page-batch-trash-btn').click()
   await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash' }).click()
   await expect.poll(() => trash(page)).toEqual(['Old pier'])
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
 
   await page.getByRole('button', { name: /views/i }).first().click()
   await activePopover(page).getByRole('button', { name: 'Save current view…' }).click()
@@ -307,7 +307,7 @@ for (const mode of ['block', 'page'] as const) {
     await expect.poll(() => attached(page, first)).toEqual(['report.txt'])
     await blurEditors(page)
     await expect.poll(texts).toEqual(['Hello there, see the report', 'Tail'])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     await page.keyboard.press('Control+z')
     await expect.poll(() => attached(page, first)).toEqual([])

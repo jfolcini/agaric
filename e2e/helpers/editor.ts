@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import type { TodoState } from '@/lib/task-states'
 
+import { settleBackend } from './backend'
 import { afterFrame } from './navigation'
 
 /**
@@ -217,10 +218,12 @@ export async function blurEditors(page: Page) {
 /**
  * Writes closer than the undo group window join one undo step: the page's own entries by the
  * browser's clock, and the positional undo that an agent's or a peer's write falls back to by
- * the backend's op stamps, which `page.clock` does not reach. Called once a write has landed,
- * this waits the window out in real time, so the next write is a step of its own on both.
+ * the backend's op stamps, which `page.clock` does not reach. A write shows before it is
+ * answered, and its entry is stamped at the answer: this waits for that, and then the window out
+ * in real time, so the next write is a step of its own on both.
  */
-export async function outlastUndoGroup(): Promise<void> {
+export async function outlastUndoGroup(page: Page): Promise<void> {
+  await settleBackend(page)
   const landed = Date.now()
   await expect
     .poll(() => Date.now() - landed, { intervals: [100] })

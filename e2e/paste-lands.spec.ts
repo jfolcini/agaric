@@ -236,7 +236,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         await expect.poll(() => stored(page, pageId)).toEqual(pasted)
         await page.keyboard.type('!')
         await page.keyboard.press('Backspace')
-        await outlastUndoGroup()
+        await outlastUndoGroup(page)
       }
     })
   }
@@ -327,7 +327,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
       .poll(() => stored(page, pageId))
       .toEqual([[0, 'Hello world'], ...LIST, [0, 'next']])
     // Past the time in which an editor's own undo joins typing to what came before it.
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.type('!')
     await expect
       .poll(async () => (await stored(page, pageId))[3])
@@ -470,7 +470,7 @@ test.describe('Page mode pastes what the block editor would @editor @pages @mark
 
     const pasted = [[0, 'line'], ...outline]
     await expect.poll(() => stored(page, pageId)).toEqual(pasted)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+z')
     await expect.poll(() => stored(page, pageId)).toEqual([[0, 'line']])
     await page.keyboard.press('Control+Shift+z')
@@ -495,7 +495,7 @@ test.describe('Page mode pastes what the block editor would @editor @pages @mark
 
     const pasted = [[0, '- item- one\n  \\  \\- two']]
     await expect.poll(() => stored(page, pageId)).toEqual(pasted)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+z')
     await expect.poll(() => stored(page, pageId)).toEqual([[0, '- item']])
     await page.keyboard.press('Control+Shift+z')
@@ -705,7 +705,7 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
     const { todo_state } = await ipc<{ todo_state: string }>(page, 'get_block', { blockId: task })
     expect(todo_state).toBe('TODO')
     await expect(row(page, link)).toHaveText('see task')
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     await page.keyboard.press('Control+v')
 
@@ -836,7 +836,7 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
       [child, 1, 'its child'],
     ] as const
     await expectInPageMode(page, target.pageId, [see, typed, ...moved])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+z')
     await expectInPageMode(page, target.pageId, [see, typed])
     await page.keyboard.press('Control+Shift+z')
@@ -923,14 +923,14 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
 
     await menuPaste()
     await expectInPageMode(page, pageId, [left[0], [two, 0, 'two'], left[1]])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+z')
     await expectInPageMode(page, pageId, left)
 
     await copyElsewhere(page, LIST_TEXT, LIST_HTML)
     await menuPaste()
     await expect.poll(() => stored(page, pageId)).toEqual([[0, 'one'], ...LIST, [0, 'three']])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+z')
     await expectInPageMode(page, pageId, left)
   })
@@ -945,7 +945,7 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
 
     await page.keyboard.press('Control+v')
     await settledIds(page, target.pageId, 4)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+z')
 
     await expectInPageMode(page, target.pageId, [

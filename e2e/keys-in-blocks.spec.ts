@@ -370,7 +370,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     // The first takes the line's checkbox off, the second the empty task above, whose checkbox it gets.
     await page.keyboard.press('Backspace')
     await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Backspace')
 
     await expectStored(page, pageId, ['Pay rent {TODO}'])
@@ -428,7 +428,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await expectStored(page, pageId, ['', 'Beta'])
     await page.keyboard.press('Backspace')
     await expect.poll(() => style(ids[0] as string)).toBe(false)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Backspace')
     await expectStored(page, pageId, ['Beta'])
     await expect.poll(() => style(ids[0] as string)).toBe(true)
@@ -538,7 +538,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       [0, 'two'],
       [1, 'under two'],
     ])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await edit(page, 'Blocks', ids, 0, 'end')
     await page.keyboard.press('Delete')
     await expectStored(page, pageId, ['onetwo', '>under two'])
@@ -551,7 +551,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await edit(page, 'Blocks', ids, 0, 'end')
     await page.keyboard.type(' two')
     await expectStored(page, pageId, ['one two'])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await edit(page, 'Blocks', ids, 0, 0)
     await page.keyboard.press('Enter')
     await expectStored(page, pageId, ['', 'one two'])

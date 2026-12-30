@@ -84,7 +84,7 @@ async function addTypedBlock(page: Page, text: string): Promise<string> {
     (el) => el.closest('[data-testid="sortable-block"]')?.getAttribute('data-block-id') ?? '',
   )
   await expect.poll(() => storedText(page, id)).toBe('')
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   await page.keyboard.type(text)
   await blurEditors(page)
   await expect.poll(() => storedText(page, id)).toBe(text)
@@ -279,7 +279,7 @@ test.describe('Block-level undo/redo @editor', () => {
   }) => {
     await openGettingStarted(page)
     const id = await addTypedBlock(page, 'a line to delete')
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await deleteBlockViaContextMenu(page, row(page, id))
     await expect.poll(() => storedText(page, id)).toBeNull()
     await blurEditors(page)
@@ -373,7 +373,7 @@ test.describe('Block-level undo/redo @editor', () => {
     const countBefore = await rows(page).count()
     const gs3 = SEED_IDS.BLOCK_GS_3
     await setTodoFromMenu(page, gs3)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     const id = await addTypedBlock(page, 'three steps back')
 
     await page.evaluate(() => {
@@ -531,7 +531,7 @@ test.describe('Block-level undo/redo @editor', () => {
           ).parent_id,
       )
       .toBe(SEED_IDS.BLOCK_GS_2)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     // Dedent it back to root (Shift+Tab); editor is still open.
     await page.keyboard.press('Shift+Tab')

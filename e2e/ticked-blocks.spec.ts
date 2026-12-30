@@ -150,7 +150,7 @@ test.describe('Ticked blocks @editor', () => {
     await expect
       .poll(() => fields(page, 'todo_state'))
       .toEqual(['TODO', 'TODO', 'TODO', null, null])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Control+Shift+Digit2')
     await expect.poll(() => fields(page, 'priority')).toEqual(['2', '2', '2', null, null])
     await page.keyboard.press('Control+z')
@@ -358,7 +358,7 @@ test.describe('Ticked blocks on two days @editor @journal', () => {
     await expect.poll(async () => (await stored(page, id)).content).toBe(OTHER)
     await page.keyboard.press('Escape')
     await expect(selectedCheckboxes(page)).toHaveCount(0)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     return id
   }
   const tickRow = (page: Page, id: string) =>
@@ -391,7 +391,7 @@ test.describe('Ticked blocks on two days @editor @journal', () => {
     await page.keyboard.press('Control+z')
     await expect.poll(both).toEqual(before)
     await expect(row(page, TODAY).getByRole('checkbox', { name: /^Task/ })).toHaveCount(0)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     await page.keyboard.press('Delete')
     await expect(row(page, TODAY)).toHaveCount(0)

@@ -69,7 +69,7 @@ async function openEdited(page: Page, second = 'Tail') {
   await saveBlock(page, 'Escape')
   const texts = () => backendTexts(page, pageId)
   await expect.poll(texts).toEqual([TYPED, second])
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   return { pageId, first, last, texts }
 }
 
@@ -273,7 +273,7 @@ test('a bookmark, a property and a move of the Pages list come before a page del
   await activeDialog(page).getByRole('button', { name: 'Work', exact: true }).click()
   await expect(row(TITLE)).toHaveCount(0)
   await page.keyboard.press('Control+z')
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   expect(await read()).toEqual(steps[3])
 })
 

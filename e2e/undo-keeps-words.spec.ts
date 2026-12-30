@@ -98,7 +98,7 @@ test('one Ctrl+Z brings back a line emptied and left, and what was typed before 
   await page.keyboard.type(' there')
   await saveBlock(page, 'Escape')
   await expect.poll(texts).toEqual(['Hello there', 'Tail'])
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   const tail = page.getByTestId('sortable-block').filter({ hasText: 'Tail' })
   await tail.locator('.block-static').click()
   await page.keyboard.press('Control+a')

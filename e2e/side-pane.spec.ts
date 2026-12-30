@@ -108,7 +108,7 @@ async function openQuickNotesInBoth(page: Page): Promise<void> {
 async function openQuickNotesInThePaneSecond(page: Page): Promise<void> {
   await ipc(page, 'edit_block', { blockId: QN_1, toText: `Back to [[${PAGE_QN}]]` })
   await settleBackend(page)
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   await openPage(page, 'Quick Notes')
   await mainLink(page, QN_1).click({ modifiers: ['Shift'] })
   await expect(sidePane(page)).toHaveAccessibleName('Side pane: Quick Notes')
@@ -295,7 +295,7 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
     await blurEditors(page)
     await expect(mainRow(page, QN_2)).toHaveText(`${QN_2_TEXT} typed`)
     await expect(paneRow(page, QN_2)).toHaveText(`${QN_2_TEXT} typed`)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     await page.keyboard.press('Control+z')
     await expect(mainRow(page, QN_2)).toHaveText(QN_2_TEXT)
@@ -316,7 +316,7 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
     await page.keyboard.type(' typed')
     await blurEditors(page)
     await expect(paneRow(page, QN_2)).toHaveText(`${QN_2_TEXT} typed`)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     await page.keyboard.press('Control+z')
 
