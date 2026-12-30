@@ -417,6 +417,7 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
       await held
       await route.continue()
     })
+    await waitForBoot(page)
     const { pageId } = await seedPage(page, 'Dropped early', [[0, 'Read this today']])
     await openPageByTitle(page, 'Dropped early')
     await addDragSource(page, '', 'only ')
