@@ -108,7 +108,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'Enlace de la app copiado al portapapeles',
   'pageHeader.appLinkCopyFailed': 'No se ha podido copiar el enlace de la app',
 
-  'pageHeader.pageDeleted': 'Página eliminada',
   'pageHeader.deleteFailed': 'No se ha podido eliminar la página',
   'pageHeader.addBookmark': 'Añadir esta página a marcadores',
   'pageHeader.removeBookmark': 'Quitar esta página de marcadores',

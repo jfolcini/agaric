@@ -97,7 +97,7 @@ export function pageModeExtensions(options: PageModeExtensionOptions): Extension
     PageBlockIds.configure(options.mintId === undefined ? {} : { mintId: options.mintId }),
     PageKeys.configure({ onNavigate: options.onNavigate }),
     PageDividerRule,
-    PageBlockKeys,
+    PageBlockKeys.configure(options.tasks ? { duplicate: options.tasks.duplicate } : {}),
     PageRenderedKeys,
     ...(options.lists === undefined ? [] : [pageListKeys(options.lists)]),
     // After `pageListKeys` and at its priority: among equals the one registered

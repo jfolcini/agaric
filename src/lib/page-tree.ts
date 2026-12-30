@@ -52,10 +52,14 @@ export function descendantGlob(title: string): string {
   return `${title.replace(GLOB_SIGNIFICANT, '?')}/*`
 }
 
+/** The parts of a page's path. The slashes of an address (`https://…`) separate none. */
+export function pathParts(path: string): string[] {
+  return path.split(/\/(?<!:\/(?=\/)|:\/\/)/)
+}
+
 /** `path` with each part trimmed and the empty ones left out; empty when nothing remains. */
 export function cleanPath(path: string): string {
-  return path
-    .split('/')
+  return pathParts(path)
     .map((part) => part.trim())
     .filter((part) => part !== '')
     .join('/')
@@ -83,7 +87,7 @@ export function buildPageTree(
 
   for (const page of pages) {
     const path = page.content ?? 'Untitled'
-    const segments = path.split('/')
+    const segments = pathParts(path)
     let current = root
 
     for (let i = 0; i < segments.length; i++) {

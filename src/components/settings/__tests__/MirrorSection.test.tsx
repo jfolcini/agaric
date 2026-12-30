@@ -20,9 +20,16 @@ import {
   MIRROR_INGESTED_EVENT,
   MIRROR_PAUSED_EVENT,
 } from '@/hooks/useMirrorIngestEvents'
-import type { AppError, MirrorPending, MirrorPendingKind, MirrorStatus } from '@/lib/bindings'
+import type {
+  AppError,
+  MirrorPending,
+  MirrorPendingKind,
+  MirrorStatus,
+  Pause,
+} from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
@@ -91,7 +98,6 @@ function status(): MirrorStatus {
     supported: true,
     folder,
     paused: null,
-    folder_missing: false,
     diverged: [],
     failed: held.map((path) => ({ page_id: '', path, message: HOLD_REASON })),
     last_pass_ms: null,
@@ -267,15 +273,13 @@ describe('MirrorSection', () => {
   it('lists files changed outside Agaric, failures and the paused reason', async () => {
     folder = PICKED
     extra = {
-      paused: 'the mirror folder is missing',
+      paused: { kind: 'folder_missing' },
       diverged: [{ page_id: 'P1', path: 'Personal/Projects.md' }],
       failed: [{ page_id: 'P2', path: 'Personal/Meetings.md', message: 'permission denied' }],
     }
     await renderLoaded()
 
-    expect(
-      screen.getByText(t('data.mirrorPaused', { reason: 'the mirror folder is missing' })),
-    ).toBeInTheDocument()
+    expect(screen.getByText(`Paused: the folder ${PICKED} is missing`)).toBeInTheDocument()
     const diverged = screen.getByRole('list', { name: t('data.mirrorDivergedHeading') })
     expect(diverged).toHaveTextContent('Personal/Projects.md')
     const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
@@ -283,6 +287,38 @@ describe('MirrorSection', () => {
       t('data.mirrorFailedItem', { path: 'Personal/Meetings.md', message: 'permission denied' }),
     )
     expect(screen.queryByText(t('data.mirrorDivergedNone'))).toBeNull()
+  })
+
+  // The way out: choosing the folder again resumes a mirror of space folders,
+  // not a folder of notes opened in place.
+  it.each<[Pause, string | null, RegExp]>([
+    [{ kind: 'emptied' }, null, /is empty; choose it again/],
+    [{ kind: 'emptied' }, 'S1', /is empty; put its files back, or turn the mirror off$/],
+    [{ kind: 'restored' }, null, /a daily snapshot was restored.*choose the folder again/],
+    [{ kind: 'restored' }, 'S1', /a daily snapshot was restored.*open the folder of notes again/],
+    [{ kind: 'behind' }, null, /the vault is older.*choose the folder again/],
+    [{ kind: 'behind' }, 'S1', /the vault is older.*open the folder of notes again/],
+    [{ kind: 'other_device' }, null, /another device.*choose an empty folder/],
+    [{ kind: 'not_started', error: 'disk gone' }, null, /could not start: disk gone$/],
+  ])('says why it is paused and the way out: %o, adopted by %s', async (paused, space, words) => {
+    folder = PICKED
+    extra = { paused, adopted_space: space }
+    await renderLoaded()
+
+    expect(screen.getByText(/^Paused: /)).toHaveTextContent(words)
+  })
+
+  it('says why it is paused in the language the app is shown in', async () => {
+    folder = PICKED
+    extra = { paused: { kind: 'folder_missing' } }
+    await loadLocale('de')
+    await i18n.changeLanguage('de')
+    try {
+      await renderLoaded()
+      expect(screen.getByText(/^Pausiert: .* fehlt$/)).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('says so when no file has changed outside Agaric', async () => {
@@ -929,13 +965,13 @@ describe('MirrorSection', () => {
   it('reads its status again when the mirror pauses', async () => {
     folder = PICKED
     await renderLoaded()
-    extra = { paused: 'the folder is missing' }
+    extra = { paused: { kind: 'marker_missing' } }
 
     await waitFor(() => expect(eventListeners.has(MIRROR_PAUSED_EVENT)).toBe(true))
-    eventListeners.get(MIRROR_PAUSED_EVENT)?.({ payload: 'folder_missing' })
+    eventListeners.get(MIRROR_PAUSED_EVENT)?.({ payload: { kind: 'marker_missing' } })
 
     expect(
-      await screen.findByText(t('data.mirrorPaused', { reason: 'the folder is missing' })),
+      await screen.findByText(/^Paused: .*no \.agaric-mirror marker.*put the file back/),
     ).toBeInTheDocument()
   })
 

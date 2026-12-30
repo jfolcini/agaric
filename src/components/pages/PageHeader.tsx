@@ -51,7 +51,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldHeadings, OPEN_OUTLINE_EVENT } from '@/lib/overlay-events'
 import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
-import { cleanPath } from '@/lib/page-tree'
+import { cleanPath, pathParts } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
@@ -151,8 +151,8 @@ export function PageHeader({
 
   // --- Breadcrumb navigation for namespaced pages ---
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
-    if (!title.includes('/')) return []
-    const segments = title.split('/')
+    const segments = pathParts(title)
+    if (segments.length === 1) return []
     return segments.map((segment, i) => ({
       id: `${i}-${segment}`,
       label: segment,

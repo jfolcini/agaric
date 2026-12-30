@@ -130,6 +130,28 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     await expect(page.getByTestId('suggestion-popup').last()).toBeVisible()
   })
 
+  test('Format opened with a key takes the arrow keys, and closes back to the text', async ({
+    page,
+  }) => {
+    const editor = await focusBlock(page)
+    await page.keyboard.press('Control+a')
+    const format = page
+      .getByTestId('formatting-toolbar')
+      .getByRole('button', { name: 'Format', exact: true })
+    await format.focus()
+    await page.keyboard.press('Enter')
+    const marks = activePopover(page).getByRole('toolbar', { name: 'Format' })
+    const bold = marks.getByRole('button', { name: 'Bold', exact: true })
+    await expect(bold).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(marks.getByRole('button', { name: 'Italic', exact: true })).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(bold).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(editor.locator('strong')).toBeVisible()
+    await expect(editor).toBeFocused()
+  })
+
   test('Cycle priority button cycles the inline priority badge', async ({ page }) => {
     await focusBlock(page)
     const firstBlock = page.locator('[data-testid="sortable-block"]').first()

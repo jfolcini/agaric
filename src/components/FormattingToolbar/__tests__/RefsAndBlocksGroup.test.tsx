@@ -81,7 +81,9 @@ vi.mock('@/components/ui/tooltip', () => ({
   ),
 }))
 
-const editor = { view: { focus: vi.fn() } } as unknown as Editor
+const editor = {
+  view: { focus: vi.fn(), hasFocus: () => document.activeElement?.tagName !== 'BUTTON' },
+} as unknown as Editor
 
 type Renderer = (props: {
   editor: Editor
@@ -217,6 +219,15 @@ describe('RefsAndBlocksGroup popover triggers', () => {
         expect(await screen.findByTestId(contentTestId)).toBeInTheDocument()
         // Radix's default onOpenAutoFocus would move focus into the popover.
         expect(document.activeElement).toBe(editorStandIn)
+      })
+
+      it('takes the focus from the trigger a key opened it with', async () => {
+        render(<Harness renderButton={renderButton} />)
+        const trigger = screen.getByRole('button', { name: t(triggerLabel) })
+        act(() => trigger.focus())
+        fireEvent.click(trigger, { detail: 0 })
+        const content = await screen.findByTestId(contentTestId)
+        await waitFor(() => expect(content).toHaveFocus())
       })
 
       it('does not strand focus on <body> after Escape-dismiss', async () => {

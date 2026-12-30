@@ -384,6 +384,11 @@ describe('NewPageDialog', () => {
     expect((await spacePageTitles()).filter((title) => title === 'Projects/Alpha')).toHaveLength(1)
   })
 
+  it('names no parent for an address', async () => {
+    await openDialog({ initialTitle: 'https://example.com' })
+    expect(screen.queryByTestId('new-page-parent-path')).toBeNull()
+  })
+
   it('Escape closes the dialog and returns focus to the opener', async () => {
     const { user } = await openDialog()
 

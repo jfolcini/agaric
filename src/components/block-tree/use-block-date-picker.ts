@@ -1,9 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { RefObject } from 'react'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { StoreApi } from 'zustand'
 import { useStore } from 'zustand'
 
+import { setColumnOnBlocks } from '@/components/block-tree/use-block-properties'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
@@ -49,11 +50,16 @@ export interface UseBlockDatePickerReturn {
   datePickerCursorPos: RefObject<number | undefined>
   setDatePickerOpen: (open: boolean) => void
   setDatePickerMode: (mode: DatePickerMode) => void
-  /** Open the picker for `blockId` instead of the focused block (a date chip, page mode's `/due`). */
-  openDatePickerFor: (blockId: string, mode: DatePickerMode) => void
+  /**
+   * Open the picker for these blocks instead of the focused one (a date chip, page mode's
+   * `/due`, its selected lines).
+   */
+  openDatePickerFor: (blockIds: string | string[], mode: DatePickerMode) => void
   handleDatePick: (d: Date) => Promise<void>
-  /** The due or scheduled date the open picker edits, if the block has one. */
+  /** The due or scheduled date the open picker edits, if its one block has one. */
   datePickerValue: string | null
+  /** The picker is open for several blocks, which have no one date. */
+  datePickerForSeveral: boolean
   /** Remove the date the open picker edits, and close it. */
   clearPickerDate: () => Promise<void>
 }
@@ -65,6 +71,8 @@ export interface UseBlockDatePickerReturn {
 /** Snapshot of mode-specific inputs, built fresh per pick. */
 interface DatePickContext {
   blockId: string | null
+  /** The rest of the blocks the picker is open for, which take a due or scheduled date too. */
+  moreIds: string[]
   rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
   rovingEditor: DatePickEditor
@@ -110,7 +118,10 @@ function formatLegacyDate(d: Date): string {
 // ---------------------------------------------------------------------------
 
 /** What writing a due or scheduled date needs: the date itself is the writer's argument. */
-type DateWriteContext = Pick<DatePickContext, 'blockId' | 'rootParentId' | 'pageStore' | 't'>
+type DateWriteContext = Pick<
+  DatePickContext,
+  'blockId' | 'moreIds' | 'rootParentId' | 'pageStore' | 't'
+>
 
 /** Set the block's due date, or clear it with `null`. */
 async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise<void> {
@@ -257,22 +268,38 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
   }
 }
 
+/** Set the due or scheduled date of every block the picker is open for, or clear it with `null`. */
+async function writeDate(
+  ctx: DateWriteContext,
+  mode: 'due' | 'schedule',
+  date: string | null,
+): Promise<void> {
+  const { column, write } = BLOCK_DATES[mode]
+  const { blockId, moreIds, rootParentId, pageStore, t } = ctx
+  if (blockId === null || moreIds.length === 0) {
+    await write(ctx, date)
+    return
+  }
+  const ids = [blockId, ...moreIds]
+  if (!(await setColumnOnBlocks(pageStore, rootParentId, ids, column, () => date))) return
+  if (date === null) announce(t('announce.dateCleared'))
+  else if (mode === 'schedule') announce(t('announce.scheduledDateSet', { date }))
+}
+
 const MODE_HANDLERS: Record<DatePickerMode, DatePickHandler> = {
   date: handleDateMode,
-  due: (ctx) => writeDueDate(ctx, ctx.dateStr),
-  schedule: (ctx) => writeScheduledDate(ctx, ctx.dateStr),
+  due: (ctx) => writeDate(ctx, 'due', ctx.dateStr),
+  schedule: (ctx) => writeDate(ctx, 'schedule', ctx.dateStr),
   'repeat-until': handleRepeatUntilMode,
 }
 
 /** The modes that edit a date the block shows, with its column and its writer. */
-const BLOCK_DATES: Partial<
-  Record<
-    DatePickerMode,
-    {
-      column: 'due_date' | 'scheduled_date'
-      write: (ctx: DateWriteContext, date: string | null) => Promise<void>
-    }
-  >
+const BLOCK_DATES: Record<
+  'due' | 'schedule',
+  {
+    column: 'due_date' | 'scheduled_date'
+    write: (ctx: DateWriteContext, date: string | null) => Promise<void>
+  }
 > = {
   due: { column: 'due_date', write: writeDueDate },
   schedule: { column: 'scheduled_date', write: writeScheduledDate },
@@ -292,19 +319,19 @@ export function useBlockDatePicker({
 }: UseBlockDatePickerParams): UseBlockDatePickerReturn {
   const [datePickerOpen, setOpen] = useState(false)
   const [datePickerMode, setDatePickerMode] = useState<DatePickerMode>('date')
-  // The block a date chip, or a page-mode command, opened the picker
+  // The blocks a date chip, or a page-mode command, opened the picker
   // for, which need not be the focused one. Every other opener acts on
-  // the focused block, so any other open or close drops it.
-  const [chipBlockId, setChipBlockId] = useState<string | null>(null)
+  // the focused block, so any other open or close drops them.
+  const [openedFor, setOpenedFor] = useState<string[]>([])
   const datePickerCursorPos = useRef<number | undefined>(undefined)
 
   const setDatePickerOpen = useCallback((open: boolean) => {
-    setChipBlockId(null)
+    setOpenedFor([])
     setOpen(open)
   }, [])
 
-  const openDatePickerFor = useCallback((blockId: string, mode: DatePickerMode) => {
-    setChipBlockId(blockId)
+  const openDatePickerFor = useCallback((blockIds: string | string[], mode: DatePickerMode) => {
+    setOpenedFor(typeof blockIds === 'string' ? [blockIds] : blockIds)
     setDatePickerMode(mode)
     setOpen(true)
   }, [])
@@ -325,11 +352,14 @@ export function useBlockDatePicker({
   })
 
   // `t` is read via `tRef` (invariant above) so it is intentionally not listed. `pageStore` (a Zustand StoreApi) and `registerCreatedPage` (a `useCallback` with an empty dep list) are stable across renders, so listing them is safe and adds no extra runs — `handleDatePick` is only consumed as an event handler (the picker's `onSelect` in BlockTree and in page mode), never as another hook's dependency.
+  const pickerBlockId = openedFor[0] ?? focusedBlockId
+  const moreIds = useMemo(() => openedFor.slice(1), [openedFor])
   const handleDatePick = useCallback(
     async (d: Date) => {
       setDatePickerOpen(false)
       const ctx: DatePickContext = {
-        blockId: chipBlockId ?? focusedBlockId,
+        blockId: pickerBlockId,
+        moreIds,
         rootParentId,
         pageStore,
         rovingEditor: rovingEditorRef.current,
@@ -342,8 +372,8 @@ export function useBlockDatePicker({
     },
     [
       datePickerMode,
-      chipBlockId,
-      focusedBlockId,
+      pickerBlockId,
+      moreIds,
       rootParentId,
       pageStore,
       registerCreatedPage,
@@ -351,22 +381,23 @@ export function useBlockDatePicker({
     ],
   )
 
-  const blockDate = BLOCK_DATES[datePickerMode]
-  const pickerBlockId = chipBlockId ?? focusedBlockId
+  const dateMode = datePickerMode === 'due' || datePickerMode === 'schedule' ? datePickerMode : null
+  const datePickerForSeveral = moreIds.length > 0
   const datePickerValue = useStore(pageStore, (s) =>
-    datePickerOpen && blockDate !== undefined && pickerBlockId !== null
-      ? (s.blocksById.get(pickerBlockId)?.[blockDate.column] ?? null)
+    datePickerOpen && dateMode !== null && pickerBlockId !== null && !datePickerForSeveral
+      ? (s.blocksById.get(pickerBlockId)?.[BLOCK_DATES[dateMode].column] ?? null)
       : null,
   )
 
   const clearPickerDate = useCallback(async () => {
-    if (blockDate === undefined) return
+    if (dateMode === null) return
     setDatePickerOpen(false)
-    await blockDate.write(
-      { blockId: pickerBlockId, rootParentId, pageStore, t: tRef.current },
+    await writeDate(
+      { blockId: pickerBlockId, moreIds, rootParentId, pageStore, t: tRef.current },
+      dateMode,
       null,
     )
-  }, [blockDate, pickerBlockId, rootParentId, pageStore, setDatePickerOpen])
+  }, [dateMode, pickerBlockId, moreIds, rootParentId, pageStore, setDatePickerOpen])
 
   return {
     datePickerOpen,
@@ -377,6 +408,7 @@ export function useBlockDatePicker({
     openDatePickerFor,
     handleDatePick,
     datePickerValue,
+    datePickerForSeveral,
     clearPickerDate,
   }
 }

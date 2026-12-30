@@ -47,9 +47,9 @@ export const settings: Record<string, string> = {
   'settings.editor.emojiPickerHelp': 'Escribe : y un nombre, como en :joy, para insertar un emoji.',
   'settings.editor.tabIndentLabel': 'Tab cambia la sangría de los bloques',
   'settings.editor.tabIndentHelp':
-    'Tab y Shift+Tab cambian la sangría de los bloques, en lugar de mover el foco.',
+    'Tab y Mayús+Tab cambian la sangría de los bloques, en lugar de mover el foco.',
   'settings.editor.tabIndentInfo':
-    'Si está desactivado, cambia la sangría desde el menú del bloque o asigna una tecla a «Aumentar la sangría del bloque» en Configuración › Teclado. En ambos casos, Escape sale del editor.',
+    'Si está desactivado, cambia la sangría desde el menú del bloque o asigna una tecla a «Aumentar la sangría del bloque» en Configuración › Teclado. En ambos casos, Esc sale del editor.',
   'settings.editor.revealMarkdownLabel': 'Mostrar la sintaxis Markdown alrededor del cursor',
   'settings.editor.revealMarkdownHelp':
     'Muestra los signos Markdown de un texto con formato, un encabezado o un enlace mientras el cursor está en él.',

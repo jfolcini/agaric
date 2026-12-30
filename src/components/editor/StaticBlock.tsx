@@ -26,8 +26,6 @@ import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
 import { parseEmbedToken } from '@/lib/embed-token'
-import { FILE_DROP_RING } from '@/lib/file-drag'
-import { cn } from '@/lib/utils'
 
 export interface StaticBlockProps {
   blockId: string
@@ -49,8 +47,6 @@ export interface StaticBlockProps {
   /** Ctrl+Click / Shift+Click selection callback. */
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   onMouseDown?: React.MouseEventHandler<HTMLDivElement> | undefined
-  /** A file is held over the block, which takes it. */
-  isDragOver?: boolean | undefined
   onDragOver?: React.DragEventHandler<HTMLDivElement> | undefined
   onDragLeave?: React.DragEventHandler<HTMLDivElement> | undefined
   onDrop?: ((e: React.DragEvent<HTMLDivElement>) => void | Promise<void>) | undefined
@@ -72,7 +68,6 @@ function StaticBlockInner({
   resolveTagStatus,
   onSelect,
   onMouseDown,
-  isDragOver,
   onDragOver,
   onDragLeave,
   onDrop,
@@ -168,12 +163,8 @@ function StaticBlockInner({
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons
     <div
       id={textId}
-      className={cn(
-        'block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal',
-        isDragOver && FILE_DROP_RING,
-      )}
+      className="block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal"
       data-testid="block-static"
-      data-drag-over={isDragOver || undefined}
       data-block-id={blockId}
       // The content runs and mirrors in the direction of its first strong letter.
       dir="auto"

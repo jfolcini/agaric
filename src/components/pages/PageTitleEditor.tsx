@@ -1,10 +1,11 @@
 import { Pencil } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { pasteIntoTitle, PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import { caretAt } from '@/editor/click-caret'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { focusEndOf } from '@/lib/page-title-focus'
 import { cn } from '@/lib/utils'
@@ -54,6 +55,7 @@ export function PageTitleEditor({
 }: PageTitleEditorProps) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
+  const draggedFromHere = useRef(false)
   const richCallbacks = useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
 
@@ -75,10 +77,27 @@ export function PageTitleEditor({
             suppressContentEditableWarning
             className={TITLE_CLASS}
             onInput={onInput}
-            // The webview's own paste brings its lines and cells as elements, whose text runs together.
+            // The webview's own paste or drop brings lines and cells as elements, whose text runs
+            // together.
             onPaste={(e) => {
               e.preventDefault()
               pasteIntoTitle(e.clipboardData.getData('text/plain'))
+            }}
+            // Words dragged within the title are the webview's to move.
+            onDragStart={() => {
+              draggedFromHere.current = true
+            }}
+            onDragEnd={() => {
+              draggedFromHere.current = false
+            }}
+            onDrop={(e) => {
+              const text = e.dataTransfer.getData('text/plain')
+              if (draggedFromHere.current || text === '') return
+              e.preventDefault()
+              const at = caretAt(e.clientX, e.clientY)
+              e.currentTarget.focus()
+              if (at !== null) getSelection()?.collapse(at.node, at.offset)
+              pasteIntoTitle(text)
             }}
             onBlur={(e) => {
               // Its own menu and picker give the focus back: saved here, the title would lose a
