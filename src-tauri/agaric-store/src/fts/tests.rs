@@ -1732,8 +1732,8 @@ async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
     let short = snippets(&pool, "xy", SearchToggles::default()).await;
     let cut = short[0].as_deref().unwrap();
     assert!(
-        cut.starts_with('…') && cut.contains("kitchen [xy] lorem"),
-        "{cut}"
+        cut.starts_with("…lorem lorem lorem lorem kitchen [xy] lorem"),
+        "32 letters before the match: {cut}"
     );
     let end = snippets(&pool, "zx", SearchToggles::default()).await;
     let cut = end[0].as_deref().unwrap();
@@ -1746,6 +1746,28 @@ async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
         1 + 200 + 2,
         "as long as any other: {cut}"
     );
+}
+
+/// The link is one range to mark, however often its page's name has the term.
+#[tokio::test]
+async fn a_term_twice_in_a_links_name_is_one_match() {
+    let (pool, _dir) = test_pool().await;
+    insert_block(&pool, PAGE_ULID, "page", "ab or ab", None, Some(0)).await;
+    seed_short_term_blocks(&pool, &[&format!("see [[{PAGE_ULID}]]")]).await;
+
+    let page = PageRequest::new(None, Some(50)).unwrap();
+    let rows = search_page(&pool, "ab", SearchToggles::default(), &page).await;
+    let link = rows
+        .items
+        .iter()
+        .find(|row| row.id.as_str() == short_id(0))
+        .unwrap();
+    let offsets: Vec<(u32, u32)> = link
+        .match_offsets
+        .iter()
+        .map(|offset| (offset.start, offset.end))
+        .collect();
+    assert_eq!(offsets, [(4, 34)]);
 }
 
 #[tokio::test]
