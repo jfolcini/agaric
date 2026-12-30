@@ -248,7 +248,7 @@ export const BlockGutterControls = React.memo(
     // and only while a multi-selection is active.
     if (isTouch) {
       return selectCheckbox ? (
-        <div className="touch-select-slot flex h-block-line flex-shrink-0 items-center">
+        <div className="touch-select-slot flex h-block-line w-(--touch-target) flex-shrink-0 items-center justify-center">
           {selectCheckbox}
         </div>
       ) : (

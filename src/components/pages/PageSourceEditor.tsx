@@ -594,7 +594,7 @@ export function PageSourceEditor({
           )}
         </TabsContent>
         <TabsContent value="changes">
-          <PageSourceChanges diff={diff} />
+          <PageSourceChanges diff={diff} className="min-h-[50vh]" />
         </TabsContent>
       </Tabs>
       <div

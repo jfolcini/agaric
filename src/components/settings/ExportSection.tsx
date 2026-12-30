@@ -6,6 +6,7 @@
  * run/report independently.
  */
 
+import type { TFunction } from 'i18next'
 import { Download } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useState } from 'react'
@@ -19,12 +20,19 @@ import { saveBlob } from '@/lib/attachment-utils'
 import { exportAllSpacesAsZip, exportGraphAsZip } from '@/lib/export-graph'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { isAndroid } from '@/lib/platform'
+import { isAndroid, isMac } from '@/lib/platform'
 import { sanitizeSpaceNameForFilename } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
 
 function exportFailureKey(err: unknown): string {
   return isAppError(err) && err.kind === 'storage_full' ? 'data.exportNoSpace' : 'data.exportFailed'
+}
+
+/** Names the saved file, and its folder where the backend chose it. */
+function sayExported(fileName: string, t: TFunction): void {
+  // Android's save has already said where the file went.
+  if (isAndroid()) return
+  notify.success(t(isMac() ? 'data.savedToDownloads' : 'data.exportSuccess', { fileName }))
 }
 
 export function ExportSection(): React.ReactElement {
@@ -50,7 +58,7 @@ export function ExportSection(): React.ReactElement {
       const activeSpace = availableSpaces.find((s) => s.id === currentSpaceId)
       const sanitizedSpaceName = sanitizeSpaceNameForFilename(activeSpace?.name ?? '')
       const spacePart = sanitizedSpaceName.length > 0 ? `${sanitizedSpaceName}-` : ''
-      await saveBlob(blob, `agaric-export-${spacePart}${date}.zip`)
+      const savedAs = await saveBlob(blob, `agaric-export-${spacePart}${date}.zip`)
       // `exportGraphAsZip` no longer silently swallows per-page /
       // per-attachment failures behind an unconditional success: surface a
       // warning (with a details ledger already written into the ZIP as
@@ -66,10 +74,7 @@ export function ExportSection(): React.ReactElement {
           .filter((d) => d !== null)
           .join('; ')
         notify.warning(t('data.exportPartial', { detail: details }))
-      } else if (!isAndroid()) {
-        // Android's save has already said where the file went.
-        notify.success(t('data.exportSuccess'))
-      }
+      } else sayExported(savedAs, t)
     } catch (err) {
       logger.error('DataSettingsTab', 'export failed', undefined, err)
       notify.error(t(exportFailureKey(err)))
@@ -90,12 +95,12 @@ export function ExportSection(): React.ReactElement {
       // signal. NOTE: this must NOT `return` early — an early
       // return here would skip the `setExportingAllSpaces(false)` below
       // (it's not in a `finally`), permanently stranding the button
-      // disabled/showing its loading label after every zero-space export.
+      // loading after every zero-space export.
       if (spaceCount === 0) {
         notify.warning(t('data.exportAllSpacesNoSpaces'))
       } else {
         const date = new Date().toISOString().slice(0, 10)
-        await saveBlob(blob, `agaric-export-all-spaces-${date}.zip`)
+        const savedAs = await saveBlob(blob, `agaric-export-all-spaces-${date}.zip`)
         if (skippedPages > 0 || skippedAttachments > 0) {
           const details = [
             skippedPages > 0 ? t('data.exportSkippedPages', { count: skippedPages }) : null,
@@ -106,9 +111,7 @@ export function ExportSection(): React.ReactElement {
             .filter((d) => d !== null)
             .join('; ')
           notify.warning(t('data.exportPartial', { detail: details }))
-        } else if (!isAndroid()) {
-          notify.success(t('data.exportAllSpacesSuccess', { count: spaceCount }))
-        }
+        } else sayExported(savedAs, t)
       }
     } catch (err) {
       logger.error('DataSettingsTab', 'export all spaces failed', undefined, err)
@@ -129,11 +132,11 @@ export function ExportSection(): React.ReactElement {
           <Button
             variant="outline"
             size="sm"
-            disabled={exporting}
+            loading={exporting}
             onClick={() => void handleExportAll()}
           >
             <Download />
-            {exporting ? t('data.exporting') : t('data.exportButton')}
+            {t('data.exportButton')}
           </Button>
         </SettingRow>
         <SettingRow
@@ -143,12 +146,12 @@ export function ExportSection(): React.ReactElement {
           <Button
             variant="outline"
             size="sm"
-            disabled={exportingAllSpaces}
+            loading={exportingAllSpaces}
             onClick={() => void handleExportAllSpaces()}
             data-testid="export-all-spaces-button"
           >
             <Download />
-            {exportingAllSpaces ? t('data.exportingAllSpaces') : t('data.exportAllSpacesButton')}
+            {t('data.exportAllSpacesButton')}
           </Button>
         </SettingRow>
       </CardContent>

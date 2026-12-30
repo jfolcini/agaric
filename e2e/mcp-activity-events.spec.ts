@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { emitMockEvent, expect, pauseClock, test } from './helpers'
 
 /**
@@ -53,10 +54,16 @@ test.describe('mcp:activity live events (#2683 / #2686) @mcp', () => {
       agentName: 'claude',
       result: { kind: 'ok' },
       sessionId: 'session-1',
+      pageId: SEED_IDS.PAGE_QUICK_NOTES,
     })
 
-    await expect(page.locator('[data-testid="mcp-activity-row"]')).toHaveCount(1)
+    const row = page.locator('[data-testid="mcp-activity-row"]')
+    await expect(row).toHaveCount(1)
     await expect(page.getByText('Searched for "quarterly report"')).toBeVisible()
+
+    // The page the call was about, by name, one click away.
+    await row.getByRole('button', { name: 'Quick Notes', exact: true }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
   })
 
   test('two agent-authored RW ops in one session render the bulk-revert session header', async ({

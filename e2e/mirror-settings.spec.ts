@@ -1,11 +1,20 @@
 // @real-backend
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   attachFile,
+  clearConsoleErrors,
   expect,
   ipc,
   mirrorFile,
@@ -13,6 +22,7 @@ import {
   navigateToView,
   openSettingsTab,
   startMirror,
+  stubFolderPick,
   test,
   waitForBoot,
 } from './helpers'
@@ -99,6 +109,36 @@ test.describe('Settings › Data: Markdown mirror @settings @markdown', () => {
   )
 })
 
+test.describe('A refused mirror folder @settings @markdown', { tag: '@real-only' }, () => {
+  test('says why in a sentence, until another folder is taken', async ({ page }) => {
+    await waitForBoot(page)
+    const parent = mkdtempSync(path.join(os.tmpdir(), 'agaric-mirror-refused-'))
+    const [full, empty] = [path.join(parent, 'full'), path.join(parent, 'empty')]
+    mkdirSync(full)
+    mkdirSync(empty)
+    writeFileSync(path.join(full, 'mine.md'), '- mine\n')
+    try {
+      await openMirrorCard(page)
+      await stubFolderPick(page, full)
+      await page.getByRole('button', { name: 'Choose folder…' }).click()
+      const refused = page.getByText(
+        'That folder holds files. Choose an empty folder, or one this device already mirrors to.',
+      )
+      await expect(refused).toBeVisible()
+      clearConsoleErrors(page)
+      expect(readFileSync(path.join(full, 'mine.md'), 'utf8')).toBe('- mine\n')
+
+      await stubFolderPick(page, empty)
+      await page.getByRole('button', { name: 'Choose folder…' }).click()
+      await expect(page.getByTestId('mirror-folder')).toHaveText(empty)
+      await expect(refused).toHaveCount(0)
+    } finally {
+      await ipc(page, 'set_mirror_folder', { path: null, readBack: false })
+      rmSync(parent, { recursive: true })
+    }
+  })
+})
+
 test.describe('A paused mirror @settings @markdown', { tag: '@real-only' }, () => {
   test('a folder that goes missing is said outside Settings until it is back', async ({ page }) => {
     await waitForBoot(page)
@@ -181,11 +221,7 @@ test.describe('Settings › Data: asking before many changes @settings @markdown
     const ask = page.getByRole('switch', { name: 'Ask before reading in many changes' })
     const focusShown = () => ask.evaluate((el) => el.matches(':focus-visible'))
 
-    await page.getByRole('button', { name: 'Show the setting' }).click()
-    await expect(ask).toBeFocused()
-    expect(await focusShown()).toBe(true)
-
-    await page.getByRole('switch', { name: 'Read changes back' }).click()
+    await page.getByRole('button', { name: 'Review…' }).click()
     const question = page.getByRole('alertdialog')
     await question.getByRole('button', { name: 'Show the setting' }).click()
     await expect(question).toHaveCount(0)

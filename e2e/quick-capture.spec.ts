@@ -61,6 +61,24 @@ test('text left in Quick capture is there when it opens again, until Cancel @jou
   await expect(field).toHaveValue('')
 })
 
+test('Open on the message of a capture goes to its first line in the journal @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Pages')
+  const dialog = page.getByTestId('quick-capture-dialog')
+  await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Call the dentist' })
+  await dialog.getByRole('button', { name: 'Capture', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  const message = page.getByRole('listitem').filter({ hasText: 'Captured' })
+  const open = message.getByRole('button', { name: 'Open', exact: true })
+  // One look for the two buttons, so one size to press.
+  const undo = await message.getByRole('button', { name: 'Undo', exact: true }).boundingBox()
+  await expect.poll(async () => (await open.boundingBox())?.height).toBe(undo?.height)
+  await open.click()
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toHaveText('Call the dentist')
+})
+
 test.describe('Quick capture on a phone @journal @mobile', () => {
   const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
   test.use(phone)

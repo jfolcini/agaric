@@ -150,4 +150,12 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself': "A block can't move into a page that lies under it.",
   'errorCode.moveTooDeep': 'That would nest the blocks too deep, so nothing moved.',
   'errorCode.alreadyReversed': 'That is undone already.',
+  // Translators: why a folder chosen for the Markdown mirror was refused, after "The mirror
+  // folder was not changed: " or "The folder was not opened: ".
+  'errorCode.mirrorFolderNotEmpty':
+    'That folder holds files. Choose an empty folder, or one this device already mirrors to.',
+  'errorCode.mirrorFolderOtherDevice':
+    "That folder is another device's mirror. Each device needs a folder of its own.",
+  'errorCode.mirrorFolderHoldsData':
+    "That folder holds Agaric's own data or is inside it. Choose another.",
 }

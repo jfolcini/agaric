@@ -35,6 +35,8 @@ export interface SearchHeaderProps {
   onInputKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
   /** toggle row rendered next to the input. */
   toggleRow?: React.ReactNode
+  /** Add filter, at the end of the hint's line; on a phone it is in the Filters sheet. */
+  addFilter?: React.ReactNode
   /** history dropdown rendered beneath the input. */
   historyDropdown?: React.ReactNode
   /** visible inline error (e.g. invalid regex pattern). */
@@ -71,6 +73,7 @@ export function SearchHeader({
   typing,
   onInputKeyDown,
   toggleRow,
+  addFilter,
   historyDropdown,
   inlineError,
   invalid,
@@ -118,7 +121,7 @@ export function SearchHeader({
             loading={onPhone && searchLoading}
             // In a narrow window the input takes the first row and the toggles,
             // submit and help share the second, instead of a row each.
-            wrapperClassName={onPhone ? 'min-w-0 flex-1' : 'max-sm:w-full sm:min-w-72 sm:flex-1'}
+            wrapperClassName={onPhone ? 'min-w-0 flex-1' : 'max-sm:w-full sm:min-w-40 sm:flex-1'}
             {...comboboxAttrs}
           />
           {regexMode ? (
@@ -145,26 +148,29 @@ export function SearchHeader({
             </IconButton>
           ) : null}
         </form>
-        <p
-          id="search-filter-hint"
-          className={onPhone || query !== '' ? 'sr-only' : 'mt-1 text-xs text-muted-foreground'}
-        >
-          {t('search.filterSyntaxIntro')}
-          {keyboardHints && ` ${t('search.filterHelpKey')}`}
-        </p>
-        {/* In the hint's place, at its height: in the row above, it would take its width from the
-            field and move the controls as you type. */}
-        {!onPhone && query !== '' && (
-          <div className="mt-1 h-4 text-xs text-muted-foreground">
-            {searchLoading ? (
-              <span className="flex items-center gap-1.5" data-testid="search-fetching-indicator">
-                <Spinner size="sm" /> {t('search.searching')}
-              </span>
-            ) : typing ? (
-              <span data-testid="search-typing-indicator">{t('search.typing')}</span>
-            ) : null}
-          </div>
-        )}
+        <div className={onPhone ? undefined : 'flex items-center justify-between gap-3'}>
+          <p
+            id="search-filter-hint"
+            className={onPhone || query !== '' ? 'sr-only' : 'text-xs text-muted-foreground'}
+          >
+            {t('search.filterSyntaxIntro')}
+            {keyboardHints && ` ${t('search.filterHelpKey')}`}
+          </p>
+          {/* In the hint's place: in the row above, it would take its width from the
+              field and move the controls as you type. */}
+          {!onPhone && query !== '' && (
+            <div className="text-xs text-muted-foreground">
+              {searchLoading ? (
+                <span className="flex items-center gap-1.5" data-testid="search-fetching-indicator">
+                  <Spinner size="sm" /> {t('search.searching')}
+                </span>
+              ) : typing ? (
+                <span data-testid="search-typing-indicator">{t('search.typing')}</span>
+              ) : null}
+            </div>
+          )}
+          {addFilter}
+        </div>
         {inlineError ? (
           <FieldError id="search-inline-error" data-testid="search-inline-error">
             {inlineError}

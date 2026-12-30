@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import { ActivityFeed } from '@/components/agent-access/ActivityFeed'
 import { AgentList } from '@/components/agent-access/AgentList'
 import { McpStatusSection } from '@/components/agent-access/McpStatusSection'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Card, CardContent } from '@/components/ui/card'
 import { useIpcCommand } from '@/hooks/useIpcCommand'
@@ -141,11 +142,7 @@ export function AgentAccessTab(): React.ReactElement {
         <CardContent className="space-y-6">
           <p className="text-xs text-muted-foreground">{t('agentAccess.description')}</p>
 
-          {error !== null && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          {error !== null && <ListErrorState error={error} onRetry={() => void loadStatus()} />}
 
           <McpStatusSection
             status={status}

@@ -137,7 +137,7 @@ function scrollAreaUnder({ x, y }: Point): void {
     const { scrollTop, scrollLeft } = area
     area.scrollTop += edgeSpeedY(area, y)
     // Without a scrollbar for it, the sideways overflow is hidden, not scrolled.
-    if (area.style.overflowX === 'scroll') {
+    if (area.style.overflowX !== 'hidden') {
       const { left, right } = area.getBoundingClientRect()
       area.scrollLeft += edgeSpeed(x, left, right)
     }

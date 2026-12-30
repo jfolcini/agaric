@@ -263,7 +263,7 @@ export function SpaceSwitcher({ onNavigate }: SpaceSwitcherProps = {}): React.JS
             endContent={
               idx < MAX_HOTKEY_SPACES && keyboardHints ? (
                 /*
-                 * Right-aligned digit-hint chip (`Alt+1`) for the
+                 * Right-aligned digit hint (`Alt+1`) for the
                  * first nine spaces. Rendered via
                  * `SelectItem`'s `endContent` slot so it stays out of
                  * `<SelectPrimitive.ItemText>` and therefore out of
@@ -271,6 +271,7 @@ export function SpaceSwitcher({ onNavigate }: SpaceSwitcherProps = {}): React.JS
                  */
                 <Kbd
                   keys={spaceHotkey(idx)}
+                  tone="muted"
                   aria-hidden="true"
                   className="ml-auto"
                   data-testid={`space-hotkey-hint-${idx + 1}`}

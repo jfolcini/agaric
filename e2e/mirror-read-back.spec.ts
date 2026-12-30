@@ -244,7 +244,7 @@ test.describe('Markdown mirror, reading changes back (#5363) @markdown @settings
   )
 
   test(
-    'says a mass change holds reading back, in a notice that opens Settings › Data',
+    'says a mass change holds reading back, in a notice that opens Settings › Data, where Review… reads it in',
     { tag: '@real-only' },
     async ({ page }) => {
       await startMirror(page, folder, true)
@@ -281,6 +281,24 @@ test.describe('Markdown mirror, reading changes back (#5363) @markdown @settings
         tagIds: null,
       })
       expect(titles.filter((title) => live.some((p) => p.content === title))).toEqual(titles)
+
+      await page.getByRole('button', { name: 'Review…', exact: true }).click()
+      const question = page.getByRole('alertdialog')
+      for (const title of titles) await expect(question).toContainText(`${title}.md`)
+      await question.getByRole('button', { name: 'Read them in' }).click()
+      await expect(page.getByRole('switch', { name: 'Read changes back' })).toBeChecked()
+      await expect
+        .poll(
+          async () => {
+            const left = await ipc<Array<{ content: string }>>(page, 'list_all_pages_in_space', {
+              scope: PERSONAL,
+              tagIds: null,
+            })
+            return titles.filter((title) => left.some((p) => p.content === title))
+          },
+          { timeout: 30_000 },
+        )
+        .toEqual([])
     },
   )
 })

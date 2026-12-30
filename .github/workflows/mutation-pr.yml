@@ -30,6 +30,7 @@ name: Mutation (diff-scoped, informational)
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     # ALL frontend source, not just the two trees a module can live in
     # (#3691). The narrow filter was right while this lane only answered
     # "which enrolled modules ran": a diff touching nothing enrolled could
@@ -104,6 +105,7 @@ permissions:
 
 jobs:
   diff-scoped-mutation:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # A hard ceiling on the "informational lane eats the runner pool" failure
     # mode. `scripts/select-mutation-modules.mjs` caps the selection at one

@@ -32,6 +32,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { LogFileEntry } from '@/lib/bindings'
+import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /** Maximum chars rendered in the per-log preview sub-dialog. */
@@ -103,7 +104,7 @@ export function DiagnosticsCollector({
                   <li key={entry.name} className="flex items-center justify-between gap-3">
                     <span className="font-mono break-all flex-1 min-w-0">{entry.name}</span>
                     <span className="text-muted-foreground shrink-0">
-                      {t('bugReport.logsSize', { size: entry.contents.length })}
+                      {formatBytes(entry.contents.length)}
                     </span>
                     <Button
                       variant="ghost"
@@ -178,8 +179,8 @@ export function DiagnosticsCollector({
                     {showFullLog
                       ? null
                       : t('bugReport.previewTruncated', {
-                          shown: PREVIEW_MAX_CHARS,
-                          total: previewContents.length,
+                          shown: formatBytes(PREVIEW_MAX_CHARS),
+                          total: formatBytes(previewContents.length),
                         })}
                   </p>
                   {/* View-full / collapse affordance so the
@@ -212,7 +213,7 @@ export function DiagnosticsCollector({
               autoFocus
               data-testid="bug-report-log-preview-close"
             >
-              {t('bugReport.cancel')}
+              {t('ui.close')}
             </Button>
           </Footer>
         </Content>

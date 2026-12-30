@@ -38,6 +38,7 @@ import {
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { useNavigationStore } from '@/stores/navigation'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -145,6 +146,25 @@ describe('QuickCaptureDialog', () => {
     await waitFor(() => {
       expect(getGraphStructureKey()).toBe(1)
     })
+  })
+
+  it('Open on the toast goes to the first line written, past the pages the text made', async () => {
+    const user = userEvent.setup()
+    render(<QuickCaptureDialog open onOpenChange={vi.fn()} />)
+    await user.type(screen.getByTestId('quick-capture-textarea'), 'see [[[[A New Page]] today')
+    await user.click(screen.getByTestId('quick-capture-save'))
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
+    const options = mockedToastSuccess.mock.lastCall?.[1] as
+      | { cancel: { label: string; onClick: () => void } }
+      | undefined
+    expect(options?.cancel.label).toBe(t('refPeek.open'))
+    act(() => options?.cancel.onClick())
+    const { currentView, selectedBlockId } = useNavigationStore.getState()
+    expect(currentView).toBe('journal')
+    const line = (await mockedInvoke('get_block', { blockId: selectedBlockId })) as {
+      content: string
+    }
+    expect(line.content).toMatch(/^see /)
   })
 
   it('Cmd/Ctrl + Enter submits the same as the Capture button', async () => {
