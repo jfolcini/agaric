@@ -12,6 +12,7 @@ import type { TFunction } from 'i18next'
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { editBlock } from '@/lib/edit-block'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notifyPageRenamed, notifyTagRenamed } from '@/lib/name-change-bus'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -93,15 +94,20 @@ const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
   [ValidationCode.TagPageTitleTaken]: 'tags.pageTitleTaken',
 }
 
+/** Why the backend refused the name that `savePageTitle` rejected for, or `null` for a failure. */
+export function renameRefusal(err: unknown, t: TFunction): UiCopy | null {
+  const code = validationCode(err)
+  return code ? t(RENAME_REFUSALS[code] ?? 'pageHeader.renameFailed') : null
+}
+
 /**
  * Say why `savePageTitle` rejected with `err`: a refusal, or a failure that is not
  * the user's to fix, which offers *Retry*.
  */
 export function notifyRenameFailure(err: unknown, t: TFunction, retry: () => void): void {
-  const code = validationCode(err)
-  const message = t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed')
-  if (code) notify.error(message)
-  else notify.retry(message, retry)
+  const refusal = renameRefusal(err, t)
+  if (refusal === null) notify.retry(t('pageHeader.renameFailed'), retry)
+  else notify.error(refusal)
 }
 
 /**

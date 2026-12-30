@@ -16,6 +16,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { offerUndo, takeBack } from '@/hooks/undo-message'
+import type { OpRef } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -46,6 +48,8 @@ export interface UseStarredPagesReturn {
   isStarred: (pageId: string) => boolean
   /** Bookmark the page after the last one, or remove its bookmark. */
   toggle: (pageId: string) => void
+  /** Remove the page's bookmark, and offer to put it back in its place. */
+  remove: (pageId: string) => void
   /** Bookmark (in the order given) or unbookmark every page of `ids`, one write per page. */
   setMany: (ids: string[], starred: boolean) => void
   /** Move a bookmark to `overId`'s place in the sidebar order (a sortable drop). */
@@ -55,13 +59,14 @@ export interface UseStarredPagesReturn {
 const EMPTY: readonly Bookmark[] = []
 
 /**
- * Show the planned list now, then write it. Planned from the cached list at
+ * Show the planned list now, then write it, and call `written` with the ops once it is. Planned from the cached list at
  * call time rather than the rendered one, so two calls before a re-render
  * both count.
  */
 function applyPlan(
   spaceId: string | null,
   plan: (current: readonly Bookmark[]) => BookmarkPlan | null,
+  written?: (refs: OpRef[]) => void,
 ): void {
   if (spaceId == null) return
   const key = bookmarksQueryKey(spaceId)
@@ -75,6 +80,7 @@ function applyPlan(
       if (holder === null) return
       const { onNewAction } = useUndoStore.getState()
       onNewAction(holder, refs, undefined, { merge: false, offPage: true })
+      written?.(refs)
     })
     .catch((err: unknown) => {
       logger.warn('useStarredPages', 'writing a bookmark failed', { spaceId }, err)
@@ -135,6 +141,16 @@ export function useStarredPages(): UseStarredPagesReturn {
     [apply],
   )
 
+  const remove = useCallback(
+    (pageId: string) =>
+      applyPlan(
+        spaceId,
+        (current) => planRemove(current, [pageId]),
+        (refs) => offerUndo(t('bookmarks.removed'), refs, () => void takeBack([pageId], refs)),
+      ),
+    [spaceId],
+  )
+
   const setMany = useCallback(
     (ids: string[], starred: boolean) => {
       apply((current) => (starred ? planAdd(current, ids) : planRemove(current, ids)))
@@ -149,5 +165,5 @@ export function useStarredPages(): UseStarredPagesReturn {
     [apply],
   )
 
-  return { starredIds, loaded: isSuccess, isStarred, toggle, setMany, move }
+  return { starredIds, loaded: isSuccess, isStarred, toggle, remove, setMany, move }
 }

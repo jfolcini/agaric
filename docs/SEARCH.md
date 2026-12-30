@@ -56,7 +56,7 @@ The field's grey text says what the mode looks for.
 
 ## In-page find
 
-`Ctrl+F` (`Cmd+F` on macOS) opens a find bar: in the header on desktop, floating below it on a phone.
+`Ctrl+F` (`Cmd+F` on macOS) opens a find bar at the top right, over the notes, which do not move: in the empty end of the formatting toolbar's row on desktop, below the top bar on a phone.
 On a touch device the search sheet holds it ([Mobile](#mobile)).
 It highlights every match in the open page (a page, the journal, …) as you type; the current match is stronger and kept in view.
 Unlike the Search view it tells accents apart: `cafe` does not find *café*.

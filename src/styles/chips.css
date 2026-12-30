@@ -406,6 +406,10 @@
 .embed-row-editing .ProseMirror {
   @apply text-block-sm;
 }
+/* In the side pane these blocks look as they do on the page. */
+[data-slot='side-pane'] .embed-row-marker:has(+ :is(h1, h2, h3, h4, h5, h6, blockquote)) {
+  @apply hidden;
+}
 /* Collapse hides the body and leaves the strip; no height animation, so the
    `prefers-reduced-motion` case needs no separate rule. */
 .embed-container.embed-collapsed .embed-header {

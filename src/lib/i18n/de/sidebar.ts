@@ -32,6 +32,7 @@ export const sidebar: Record<string, string> = {
   'bookmarks.title': 'Lesezeichen',
   'bookmarks.emptyHint': 'Setze ein Lesezeichen auf eine Seite, um sie hier zu behalten.',
   'bookmarks.remove': '{{title}} aus den Lesezeichen entfernen',
+  'bookmarks.removed': 'Lesezeichen entfernt',
   'bookmarks.writeFailed':
     'Deine Lesezeichen konnten nicht gespeichert werden. Die Liste wurde wiederhergestellt.',
   'bookmarks.reorderInstructions':
