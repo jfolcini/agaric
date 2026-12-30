@@ -1503,18 +1503,6 @@ describe('Notion export (#6032)', () => {
     expect(loaded?.content).toBe(code)
   })
 
-  it('keeps as prose the property lines of a page with a key the app reserves', async () => {
-    const page = folderFile(
-      ['# Plan\n\nSpace: Room 4\nOwner: Ann\n\nBody'],
-      `Plan ${PLAN}.md`,
-      `Export/Plan ${PLAN}.md`,
-    )
-
-    const [loaded] = await loadAll([page])
-
-    expect(loaded?.content).toBe('Space: Room 4\nOwner: Ann\n\nBody')
-  })
-
   /** The one page of an export whose text under its title is `body`. */
   const loadPlan = async (body: string) => {
     const page = folderFile([`# Plan\n\n${body}`], `Plan ${PLAN}.md`, `Export/Plan ${PLAN}.md`)
@@ -1522,6 +1510,16 @@ describe('Notion export (#6032)', () => {
     if (unit === undefined) throw new Error('no unit')
     return unit.load()
   }
+
+  it('keeps as text a property no key can name, and reads the others beside it', async () => {
+    const plan = await loadPlan('Space: Room 4\n状态: 完成\nOwner: Ann\n優先: \n\nBody')
+
+    expect(plan.content).toBe('owner:: Ann\n\nSpace: Room 4\n状态: 完成\n\nBody')
+    expect(plan.warnings).toEqual([
+      'Plan.md: “Space: Room 4” was kept as text: no property can have that name.',
+      'Plan.md: “状态: 完成” was kept as text: no property can have that name.',
+    ])
+  })
 
   it('reads a value that is one day as that day, and names its key a date', async () => {
     const plan = await loadPlan(
@@ -1577,6 +1575,7 @@ describe('Notion export (#6032)', () => {
   })
 
   it.each([
+    ['a line under a name no key can have', '注意: 明天'],
     ['a lone line that ends in a colon', 'Ingredients:'],
     ['lines under one that ends in a colon', 'Ingredients:\nFlour: 500 g\nSugar: 200 g'],
     ['an image with a caption', '![Figure 1: The plan](T/plan.png)'],
@@ -2150,6 +2149,30 @@ describe('the encoding of a picked note', () => {
       warnings: ['Some letters of cut.md could not be read, and show as \uFFFD.'],
     })
   })
+
+  it.each([
+    ['little', true],
+    ['big', false],
+  ])('reads a UTF-16 text by its byte order mark, %s endian', async (_, little) => {
+    const text = '\uFEFFCafé 状态\n- x'
+    const bytes = new DataView(new ArrayBuffer(text.length * 2))
+    for (let i = 0; i < text.length; i++) bytes.setUint16(i * 2, text.charCodeAt(i), little)
+    expect(await load(new File([bytes], 'unicode.txt'))).toEqual({
+      content: 'Café 状态\n- x',
+      warnings: [],
+    })
+  })
+
+  it.each(['ÿa', 'aþ', 'þa', 'aÿ'])(
+    'takes half a byte order mark for the letter it is: %s',
+    async (text) => {
+      const bytes = Uint8Array.from(text, (letter) => letter.charCodeAt(0))
+      expect(await load(new File([bytes], 'old.txt'))).toEqual({
+        content: text,
+        warnings: [t('data.importOldEncoding', { name: 'old.txt' })],
+      })
+    },
+  )
 
   it('reads UTF-8 without a word, a written \uFFFD included', async () => {
     expect(await load(new File(['Málaga \uFFFD'], 'note.md'))).toEqual({

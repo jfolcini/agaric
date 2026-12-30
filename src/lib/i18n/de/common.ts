@@ -44,7 +44,7 @@ export const common: Record<string, string> = {
   'dnd.droppedOutside': '{{block}} abgelegt.',
   'dnd.cancelled': 'Ziehen von {{block}} abgebrochen.',
   'dnd.screenReaderInstructions':
-    'Um einen Block aufzunehmen, drücke die Leertaste oder Enter. Verwende beim Ziehen die Pfeiltasten, um den Block nach oben oder unten zu verschieben oder seine Einrückungsebene zu ändern. Drücke erneut die Leertaste oder Enter, um den Block an seiner neuen Position abzulegen, oder drücke Escape zum Abbrechen.',
+    'Um einen Block aufzunehmen, drücke die Leertaste oder die Eingabetaste. Verwende beim Ziehen die Pfeiltasten, um den Block nach oben oder unten zu verschieben oder seine Einrückungsebene zu ändern. Drücke erneut die Leertaste oder die Eingabetaste, um den Block an seiner neuen Position abzulegen, oder drücke Esc zum Abbrechen.',
 
   'filters.addFilter': 'Filter hinzufügen',
   'filters.add': 'Hinzufügen',

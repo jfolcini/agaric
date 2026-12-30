@@ -23,7 +23,13 @@ import { useTranslation } from 'react-i18next'
 
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { unwrap } from '@/lib/app-error'
-import { commands, type OpRef, type PageSourceReport } from '@/lib/bindings'
+import {
+  commands,
+  type MirrorStatus,
+  type OpRef,
+  type PageSourceReport,
+  type Pause,
+} from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { clampText, clampTextEnd } from '@/lib/text-utils'
@@ -38,9 +44,6 @@ export const MIRROR_HELD_EVENT = 'mirror:held'
 
 /** Emitted by `mirror::Mirror::tick` when the mirror pauses or writes again. */
 export const MIRROR_PAUSED_EVENT = 'mirror:paused'
-
-/** `mirror::Pause`: why the mirror is paused, as far as the notice tells it apart. */
-export type MirrorPause = 'folder_missing' | 'other'
 
 /** `mirror::ingest::IngestKind`: what the change in the folder did to its page. */
 export type MirrorIngestKind = 'edited' | 'created' | 'renamed' | 'trashed'
@@ -132,29 +135,56 @@ export function useMirrorIngestEvents(): void {
     })
   }
 
-  useTauriEventListener<string[]>(MIRROR_HELD_EVENT, ({ payload: folders }) => {
-    if (folders.length === 0) {
-      notify.dismiss(MIRROR_HELD_TOAST_ID)
-      return
-    }
+  const sayHeld = (folders: string[]): void => {
     warnUntilClosed(
       MIRROR_HELD_TOAST_ID,
       t('data.mirrorHeld', {
         spaces: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(folders),
       }),
     )
-  })
+  }
 
-  const sayPaused = (pause: MirrorPause): void => {
+  const sayPaused = (pause: Pause): void => {
     warnUntilClosed(
       MIRROR_PAUSED_TOAST_ID,
-      t(pause === 'folder_missing' ? 'data.mirrorPausedFolderMissing' : 'data.mirrorPausedNotice'),
+      t(
+        pause.kind === 'folder_missing'
+          ? 'data.mirrorPausedFolderMissing'
+          : 'data.mirrorPausedNotice',
+      ),
     )
   }
 
-  // Set once a pause or its end was told: newer than the status asked for below.
+  // Set once a hold or a pause, or its end, was told: newer than the status asked for below.
+  const heldTold = useRef(false)
   const pauseTold = useRef(false)
-  useTauriEventListener<MirrorPause | null>(
+
+  /** Say what the start of the app told before anything listened. */
+  const sayFromStatus = (say: (status: MirrorStatus) => void): void => {
+    commands
+      .getMirrorStatus()
+      .then((res) => say(unwrap(res)))
+      .catch((err: unknown) => {
+        logger.warn('useMirrorIngestEvents', 'could not read the mirror status', undefined, err)
+      })
+  }
+
+  useTauriEventListener<string[]>(
+    MIRROR_HELD_EVENT,
+    ({ payload: folders }) => {
+      heldTold.current = true
+      if (folders.length === 0) notify.dismiss(MIRROR_HELD_TOAST_ID)
+      else sayHeld(folders)
+    },
+    {
+      onSubscribed: () =>
+        sayFromStatus(({ held }) => {
+          if (held.length > 0 && !heldTold.current) sayHeld(held)
+        }),
+    },
+  )
+
+  useTauriEventListener<Pause | null>(
     MIRROR_PAUSED_EVENT,
     ({ payload: pause }) => {
       pauseTold.current = true
@@ -162,20 +192,10 @@ export function useMirrorIngestEvents(): void {
       else sayPaused(pause)
     },
     {
-      // A pause at the start of the app may be told before anything listens.
-      onSubscribed: () => {
-        commands
-          .getMirrorStatus()
-          .then((res) => {
-            const { paused, folder_missing: missing } = unwrap(res)
-            if (paused !== null && !pauseTold.current) {
-              sayPaused(missing ? 'folder_missing' : 'other')
-            }
-          })
-          .catch((err: unknown) => {
-            logger.warn('useMirrorIngestEvents', 'could not read the mirror status', undefined, err)
-          })
-      },
+      onSubscribed: () =>
+        sayFromStatus(({ paused }) => {
+          if (paused !== null && !pauseTold.current) sayPaused(paused)
+        }),
     },
   )
 
