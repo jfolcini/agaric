@@ -643,7 +643,7 @@
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "tags_prefix_like_folds_ascii_only",
+      "name": "tags_prefix_capital_umlaut",
       "rows": ["B14#name=Ärger#usage_count=0"],
       "total_count": null
     },
@@ -651,8 +651,8 @@
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "tags_prefix_lower_umlaut_reaches_nothing",
-      "rows": [],
+      "name": "tags_prefix_lower_umlaut_reaches_the_capital",
+      "rows": ["B14#name=Ärger#usage_count=0"],
       "total_count": null
     },
     {
@@ -1103,8 +1103,8 @@
         }
       },
       "command": "list_tags_by_prefix",
-      "comment": "`name LIKE 'Ärg%'` folds `A`-`Z` and nothing else, so the capital-Ä prefix reaches `Ärger`.",
-      "name": "tags_prefix_like_folds_ascii_only"
+      "comment": "The capital-Ä prefix reaches `Ärger` as it is spelled.",
+      "name": "tags_prefix_capital_umlaut"
     },
     {
       "args": {
@@ -1115,9 +1115,8 @@
         }
       },
       "command": "list_tags_by_prefix",
-      "comment": "The other arm, and the one that discriminates: `LIKE 'är%'` does NOT fold `Ä` to `ä`, so it misses `Ärger`, and #1990's `normalize_tag_name` exact-match fallback needs the WHOLE name (`är` != `ärger`) so it does not rescue it either. A prefix filter that folds through `toLowerCase()` answers `Ärger` here. Empty on purpose; non-vacuous because the arm above serves a row through the same command.",
-      "expect_empty": true,
-      "name": "tags_prefix_lower_umlaut_reaches_nothing"
+      "comment": "The other arm, and the one that discriminates: a `LIKE 'är%'` does NOT fold `Ä` to `ä`, so the prefix of a letter outside ASCII is a `GLOB` that spells out its cases, and answers `Ärger`.",
+      "name": "tags_prefix_lower_umlaut_reaches_the_capital"
     },
     {
       "args": {

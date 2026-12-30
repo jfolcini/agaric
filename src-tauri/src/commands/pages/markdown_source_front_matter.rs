@@ -58,8 +58,8 @@ pub(super) struct FrontMatterEdit {
 
 impl FrontMatterEdit {
     /// `parsed`'s front matter as edited from `from`. A merged file's lines
-    /// that are no property are kept for [`Self::take_refused`], where any
-    /// other save is refused.
+    /// that are no property are kept for [`Self::take_refused`], and with
+    /// `keeps` for [`Self::take_text`], where any other save is refused.
     ///
     /// # Errors
     ///
@@ -69,10 +69,11 @@ impl FrontMatterEdit {
     pub(super) fn read(
         parsed: &import::ParseOutput,
         from: FrontMatter,
+        keeps: bool,
         lines: &mut PropertyLines,
         warnings: &mut Vec<String>,
     ) -> Result<Self, AppError> {
-        let merges = lines.keeps_refused();
+        let merges = keeps || lines.keeps_refused();
         if let Some((line, why)) = parsed.frontmatter_refusal.as_ref().filter(|_| !merges) {
             return Err(at_line(Some(*line), AppError::validation(why.clone())));
         }
@@ -113,6 +114,12 @@ impl FrontMatterEdit {
     /// whose ref values the save resolves.
     pub(super) fn values(&self) -> impl Iterator<Item = &(String, String)> {
         self.to.properties.iter().chain(&self.from.properties)
+    }
+
+    /// The lines that are no property as the text of a block, or `None` when
+    /// there are none ([`front_matter_block`]).
+    pub(super) fn take_text(&mut self) -> Option<import::ParsedBlock> {
+        front_matter_block(&std::mem::take(&mut self.text))
     }
 
     /// Take out of a merged file's front matter each value its property

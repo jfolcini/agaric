@@ -1179,6 +1179,27 @@ describe('DataTab', () => {
     expect(screen.getByText('Unrecognized property "foo"')).toBeInTheDocument()
   })
 
+  it('opens a result of three details, and folds one of four', async () => {
+    mockImportMarkdown.mockRejectedValue(new Error('boom'))
+    render(<DataTab />)
+    const fileInput = screen.getByTestId('import-file-input') as HTMLInputElement
+    const fail = async (count: number) => {
+      const files = Array.from({ length: count }, (_, i) => new File(['x'], `f${i}.md`))
+      Object.defineProperty(fileInput, 'files', { value: files, configurable: true })
+      await act(async () => {
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      await waitFor(() => {
+        expect(screen.getAllByTestId('import-failure-item')).toHaveLength(count)
+      })
+    }
+
+    await fail(3)
+    expect(screen.getByTestId('import-result-details')).toHaveAttribute('open')
+    await fail(4)
+    expect(screen.getByTestId('import-result-details')).not.toHaveAttribute('open')
+  })
+
   // When many files fail, only the first N are shown until the user
   // expands the list.
   it('caps the failure list and reveals the rest on "Show all" (#1928)', async () => {

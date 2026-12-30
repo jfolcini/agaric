@@ -167,7 +167,10 @@ pub(super) async fn new_block_ids(
     Ok(fresh
         .iter()
         .map(|named| {
-            let mut holders = blocks.iter().filter(|block| block.content == named.content);
+            let mut holders = blocks.iter().filter(|block| {
+                let rest = block.content.strip_prefix(&named.content);
+                rest.is_some_and(|rest| rest.is_empty() || is_kept_lines(rest))
+            });
             match (holders.next(), holders.next()) {
                 (Some(block), None) => block
                     .line
@@ -176,6 +179,17 @@ pub(super) async fn new_block_ids(
             }
         })
         .collect())
+}
+
+/// Whether `rest`, what a block's text holds past the file's, is property
+/// lines the save kept as text ([`PropertyLines::keep_refused_as_text`]).
+fn is_kept_lines(rest: &str) -> bool {
+    rest.strip_prefix('\n').is_some_and(|lines| {
+        lines.split('\n').all(|line| {
+            line.split_once("::")
+                .is_some_and(|(key, _)| !key.contains(' '))
+        })
+    })
 }
 
 /// Replace `token` with `with` in each block of the page whose text holds it.

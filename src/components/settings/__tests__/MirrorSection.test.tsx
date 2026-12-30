@@ -22,6 +22,7 @@ import {
 } from '@/hooks/useMirrorIngestEvents'
 import type {
   AppError,
+  FailureReason,
   MirrorPending,
   MirrorPendingKind,
   MirrorStatus,
@@ -85,7 +86,7 @@ let extra: Partial<MirrorStatus>
 /** Why `get_mirror_status` is refused, while it is. */
 let statusRefused: AppError | null
 
-const HOLD_REASON = '6 of its files changed or vanished outside Agaric at once, more than 5'
+const HOLD_REASON: FailureReason = { kind: 'held' }
 
 function pendingNow(): MirrorPending[] {
   return pendingFiles.map((path) => ({ path, kind: pendingKinds[path] ?? 'edited' }))
@@ -99,7 +100,7 @@ function status(): MirrorStatus {
     folder,
     paused: null,
     diverged: [],
-    failed: held.map((path) => ({ page_id: '', path, message: HOLD_REASON })),
+    failed: held.map((path) => ({ page_id: '', path, reason: HOLD_REASON })),
     last_pass_ms: null,
     read_back: reading,
     pending: reading ? [] : pendingNow(),
@@ -280,7 +281,7 @@ describe('MirrorSection', () => {
     folder = PICKED
     extra = {
       diverged: [{ page_id: 'P1', path: 'Personal/Projects.md' }],
-      failed: [{ page_id: 'P2', path: 'Personal/Meetings.md', message: 'permission denied' }],
+      failed: [{ page_id: 'P2', path: 'Personal/Meetings.md', reason: { kind: 'no_access' } }],
     }
     await renderLoaded()
 
@@ -288,7 +289,10 @@ describe('MirrorSection', () => {
     expect(diverged).toHaveTextContent('Personal/Projects.md')
     const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
     expect(failed).toHaveTextContent(
-      t('data.mirrorFailedItem', { path: 'Personal/Meetings.md', message: 'permission denied' }),
+      t('data.mirrorFailedItem', {
+        path: 'Personal/Meetings.md',
+        message: t('data.mirrorFailedByNoAccess'),
+      }),
     )
     expect(screen.queryByText(t('data.mirrorDivergedNone'))).toBeNull()
   })
@@ -330,6 +334,32 @@ describe('MirrorSection', () => {
     try {
       await renderLoaded()
       expect(screen.getByText(/^Pausiert: .* fehlt$/)).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
+  it('says why a file is listed in the language the app is shown in', async () => {
+    folder = PICKED
+    extra = {
+      failed: [
+        { page_id: 'P1', path: 'Personal/A.md', reason: { kind: 'no_access' } },
+        {
+          page_id: 'P2',
+          path: 'Personal/B.md',
+          reason: { kind: 'refused', error: 'too many ops', code: 'BatchTooLarge' },
+        },
+      ],
+    }
+    await loadLocale('de')
+    await i18n.changeLanguage('de')
+    try {
+      await renderLoaded()
+      const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
+      expect(within(failed).getAllByRole('listitem')).toHaveLength(2)
+      expect(failed).toHaveTextContent(/A\.md.*Agaric darf/)
+      expect(failed).toHaveTextContent(/B\.md.*rückgängig/)
+      expect(failed).not.toHaveTextContent('too many ops')
     } finally {
       await i18n.changeLanguage('en')
     }
@@ -638,8 +668,8 @@ describe('MirrorSection', () => {
     pendingFiles = ['Personal/A.md', 'Personal/B.md']
     extra = {
       failed: [
-        { page_id: '', path: 'Personal', message: HOLD_REASON },
-        { page_id: '', path: 'loose.md', message: 'files are read only inside a space folder' },
+        { page_id: '', path: 'Personal', reason: HOLD_REASON },
+        { page_id: '', path: 'loose.md', reason: { kind: 'outside_spaces' } },
       ],
     }
     const user = userEvent.setup()
@@ -760,8 +790,8 @@ describe('MirrorSection', () => {
         { page_id: '', path: 'Personal/assets/A2/dog.png' },
       ],
       failed: [
-        { page_id: '', path: 'Personal/assets/A3/a.png', message: 'denied' },
-        { page_id: '', path: 'Personal/assets/A4/b.png', message: 'denied' },
+        { page_id: '', path: 'Personal/assets/A3/a.png', reason: { kind: 'disk_full' } },
+        { page_id: '', path: 'Personal/assets/A4/b.png', reason: { kind: 'disk_full' } },
       ],
     }
     await renderLoaded()
@@ -977,14 +1007,17 @@ describe('MirrorSection', () => {
     folder = PICKED
     await renderLoaded()
     expect(screen.getByText(t('data.mirrorDivergedNone'))).toBeInTheDocument()
-    extra = { failed: [{ page_id: '', path: 'Personal/New.md', message: 'not UTF-8' }] }
+    extra = { failed: [{ page_id: '', path: 'Personal/New.md', reason: { kind: 'not_utf8' } }] }
 
     await waitFor(() => expect(eventListeners.has(MIRROR_INGESTED_EVENT)).toBe(true))
     eventListeners.get(MIRROR_INGESTED_EVENT)?.({ payload: {} })
 
     expect(
       await screen.findByText(
-        t('data.mirrorFailedItem', { path: 'Personal/New.md', message: 'not UTF-8' }),
+        t('data.mirrorFailedItem', {
+          path: 'Personal/New.md',
+          message: t('data.mirrorFailedByNotUtf8'),
+        }),
       ),
     ).toBeInTheDocument()
   })
@@ -996,7 +1029,7 @@ describe('MirrorSection', () => {
     expect(screen.queryByRole('button', { name: t('data.mirrorMassChangeReview') })).toBeNull()
     held = ['Personal']
     pendingFiles = ['Personal/A.md']
-    extra = { failed: [{ page_id: '', path: 'Personal', message: HOLD_REASON }] }
+    extra = { failed: [{ page_id: '', path: 'Personal', reason: HOLD_REASON }] }
 
     await waitFor(() => expect(eventListeners.has(MIRROR_HELD_EVENT)).toBe(true))
     eventListeners.get(MIRROR_HELD_EVENT)?.({ payload: ['Personal'] })

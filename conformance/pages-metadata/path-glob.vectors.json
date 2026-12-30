@@ -1,6 +1,6 @@
 {
   "$comment_schema": "see ./README.md for the fixture schema",
-  "$comment": "Shared golden vectors for the Pages `PathGlob` filter primitive (#1910). The SAME file is asserted by the Rust query path (src-tauri/.../pages_path_glob_conformance_tests.rs, driving the real list_pages_with_metadata_inner with a PathGlob filter through LOWER(title) GLOB ?) and the tauri-mock TS reimplementation (src/lib/search-query/__tests__/glob-conformance.test.ts, driving pageGlobFilterMatches). The backend uses the SQLite GLOB dialect after #1320-A (prepare_globs: top-level comma split -> validate -> bounded brace expansion -> `[`-aware substring wrap -> ASCII-only lowercase, then `LOWER(title) GLOB ?`). If backend semantics change, regenerate this file from the Rust side; the mock test then fails until glob-validate.ts is realigned. Only the SET of matching page ids is compared cross-impl (representation-stable). Scenarios exercise the seven divergence classes from #1910 (brace expansion, char classes/ranges, literal-bracket flip, substring-wrap trigger, validation/rejection, whitespace trimming, ASCII-only folding).",
+  "$comment": "Shared golden vectors for the Pages `PathGlob` filter primitive (#1910). The SAME file is asserted by the Rust query path (src-tauri/.../pages_path_glob_conformance_tests.rs, driving the real list_pages_with_metadata_inner with a PathGlob filter through LOWER(title) GLOB ?) and the tauri-mock TS reimplementation (src/lib/search-query/__tests__/glob-conformance.test.ts, driving pageGlobFilterMatches). The backend uses the SQLite GLOB dialect after #1320-A (prepare_globs: top-level comma split -> validate -> bounded brace expansion -> `[`-aware substring wrap -> ASCII-only lowercase, the other letters spelled out in each case, then `LOWER(title) GLOB ?`). If backend semantics change, regenerate this file from the Rust side; the mock test then fails until glob-validate.ts is realigned. Only the SET of matching page ids is compared cross-impl (representation-stable). Scenarios exercise the seven divergence classes from #1910 (brace expansion, char classes/ranges, literal-bracket flip, substring-wrap trigger, validation/rejection, whitespace trimming, case folding).",
   "rows": [
     { "id": "01GLOB0000000000000000000A", "title": "foo" },
     { "id": "01GLOB0000000000000000000B", "title": "bar" },
@@ -14,7 +14,8 @@
     { "id": "01GLOB0000000000000000000K", "title": "report" },
     { "id": "01GLOB0000000000000000000M", "title": "2026-10-08" },
     { "id": "01GLOB0000000000000000000N", "title": "2026-10-08 notes" },
-    { "id": "01GLOB0000000000000000000P", "title": "abcd-ef-gh" }
+    { "id": "01GLOB0000000000000000000P", "title": "abcd-ef-gh" },
+    { "id": "01GLOB0000000000000000000Q", "title": "ÉTÉ/ΟΔΟΣ" }
   ],
   "scenarios": [
     {
@@ -56,7 +57,8 @@
         "01GLOB0000000000000000000K",
         "01GLOB0000000000000000000M",
         "01GLOB0000000000000000000N",
-        "01GLOB0000000000000000000P"
+        "01GLOB0000000000000000000P",
+        "01GLOB0000000000000000000Q"
       ]
     },
     {
@@ -72,7 +74,7 @@
       "expectedMatchingIds": ["01GLOB0000000000000000000K"]
     },
     {
-      "name": "ASCII-only fold — café matches Café (é case preserved both sides)",
+      "name": "fold — café matches Café",
       "pattern": "café",
       "exclude": false,
       "expectedMatchingIds": ["01GLOB0000000000000000000J"]
@@ -80,6 +82,18 @@
     {
       "name": "ASCII-only fold — ascii 'cafe' does NOT match 'Café' (e != é)",
       "pattern": "cafe",
+      "exclude": false,
+      "expectedMatchingIds": []
+    },
+    {
+      "name": "fold — a letter outside ASCII matches its other case, a final sigma its capital",
+      "pattern": "été/οδος",
+      "exclude": false,
+      "expectedMatchingIds": ["01GLOB0000000000000000000Q"]
+    },
+    {
+      "name": "fold — a letter in a class stays as written",
+      "pattern": "[é]*",
       "exclude": false,
       "expectedMatchingIds": []
     },
@@ -112,7 +126,8 @@
         "01GLOB0000000000000000000K",
         "01GLOB0000000000000000000M",
         "01GLOB0000000000000000000N",
-        "01GLOB0000000000000000000P"
+        "01GLOB0000000000000000000P",
+        "01GLOB0000000000000000000Q"
       ]
     },
     {
@@ -131,7 +146,8 @@
         "01GLOB0000000000000000000J",
         "01GLOB0000000000000000000K",
         "01GLOB0000000000000000000N",
-        "01GLOB0000000000000000000P"
+        "01GLOB0000000000000000000P",
+        "01GLOB0000000000000000000Q"
       ]
     }
   ],

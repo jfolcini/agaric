@@ -381,8 +381,9 @@ export const data: Record<string, string> = {
   'data.mirrorPausedNotice': 'The Markdown mirror is paused',
 
   // Translators: Markdown mirror: lists of files changed outside Agaric or failing (headings,
-  // empty message, rows: {{path}} = file path, {{message}} = the error), and a warning toast after
-  // a file was read in ({{count}} = number of warnings, {{first}} = the first warning).
+  // empty message, rows: {{path}} = file path, {{message}} = one of
+  // the mirrorFailedBy reasons below), and a warning toast after a file was read in ({{count}} =
+  // number of warnings, {{first}} = the first warning).
   'data.mirrorDivergedHeading': 'Changed outside Agaric; not read in yet',
   'data.mirrorDivergedNone': 'No file has changed outside Agaric.',
   'data.mirrorFailedHeading': 'Could not be written or read',
@@ -393,6 +394,22 @@ export const data: Record<string, string> = {
   'data.mirrorIngestedWarningsFiles_one': '{{count}} file was read in with warnings',
   'data.mirrorIngestedWarningsFiles_other': '{{count}} files were read in with warnings',
   'data.mirrorFailedItem': '{{path}}: {{message}}',
+
+  // Translators: why one file of the Markdown mirror could not be written or read, after its path
+  // and a colon ("Personal/Alpha.md: "); "it" is the file. {{error}} = the system's own words, in
+  // English; {{title}} = a page's title.
+  'data.mirrorFailedByNoAccess': 'Agaric is not allowed to read or write it',
+  'data.mirrorFailedByDiskFull': 'the disk is full',
+  'data.mirrorFailedByDisk': 'it could not be read or written: {{error}}',
+  'data.mirrorFailedByNotUtf8': 'it is not UTF-8 text; save it as UTF-8',
+  'data.mirrorFailedByEmpty': 'it is empty, so its page keeps its blocks',
+  'data.mirrorFailedByTitleTaken': 'the space already has a page titled “{{title}}”',
+  'data.mirrorFailedByOutsideSpaces': "files are read only inside a space's folder",
+  'data.mirrorFailedByMovedOutsideSpaces':
+    'it was moved out of the space folders; move it back into one',
+  'data.mirrorFailedBySpaceNotMirrored': 'it was moved to a space that is not mirrored',
+  'data.mirrorFailedByLosesProperties':
+    'that space defines its properties differently, so moving it there would remove values; move the page in Agaric',
 
   // Translators: Markdown mirror: toast after pages changed because their files were deleted,
   // renamed or moved, or added in the mirror folder outside Agaric. One page is named ({{path}} =
@@ -460,7 +477,7 @@ export const data: Record<string, string> = {
   // Translators: Markdown mirror: toast when Agaric stopped reading back because many files of one
   // or more spaces changed or vanished outside Agaric at once; {{spaces}} = the spaces' folder
   // names joined as a list ("Work and Home"). It stays until closed; its button opens
-  // Settings › Data, where the files are listed.
+  // Settings › Data, where the same sentence stands in the mirror's card, with one space's name.
   'data.mirrorHeld':
     'Many files in {{spaces}} changed or vanished outside Agaric at once, so nothing is read back until you review them',
 

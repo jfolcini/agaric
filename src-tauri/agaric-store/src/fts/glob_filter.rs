@@ -17,6 +17,7 @@
 
 use agaric_core::error::AppError;
 use agaric_core::error::ValidationCode;
+use agaric_core::text_case::spellings;
 
 /// Cap on the total number of patterns produced from a single brace
 /// expansion. Mirrors the frontend `EXPANSION_CAP` so the chip
@@ -40,9 +41,9 @@ pub const MAX_GLOB_LEN: usize = 1024;
 ///   4. Brace-expanded (cartesian, capped at `EXPANSION_CAP`).
 ///   5. Bare-token substring-wrapped (no `*`/`?`/`[` → `*…*`).
 ///   6. ASCII-lowercased (`to_ascii_lowercase`) so it folds identically to
-///      the SQL `LOWER(title) GLOB ?` clause (SQLite's `LOWER` is ASCII-only).
-///      Matching is therefore case-insensitive for ASCII and exact for
-///      non-ASCII letters — symmetric on both sides.
+///      the SQL `LOWER(title) GLOB ?` clause (SQLite's `LOWER` is ASCII-only),
+///      with every other letter written in each of its cases
+///      ([`spell_out_cases`]).
 ///
 /// An empty input list yields an empty result (the caller short-
 /// circuits the IN clause when the result is empty).
@@ -70,16 +71,9 @@ pub fn prepare_globs(entries: &[String]) -> Result<Vec<String>, AppError> {
             }
             for pat in expanded {
                 let with_substring = wrap_substring(&pat);
-                // Fold with `to_ascii_lowercase`, NOT `to_lowercase`.
                 // The column side is SQLite's `LOWER(title)`, which folds
-                // ASCII A–Z only (no ICU compiled in). Rust's full-Unicode
-                // `to_lowercase` folded the PATTERN's accented/Cyrillic/Greek
-                // letters while `LOWER(title)` left the column's unchanged, so
-                // a title with an uppercase non-ASCII letter (e.g. `CAFÉ`)
-                // could never match. ASCII-only folding on both sides is
-                // symmetric: case-insensitive for ASCII, exact-match for
-                // non-ASCII (predictable), instead of silently unmatched.
-                out.push(with_substring.to_ascii_lowercase());
+                // A–Z only, so the other letters keep their case there.
+                out.push(spell_out_cases(&with_substring.to_ascii_lowercase()));
             }
             if out.len() > EXPANSION_CAP {
                 return Err(AppError::validation_coded(
@@ -90,6 +84,23 @@ pub fn prepare_globs(entries: &[String]) -> Result<Vec<String>, AppError> {
         }
     }
     Ok(out)
+}
+
+/// `glob` with each letter outside ASCII as the class of its cases, `é` as
+/// `[éÉ]`. Inside a `[class]` of the pattern a letter stays as written.
+fn spell_out_cases(glob: &str) -> String {
+    let mut out = String::with_capacity(glob.len());
+    let mut in_class = false;
+    for c in glob.chars() {
+        in_class = if in_class { c != ']' } else { c == '[' };
+        let cases = spellings(c);
+        if c.is_ascii() || in_class || cases.chars().count() == 1 {
+            out.push(c);
+        } else {
+            out.push_str(&format!("[{cases}]"));
+        }
+    }
+    out
 }
 
 /// Split `input` on top-level commas only — commas inside a `{...}`
@@ -311,18 +322,9 @@ mod tests {
     }
 
     #[test]
-    fn ascii_fold_preserves_non_ascii_case_381() {
-        // Fold ASCII only (to match SQLite's ASCII-only LOWER on the
-        // column side). An uppercase accented letter is left as-is — `É`
-        // stays `É` — exactly as `LOWER(title)` leaves it, so `CAFÉ` matches.
-        // Full-Unicode `to_lowercase` would fold the PATTERN's `É`→`é` while
-        // the column kept `É`, silently unmatching the title.
-        let out = prepare_globs(&["CAFÉ".to_string()]).unwrap();
-        assert_eq!(
-            out,
-            vec!["*cafÉ*"],
-            "ASCII letters fold (C→c); non-ASCII case is preserved (É stays É)"
-        );
+    fn a_letter_outside_ascii_is_written_in_each_case_381() {
+        let out = prepare_globs(&["CAFÉ, [é]*日".to_string()]).unwrap();
+        assert_eq!(out, vec!["*caf[éÉ]*", "[é]*日"]);
     }
 
     #[test]
@@ -349,13 +351,11 @@ mod tests {
     fn brace_expansion_preserves_non_ascii_literals_624() {
         // A byte-wise walk would reinterpret each UTF-8 byte of `é` as
         // Latin-1, mojibake-ing the literal (`Café` → `CafÃ©`) so the expanded
-        // GLOBs silently never match a title. A char walk keeps the literal
-        // intact: ASCII
-        // folds (C→c), the non-ASCII `é` is preserved verbatim (matches #381).
+        // GLOBs silently never match a title. A char walk keeps the literal.
         let out = prepare_globs(&["Café{1,2}".to_string()]).unwrap();
         assert_eq!(
             out,
-            vec!["*café1*", "*café2*"],
+            vec!["*caf[éÉ]1*", "*caf[éÉ]2*"],
             "non-ASCII brace literal must round-trip, not mojibake"
         );
         // Each expanded pattern must remain valid UTF-8 containing the intact
@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn non_ascii_inside_and_around_braces_and_top_level_commas_survives() {
         let out = prepare_globs(&["日{本,é}x,ü/*".to_string()]).unwrap();
-        assert_eq!(out, vec!["*日本x*", "*日éx*", "ü/*"]);
+        assert_eq!(out, vec!["*日本x*", "*日[éÉ]x*", "[üÜ]/*"]);
     }
 
     #[test]

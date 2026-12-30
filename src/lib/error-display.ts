@@ -59,6 +59,7 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
   MirrorFolderNotEmpty: 'errorCode.mirrorFolderNotEmpty',
   MirrorFolderOtherDevice: 'errorCode.mirrorFolderOtherDevice',
   MirrorFolderHoldsData: 'errorCode.mirrorFolderHoldsData',
+  BatchTooLarge: 'errorCode.batchTooLarge',
 }
 
 /** Whether the backend hid the cause and wrote it to its log under a code (`sanitize_internal_error`). */

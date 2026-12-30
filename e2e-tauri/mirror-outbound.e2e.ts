@@ -53,7 +53,7 @@ interface MirrorStatus {
   folder: string | null
   paused: string | null
   diverged: { page_id: string; path: string }[]
-  failed: { page_id: string; path: string; message: string }[]
+  failed: { page_id: string; path: string; reason: { kind: string } }[]
   last_pass_ms: number | null
   copy_files: boolean
 }

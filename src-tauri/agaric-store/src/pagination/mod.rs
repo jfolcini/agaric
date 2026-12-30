@@ -18,7 +18,7 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 
 mod agenda;
 pub mod block_row_columns;
@@ -127,9 +127,10 @@ pub fn or_lowered(cap: usize) -> usize {
 pub fn ensure_batch_within_cap(subject: &str, len: usize) -> Result<(), AppError> {
     let cap = or_lowered(MAX_BATCH_BLOCK_IDS);
     if len > cap {
-        return Err(AppError::validation(format!(
-            "{subject} length {len} exceeds maximum {cap}"
-        )));
+        return Err(AppError::validation_coded(
+            ValidationCode::BatchTooLarge,
+            format!("{subject} length {len} exceeds maximum {cap}"),
+        ));
     }
     Ok(())
 }

@@ -26,21 +26,24 @@ while true; do
     sleep 60
     continue
   fi
+  main=$(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
+    [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")][0] // empty | select(.conclusion != "success") | "\(.id) at \(.head_sha[0:7])"' 2>/dev/null)
   now=" " held=""
   while read -r n draft sha; do
     [ -n "$n" ] && [ "$n" = "${only:-$n}" ] || continue
     now+="$n "
     open[$n]=1
     [ "$draft" = true ] && held+=" #$n"
-    case "$(gh api "$R/pulls/$n" --jq .mergeable_state 2>/dev/null)" in
-      dirty) say "conflict with main: #$n at ${sha:0:7}" ;;
-      clean | unstable) say "can merge: #$n at ${sha:0:7}" ;;
-    esac
     # The two aggregators also fail when their run is cancelled, so the job behind them is named.
     red=$(gh api "$R/commits/$sha/check-runs?per_page=100" --jq '
       [.check_runs | group_by(.name)[] | max_by(.id) | select(.conclusion == "failure") | .name
         | select(test("validate-all$|^e2e-tauri-gate$") | not)] | join(", ")' 2>/dev/null)
     [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
+    case "$(gh api "$R/pulls/$n" --jq .mergeable_state 2>/dev/null)" in
+      dirty) say "conflict with main: #$n at ${sha:0:7}" ;;
+      # `merge-ready.sh` refuses while main is red, so its owner is not woken for it yet.
+      clean | unstable) [ -n "$only" ] && [ -n "$main" ] || say "can merge: #$n at ${sha:0:7}" ;;
+    esac
   done <<<"$prs"
   for n in "${!open[@]}"; do
     [[ "$now" == *" $n "* ]] && continue
@@ -55,12 +58,10 @@ while true; do
   runs=$(gh api "$R/actions/workflows/ci.yml/runs?event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null)
   if [ "${runs:-9}" -ge 3 ]; then
     room="" # so that the same drafts are named again once CI has emptied
-  elif [ -n "$held" ] && [ "$held" != "$room" ]; then
+  else
+    [ -n "$held" ] && [ "$held" != "$room" ] && echo "room in CI, held as drafts:$held"
     room=$held
-    echo "room in CI, held as drafts:$held"
   fi
-  main=$(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
-    [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")][0] // empty | select(.conclusion != "success") | "\(.id) at \(.head_sha[0:7])"' 2>/dev/null)
   [ -n "$main" ] && say "main is red: run $main"
   sleep 120
 done

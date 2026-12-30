@@ -19,6 +19,7 @@ use crate::commands::{
     create_block_inner, create_page_in_space_inner, edit_block_inner, set_property_inner,
 };
 use crate::db::init_pool;
+use agaric_core::error::ValidationCode;
 use agaric_core::ulid::BlockId;
 use agaric_store::pagination::with_lowered_cap;
 use agaric_store::test_support::Part;
@@ -726,7 +727,11 @@ async fn a_save_landing_as_a_new_file_is_written_back_is_kept_and_read_in() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_emptied_or_undecodable_file_is_refused_and_left_alone() {
-    for bytes in [&b""[..], b"\n  \n", b"caf\xe9\n"] {
+    for (bytes, why) in [
+        (&b""[..], FailureReason::Empty),
+        (b"\n  \n", FailureReason::Empty),
+        (b"caf\xe9\n", FailureReason::NotUtf8),
+    ] {
         let mut fx = Fx::new().await;
         let (page, _) = fx.page("Alpha", &["one"]).await;
         fx.tick().await;
@@ -737,9 +742,13 @@ async fn an_emptied_or_undecodable_file_is_refused_and_left_alone() {
         assert_eq!(std::fs::read(fx.root.join(ALPHA)).unwrap(), bytes);
         let failed = fx.status().await.failed;
         assert_eq!(failed.len(), 1, "{bytes:?}");
-        assert_eq!(failed[0].page_id, page);
+        assert_eq!((&failed[0].page_id, &failed[0].reason), (&page, &why));
         assert!(fx.events().is_empty());
     }
+}
+
+fn is_too_large(why: &FailureReason) -> bool {
+    matches!(why, FailureReason::Refused { code, .. } if *code == Some(ValidationCode::BatchTooLarge))
 }
 
 /// The ops one undo reverts in the tests of a refusal past them.
@@ -759,7 +768,7 @@ async fn an_ingest_one_undo_could_not_revert_is_refused_and_left_alone() {
     assert_eq!(fx.read(), file);
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1);
-    assert!(failed[0].message.contains("exceeds maximum"), "{failed:?}");
+    assert!(is_too_large(&failed[0].reason), "{failed:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -964,7 +973,7 @@ async fn a_new_file_over_the_op_cap_leaves_no_page_and_is_listed_as_not_read() {
     let failed = failed_files(&fx).await;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].0, "TestSpace/Huge.md");
-    assert!(failed[0].1.contains("exceeds maximum"), "{failed:?}");
+    assert!(is_too_large(&failed[0].1), "{failed:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -997,6 +1006,8 @@ async fn a_new_file_titled_as_a_page_of_the_space_is_refused_and_left_alone() {
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].path, "TestSpace/alpha.md");
+    let title = "alpha".to_owned();
+    assert_eq!(failed[0].reason, FailureReason::TitleTaken { title });
     assert!(fx.events().is_empty());
 
     std::fs::remove_file(fx.root.join("TestSpace/alpha.md")).unwrap();
@@ -1055,7 +1066,7 @@ async fn a_new_file_one_undo_could_not_revert_leaves_no_page() {
     assert!(pages_titled(&fx, "Huge").await.is_empty());
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1);
-    assert!(failed[0].message.contains("exceeds maximum"), "{failed:?}");
+    assert!(is_too_large(&failed[0].reason), "{failed:?}");
     let file = std::fs::read_to_string(fx.root.join("TestSpace/Huge.md")).unwrap();
     assert_eq!(file, huge);
 }
@@ -1241,7 +1252,10 @@ async fn a_new_file_that_cannot_be_read_is_listed_and_stops_no_other_new_file() 
     let failed = failed_files(&fx).await;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].0, "TestSpace/Loop.md");
-    assert!(failed[0].1.contains("cannot be read"), "{failed:?}");
+    assert!(
+        matches!(failed[0].1, FailureReason::Disk { .. }),
+        "{failed:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1359,6 +1373,8 @@ async fn a_move_into_a_space_holding_the_title_is_refused_and_the_file_left_alon
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].path, "TestSpaceB/Alpha.md");
+    let title = "Alpha".to_owned();
+    assert_eq!(failed[0].reason, FailureReason::TitleTaken { title });
     assert_eq!(
         std::fs::read(fx.root.join("TestSpaceB/Alpha.md")).unwrap(),
         moved
@@ -1393,6 +1409,8 @@ async fn a_move_whose_new_title_the_space_holds_leaves_the_page_where_it_was() {
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].path, "TestSpaceB/Gamma.md");
+    let title = "Gamma".to_owned();
+    assert_eq!(failed[0].reason, FailureReason::TitleTaken { title });
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2397,7 +2415,7 @@ async fn a_file_moved_into_an_unmirrored_space_folder_leaves_its_page_where_it_w
     assert!(!fx.root.join(ALPHA).exists(), "and not written twice");
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1, "{failed:?}");
-    assert!(failed[0].message.contains("not mirrored"), "{failed:?}");
+    assert_eq!(failed[0].reason, FailureReason::SpaceNotMirrored);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2736,9 +2754,9 @@ async fn a_file_written_before_its_state_was_saved_is_adopted_not_read() {
 use super::super::read_back::MASS_CHANGE;
 
 /// The files listed as failed, each with why.
-async fn failed_files(fx: &Fx) -> Vec<(String, String)> {
+async fn failed_files(fx: &Fx) -> Vec<(String, FailureReason)> {
     let failed = fx.status().await.failed;
-    failed.into_iter().map(|f| (f.path, f.message)).collect()
+    failed.into_iter().map(|f| (f.path, f.reason)).collect()
 }
 
 /// Alpha's file moved to `outside`, a place in no space's folder: its page is
@@ -2760,10 +2778,7 @@ async fn moved_outside_the_space_folders(outside: &str) {
     let failed = failed_files(&fx).await;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].0, outside);
-    assert!(
-        failed[0].1.contains("outside the space folders"),
-        "{failed:?}"
-    );
+    assert_eq!(failed[0].1, FailureReason::MovedOutsideSpaces);
 
     rename_at(&fx, outside, ALPHA);
     fx.edit(&blocks[0], "uno").await;
@@ -2795,10 +2810,7 @@ async fn a_new_file_outside_every_space_folder_is_listed_as_not_read() {
     let paths: Vec<&str> = failed.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(paths, ["Elsewhere/Note.md", "loose.md"]);
     for (path, why) in &failed {
-        assert!(
-            why.contains("only inside a space's folder"),
-            "{path}: {why}"
-        );
+        assert_eq!(*why, FailureReason::OutsideSpaces, "{path}");
     }
 
     std::fs::remove_file(fx.root.join("loose.md")).unwrap();
@@ -2851,10 +2863,7 @@ async fn more_files_deleted_at_once_than_the_limit_trash_no_page_until_the_user_
     assert_eq!(failed.len(), 1, "{failed:?}");
     let (folder, why) = &failed[0];
     assert_eq!(folder, "TestSpace");
-    assert!(
-        why.contains("changed or vanished outside Agaric at once"),
-        "{why}"
-    );
+    assert_eq!(*why, FailureReason::Held);
 
     let status = confirm(&fx, status.pending).await.unwrap();
     assert!(status.read_back);
@@ -3223,6 +3232,34 @@ async fn turning_the_mirror_off_forgets_its_hold() {
         .unwrap();
 
     assert!(off.read_back, "reading back is on, as the user left it");
+}
+
+/// A tick that read the settings before reading back was turned off holds the
+/// folder after the switch forgot it: the next tick ends that hold.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hold_of_the_tick_reading_back_was_turned_off_in_ends_with_the_next() {
+    let mut fx = Fx::new().await;
+    let (_, made) = alpha_and_pages(&mut fx, MASS_CHANGE + 1).await;
+    for (_, file) in &made {
+        write_at(&fx, file, "changed outside\n");
+    }
+    for _ in 0..3 {
+        fx.tick().await;
+    }
+    let changed = fx.status().await.pending;
+    set_mirror_read_back_inner(&fx.pool, DEV, &fx.state, false, &[])
+        .await
+        .unwrap();
+    assert!(
+        fx.state.hold_mass_change(&changed, None),
+        "the tick under way"
+    );
+
+    fx.tick().await;
+
+    assert_eq!(fx.status().await.held, Vec::<String>::new());
+    let held = vec!["TestSpace".to_owned()];
+    assert_eq!(fx.told_held(), [held, Vec::new()]);
 }
 
 /// Obsidian rewrites every file linking a note as it renames it, which is

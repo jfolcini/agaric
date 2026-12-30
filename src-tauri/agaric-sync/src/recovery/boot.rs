@@ -176,7 +176,7 @@ pub async fn recover_at_boot(
     tracing::info!(
         duration_ms,
         drafts_recovered = drafts.recovered.len(),
-        already_flushed = drafts.already_flushed,
+        not_written = drafts.not_written,
         errors = drafts.errors.len(),
         ops_replayed = replay_report.ops_replayed,
         replay_errors = replay_report.replay_errors.len(),
@@ -185,7 +185,7 @@ pub async fn recover_at_boot(
 
     Ok(RecoveryReport {
         drafts_recovered: drafts.recovered,
-        drafts_already_flushed: drafts.already_flushed,
+        drafts_not_written: drafts.not_written,
         duration_ms,
         draft_errors: drafts.errors,
         ops_replayed: replay_report.ops_replayed,
@@ -367,7 +367,7 @@ async fn recover_drafts(
     materializer: &Materializer,
 ) -> Result<DraftRecoveryOutcome, AppError> {
     let mut drafts_recovered: Vec<String> = Vec::new();
-    let mut drafts_already_flushed: u64 = 0;
+    let mut drafts_not_written: u64 = 0;
     let mut draft_errors: Vec<String> = Vec::new();
 
     let drafts = get_all_drafts(pool).await?;
@@ -377,14 +377,14 @@ async fn recover_drafts(
         match recover_single_draft(pool, device_id, materializer, draft, &existing_block_ids).await
         {
             Ok(true) => drafts_recovered.push(draft.block_id.to_string()),
-            Ok(false) => drafts_already_flushed += 1,
+            Ok(false) => drafts_not_written += 1,
             Err(e) => log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e),
         }
     }
 
     Ok(DraftRecoveryOutcome {
         recovered: drafts_recovered,
-        already_flushed: drafts_already_flushed,
+        not_written: drafts_not_written,
         errors: draft_errors,
     })
 }
@@ -392,7 +392,7 @@ async fn recover_drafts(
 /// What the boot draft-recovery step produced, straight into [`RecoveryReport`].
 struct DraftRecoveryOutcome {
     recovered: Vec<String>,
-    already_flushed: u64,
+    not_written: u64,
     errors: Vec<String>,
 }
 

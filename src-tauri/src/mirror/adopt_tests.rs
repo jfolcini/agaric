@@ -38,6 +38,7 @@ struct Fx {
     data: PathBuf,
     /// Each list of held space folders the mirror told, in order.
     told_held: Arc<Mutex<Vec<Vec<String>>>>,
+    told_warnings: Arc<Mutex<Vec<String>>>,
     _dirs: [TempDir; 3],
 }
 
@@ -63,6 +64,7 @@ impl Fx {
             vault: folder.path().to_path_buf(),
             data: data.path().to_path_buf(),
             told_held: Arc::default(),
+            told_warnings: Arc::default(),
             _dirs: [db, data, folder],
         }
     }
@@ -152,10 +154,11 @@ impl Fx {
 
     async fn mirror(&self) -> Mirror {
         let told = Arc::clone(&self.told_held);
+        let warned = Arc::clone(&self.told_warnings);
         let ingest = Ingest {
             pool: self.pool.clone(),
             materializer: self.mat.clone(),
-            notify: Arc::new(|_| {}),
+            notify: Arc::new(move |event| warned.lock().unwrap().extend(event.report.warnings)),
             notify_held: Arc::new(move |folders| told.lock().unwrap().push(folders)),
             notify_paused: Arc::new(|_| {}),
         };
@@ -834,6 +837,46 @@ async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
     .await
     .unwrap();
     assert_eq!(blocks, ["año: 1967", "ONE", "TWO"]);
+}
+
+/// An edit outside the app of a file whose front matter the import kept a line
+/// of as text is read in, and the line stays where the file has it.
+#[tokio::test]
+async fn an_outside_edit_keeps_the_front_matter_line_a_block_has_as_text() {
+    let own = "---\nrating: 4\ncreated_at: 2020-01-02\n---\n* One\n* Two\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+    let blocks = async || {
+        sqlx::query_as::<_, (String, String)>(
+            "SELECT id, content FROM blocks
+             WHERE parent_id = ? AND deleted_at IS NULL ORDER BY position",
+        )
+        .bind(&page)
+        .fetch_all(&fx.pool)
+        .await
+        .unwrap()
+    };
+    let held = blocks().await;
+
+    for (was, is) in [("Two", "TWO"), ("One", "ONE")] {
+        let edited = fx.files()["Book.md"].replace(was, is);
+        std::fs::write(fx.vault.join("Book.md"), &edited).unwrap();
+        fx.ticks(&mut mirror, 4).await;
+        assert_eq!(fx.files()["Book.md"], edited, "{is}");
+    }
+
+    let texts = ["created_at: 2020-01-02", "ONE", "TWO"];
+    let now: Vec<(String, String)> = held
+        .into_iter()
+        .zip(texts)
+        .map(|((id, _), text)| (id, text.to_owned()))
+        .collect();
+    assert_eq!(blocks().await, now);
+    assert_eq!(*fx.told_warnings.lock().unwrap(), Vec::<String>::new());
 }
 
 /// A value its property refuses is a line the front matter can be read with, so

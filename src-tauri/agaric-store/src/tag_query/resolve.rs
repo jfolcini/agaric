@@ -10,6 +10,9 @@ use super::TagExpr;
 use agaric_core::error::AppError;
 use agaric_core::sql_utils::escape_like;
 
+use crate::filters::primitive::like_test;
+use crate::fts::glob_spellings;
+
 /// Resolve a single tag id to the set of `block_id`s that match it,
 /// Honouring the inline-ref union semantics.
 ///
@@ -120,6 +123,16 @@ pub async fn resolve_tag_prefix_leaves(
     // optimization on `idx_tags_cache_name_nocase`.
     // Prefixes containing `%`/`_`/`\` keep the escaped + `ESCAPE '\'`
     // form so those characters match literally — same tags either way.
+    // A prefix with a letter `LIKE` does not fold is a `GLOB`.
+    if glob_spellings(prefix, false).is_some() {
+        let (body, patterns) = prefix_leaf_subquery(prefix, include_inherited);
+        // dynamic-sql: the operator is `like_test`'s; the pattern is bound.
+        let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(body));
+        for pattern in patterns {
+            query = query.bind(pattern);
+        }
+        return Ok(query.fetch_all(pool).await?);
+    }
     if prefix_has_like_metachars(prefix) {
         let escaped = format!("{}%", escape_like(prefix));
         if include_inherited {
@@ -290,43 +303,33 @@ pub(crate) fn tag_leaf_subquery_body(include_inherited: bool) -> &'static str {
 
 /// Bare id-set subquery for a single `TagExpr::Prefix` leaf.
 /// Mirrors [`resolve_tag_prefix_leaves`] EXACTLY: same UNION shape as the
-/// tag leaf but joining `tags_cache tc` with `tc.name LIKE ? ESCAPE '\'`
-/// and `SELECT DISTINCT`. The LIKE pattern is bound once per arm.
+/// tag leaf but joining `tags_cache tc`, whose name starts with `prefix`
+/// ([`like_test`]), and `SELECT DISTINCT`. Returned with its binds, the
+/// pattern once per arm.
 ///
 /// `pub(crate)` so the prefix-leaf fast path in `query.rs`
 /// wraps THIS exact body (see [`tag_leaf_subquery_body`]).
-pub(crate) fn prefix_leaf_subquery_body(include_inherited: bool) -> &'static str {
-    if include_inherited {
-        "SELECT DISTINCT bt.block_id \
-         FROM tags_cache tc \
-         JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bt.block_id \
-         WHERE tc.name LIKE ? ESCAPE '\\' AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT btr.source_id \
-         FROM tags_cache tc \
-         JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = btr.source_id \
-         WHERE tc.name LIKE ? ESCAPE '\\' AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT bti.block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_inherited bti ON bti.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bti.block_id \
-         WHERE tc.name LIKE ? ESCAPE '\\' AND b.deleted_at IS NULL"
+pub(crate) fn prefix_leaf_subquery(prefix: &str, include_inherited: bool) -> (String, Vec<String>) {
+    let (op, escape, pattern) = like_test(prefix, false);
+    let inherited = if include_inherited {
+        &[("block_tag_inherited", "block_id")][..]
     } else {
-        "SELECT DISTINCT bt.block_id \
-         FROM tags_cache tc \
-         JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bt.block_id \
-         WHERE tc.name LIKE ? ESCAPE '\\' AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT btr.source_id \
-         FROM tags_cache tc \
-         JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = btr.source_id \
-         WHERE tc.name LIKE ? ESCAPE '\\' AND b.deleted_at IS NULL"
-    }
+        &[]
+    };
+    let arms: Vec<String> = [("block_tags", "block_id"), ("block_tag_refs", "source_id")]
+        .iter()
+        .chain(inherited)
+        .map(|(table, holder)| {
+            format!(
+                "SELECT DISTINCT h.{holder} AS block_id \
+                 FROM tags_cache tc \
+                 JOIN {table} h ON h.tag_id = tc.tag_id \
+                 JOIN blocks b ON b.id = h.{holder} \
+                 WHERE tc.name {op} ?{escape} AND b.deleted_at IS NULL"
+            )
+        })
+        .collect();
+    (arms.join(" UNION "), vec![pattern; arms.len()])
 }
 
 /// Recursively compile a `TagExpr` boolean tree into a SINGLE
@@ -340,7 +343,7 @@ pub(crate) fn prefix_leaf_subquery_body(include_inherited: bool) -> &'static str
 /// set into Rust + JSON. The compilation scheme is:
 ///
 ///   * `Tag` / `Prefix`  → the leaf UNION body (`tag_leaf_subquery_body` /
-///     `prefix_leaf_subquery_body`).
+///     `prefix_leaf_subquery`).
 ///   * `And(children)`   → `<c0> INTERSECT <c1> INTERSECT …` — each child
 ///     wrapped as `SELECT block_id FROM (<child>)` so SQLite's flat,
 ///     equal-precedence, left-associative compound-SELECT grammar cannot
@@ -384,12 +387,9 @@ fn build_subquery(expr: &TagExpr, include_inherited: bool, binds: &mut Vec<Strin
             tag_leaf_subquery_body(include_inherited).to_string()
         }
         TagExpr::Prefix(prefix) => {
-            let escaped = format!("{}%", escape_like(prefix));
-            let arms = if include_inherited { 3 } else { 2 };
-            for _ in 0..arms {
-                binds.push(escaped.clone());
-            }
-            prefix_leaf_subquery_body(include_inherited).to_string()
+            let (body, patterns) = prefix_leaf_subquery(prefix, include_inherited);
+            binds.extend(patterns);
+            body
         }
         TagExpr::And(children) => compose_set_op(children, include_inherited, binds, "INTERSECT"),
         TagExpr::Or(children) => compose_set_op(children, include_inherited, binds, "UNION"),
@@ -551,6 +551,7 @@ pub(crate) fn resolve_expr_cte<'a>(
                 // production walks are unaffected and still cap at `< 100`
                 // (AGENTS.md invariant #9 — no runaway recursion on corrupted
                 // parent_id chains).
+                // dynamic-sql: a recursive walk only the tests run.
                 let rows = sqlx::query_scalar::<_, String>(
                     "WITH RECURSIVE tagged_tree(id, depth) AS ( \
                          SELECT bt.block_id AS id, 0 AS depth \
@@ -577,6 +578,7 @@ pub(crate) fn resolve_expr_cte<'a>(
                 // tag-bearer; the materialised macro anchors at its child, so
                 // `< 101` here covers the same span the macro reaches with the
                 // production `< 100` bound).
+                // dynamic-sql: a recursive walk only the tests run.
                 let rows = sqlx::query_scalar::<_, String>(
                     "WITH RECURSIVE tagged_tree(id, depth) AS ( \
                          SELECT DISTINCT bt.block_id AS id, 0 AS depth \

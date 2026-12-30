@@ -106,7 +106,7 @@ A file whose title names an existing page with content updates that page in plac
 The import lists those pages and asks first, except about a page with only empty lines and no properties, tags or aliases of its own, such as a day you opened and left; a page's history can revert its update.
 An update too large to undo in one step fails that file.
 Re-importing the same file, or an export of the space, changes nothing.
-Two files of one import with the same title make two pages (`Title (2)`), with a warning.
+Two files of one import with the same title make two pages (`Title (2)`), with a warning; importing them again updates both.
 
 ### Evernote (`.enex`)
 

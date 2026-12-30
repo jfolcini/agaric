@@ -14,8 +14,9 @@ use super::*;
 pub(super) struct OutlineRender {
     /// The buffer text, each block anchored with its placeholder id.
     pub(super) text: String,
-    /// The placeholder of each block the file folds (`collapsed::`).
-    pub(super) collapsed: Vec<String>,
+    /// The placeholder of each block the import's result names: under its
+    /// `id::`, or under `None` for one the file folds (`collapsed::`).
+    pub(super) marked: Vec<(Option<String>, String)>,
 }
 
 /// The blocks `parsed` read from a file, titled `title`, as the buffer of the
@@ -65,12 +66,13 @@ pub(super) fn render_outline(
         data.descendants.push(row);
     }
     let (text, _) = render_page_document(&data);
-    let collapsed = parsed
-        .collapsed
-        .iter()
-        .filter_map(|&i| ids.get(i).cloned())
+    let folded = parsed.collapsed.iter().filter_map(|&i| ids.get(i));
+    let named = anchors.into_iter();
+    let marked = named
+        .map(|(uuid, id)| (Some(uuid.to_owned()), id.to_owned()))
+        .chain(folded.map(|id| (None, id.clone())))
         .collect();
-    OutlineRender { text, collapsed }
+    OutlineRender { text, marked }
 }
 
 /// The page row and front matter of [`render_outline`]'s data: the file's
@@ -182,24 +184,29 @@ fn text_row(key: &str, value: &str) -> FrontmatterRow {
     }
 }
 
-/// A block the file folds: the block its line paired with, or one the save
-/// creates, found after it ([`fold_ids`]).
-pub(super) enum Fold {
+/// A block the file folds or names: the block its line paired with, or one the
+/// save creates, found after it ([`name_marked_blocks`]).
+pub(super) enum MarkedBlock {
     Known(String),
     New(NewNamedBlock),
 }
 
+/// A [`MarkedBlock`] with the UUID other notes name it by, or none when the
+/// file folds it.
+pub(super) type Marked = (Option<String>, MarkedBlock);
+
 /// `text` with each `((placeholder))` of a block whose line paired
 /// (`line_ids`) written as that block's id, and what only the save can name:
-/// the new blocks the text refers to, and each of `collapsed` as a [`Fold`].
+/// the new blocks the text refers to, and each of `marked` as a
+/// [`MarkedBlock`].
 /// `anchors` holds the placeholder each line of `text` starts a block with.
 pub(super) fn link_outline_ids(
     text: &str,
     anchors: &[Option<String>],
     line_ids: &[Option<String>],
-    collapsed: &[String],
+    marked: &[(Option<String>, String)],
     names: &PropertyNames,
-) -> (String, Vec<NewNamedBlock>, Vec<Fold>) {
+) -> (String, Vec<NewNamedBlock>, Vec<Marked>) {
     let mut linked = text.to_owned();
     let mut lines: HashMap<&str, usize> = HashMap::new();
     for (line, anchor) in anchors.iter().enumerate() {
@@ -226,33 +233,70 @@ pub(super) fn link_outline_ids(
         .filter(|(placeholder, _)| linked.contains(&format!("(({placeholder}))")))
         .filter_map(|(placeholder, _)| new_block(placeholder))
         .collect();
-    let folds = collapsed
+    let marked = marked
         .iter()
-        .filter_map(|placeholder| {
+        .filter_map(|(uuid, placeholder)| {
             let line = *lines.get(placeholder.as_str())?;
-            match line_ids.get(line).cloned().flatten() {
-                Some(id) => Some(Fold::Known(id)),
-                None => new_block(placeholder).map(Fold::New),
-            }
+            let block = match line_ids.get(line).cloned().flatten() {
+                Some(id) => MarkedBlock::Known(id),
+                None => MarkedBlock::New(new_block(placeholder)?),
+            };
+            Some((uuid.clone(), block))
         })
         .collect();
-    (linked, fresh, folds)
+    (linked, fresh, marked)
 }
 
-/// The ids of the blocks `folds` names once the save is done; a new block no
-/// one block of the page holds is left out.
-pub(super) async fn fold_ids(
+/// Name in `result` the blocks of `marked`, once the save is done: the ones
+/// the file folds, and the ones a `((uuid))` of another note may name. A new
+/// block no one block of the page holds is left out.
+pub(super) async fn name_marked_blocks(
     ctx: &ImportCtx<'_>,
-    folds: Vec<Fold>,
-) -> Result<Vec<String>, AppError> {
+    marked: Vec<Marked>,
+    result: &mut ImportResult,
+) -> Result<(), AppError> {
     let mut ids = Vec::new();
     let mut fresh = Vec::new();
-    for fold in folds {
-        match fold {
-            Fold::Known(id) => ids.push(id),
-            Fold::New(block) => fresh.push(block),
+    for (uuid, block) in marked {
+        match block {
+            MarkedBlock::Known(id) => ids.push((uuid, Some(id))),
+            MarkedBlock::New(block) => fresh.push((uuid, block)),
         }
     }
-    ids.extend(new_block_ids(ctx, &fresh).await?.into_iter().flatten());
-    Ok(ids)
+    let (uuids, blocks): (Vec<_>, Vec<_>) = fresh.into_iter().unzip();
+    ids.extend(uuids.into_iter().zip(new_block_ids(ctx, &blocks).await?));
+    for (uuid, id) in ids {
+        match (uuid, id) {
+            (Some(anchor), Some(block_id)) => result.anchors.push(ImportAnchor {
+                page_id: ctx.page_id.clone(),
+                anchor,
+                block_id,
+            }),
+            (None, Some(id)) => result.collapsed.push(id),
+            (_, None) => {}
+        }
+    }
+    Ok(())
+}
+
+/// The blocks of the page a Logseq note of a folder merged into that still
+/// hold a `((uuid))` outside code, which names a block of another note
+/// ([`ImportResult::deferred`]).
+pub(super) async fn deferred_logseq_refs(ctx: &ImportCtx<'_>) -> Result<Vec<String>, AppError> {
+    let blocks = sqlx::query!(
+        r#"SELECT id AS "id!", content AS "content!" FROM blocks
+           WHERE page_id = ?1 AND deleted_at IS NULL AND instr(content, '((') > 0"#,
+        ctx.page_id,
+    )
+    .fetch_all(ctx.pool)
+    .await?;
+    Ok(blocks
+        .into_iter()
+        .filter(|block| {
+            import::holds_logseq_ref(&block.content)
+                && import::document_fence_opener(block.content.lines().next().unwrap_or(""))
+                    .is_none()
+        })
+        .map(|block| block.id)
+        .collect())
 }

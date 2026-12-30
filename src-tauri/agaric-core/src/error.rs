@@ -149,6 +149,10 @@ pub enum ValidationCode {
     /// A folder chosen for the Markdown mirror, or to open in place, that
     /// holds the app's data or is inside it.
     MirrorFolderHoldsData,
+    /// More at once than `MAX_BATCH_BLOCK_IDS` (`ensure_batch_within_cap`),
+    /// which is also what one undo can revert. Coded so the app can say it in
+    /// the user's language.
+    BatchTooLarge,
 }
 
 /// Helper struct matching the `{ kind, message, code? }` JSON shape that
@@ -1009,6 +1013,7 @@ mod tests {
                 ValidationCode::MirrorFolderNotEmpty => "MirrorFolderNotEmpty",
                 ValidationCode::MirrorFolderOtherDevice => "MirrorFolderOtherDevice",
                 ValidationCode::MirrorFolderHoldsData => "MirrorFolderHoldsData",
+                ValidationCode::BatchTooLarge => "BatchTooLarge",
             }
         }
         for code in [
@@ -1034,6 +1039,7 @@ mod tests {
             ValidationCode::MirrorFolderNotEmpty,
             ValidationCode::MirrorFolderOtherDevice,
             ValidationCode::MirrorFolderHoldsData,
+            ValidationCode::BatchTooLarge,
         ] {
             assert_eq!(
                 serde_json::to_value(code).expect("code serializes"),

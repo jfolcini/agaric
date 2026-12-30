@@ -75,7 +75,7 @@ pub struct RecoveryReport {
     pub drafts_recovered: Vec<String>,
     /// Number of draft rows with nothing to write: superseded, orphaned, or
     /// waiting for their block with the text already in its row.
-    pub drafts_already_flushed: u64,
+    pub drafts_not_written: u64,
     /// Wall-clock duration of the entire recovery pass, in milliseconds.
     pub duration_ms: u64,
     /// Non-fatal errors encountered while recovering individual drafts.
@@ -231,7 +231,7 @@ mod replay_signal_tests {
     fn report_with(errors: &[&str]) -> RecoveryReport {
         RecoveryReport {
             drafts_recovered: Vec::new(),
-            drafts_already_flushed: 0,
+            drafts_not_written: 0,
             duration_ms: 0,
             draft_errors: Vec::new(),
             ops_replayed: 4000,

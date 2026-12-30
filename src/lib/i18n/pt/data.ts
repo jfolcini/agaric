@@ -234,6 +234,18 @@ export const data: Record<string, string> = {
   'data.mirrorIngestedWarningsFiles_one': '{{count}} arquivo foi lido com avisos',
   'data.mirrorIngestedWarningsFiles_other': '{{count}} arquivos foram lidos com avisos',
   'data.mirrorFailedItem': '{{path}}: {{message}}',
+  'data.mirrorFailedByNoAccess': 'o Agaric não tem permissão para lê-lo ou gravá-lo',
+  'data.mirrorFailedByDiskFull': 'o disco está cheio',
+  'data.mirrorFailedByDisk': 'não foi possível lê-lo ou gravá-lo: {{error}}',
+  'data.mirrorFailedByNotUtf8': 'não é texto em UTF-8; salve-o em UTF-8',
+  'data.mirrorFailedByEmpty': 'está vazio, por isso a página dele mantém os blocos',
+  'data.mirrorFailedByTitleTaken': 'o espaço já tem uma página com o título “{{title}}”',
+  'data.mirrorFailedByOutsideSpaces': 'só são lidos os arquivos dentro da pasta de um espaço',
+  'data.mirrorFailedByMovedOutsideSpaces':
+    'foi movido para fora das pastas dos espaços; coloque-o de volta em uma delas',
+  'data.mirrorFailedBySpaceNotMirrored': 'foi movido para um espaço que não é espelhado',
+  'data.mirrorFailedByLosesProperties':
+    'esse espaço define as propriedades de outra forma, então movê-lo removeria valores; mova a página no Agaric',
   'data.mirrorReadBackTrashed':
     '{{path}} foi excluído da pasta do espelho, então a página dele foi para a Lixeira',
   'data.mirrorReadBackRenamed':

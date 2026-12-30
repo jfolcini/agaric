@@ -11,8 +11,8 @@
  *    locale collation); SQLite's default `BINARY` collation memcmps UTF-8
  *    BYTES. See {@link compareUtf8Bytes}.
  *
- * A property filter compares in the app's own `IGNORE_CASE`, which does fold
- * every letter: {@link foldCase}.
+ * The filters compare by the app's own fold, which does fold every letter:
+ * {@link foldCase}.
  *
  * Shared by `use-block-resolve.ts`'s picker caches and the Tauri mock's
  * `compareMetaRows`, so both match the same backend clause through the same
@@ -42,6 +42,13 @@ export function foldCase(s: string): string {
     if (lower === 'ς') return 'σ'
     return lower.length > c.length || lower < '\u0080' ? c : lower
   }).join('')
+}
+
+/** `spellings` (`agaric-core/src/text_case.rs`): the letter `c`, in each case {@link foldCase} holds equal. */
+export function spellings(c: string): string {
+  const folded = foldCase(c)
+  const cases = [folded, c, c.toUpperCase(), ...(folded === 'σ' ? ['ς'] : [])]
+  return [...new Set(cases)].filter((other) => foldCase(other) === folded).join('')
 }
 
 // JS `<` on strings compares UTF-16 CODE UNITS; SQLite's default

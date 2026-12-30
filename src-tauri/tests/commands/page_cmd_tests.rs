@@ -19823,6 +19823,45 @@ async fn a_folder_import_links_logseq_refs_across_its_files() {
     mat.shutdown();
 }
 
+/// Red: a Logseq graph imported again keeps the refs between its files, to a
+/// block it held and to one the second import adds, where each turned back
+/// into the `((uuid))` of the file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_logseq_folder_imported_again_keeps_the_refs_across_its_files() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let first = format!("- cross (({LOGSEQ_OTHER}))\n- mine\n");
+    let second = format!("- target\n  id:: {LOGSEQ_OTHER}\n");
+    let code = format!("- ```\n  (({LOGSEQ_OWN}))\n  ```\n");
+    let import = async |first: &str, second: &str| {
+        let notes = [("g/L1.md", first), ("g/L2.md", second)];
+        let dialect = ImportDialect::LogseqOrg;
+        import_folder_as(&pool, &mat, dir.path(), &notes, &[], dialect).await
+    };
+    let children = async |title: &str| {
+        let [page] = <[String; 1]>::try_from(pages_titled(&pool, title).await).unwrap();
+        dup_children(&pool, &BlockId::from_trusted(&page)).await
+    };
+    import(&first, &second).await;
+    let before = children("g/L1").await;
+    let target = children("g/L2").await[0].0.clone();
+    assert_eq!(before[0].1, format!("cross (({target}))"));
+
+    let warnings = import(
+        &format!("{first}- new (({LOGSEQ_OWN}))\n{code}"),
+        &format!("{second}- added\n  id:: {LOGSEQ_OWN}\n"),
+    )
+    .await;
+
+    let after = children("g/L1").await;
+    let added = &children("g/L2").await[1].0;
+    assert_eq!(after[..2], before);
+    assert_eq!(after[2].1, format!("new (({added}))"));
+    assert_eq!(after[3].1, format!("```\n(({LOGSEQ_OWN}))\n```"));
+    assert_eq!(warnings, Vec::<String>::new());
+    mat.shutdown();
+}
+
 /// The Obsidian comments of one file: a one-line one, one across
 /// lines, one in a code fence and one inside a sentence.
 const OBSIDIAN_COMMENTS: &str =

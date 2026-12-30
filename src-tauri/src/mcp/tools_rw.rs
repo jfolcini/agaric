@@ -2387,7 +2387,7 @@ enum BatchOp {
     },
     UpdateBlockContent {
         block: BlockId,
-        text: String,
+        content: String,
         base: Option<String>,
     },
     SetProperty(SetPropertyArgs),
@@ -2498,7 +2498,7 @@ async fn prepare_batch_op(
             let a: UpdateBlockContentArgs = parse_args(TOOL_UPDATE_BLOCK_CONTENT, args)?;
             BatchOp::UpdateBlockContent {
                 block: BlockId::from_trusted(&normalize_ulid_arg(&a.block_id)),
-                text: a.content,
+                content: a.content,
                 base: a.base,
             }
         }
@@ -2611,9 +2611,13 @@ async fn apply_batch_op(
             tx = next;
             with_warnings(&block, &warnings)?
         }
-        BatchOp::UpdateBlockContent { block, text, base } => {
+        BatchOp::UpdateBlockContent {
+            block: id,
+            content,
+            base,
+        } => {
             let edited =
-                edit_block_resolving_names_in_tx(tx, materializer, device_id, &block, text, base);
+                edit_block_resolving_names_in_tx(tx, materializer, device_id, &id, content, base);
             let (next, row, warnings) = Box::pin(edited).await?;
             tx = next;
             with_warnings(&row, &warnings)?

@@ -241,6 +241,19 @@ export const data: Record<string, string> = {
   'data.mirrorIngestedWarningsFiles_other':
     '{{count}} fichiers ont été réintégrés avec des avertissements',
   'data.mirrorFailedItem': '{{path}}\u00A0: {{message}}',
+  'data.mirrorFailedByNoAccess': 'Agaric n’a pas le droit de le lire ou de l’écrire',
+  'data.mirrorFailedByDiskFull': 'le disque est plein',
+  'data.mirrorFailedByDisk': 'il n’a pas pu être lu ou écrit\u00A0: {{error}}',
+  'data.mirrorFailedByNotUtf8': 'ce n’est pas du texte UTF-8\u00A0; enregistrez-le en UTF-8',
+  'data.mirrorFailedByEmpty': 'il est vide, sa page garde donc ses blocs',
+  'data.mirrorFailedByTitleTaken': 'l’espace a déjà une page intitulée «\u00A0{{title}}\u00A0»',
+  'data.mirrorFailedByOutsideSpaces':
+    'seuls les fichiers placés dans le dossier d’un espace sont lus',
+  'data.mirrorFailedByMovedOutsideSpaces':
+    'il a été déplacé hors des dossiers des espaces\u00A0; remettez-le dans l’un d’eux',
+  'data.mirrorFailedBySpaceNotMirrored': 'il a été déplacé dans un espace qui n’est pas en miroir',
+  'data.mirrorFailedByLosesProperties':
+    'cet espace définit ses propriétés autrement, l’y déplacer supprimerait donc des valeurs\u00A0; déplacez la page dans Agaric',
   'data.mirrorReadBackTrashed':
     '{{path}} a été supprimé du dossier miroir, sa page est donc partie à la Corbeille',
   'data.mirrorReadBackRenamed':

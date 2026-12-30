@@ -395,7 +395,7 @@ pub(super) async fn create_import_page(
 
     let warnings = &mut parse_output.warnings;
     let (page_id, title) = match import_target(&mut tx, file, warnings).await? {
-        ImportTarget::Adopt(page_id) => (page_id, file.title.to_string()),
+        ImportTarget::Adopt { page_id, title } => (page_id, title),
         ImportTarget::Merge { page_id, title } => {
             // A tag the title brought stays: the page merged into is its.
             tx.commit_and_dispatch(materializer).await?;
@@ -417,6 +417,7 @@ pub(super) async fn create_import_page(
                 title,
                 saved,
                 source,
+                defers: file.rule.outline && file.vault_notes.is_some(),
             })));
         }
         ImportTarget::Create(title) => {

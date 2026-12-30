@@ -499,7 +499,8 @@ struct Buffer {
 /// D13) before anything is compared, unless its block held it as written in
 /// the source the edit started from, and a `key::` line for a key it did not
 /// hold is text (P7). The front matter is read against the one the edit
-/// started from, as the page's properties.
+/// started from, as the page's properties; when one of its lines carries an
+/// id, its lines that are no property are that block's text.
 fn read_buffer(
     text: &str,
     line_ids: &[Option<String>],
@@ -521,8 +522,24 @@ fn read_buffer(
         .chain(base.ids.iter().map(String::as_str))
         .collect();
     let parsed = read_by_line(text, line_ids, &known, names, warnings)?;
-    let front = front_matter::FrontMatterEdit::read(&parsed, from, lines, warnings)?;
+    // The block whose text an adopted file's front matter lines are.
+    let body = (parsed.blocks.first().and_then(|block| block.line)).unwrap_or(line_ids.len() + 1);
+    let in_front = line_ids.iter().take(body - 1).flatten().next();
+    let in_front = in_front.filter(|id| known.contains(id.as_str()));
+    let keeps = in_front.is_some();
+    let mut front = front_matter::FrontMatterEdit::read(&parsed, from, keeps, lines, warnings)?;
     let mut blocks = parsed.blocks;
+    if let Some(id) = in_front
+        && let Some(mut kept) = front.take_text()
+    {
+        let mut held = edited_from.iter();
+        if held.any(|held| held.block_anchor.as_ref() == Some(id) && held.content == kept.content) {
+            // The page has them already: no news.
+            warnings.retain(|warning| !warning.starts_with("front matter `"));
+        }
+        kept.block_anchor = Some(id.clone());
+        blocks.insert(0, kept);
+    }
     lines.canonicalize(&mut blocks, edited_from);
     let blocks = match older {
         Some(older) => merge::merge_outlines(older, &base.blocks, blocks, warnings),

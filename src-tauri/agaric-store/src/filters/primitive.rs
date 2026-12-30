@@ -1009,7 +1009,8 @@ pub fn text_is(held: &str, operand: &str, space: &str, key: &str) -> String {
 /// with it, whatever the case of its letters: the operator, what follows its
 /// operand, and the pattern to bind. `LIKE` folds ASCII letters only, so a
 /// `value` with other letters is a `GLOB` that spells out their cases.
-pub(crate) fn like_test(value: &str, contains: bool) -> (&'static str, &'static str, String) {
+#[must_use]
+pub fn like_test(value: &str, contains: bool) -> (&'static str, &'static str, String) {
     if let Some(mut pattern) = glob_spellings(value, false) {
         if !contains {
             pattern.remove(0); // the `*` it begins with
@@ -1467,8 +1468,8 @@ impl PagesProjection {
         // Search (after #1320), so both surfaces share `GLOB` + brace +
         // `[class]` semantics. This is the SINGLE-pattern fragment for ONE
         // already-prepared pattern: the caller (`compile_pages_filters`)
-        // runs `prepare_globs` to brace-expand / substring-wrap /
-        // ASCII-lowercase the raw pattern, then OR/AND-joins the per-pattern
+        // runs `prepare_globs` to brace-expand / substring-wrap / case-fold
+        // the raw pattern, then OR/AND-joins the per-pattern
         // fragments this method emits. The `pattern` is therefore bound
         // VERBATIM (`Bind::Text(pattern.to_string())`, NO `glob_to_like`).
         //
@@ -3652,7 +3653,7 @@ mod explain_query_plan_tests {
         // Every candidate but those opening with a metacharacter or ending
         // on U+D7FF is narrowed. Without this the parity above passes
         // vacuously if the range never fires.
-        assert_eq!(narrowed, 28);
+        assert_eq!(narrowed, 26);
         assert_eq!(
             page_ids_where(
                 &pool,

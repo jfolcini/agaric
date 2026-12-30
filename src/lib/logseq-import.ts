@@ -328,8 +328,9 @@ function mediaLinks(line: string): string {
   return line.replace(MEDIA_MACRO_RE, (macro, url: string, at: number) =>
     line.slice(0, at).split('`').length % 2 === 0
       ? macro
-      : // Text right after the macro would read as more of the address.
-        url + (/^\S/.test(line.slice(at + macro.length)) ? ' ' : ''),
+      : // Text right after the macro would read as more of the address; a
+        // mark that closes a phrase, as `**` or `)`, ends it.
+        url + (/^\S*[\p{L}\p{N}(]/u.test(line.slice(at + macro.length)) ? ' ' : ''),
   )
 }
 

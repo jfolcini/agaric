@@ -2483,6 +2483,32 @@ export type EditBlocksBatchResponse = {
 	skipped: BlockId[],
 };
 
+/**  Why a file could not be written or read. */
+export type FailureReason = 
+/**  The system lets Agaric not read or write it. */
+{ kind: "no_access" } | { kind: "disk_full" } | 
+/**  Any other error of the disk, in the system's words. */
+{ kind: "disk"; error: string } | { kind: "not_utf8" } | 
+/**  The file holds nothing; its page keeps its blocks. */
+{ kind: "empty" } | 
+/**  The space holds a page of the file's title. */
+{ kind: "title_taken"; title: string } | 
+/**  A new file in no space's folder. */
+{ kind: "outside_spaces" } | 
+/**  A page's file moved out of every space's folder. */
+{ kind: "moved_outside_spaces" } | 
+/**  A page's file moved into the folder of a space not mirrored. */
+{ kind: "space_not_mirrored" } | 
+/**  The space a page's file moved to defines its properties differently. */
+{ kind: "loses_properties" } | 
+/**
+ *  So many of the folder's files changed at once that they wait for the
+ *  user ([`super::MirrorState::hold_mass_change`]).
+ */
+{ kind: "held" } | 
+/**  Any other refusal, with its code where the app has words for that. */
+{ kind: "refused"; error: string; code: ValidationCode | null };
+
 /**
  *  A boolean tree over [`FilterPrimitive`] leaves.
  * 
@@ -3328,7 +3354,7 @@ export type MergeResponse = {
 export type MirrorFailure = {
 	page_id: string,
 	path: string,
-	message: string,
+	reason: FailureReason,
 };
 
 /**  A page's file, by its path below the mirror's folder, `/`-separated. */
@@ -3403,7 +3429,7 @@ export type MirrorStatus = {
 	/**
 	 *  The space folders whose changed files hold reading back until the
 	 *  user reads them in ([`MirrorState::hold_mass_change`]), an adopted one
-	 *  by its space's name; each is listed under `failed` with why.
+	 *  by its space's name; each is listed under `failed` too.
 	 */
 	held: string[],
 	/**  The spaces not mirrored; every other one is, a new one included. */
@@ -5823,7 +5849,7 @@ export type TagCacheRow = {
 export type TagFilterExpr = {
 	/**  Explicit tag-block ULIDs. */
 	tagIds?: string[],
-	/**  Tag-name prefixes (resolved via `tags_cache.name LIKE ?`). */
+	/**  Tag-name prefixes (resolved in `tags_cache.name`). */
 	prefixes?: string[],
 	/**
 	 *  `"and"` for intersection across all tag matches, anything else
@@ -6129,7 +6155,13 @@ export type ValidationCode =
  *  A folder chosen for the Markdown mirror, or to open in place, that
  *  holds the app's data or is inside it.
  */
-"MirrorFolderHoldsData";
+"MirrorFolderHoldsData" | 
+/**
+ *  More at once than `MAX_BATCH_BLOCK_IDS` (`ensure_batch_within_cap`),
+ *  which is also what one undo can revert. Coded so the app can say it in
+ *  the user's language.
+ */
+"BatchTooLarge";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

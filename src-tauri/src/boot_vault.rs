@@ -156,29 +156,27 @@ pub(crate) fn recover_and_bootstrap(
     // device off its retired pre-reset peer id, whose (peer, counter)
     // ranges peers still hold. Absent row == epoch 0 == the legacy
     // mapping, so never-reset vaults are byte-for-byte unaffected.
-    {
-        // `load_peer_epoch` now distinguishes "row absent" (epoch
-        // 0, the legitimate never-reset state) from a genuine read
-        // FAILURE. A read failure is propagated (after a bounded retry)
-        // rather than coerced to 0 — boot fails CLOSED instead of
-        // minting every engine under this device's retired pre-reset
-        // PeerID and re-forking the (peer, counter) space. A
-        // transient single blip is absorbed by the retry inside
-        // `load_peer_epoch`; a persistent DB read failure here is
-        // correctly boot-fatal (the same DB is unusable for recovery
-        // and rehydrate immediately below regardless).
-        let peer_epoch = tauri::async_runtime::block_on(
-            agaric_engine::loro::peer_epoch::load_peer_epoch(&pools.write),
-        )?;
-        loro_state.registry.set_peer_epoch(peer_epoch);
-        if peer_epoch > 0 {
-            tracing::info!(
-                peer_epoch,
-                "loro: peer-id epoch loaded (#792); engine PeerIDs are \
-                 epoch-salted (this vault went through a snapshot RESET or a \
-                 restore)",
-            );
-        }
+    // `load_peer_epoch` now distinguishes "row absent" (epoch
+    // 0, the legitimate never-reset state) from a genuine read
+    // FAILURE. A read failure is propagated (after a bounded retry)
+    // rather than coerced to 0 — boot fails CLOSED instead of
+    // minting every engine under this device's retired pre-reset
+    // PeerID and re-forking the (peer, counter) space. A
+    // transient single blip is absorbed by the retry inside
+    // `load_peer_epoch`; a persistent DB read failure here is
+    // correctly boot-fatal (the same DB is unusable for recovery
+    // and rehydrate immediately below regardless).
+    let peer_epoch = tauri::async_runtime::block_on(
+        agaric_engine::loro::peer_epoch::load_peer_epoch(&pools.write),
+    )?;
+    loro_state.registry.set_peer_epoch(peer_epoch);
+    if peer_epoch > 0 {
+        tracing::info!(
+            peer_epoch,
+            "loro: peer-id epoch loaded (#792); engine PeerIDs are \
+             epoch-salted (this vault went through a snapshot RESET or a \
+             restore)",
+        );
     }
     // Boot-fatal too: it leaves the vault as it was and says what is wrong.
     let converted = tauri::async_runtime::block_on(
@@ -249,18 +247,17 @@ pub(crate) fn recover_and_bootstrap(
 
     bootstrap_spaces_and_sweep(pools, device_id, materializer)?;
 
-    delete_space_docs(pools, converted);
+    if !converted {
+        delete_space_docs(pools);
+    }
 
     Ok(report)
 }
 
-/// Delete the documents the spaces had, unless this start `converted` them:
-/// they are the only other copy until a start has opened the vault from its
-/// own document. Best-effort: the next start tries again.
-fn delete_space_docs(pools: &db::DbPools, converted: bool) {
-    if converted {
-        return;
-    }
+/// Delete the documents the spaces had. Best-effort: the next start tries
+/// again. Never in the start that converts them: they are the only other copy
+/// until a start has opened the vault from its own document.
+fn delete_space_docs(pools: &db::DbPools) {
     match tauri::async_runtime::block_on(agaric_engine::loro::snapshot::convert::delete_space_docs(
         &pools.write,
     )) {
@@ -499,7 +496,7 @@ mod boot_path_tests {
         };
         let report = crate::recovery::RecoveryReport {
             drafts_recovered: Vec::new(),
-            drafts_already_flushed: 0,
+            drafts_not_written: 0,
             duration_ms: 0,
             draft_errors: Vec::new(),
             ops_replayed: 0,
