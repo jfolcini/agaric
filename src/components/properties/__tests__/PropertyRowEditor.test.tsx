@@ -519,7 +519,8 @@ describe('PropertyRowEditor select options editing', () => {
     expect(screen.queryByLabelText(/Edit options for/)).not.toBeInTheDocument()
   })
 
-  it('opens popover with current options listed', async () => {
+  // On its field, not on an option's button (#8050 J6-38).
+  it('opens popover with current options listed, the focus on the new one', async () => {
     const user = userEvent.setup()
     render(
       <PropertyRowEditor
@@ -545,6 +546,7 @@ describe('PropertyRowEditor select options editing', () => {
         screen.getByLabelText(t('pageProperty.removeOptionLabel', { option: 'DONE' })),
       ).toBeInTheDocument()
     })
+    expect(screen.getByLabelText(t('pageProperty.newOptionLabel'))).toHaveFocus()
   })
 
   it('can add a new option and save', async () => {
