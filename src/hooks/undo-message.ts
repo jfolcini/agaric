@@ -96,7 +96,7 @@ export async function takeBack(
   }
   let undone = true
   try {
-    await useUndoStore.getState().takeBack(refs)
+    await useUndoStore.getState().undoRefs(refs)
     notify(t('undo.undoneMessage'), { duration: 1500 })
   } catch (err) {
     undone = false

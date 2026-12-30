@@ -6,7 +6,7 @@
  * identical.
  */
 
-import { formatFullDate, formatNearDay } from '@/lib/date-utils'
+import { formatCompactDate, formatFullDate, formatNearDay } from '@/lib/date-utils'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 
 const CANONICAL = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})Z$/
@@ -105,6 +105,13 @@ export function formatDatetimeForDisplay(value: string): string {
   if (!isCanonicalDatetime(value)) return value
   const { date, time } = datetimeToLocalParts(value)
   return `${date} ${time}`
+}
+
+/** A stored date or datetime in short, "Feb 14" or "Feb 14 09:30" local; anything else as is. */
+export function formatCompactDatetime(value: string): string {
+  if (!isCanonicalDatetime(value)) return formatCompactDate(value)
+  const { date, time } = datetimeToLocalParts(value)
+  return `${formatCompactDate(date)} ${time}`
 }
 
 /**

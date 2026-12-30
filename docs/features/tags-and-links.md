@@ -27,7 +27,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Managing tags**: the field of the Tags view finds a tag as you type, in any case and without its accents, and offers *Create "#name"* while no tag has exactly that name.
   `Enter` opens the tag of the name you typed, else the first match, and creates the tag when nothing matches.
   The list sorts by name (*Alphabetical*) or by use (*Most used*), and keeps your choice on this device.
-  A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
+  A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it, and so does a right-click on the row, or a hold on touch, which offers *Open in new tab* too, as a middle click does.
   A deleted tag goes to the Trash, with *Undo*: it comes off its blocks, shows struck through where it is written in their text, and is back on all of them once restored.
   It is not restored while another tag has its name.
 - **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
@@ -103,7 +103,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.
   It works as for [pages](pages.md); a nested tag with a space in its name keeps it.
   A name another page or tag already holds is refused.
-- **No spaces in a new name**: creating or renaming a tag to a name with a space is refused with a hint to use `-` (`deep-work`), since `#tag` ends at a space; a picker's *Create* row offers the dashed name instead.
+- **No spaces in a new name**: `#tag` ends at a space, so every *Create* row offers the name with dashes (`deep-work` for `deep work`), and a rename to a name with a space is refused with a hint to use `-`.
   An imported or pasted `#[[multi word]]` naming no tag becomes `multi-word`, with a warning.
   An existing tag whose name holds a space keeps working through `#[[…]]` until it is renamed.
 
@@ -132,7 +132,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   `Ctrl+O` and `[[` while you edit a block do the same from the quick switcher: `Enter` puts the link where the caret was, or at the end of the block when leaving it took that text out (a second paragraph, a `key:: value` line).
 - **Drag a page in**: on desktop, drag a bookmark or a recent page from the sidebar into the editor to link it: in page mode and *Edit as Markdown* where it is dropped, in block mode at the end of the block.
 - **Page chip**: a link renders as a chip with the target's title; click it to open the page in the active tab.
-  `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label.
+  `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label; a selected tag or block reference has none, and the key does nothing there.
 - **Follow a link from the keyboard or into another tab**: `Alt+Enter` with the cursor on or beside a page link or block reference follows it (rebind it in Settings → Keyboard).
   On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a background tab, and `Shift+click` opens its page in the [side pane](moving-around.md#side-pane).
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
@@ -199,7 +199,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 
 ### Current limitations
 
-- **No restructuring in place**: only a row's text is editable inside an embed; use **Open source** for anything else.
+- **No restructuring in place**: only a row's text is editable, and its list or task state by typing their marker, inside an embed; use **Open source** for anything else.
 - **Arrow keys do not enter an embed**: Down from the row above lands on the row below it.
   The edit toggle gets you in, and a click moves between rows.
 - **Collapse applies to the whole container**, not to branches inside it, and never touches the source page's own collapsed state.

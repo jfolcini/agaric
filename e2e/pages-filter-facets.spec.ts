@@ -50,13 +50,13 @@ test('Exclude journal pages, added back from the menu, hides the daily page and 
 
   await pickFilterRow(page, 'Exclude journal pages', filterRow)
   await expect(chip).toBeVisible()
-  await expect(count).toHaveText('5 matching pages')
+  await expect(count).toHaveText('5 pages')
   await expect(daily).toHaveCount(0)
 
   await navigateToView(page, 'Journal')
   await openPagesView(page)
   await expect(chip).toBeVisible()
-  await expect(count).toHaveText('5 matching pages')
+  await expect(count).toHaveText('5 pages')
   await expect(daily).toHaveCount(0)
 
   await chip.getByRole('button', { name: 'Remove filter Exclude journal pages' }).click()

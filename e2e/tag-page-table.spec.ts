@@ -751,6 +751,7 @@ test.describe('with a finger @pages', () => {
       await expect(first).toBeInViewport({ ratio: 1 })
       expect((await first.boundingBox())?.width).toBeLessThanOrEqual(0.46 * 390)
     }
+    await expect(newField(page)).toBeInViewport({ ratio: 1 })
     const [cell, title] = [row.locator('td').first(), titles(table)]
     const right = async (el: Locator) => {
       const box = await el.boundingBox()

@@ -146,6 +146,21 @@ describe('MathNodeView source editor focus retention (finding 44)', () => {
     ).toHaveBeenCalled()
   })
 
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    'the Enter that ends a composed word leaves the field open: %j',
+    async (composing) => {
+      render(<MathInlineNodeView {...makeProps('a^2')} />)
+      fireEvent.click(await screen.findByTestId('math-rendered'))
+      const input = await screen.findByTestId('math-source-input')
+
+      expect(fireEvent.keyDown(input, { key: 'Enter', ...composing })).toBe(true)
+      expect(input).toBeInTheDocument()
+
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(input).not.toBeInTheDocument())
+    },
+  )
+
   it('Shift+Enter closes an inline equation too, whose LaTeX is one line', async () => {
     render(<MathInlineNodeView {...makeProps('a^2')} />)
     fireEvent.click(await screen.findByTestId('math-rendered'))

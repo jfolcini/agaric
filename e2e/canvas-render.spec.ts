@@ -337,6 +337,34 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     expect(drawnNextFrame).toBe(3)
   })
 
+  test('the board opens with text that runs past its card’s rect in view, and a card added then moves no camera', async ({
+    page,
+  }) => {
+    const pageId = await seedCanvasPage(page, TALL)
+    const lines = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`)
+    const id = await seedBlock(page, pageId, lines.join('\n'))
+    await ipc(page, 'set_property', {
+      blockId: id,
+      key: 'canvas_rect',
+      value: text('[0,0,240,120]'),
+    })
+    await openPage(page, TALL)
+    const last = cards(page).getByText('Line 30', { exact: true })
+    // Not 1: the board is scaled to fractions of a pixel.
+    await expect(last).toBeInViewport({ ratio: 0.99 })
+
+    // The one fit is the opening's: a card added later moves nothing.
+    const world = page.getByTestId('canvas-world')
+    const camera = await world.evaluate((el) => el.style.transform)
+    const view = await box(viewport(page))
+    await page.mouse.dblclick(view.x + 120, view.y + 120)
+    await expect(cards(page)).toHaveCount(2)
+    await expect(cards(page).locator('.ProseMirror')).toBeFocused()
+    await page.keyboard.type('New card')
+    await expect(cards(page).filter({ hasText: 'New card' })).toBeVisible()
+    expect(await world.evaluate((el) => el.style.transform)).toBe(camera)
+  })
+
   test('a card whose text runs past its rect stays drawn while its text is in view', async ({
     page,
   }) => {
@@ -351,14 +379,15 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await openPage(page, TALL)
     const tall = cards(page)
     await expect(tall).toHaveCount(1)
-    await expect.poll(async () => (await box(tall)).height).toBeGreaterThan(2000)
     const view = await box(viewport(page))
+    // At 100 % on the card's middle: the rect is far above the viewport.
+    await page.getByTestId('canvas-zoom-actual').click()
+    await expect(tall.getByText('Line 75', { exact: true })).toBeInViewport()
     const world = page.getByTestId('canvas-world')
     const before = await world.getAttribute('style')
 
-    // 1,500 px down: the rect is far above the viewport, the card's middle lines are in it.
     await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2)
-    await page.mouse.wheel(0, 1500)
+    await page.mouse.wheel(0, -100)
     await expect.poll(() => world.getAttribute('style')).not.toBe(before)
     // The camera hands the pan to the store a frame later.
     await page.evaluate(
@@ -410,6 +439,23 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await expect(finished.getByTestId('task-checkbox-done')).toBeVisible()
     await expect(open.getByTestId('priority-badge')).toHaveCount(0)
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+  })
+
+  test('a canvas opened from the palette over another takes the keys', async ({ page }) => {
+    await seedBoard(page)
+    await seedBlock(page, await seedCanvasPage(page, TALL), 'Lone card')
+    await openPage(page, BOARD)
+    await expect(viewport(page)).toBeFocused()
+
+    await page.keyboard.press('Control+k')
+    await page.getByRole('dialog').getByRole('combobox').fill(TALL)
+    await expect(page.getByRole('option', { name: TALL }).first()).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await page.keyboard.press('Enter')
+    await expect(cards(page)).toHaveText(['Lone card'])
+    await expect(viewport(page)).toBeFocused()
   })
 
   test('the populated canvas passes axe', async ({ page }) => {

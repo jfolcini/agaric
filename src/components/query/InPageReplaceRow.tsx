@@ -82,7 +82,7 @@ export function InPageReplaceRow({
 
   return (
     <div
-      className={cn('flex flex-wrap items-center gap-1.5', embedded ? 'w-full' : 'basis-full')}
+      className={cn('flex flex-wrap items-center gap-1.5', embedded ? 'w-full' : 'w-0 min-w-full')}
       data-testid="in-page-replace-row"
     >
       <Input

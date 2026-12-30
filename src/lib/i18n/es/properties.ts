@@ -537,7 +537,7 @@ export const properties: Record<string, string> = {
   'filter.clearAll': 'Borrar todo',
   'group.collapseGroup': 'Contraer grupo',
   'group.expandGroup': 'Expandir grupo',
-  'list.rangeSelectHint': 'Consejo: Shift+clic para seleccionar un rango',
+  'list.rangeSelectHint': 'Consejo: Mayús+clic para seleccionar un rango',
   'query.resultsListLabel': 'Resultados de la consulta',
   'queryResult.sortBy': 'Ordenar por {{column}}',
   'queryResult.sortByNth': 'Ordenar por {{column}}, {{place}} de {{total}}',
