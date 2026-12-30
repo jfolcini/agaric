@@ -856,6 +856,23 @@ describe('QueryBuilderModal', () => {
   // underlying primitive.
   // -----------------------------------------------------------------------
   describe('mobile / desktop responsive surfaces', () => {
+    it('opens on the search field, and on a phone, whose keyboard would cover it, does not', () => {
+      mockedUseIsMobile.mockReturnValue(false)
+      const { unmount } = render(<QueryBuilderModal {...defaultProps} />)
+      expect(screen.getByRole('combobox', { name: 'Search tags...' })).toHaveFocus()
+      unmount()
+
+      mockedUseIsMobile.mockReturnValue(true)
+      render(<QueryBuilderModal {...defaultProps} />)
+      expect(screen.getByRole('combobox', { name: 'Search tags...' })).not.toHaveFocus()
+    })
+
+    it('opens a property query on its value', () => {
+      mockedUseIsMobile.mockReturnValue(false)
+      render(<QueryBuilderModal {...defaultProps} initialExpression="type:property key:effort" />)
+      expect(screen.getByRole('textbox')).toHaveFocus()
+    })
+
     it('renders the query builder form on the mobile Sheet path', () => {
       mockedUseIsMobile.mockReturnValue(true)
       render(<QueryBuilderModal {...defaultProps} />)

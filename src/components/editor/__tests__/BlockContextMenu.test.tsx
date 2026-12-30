@@ -1612,7 +1612,7 @@ describe('BlockContextMenu', () => {
       expandTurnInto()
 
       // Unchecked option (paragraph): an actionable button, indented at the row.
-      const option = screen.getByRole('menuitem', { name: TEXT })
+      const option = screen.getByRole('menuitem', { name: new RegExp(`^${TEXT}`) })
       expect(option.className).toContain('pl-8')
       // The old ad-hoc per-icon indent must be gone.
       expect(option.querySelector('.ml-3')).toBeNull()
@@ -1658,17 +1658,23 @@ describe('BlockContextMenu', () => {
       expect(toggle.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2)
     })
 
-    it('shows each heading row’s chord, and none on a row without one', () => {
+    it('shows each row’s chord, and none on a row without one', () => {
       renderMenu({ onTurnInto: vi.fn() })
       expandTurnInto()
 
-      for (const level of [1, 2, 3]) {
-        const row = screen.getByRole('menuitem', {
-          name: new RegExp(t(`contextMenu.turnIntoType.h${level}`)),
-        })
-        expect(within(row).getByText(`Ctrl+Alt+${level}`)).toBeInTheDocument()
+      for (const [type, chord] of [
+        ['paragraph', 'Ctrl+Alt+0'],
+        ['h1', 'Ctrl+Alt+1'],
+        ['h2', 'Ctrl+Alt+2'],
+        ['h3', 'Ctrl+Alt+3'],
+        ['numberedList', 'Ctrl+Shift+7'],
+        ['bulletList', 'Ctrl+Shift+8'],
+        ['quote', ''],
+      ]) {
+        const name = t(`contextMenu.turnIntoType.${type}`)
+        const row = screen.getByRole('menuitem', { name: new RegExp(`^${name}`) })
+        expect(row.textContent).toBe(`${name}${chord}`)
       }
-      expect(screen.getByRole('menuitem', { name: TEXT }).textContent).toBe(TEXT)
     })
 
     it('clicking a non-active type converts the block and closes the menu', async () => {
@@ -1677,7 +1683,7 @@ describe('BlockContextMenu', () => {
       const { props } = renderMenu({ onTurnInto, activeBlockType: 'h1' })
       expandTurnInto()
 
-      await user.click(screen.getByRole('menuitem', { name: TEXT }))
+      await user.click(screen.getByRole('menuitem', { name: new RegExp(`^${TEXT}`) }))
 
       expect(onTurnInto).toHaveBeenCalledWith('BLOCK_01', 'paragraph')
       expect(props.onClose).toHaveBeenCalled()

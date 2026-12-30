@@ -271,7 +271,7 @@ for (const mode of MODES) {
       await page.keyboard.press('Escape')
       await page.getByText('arr[0]').first().click({ button: 'right' })
       await page.getByRole('menuitem', { name: /Turn into/ }).click()
-      await page.getByRole('menuitem', { name: 'Code block', exact: true }).click()
+      await page.getByRole('menuitem', { name: /^Code block/ }).click()
       await expectStored(page, mode, pageId, ['```\narr[0] and *x*\n```'])
     })
 
@@ -342,6 +342,26 @@ for (const mode of MODES) {
       await expect.poll(() => kinds(page, pageId)).toEqual([bullet('[docs](https://example.com)')])
     })
 
+    test('a sign that opens a list reads on in a heading, a quote and an item', async ({
+      page,
+    }) => {
+      await editEmpty(page, mode)
+      for (const [start, element] of [
+        ['## ', 'h2'],
+        ['> ', 'blockquote'],
+        ['- ', 'p'],
+      ]) {
+        await page.keyboard.type(`${start}:smi`, PACE)
+        const line = page.locator(`${editorOf(mode)} ${element}`).last()
+        await expect(line).toContainText(':smi')
+        await expect(page.locator('[data-testid="suggestion-list"]')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Backspace')
+      }
+    })
+
     test('Ctrl+Z after a list marker takes the bullet off', async ({ page }) => {
       const pageId = await editEmpty(page, mode)
       await page.keyboard.type('- ', PACE)
@@ -391,6 +411,43 @@ for (const mode of MODES) {
       await page.keyboard.type('**', PACE)
       await expectStored(page, mode, pageId, ['buy **milk** now'])
     })
+
+    test('Ctrl+B makes the word at the caret bold, Ctrl+\\ plain, and Ctrl+Alt+0 the line text', async ({
+      page,
+    }) => {
+      const pageId = await edit(page, mode, ['## buy *milk* now'])
+      for (let n = 0; n < 6; n += 1) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('Control+b')
+      await page.keyboard.type('l', PACE)
+      await expect.poll(() => backendTexts(page, pageId)).toEqual(['## buy ***millk*** now'])
+      await page.keyboard.press('Control+Backslash')
+      await page.keyboard.press('Control+Alt+Digit0')
+      await expectStored(page, mode, pageId, ['buy millk now'])
+    })
+
+    test('[] is a task and 1) a number', async ({ page }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('[] call', PACE)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('1) write', PACE)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => kinds(page, pageId)).toEqual([task('call'), ordered('write')])
+    })
+
+    // Page mode reads the sign when the block is left, so there an undo before that finds no task.
+    if (mode === 'Blocks') {
+      test('Ctrl+Z after [] gives the sign back and no task', async ({ page }) => {
+        const pageId = await editEmpty(page, mode)
+        await page.keyboard.type('[] ', PACE)
+        await expect.poll(() => kinds(page, pageId)).toEqual([task('')])
+        await page.keyboard.press('Control+z')
+        await expect(page.locator(editorOf(mode)).first()).toContainText('[]')
+        await page.keyboard.type('is empty', PACE)
+        await page.keyboard.press('Escape')
+        await expect.poll(() => kinds(page, pageId)).toEqual([plain('\\[\\] is empty')])
+      })
+    }
 
     test('- [ ] is a task and Enter goes on with a task', async ({ page }) => {
       const pageId = await editEmpty(page, mode)

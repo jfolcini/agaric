@@ -191,6 +191,15 @@ function valueText(value: string, def: PropertyDefinition | undefined, t: TFunct
     : displayPageTitle(useResolveStore.getState().resolveTitle(value))
 }
 
+/** Opens the form on its first field, not on its tabs. A phone's keyboard would cover it. */
+function focusFirstField(event: Event): void {
+  const dialog = event.currentTarget as HTMLElement
+  const field = dialog.querySelector<HTMLElement>('[role="tabpanel"] input')
+  if (!field) return
+  event.preventDefault()
+  field.focus()
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -433,7 +442,7 @@ export function QueryBuilderModal({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content>
+      <Content onOpenAutoFocus={parts.isMobile ? undefined : focusFirstField}>
         <Header>
           <Title>{t('queryBuilder.title')}</Title>
           <Description>{t('queryBuilder.description')}</Description>
