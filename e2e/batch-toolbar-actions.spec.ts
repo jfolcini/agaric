@@ -156,15 +156,16 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
 
   const TITLE = 'Over one batch'
 
-  /** A page of `OVER` blocks, open and all selected; returns its id. */
-  async function openAllSelected(page: Page): Promise<string> {
+  /** A page of `OVER` blocks, tasks if `state` is given, open and all selected; returns its id. */
+  async function openAllSelected(page: Page, state?: 'TODO'): Promise<string> {
     await page.addInitScript((cap) => Object.assign(window, { __backendListCap: cap }), CAP)
     await waitForBoot(page)
-    const { pageId } = await seedPage(
+    const { pageId, ids } = await seedPage(
       page,
       TITLE,
       Array.from({ length: OVER }, (_, i) => [0, `block ${i}`] as const),
     )
+    if (state) await ipc(page, 'set_todo_state_batch', { blockIds: ids, state })
     await refuseLongLists(page, CAP)
     await openPage(page, TITLE)
     await selectAll(page, OVER)
@@ -186,7 +187,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
   test('Select All on one block more than the cap deletes every one, and Undo brings them back', async ({
     page,
   }) => {
-    const pageId = await openAllSelected(page)
+    const pageId = await openAllSelected(page, 'TODO')
     await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
@@ -206,7 +207,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
     ).toBeVisible()
     await reopenPage(page, TITLE)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
-    await expect.poll(() => childStates(page, pageId)).toEqual({ count: OVER, todo: 0 })
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: OVER, todo: OVER })
   })
 })
 

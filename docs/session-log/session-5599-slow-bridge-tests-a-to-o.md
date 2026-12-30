@@ -1,11 +1,11 @@
 # Session 5599 — the slow bridge tests, a to o
 
-The share of session 5524: every spec on `REAL_BACKEND_SPECS` whose name begins with a to o. Each test was timed alone on a quiet machine, and every one over 6 seconds is faster or divided. None checks less, and none is left above that.
+The share of session 5524: every spec on `REAL_BACKEND_SPECS` whose name begins with a to o. Each test was timed alone on a quiet machine, and every one over 6 seconds is faster or divided. What a divided test checked, its parts check; what is no longer checked is named below.
 
 What made them slow:
 
 - **The Markdown mirror looks at the folder every two seconds**, and most of a mirror test was waiting for it, twice for each change. The bridge now starts the app with `AGARIC_E2E_MIRROR_TICK_MS=200`, which only a debug build reads (`tick_length`, `src-tauri/src/mirror/mod.rs`).
-- **5,001 blocks to go past a cap of 5,000.** An e2e build takes a lower cap from the page (`orLowered`, `src/lib/backend-cap.ts`), for the ids of one batch and for the refs of one undo, so `batch-toolbar-actions` goes past it with 251. That the backend takes 5,000 is for its own tests.
+- **5,001 blocks to go past a cap of 5,000.** An e2e build takes a lower cap from the page (`orLowered`, `src/lib/backend-cap.ts`), for the ids of one batch and for the refs of one undo, so `batch-toolbar-actions` goes past it with 251. The Rust tests lower the caps the same way since #8134, so no test writes 5,000 blocks in one command any more. The test as it was, with 5,001, passed once on this branch.
 - **A call for each seeded block**, which rebuilt the caches each time. `seedSearchBlocks` writes them in one batch now (`e2e/helpers/backend.ts`).
 - **One test for several things.** Those are divided, each with its own page.
 
@@ -46,9 +46,15 @@ Seconds, alone on the same machine:
 | `kind-change-undo`: undone all the way | 7.1 | 4.2 |
 | `insert-emoji`: the title, page mode | 6.5, 6.0 | 4.1 and 2.9, 4.9 |
 | `in-page-replace`: a long page | 6.5 | 4.0 and 3.7 |
+| `advanced-query-facets`: the date editor | 6.0 | 3.9, 3.0 and 2.8 |
+| `enter-during-pull`: a read held back until Enter's block is made, not for 3 seconds | 5.8 | 2.0 |
 
 `back-to-your-place` and `canvas-launch`, changed on `main` meanwhile, had three at 6 seconds and are divided as well. The slowest of the share now takes 5.7 (`advanced-query-group`, a group that shows all its blocks).
 
 Reds: each changed test with a fault planted in what it covers. For the *Cut*: the test in `copy-blocks` with zero-delay timers held for half a second, and "keeps nothing from an editor that has the focus again as the layer closes", both on the code before.
 
-Seen, not fixed: one undo of 5,000 changes holds the writer for minutes in a debug build. No one was seen to meet it.
+The review found four losses in the first version, all put back: the way back of a resized graph, tasks that come back as tasks from a bulk delete, the app's own pace of the layout after *Back* on the main thread (d3-timer keeps the `requestAnimationFrame` it finds as it loads, so restoring the page's did nothing), and the sentence here on the cap.
+
+No longer checked, each part still is: a cut of more than 200 blocks and a paste undone one after the other (now one undo of each, and two undos over five blocks), a renamed view deleted, the sort of a saved view over more than one page of results.
+
+Also here, two notes from the review of session 5524: a type of its own for the mock's parents in `history.ts`, and a `drop` in the mirror's `closest`.

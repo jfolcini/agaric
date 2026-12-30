@@ -421,7 +421,7 @@ test.describe('Graph view @graph @pages', () => {
       ['narrower', 1600, 800],
       ['wider', 800, 1600],
     ] as const) {
-      test(`a fitted graph is fitted again when the window gets ${change} (reduced motion: ${reducedMotion}) (#8028)`, async ({
+      test(`a fitted graph is fitted again when the window gets ${change}, and back (reduced motion: ${reducedMotion}) (#8028)`, async ({
         page,
       }) => {
         await page.emulateMedia({ reducedMotion })
@@ -433,10 +433,16 @@ test.describe('Graph view @graph @pages', () => {
 
         // The layout settles for the new size before the fit, so the view holds still until then.
         const g = page.locator('[data-testid="graph-svg"] > g').first()
-        const grows = async () =>
-          Math.sign((parseScale(await g.getAttribute('transform')) ?? before) - before)
+        const grows = async (since: number) =>
+          Math.sign((parseScale(await g.getAttribute('transform')) ?? since) - since)
         await page.setViewportSize({ width: to, height: 700 })
-        await expect.poll(grows).toBe(Math.sign(to - from))
+        await expect.poll(() => grows(before)).toBe(Math.sign(to - from))
+        const after = parseScale(await fittedTransform(page)) ?? Number.NaN
+        expect(await nodesOutsideView(page)).toEqual([])
+
+        // And once more on the way back: a fit is owed for every change.
+        await page.setViewportSize({ width: from, height: 700 })
+        await expect.poll(() => grows(after)).toBe(Math.sign(from - to))
         await fittedTransform(page)
         expect(await nodesOutsideView(page)).toEqual([])
       })

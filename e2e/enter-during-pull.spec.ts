@@ -125,8 +125,12 @@ test('a key typed after Enter lands in the block Enter made while a pull reads t
   // Enter's block is stored and its answer in, so the snapshots that lack it land after it.
   await expect.poll(async () => (await childIds(page, pageId)).length).toBe(3)
   await expect.poll(async () => (await heldReads(page)).others).toBe(0)
-  const { asked } = await heldReads(page)
-  await page.evaluate(() => (window as unknown as { __heldReads: HeldReads }).__heldReads.release())
+  // In one step: a read that starts later is not held, and counts in neither number.
+  const asked = await page.evaluate(() => {
+    const { __heldReads: reads } = window as unknown as { __heldReads: HeldReads }
+    reads.release()
+    return reads.asked
+  })
   await expect.poll(async () => (await heldReads(page)).answered).toBe(asked)
   await expect(page.getByText('peer line after', { exact: true })).toBeVisible()
 

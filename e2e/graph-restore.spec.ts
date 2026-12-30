@@ -134,9 +134,12 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
       // `useGraphSimulation` takes the main-thread path when there is no Worker.
       Reflect.deleteProperty(window, 'Worker')
       // The page then steps the layout itself, once a frame: here every 4 ms too.
-      const frame = window.requestAnimationFrame
-      window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 4)
-      Object.assign(window, { __ownPace: () => (window.requestAnimationFrame = frame) })
+      // d3-timer keeps the function it finds as it loads, so the pace is chosen inside it.
+      const frame = window.requestAnimationFrame.bind(window)
+      let quick = true
+      window.requestAnimationFrame = (draw) =>
+        quick ? window.setTimeout(() => draw(performance.now()), 4) : frame(draw)
+      Object.assign(window, { __ownPace: () => (quick = false) })
     })
     await waitForBoot(page)
     await graphToPageAndBack(page, () =>
