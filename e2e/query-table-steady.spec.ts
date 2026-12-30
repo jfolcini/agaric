@@ -116,7 +116,12 @@ for (const [where, viewport] of [
         : cell.getByRole('button', { name: new RegExp(`^Edit ${column}`, 'i') })
       await closed.press(ticked ? 'Space' : 'Enter')
       if (ticked) await expect(closed).not.toBeChecked()
-      else await expect(closed.and(page.locator(':focus'))).toHaveCount(0)
+      else {
+        await expect(closed.and(page.locator(':focus'))).toHaveCount(0)
+        // A list of pages opens once it is read, and hears no Escape before.
+        const opens = page.locator('[role$="dialog"], [role="listbox"], [role="menu"]')
+        await expect(cell.locator('input').or(opens).first()).toBeVisible()
+      }
       const opened = await edges(table)
       for (const side of ['columns', 'rows'] as const) {
         for (const [n, edge] of opened[side].entries()) {
