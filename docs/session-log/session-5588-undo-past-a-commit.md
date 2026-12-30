@@ -36,4 +36,6 @@ The next undo can bring the block's own text back beside the peer's: after a cut
 
 **And one of its stand-in for the backend**, found by the review with runs of many cuts and undos, 5 of 5,000. A block a peer deleted and a save here then deleted again came back with the undo here. `restore_block` refuses that, as the delete it names is not the block's; the mock restores whatever is deleted, and the API the test puts before it now refuses as the backend does. By another route, 1 in 10,000, a restore brought the block back above the one it restored and the same save deleted it as its own: from then on the delete is not the peer's, and the test no longer holds it to be.
 
+**And one that `main` brought while this was open**, 4 in 30,000 runs. Since #8168 a line of spaces is an empty line, which Backspace in the block under it takes away; the property still expected the block to go.
+
 Each is red without its change. To look for more, raise `random` in the `it.each` of the property: 2,000 a part take three minutes.

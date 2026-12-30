@@ -426,6 +426,14 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // Backspace under a line of spaces takes the line away, as it does an empty one.
+  [
+    [[B1, 0, ' alpha']],
+    [
+      { action: { kind: 'enter', block: 0, at: 1 }, peer: null, failures: null },
+      { action: { kind: 'backspace', block: 1 }, peer: null, failures: null },
+    ],
+  ],
   // A peer's text kept a cut block's id at one undo; the next brings the block's own text back.
   [
     [
@@ -1200,9 +1208,9 @@ function expectIdsKept(
     const added = offset === 0 ? index : index + 1
     expect(after).toEqual([...before.slice(0, added), fresh[0], ...before.slice(added)])
   } else if (action.kind === 'backspace' && after.length === before.length - 1) {
-    // The joined block's id goes, unless the block before it was empty: its
-    // only token, its end, is what the join removes, so the joined id stays.
-    const dropped = textBefore[index - 1] === '' ? index - 1 : index
+    // The joined block's id goes, unless the line before it was empty, or of
+    // spaces only: then that line goes, and the block stays whole.
+    const dropped = textBefore[index - 1]?.trim() === '' ? index - 1 : index
     expect(after).toEqual(before.filter((_, i) => i !== dropped))
   } else if (action.kind === 'paste' || action.kind === 'pasteOutside') {
     expect(after.filter((id) => seen.has(id))).toEqual(before)
