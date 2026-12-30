@@ -9,6 +9,8 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
+  /** The editor has kept the focus, and what it waited for is in it: it gets the text now. */
+  release: (view: EditorView) => void
   /** No page opens. */
   drop: () => void
 }
@@ -36,7 +38,8 @@ function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made. A soft
+ * Keeps what is typed from now on, for an editor that is not ready for it: of a page still being
+ * made, or with a paste still to land in it. A soft
  * keyboard names no key, so what it types stays where the focus is.
  */
 export function startTypeAhead(): TypeAhead {
@@ -63,15 +66,18 @@ export function startTypeAhead(): TypeAhead {
     // Neither the app's own, nor a second one of these, which would type it again.
     e.stopImmediatePropagation()
   }
+  const release = (view: EditorView): void => {
+    const typed = text
+    drop()
+    typeInto(view, typed)
+  }
   const onFocusIn = (e: FocusEvent): void => {
     const { editor } = e.target as TiptapEditorHTMLElement
     if (!editor) return
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      const typed = text
-      drop()
-      typeInto(editor.view, typed)
+      release(editor.view)
     })
   }
   function drop(): void {
@@ -89,6 +95,7 @@ export function startTypeAhead(): TypeAhead {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)
     },
+    release,
     drop,
   }
 }

@@ -11,7 +11,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import HardBreak from '@tiptap/extension-hard-break'
@@ -334,6 +334,26 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(ANCHOR)
     expect(handle.activeBlockId).toBe(ANCHOR)
     expect(textBeforeCaret(handle)).toBe('Hello two\nlines')
+  })
+
+  it.each([
+    ['after what was pasted', false, 'Seconddu'],
+    ['where the caret was, if nothing was', true, 'Hello worlddu'],
+  ])('puts what is typed while the paste is out %s', async (_where, refused, expected) => {
+    const { target: live, handle } = liveTarget()
+    handle.mount(ANCHOR, 'Hello world', { cursorPlacement: 'end' })
+    const answer = mockedInvoke.getMockImplementation() as typeof invoke
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd !== 'paste_blocks') return answer(cmd, args)
+      for (const key of ['d', 'u']) fireEvent.keyDown(document.body, { key })
+      if (refused) throw { kind: 'validation', message: 'nothing to paste' } as unknown as Error
+      return answer(cmd, args)
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe(expected)
+    expect(fireEvent.keyDown(document.body, { key: 'o' })).toBe(true)
   })
 
   it('leaves the caret where it is when the editor left the block during the paste', async () => {

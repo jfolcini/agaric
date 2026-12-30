@@ -4,9 +4,11 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
+  answerHeld,
   blurEditors,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   openPage,
   outlastUndoGroup,
@@ -236,6 +238,41 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         await page.keyboard.press('Backspace')
         await outlastUndoGroup()
       }
+    })
+  }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    test(`what is typed while a paste is out follows what it brings, in ${mode} mode`, async ({
+      page,
+    }) => {
+      const title = `Typed meanwhile in ${mode}`
+      const { pageId, ids } = await seedPage(page, title, [[0, 'line']])
+      if (mode === 'page') {
+        await openInPageMode(page, title, 1)
+        await caret(page, 0, 'end')
+      } else {
+        await openPage(page, title)
+        await focusBlockById(page, ids[0] as string)
+      }
+      await copyElsewhere(page, 'Food\nBread', '<ul><li>Food</li><li>Bread</li></ul>')
+      await holdAnswer(page, 'paste_blocks')
+      await page.keyboard.press('Control+v')
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([
+          [0, 'line'],
+          [0, 'Food'],
+          [0, 'Bread'],
+        ])
+      await page.keyboard.type(' and rye')
+      await answerHeld(page)
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([
+          [0, 'line'],
+          [0, 'Food'],
+          [0, 'Bread and rye'],
+        ])
     })
   }
 
