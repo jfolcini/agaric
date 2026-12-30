@@ -15,7 +15,6 @@ import { blockRow } from './domain'
 import {
   activePopover,
   blurEditors,
-  chooseSelectOption,
   expect,
   focusBlockById,
   ipc,
@@ -189,8 +188,7 @@ test('pages tagged together get the default where they have no value @pages', as
   }
   const toolbar = page.getByRole('toolbar', { name: '2 selected', exact: true })
   await toolbar.getByRole('button', { name: 'Add tag', exact: true }).click()
-  await chooseSelectOption(page, 'Choose a tag…', 'book')
-  await toolbar.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('option', { name: 'book', exact: true }).click()
   await expect(page.getByText('Tagged 2 pages')).toBeVisible()
   expect(await stage(page, bare)).toBe('draft')
   expect(await stage(page, own)).toBe('final')

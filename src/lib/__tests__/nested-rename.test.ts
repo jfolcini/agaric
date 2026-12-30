@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import { planNestedRenames } from '@/lib/nested-rename'
 
-function plan(names: string[], from: string, to: string, kind: 'pages' | 'tags' = 'pages') {
+function plan(
+  names: string[],
+  from: string,
+  to: string,
+  kind: 'pages' | 'tags' = 'pages',
+  folder = false,
+) {
   const listed = names.map((name) => ({ id: name, name }))
-  const { renames, taken, spaced } = planNestedRenames(kind, listed, from, to)
+  const { renames, taken, spaced } = planNestedRenames(kind, listed, from, to, folder)
   const shown = (list: typeof renames) => list.map((r) => `${r.from} → ${r.to}`)
   return {
     renames: shown(renames),
@@ -39,6 +45,13 @@ describe('planNestedRenames', () => {
   it('leaves the renamed page itself out when it moves under its old title', () => {
     expect(plan(['Health/A', 'Health/Old'], 'Health', 'Health/Old')).toEqual({
       renames: ['Health/A → Health/Old/A'],
+      taken: [],
+    })
+  })
+
+  it('of a folder takes in the page with its title, and one with the new title', () => {
+    expect(plan(['A', 'A/B', 'A/c', 'a'], 'A', 'A/B', 'pages', true)).toEqual({
+      renames: ['A → A/B', 'A/B → A/B/B', 'A/c → A/B/c'],
       taken: [],
     })
   })

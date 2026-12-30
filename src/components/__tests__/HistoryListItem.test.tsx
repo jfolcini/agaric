@@ -25,7 +25,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   ArrowRight,
@@ -72,6 +72,7 @@ function makeEntry(
     payload: JSON.stringify(payload),
     created_at: createdAt,
     is_replicated: isReplicated,
+    is_undo: false,
     agent: null,
   }
 }
@@ -193,7 +194,7 @@ describe('HistoryListItem', () => {
 
   // -- Device ------------------------------------------------------------------
 
-  it('names a local op\'s device "This device", not its id', () => {
+  it('names no device for a change made here', () => {
     renderInListbox(
       defaultProps({
         entry: makeEntry(
@@ -206,7 +207,7 @@ describe('HistoryListItem', () => {
       }),
     )
 
-    expect(screen.getByText(t('device.thisDevice'))).toBeInTheDocument()
+    expect(document.querySelector('.history-item-device')).toBeNull()
     expect(screen.queryByText(/ABCDEF12/)).not.toBeInTheDocument()
   })
 
@@ -504,6 +505,17 @@ describe('HistoryListItem', () => {
     await user.click(checkbox)
     expect(onToggleSelection).toHaveBeenCalledTimes(1)
     expect(onToggleSelection).toHaveBeenCalledWith(0)
+  })
+
+  it('leaves a shift-click on the checkbox to the row, which picks the range', () => {
+    const onToggleSelection = vi.fn()
+    const onRowClick = vi.fn()
+    renderInListbox(defaultProps({ onToggleSelection, onRowClick }))
+
+    fireEvent.click(screen.getByRole('checkbox'), { shiftKey: true })
+
+    expect(onRowClick).toHaveBeenCalledExactlyOnceWith(0, expect.anything())
+    expect(onToggleSelection).not.toHaveBeenCalled()
   })
 
   it('Space on the row toggles it once and stays off the document', async () => {
@@ -996,6 +1008,7 @@ describe('BlockHistoryItem', () => {
       payload: JSON.stringify(payload),
       created_at: createdAt,
       is_replicated: isReplicated,
+      is_undo: false,
       agent: null,
     }
   }
@@ -1008,6 +1021,7 @@ describe('BlockHistoryItem', () => {
       entry: makeBlockEntry(1, 'edit_block', { to_text: 'Hello world' }),
       index: 0,
       isExpanded: false,
+      writes: 0,
       isLoadingDiff: false,
       diffSpans: undefined,
       onExpandToggle: vi.fn(),
@@ -1058,33 +1072,23 @@ describe('BlockHistoryItem', () => {
     expect(trigger).toBeInTheDocument()
   })
 
-  it('does not expose the row as a button for non-edit_block entries', () => {
+  it('does not expose the row as a button for an entry with no text to restore', () => {
     renderInList(
-      blockDefaultProps({ entry: makeBlockEntry(1, 'create_block', { content: 'new' }) }),
+      blockDefaultProps({ entry: makeBlockEntry(1, 'delete_attachment', { attachment_id: 'A1' }) }),
     )
     expect(screen.getByTestId('block-history-row-0')).not.toHaveAttribute('role')
   })
 
-  it('shows lock affordance + non-reversible label on non-restorable rows', () => {
-    // Non-edit_block ops are non-restorable. Without a visible cue, the
-    // user has no explanation for why the row doesn't respond to clicks.
-    // The lock affordance + visible label mirrors the legacy
-    // `HistoryListItem` rendering at lines ~330-344.
+  it('shows the lock and its label on a change that cannot be reverted', () => {
     renderInList(
-      blockDefaultProps({ entry: makeBlockEntry(1, 'create_block', { content: 'new' }) }),
+      blockDefaultProps({ entry: makeBlockEntry(1, 'delete_attachment', { attachment_id: 'A1' }) }),
     )
     expect(screen.getByText('Non-reversible action')).toBeInTheDocument()
   })
 
-  // block-history-sheet-fix-2026-05-14: the non-restorable branch wraps
-  // the metadata core + the lock chip in a `flex flex-col` container so
-  // the chip drops onto its own line below the timestamp/device-id strip
-  // instead of competing for horizontal width. Every `create_block` row
-  // is non-restorable, so this was the single largest contributor to
-  // "crowded row" in the narrow Sheet.
   it('non-restorable rows render the lock chip in a `flex-col` wrapper, not inline with the metadata', () => {
     renderInList(
-      blockDefaultProps({ entry: makeBlockEntry(1, 'create_block', { content: 'new' }) }),
+      blockDefaultProps({ entry: makeBlockEntry(1, 'delete_attachment', { attachment_id: 'A1' }) }),
     )
     const lockLabel = screen.getByText('Non-reversible action')
     const wrapper = lockLabel.closest('[data-testid="block-history-row-0"]')
@@ -1093,10 +1097,15 @@ describe('BlockHistoryItem', () => {
     expect(wrapper).not.toHaveClass('items-center')
   })
 
+  it('shows no lock on a change History can revert', () => {
+    renderInList(blockDefaultProps({ entry: makeBlockEntry(1, 'move_block', { new_position: 2 }) }))
+    expect(screen.queryByText('Non-reversible action')).not.toBeInTheDocument()
+  })
+
   it("explains a non-restorable row's lock behind an ⓘ", async () => {
     const user = userEvent.setup()
     renderInList(
-      blockDefaultProps({ entry: makeBlockEntry(1, 'create_block', { content: 'new' }) }),
+      blockDefaultProps({ entry: makeBlockEntry(1, 'delete_attachment', { attachment_id: 'A1' }) }),
     )
 
     await user.click(screen.getByRole('button', { name: t('history.nonReversibleInfoLabel') }))
@@ -1112,7 +1121,7 @@ describe('BlockHistoryItem', () => {
     const onListEnter = vi.fn((e: React.KeyboardEvent) => {
       if (e.key === 'Enter') e.preventDefault()
     })
-    const entry = makeBlockEntry(1, 'create_block', { content: 'new' })
+    const entry = makeBlockEntry(1, 'delete_attachment', { attachment_id: 'A1' })
     render(
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- mirrors HistoryPanel's keyboard list
       <ul aria-label="Block history" onKeyDown={onListEnter}>
@@ -1257,9 +1266,15 @@ describe('BlockHistoryItem', () => {
   })
 
   it('shows the device with full opacity (not /60)', () => {
-    renderInList(blockDefaultProps())
+    renderInList(
+      blockDefaultProps({
+        entry: { ...makeBlockEntry(1, 'edit_block', { to_text: 'a' }), is_replicated: true },
+      }),
+    )
     // The label inherits its colour from the group it sits in.
-    const deviceEl = screen.getByText(t('device.thisDevice')).closest('.history-item-device-group')
+    const deviceEl = document
+      .querySelector('.history-item-device')
+      ?.closest('.history-item-device-group')
     expect(deviceEl).toHaveClass('text-muted-foreground')
     expect(deviceEl?.className).not.toContain('/60')
   })

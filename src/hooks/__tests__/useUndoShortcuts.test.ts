@@ -21,6 +21,7 @@ const {
   mockRedo,
   mockLoad,
   mockRenamePage,
+  mockNavigateToPage,
   mockGetBlock,
   mockGetPageStore,
   mockPageBlockRegistry,
@@ -59,6 +60,7 @@ const {
     mockRedo: redoFn,
     mockLoad: loadFn,
     mockRenamePage: renamePageFn,
+    mockNavigateToPage: vi.fn(),
     mockGetBlock: getBlockFn,
     mockGetPageStore: getPageStoreFn,
     mockPageBlockRegistry: registry,
@@ -91,6 +93,7 @@ vi.mock('@/stores/tabs', () => ({
       ],
       activeTabIndex: 0,
       renamePage: mockRenamePage,
+      navigateToPage: mockNavigateToPage,
     })),
     // `@/stores/blocks` registers a module-level cross-store subscription.
     subscribe: vi.fn(() => () => {}),
@@ -226,6 +229,7 @@ beforeEach(() => {
     tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'Test Page' }], label: 'Test Page' }],
     activeTabIndex: 0,
     renamePage: mockRenamePage,
+    navigateToPage: mockNavigateToPage,
   } as unknown as ReturnType<typeof useTabsStore.getState>)
 
   mockedUndoGetState.mockReturnValue({
@@ -276,6 +280,7 @@ describe('useUndoShortcuts', () => {
       tabs: [{ id: '0', pageStack: [], label: '' }],
       activeTabIndex: 0,
       renamePage: mockRenamePage,
+      navigateToPage: mockNavigateToPage,
     } as unknown as ReturnType<typeof useTabsStore.getState>)
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -336,6 +341,7 @@ describe('useUndoShortcuts', () => {
       tabs: [{ id: '0', pageStack: [], label: '' }],
       activeTabIndex: 0,
       renamePage: mockRenamePage,
+      navigateToPage: mockNavigateToPage,
     } as unknown as ReturnType<typeof useTabsStore.getState>)
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -588,6 +594,7 @@ describe('useUndoShortcuts', () => {
       ],
       activeTabIndex: 0,
       renamePage: mockRenamePage,
+      navigateToPage: mockNavigateToPage,
     } as unknown as ReturnType<typeof useTabsStore.getState>)
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -701,6 +708,7 @@ describe('journal view undo/redo', () => {
       tabs: [{ id: '0', pageStack: [], label: '' }],
       activeTabIndex: 0,
       renamePage: mockRenamePage,
+      navigateToPage: mockNavigateToPage,
     } as unknown as ReturnType<typeof useTabsStore.getState>)
   })
 
@@ -988,6 +996,29 @@ describe('toast feedback', () => {
     })
 
     unmount()
+  })
+
+  it('offers to open the page whose delete it undid, which that delete had closed', async () => {
+    mockUndo.mockResolvedValueOnce({
+      changeType: 'delete_block',
+      changeCount: 1,
+      block_id: 'PAGE_1',
+      blockIds: ['PAGE_1'],
+    })
+    renderHook(() => useUndoShortcuts())
+
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
+
+    const action = await vi.waitFor(() => {
+      const options = mockedToast.mock.calls.at(-1)?.[1] as {
+        action?: { label: string; onClick: () => void }
+      }
+      expect(options.action?.label).toBe('Open')
+      return options.action
+    })
+    action?.onClick()
+    expect(mockNavigateToPage).toHaveBeenCalledExactlyOnceWith('PAGE_1', expect.any(String))
+    expect(mockRedo).not.toHaveBeenCalled()
   })
 
   it.each([

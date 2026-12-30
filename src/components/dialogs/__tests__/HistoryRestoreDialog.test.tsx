@@ -40,6 +40,7 @@ vi.mock('@/lib/notify', () => ({
     info: vi.fn(),
     warning: vi.fn(),
     undo: vi.fn(),
+    dismiss: vi.fn(),
   }),
 }))
 
@@ -66,6 +67,7 @@ const TARGET: HistoryEntry = {
   payload: '{}',
   created_at: 1_735_689_600_000,
   is_replicated: false,
+  is_undo: false,
   agent: null,
 }
 

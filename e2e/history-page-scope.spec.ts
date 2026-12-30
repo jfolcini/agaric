@@ -52,9 +52,10 @@ test.describe('History scoped to one page (#6535) @pages', () => {
     await expect(page.getByTestId('header-label')).toHaveText('History')
     await expect(page.getByText('Changes to Getting Started')).toBeVisible()
     const rows = page.locator('[data-history-item]')
-    // A's two edits. The rest is the seed's own history of A's page: one dated
+    // A's two edits, one row until it is opened. The rest is the seed's own history of A's page: one dated
     // title stamp on the mock, every create and property write on the real
     // backend, which wrote the seed through its commands.
+    await page.getByRole('button', { name: '2 edits', exact: true }).click()
     await expect(rows.filter({ hasText: /Alpha (first|second)/ })).toHaveCount(2)
     await expect(rows.filter({ hasText: 'Alpha second' })).toHaveCount(1)
     await expect(rows.filter({ hasText: 'Bravo edit' })).toHaveCount(0)

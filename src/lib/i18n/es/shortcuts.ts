@@ -283,8 +283,10 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.tabIndents': 'Con «Tab cambia la sangría de los bloques» activado',
   'keyboard.peekBlockRef': 'Previsualizar el bloque referenciado',
   'keyboard.condition.blockRefFocused': 'Cuando una referencia de bloque tiene el foco',
-  'keyboard.trashRestoreSelected': 'Restaurar los elementos seleccionados',
+  'keyboard.trashRestoreSelected':
+    'Restaurar los elementos seleccionados o, sin selección, el del cursor',
   'keyboard.trashPurgeSelected': 'Eliminar definitivamente los elementos seleccionados',
+  'keyboard.condition.inTrash': 'En la papelera',
   'keyboard.condition.trashSelection': 'En la papelera, con elementos seleccionados',
   'keyboard.paletteOpenInNewTab': 'Abrir el resultado en una pestaña nueva',
   'keyboard.paletteRunNthRow': 'Ejecutar el enésimo resultado',

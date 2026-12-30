@@ -27,6 +27,7 @@ import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lastInteractedTree } from '@/lib/last-interacted-tree'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { scrollParentY } from '@/lib/scroll-parent'
 import { clampText } from '@/lib/text-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
@@ -213,6 +214,26 @@ export function shownText(content: string, max = 40): string {
   return clampText(lines.find((line) => line !== '') ?? '', max)
 }
 
+/** Scroll to what a step changed when none of it is on the screen. */
+function revealChange(blockIds: readonly string[]): void {
+  const reveal = () => {
+    const rows = blockIds.flatMap(
+      (id) =>
+        document.querySelector<HTMLElement>(
+          `li[data-block-id="${id}"], [data-page-block-id="${id}"]`,
+        ) ?? [],
+    )
+    const seen = rows.some((row) => {
+      const view = scrollParentY(row)?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight }
+      const { top, bottom } = row.getBoundingClientRect()
+      return bottom > view.top && top < view.bottom
+    })
+    if (!seen) rows[0]?.scrollIntoView({ block: 'center' })
+  }
+  // Past the frame in which an editor put back on its block scrolls to its caret.
+  requestAnimationFrame(() => requestAnimationFrame(reveal))
+}
+
 /**
  * Run one page undo or redo, reload what it changed, and say what it did with a
  * button for the way back. The message goes once that button would do something
@@ -256,6 +277,7 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
       : ''
   const text =
     title || textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(elsewhere))
+  revealChange(step.blockIds)
   const stands = () => buttonTarget(pageId, direction) === target
   if (target === undefined || press < nothingLeftPress || !stands()) return true
 
@@ -265,6 +287,15 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
     if (!stands()) notify(translate('undo.stale'))
     else if (direction === 'undo') void performPageRedo(pageId)
     else void performPageUndo(pageId)
+  }
+  if (direction === 'undo' && step.changeType === 'delete_block' && step.block_id === pageId) {
+    // The delete closed the page: the way back to it is of more use than deleting it again.
+    const open = () => {
+      const { navigateToPage } = useTabsStore.getState()
+      navigateToPage(pageId, useResolveStore.getState().resolveTitle(pageId))
+    }
+    showMessage(message, translate('trash.openRestored'), open, stands)
+    return true
   }
   const label = translate(direction === 'undo' ? 'action.redo' : 'action.undo')
   showMessage(message, label, goBack, stands)

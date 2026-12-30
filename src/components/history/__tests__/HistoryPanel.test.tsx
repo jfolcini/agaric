@@ -28,6 +28,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeHistoryEntry, withOps } from '@/__tests__/fixtures'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
+import { truncateId } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { registerPropertyChangeTarget } from '@/lib/property-change-dispatch'
@@ -236,7 +237,40 @@ describe('HistoryPanel', () => {
     expect(screen.queryByText('Restore to this version?')).not.toBeInTheDocument()
   })
 
-  it('does not show restore button for create_block entries in block history', async () => {
+  it('gives back the text a block was created with, and reads the list again', async () => {
+    const user = userEvent.setup()
+    const created = makeHistoryEntry(1, 'create_block', { content: 'as written first' })
+    const answers = { list: 0, compared: 0 }
+    setupInvokeRouter({
+      get_block_history: () => {
+        answers.list += 1
+        return { items: [created], next_cursor: null, has_more: false, total_count: null }
+      },
+      get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'now' }),
+      edit_block: () => ({ id: 'BLOCK001', content: 'as written first', op_refs: [] }),
+      compute_block_vs_current_diff: () => {
+        answers.compared += 1
+        return [{ tag: 'Equal', value: 'compared' }]
+      },
+    })
+    render(<HistoryPanel blockId="BLOCK001" />)
+
+    await user.click(await screen.findByTestId('block-history-row-0'))
+    await waitFor(() => expect(answers).toEqual({ list: 1, compared: 1 }))
+    // It changed nothing, so there is no change of its own to show.
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('block-history-restore-0'))
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'edit_block',
+        expect.objectContaining({ toText: 'as written first' }),
+      ),
+    )
+    await waitFor(() => expect(answers).toEqual({ list: 2, compared: 2 }))
+  })
+
+  it('shows no restore button for a block created empty', async () => {
     const page = {
       items: [makeHistoryEntry(1, 'create_block', { block_type: 'content' })],
       next_cursor: null,
@@ -497,9 +531,18 @@ describe('HistoryPanel', () => {
     })
   })
 
-  it('shows the device for each entry', async () => {
+  it('names the paired device a change came from', async () => {
     const page = {
-      items: [makeHistoryEntry(1, 'edit_block', { to_text: 'content' }, 1736942400000)],
+      items: [
+        makeHistoryEntry(
+          1,
+          'edit_block',
+          { to_text: 'content' },
+          1736942400000,
+          'XY987654AABBCCDD',
+          true,
+        ),
+      ],
       next_cursor: null,
       has_more: false,
       total_count: null,
@@ -509,7 +552,7 @@ describe('HistoryPanel', () => {
     render(<HistoryPanel blockId="BLOCK001" />)
 
     await screen.findByText(t('history.opTypeEdit'), BADGE)
-    expect(screen.getByText(t('device.thisDevice'))).toBeInTheDocument()
+    expect(screen.getByText(truncateId('XY987654AABBCCDD'))).toBeInTheDocument()
   })
 
   // -- Op-type filter bar -------------------------------------------

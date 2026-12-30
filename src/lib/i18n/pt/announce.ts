@@ -34,8 +34,6 @@ export const announce: Record<string, string> = {
   'announce.blocksSelected_one': '{{count}} bloco selecionado',
   'announce.blocksSelected_other': '{{count}} blocos selecionados',
   'announce.selectionCleared': 'Seleção limpa',
-  'announce.opsReverted_one': '{{count}} alteração desfeita',
-  'announce.opsReverted_other': '{{count}} alterações desfeitas',
   'announce.syncStarted': 'Sincronização iniciada',
   'announce.dateCleared': 'Data removida',
   'announce.aliasAdded': 'Alias adicionado',

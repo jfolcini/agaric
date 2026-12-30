@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/sheet'
 import { rescheduleTask } from '@/hooks/task-dates'
 import { offerPropertyBack } from '@/hooks/undo-message'
+import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
@@ -172,7 +173,8 @@ export function BlockPropertyDrawer({
     })
   }, [defsError, blockId, t])
 
-  // Reload the rows after a write that answers none of them
+  // Reload the rows after a write that answers none of them, and after a change
+  // made elsewhere while the drawer is open, such as an undo.
   const shownRef = useRef<string | null>(null)
   useEffect(() => {
     shownRef.current = open ? blockId : null
@@ -187,7 +189,7 @@ export function BlockPropertyDrawer({
     } catch (err) {
       logger.warn(
         'BlockPropertyDrawer',
-        'Failed to reload properties after a write',
+        'Failed to reload properties',
         {
           blockId,
         },
@@ -195,6 +197,14 @@ export function BlockPropertyDrawer({
       )
     }
   }, [blockId, getProperties])
+  const { invalidationKey } = useBlockPropertyEvents()
+  const shownKey = useRef(invalidationKey)
+  useEffect(() => {
+    if (shownKey.current === invalidationKey) return
+    shownKey.current = invalidationKey
+    // oxlint-disable-next-line react/set-state-in-effect -- reads the properties again after a change the signal tells of; they come from the backend, not from props
+    if (open) void reloadProperties()
+  }, [invalidationKey, open, reloadProperties])
 
   const offerBack = useCallback(
     (key: string, refs: OpRef[]) => {

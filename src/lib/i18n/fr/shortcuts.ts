@@ -284,8 +284,10 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.tabIndents': 'Avec « Tab modifie le retrait des blocs » activé',
   'keyboard.peekBlockRef': 'Aperçu du bloc référencé',
   'keyboard.condition.blockRefFocused': 'Lorsqu’une référence de bloc a le focus',
-  'keyboard.trashRestoreSelected': 'Restaurer les éléments sélectionnés',
+  'keyboard.trashRestoreSelected':
+    'Restaurer les éléments sélectionnés ou, sans sélection, celui du curseur',
   'keyboard.trashPurgeSelected': 'Supprimer définitivement les éléments sélectionnés',
+  'keyboard.condition.inTrash': 'Dans la corbeille',
   'keyboard.condition.trashSelection': 'Dans la corbeille, avec des éléments sélectionnés',
   'keyboard.paletteOpenInNewTab': 'Ouvrir le résultat dans un nouvel onglet',
   'keyboard.paletteRunNthRow': 'Exécuter le N-ième résultat',

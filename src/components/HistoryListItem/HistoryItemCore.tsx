@@ -32,13 +32,15 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { RelativeTime } from '@/components/common/RelativeTime'
+import { PageLink } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
-import type { HistoryEntry } from '@/lib/bindings'
+import type { HistoryEntry, ResolvedBlock } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import { truncateId } from '@/lib/format'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { getPayloadDisplayContent, getPropertyPayload, opTypeLabel } from '@/lib/history-utils'
@@ -170,14 +172,26 @@ export function opIcon(opType: string): LucideIcon {
 // HistoryItemCore — shared visual elements
 // ---------------------------------------------------------------------------
 
+export type HistoryPage = Pick<ResolvedBlock, 'id' | 'title' | 'deleted'>
+
+export interface EditGroup {
+  parts: HistoryEntry[]
+  open: boolean
+}
+
 export interface HistoryItemCoreProps {
   entry: HistoryEntry
   /** What the op deleted: its title or text, or `null` once it is gone for good. */
   deletedName?: string | null | undefined
+  /** The page the change was made on. A list of one page's changes leaves it out. */
+  page?: HistoryPage | null | undefined
+  /** The edits this row stands for, itself among them, and whether they are listed below it. */
+  group?: EditGroup | undefined
+  onToggleGroup?: ((entry: HistoryEntry) => void) | undefined
   /** When omitted, the diff-toggle button is hidden (`BlockHistoryItem`
    *  drives expansion from the row click instead). */
-  isExpanded?: boolean
-  isLoadingDiff?: boolean
+  isExpanded?: boolean | undefined
+  isLoadingDiff?: boolean | undefined
   onToggleDiff?: (entry: HistoryEntry) => void
   /** The row around it is itself a button (Block History's restorable row), so
    *  the time and the synced mark render as text: a control cannot nest in a
@@ -195,9 +209,92 @@ function previewText(
   return deletedName || t('trash.emptyContent')
 }
 
+/** Where the change was made: its page, and the paired device that wrote it. */
+function MadeAt({
+  page,
+  deviceName,
+}: Pick<HistoryItemCoreProps, 'page'> & { deviceName: string | null }): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (!page && !deviceName) return null
+  return (
+    <span className="history-item-device-group min-w-0 truncate text-xs text-muted-foreground">
+      {page && (
+        <>
+          <span aria-hidden="true">· </span>
+          {page.deleted ? (
+            t('trash.deletedPageNamed', { page: displayPageTitle(page.title ?? '') })
+          ) : (
+            <PageLink pageId={page.id} title={page.title ?? ''} />
+          )}
+        </>
+      )}
+      {deviceName && (
+        <>
+          <span aria-hidden="true">{page ? ' · ' : '· '}</span>
+          <span className="history-item-device">{deviceName}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/** Opens an edit group, and the diff of one edit. */
+function EditToggles({
+  entry,
+  group,
+  onToggleGroup,
+  isExpanded,
+  isLoadingDiff,
+  onToggleDiff,
+}: Omit<HistoryItemCoreProps, 'onToggleDiff'> & {
+  onToggleDiff: (entry: HistoryEntry) => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <div className="history-item-toggles flex shrink-0 items-center">
+      {group && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="px-2"
+          aria-expanded={group.open}
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleGroup?.(entry)
+          }}
+        >
+          <ChevronToggle isExpanded={group.open} size="md" />
+          {t('history.editGroup', { count: group.parts.length })}
+        </Button>
+      )}
+      {(!group || group.open) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="diff-toggle-btn shrink-0 px-2"
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleDiff(entry)
+          }}
+        >
+          <ChevronToggle
+            isExpanded={isExpanded ?? false}
+            loading={isLoadingDiff ?? false}
+            size="md"
+          />
+          {t('history.diffButton')}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function HistoryItemCore({
   entry,
   deletedName,
+  page,
+  group,
+  onToggleGroup,
   isExpanded,
   isLoadingDiff,
   onToggleDiff,
@@ -209,14 +306,12 @@ export function HistoryItemCore({
   const isPlainTextOp = isPlainTextOpType(entry.op_type)
   const richCallbacks = useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
-  // A local op was written here; a replicated one by a paired device, named
-  // as the device list names it, its truncated id until it has a name.
+  // A replicated op was written by a paired device, named as the device list
+  // names it, its truncated id until it has a name. A local one names none.
   const peerName = useSyncStore((s) =>
     entry.is_replicated ? s.peers.find((p) => p.peerId === entry.device_id)?.name : null,
   )
-  const deviceName = entry.is_replicated
-    ? (peerName ?? truncateId(entry.device_id))
-    : t('device.thisDevice')
+  const deviceName = entry.is_replicated ? (peerName ?? truncateId(entry.device_id)) : null
   // A ref value is named: a space by the space list, any other block by its
   // resolved title, its short id until that resolves.
   const refId = propPayload?.ref
@@ -333,14 +428,11 @@ export function HistoryItemCore({
         </div>
         {/* Its own grid cell, not part of the meta line: beside it on a wide
             row, and on a phone row under the actions, or beside the meta line
-            in a row without content (`history-row-cell`), so a device name
-            never takes a line of its own. The separator stays
+            in a row without content (`history-row-cell`), so a page or a
+            device name never takes a line of its own. The separator stays
             with the name. It truncates rather than overflow: in the block
             history sheet it shares the row with the op type and the time. */}
-        <span className="history-item-device-group min-w-0 truncate text-xs text-muted-foreground">
-          <span aria-hidden="true">· </span>
-          <span className="history-item-device">{deviceName}</span>
-        </span>
+        <MadeAt page={page} deviceName={deviceName} />
         {/* Content preview */}
         {propPayload && (
           <span className={PREVIEW_CLASS}>{propertyChangeText(propPayload.key, propValue, t)}</span>
@@ -358,25 +450,17 @@ export function HistoryItemCore({
         )}
       </div>
       {/* Diff toggle — only when the parent supplies an `onToggleDiff`
-          handler. `BlockHistoryItem` omits it and drives
+          handler, and in an edit group only once it is open: a diff is one edit's. `BlockHistoryItem` omits it and drives
           expansion from the whole-row click target instead. */}
       {entry.op_type === 'edit_block' && onToggleDiff && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="diff-toggle-btn shrink-0 px-2"
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleDiff(entry)
-          }}
-        >
-          <ChevronToggle
-            isExpanded={isExpanded ?? false}
-            loading={isLoadingDiff ?? false}
-            size="md"
-          />
-          {t('history.diffButton')}
-        </Button>
+        <EditToggles
+          entry={entry}
+          group={group}
+          onToggleGroup={onToggleGroup}
+          isExpanded={isExpanded}
+          isLoadingDiff={isLoadingDiff}
+          onToggleDiff={onToggleDiff}
+        />
       )}
     </>
   )

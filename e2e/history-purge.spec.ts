@@ -84,7 +84,7 @@ test.describe('History: a purge is listed in its space (#7343) @pages', () => {
     await expect(page.locator('[data-history-item]').first().or(empty)).toBeVisible()
     await expect(row(child)).toHaveCount(0)
     await filterHistoryTo(page, 'Deleted for good')
-    await expect(empty).toBeVisible()
+    await expect(page.getByText('No changes of this kind.')).toBeVisible()
     await expect(page.locator('[data-history-item]')).toHaveCount(0)
 
     // Back in its own space, a fresh read lists it again.

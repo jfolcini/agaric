@@ -77,6 +77,7 @@ export function makeHistoryEntry(
     created_at: createdAt,
     // Foreign audit rows carry is_replicated=1.
     is_replicated: isReplicated,
+    is_undo: false,
     agent: null,
   }
 }

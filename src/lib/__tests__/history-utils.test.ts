@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HistoryEntry } from '@/lib/bindings'
 import {
   ALL_PAGES_HISTORY_ID,
-  deletedBlockId,
+  changedBlockId,
   getPayloadDisplayContent,
   getPayloadRawContent,
   getPropertyPayload,
+  groupEdits,
   OP_TYPE_LABEL_KEYS,
   opTypeLabel,
   parsePayloadObject,
@@ -25,18 +26,53 @@ function makeEntry(payload: string, opType = 'edit_block'): HistoryEntry {
     payload,
     created_at: 1704067200000,
     is_replicated: false,
+    is_undo: false,
     agent: null,
   }
 }
 
-describe('deletedBlockId', () => {
+describe('changedBlockId', () => {
   it.each([
-    ['delete_block', '{"block_id":"B1"}', 'B1'],
-    ['purge_block', '{"block_id":"B1"}', null],
-    ['delete_block', '{"block_id":7}', null],
-    ['delete_block', 'not json', null],
-  ])('of a %s op with payload %s is %j', (opType, payload, expected) => {
-    expect(deletedBlockId(makeEntry(payload, opType))).toBe(expected)
+    ['{"block_id":"B1"}', 'B1'],
+    ['{"attachment_id":"A1"}', null],
+    ['{"block_id":7}', null],
+    ['not json', null],
+  ])('of an op with payload %s is %j', (payload, expected) => {
+    expect(changedBlockId(makeEntry(payload, 'delete_block'))).toBe(expected)
+  })
+})
+
+describe('groupEdits', () => {
+  const MINUTE = 60_000
+  /** An op `minutes` after the first, its sequence number the same count. */
+  const op = (
+    minutes: number,
+    changes: Partial<HistoryEntry> = {},
+    block = 'B1',
+  ): HistoryEntry => ({
+    ...makeEntry(JSON.stringify({ block_id: block, to_text: 'x' }), 'edit_block'),
+    seq: minutes,
+    created_at: 1704067200000 + minutes * MINUTE,
+    ...changes,
+  })
+  const seqs = (entries: HistoryEntry[]) =>
+    groupEdits(entries).map((group) => group.map((entry) => entry.seq))
+
+  it('puts edits of one block together up to five minutes before the newest', () => {
+    expect(seqs([op(9), op(6), op(4), op(3), op(2)])).toEqual([
+      [9, 6, 4],
+      [3, 2],
+    ])
+  })
+
+  it.each([
+    ['another block', op(1, {}, 'B2')],
+    ['another kind of change', op(1, { op_type: 'move_block' })],
+    ['an agent', op(1, { agent: 'Helper' })],
+    ['a revert', op(1, { is_undo: true })],
+    ['another device', op(1, { device_id: 'OTHER', is_replicated: true })],
+  ])('keeps the change of %s apart, and what it stands between', (_, other) => {
+    expect(seqs([op(2), other, op(0)])).toEqual([[2], [1], [0]])
   })
 })
 
