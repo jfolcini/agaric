@@ -108,7 +108,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.insertLineBreak': 'Insert line break (soft return)',
 
   // Translators: Block tree section: actions on the block being edited. "Heading 1" to "Heading
-  // 6" turn it into a heading of that level; "subtree" = the block and the blocks nested under it.
+  // 6" turn it into a heading of that level, the lists into a list item; "subtree" = the block and the blocks nested under it.
   'keyboard.openDatePicker': 'Open date picker',
   'keyboard.setDueDate': 'Set due date',
   'keyboard.openPropertiesDrawer': 'Open block properties drawer',
@@ -121,6 +121,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.heading4': 'Heading 4',
   'keyboard.heading5': 'Heading 5',
   'keyboard.heading6': 'Heading 6',
+  'keyboard.numberedList': 'Ordered list',
+  'keyboard.bulletList': 'Bullet list',
 
   // Translators: Pickers section: pop-up lists that open when you type @, [[, (( or / in a block.
   // "Block link picker" links to a page; "Block reference picker" points at a single block.
@@ -199,6 +201,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Open the command palette',
   'keyboard.navigateBack': 'Go back',
   'keyboard.navigateForward': 'Go forward',
+  'keyboard.nextPart': 'Next part of the window (sidebar, page, side pane)',
+  'keyboard.previousPart': 'Previous part of the window',
   'keyboard.findInPageNext': 'Next match in page',
   'keyboard.findInPagePrev': 'Previous match in page',
   'keyboard.condition.findInPageOpen': 'When the find toolbar is open',

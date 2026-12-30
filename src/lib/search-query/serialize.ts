@@ -52,6 +52,14 @@ export function quoteValueIfNeeded(v: string, prefix = 'x'): string {
   return bare ? v : `"${v}"`
 }
 
+/**
+ * Plain words as a query that looks for each of them: the search reads a bare `not`, `and` or `or`
+ * as an operator, and in quotes as the word. Text with a quote in it is left as it was typed.
+ */
+export function quoteOperatorWords(text: string): string {
+  return text.includes('"') ? text : text.replace(/(?<!\S)(?:not|and|or)(?!\S)/gi, '"$&"')
+}
+
 /** Render a single token back to its canonical source form. */
 export function tokenSource(t: FilterToken): string {
   switch (t.kind) {

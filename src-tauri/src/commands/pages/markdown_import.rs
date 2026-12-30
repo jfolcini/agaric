@@ -23,9 +23,6 @@ use super::*;
 /// never split, so correctness (no half-written subtree) always wins over
 /// the size target.
 ///
-/// `pub(crate)` so chunk-boundary tests can size a multi-chunk import
-/// relative to the threshold instead of hardcoding the number.
-///
 /// Chunking bounds only the writer-lock *hold time* (it commits +
 /// releases the lock periodically); it does NOT bound the per-block
 /// sibling-reproject cost incurred when each block is created. That reproject
@@ -1114,6 +1111,7 @@ pub(super) async fn insert_blocks(
     // an anchor's owning `ParsedBlock` INDEX (`anchor_to_block_index`) to the
     // actual block it became.
     let mut created_block_ids: Vec<Option<String>> = vec![None; parse_output.blocks.len()];
+    let chunk_cap = agaric_store::pagination::or_lowered(IMPORT_CHUNK_BLOCKS);
 
     for (block_index, block) in parse_output.blocks.iter().enumerate() {
         // Chunk-boundary flush. We may only break the import into a
@@ -1123,7 +1121,7 @@ pub(super) async fn insert_blocks(
         // chunk has reached the size threshold AND this block starts a new
         // depth-0 subtree. The page + space property written above count
         // toward neither threshold; `chunk_blocks` tracks content blocks.
-        if block.depth == 0 && chunk_blocks >= IMPORT_CHUNK_BLOCKS {
+        if block.depth == 0 && chunk_blocks >= chunk_cap {
             tx = commit_chunk_and_reopen(tx, materializer, pool, &page_title, counters).await?;
             chunk_blocks = 0;
         }

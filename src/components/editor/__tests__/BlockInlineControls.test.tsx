@@ -11,7 +11,8 @@ vi.mock('@/hooks/useIsTouch', () => ({
   useIsTouch: mockUseIsTouch,
 }))
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   CalendarClock: (props: { size: number; className?: string }) => (
     <svg
       data-testid="calendar-clock-icon"

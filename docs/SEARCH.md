@@ -36,17 +36,21 @@ The palette has no filter chips and no toggles.
   Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
 - **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
+  A page in a folder ranks by its own name as well: `recipes` lists *Home/Recipes* before *Old recipes*.
   Close misspellings (`alfa` for *Alpha*) still rank well.
-- **No match**: *Create page "…"* offers the text as a new page.
-- **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the lit row, `Esc` closes.
+- **Operators** are words here: `not today` finds text with *not* in it.
+- **New page**: *Create page "…"*, below the matches, offers the text as a new page unless a page has that very name.
+- **Keyboard**: `↑` / `↓` walk the list, `Page Up` / `Page Down` go ten rows, `Enter` opens the lit row, `Esc` or a second `Ctrl+K` closes.
+  `Home` and `End` move in the text once there is some.
   Pressed before the results of what you typed are in, `Enter` waits for them and opens the first; typing on or `Esc` takes it back.
-- **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
-- **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
+- **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` or a middle click opens the row in a background tab.
+- **Row actions**: `Tab` on a row, a right click or a hold opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
 - **Page links**: typing `[[` and a title switches the palette to linking, and `Enter` puts a link to the page where your cursor was, in a block, page mode, a canvas card or *Edit as Markdown*. In a code block it writes the plain text `[[Title]]`.
   From inside a block, open the palette with `Ctrl+O` (in the editor `Ctrl+K` inserts a link instead).
   With no cursor to return to, `Enter` opens the page; if no page matches, the palette says so.
   To open a page while linking, take *Open* or *Open in new tab* from its row actions.
-- **Footer**: *Search all pages, with filters* opens the Search view with the query filled in.
+- **Footer**: *Search all pages, with filters* opens the Search view with the query filled in, and so does `Ctrl+Shift+F`.
+- **Other shortcuts** that act on the page, such as `Ctrl+N`, `Ctrl+W` or `Ctrl+E`, close the palette first.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
 The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, bookmark the page on screen, start a quick capture, a sync or an import, and more.
@@ -76,7 +80,7 @@ In page mode and the journal's month grid it searches the visible text.
 | `F3` / `Shift+F3` | Next / previous match while the bar is open, even with focus outside it. |
 | `Enter` / `Shift+Enter` | Next / previous match from the bar's input. |
 | `Esc` or the bar's `✕` | Close the bar with the current match selected in its block, to go on typing there; without a match, the cursor goes back where it was. |
-| `Ctrl+H` | Open the bar with its replace row (see [Replace](#replace)). On macOS it is the Control key: `Cmd+H` hides the app. |
+| `Ctrl+H` (`⌘⌥F` on macOS) | Open the bar with its replace row (see [Replace](#replace)). |
 
 ### Toggles
 
@@ -98,7 +102,7 @@ On a Linux system whose WebKitGTK predates it (for example Ubuntu 22.04 or Debia
 
 ### Replace
 
-The bar's replace toggle, or `Ctrl+H`, shows a second row: the replacement text, **Replace** (`Enter` in the field) and **Replace all** (`Ctrl+Alt+Enter`).
+The bar's replace toggle, or `Ctrl+H` (`⌘⌥F` on macOS), shows a second row: the replacement text, **Replace** (`Enter` in the field) and **Replace all** (`Ctrl+Alt+Enter`).
 Replace changes the current match and moves past the new text to the next match, so a replacement that itself matches is not replaced again.
 Replace all changes every match in the page, scrolled-away rows included.
 Case, whole word and regex apply as they do to find; in regex mode the replacement can use `$1`, `$<name>`, `$&` and `$$`.
@@ -326,7 +330,7 @@ Three toggles sit to the right of the search box, and your choices are remembere
 
 ## Replace across pages
 
-The replace toggle beside the search toggles, or `Ctrl+H` in the Search view, opens a replace row under the search box, with the cursor in *Replace with* once there is a text to find.
+The replace toggle beside the search toggles, or `Ctrl+H` (`⌘⌥F` on macOS) in the Search view, opens a replace row under the search box, with the cursor in *Replace with* once there is a text to find.
 While it is open, the search text is the literal text to find, with the case and whole-word toggles: operators and quotes in it are plain characters, except that one quoted phrase is found without its quotes.
 Filter chips still narrow where to look, and the search stays in the active space.
 It tells accents apart, so replacing *cafe* leaves *café* alone.

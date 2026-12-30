@@ -1,11 +1,11 @@
 /**
  * ZoomControls — the on-screen zoom cluster for a `useZoomPan` surface
- * and the canvas. Each button's accessible name and
+ * and the canvas. The 100% button shows the zoom there is. Each button's accessible name and
  * tooltip carry its keyboard binding; the surfaces share the graph's `+/-/0`
  * bindings, so they reuse the `graphZoom*` shortcut ids.
  */
 
-import { Maximize2, Minus, Plus, Scan } from 'lucide-react'
+import { Maximize2, Minus, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@/components/ui/icon-button'
@@ -112,7 +112,9 @@ export function ZoomControls({
           {...(actualSizeShortcut ? { shortcut: getShortcutKeys(actualSizeShortcut) } : {})}
           data-testid={`${testIdPrefix}-zoom-actual`}
         >
-          <Scan />
+          <span aria-hidden="true" className="text-xs tracking-tighter tabular-nums">
+            {Math.round(zoom * 100)}%
+          </span>
         </IconButton>
       )}
     </div>

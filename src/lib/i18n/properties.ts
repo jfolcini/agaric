@@ -153,7 +153,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.view.table': 'Table',
   'advancedQuery.view.tableHint': 'A table shows no groups.',
   'advancedQuery.view.board': 'Board',
-  'advancedQuery.view.boardHint': 'Group by State or by a select property to see a board.',
+  'advancedQuery.view.boardHint': 'Group by State or by a choice property to see a board.',
 
   // Translators: Advanced Query board view (Kanban columns of cards). "No value" / "Other values"
   // are column titles for blocks with no value / a value outside the options. {{column}} = a
@@ -372,25 +372,23 @@ export const properties: Record<string, string> = {
   // loading text, empty state, and the error (toast, or the error state in Settings › Properties)
   // when properties fail to load.
   'property.drawerTitle': 'Block properties',
-  'property.drawerDescription':
-    'View, edit and add properties for this block (dates, custom fields).',
+  'property.drawerDescription': 'View, edit and add properties for this block.',
   'property.loading': 'Loading...',
   'property.noProperties': 'No properties set',
   'property.loadFailed': 'Failed to load properties',
 
   // Translators: Block property editing: error toasts, the screen-reader label of a property's
-  // remove button, the add button, and the titles of the delete confirmation dialog: deleteConfirm
-  // deletes the property itself, deleteFromPageConfirm only one page's value of it. In invalidBoolean, "true" and "false" are the literal values to type: keep them.
+  // remove button, the add button, and the title of the dialog that deletes the property itself. In
+  // invalidBoolean, "true" and "false" are the literal values to type: keep them.
   'property.saveFailed': 'Failed to save property',
   'property.deleteFailed': 'Failed to delete property',
   'property.delete': 'Delete property',
   'property.addProperty': 'Add property',
   'property.invalidNumber': 'Invalid number value',
-  'property.invalidBoolean': 'Invalid boolean value — use true or false',
+  'property.invalidBoolean': 'Not a yes or no: use true or false',
   'property.invalidDatetime': 'Invalid date and time — use YYYY-MM-DD HH:MM',
   'property.deleteConfirm': 'Delete the property “{{name}}”?',
-  'property.deleteFromPageConfirm': 'Delete the property “{{name}}” from this page?',
-  'property.createDefFailed': 'Failed to create property definition',
+  'property.createDefFailed': 'Failed to create the property',
 
   // Translators: Display names of built-in block properties (field labels). "Due" / "Scheduled" =
   // task dates; "Effort" = estimated work time; "Repeat" = the recurring-task setting.
@@ -408,7 +406,7 @@ export const properties: Record<string, string> = {
   'property.clearDueDate': 'Clear due date',
   'property.clearScheduledDate': 'Clear scheduled date',
   'property.valueLabel': '{{key}} value',
-  'property.booleanToggle': 'Toggle boolean property {{key}}',
+  'property.booleanToggle': '{{key}}, yes or no',
   'property.booleanTrue': 'Yes',
   'property.booleanFalse': 'No',
   'property.openRefTarget': 'Open {{title}}',
@@ -432,23 +430,30 @@ export const properties: Record<string, string> = {
 
   // Translators: Settings › Properties: error toasts when loading, creating, editing the options
   // of, or deleting a property definition (a property's declared type and options).
-  'property.errorCreate': 'Failed to create property definition',
+  'property.errorCreate': 'Failed to create the property',
   'property.errorUpdate': 'Failed to update options',
-  'property.errorDelete': 'Failed to delete property definition',
+  'property.errorDelete': 'Failed to delete the property',
 
   // Translators: Settings › Properties (the space's property definitions): search box, empty
   // state, and the create form: key box, type dropdown (screen-reader label "Type"), Create button.
   'propertiesView.search': 'Search properties...',
-  'propertiesView.empty': 'No property definitions yet',
+  'propertiesView.empty': 'No properties yet',
   'propertiesView.createKey': 'Property key',
   'propertiesView.createType': 'Type',
   'propertiesView.create': 'Create',
 
   // Translators: Settings › Properties delete confirmation (title + body) and toasts. In
   // deleteRefusedInUse, {{reason}} = the app's full sentence saying the property is still in use.
+  // inUse… = the dialog shown instead while blocks have the property; its buttons are Close and
+  // propertiesView.mergeAction.
   'propertiesView.deleteDesc':
     "A property still in use in this space can't be deleted. Remove it from every block that uses it first.",
-  'propertiesView.deleted': 'Property definition deleted',
+  'propertiesView.inUseTitle': '“{{name}}” is in use',
+  'propertiesView.inUseDescription_one':
+    '{{count}} block has it. Take it off that block before you delete it.',
+  'propertiesView.inUseDescription_other':
+    '{{count}} blocks have it. Take it off those blocks before you delete it.',
+  'propertiesView.deleted': 'Property deleted',
   'propertiesView.deleteRefusedInUse':
     '{{reason}} Blocks in the Trash count too, until you permanently delete them.',
 
@@ -458,11 +463,11 @@ export const properties: Record<string, string> = {
 
   // Translators: Settings › Properties toasts after a change (each offers Undo), and the error
   // toasts when a description cannot be saved or that Undo fails.
-  'propertiesView.created': 'Property definition created',
+  'propertiesView.created': 'Property created',
   'propertiesView.optionsSaved': 'Options saved',
   'propertiesView.descriptionSaved': 'Description saved',
   'propertiesView.descriptionFailed': 'Failed to save the description',
-  'propertiesView.undoFailed': 'Could not undo the change to the property definition',
+  'propertiesView.undoFailed': 'Could not undo the change to the property',
 
   // Translators: Settings › Properties: error under a key box (a new property's, or the Name of a
   // property's sheet) when that key already exists.
@@ -486,10 +491,10 @@ export const properties: Record<string, string> = {
   'propertiesView.deleteAction': 'Delete property',
 
   // Translators: Settings › Properties: lock badge on a built-in (fixed) property, and the label
-  // before the space dropdown that picks whose definitions are listed ("Definitions in [space]").
+  // before the space dropdown that picks whose definitions are listed ("Properties in [space]").
   'propertiesView.builtIn': 'Built-in',
   'propertiesView.builtInHeading': 'Built-in properties',
-  'propertiesView.definitionsIn': 'Definitions in',
+  'propertiesView.definitionsIn': 'Properties in',
 
   // Translators: the names of the built-in properties, wherever a property is named: on a block, in
   // History, in a table's columns, in Settings › Properties. repeatSeq = how often the task has
@@ -547,8 +552,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyToSpaceMenuLabel': 'Spaces to copy {{key}} to',
   'propertiesView.copiedToSpace': 'Copied {{key}} to {{space}}',
   'propertiesView.copyKeptExisting':
-    '{{space}} already defines {{key}} as {{type}}; its definition was kept',
-  'propertiesView.copyFailed': 'Failed to copy the property definition',
+    '{{space}} already has {{key}} as {{type}}; it was left as it is',
+  'propertiesView.copyFailed': 'Failed to copy the property',
 
   // Translators: Settings › Properties, renaming a property in its sheet: the hint under its Name
   // and toasts. {{key}} / {{from}} / {{to}} = property keys; reservedKey = error for a key the
@@ -792,7 +797,7 @@ export const properties: Record<string, string> = {
 
   // Translators: BlockPropertyDrawer: screen-reader announcements after a change.
   'property.saved': 'Property saved',
-  'property.deleted': 'Property deleted',
+  'property.deleted': '“{{name}}” deleted',
   'property.dateCleared': 'Date cleared',
   'property.dateUpdated': 'Date updated',
 

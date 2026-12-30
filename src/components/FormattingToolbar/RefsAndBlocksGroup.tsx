@@ -97,7 +97,7 @@ export function renderFormatButton({
         onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
       >
-        {menu ?? <FormatMenu editor={editor} />}
+        {menu ?? <FormatMenu editor={editor} onClose={() => setOpen(false)} />}
       </PopoverContent>
     </Popover>
   )

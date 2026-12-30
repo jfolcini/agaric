@@ -12,6 +12,7 @@ import Italic from '@tiptap/extension-italic'
 import Paragraph from '@tiptap/extension-paragraph'
 import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
@@ -31,6 +32,7 @@ function createEditor(after = ''): Editor {
       Document,
       Paragraph,
       Text,
+      UndoRedo,
       withFlankingShortcuts(Bold, ['**', '__']),
       withFlankingShortcuts(Italic, ['*', '_']),
       withFlankingShortcuts(Strike, ['~~']),
@@ -134,6 +136,63 @@ describe('typed delimiters format only where they flank (#5160 N9)', () => {
     editor = createEditor('x')
     type(editor, '_word_')
     expect(runs(editor)).toEqual([['_word_x', []]])
+  })
+})
+
+describe('bold and italic typed together', () => {
+  it.each([
+    [
+      '***both*** x',
+      [
+        ['both', ['bold', 'italic']],
+        [' x', []],
+      ],
+    ],
+    [
+      '___both___ x',
+      [
+        ['both', ['bold', 'italic']],
+        [' x', []],
+      ],
+    ],
+    [
+      '**bold *it*** x',
+      [
+        ['bold ', ['bold']],
+        ['it', ['bold', 'italic']],
+        [' x', []],
+      ],
+    ],
+    [
+      '*it **bold*** x',
+      [
+        ['it ', ['italic']],
+        ['bold', ['bold', 'italic']],
+        [' x', []],
+      ],
+    ],
+    // Marks still open around the closed one go on.
+    [
+      '**a *b* c** x',
+      [
+        ['a ', ['bold']],
+        ['b', ['bold', 'italic']],
+        [' c', ['bold']],
+        [' x', []],
+      ],
+    ],
+    ['5 *** 3 ***', [['5 *** 3 ***', []]]],
+  ])('%j', (typed, expected) => {
+    editor = createEditor()
+    for (const char of typed) type(editor, char)
+    expect(runs(editor)).toEqual(expected)
+  })
+
+  it('one undo gives ***both*** back as typed', () => {
+    editor = createEditor()
+    for (const char of '***both***') type(editor, char)
+    editor.commands.undo()
+    expect(runs(editor)).toEqual([['***both***', []]])
   })
 })
 

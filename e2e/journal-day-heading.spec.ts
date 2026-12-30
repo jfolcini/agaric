@@ -7,7 +7,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
-import { expect, test, waitForBoot } from './helpers'
+import { expect, expectViewLoaded, test, waitForBoot } from './helpers'
 
 // A Wednesday.
 const NOW = new Date('2026-11-25T10:00:00')
@@ -41,6 +41,7 @@ for (const [device, hasTouch] of [
     })
 
     test('the title keeps its height in every mode, and none says Journal', async ({ page }) => {
+      await expectViewLoaded(page, 'Journal')
       const day = await boxOf(title(page))
       for (const [tab, text] of [
         ['Weekly view', 'November 23 – 29, 2026'],
@@ -124,7 +125,11 @@ test.describe('the journal’s titles @journal', () => {
       const rule = page.getByTestId('today-rule')
       await expect(rule).toHaveCount(1)
       await expect(day).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      const [ruleBox, dayBox] = [await boxOf(rule), await boxOf(day)]
+      // In one look: the day still grows while its rows come in.
+      const [ruleBox, dayBox] = await day.evaluate((el) => {
+        const boxed = (e: Element | null) => e?.getBoundingClientRect().toJSON() as DOMRect
+        return [boxed(el.querySelector('[data-testid="today-rule"]')), boxed(el)] as const
+      })
       expect(ruleBox.width).toBe(2)
       expect([ruleBox.y, ruleBox.height], tab).toEqual([dayBox.y, dayBox.height])
       const grip = await boxOf(day.locator('.drag-handle').first())

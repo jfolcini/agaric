@@ -512,7 +512,7 @@ describe('VoiceNoteDialog on WebKitGTK, encoding Ogg Opus itself (#5730)', () =>
   }
 
   function context(): FakeAudioContext {
-    return lastOf(FakeAudioContext.instances)
+    return lastOf(FakeAudioContext.instances.filter((made) => !made.measures))
   }
 
   it('records, stops, and attaches an Ogg Opus file to the block', async () => {

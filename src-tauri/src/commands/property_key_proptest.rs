@@ -15,6 +15,7 @@
 //! each rename and merge happens: it never reads the op log.
 
 use agaric_engine::loro::doc_key::doc_of;
+use agaric_store::test_support::Part;
 use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
@@ -530,10 +531,9 @@ async fn undo_one(case: &mut Case, steps: &[Step], pick: usize) {
     assert_eq!(doc_state(case).0, sql, "the doc equals SQL after the undo");
 }
 
-#[test]
-fn renames_and_merges_interleaved_with_writes_undo_cleanly_5841() {
+fn renames_and_merges_interleaved_with_writes_undo_cleanly_5841(part: Part) {
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig {
-        cases: CASES,
+        cases: part.share(CASES),
         source_file: Some(file!()),
         ..ProptestConfig::default()
     });
@@ -557,6 +557,10 @@ fn renames_and_merges_interleaved_with_writes_undo_cleanly_5841() {
     if let Err(failure) = result {
         panic!("{failure}\n{runner}");
     }
+}
+agaric_store::in_parts! {
+    renames_and_merges_interleaved_with_writes_undo_cleanly_5841:
+        part_0 part_1 part_2 part_3 part_4
 }
 
 /// A draw of the random test that CI met: page 2's `k1` is deleted, `k0` is

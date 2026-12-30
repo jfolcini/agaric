@@ -1602,7 +1602,10 @@ function PageModeDocument({
             {...linkClick}
           />
         </BlockResolversProvider>
-        <div className="invisible flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground group-focus-within/frame:visible group-data-editing/frame:visible">
+        <div
+          data-slot="under-lines"
+          className="invisible flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground group-focus-within/frame:visible group-data-editing/frame:visible"
+        >
           <PageFooterHint />
           {onEditSource !== undefined && (
             <Button variant="link" size="xs" className="px-0" onClick={onEditSource}>

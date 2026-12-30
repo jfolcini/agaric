@@ -1,7 +1,7 @@
 /**
  * Callout types, aliases and fold markers in the static renderer:
  * every Obsidian, GitHub and GitLab type renders in the nearest of the five
- * `CALLOUT_CONFIG` styles with its stored type untouched, and a `-` / `+`
+ * `CALLOUT_CONFIG` styles under its own name, and a `-` / `+`
  * fold marker gives the callout a toggle that is view state only.
  */
 
@@ -64,7 +64,10 @@ describe('callout type → style', () => {
     const callout = screen.getByTestId('callout-block')
     expect(callout).toHaveAttribute('data-callout-type', type.toLowerCase())
     expect(callout.className).toContain(CALLOUT_CONFIG[style]?.borderClass)
-    expect(callout).toHaveTextContent(t(`callout.${style}`))
+    const label = STYLE_OF.some(([own, as]) => own === as && own === type.toLowerCase())
+      ? t(`callout.${style}`)
+      : type.charAt(0).toUpperCase() + type.slice(1).toLowerCase()
+    expect(callout.querySelector('span')).toHaveTextContent(new RegExp(`^${label}$`))
     expect(await axe(container)).toHaveNoViolations()
   })
 })
@@ -81,7 +84,7 @@ describe('callout fold markers', () => {
     const { container } = render(<>{renderRichContent('> [!faq]- Why?\n> Because.', {})}</>)
     const callout = screen.getByTestId('callout-block')
     const toggle = screen.getByRole('button', {
-      name: t('callout.expand', { name: t('callout.warning') }),
+      name: t('callout.expand', { name: 'Faq' }),
     })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(callout).toHaveTextContent('Why?')
@@ -91,7 +94,7 @@ describe('callout fold markers', () => {
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(toggle).toHaveAccessibleName(t('callout.collapse', { name: t('callout.warning') }))
+    expect(toggle).toHaveAccessibleName(t('callout.collapse', { name: 'Faq' }))
     expect(callout).toHaveTextContent('Because.')
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
