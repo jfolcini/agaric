@@ -19,6 +19,7 @@ import type { StoreApi } from 'zustand'
 import { caretAt } from '@/editor/click-caret'
 import { edgeSpeedY } from '@/hooks/useAutoScrollOnDrag'
 import { isEditableTarget } from '@/lib/keyboard-config'
+import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
 import { MOUSE_DRAG_ACTIVATION_DISTANCE } from '@/lib/touch-press'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -164,7 +165,7 @@ function follow({ press, area, distance, escapes, track, end }: Drag): () => voi
     const travel = Math.hypot(pointer.x - press.clientX, pointer.y - press.clientY)
     if (!dragging && travel < distance) return
     dragging = true
-    frame ??= requestAnimationFrame(scroll)
+    if (!shouldReduceMotion()) frame ??= requestAnimationFrame(scroll)
     overBlocks = track(pointer.x, pointer.y)
   }
 

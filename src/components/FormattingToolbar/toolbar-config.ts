@@ -268,13 +268,13 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
   return [
     {
       // A line break inside the block, the Shift+Enter action for
-      // virtual keyboards, which have no Shift+Enter. High priority so it
+      // virtual keyboards, which have no Shift+Enter. Above Turn into (94) so it
       // survives the overflow collapse at phone width, where it is the only
       // way to type one.
       icon: CornerDownLeft,
       label: 'toolbar.newLine',
       tip: 'toolbar.newLineTip',
-      priority: 90,
+      priority: 95,
       action: () => editor.chain().focus().setHardBreak().run(),
     },
     {
@@ -292,14 +292,15 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
  * Indent and Outdent, on touch only: a phone's keyboard has no Tab, and
  * indenting is an outliner's most frequent structural action. Ranked just below
  * the TODO toggle (80), so a bar with room for only some of them keeps TODO, but
- * above it beside a Block actions button, whose menu holds the task states.
+ * above it and Turn into (94) beside a Block actions button, whose menu holds
+ * both: a phone 320 px wide then has room for the two, not for one of them.
  */
 export function createIndentButtons(
   onIndent: () => void,
   onOutdent: () => void,
   hasBlockMenu = false,
 ): ToolbarButtonConfig[] {
-  const priority = hasBlockMenu ? 82 : 78
+  const priority = hasBlockMenu ? 95 : 78
   return [
     {
       icon: IndentIncrease,

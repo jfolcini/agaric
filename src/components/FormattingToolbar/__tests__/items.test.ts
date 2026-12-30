@@ -9,7 +9,7 @@
 import type { Editor } from '@tiptap/react'
 import { describe, expect, it } from 'vitest'
 
-import { BLOCK_MENU_ITEMS } from '@/components/FormattingToolbar/BlockMenuButton'
+import { BLOCK_MENU, BLOCK_MENU_ITEMS } from '@/components/FormattingToolbar/BlockMenuButton'
 import { buildToolbarItems } from '@/components/FormattingToolbar/items'
 import {
   createHistoryButtons,
@@ -174,10 +174,22 @@ describe('the toolbar under width pressure', () => {
   })
 
   // Page mode's bar (`FormattingToolbar`'s `blockMenu`), whose menu sets the task state too.
-  it('beside Block actions, Indent and Outdent outlive Toggle TODO', () => {
+  it('beside Block actions, Indent and Outdent outlive Toggle TODO, and the narrowest phone has all but what Block actions holds', () => {
     const shown = [...items(true, true, true), ...BLOCK_MENU_ITEMS]
     outlives(true, 'toolbar.indent', 'toolbar.todoToggle', shown)
     outlives(true, 'toolbar.outdent', 'toolbar.todoToggle', shown)
+    // 320 px less the bar's padding (`BAR_CLASS`).
+    for (const width of WIDTHS.filter((px) => px >= 300)) {
+      const bar = onBar(true, width, shown)
+      const gone = [
+        'toolbar.format',
+        'toolbar.newLine',
+        'toolbar.indent',
+        'toolbar.outdent',
+        BLOCK_MENU,
+      ].filter((key) => !bar.has(key))
+      expect(gone, `${width} px`).toEqual([])
+    }
   })
 
   it('with a fine pointer, Undo and Redo outlive Toggle TODO', () => {

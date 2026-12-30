@@ -182,7 +182,7 @@ A block is left out when the highlight only touches its edge: from the end of on
 `Ctrl+X` removes nothing when the clipboard refuses the copy, and what it cut pastes as new blocks.
 Words highlighted in an embed are copied as they read.
 A drag that starts beside the text selects whole blocks.
-Either drag scrolls on near the top or bottom of the view, slowly and evenly where animations are off.
+Either drag scrolls on near the top or bottom of the view.
 On touch, *Select* in the block menu starts a selection.
 
 A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.
@@ -286,7 +286,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   *Insert emoji…* puts one where you right-clicked, or at the cursor from the keyboard.
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them, except *Turn into*, which converts the block you clicked.
   Collapsing is shared with block mode.
-- **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection. *Indent* and *Outdent* stay on it before the task button, whose states that menu has too.
+- **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection. *Indent* and *Outdent* stay on it before *Turn into* and the task button, which that menu has too.
   A hold on a link, a chip or an image opens the menu too; one on the text selects a word.
   A tap under the text puts the cursor at its end.
 - **Changes from other devices** arrive block by block while the page is open; text you were typing into a block deleted elsewhere is kept as a new block, with a notice.

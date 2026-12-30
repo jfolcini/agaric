@@ -8,7 +8,7 @@ Asked: issue #8045, its second heading, *Blocks and page mode by finger* (sessio
 - **A full swipe deletes only past 60 % of the row**, and never short of the 200 px it was. Short of that, *Delete* shows and waits.
 - **A drag scrolls the page with animations off too**, at one slow, even speed. A finger has no wheel, so a block could go no further than one screen.
 - **The *This page changed* sheet shows what changed** on a short screen: its two explanations scroll with the list and no longer take its room.
-- **Page mode on a phone.** The fold chevron always shows. *Indent* and *Outdent* stay on the bar together, before the task button, whose states *Block actions* has too. The frame has no line of its own under the title's.
+- **Page mode on a phone.** The fold chevron always shows. *Indent* and *Outdent* stay on the bar together, before *Turn into* and the task button, which *Block actions* has too. The frame has no line of its own under the title's.
 - **Undo and Redo start the toolbar's *More***.
 - **The hint under *Edit as Markdown* names no key** until a keyboard has shown itself.
 
