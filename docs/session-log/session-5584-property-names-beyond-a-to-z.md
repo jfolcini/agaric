@@ -23,6 +23,10 @@ Asked: step 1 of the maintainer's two steps for names such as `Größe`. A prope
 - An agent's change event has to name the key as the space spells it. The test for the other Unicode form found the batch tool sending the agent's spelling.
 - `formatPropertyName` made `GrößE` of `größe`: `\b\w` sees a word's end at each letter beyond ASCII.
 
+- The save of a block left in the outliner writes its text without the property lines before it asks for the space's names. A line under a name beyond a to z stays in that first write: with no such name in the space, a newer save would have lost it.
+- The mirror reads the last written file and the edited one with the names of now. A name that arrives makes every line under it in the space's files need its `\`, so `Mirror::names_changed` asks for a full pass.
+- One save can take a name's last value off one block and put it on another. What a Markdown reader read with the space's names is written without asking again (`set_known_property_in_tx`).
+
 ## Reds
 
 `spaces::names_beyond_a_z_tests` is the sync test. On `main` each of its tests fails, first at the refused record; with the harness dropping refused records as a session does, each fails at its own assertion.

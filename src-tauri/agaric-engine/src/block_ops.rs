@@ -1321,6 +1321,31 @@ pub async fn set_property_value_in_tx(
     value: PropertyValueFields,
     declaration: Option<PropertyDeclaration>,
 ) -> Result<(BlockRow, op_log::OpRecord), AppError> {
+    refuse_new_property_name(tx, &block_id, key).await?;
+    Box::pin(set_known_property_in_tx(
+        tx,
+        state,
+        device_id,
+        block_id,
+        key,
+        value,
+        declaration,
+    ))
+    .await
+}
+
+/// [`set_property_value_in_tx`] for a key a Markdown reader read with the
+/// space's [`PropertyNames`]: known then, though the same write may since have
+/// taken the name's last value off another block.
+pub async fn set_known_property_in_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    block_id: String,
+    key: &str,
+    value: PropertyValueFields,
+    declaration: Option<PropertyDeclaration>,
+) -> Result<(BlockRow, op_log::OpRecord), AppError> {
     // 1. Build and validate the payload before touching the DB.
     // Validation logic lives in `validate_property_value`
     //    above. The `property_definitions` row is supplied by the caller so the
@@ -1335,7 +1360,6 @@ pub async fn set_property_value_in_tx(
     // 2. Validate block exists and is not deleted (TOCTOU-safe inside tx).
     let existing = fetch_live_block_in_tx(tx, &block_id).await?;
 
-    refuse_new_property_name(tx, &block_id, key).await?;
     validate_ref_targets(tx, &block_id, key, &ref_targets).await?;
 
     // 3. Append SetProperty op to the op_log. An empty `prior` records that

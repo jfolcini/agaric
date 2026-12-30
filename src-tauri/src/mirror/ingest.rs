@@ -183,7 +183,7 @@ pub async fn ingest(
         .collect();
     let anchors = only(anchors, &known);
     let (written, written_ids) = free_of(&shadow.text, &shadow.line_ids, names);
-    let line_ids = pair_unanchored_lines(&written, &written_ids, &edited, &anchors);
+    let line_ids = pair_unanchored_lines(&written, &written_ids, &edited, &anchors, names);
     let source = assets::delocalize(read_pool, &edited)
         .await
         .map_err(refused)?;
@@ -438,7 +438,13 @@ fn write_back(
     let (rendered, rendered_ids) = free_of(&now.text, &now.line_ids, &now.property_names);
     let live: HashSet<&str> = now.line_ids.iter().flatten().map(String::as_str).collect();
     let saved = only(saved_ids.to_vec(), &live);
-    let paired = pair_unanchored_lines(&rendered, &rendered_ids, edited, &saved);
+    let paired = pair_unanchored_lines(
+        &rendered,
+        &rendered_ids,
+        edited,
+        &saved,
+        &now.property_names,
+    );
     let mut ids = vec![None; text.split('\n').count()];
     for (line, id) in kept.iter().zip(paired) {
         if let Some(slot) = ids.get_mut(*line) {

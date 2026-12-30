@@ -1037,7 +1037,7 @@ pub(super) async fn apply_block_properties(
             let line = lines.typed_line(key, value);
             AppError::validation(format!("`{line}` cannot be saved: {reason}"))
         })?;
-        let (_block, prop_op) = Box::pin(agaric_engine::block_ops::set_property_value_in_tx(
+        let (_block, prop_op) = Box::pin(agaric_engine::block_ops::set_known_property_in_tx(
             tx,
             materializer.loro_state(),
             device_id,

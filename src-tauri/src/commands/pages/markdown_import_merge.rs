@@ -232,13 +232,14 @@ pub(super) async fn merge_into_page(
         }
     }
     let (text, named) = strip_named_anchors(&text, names);
-    let mut line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &text, &anchors);
+    let mut line_ids =
+        pair_unanchored_lines(&buffer.text, &buffer.line_ids, &text, &anchors, names);
     let mut text = text;
     if !named.is_empty() {
         // The links to a name are refs to its block once its line has paired,
         // and the lines holding them pair again as refs.
         let (linked, fresh) = link_named_anchors(&text, file.title, &named, &line_ids, names);
-        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors);
+        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors, names);
         (text, source.named) = (linked, fresh);
     }
     if let (Some(outline), Some(placeholders)) = (outline, &placeholders) {
@@ -246,7 +247,7 @@ pub(super) async fn merge_into_page(
         // and the lines holding refs to it pair again as refs.
         let (linked, fresh, folds) =
             link_outline_ids(&text, placeholders, &line_ids, &outline.collapsed, names);
-        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors);
+        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors, names);
         text = linked;
         source.named.extend(fresh);
         source.collapsed = folds;

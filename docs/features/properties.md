@@ -218,6 +218,7 @@ Its value can be set, changed and cleared, with history, undo and redo; the next
 
 - A space has such a name once it declares it or a block of it, one in the Trash included, holds a value under it.
   There the name may also go on other blocks, and a name a block holds may be declared.
+  Once the last value of a name with no definition is cleared, the space has it no longer, and only undo brings it back.
   In a space that has not, a line `Größe:: 5` is text, whatever file or page it came from.
 - A letter such as `ö` can be stored as one sign or as an `o` and a mark.
   A name typed, read from a file or given by an agent in either form is the name the space has.

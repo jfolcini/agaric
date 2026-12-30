@@ -17,7 +17,8 @@ use super::{id_lines, import};
 /// (anchor-free, `line_ids` holding the ids its anchors gave, one entry per
 /// line), with every block that carries none paired against `base_text`, the
 /// text last written for the page, whose `base_line_ids` give every block's
-/// id on the line it starts on.
+/// id on the line it starts on. `names` are the property names of the page's
+/// space.
 ///
 /// An anchored block stays where its id puts it and only pairs with the block
 /// of that id. The other blocks pair, in order: the longest common
@@ -33,13 +34,14 @@ pub fn pair_unanchored_lines(
     base_line_ids: &[Option<String>],
     text: &str,
     line_ids: &[Option<String>],
+    names: &PropertyNames,
 ) -> Vec<Option<String>> {
     let anchored: HashSet<&str> = line_ids.iter().flatten().map(String::as_str).collect();
-    let base: Vec<Block> = blocks(base_text, base_line_ids, &anchored)
+    let base: Vec<Block> = blocks(base_text, base_line_ids, &anchored, names)
         .into_iter()
         .filter(|block| block.id.is_some())
         .collect();
-    let edited = blocks(text, line_ids, &anchored);
+    let edited = blocks(text, line_ids, &anchored, names);
     let mut out = line_ids.to_vec();
     for (b, e) in pair(&base, &edited) {
         if let Some(slot @ None) = out.get_mut(edited[e].line - 1) {
@@ -69,8 +71,9 @@ fn blocks<'a>(
     text: &str,
     line_ids: &'a [Option<String>],
     anchored: &HashSet<&str>,
+    names: &PropertyNames,
 ) -> Vec<Block<'a>> {
-    import::parse_document_text(text, &id_lines(line_ids), PropertyNames::NONE)
+    import::parse_document_text(text, &id_lines(line_ids), names)
         .blocks
         .into_iter()
         .filter_map(|block| {

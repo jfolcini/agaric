@@ -33,7 +33,7 @@ fn write(blocks: &[(String, usize, bool)], all: bool) -> (String, Vec<Option<Str
 fn paired(base: &[(String, usize, bool)], edited: &[(String, usize, bool)]) -> Vec<Option<String>> {
     let (base_text, base_ids) = write(base, true);
     let (text, ids) = write(edited, false);
-    let out = pair_unanchored_lines(&base_text, &base_ids, &text, &ids);
+    let out = pair_unanchored_lines(&base_text, &base_ids, &text, &ids, PropertyNames::NONE);
     (0..edited.len()).map(|i| out[2 * i].clone()).collect()
 }
 
@@ -66,7 +66,13 @@ fn a_block_nested_under_its_neighbour_keeps_its_id() {
     let base = blocks(&[("three", 3, false), ("- one", 1, false), ("two", 2, false)]);
     let (base_text, base_ids) = write(&base, true);
     let text = "- one\n  + two\n\nthree";
-    let out = pair_unanchored_lines(&base_text, &base_ids, text, &[None, None, None, None]);
+    let out = pair_unanchored_lines(
+        &base_text,
+        &base_ids,
+        text,
+        &[None, None, None, None],
+        PropertyNames::NONE,
+    );
     assert_eq!(out, vec![Some(id(1)), Some(id(2)), None, Some(id(3))]);
 }
 

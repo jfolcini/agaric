@@ -50,6 +50,7 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use agaric_core::error::{AppError, ValidationCode};
+use agaric_store::property_names::PropertyNames;
 use agaric_sync::sync_events::SyncEvent;
 
 use crate::commands::pages::{PageFile, get_page_file_inner};
@@ -789,6 +790,9 @@ struct Seen {
     refused_new: HashMap<String, (Vec<u8>, String)>,
     /// The pages whose file vanished, by the ticks it has been missing.
     missing: HashMap<String, u8>,
+    /// Each space's property names beyond a to z, if any, which every file of it is
+    /// written and read with.
+    names: HashMap<String, PropertyNames>,
     /// The pages whose file was renamed to a path a refusal keeps, by that
     /// path: held as missing while the refused file stays as it was.
     refused_renames: HashMap<String, String>,
@@ -1246,6 +1250,7 @@ impl Mirror {
         if let Err(e) = self.read_new_files(&root).await {
             tracing::warn!(error = %e, "the Markdown mirror cannot read its new files");
         }
+        self.full_due |= self.names_changed().await?;
         let touched = self.touched_since_watermark().await?;
         let (mut dirty, full_requested) = self.state.take_synced();
         self.full_due |= full_requested;
@@ -1581,6 +1586,23 @@ impl Mirror {
         .await?;
         self.watermark = head;
         Ok(Some(pages.into_iter().collect()))
+    }
+
+    /// Whether a space came by, or lost, a property name beyond a to z since
+    /// the last tick: a line under it in any file of the space then needs its
+    /// `\`, or none.
+    async fn names_changed(&mut self) -> Result<bool, AppError> {
+        let mut names = HashMap::new();
+        for space in crate::commands::spaces::list_spaces_inner(&self.pool).await? {
+            let mut conn = self.pool.acquire().await?;
+            let of_space = PropertyNames::of_space(&mut conn, Some(&space.id)).await?;
+            if of_space != *PropertyNames::NONE {
+                names.insert(space.id, of_space);
+            }
+        }
+        let changed = names != self.seen.names;
+        self.seen.names = names;
+        Ok(changed)
     }
 
     /// One pass: `dirty`, the pages renamed since the last pass and those
