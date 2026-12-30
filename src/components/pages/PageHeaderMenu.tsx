@@ -43,6 +43,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
+import { rowByLetter } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { EditMode } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
@@ -512,7 +513,8 @@ export function PageHeaderMenu({
         break
       }
       default: {
-        break
+        const rows = ids.flatMap((id) => itemRefs.current.get(id) ?? [])
+        rowByLetter(event, rows, rows.indexOf(event.target as HTMLButtonElement))?.focus()
       }
     }
   }

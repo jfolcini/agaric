@@ -12,10 +12,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readAppCss } from '@/__tests__/helpers/app-css'
 import { nodeRadius } from '@/lib/graph-forces'
 import {
+  createApplyPositions,
   createZoomKeyHandler,
   DEFAULT_HEIGHT,
   DEFAULT_WIDTH,
   fitTransform,
+  keepInSight,
   type NodeActions,
   packPositions,
   patchGraphSelections,
@@ -205,6 +207,66 @@ describe('fitTransform — fit the graph to the view (#5432)', () => {
   })
 })
 
+describe('keepInSight — the graph cannot be dragged out of sight', () => {
+  // A box 200 wide and 160 high from (100, 100), on an 800 × 600 canvas.
+  const nodes = [
+    { x: 100, y: 100 },
+    { x: 300, y: 260 },
+  ]
+  const kept = (x: number, y: number, k = 1, of = nodes): number[] => {
+    const t = keepInSight(zoomIdentity.translate(x, y).scale(k), of, 800, 600)
+    return [t.x, t.y, t.k]
+  }
+
+  it('leaves a view that shows half the graph as it is', () => {
+    const view = zoomIdentity.translate(-200, 300)
+    expect(keepInSight(view, nodes, 800, 600)).toBe(view)
+    expect(keepInSight(view, [], 800, 600)).toBe(view)
+  })
+
+  it('stops a pan with half the graph in view, on every side', () => {
+    expect(kept(-5000, 0)).toEqual([100 - 300, 0, 1])
+    expect(kept(5000, 0)).toEqual([800 - 100 - 100, 0, 1])
+    expect(kept(0, -5000)).toEqual([0, 80 - 260, 1])
+    expect(kept(0, 5000)).toEqual([0, 600 - 80 - 100, 1])
+  })
+
+  it('lets a graph larger than the canvas go as far as the middle of the canvas', () => {
+    expect(kept(-5000, 5000, 10)).toEqual([400 - 3000, 300 - 1000, 10])
+  })
+
+  it('holds a pan of the drawn graph, which glides on after a flick', () => {
+    const svg = makeSvg()
+    const { g, simNodes } = renderGraphElements(svg, [makeNode('a', 'A')], [], NO_ACTIONS)
+    Object.assign(simNodes[0] as GraphNode, { x: 100, y: 100 })
+    const behavior = setupZoomBehavior(svg, g, () => {})
+
+    behavior.translateBy(select(svg), 5000, 0)
+
+    expect([zoomTransform(svg).x, zoomTransform(svg).y]).toEqual([800 - 64 - 100, 0])
+    expect(behavior.on('end.glide')).toBeDefined()
+  })
+
+  it('keeps a lone node clear of the edge', () => {
+    expect(kept(-5000, 0, 1, [{ x: 100, y: 100 }])).toEqual([64 - 100, 0, 1])
+  })
+})
+
+describe('renderGraphElements — a node shows once it is placed', () => {
+  it('stays hidden until its first position is drawn, not in the corner', () => {
+    const svg = makeSvg()
+    const { link, node, simNodes } = renderGraphElements(svg, [makeNode('a', 'A')], [], NO_ACTIONS)
+    const group = svg.querySelector('g.node')
+    expect(group).toHaveAttribute('visibility', 'hidden')
+
+    Object.assign(simNodes[0] as GraphNode, { x: 40, y: 30 })
+    createApplyPositions(link, node)()
+
+    expect(group).not.toHaveAttribute('visibility')
+    expect(group).toHaveAttribute('transform', 'translate(40,30)')
+  })
+})
+
 describe('renderGraphElements — node size and the current-page accent (#5429)', () => {
   // Hub links out to A and B and in from C: three links, in and out.
   const nodes = [
@@ -305,11 +367,12 @@ describe('renderGraphElements — node size and the current-page accent (#5429)'
       ref_count: 1,
     }))
     const svg = makeSvg()
-    renderGraphElements(svg, [makeNode('hub', 'Hub'), ...leaves], spokes, NO_ACTIONS)
+    const hub = makeNode('hub', 'Hub')
+    renderGraphElements(svg, [hub, ...leaves], spokes, NO_ACTIONS).highlight.placeLabels()
 
     const label = svg.querySelector('g.node[aria-label="Hub"] > text')
     expect(radius(svg, 'Hub')).toBe(12)
-    expect(Number(label?.getAttribute('dx'))).toBeGreaterThan(12 + 2)
+    expect(Number(label?.getAttribute('x'))).toBeGreaterThan(12 + 2)
   })
 
   it('hover and press resize a node from its own radius, so hover never shrinks a hub', () => {
