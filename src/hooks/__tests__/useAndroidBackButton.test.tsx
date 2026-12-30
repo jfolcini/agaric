@@ -42,7 +42,8 @@ vi.mock('@tauri-apps/api/core', async () => {
     addPluginListener: mocks.addPluginListener,
   }
 })
-vi.mock('@/lib/platform', () => ({
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   isAndroid: mocks.isAndroid,
 }))
 
