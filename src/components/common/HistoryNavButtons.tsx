@@ -7,22 +7,38 @@
  * unmounted, so the e2e specs can still drive the phone's `goBack` through it.
  *
  * Steps through `@/stores/navigation-history`: journal periods, pages and
- * views in the order they were visited, per space. Arrows rather than
+ * views in the order they were visited, per space. A right click, or a hold, lists
+ * the steps. Arrows rather than
  * chevrons so they never read as the journal's previous / next day.
  */
 
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type React from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MenuTarget } from '@/components/common/NewTabTarget'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { marksBack } from '@/lib/mark-above'
-import { type NavHistory, selectNavHistory, useNavigationStore } from '@/stores/navigation'
-import { canStep, navigateBack, navigateForward } from '@/stores/navigation-history'
+import { cn } from '@/lib/utils'
+import { locationName } from '@/stores/location-name'
+import {
+  type NavHistory,
+  type NavLocation,
+  selectNavHistory,
+  useNavigationStore,
+} from '@/stores/navigation'
+import {
+  canStep,
+  goToStep,
+  navigateBack,
+  navigateForward,
+  stepsAhead,
+} from '@/stores/navigation-history'
 import { useResolveStore } from '@/stores/resolve'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -54,42 +70,66 @@ export function PhoneBackButton(): React.ReactElement | null {
   )
 }
 
-export function HistoryNavButtons(): React.ReactElement {
+/** How long the mouse holds a button until its menu opens, as in a browser. */
+const HOLD_MS = 500
+
+function HistoryButton({ delta }: { delta: -1 | 1 }): React.ReactElement {
   const { t } = useTranslation()
+  const history = useNavHistory()
+  const steps = stepsAhead(history, delta)
+  const label = t(delta === -1 ? 'nav.back' : 'nav.forward')
+  const keys = getShortcutKeys(delta === -1 ? 'navigateBack' : 'navigateForward')
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const letGo = () => clearTimeout(hold.current)
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    // Touch has a hold of its own, the menu's.
+    if (e.button !== 0 || e.pointerType !== 'mouse') return
+    const { currentTarget, clientX, clientY } = e
+    hold.current = setTimeout(() => {
+      currentTarget.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+      )
+    }, HOLD_MS)
+  }
+  useEffect(() => letGo, [])
+  return (
+    <MenuTarget
+      rows={steps.map((at) => ({
+        id: String(at),
+        label: locationName(history.entries[at] as NavLocation),
+        onSelect: () => goToStep(at),
+      }))}
+      disabled={steps.length === 0}
+    >
+      <IconButton
+        variant="ghost"
+        size="icon-xs"
+        ariaLabel={label}
+        aria-keyshortcuts={toAriaKeyshortcuts(keys)}
+        tooltip={label}
+        shortcut={keys}
+        disabled={steps.length === 0}
+        onClick={delta === -1 ? navigateBack : navigateForward}
+        onPointerDown={onPointerDown}
+        onPointerUp={letGo}
+        onPointerLeave={letGo}
+        // The journal's date needs Forward's room in a window as narrow.
+        className={cn(delta === 1 && 'max-[380px]:hidden')}
+      >
+        {delta === -1 ? <ArrowLeft /> : <ArrowRight />}
+      </IconButton>
+    </MenuTarget>
+  )
+}
+
+export function HistoryNavButtons(): React.ReactElement {
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
-  const history = useNavHistory()
-  const backKeys = getShortcutKeys('navigateBack')
-  const forwardKeys = getShortcutKeys('navigateForward')
 
   return (
     <div className="flex shrink-0 items-center gap-0.5" hidden={isTouch && phoneLayout}>
-      <IconButton
-        variant="ghost"
-        size="icon-xs"
-        ariaLabel={t('nav.back')}
-        aria-keyshortcuts={toAriaKeyshortcuts(backKeys)}
-        tooltip={t('nav.back')}
-        shortcut={backKeys}
-        disabled={!canStep(history, -1)}
-        onClick={navigateBack}
-      >
-        <ArrowLeft />
-      </IconButton>
-      <IconButton
-        variant="ghost"
-        size="icon-xs"
-        ariaLabel={t('nav.forward')}
-        aria-keyshortcuts={toAriaKeyshortcuts(forwardKeys)}
-        tooltip={t('nav.forward')}
-        shortcut={forwardKeys}
-        disabled={!canStep(history, 1)}
-        onClick={navigateForward}
-        // The journal's date needs the room in a window as narrow.
-        className="max-[380px]:hidden"
-      >
-        <ArrowRight />
-      </IconButton>
+      <HistoryButton delta={-1} />
+      <HistoryButton delta={1} />
     </div>
   )
 }

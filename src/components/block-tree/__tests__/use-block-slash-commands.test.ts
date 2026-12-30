@@ -709,6 +709,8 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
     // After BLOCK_0 and BLOCK_1, before BLOCK_2.
     expect(vi.mocked(insertTemplateBlocks).mock.lastCall?.[3]).toMatchObject({ slot: 2 })
     expect(useBlockStore.getState().focusedBlockId).toBe(caret)
+    // The lines are in sight, so no message says they are in.
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it('inserts at the block the caret is in now, not where it was', async () => {
