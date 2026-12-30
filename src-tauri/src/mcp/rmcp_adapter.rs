@@ -1453,7 +1453,7 @@ mod tests {
         assert_eq!(
             entries[0].page_id.as_deref(),
             Some(page.as_str()),
-            "a result naming no page: the page of the block written last",
+            "a result naming no page: the only page written to",
         );
         let entry_refs: Vec<agaric_store::op::OpRef> = entries[0]
             .op_ref

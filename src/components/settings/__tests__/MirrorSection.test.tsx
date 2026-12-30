@@ -646,7 +646,7 @@ describe('MirrorSection', () => {
     await renderLoaded()
     const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
     const [holdLine, otherLine] = within(failed).getAllByRole('listitem')
-    expect(holdLine).toHaveTextContent(HOLD_REASON)
+    expect(holdLine).toHaveTextContent(t('data.mirrorHeld', { spaces: 'Personal' }))
     expect(within(otherLine as HTMLElement).queryByRole('button')).toBeNull()
 
     await user.click(

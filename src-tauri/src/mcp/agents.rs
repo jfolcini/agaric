@@ -379,27 +379,37 @@ impl ConnectedAgent {
         Ok(agent)
     }
 
-    /// The page a call was about: the one its `result` names, else the one of
-    /// the block it wrote last, since a call makes the pages and tags its
-    /// text links before the block itself.
+    /// The page a call was about: the one its `result` names or is, else the
+    /// only one that it wrote to. The pages that its text links, which the call
+    /// makes, do not count beside one that was there; none for several.
     pub async fn page_of_call(&self, result: &Value, op_refs: &[OpRef]) -> Option<String> {
-        if let Some(page_id) = result.get("page_id").and_then(Value::as_str) {
+        let named = result
+            .get("page_id")
+            .or_else(|| result.pointer("/page/id"))
+            .and_then(Value::as_str);
+        if let Some(page_id) = named {
             return Some(page_id.to_owned());
         }
-        let op = op_refs.last()?;
-        let page_id = sqlx::query_scalar!(
-            "SELECT b.page_id FROM op_log o JOIN blocks b ON b.id = o.block_id \
-             WHERE o.device_id = ? AND o.seq = ?",
-            op.device_id,
-            op.seq
+        let refs = serde_json::to_string(op_refs).ok()?;
+        let written = sqlx::query!(
+            "SELECT b.page_id AS \"page_id!: String\", \
+                    MAX(o.op_type = 'create_block' AND b.id = b.page_id) AS \"made!: bool\" \
+             FROM json_each(?) j \
+             JOIN op_log o ON o.device_id = j.value ->> 'device_id' AND o.seq = j.value ->> 'seq' \
+             JOIN blocks b ON b.id = o.block_id \
+             WHERE b.page_id IS NOT NULL \
+             GROUP BY b.page_id",
+            refs
         )
-        .fetch_optional(&self.store.reads)
-        .await;
-        page_id.unwrap_or_else(|err| {
+        .fetch_all(&self.store.reads)
+        .await
+        .unwrap_or_else(|err| {
             tracing::warn!(target: "mcp", error = %err, "could not read the page of an agent's call");
-            None
-        })
-        .flatten()
+            Vec::new()
+        });
+        let (made, held): (Vec<_>, Vec<_>) = written.into_iter().partition(|page| page.made);
+        let mut pages = if held.is_empty() { made } else { held };
+        (pages.len() == 1).then(|| pages.remove(0).page_id)
     }
 }
 

@@ -185,7 +185,7 @@ export const data: Record<string, string> = {
     'Wenn du hier eine Seite umbenennst oder löschst, geschieht mit ihrer Datei dasselbe.',
   'data.mirrorAdoptPagesInfoLabel': 'Mehr über umbenannte und gelöschte Seiten',
   'data.mirrorAdoptPagesInfo':
-    'Die Datei einer umbenannten Seite wird in ihrem Ordner umbenannt und nur verschoben, wenn sich der Teil vor dem letzten / des Titels ändert. Die Datei einer gelöschten Seite kommt in den Papierkorb des Systems.',
+    'Die Datei einer umbenannten Seite wird in ihrem Ordner umbenannt und nur verschoben, wenn sich der Teil vor dem letzten / des Titels ändert. Auch die Links auf sie in deinen anderen Notizen ändern sich. Die Datei einer gelöschten Seite kommt in den Papierkorb des Systems.',
   'data.mirrorAdoptConfirm': 'An Ort und Stelle behalten',
   'data.mirrorAdoptDecline': 'Nicht jetzt',
   'data.mirrorAdoptChangesHeading_one':

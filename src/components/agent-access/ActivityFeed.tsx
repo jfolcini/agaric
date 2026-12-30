@@ -60,10 +60,11 @@ const opKey = (ref: OpRef): string => `${ref.device_id}:${ref.seq}`
 interface FeedPage {
   title: string
   spaceId: string
+  deleted: boolean
 }
 
 /**
- * The live pages `entries` name, by id. An agent works in any space, and a page
+ * The pages `entries` name, by id. An agent works in any space, and a page
  * is found only through the space that holds it, so each one is asked.
  */
 function useFeedPages(entries: ActivityEntry[]): ReadonlyMap<string, FeedPage> {
@@ -79,7 +80,7 @@ function useFeedPages(entries: ActivityEntry[]): ReadonlyMap<string, FeedPage> {
         spaces.map(async ({ id: spaceId }) => {
           const rows = unwrap(await commands.batchResolve(ids, requireActiveScope(spaceId)))
           for (const { id, title, deleted } of rows) {
-            if (!deleted && title !== null) found.set(id, { title, spaceId })
+            if (title !== null) found.set(id, { title, spaceId, deleted })
           }
         }),
       )
@@ -351,7 +352,11 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                         >
                           {entry.summary}
                         </span>
-                        {entry.pageId !== undefined && page !== undefined && (
+                        {/* One in the trash has nothing to open, but Undo brings it back. */}
+                        {page?.deleted === true && (
+                          <span className="block break-words">{displayPageTitle(page.title)}</span>
+                        )}
+                        {entry.pageId !== undefined && page?.deleted === false && (
                           <Button
                             variant="link"
                             size="sm"

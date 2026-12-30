@@ -336,7 +336,7 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptPages': 'Renaming or deleting a page here does the same to its file.',
   'data.mirrorAdoptPagesInfoLabel': 'More about renamed and deleted pages',
   'data.mirrorAdoptPagesInfo':
-    'A renamed page renames its file in its folder, and moves it only if the part of its title before the last / changes. The file of a deleted page goes to the system trash.',
+    'A renamed page renames its file in its folder, and moves it only if the part of its title before the last / changes. The links to it in your other notes change too. The file of a deleted page goes to the system trash.',
   'data.mirrorAdoptConfirm': 'Keep it in place',
   'data.mirrorAdoptDecline': 'Not now',
   'data.mirrorAdoptChangesHeading_one': '{{count}} file has lines Agaric would write differently',

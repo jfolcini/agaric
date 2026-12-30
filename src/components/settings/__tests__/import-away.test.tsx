@@ -23,7 +23,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
 const notified = vi.hoisted(() =>
-  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn() }),
+  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn(), dismiss: vi.fn() }),
 )
 vi.mock('@/lib/notify', () => ({ notify: notified }))
 

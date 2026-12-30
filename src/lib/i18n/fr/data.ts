@@ -182,10 +182,11 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptTitle': 'Garder « {{name}} » tel quel ?',
   'data.mirrorAdoptDescription':
     'Ses notes sont dans le nouvel espace « {{name}} ». Agaric laisse vos fichiers tels quels jusqu’à ce que vous modifiiez une note ici. Il réécrit alors les lignes modifiées de cette note.',
-  'data.mirrorAdoptPages': 'Renommer ou supprimer une page ici fait de même avec son fichier.',
+  'data.mirrorAdoptPages':
+    'Si vous renommez ou supprimez une page ici, il en va de même pour son fichier.',
   'data.mirrorAdoptPagesInfoLabel': 'En savoir plus sur les pages renommées et supprimées',
   'data.mirrorAdoptPagesInfo':
-    'Le fichier d’une page renommée change de nom dans son dossier, et n’est déplacé que si la partie avant le dernier / du titre change. Le fichier d’une page supprimée va à la corbeille du système.',
+    'Le fichier d’une page renommée change de nom dans son dossier, et n’est déplacé que si la partie avant le dernier / du titre change. Les liens vers elle dans vos autres notes changent aussi. Le fichier d’une page supprimée va à la corbeille du système.',
   'data.mirrorAdoptConfirm': 'Le garder sur place',
   'data.mirrorAdoptDecline': 'Pas maintenant',
   'data.mirrorAdoptChangesHeading_one':

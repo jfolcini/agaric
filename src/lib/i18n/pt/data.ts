@@ -179,11 +179,11 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'A pasta não foi aberta: {{reason}}',
   'data.mirrorAdoptTitle': 'Manter “{{name}}” como está?',
   'data.mirrorAdoptDescription':
-    'As notas dela estão no novo espaço “{{name}}”. O Agaric não mexe nos seus arquivos até você mudar uma nota aqui. Então ele regrava as linhas mudadas dessa nota.',
+    'As notas dela estão no novo espaço “{{name}}”. O Agaric não mexe nos seus arquivos até você mudar uma nota aqui. Então ele regrava as linhas alteradas dessa nota.',
   'data.mirrorAdoptPages': 'Renomear ou excluir uma página aqui faz o mesmo com o arquivo dela.',
   'data.mirrorAdoptPagesInfoLabel': 'Mais sobre páginas renomeadas e excluídas',
   'data.mirrorAdoptPagesInfo':
-    'O arquivo de uma página renomeada muda de nome na pasta dele, e só é movido se mudar a parte antes da última / do título. O arquivo de uma página excluída vai para a lixeira do sistema.',
+    'O arquivo de uma página renomeada muda de nome na pasta dele, e só é movido se mudar a parte antes da última / do título. Os links para ela nas suas outras notas também mudam. O arquivo de uma página excluída vai para a lixeira do sistema.',
   'data.mirrorAdoptConfirm': 'Manter onde está',
   'data.mirrorAdoptDecline': 'Agora não',
   'data.mirrorAdoptChangesHeading_one':

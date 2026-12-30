@@ -134,7 +134,8 @@ describe('ActivityFeed', () => {
     )
 
     const link = await screen.findByRole('button', { name: 'Plans' })
-    // A page in the trash is not offered.
+    // A page in the trash is named, but there is nothing to open.
+    expect(screen.getByText('Old')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Old' })).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
 

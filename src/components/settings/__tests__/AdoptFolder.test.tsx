@@ -22,7 +22,13 @@ import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
 const notified = vi.hoisted(() =>
-  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+  Object.assign(vi.fn(), {
+    error: vi.fn(),
+    success: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  }),
 )
 vi.mock('@/lib/notify', () => ({ notify: notified }))
 
@@ -176,6 +182,8 @@ describe('Open a folder of notes', () => {
     })
     expect(await screen.findByTestId('mirror-folder')).toHaveTextContent(FOLDER)
     expect(notified.success).toHaveBeenCalledWith(t('data.mirrorAdopted', { name: 'Vault' }))
+    // A refusal of *Choose folder…* is over too.
+    expect(notified.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-folder-failed')
   })
 
   it('refuses a Logseq graph before anything is written', async () => {

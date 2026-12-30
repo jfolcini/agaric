@@ -184,7 +184,7 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptPages': 'Si renombras o borras una página aquí, lo mismo pasa con su archivo.',
   'data.mirrorAdoptPagesInfoLabel': 'Más sobre páginas renombradas y borradas',
   'data.mirrorAdoptPagesInfo':
-    'El archivo de una página renombrada cambia de nombre en su carpeta, y solo se mueve si cambia la parte anterior a la última / del título. El archivo de una página borrada va a la papelera del sistema.',
+    'El archivo de una página renombrada cambia de nombre en su carpeta, y solo se mueve si cambia la parte anterior a la última / del título. También cambian los enlaces a ella en tus otras notas. El archivo de una página borrada va a la papelera del sistema.',
   'data.mirrorAdoptConfirm': 'Conservarla donde está',
   'data.mirrorAdoptDecline': 'Ahora no',
   'data.mirrorAdoptChangesHeading_one':

@@ -47,6 +47,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ListErrorState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { FOLDER_FAILED_TOAST_ID } from '@/components/settings/adopt-folder'
 import { AdoptFolderRow } from '@/components/settings/AdoptFolder'
 import { useImportRunner } from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
@@ -74,7 +75,6 @@ import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
 
 const MODULE = 'MirrorSection'
-const FOLDER_FAILED_TOAST_ID = 'mirror-folder-failed'
 
 type Action = 'choose' | 'off' | 'readBack' | 'copyFiles' | 'askMassChange' | 'space'
 
@@ -501,7 +501,12 @@ export function MirrorSection(): React.ReactElement {
               <ul aria-labelledby={failedHeadingId} className="space-y-1 text-sm">
                 {status.failed.map((failure) => (
                   <li key={failure.path} className="break-all">
-                    {t('data.mirrorFailedItem', { path: failure.path, message: failure.message })}
+                    {status.held.includes(failure.path)
+                      ? t('data.mirrorHeld', { spaces: failure.path })
+                      : t('data.mirrorFailedItem', {
+                          path: failure.path,
+                          message: failure.message,
+                        })}
                     {status.held.includes(failure.path) && (
                       <Button
                         variant="outline"
