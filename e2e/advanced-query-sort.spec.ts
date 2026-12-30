@@ -16,7 +16,6 @@ import {
   ipc,
   navigateToView,
   seedSearchBlocks,
-  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -43,29 +42,12 @@ test('sorts by a number property over every row, and a saved view keeps the sort
     multiple: false,
   })
   // The first ones made, so newest-first puts them past the first page of 50.
-  const rated = await seedSearchBlocks(page, [
-    { content: 'srtword nine' },
-    { content: 'srtword ten' },
-    { content: 'srtword minus' },
+  await seedSearchBlocks(page, [
+    { content: 'srtword nine', props: { rating: 9 } },
+    { content: 'srtword ten', props: { rating: 10 } },
+    { content: 'srtword minus', props: { rating: -1 } },
+    ...Array.from({ length: 52 }, (_, i) => ({ content: `srtword unrated${i}` })),
   ])
-  for (const [i, rating] of [9, 10, -1].entries()) {
-    await ipc(page, 'set_property', {
-      blockId: rated[i],
-      key: 'rating',
-      value: {
-        value_text: null,
-        value_num: rating,
-        value_date: null,
-        value_ref: null,
-        value_bool: null,
-      },
-    })
-  }
-  await seedSearchBlocks(
-    page,
-    Array.from({ length: 52 }, (_, i) => ({ content: `srtword unrated${i}` })),
-  )
-  await settleBackend(page)
 
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill('srtword')

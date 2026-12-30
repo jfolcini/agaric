@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc } from './helpers'
+import { expect, ipc, orderedIds } from './helpers'
 
 export const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 export const PAGE_EDITOR = '[data-testid="page-mode-editor"]'
@@ -35,7 +35,7 @@ export function seedPage(
   rows: ReadonlyArray<readonly [number, string]>,
 ): Promise<SeededPage> {
   return page.evaluate(
-    async ({ title: t, rows: r, scope }) => {
+    async ({ title: t, rows: r, scope, made }) => {
       const call = (cmd: string, args: Record<string, unknown>) =>
         (window as unknown as MockWindow).__TAURI_INTERNALS__.invoke(cmd, args)
       const pageId = (await call('create_page_in_space', {
@@ -43,22 +43,23 @@ export function seedPage(
         content: t,
         spaceId: scope.space_id,
       })) as string
-      const ids: string[] = []
-      const atDepth: string[] = []
-      for (const [depth, content] of r) {
-        const row = (await call('create_block', {
+      if (r.length === 0) return { pageId, ids: made }
+      // The last row of each depth so far: a row's parent is the one a depth less.
+      const atDepth: number[] = []
+      const specs = r.map(([depth, content], i) => {
+        atDepth[depth] = i
+        return {
+          blockId: made[i],
           blockType: 'content',
           content,
-          parentId: depth === 0 ? pageId : atDepth[depth - 1],
-          index: null,
-          scope,
-        })) as { id: string }
-        atDepth[depth] = row.id
-        ids.push(row.id)
-      }
-      return { pageId, ids }
+          ...(depth === 0 ? { parentId: pageId } : { parentIndex: atDepth[depth - 1] }),
+          position: null,
+        }
+      })
+      await call('create_blocks_batch', { specs })
+      return { pageId, ids: made }
     },
-    { title, rows, scope: SCOPE },
+    { title, rows, scope: SCOPE, made: orderedIds(rows.length) },
   )
 }
 

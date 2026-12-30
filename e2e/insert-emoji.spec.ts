@@ -213,9 +213,7 @@ test('a canvas card takes the emoji where it was right-clicked @canvas', async (
   expect(await stored(page, pageId)).toEqual([WITH_ROCKET, 'Other card'])
 })
 
-test('the page title takes the emoji at the cursor, and its menu still pastes @pages', async ({
-  page,
-}) => {
+test('the page title takes the emoji at the cursor, and keeps it @pages', async ({ page }) => {
   await waitForBoot(page)
   const { pageId } = await seedPage(page, TITLE, [[0, 'Body']])
   const saved = async () =>
@@ -248,6 +246,22 @@ test('the page title takes the emoji at the cursor, and its menu still pastes @p
   await expect(title).toHaveText('Emoji🚀 by menu')
   await page.keyboard.press('Control+z')
 
+  await rightClickIn(title, 2)
+  await insertRow(page).click()
+  await pickRocket(page)
+  await page.keyboard.type('!')
+  await page.keyboard.press('Enter')
+  await expect.poll(saved).toBe('Em🚀!oji by menu')
+  await reopenPage(page, 'Em🚀!oji by menu')
+  await expect(title).toHaveText('Em🚀!oji by menu')
+})
+
+test('the menu of the page title cuts, copies and pastes @pages', async ({ page }) => {
+  await waitForBoot(page)
+  const { pageId } = await seedPage(page, TITLE, [[0, 'Body']])
+  await openPage(page, TITLE)
+  const title = pageTitle(page)
+
   // With text selected, its menu cuts and copies too, as the webview's does.
   await title.dblclick({ position: { x: 10, y: 10 } })
   await rightClickIn(title, 2)
@@ -264,16 +278,13 @@ test('the page title takes the emoji at the cursor, and its menu still pastes @p
   await page.getByRole('menuitem', { name: 'Paste', exact: true }).click()
   await expect(title).toHaveText(' by menu Emoji')
   await page.keyboard.press('Enter')
-  await expect.poll(saved).toBe('by menu Emoji')
-
-  await rightClickIn(title, 2)
-  await insertRow(page).click()
-  await pickRocket(page)
-  await page.keyboard.type('!')
-  await page.keyboard.press('Enter')
-  await expect.poll(saved).toBe('by🚀! menu Emoji')
-  await reopenPage(page, 'by🚀! menu Emoji')
-  await expect(title).toHaveText('by🚀! menu Emoji')
+  await expect
+    .poll(
+      async () => (await ipc<{ content: string }>(page, 'get_block', { blockId: pageId })).content,
+    )
+    .toBe('by menu Emoji')
+  await reopenPage(page, 'by menu Emoji')
+  await expect(title).toHaveText('by menu Emoji')
 })
 
 test('a title that holds a link takes the emoji at its end @pages', async ({ page }) => {

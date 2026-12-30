@@ -39,6 +39,9 @@ import { PAGE_EDITOR, openInPageMode, openPageByTitle, seedPage } from './page-m
 const VIEW = 'Work blocks'
 const RENAMED = 'Work items'
 
+// Every menu and dialog here is a means: drawn at once, half of each test's time is gone.
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
 test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
@@ -87,9 +90,8 @@ const WORK_ROWS = [
   /Try tagging blocks/,
 ]
 
-test('a saved view is listed after leaving, loads, renames, deletes to the Trash, and stays in its space @search @spaces @pages @editor', async ({
-  page,
-}) => {
+/** Saves the query of the blocks tagged `work` as the view `VIEW`. */
+async function saveWorkView(page: Page): Promise<void> {
   await navigateToView(page, 'Advanced query')
   const root = page.getByRole('group', { name: 'Filter', exact: true })
   const pop = await pickFilterRow(page, 'Tag', root)
@@ -99,7 +101,12 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
 
   await saveQueryView(page, VIEW)
   await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+}
 
+test('a saved view is listed after leaving, is no page in the lists of pages, and loads @search @pages @editor', async ({
+  page,
+}) => {
+  await saveWorkView(page)
   // Clear the builder so only the view can bring the leaf back.
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
   await expect(tagLeaf(page)).toHaveCount(0)
@@ -129,7 +136,10 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
   await openQueryForm(page)
   await expect(tagLeaf(page)).toBeVisible()
+})
 
+test('a saved view takes a new name, and stays in its space @search @spaces', async ({ page }) => {
+  await saveWorkView(page)
   await pickViewAction(page, VIEW, 'Rename')
   const renameDialog = page.getByRole('dialog', { name: 'Rename', exact: true })
   await expect(renameDialog.getByRole('textbox')).toBeFocused()
@@ -145,33 +155,43 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await navigateToView(page, 'Advanced query')
   await openQueryForm(page)
   await expectSavedViews(page, [RENAMED])
+})
 
-  await pickViewAction(page, RENAMED, 'Delete')
-  const deleted = page
-    .locator('[data-sonner-toast]')
-    .filter({ hasText: `Deleted view "${RENAMED}"` })
+test('a deleted view comes back with Undo, and is in the Trash without it @search @pages', async ({
+  page,
+}) => {
+  await saveWorkView(page)
+  await pickViewAction(page, VIEW, 'Delete')
+  const deleted = page.locator('[data-sonner-toast]').filter({ hasText: `Deleted view "${VIEW}"` })
   await deleted.getByRole('button', { name: 'Undo', exact: true }).click()
   await reopenAdvancedQuery(page)
-  await expectSavedViews(page, [RENAMED])
+  await expectSavedViews(page, [VIEW])
 
-  await pickViewAction(page, RENAMED, 'Delete')
+  await pickViewAction(page, VIEW, 'Delete')
   await reopenAdvancedQuery(page)
   await expectSavedViews(page, [])
 
   await navigateToView(page, 'Trash')
-  await expect(page.getByTestId('trash-item').filter({ hasText: RENAMED })).toHaveCount(1)
+  await expect(page.getByTestId('trash-item').filter({ hasText: VIEW })).toHaveCount(1)
 })
+
+/** Types `word` in *Full-text search*, and waits until the query is about it: the words go in late. */
+async function searchFor(page: Page, word: string): Promise<void> {
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill(word)
+  await expect(resultRows(page).filter({ hasText: word }).first()).toBeVisible()
+  await expect(resultRows(page).filter({ hasNotText: word })).toHaveCount(0)
+}
 
 test('an opened view takes the changes made to its query, and a refused name stays in its dialog @search', async ({
   page,
 }) => {
   await navigateToView(page, 'Advanced query')
   const text = page.getByRole('searchbox', { name: 'Full-text search' })
-  await text.fill('standup')
+  await searchFor(page, 'standup')
   await saveQueryView(page, VIEW)
   await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
 
-  await text.fill('groceries')
+  await searchFor(page, 'groceries')
   await expect(savedViews(page)).toHaveAccessibleName('Saved views')
   await saveQueryView(page, VIEW)
   const dialog = page.getByTestId('save-view-dialog')
@@ -198,6 +218,19 @@ test('an opened view takes the changes made to its query, and a refused name sta
     .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
     .click()
   await expect(page.getByTestId('advanced-query-summary')).toContainText('groceries')
+})
+
+test('Undo of the changes saved to a view gives it its old query back @search', async ({
+  page,
+}) => {
+  await navigateToView(page, 'Advanced query')
+  await searchFor(page, 'standup')
+  await saveQueryView(page, VIEW)
+  await searchFor(page, 'groceries')
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: `Save changes to ${VIEW}`, exact: true }).click()
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
 
   await page
     .locator('[data-sonner-toast]')
@@ -405,13 +438,6 @@ test.describe('Copy as query block @search @editor @pages', () => {
 
 /** 56 rated blocks: the best are the first made, so newest-first puts them past the first page of 50. */
 async function seedRated(page: Page): Promise<void> {
-  const num = (value: number) => ({
-    value_text: null,
-    value_num: value,
-    value_date: null,
-    value_ref: null,
-    value_bool: null,
-  })
   await ipc(page, 'create_property_def', {
     spaceId: SEED_IDS.SPACE_PERSONAL,
     key: 'rating',
@@ -419,19 +445,18 @@ async function seedRated(page: Page): Promise<void> {
     options: null,
     multiple: false,
   })
-  const books = await seedSearchBlocks(
+  await seedSearchBlocks(
     page,
-    Array.from({ length: 56 }, (_, i) => ({ content: `tapir book${i}`, todo: 'TODO' })),
+    Array.from({ length: 56 }, (_, i) => ({
+      content: `tapir book${i}`,
+      todo: 'TODO',
+      props: { rating: i < 4 ? 9 - i : 1 },
+    })),
   )
-  for (const [i, id] of books.entries()) {
-    await ipc(page, 'set_property', { blockId: id, key: 'rating', value: num(i < 4 ? 9 - i : 1) })
-  }
-  await settleBackend(page)
 }
 
-test('a view shown as a table keeps its order, columns and filters, and its copy has them too @search @editor @pages', async ({
-  page,
-}) => {
+/** Saves the three best of `seedRated`'s, in a table of its own, as the view `VIEW`. */
+async function saveBestRated(page: Page) {
   await seedRated(page)
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
@@ -464,6 +489,11 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
 
   await saveQueryView(page, VIEW)
   await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+  return { table, expectBest }
+}
+
+test('a view shown as a table keeps its order, columns and filters @search', async ({ page }) => {
+  const { table, expectBest } = await saveBestRated(page)
   // Changed and left, so it is the view that brings it back.
   await page.getByRole('button', { name: 'Remove filter Rating ≥ 7' }).click()
   await page.getByRole('radio', { name: 'List', exact: true }).click()
@@ -477,7 +507,12 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
     .click()
   await expectBest(table)
   await expect(page.getByRole('group', { name: 'Filter: Rating ≥ 7' })).toBeVisible()
+})
 
+test('the copy of a view shown as a table keeps its order, columns and filters @search @editor @pages', async ({
+  page,
+}) => {
+  const { expectBest } = await saveBestRated(page)
   await pickViewAction(page, VIEW, 'Copy as query block')
   await expect.poll(() => readClipboard(page)).toContain('table:true')
   const line = await readClipboard(page)
