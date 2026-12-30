@@ -1732,8 +1732,8 @@ async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
     let short = snippets(&pool, "xy", SearchToggles::default()).await;
     let cut = short[0].as_deref().unwrap();
     assert!(
-        cut.starts_with('…') && cut.contains("kitchen [xy] lorem"),
-        "{cut}"
+        cut.starts_with("…lorem lorem lorem lorem kitchen [xy] lorem"),
+        "32 letters before the match: {cut}"
     );
     let end = snippets(&pool, "zx", SearchToggles::default()).await;
     let cut = end[0].as_deref().unwrap();
