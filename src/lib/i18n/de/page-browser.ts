@@ -22,6 +22,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.searchPlaceholder': 'Seiten durchsuchen...',
   'pageBrowser.noMatches': 'Keine passenden Seiten',
   'pageBrowser.createPageNamed': 'Seite „{{name}}“ erstellen',
+  'pageBrowser.openPageNamed': '„{{name}}“ öffnen',
   'pageBrowser.countAll_one': '{{count}} Seite',
   'pageBrowser.countAll_other': '{{count}} Seiten',
   'pageBrowser.countFiltered': '{{loaded}} von {{total}} Treffern',

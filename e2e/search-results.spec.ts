@@ -14,6 +14,7 @@ import {
   expect,
   expectSearchListed,
   focusBlockById,
+  ipc,
   navigateToView,
   openPage,
   openSearchView,
@@ -363,6 +364,34 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
     await navigateToView(page, 'Search')
     await expectSearchListed(page, 'violetite', [edited as string])
     await expectSearchListed(page, 'quartzite', [kept as string])
+  })
+
+  test('words found nowhere lead to the block in the Trash that holds them', async ({ page }) => {
+    const [id] = await seedSearchBlocks(page, [{ content: 'ink heliotrope pod' }])
+    await expectSearchListed(page, 'pod heliotrope', [id as string])
+    await ipc(page, 'delete_block', { blockId: id })
+    await expectSearchListed(page, 'pod heliotrope', [])
+
+    await page.getByRole('button', { name: 'Look in the Trash' }).click()
+    await expect(page.getByTestId('trash-filter-input')).toHaveValue('pod heliotrope')
+    await expect(page.getByText('ink heliotrope pod')).toBeVisible()
+  })
+
+  test('the words are marked where a result opens, and find opens with them', async ({ page }) => {
+    const [id] = await seedSearchBlocks(page, [{ content: 'ink sepia pod' }])
+    await expectSearchListed(page, 'sepia pod', [id as string])
+    await page.getByTestId(`search-result-row-${id}`).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+    const marked = () =>
+      page.evaluate(() =>
+        [...(CSS.highlights.get('find-match') ?? [])].map((r) => (r as Range).toString()),
+      )
+    await expect.poll(marked).toEqual(['sepia pod'])
+    await expect.poll(marked).toEqual([])
+
+    await page.keyboard.press('ControlOrMeta+f')
+    await expect(page.getByTestId('in-page-find-input')).toHaveValue('sepia pod')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 1')
   })
 
   // `@real-only`: the mock ranks by its own rule, not bm25.

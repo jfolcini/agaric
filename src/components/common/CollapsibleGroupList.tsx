@@ -158,6 +158,8 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
    * unset and keep the eager `<ul>` path unchanged.
    */
   renderGroupList?: (group: G, title: string) => React.ReactNode
+  /** Whether the group is its rows alone: no header, so nothing to fold. */
+  withoutHeader?: ((group: G) => boolean) | undefined
   /** A control for the group's header row, before its count. */
   renderHeaderExtra?: (group: G, title: string) => React.ReactNode
   /**
@@ -199,6 +201,7 @@ function CollapsibleGroupListInner<G extends GroupItem>({
   listDataTestId,
   formatCount,
   renderGroupList,
+  withoutHeader,
   renderHeaderExtra,
   virtualizeRows = false,
   activeBlockId,
@@ -207,7 +210,8 @@ function CollapsibleGroupListInner<G extends GroupItem>({
   return (
     <>
       {groups.map((group) => {
-        const isExpanded = expandedGroups[group.page_id] ?? defaultExpanded
+        const headless = withoutHeader?.(group) === true
+        const isExpanded = headless || (expandedGroups[group.page_id] ?? defaultExpanded)
         const title = group.page_title ?? untitledLabel
         const countLabel = formatCount ? formatCount(group) : String(group.blocks.length)
         // Bug 1: references group headers render LEAF + breadcrumb,
@@ -237,39 +241,41 @@ function CollapsibleGroupListInner<G extends GroupItem>({
         )
         return (
           <div key={group.page_id} className={groupClassName}>
-            <div className={headerClassName ?? GROUP_HEADER_CLASS}>
-              {/* The negative margins pull the button's box onto the header's padding and
-                  the gap, so the chevron starts at the padding and the title follows it by
-                  the gap. On a coarse pointer the 44 px box fills the padding, so its
-                  chevron starts there instead of the middle, and keeps its right side,
-                  which the title would otherwise cover. */}
-              <IconButton
-                variant="ghost"
-                size="icon-xs"
-                className="-mx-1.25 coarse:-ml-3 coarse:mr-0 coarse:justify-start coarse:pl-3"
-                onClick={() => onToggleGroup(group.page_id)}
-                aria-expanded={isExpanded}
-                ariaLabel={toggleLabel}
-                tooltip={toggleLabel}
-              >
-                <ChevronToggle isExpanded={isExpanded} size="md" />
-              </IconButton>
-              {group.page_id === '' ? (
-                <span className="flex-1 min-w-0 text-left">{titleText}</span>
-              ) : (
-                <PageLink
-                  pageId={group.page_id}
-                  title={title}
-                  className="flex-1 min-w-0 text-left touch-hit-area"
+            {!headless && (
+              <div className={headerClassName ?? GROUP_HEADER_CLASS}>
+                {/* The negative margins pull the button's box onto the header's padding and
+                    the gap, so the chevron starts at the padding and the title follows it by
+                    the gap. On a coarse pointer the 44 px box fills the padding, so its
+                    chevron starts there instead of the middle, and keeps its right side,
+                    which the title would otherwise cover. */}
+                <IconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  className="-mx-1.25 coarse:-ml-3 coarse:mr-0 coarse:justify-start coarse:pl-3"
+                  onClick={() => onToggleGroup(group.page_id)}
+                  aria-expanded={isExpanded}
+                  ariaLabel={toggleLabel}
+                  tooltip={toggleLabel}
                 >
-                  {titleText}
-                </PageLink>
-              )}
-              {renderHeaderExtra?.(group, title)}
-              <Badge tone="metadata" className="text-[length:inherit]">
-                {countLabel}
-              </Badge>
-            </div>
+                  <ChevronToggle isExpanded={isExpanded} size="md" />
+                </IconButton>
+                {group.page_id === '' ? (
+                  <span className="flex-1 min-w-0 text-left">{titleText}</span>
+                ) : (
+                  <PageLink
+                    pageId={group.page_id}
+                    title={title}
+                    className="flex-1 min-w-0 text-left touch-hit-area"
+                  >
+                    {titleText}
+                  </PageLink>
+                )}
+                {renderHeaderExtra?.(group, title)}
+                <Badge tone="metadata" className="text-[length:inherit]">
+                  {countLabel}
+                </Badge>
+              </div>
+            )}
             {isExpanded &&
               (renderGroupList ? (
                 // The override owns the entire `<ul>`

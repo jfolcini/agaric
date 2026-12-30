@@ -21,7 +21,7 @@
  *  - The result listbox lives in `./search/SearchResultGroups.tsx`.
  */
 
-import { FilterX, Plus, RefreshCw, Search } from 'lucide-react'
+import { Check, FilterX, Plus, RefreshCw, Search } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -53,7 +53,11 @@ import { SearchHeader } from '@/components/SearchPanel/SearchHeader'
 import { SearchStatusRegion } from '@/components/SearchPanel/SearchStatusRegion'
 import { useAliasResolution } from '@/components/SearchPanel/useAliasResolution'
 import { useSearchHistoryControls } from '@/components/SearchPanel/useSearchHistoryControls'
-import { useSearchReplace, useSearchReplaceMode } from '@/components/SearchPanel/useSearchReplace'
+import {
+  findTextOf,
+  useSearchReplace,
+  useSearchReplaceMode,
+} from '@/components/SearchPanel/useSearchReplace'
 import { useSearchResults } from '@/components/SearchPanel/useSearchResults'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -64,7 +68,7 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
-import { useRetainedText } from '@/hooks/useRetainedText'
+import { retainText, useRetainedText } from '@/hooks/useRetainedText'
 import { displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
@@ -73,6 +77,7 @@ import { recordPathHistory } from '@/lib/path-history'
 import type { FilterToken } from '@/lib/search-query'
 import { addFilter, parse, removeFilterAt, serialize } from '@/lib/search-query'
 import { withoutWordAt } from '@/lib/search-query/autocomplete'
+import { useNavigationStore } from '@/stores/navigation'
 import { steppedBackTo } from '@/stores/navigation-history'
 import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
@@ -213,13 +218,18 @@ function RegexScopeNotice({
 function NoResults({
   query,
   regexMode,
+  replaced,
   onClearFilters,
 }: {
   query: string
   regexMode: boolean
+  /** What a replace has just written, which is why nothing is left to find. */
+  replaced: string | null
   onClearFilters: (() => void) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
+  const setView = useNavigationStore((s) => s.setView)
+  if (replaced !== null) return <EmptyState icon={Check} message={replaced} />
   const named = query !== '' && !regexMode
   return (
     <EmptyState
@@ -227,30 +237,47 @@ function NoResults({
       message={named ? t('palette.noResults', { query }) : t('search.noResultsHeadline')}
       {...(regexMode ? { description: t('search.noResultsRegexScope') } : {})}
       action={
-        onClearFilters ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClearFilters}
-            data-testid="search-no-results-clear-filters"
-          >
-            <FilterX />
-            {t('search.clearFilters')}
-          </Button>
-        ) : (
-          named && (
+        <>
+          {onClearFilters ? (
             <Button
               variant="outline"
               size="sm"
-              className="max-w-full"
-              onClick={() => openNewPageDialog(query)}
-              data-testid="search-no-results-create-page"
+              onClick={onClearFilters}
+              data-testid="search-no-results-clear-filters"
             >
-              <Plus />
-              <span className="truncate">{t('pageBrowser.createPageNamed', { name: query })}</span>
+              <FilterX />
+              {t('search.clearFilters')}
             </Button>
-          )
-        )
+          ) : (
+            named && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-w-full"
+                onClick={() => openNewPageDialog(query)}
+                data-testid="search-no-results-create-page"
+              >
+                <Plus />
+                <span className="truncate">
+                  {t('pageBrowser.createPageNamed', { name: query })}
+                </span>
+              </Button>
+            )
+          )}
+          {named && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                retainText('trash', findTextOf(query))
+                setView('trash')
+              }}
+              data-testid="search-no-results-trash"
+            >
+              {t('search.lookInTrash')}
+            </Button>
+          )}
+        </>
       }
     />
   )
@@ -903,6 +930,7 @@ export function SearchPanel(): React.ReactElement {
         <NoResults
           query={debouncedAst.freeText}
           regexMode={toggles.isRegex}
+          replaced={replace.replaced}
           onClearFilters={ast.filters.length > 0 ? handleClearAllFilters : undefined}
         />
       )}

@@ -71,6 +71,7 @@ export const search: Record<string, string> = {
   'search.regexScopeNotice':
     'Die Regex-Suche durchsucht nur deine neuesten Blöcke. Treffer in älteren Blöcken sind nicht enthalten — füge einen Filter mit tag: oder path: hinzu, um die Suche einzugrenzen.',
   'search.clearFilters': 'Filter entfernen',
+  'search.lookInTrash': 'Im Papierkorb nachsehen',
   'search.loadingMessage': 'Wird geladen...',
   'search.loadMoreButton': 'Mehr laden',
   'search.resultsCount_one': '{{count}} Ergebnis gefunden',
@@ -171,7 +172,6 @@ export const search: Record<string, string> = {
   'search.pageCount_other': '{{count}} Seiten',
   'search.matchCountInGroupSingular': '1 Treffer',
   'search.matchCountInGroupPlural': '{{count}} Treffer',
-  'search.matchCountInGroupNameOnly': '1 Treffer (im Namen)',
   'search.helpButtonLabel': 'Suchhilfe',
   'search.help.description': 'Findet Text in deinen Blöcken und Seiten.',
   'search.help.examples.tagState': 'Offene Aufgaben mit dem Tag work.',
@@ -235,7 +235,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Du gibst ein',
   'search.help.filter.col.meaning': 'Es findet',
   'search.help.filter.cell.tagName':
-    'Blöcke mit dem Tag `name` oder einem darunter (`name/sub`). Zweimal geschrieben: beide Tags.',
+    'Blöcke mit dem Tag name oder einem darunter (name/sub). Zweimal geschrieben: beide Tags.',
   'search.help.filter.cell.bareTag': 'Dasselbe wie tag:#name.',
   'search.help.filter.cell.underTag':
     'Dasselbe, dazu Blöcke, die den Tag von ihrer Seite oder einem übergeordneten Block bekommen.',

@@ -70,6 +70,7 @@ export const search: Record<string, string> = {
   'search.regexScopeNotice':
     'A pesquisa por regex verifica apenas seus blocos mais recentes. Ocorrências em blocos mais antigos não são incluídas — adicione um filtro tag: ou path: para restringir a verificação.',
   'search.clearFilters': 'Limpar filtros',
+  'search.lookInTrash': 'Procurar na lixeira',
   'search.loadingMessage': 'Carregando...',
   'search.loadMoreButton': 'Carregar mais',
   'search.resultsCount_one': '{{count}} resultado encontrado',
@@ -168,7 +169,6 @@ export const search: Record<string, string> = {
   'search.pageCount_other': '{{count}} páginas',
   'search.matchCountInGroupSingular': '1 ocorrência',
   'search.matchCountInGroupPlural': '{{count}} ocorrências',
-  'search.matchCountInGroupNameOnly': '1 ocorrência (no nome)',
   'search.helpButtonLabel': 'Ajuda da pesquisa',
   'search.help.description': 'Encontra texto nos seus blocos e páginas.',
   'search.help.examples.tagState': 'Tarefas a fazer com a etiqueta work.',
@@ -232,7 +232,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Você digita',
   'search.help.filter.col.meaning': 'Encontra',
   'search.help.filter.cell.tagName':
-    'Blocos com a etiqueta `name` ou uma aninhada nela (`name/sub`). Escrito duas vezes, as duas etiquetas.',
+    'Blocos com a etiqueta name ou uma aninhada nela (name/sub). Escrito duas vezes, as duas etiquetas.',
   'search.help.filter.cell.bareTag': 'O mesmo que tag:#name.',
   'search.help.filter.cell.underTag':
     'O mesmo, e também blocos que recebem a etiqueta da página ou de um bloco pai.',

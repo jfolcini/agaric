@@ -73,6 +73,7 @@ export const search: Record<string, string> = {
   'search.regexScopeNotice':
     'La búsqueda con expresiones regulares solo analiza tus bloques más recientes. No se incluyen las coincidencias de bloques más antiguos — añade un filtro tag: o path: para acotar el análisis.',
   'search.clearFilters': 'Quitar filtros',
+  'search.lookInTrash': 'Buscar en la papelera',
   'search.loadingMessage': 'Cargando...',
   'search.loadMoreButton': 'Cargar más',
   'search.resultsCount_one': 'Se ha encontrado {{count}} resultado',
@@ -172,7 +173,6 @@ export const search: Record<string, string> = {
   'search.pageCount_other': '{{count}} páginas',
   'search.matchCountInGroupSingular': '1 coincidencia',
   'search.matchCountInGroupPlural': '{{count}} coincidencias',
-  'search.matchCountInGroupNameOnly': '1 coincidencia (en el nombre)',
   'search.helpButtonLabel': 'Ayuda de la búsqueda',
   'search.help.description': 'Encuentra texto en tus bloques y páginas.',
   'search.help.examples.tagState': 'Tareas pendientes con la etiqueta work.',
@@ -236,7 +236,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Escribes',
   'search.help.filter.col.meaning': 'Encuentra',
   'search.help.filter.cell.tagName':
-    'Bloques con la etiqueta `name` o una anidada en ella (`name/sub`). Si la escribes dos veces, ambas etiquetas.',
+    'Bloques con la etiqueta name o una anidada en ella (name/sub). Si la escribes dos veces, ambas etiquetas.',
   'search.help.filter.cell.bareTag': 'Lo mismo que tag:#name.',
   'search.help.filter.cell.underTag':
     'Lo mismo, y también los bloques que reciben la etiqueta de su página o de un bloque padre.',

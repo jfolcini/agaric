@@ -40,6 +40,9 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.searchPlaceholder': 'Search pages...',
   'pageBrowser.noMatches': 'No matching pages',
   'pageBrowser.createPageNamed': 'Create page \u201C{{name}}\u201D',
+  // Translators: Pages view: stands in place of Create page when the typed text is a journal
+  // day that has a page; {{name}} = the day, such as Fri, Nov 20, 2026.
+  'pageBrowser.openPageNamed': 'Open \u201C{{name}}\u201D',
 
   // Translators: Pages view header: the page count next to the search box. {{count}} = number of
   // pages; while searching, {{loaded}} of {{total}} pages match; with filters only, {{count}}

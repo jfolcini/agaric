@@ -15,7 +15,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,6 +30,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { SearchPanel } from '@/components/SearchPanel'
+import { useTrashFilter } from '@/hooks/useTrashFilter'
 import { t } from '@/lib/i18n'
 import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { consumePrefetchedPageSubtree } from '@/lib/prefetch-page-subtree'
@@ -40,6 +41,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSearchHistoryStore } from '@/stores/search-history'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 // The per-group result listbox is now virtualized
 // (`@tanstack/react-virtual`). jsdom gives the scroll container zero
@@ -424,6 +426,42 @@ describe('SearchPanel', () => {
     await waitFor(() =>
       expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST']).toEqual(['roses']),
     )
+  })
+
+  it.each([
+    ['red roses', 'red roses in June', 'red roses'],
+    ['"red roses"', 'red roses in June', 'red roses'],
+    ['june red', 'red roses in June', 'red'],
+  ])('hands the words of %s to find with the block opened', async (typed, content, words) => {
+    stubInvoke({
+      search_blocks: () => ({
+        ...emptyPage,
+        items: [
+          {
+            ...makeSearchResult({ id: 'B1', content, page_id: 'P1' }),
+            snippet: content.replace('red', '\u{E000}red\u{E001}'),
+          },
+        ],
+      }),
+      get_block: () => makeBlockRow({ id: 'P1', block_type: 'page', content: 'Garden' }),
+      batch_resolve: () => [],
+    })
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), typed)
+    fireEvent.click(await screen.findByRole('option'))
+    await waitFor(() => expect(useInPageFindStore.getState().query).toBe(words))
+  })
+
+  it('looks in the Trash for the words that match nothing', async () => {
+    stubInvoke()
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), '"red roses"')
+    fireEvent.click(await screen.findByRole('button', { name: 'Look in the Trash' }))
+    expect(useNavigationStore.getState().currentView).toBe('trash')
+    expect(renderHook(() => useTrashFilter({ blocks: [] })).result.current).toMatchObject({
+      filterText: 'red roses',
+      debouncedFilter: 'red roses',
+    })
   })
 
   it('shows skeleton loaders while loading', () => {

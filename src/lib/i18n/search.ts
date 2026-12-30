@@ -146,6 +146,9 @@ export const search: Record<string, string> = {
 
   // Translators: Search view: button in the empty state that removes all filter chips.
   'search.clearFilters': 'Clear filters',
+  // Translators: Search view: link in the empty state that opens the Trash view with the words
+  // filled in.
+  'search.lookInTrash': 'Look in the Trash',
 
   // Translators: Search view: loading text and the "Load more" button under the results.
   'search.loadingMessage': 'Loading...',
@@ -322,14 +325,7 @@ export const search: Record<string, string> = {
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 match',
   'search.matchCountInGroupPlural': '{{count}} matches',
-  /**
-   * Page-name-only hits surface as
-   * "1 match (in name)" so users understand why a content-less group
-   * appears. Used when a group has exactly one block that is a
-   * page-type hit on the title rather than the content.
-   */
   // Translators: Group count when the only match is the page's title, not its content.
-  'search.matchCountInGroupNameOnly': '1 match (in name)',
 
   // Translators: Search view: tooltip and aria-label of the ? button beside the input; also the
   // title of the Search help dialog.
@@ -463,7 +459,7 @@ export const search: Record<string, string> = {
   // path:GLOB, state:VALUE, …) is shown beside it. `name`, NAME, VALUE, KEY, none, TODO, OR and
   // the other words of the syntax are literal: keep them.
   'search.help.filter.cell.tagName':
-    'Blocks with the tag `name` or one nested under it (`name/sub`). Written twice, both tags.',
+    'Blocks with the tag name or one nested under it (name/sub). Written twice, both tags.',
   'search.help.filter.cell.bareTag': 'The same as tag:#name.',
   'search.help.filter.cell.underTag':
     'The same, and also blocks that get the tag from their page or a parent block.',

@@ -26,8 +26,10 @@ import { useTranslation } from 'react-i18next'
 
 import { groupResultsByPage, type SearchResultGroup } from '@/components/search/SearchResultGroups'
 import type { SearchToggleState } from '@/components/search/SearchToggleRow'
+import { parseSnippet } from '@/components/search/SnippetHighlight'
 import { astFilterParams, treeFilterParams } from '@/components/SearchPanel/searchFilterParams'
 import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
+import { findTextOf } from '@/components/SearchPanel/useSearchReplace'
 import { useTagResolution } from '@/components/SearchPanel/useTagResolution'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { showListCursor, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -43,6 +45,8 @@ import {
 import { commands } from '@/lib/bindings'
 import type { BlockRow, PageResponse, SearchBlockRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { markOnLanding } from '@/lib/in-page-find/mark-on-landing'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -62,6 +66,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSearchHistoryStore } from '@/stores/search-history'
 import { useTabsStore } from '@/stores/tabs'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 /** The accumulated-results ceiling. See the capped derive below. */
 const MAX_ITEMS = 5000
@@ -105,6 +110,19 @@ export interface UseSearchResultsValue {
   loadingResultId: string | null
   recentPages: RecentPage[]
   handleRecentClick: (page: RecentPage) => void
+}
+
+/**
+ * Mark the words that found `block` where it opens, and let find open with them: the typed ones
+ * where they stand together in it, else the first it was found by.
+ */
+function showWhatFound(block: BlockRow | SearchBlockRow, freeText: string): void {
+  const typed = findTextOf(freeText)
+  const marked = 'snippet' in block ? parseSnippet(block.snippet).find((part) => part.marked) : null
+  const words = matchesSearchFolded(block.content ?? '', typed) ? typed : marked?.text
+  if (!words) return
+  useInPageFindStore.getState().setQuery(words)
+  markOnLanding(block.id, words)
 }
 
 export function useSearchResults({
@@ -469,6 +487,7 @@ export function useSearchResults({
         }
         // `page_id`, not `parent_id`: an indented block's parent is a block.
         if (block.page_id) {
+          showWhatFound(block, debouncedAst.freeText)
           const resolve = useResolveStore.getState()
           if (resolve.isResolved(block.page_id)) {
             const title = resolve.resolveTitle(block.page_id)
@@ -497,7 +516,16 @@ export function useSearchResults({
         if (navGenerationRef.current === gen) setLoadingResultId(null)
       }
     },
-    [addRecentPage, currentSpaceId, debouncedQuery, navigateToPage, openTag, pushHistory, t],
+    [
+      addRecentPage,
+      currentSpaceId,
+      debouncedAst.freeText,
+      debouncedQuery,
+      navigateToPage,
+      openTag,
+      pushHistory,
+      t,
+    ],
   )
 
   // Page-group results. Groups are derived from the flat

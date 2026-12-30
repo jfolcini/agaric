@@ -10,8 +10,9 @@
 import { useCallback, useMemo, useState } from 'react'
 
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
+import { useRetainedText } from '@/hooks/useRetainedText'
 import type { BlockRow } from '@/lib/bindings'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { matchesWordsFolded } from '@/lib/fold-for-search'
 
 export interface UseTrashFilterOptions {
   blocks: BlockRow[]
@@ -26,8 +27,8 @@ export interface UseTrashFilterReturn {
 }
 
 export function useTrashFilter({ blocks }: UseTrashFilterOptions): UseTrashFilterReturn {
-  const [filterText, setFilterTextState] = useState('')
-  const [debouncedFilter, setDebouncedFilter] = useState('')
+  const [filterText, setFilterTextState] = useRetainedText('trash')
+  const [debouncedFilter, setDebouncedFilter] = useState(filterText)
   const debounced = useDebouncedCallback((value: string) => {
     setDebouncedFilter(value)
   }, 300)
@@ -39,20 +40,20 @@ export function useTrashFilter({ blocks }: UseTrashFilterOptions): UseTrashFilte
       setFilterTextState(value)
       debounced.schedule(value)
     },
-    [debounced],
+    [debounced, setFilterTextState],
   )
 
   const filteredBlocks = useMemo(() => {
     if (!debouncedFilter) return blocks
     // Unicode-aware fold (Turkish / German / accented).
-    return blocks.filter((b) => matchesSearchFolded(b.content ?? '', debouncedFilter))
+    return blocks.filter((b) => matchesWordsFolded(b.content ?? '', debouncedFilter))
   }, [blocks, debouncedFilter])
 
   const clearFilter = useCallback(() => {
     setFilterTextState('')
     setDebouncedFilter('')
     debounced.cancel()
-  }, [debounced])
+  }, [debounced, setFilterTextState])
 
   return {
     filterText,

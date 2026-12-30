@@ -75,6 +75,7 @@ export const search: Record<string, string> = {
   'search.regexScopeNotice':
     'La recherche par regex n’analyse que vos blocs les plus récents. Les correspondances dans les blocs plus anciens ne sont pas incluses — ajoutez un filtre tag: ou path: pour restreindre l’analyse.',
   'search.clearFilters': 'Effacer les filtres',
+  'search.lookInTrash': 'Regarder dans la corbeille',
   'search.loadingMessage': 'Chargement...',
   'search.loadMoreButton': 'Charger plus',
   'search.resultsCount_one': '{{count}} résultat trouvé',
@@ -174,7 +175,6 @@ export const search: Record<string, string> = {
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 correspondance',
   'search.matchCountInGroupPlural': '{{count}} correspondances',
-  'search.matchCountInGroupNameOnly': '1 correspondance (dans le nom)',
   'search.helpButtonLabel': 'Aide sur la recherche',
   'search.help.description': 'Trouve du texte dans vos blocs et vos pages.',
   'search.help.examples.tagState': 'Les tâches à faire avec l’étiquette work.',
@@ -239,7 +239,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Vous tapez',
   'search.help.filter.col.meaning': 'Trouve',
   'search.help.filter.cell.tagName':
-    'Les blocs avec l’étiquette `name` ou une étiquette imbriquée (`name/sub`). Écrit deux fois, les deux étiquettes.',
+    'Les blocs avec l’étiquette name ou une étiquette imbriquée (name/sub). Écrit deux fois, les deux étiquettes.',
   'search.help.filter.cell.bareTag': 'La même chose que tag:#name.',
   'search.help.filter.cell.underTag':
     'La même chose, plus les blocs qui reçoivent l’étiquette de leur page ou d’un bloc parent.',
