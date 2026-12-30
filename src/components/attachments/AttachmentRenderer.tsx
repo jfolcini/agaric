@@ -76,12 +76,10 @@ export interface AttachmentRendererProps {
   blockId: string
   attachments: Attachment[]
   imageWidth: string
-  imageHovered: boolean
   /** Current alignment for this block's image(s) (#212 item 4). */
   imageAlignment: ImageAlignment
   /** Current caption for this block's image(s) (#212 item 3). */
   imageCaption: string
-  onImageHoveredChange: (hovered: boolean) => void
   onImageWidthChange: (width: string) => void
   onImageAlignmentChange: (alignment: ImageAlignment) => void
   onImageCaptionChange: (caption: string) => void
@@ -103,11 +101,9 @@ export interface AttachmentRendererProps {
 function AttachmentImage({
   att,
   imageWidth,
-  imageHovered,
   imageAlignment,
   imageCaption,
   blockId,
-  onImageHoveredChange,
   onImageWidthChange,
   onImageAlignmentChange,
   onImageCaptionChange,
@@ -117,11 +113,9 @@ function AttachmentImage({
 }: {
   att: Attachment
   imageWidth: string
-  imageHovered: boolean
   imageAlignment: ImageAlignment
   imageCaption: string
   blockId: string
-  onImageHoveredChange: (hovered: boolean) => void
   onImageWidthChange: (width: string) => void
   onImageAlignmentChange: (alignment: ImageAlignment) => void
   onImageCaptionChange: (caption: string) => void
@@ -135,6 +129,7 @@ function AttachmentImage({
   // until the placeholder actually approaches the viewport.
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
   const isTouch = useIsTouch()
+  const [imageHovered, setImageHovered] = useState(false)
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
   // The bytes are there and are no image this webview can draw.
   const [undrawable, setUndrawable] = useState(false)
@@ -377,10 +372,10 @@ function AttachmentImage({
       tabIndex={0}
       // A finger enters and leaves with each tap, before its click: the arrows open the bar for it.
       onPointerEnter={(e) => {
-        if (e.pointerType !== 'touch') onImageHoveredChange(true)
+        if (e.pointerType !== 'touch') setImageHovered(true)
       }}
       onPointerLeave={(e) => {
-        if (e.pointerType !== 'touch') onImageHoveredChange(false)
+        if (e.pointerType !== 'touch') setImageHovered(false)
       }}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
@@ -388,15 +383,15 @@ function AttachmentImage({
         // not when the inner lightbox button bubbles its Enter/Space activation.
         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
-          onImageHoveredChange(!imageHovered)
+          setImageHovered(!imageHovered)
         }
       }}
       onFocus={() => {
-        if (!isTouch) onImageHoveredChange(true)
+        if (!isTouch) setImageHovered(true)
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
-          onImageHoveredChange(false)
+          setImageHovered(false)
         }
       }}
     >
@@ -409,45 +404,14 @@ function AttachmentImage({
           onAlignmentChange={onImageAlignmentChange}
         />
       )}
-      {/* `relative inline-block` so the resize handle (#294 item 6) anchors to
-          the image's own bottom-right corner rather than the wider wrapper. */}
+      {/* `relative inline-block` so the arrows and the resize handle (#294 item 6) anchor to
+          the image's own corners rather than the wider wrapper's. */}
       <span
         // The bytes are read once the empty picture nears the viewport.
         ref={url === null ? viewGateRef : undefined}
         className="relative inline-block"
         data-testid={url === null ? 'attachment-image-loading' : undefined}
       >
-        {/* On touch, with no hover, the arrows open and close the toolbar. */}
-        {isTouch && (
-          <IconButton
-            variant="outline"
-            size="icon-xs"
-            tooltip={t('attachment.toggleResizeToolbar')}
-            ariaLabel={t('attachment.toggleResizeToolbar')}
-            aria-expanded={imageHovered}
-            // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
-            // whose touch area reaches it on a small one.
-            className="absolute top-1 right-1 z-[7] print:hidden bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
-            onClick={() => onImageHoveredChange(!imageHovered)}
-          >
-            <MoveHorizontal />
-          </IconButton>
-        )}
-        {/* #218: faint resize-affordance hint. Discoverability
-            only — it signals the already-working resize toolbar exists. CSS-only
-            so it adds no render churn: hidden at rest, fades in on hover/focus
-            of the group. Suppressed once the toolbar is
-            actually open (`imageHovered`) to avoid two overlapping affordances.
-            `pointer-events-none` so it never intercepts the image/lightbox click. */}
-        {!isTouch && !imageHovered && (
-          <span
-            aria-hidden="true"
-            data-testid="image-resize-hint"
-            className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50"
-          >
-            <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-        )}
         <button
           type="button"
           disabled={url === null}
@@ -484,6 +448,37 @@ function AttachmentImage({
             }}
           />
         </button>
+        {/* On touch, with no hover, the arrows open and close the toolbar. */}
+        {isTouch && (
+          <IconButton
+            variant="outline"
+            size="icon-xs"
+            tooltip={t('attachment.toggleResizeToolbar')}
+            ariaLabel={t('attachment.toggleResizeToolbar')}
+            aria-expanded={imageHovered}
+            // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
+            // whose touch area reaches it on a small one.
+            className="absolute top-1 right-1 z-[7] print:hidden bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
+            onClick={() => setImageHovered(!imageHovered)}
+          >
+            <MoveHorizontal />
+          </IconButton>
+        )}
+        {/* #218: faint resize-affordance hint. Discoverability
+            only — it signals the already-working resize toolbar exists. CSS-only
+            so it adds no render churn: hidden at rest, fades in on hover/focus
+            of the group. Suppressed once the toolbar is
+            actually open (`imageHovered`) to avoid two overlapping affordances.
+            `pointer-events-none` so it never intercepts the image/lightbox click. */}
+        {!isTouch && !imageHovered && (
+          <span
+            aria-hidden="true"
+            data-testid="image-resize-hint"
+            className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50"
+          >
+            <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        )}
         {/* Drag-to-resize handle (#294 item 6): pointer-only corner grip that
             snaps to the same presets as the toolbar. Keyboard users resize via
             the toolbar, so the handle is aria-hidden. Pointer capture keeps the
@@ -755,10 +750,8 @@ export function AttachmentRenderer({
   blockId,
   attachments,
   imageWidth,
-  imageHovered,
   imageAlignment,
   imageCaption,
-  onImageHoveredChange,
   onImageWidthChange,
   onImageAlignmentChange,
   onImageCaptionChange,
@@ -798,10 +791,8 @@ export function AttachmentRenderer({
               att={att}
               blockId={blockId}
               imageWidth={imageWidth}
-              imageHovered={imageHovered}
               imageAlignment={imageAlignment}
               imageCaption={imageCaption}
-              onImageHoveredChange={onImageHoveredChange}
               onImageWidthChange={onImageWidthChange}
               onImageAlignmentChange={onImageAlignmentChange}
               onImageCaptionChange={onImageCaptionChange}

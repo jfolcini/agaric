@@ -84,6 +84,23 @@ const CHIP_ROW = 28
 const TALL_LINE = /!\[|^```mermaid|^\{\{(?:query|embed) /
 const TALL_LINE_HEIGHT = 300
 
+/** The rows `line` wraps to at `letters` a row: a word that does not fit goes whole to the next. */
+function wrappedRows(line: string, letters: number): number {
+  let rows = 1
+  let used = 0
+  for (const { length } of line.split(' ')) {
+    if (used > 0 && used + length > letters) {
+      rows++
+      used = 0
+    }
+    // A word longer than a row breaks.
+    const broken = Math.max(0, Math.ceil(length / letters) - 1)
+    rows += broken
+    used += length - broken * letters + 1
+  }
+  return rows
+}
+
 type SceneBlock = Pick<
   BlockRow,
   'id' | 'parent_id' | 'content' | 'todo_state' | 'priority' | 'due_date' | 'scheduled_date'
@@ -97,9 +114,10 @@ export function guessedHeight(block: Omit<SceneBlock, 'id' | 'parent_id'>, neste
   let code = false
   for (const line of (block.content ?? '').split('\n')) {
     if (line.startsWith('```')) code = !code
-    const type = HEADING_LINES[(/^#{1,3}(?= )/.exec(line)?.[0].length ?? 0) - 1] ?? TEXT_LINE
+    const marks = /^#{1,3} /.exec(line)?.[0].length ?? 0
+    const type = HEADING_LINES[marks - 2] ?? TEXT_LINE
     // A line of code scrolls instead of wrapping.
-    const rows = code ? 1 : Math.max(1, Math.ceil(line.length / (type.letters - beside)))
+    const rows = code ? 1 : wrappedRows(line.slice(marks), type.letters - beside)
     height += TALL_LINE.test(line) ? TALL_LINE_HEIGHT : rows * type.height
   }
   // Each date fills a row, a priority beside the first.

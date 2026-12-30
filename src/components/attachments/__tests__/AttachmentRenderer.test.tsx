@@ -136,10 +136,8 @@ class MockIntersectionObserver {
 const baseProps = {
   blockId: 'B1',
   imageWidth: '100',
-  imageHovered: false,
   imageAlignment: 'center' as const,
   imageCaption: '',
-  onImageHoveredChange: vi.fn(),
   onImageWidthChange: vi.fn(),
   onImageAlignmentChange: vi.fn(),
   onImageCaptionChange: vi.fn(),
@@ -284,10 +282,19 @@ describe('AttachmentRenderer', () => {
     expect(files?.className).not.toMatch(/justify-/)
   })
 
-  it('shows the image resize toolbar when imageHovered is true', async () => {
-    render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} imageHovered />)
-    await screen.findByRole('img')
-    expect(screen.getByTestId('image-resize-toolbar')).toBeInTheDocument()
+  it('shows the image resize toolbar on the hovered picture of two alone', async () => {
+    render(
+      <AttachmentRenderer
+        {...baseProps}
+        attachments={[makeAttachment({ id: 'A' }), makeAttachment({ id: 'B' })]}
+      />,
+    )
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2))
+    const second = screen.getAllByTestId('image-resize-wrapper')[1] as HTMLElement
+    fireEvent.pointerEnter(second, { pointerType: 'mouse' })
+    expect(screen.getAllByTestId('image-resize-toolbar')).toEqual([
+      within(second).getByTestId('image-resize-toolbar'),
+    ])
   })
 
   // ---- #218: resize-hint badge ----
@@ -304,56 +311,49 @@ describe('AttachmentRenderer', () => {
   })
 
   it('hides the resize-hint badge once the resize toolbar is open', async () => {
-    render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} imageHovered />)
+    render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />)
     await screen.findByRole('img')
+    expect(screen.getByTestId('image-resize-hint')).toBeInTheDocument()
+    fireEvent.pointerEnter(screen.getByTestId('image-resize-wrapper'), { pointerType: 'mouse' })
     // The toolbar already communicates resizability — no redundant badge.
     expect(screen.getByTestId('image-resize-toolbar')).toBeInTheDocument()
     expect(screen.queryByTestId('image-resize-hint')).not.toBeInTheDocument()
   })
 
   it.each([
-    ['touch', []],
-    ['mouse', [[true], [false]]],
+    ['touch', 0],
+    ['mouse', 1],
   ])(
-    'a %s pointer that comes and goes opens and closes the toolbar with %j',
-    async (pointerType, calls) => {
-      const onImageHoveredChange = vi.fn()
-      render(
-        <AttachmentRenderer
-          {...baseProps}
-          attachments={[makeAttachment()]}
-          onImageHoveredChange={onImageHoveredChange}
-        />,
-      )
+    'a %s pointer over a picture opens %i toolbar, gone once it leaves',
+    async (pointerType, open) => {
+      render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />)
       await screen.findByRole('img')
       const wrapper = screen.getByTestId('image-resize-wrapper')
       fireEvent.pointerEnter(wrapper, { pointerType })
+      expect(screen.queryAllByTestId('image-resize-toolbar')).toHaveLength(open)
       fireEvent.pointerLeave(wrapper, { pointerType })
-      expect(onImageHoveredChange.mock.calls).toEqual(calls)
+      expect(screen.queryAllByTestId('image-resize-toolbar')).toHaveLength(0)
     },
   )
 
-  it.each([true, false])('on touch its arrows open or close the toolbar: open %s', async (open) => {
+  it('on touch its arrows open and close the toolbar', async () => {
     touch = true
-    const onImageHoveredChange = vi.fn()
     const { container } = render(
-      <AttachmentRenderer
-        {...baseProps}
-        attachments={[makeAttachment()]}
-        imageHovered={open}
-        onImageHoveredChange={onImageHoveredChange}
-      />,
+      <AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />,
     )
     await screen.findByRole('img')
     const arrows = screen.getByRole('button', { name: t('attachment.toggleResizeToolbar') })
-    expect(arrows).toHaveAttribute('aria-expanded', String(open))
+    expect(arrows).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('image-resize-hint')).not.toBeInTheDocument()
     // The focus a tap brings comes before its click, which would then close what it opened.
     fireEvent.focus(arrows)
-    expect(onImageHoveredChange).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('image-resize-toolbar')).not.toBeInTheDocument()
     fireEvent.click(arrows)
-    expect(onImageHoveredChange).toHaveBeenCalledExactlyOnceWith(!open)
+    expect(screen.getByTestId('image-resize-toolbar')).toBeInTheDocument()
+    expect(arrows).toHaveAttribute('aria-expanded', 'true')
     expect(await axe(container)).toHaveNoViolations()
+    fireEvent.click(arrows)
+    expect(screen.queryByTestId('image-resize-toolbar')).not.toBeInTheDocument()
   })
 
   it('does not render a resize-hint badge for non-image attachments', () => {
@@ -1463,7 +1463,6 @@ describe('AttachmentRenderer', () => {
     const { container, rerender } = render(
       <AttachmentRenderer
         {...baseProps}
-        imageHovered
         imageAlignment="center"
         onImageAlignmentChange={onImageAlignmentChange}
         attachments={[makeAttachment()]}
@@ -1471,6 +1470,7 @@ describe('AttachmentRenderer', () => {
     )
     await screen.findByRole('img')
 
+    await userEvent.hover(screen.getByTestId('image-resize-wrapper'))
     await userEvent.click(screen.getByTestId('image-align-left'))
     expect(onImageAlignmentChange).toHaveBeenCalledWith('left')
     // `ImageResizeToolbar` calls `commands.setProperty` positionally.
@@ -1486,7 +1486,6 @@ describe('AttachmentRenderer', () => {
     rerender(
       <AttachmentRenderer
         {...baseProps}
-        imageHovered
         imageAlignment="left"
         onImageAlignmentChange={onImageAlignmentChange}
         attachments={[makeAttachment()]}

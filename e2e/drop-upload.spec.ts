@@ -1,9 +1,10 @@
 import { writeFileSync } from 'node:fs'
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlockById, openPage, reopenPage, test, waitForBoot } from './helpers'
+import { expect, focusBlockById, ipc, openPage, reopenPage, test, waitForBoot } from './helpers'
+import { openInPageMode, openPageByTitle, seedPage } from './page-mode'
 
 /**
  * Dropping a file onto the block being edited attaches it to that block
@@ -34,15 +35,35 @@ function toast(page: Page, text: string) {
   return page.locator('[data-sonner-toast]').getByText(text, { exact: true })
 }
 
-/** Drag a file of `size` zero bytes over the focused block's editor and drop it there. */
-async function dropFile(page: Page, file: { name: string; type: string; size: number }) {
-  await page.getByRole('textbox', { name: 'Block editor' }).evaluate((el, f) => {
+/** Drag a file of `size` zero bytes over `target`, the focused block's editor, and drop it there. */
+async function dropFile(
+  page: Page,
+  file: { name: string; type: string; size: number },
+  target = page.getByRole('textbox', { name: 'Block editor' }),
+) {
+  await target.evaluate((el, f) => {
     const data = new DataTransfer()
     data.items.add(new File([new Uint8Array(f.size)], f.name, { type: f.type }))
-    for (const type of ['dragover', 'drop']) {
-      el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
-    }
+    const { left, top } = el.getBoundingClientRect()
+    const at = { clientX: left + 2, clientY: top + 2 }
+    const init = { ...at, bubbles: true, cancelable: true, dataTransfer: data }
+    for (const type of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(type, init))
   }, file)
+}
+
+/** Drag `items` over the middle of `target` and drop them, as the webview itself gives a drop. */
+async function drag(page: Page, target: Locator, items: Array<{ mimeType: string; data: string }>) {
+  const box = await target.boundingBox()
+  if (box === null) throw new Error('nothing to drop on')
+  const cdp = await page.context().newCDPSession(page)
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await cdp.send('Input.dispatchDragEvent', {
+      type,
+      ...at,
+      data: { items, dragOperationsMask: 1 },
+    })
+  }
 }
 
 test.describe('Dropping a file onto a block @attachments @editor', () => {
@@ -107,22 +128,11 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
   test('a link dropped on a text field is put in as text', async ({ page }) => {
     await page.keyboard.press('Control+t')
     const input = page.getByTestId('command-palette-input')
-    const box = await input.boundingBox()
-    if (box === null) throw new Error('the search field has no layout box')
-    const cdp = await page.context().newCDPSession(page)
-    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const url = 'http://localhost/stray'
-    const items = [
+    await drag(page, input, [
       { mimeType: 'text/uri-list', data: url },
       { mimeType: 'text/plain', data: url },
-    ]
-    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
-      await cdp.send('Input.dispatchDragEvent', {
-        type,
-        ...at,
-        data: { items, dragOperationsMask: 1 },
-      })
-    }
+    ])
     await expect(input).toHaveValue(url)
   })
 
@@ -140,4 +150,79 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
       ),
     ).toBeVisible()
   })
+
+  test('lines of rich text dropped on the title become one line of it, where they are let go', async ({
+    page,
+  }) => {
+    const title = page.getByRole('textbox', { name: 'Page title' })
+    // As wide as its words, for the drop to be in the middle of them.
+    await title.evaluate((el) => {
+      el.style.width = 'fit-content'
+    })
+    await drag(page, title, [
+      { mimeType: 'text/html', data: '<ul><li><b>Bread</b></li><li>Jam</li></ul>' },
+      { mimeType: 'text/plain', data: 'Bread\nJam' },
+    ])
+    await expect(title).toHaveText(/^Getting.*Bread Jam.*Started$/)
+    expect(await title.evaluate((el) => el.childElementCount)).toBe(0)
+    await expect(title).toBeFocused()
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(title).toHaveText('Getting Started')
+  })
+})
+
+test.describe('A file dropped where a block shows more than text @attachments @editor', () => {
+  for (const mode of ['block', 'page'] as const) {
+    test(`is attached to a query, an embed and the files under a line in ${mode} mode`, async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      const { ids: source } = await seedPage(page, 'Embedded', [[0, 'the source']])
+      const { ids } = await seedPage(page, 'Dropped on', [
+        [0, `{{embed ((${source[0]}))}}`],
+        [0, '{{query type:tag expr:"none"}}'],
+        [0, 'has a file'],
+      ])
+      const [embed, query, line] = ids as [string, string, string]
+      await ipc(page, 'add_attachment_with_bytes', {
+        blockId: line,
+        filename: 'first.txt',
+        mimeType: 'text/plain',
+        bytes: btoa('first'),
+      })
+      if (mode === 'page') await openInPageMode(page, 'Dropped on', 3)
+      else await openPageByTitle(page, 'Dropped on')
+      const block = (id: string) =>
+        page.locator(mode === 'page' ? `[data-page-block-id="${id}"]` : `[data-block-id="${id}"]`)
+      const files = async (id: string) =>
+        (await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: id })).map(
+          (row) => row.filename,
+        )
+      const file = { type: 'text/plain', size: 2 }
+
+      await dropFile(
+        page,
+        { ...file, name: 'e.txt' },
+        block(embed).getByText('the source').filter({ visible: true }),
+      )
+      await expect.poll(() => files(embed)).toEqual(['e.txt'])
+      expect(await files(source[0] as string)).toEqual([])
+
+      await dropFile(
+        page,
+        { ...file, name: 'q.txt' },
+        block(query).getByTestId('query-result').first(),
+      )
+      await expect.poll(() => files(query)).toEqual(['q.txt'])
+
+      const badge = block(line).getByTestId('attachment-badge').first()
+      await dropFile(page, { ...file, name: 'b.txt' }, badge)
+      await expect.poll(() => files(line)).toEqual(['first.txt', 'b.txt'])
+      if ((await badge.getAttribute('aria-expanded')) === 'false') await badge.click()
+      const list = block(line).getByRole('list', { name: 'Attachments' })
+      await dropFile(page, { ...file, name: 'l.txt' }, list.getByText('b.txt'))
+      await expect.poll(() => files(line)).toEqual(['first.txt', 'b.txt', 'l.txt'])
+    })
+  }
 })

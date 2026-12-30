@@ -99,27 +99,21 @@ vi.mock('@/components/editor/StaticBlock', () => ({
     content,
     onFocus,
     onMouseDown,
-    isDragOver,
     onDragOver,
-    onDragLeave,
     onDrop,
   }: {
     blockId: string
     content: string
     onFocus: (id: string) => void
     onMouseDown?: MouseEventHandler<HTMLDivElement>
-    isDragOver?: boolean
     onDragOver?: DragEventHandler<HTMLDivElement>
-    onDragLeave?: DragEventHandler<HTMLDivElement>
     onDrop?: DragEventHandler<HTMLDivElement>
   }) => (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mirrors StaticBlock's passive container
     <div
       data-testid={`static-root-${blockId}`}
-      data-lit={isDragOver}
       onMouseDown={onMouseDown}
       onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
       <button
@@ -2235,8 +2229,8 @@ describe('EditableBlock', () => {
         dataTransfer: { types: ['Files'], files: [] },
       })
 
-      expect(wrapper.className).toContain('ring-2')
-      expect(wrapper.className).toContain('ring-ring')
+      expect(wrapper.parentElement).toHaveClass('ring-2')
+      expect(wrapper.parentElement).toHaveClass('ring-ring')
     })
 
     it('removes drag-over styling on drag leave', () => {
@@ -2253,12 +2247,12 @@ describe('EditableBlock', () => {
       fireEvent.dragOver(wrapper, {
         dataTransfer: { types: ['Files'], files: [] },
       })
-      expect(wrapper.className).toContain('ring-2')
+      expect(wrapper.parentElement).toHaveClass('ring-2')
 
       // Simulate drag leave — relatedTarget outside the wrapper
       fireEvent.dragLeave(wrapper, { relatedTarget: document.body })
 
-      expect(wrapper.className).not.toContain('ring-2')
+      expect(wrapper.parentElement).not.toHaveClass('ring-2')
     })
 
     it('calls addAttachmentWithBytes on file drop', async () => {
@@ -2303,13 +2297,13 @@ describe('EditableBlock', () => {
       const block = screen.getByTestId('static-root-B1')
 
       expect(fireEvent.dragOver(block, { dataTransfer })).toBe(false)
-      expect(block).toHaveAttribute('data-lit', 'true')
+      expect(block.parentElement).toHaveClass('ring-2')
       fireEvent.dragLeave(block, { relatedTarget: document.body })
-      expect(block).toHaveAttribute('data-lit', 'false')
+      expect(block.parentElement).not.toHaveClass('ring-2')
 
       fireEvent.dragOver(block, { dataTransfer })
       fireEvent.drop(block, { dataTransfer })
-      expect(block).toHaveAttribute('data-lit', 'false')
+      expect(block.parentElement).not.toHaveClass('ring-2')
       await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledTimes(1))
       expect(mockAddAttachmentWithBytes).toHaveBeenCalledWith(
         'B1',
@@ -2473,7 +2467,7 @@ describe('EditableBlock', () => {
       })
 
       // Verify the drag-over styling is active before running axe
-      expect(wrapper.className).toContain('ring-2')
+      expect(wrapper.parentElement).toHaveClass('ring-2')
 
       expect(await axe(container)).toHaveNoViolations()
     })

@@ -5,9 +5,6 @@
  */
 
 export const announce: Record<string, string> = {
-  'announce.navigatedToPrevious': 'Navegou para o dia/semana/mês anterior',
-  'announce.navigatedToNext': 'Navegou para o próximo dia/semana/mês',
-  'announce.jumpedToToday': 'Navegou para hoje',
   'announce.newPageCreated': 'Nova página criada',
   'announce.navigatedTo': 'Navegou para {{view}}',
   'announce.ranLastCommand': 'Último comando executado novamente',

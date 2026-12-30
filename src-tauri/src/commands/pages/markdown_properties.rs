@@ -100,6 +100,12 @@ impl PropertyLines {
         })
     }
 
+    /// Whether a value its definition refuses is kept as text, as an import
+    /// does, where an edited buffer's refuses the save.
+    pub(super) fn keeps_refused(&self) -> bool {
+        self.mode == PropertyWrite::Import
+    }
+
     /// [`Self::load`] in the space `block_id` belongs to.
     pub(super) async fn load_for_block(
         conn: &mut sqlx::SqliteConnection,
@@ -308,6 +314,19 @@ impl PropertyLines {
         self.read_value(key, value)
     }
 
+    /// Whether `one` and `other` are one value under `key`, as `A` and `1` are
+    /// one priority.
+    pub(super) fn read_alike(
+        &self,
+        held_by: HeldBy<'_>,
+        key: &str,
+        one: &str,
+        other: &str,
+    ) -> bool {
+        let read = self.read(held_by, key, one);
+        read.is_ok() && read == self.read(held_by, key, other)
+    }
+
     /// `value` names seconds that a `datetime` key does not keep:
     /// [`Self::read`] drops them, and an import says so.
     pub(super) fn drops_seconds(&self, key: &str, value: &str) -> bool {
@@ -417,7 +436,7 @@ impl PropertyLines {
                     block.properties.push((key, value));
                     continue;
                 };
-                let line = format!("{typed}:: {value}");
+                let line = self.typed_line(&typed, &value);
                 warnings.push(format!("`{line}` was kept as text: {reason}"));
                 let text = if self.is_ref(&key) {
                     escape_page_links(&line)

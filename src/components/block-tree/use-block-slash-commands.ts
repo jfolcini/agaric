@@ -167,7 +167,6 @@ export function useBlockSlashCommands({
 
   const handleCheckboxSyntax = useCheckboxSyntax({
     focusedBlockId,
-    rootParentId,
     pageStore,
     t,
   })

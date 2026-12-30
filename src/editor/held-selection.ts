@@ -6,6 +6,7 @@
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'
+import type { Editor } from '@tiptap/react'
 
 interface TextPlace {
   block: number
@@ -42,6 +43,11 @@ export function holdSelection(
   const from = placeOf(anchor)
   const to = placeOf(head)
   return from === null || to === null ? null : { anchor: from, head: to }
+}
+
+/** What is selected in `editor`; null without one. */
+export function holdEditorSelection(editor: Editor | null): HeldSelection | null {
+  return editor && holdSelection(editor.state.doc, editor.state.selection)
 }
 
 /** Where `held` is in `root`'s content, `from` its anchor; past the text there is, the text's end. */

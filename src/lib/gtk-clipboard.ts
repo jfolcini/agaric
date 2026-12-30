@@ -5,6 +5,9 @@
  * stopped at the window and sent again with what was read, as every other webview gives it, so the
  * editors and the page's title need to know nothing of it.
  *
+ * It leaves the page two things more: a middle click on a line at rest, which is no text field and
+ * hears no paste, and Ctrl+Z in a text field that is not an editor of ours.
+ *
  * A drag from another program is tried by hand: the real-app lane has no program to drag from.
  */
 
@@ -13,6 +16,8 @@ import { commands, type OutsideFile } from '@/lib/bindings'
 import { carriesFiles } from '@/lib/file-drag'
 import { base64ToBytes, guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
+import { isEditableTarget } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -63,20 +68,67 @@ function sendPaste(clipboardData: DataTransfer, target: Element): void {
   send(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }), target)
 }
 
-/** Paste the text selected last. */
-async function pasteSelection(target: Element): Promise<void> {
+/** The text selected last, or `''`. */
+async function readSelection(): Promise<string> {
   try {
-    const text = unwrap(await commands.readPrimarySelection())
-    if (text !== '') sendPaste(holdingText(text), target)
+    return unwrap(await commands.readPrimarySelection())
   } catch (err) {
     logger.warn('gtkClipboard', 'reading the selection failed', undefined, err)
+    return ''
   }
+}
+
+/** Paste the text selected last. */
+async function pasteSelection(target: Element): Promise<void> {
+  const text = await readSelection()
+  if (text !== '') sendPaste(holdingText(text), target)
+}
+
+/** Open the line at rest a middle click at `clientX, clientY` is on, and paste there. */
+async function pasteIntoLine(line: Element, { clientX, clientY }: MouseEvent): Promise<void> {
+  const text = await readSelection()
+  if (text === '') return
+  // The click below would open the line on words selected in it, for the paste to replace.
+  getSelection()?.removeAllRanges()
+  const over = new AbortController()
+  const once = { capture: true, signal: over.signal }
+  window.addEventListener('keydown', () => over.abort(), once)
+  window.addEventListener('mousedown', () => over.abort(), once)
+  window.addEventListener(
+    'focusin',
+    ({ target }) => {
+      if (!(target instanceof Element) || !target.matches('.ProseMirror')) return
+      over.abort()
+      // The caret goes to where the click was after the focus.
+      setTimeout(() => sendPaste(holdingText(text), target))
+    },
+    once,
+  )
+  const init = { bubbles: true, cancelable: true, clientX, clientY }
+  line.dispatchEvent(new MouseEvent('click', init))
+}
+
+/** The line at rest under a press on `target`: none on a link or a button in it, nor on a query. */
+function lineAtRest(target: EventTarget | null): Element | null {
+  if (!(target instanceof Element)) return null
+  const line = target.closest('.block-static, a, button, input, [tabindex]')
+  return line?.matches('.block-static.cursor-text') === true ? line : null
+}
+
+/** What the keys do to the text of a field, as in every other webview. */
+function historyCommand(e: KeyboardEvent): 'undo' | 'redo' | null {
+  if (!e.ctrlKey || e.altKey || e.metaKey) return null
+  const key = chordKey(e).toLowerCase()
+  if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
+  return key === 'y' && !e.shiftKey ? 'redo' : null
 }
 
 /** Paste the files copied in another program, or `text` when none are. */
 async function pasteFilesOr(text: string, target: Element): Promise<void> {
   try {
     const files = unwrap(await commands.readOutsideFiles(false))
+    // The page's title takes no files, so it has none to refuse.
+    if (files.length > 0 && target.closest('.page-header') !== null) return
     const data = files.length === 0 ? holdingText(text) : holding(files)
     if (data.types.length > 0) sendPaste(data, target)
   } catch (err) {
@@ -114,6 +166,28 @@ export function installGtkClipboard(): () => void {
       asText = false
     },
     ahead,
+  )
+  window.addEventListener(
+    'mouseup',
+    (e) => {
+      const line = e.button === 1 && middlePress ? lineAtRest(e.target) : null
+      if (line !== null) void pasteIntoLine(line, e)
+    },
+    ahead,
+  )
+  // Behind the page, whose own keys come first.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const { target } = e
+      const command = historyCommand(e)
+      if (command === null || e.defaultPrevented || !(target instanceof Element)) return
+      if (!isEditableTarget(target) || target.matches('.ProseMirror')) return
+      e.preventDefault()
+      // oxlint-disable-next-line typescript/no-deprecated -- the only way to the webview's own undo
+      document.execCommand(command)
+    },
+    { signal: stopped.signal },
   )
   window.addEventListener(
     'keydown',

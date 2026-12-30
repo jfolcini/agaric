@@ -29,7 +29,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { cleanPath } from '@/lib/page-tree'
+import { cleanPath, pathParts } from '@/lib/page-tree'
 
 export const MAX_RENAME_LENGTH = 64
 
@@ -56,7 +56,11 @@ export function validateRenameInput(
 interface RenameDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (name: string) => void
+  /**
+   * An answer to wait for is why the name was refused, which keeps the dialog open, or `null`.
+   * Until it comes the dialog cannot be closed: a refusal needs somewhere to stand.
+   */
+  onConfirm: (name: string) => void | Promise<string | null>
   currentName: string
   title?: string
   description?: string
@@ -91,6 +95,8 @@ export function RenameDialog({
   const { t } = useTranslation()
   const [name, setName] = useState(currentName)
   const [touched, setTouched] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [refused, setRefused] = useState<{ name: string; reason: string } | null>(null)
   const errorId = useId()
 
   // Reset when dialog opens with new name, in the same render: the field selects
@@ -102,30 +108,43 @@ export function RenameDialog({
     if (seed !== null) {
       setName(seed)
       setTouched(false)
+      setRefused(null)
     }
   }
 
   const sanitized = sanitizeRenameInput(name)
   const cleaned = isPath ? cleanPath(sanitized) : sanitized
   const builtinError = validateRenameInput(cleaned, maxLength)
-  const callerError = builtinError === null ? (validate?.(cleaned) ?? null) : null
+  const callerError =
+    builtinError === null
+      ? (validate?.(cleaned) ?? (refused?.name === cleaned ? refused.reason : null))
+      : null
   const validationError = builtinError ?? callerError
   // Show inline error after the user has interacted with the input or
   // attempted to submit (avoids flagging the empty initial state).
   const showError = touched && validationError !== null
-  const errorMessage =
-    builtinError === 'empty'
-      ? t('rename.errorEmpty')
-      : builtinError === 'tooLong'
-        ? t('rename.errorTooLong', { max: maxLength })
-        : callerError
+  const builtinMessages = {
+    empty: t('rename.errorEmpty'),
+    tooLong: t('rename.errorTooLong', { max: maxLength }),
+  }
+  const errorMessage = builtinError === null ? callerError : builtinMessages[builtinError]
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (validationError !== null) {
       setTouched(true)
       return
     }
-    onConfirm(cleaned)
+    if (saving) return
+    const answer = onConfirm(cleaned)
+    if (answer !== undefined) {
+      setSaving(true)
+      const reason = await answer.finally(() => setSaving(false))
+      if (reason !== null) {
+        setTouched(true)
+        setRefused({ name: cleaned, reason })
+        return
+      }
+    }
     onOpenChange(false)
   }
 
@@ -136,7 +155,7 @@ export function RenameDialog({
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        handleSave()
+        void handleSave()
       }}
     >
       <Input
@@ -152,23 +171,30 @@ export function RenameDialog({
           // As it opens only: coming back to the field must not select what was typed since.
           if (touched) return
           // Typing replaces the name, and keeps the folder it is in.
-          target.setSelectionRange(isPath ? name.lastIndexOf('/') + 1 : 0, name.length)
+          const ownName = isPath ? (pathParts(name).at(-1) ?? '') : name
+          target.setSelectionRange(name.length - ownName.length, name.length)
         }}
         onBlur={() => setTouched(true)}
         placeholder={placeholder ?? t('rename.placeholder')}
         aria-label={ariaLabel ?? t('device.deviceNameLabel')}
+        readOnly={saving}
         aria-invalid={showError ? true : undefined}
         aria-describedby={showError ? errorId : undefined}
         maxLength={maxLength === null ? undefined : maxLength * 2}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opens on demand; focus the name input on open so the user can edit/replace the name immediately
         autoFocus
       />
-      {showError && errorMessage ? <FieldError id={errorId}>{errorMessage}</FieldError> : null}
+      {showError ? <FieldError id={errorId}>{errorMessage}</FieldError> : null}
     </form>
   )
 
   return (
-    <Root open={open} onOpenChange={onOpenChange}>
+    <Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next)
+      }}
+    >
       <Content className={className} onCloseAutoFocus={onCloseAutoFocus}>
         <Header>
           <Title>{title ?? t('rename.title')}</Title>
@@ -183,10 +209,10 @@ export function RenameDialog({
         */}
         {parts.isMobile ? formBody : <DialogBody>{formBody}</DialogBody>}
         <Footer>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t('rename.cancel')}
           </Button>
-          <Button onClick={handleSave} disabled={validationError !== null}>
+          <Button onClick={() => void handleSave()} disabled={saving || validationError !== null}>
             {t('rename.save')}
           </Button>
         </Footer>
