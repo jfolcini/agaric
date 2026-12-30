@@ -155,3 +155,8 @@
 .pdfViewer .editToolbar .basic {
   display: flex;
 }
+
+/* The reader's dark pages: the hues stay, so a red stays red and a yellow mark yellowish. */
+.dark .pdf-dark-pages .page {
+  filter: invert(0.9) hue-rotate(180deg);
+}

@@ -867,10 +867,10 @@ describe('PageBrowser search or create', () => {
       const { user, view } = await search('  Meeting  ')
       const row = createRow('Meeting')
       expect(row).toBeInTheDocument()
-      // It comes before the results.
+      // It comes after the results.
       expect(
         (row as HTMLElement).compareDocumentPosition(pageTitleSpan('Meeting notes') as Element),
-      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      ).toBe(Node.DOCUMENT_POSITION_PRECEDING)
       expect(await axe(view.container)).toHaveNoViolations()
 
       await user.click(row as HTMLElement)

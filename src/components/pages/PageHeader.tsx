@@ -281,14 +281,24 @@ export function PageHeader({
       window.dispatchEvent(new Event('afterprint'))
       return
     }
+    let printed = false
+    const onPrinted = () => {
+      printed = true
+    }
+    window.addEventListener('beforeprint', onPrinted)
     try {
       // On macOS Tauri replaces `window.print` with a command call, whose promise can reject.
-      await (window.print() as unknown)
+      const asked = window.print() as unknown
+      if (asked instanceof Promise) await asked
+      // WebKitGTK tells of no print the reader cancels.
+      else if (!printed) window.dispatchEvent(new Event('afterprint'))
     } catch (err) {
       logger.warn('PageHeader', 'print failed', { pageId }, err)
       notify.error(t('pageHeader.printFailed'))
       // No print dialog came, so none will close and let the filled-in rows go.
       window.dispatchEvent(new Event('afterprint'))
+    } finally {
+      window.removeEventListener('beforeprint', onPrinted)
     }
   }, [pageId, t])
 
