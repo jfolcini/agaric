@@ -56,11 +56,16 @@ beforeEach(async () => {
   render(<Toaster />)
 })
 
-afterEach(async () => {
-  // Sonner draws a message on the next timer turn, and loses a dismissal that comes before.
-  await act(async () => {
+/** Sonner draws a message on the next timer turn, and takes one off from the next frame on. */
+const sonnerSettles = () =>
+  act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
+
+afterEach(async () => {
+  // It loses a dismissal that comes before the message is drawn.
+  await sonnerSettles()
   act(() => void toast.dismiss())
   await waitFor(() => expect(messages()).toHaveLength(0))
 })
@@ -81,6 +86,7 @@ describe('a message that offers Undo for a write (#8019)', () => {
     recordOffPage([PAGE], later)
     await act(() => performPageUndo(PAGE))
     expect(textOf(OTHER)).toBe(other)
+    await sonnerSettles()
     expect(said()).toContain('Wrote one')
     recordOffPage([PAGE], write(OTHER, 'three'))
 

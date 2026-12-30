@@ -718,8 +718,8 @@ describe('PageBlockMenu: the commands’ rows', () => {
 
   it('History opens the block’s history, loaded only then', async () => {
     const view = await open([[0, 'a']])
-    expect(loaded).toEqual([])
     await rightClick(view, view.ids[0] as string)
+    expect(loaded).toEqual([])
     fireEvent.click(row(t('contextMenu.history')))
     await settled(view)
     expect(await screen.findByRole('dialog', { name: t('history.title') })).toBeInTheDocument()

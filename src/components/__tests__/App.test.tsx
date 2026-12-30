@@ -1681,11 +1681,14 @@ describe('App', () => {
   })
 
   describe('the focus once the view changes', () => {
-    const toTrash = async () => {
-      act(() => useNavigationStore.getState().setView('trash'))
-      await act(async () => {
+    // The focus moves a frame after the view.
+    const aFrame = () =>
+      act(async () => {
         await new Promise((resolve) => requestAnimationFrame(resolve))
       })
+    const toTrash = async () => {
+      act(() => useNavigationStore.getState().setView('trash'))
+      await aFrame()
     }
 
     it('goes to the new view', async () => {
@@ -1735,13 +1738,18 @@ describe('App', () => {
       )
       await screen.findByRole('combobox', { name: /Switch space/ })
       onTestFinished(() => useUndoStore.setState({ pages: new Map(), undone: new Set() }))
+      // Loaded, the view has its field as it comes up.
+      act(() => useNavigationStore.getState().setView('pages'))
+      await screen.findByLabelText(t('pageBrowser.searchPlaceholder'))
+      await toTrash()
       act(() => {
         useNavigationStore.getState().setView('pages')
         recordOffPage(['DELETED'], [{ device_id: 'dev', seq: 1 }])
       })
+      await aFrame()
       // Ctrl+Z is to bring the page back, and a field keeps that key.
-      await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus())
-      expect(await screen.findByLabelText(t('pageBrowser.searchPlaceholder'))).not.toHaveFocus()
+      expect(document.getElementById('main-content')).toHaveFocus()
+      expect(screen.getByLabelText(t('pageBrowser.searchPlaceholder'))).not.toHaveFocus()
     })
 
     it('stays in a menu open over it', async () => {
