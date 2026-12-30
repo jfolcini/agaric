@@ -12,6 +12,8 @@ import {
   LayoutTemplate,
   Link,
   List,
+  ListChevronsDownUp,
+  ListChevronsUpDown,
   MoreVertical,
   Network,
   Printer,
@@ -67,6 +69,8 @@ export interface PageHeaderMenuProps {
   onOpenOutline: () => void
   /** Opens the search sheet on this page; the row is hidden without it. */
   onFindInPage?: (() => void) | undefined
+  /** Fold every heading, or unfold them all; the two rows are hidden without it. */
+  onFoldHeadings?: ((fold: boolean) => void) | undefined
   onShowInGraph: () => void
   /** The page has an icon, which the row then changes. */
   hasIcon: boolean
@@ -129,6 +133,7 @@ interface MenuFlags {
   hasIcon: boolean
   offersNewTab: boolean
   hasFindInPage: boolean
+  hasFoldHeadings: boolean
   canRedo: boolean
   hasHistory: boolean
   hasSaveMarkdownFile: boolean
@@ -167,6 +172,7 @@ function menuIds(f: MenuFlags): string[] {
     ...(f.hasIcon ? ['removeIcon'] : []),
     ...(f.hasFindInPage ? ['findInPage'] : []),
     'openOutline',
+    ...(f.hasFoldHeadings ? ['foldHeadings', 'unfoldHeadings'] : []),
     ...(f.hasHistory ? ['pageHistory'] : []),
     'showInGraph',
     ...(f.offersNewTab ? ['openInNewTab'] : []),
@@ -308,6 +314,37 @@ function IconRows({
   )
 }
 
+function FoldRows({
+  onFoldHeadings,
+  itemProps,
+}: Pick<PageHeaderMenuProps, 'onFoldHeadings'> & { itemProps: ItemProps }): React.ReactNode {
+  const { t } = useTranslation()
+  if (onFoldHeadings == null) return null
+  const row = menuRowVariants()
+  return (
+    <>
+      <button
+        type="button"
+        className={row}
+        onClick={() => onFoldHeadings(true)}
+        {...itemProps('foldHeadings')}
+      >
+        <ListChevronsDownUp />
+        {t('pageHeader.foldHeadings')}
+      </button>
+      <button
+        type="button"
+        className={row}
+        onClick={() => onFoldHeadings(false)}
+        {...itemProps('unfoldHeadings')}
+      >
+        <ListChevronsUpDown />
+        {t('pageHeader.unfoldHeadings')}
+      </button>
+    </>
+  )
+}
+
 /**
  * A phone's rows for the page's view: its editing mode, and on a canvas page's outline the
  * canvas, as the header's switch offers them elsewhere.
@@ -359,6 +396,7 @@ export function PageHeaderMenu({
   onOpenHistory,
   onOpenOutline,
   onFindInPage,
+  onFoldHeadings,
   onShowInGraph,
   hasIcon,
   onSetIcon,
@@ -429,6 +467,7 @@ export function PageHeaderMenu({
     hasIcon,
     offersNewTab,
     hasFindInPage: onFindInPage != null,
+    hasFoldHeadings: onFoldHeadings != null,
     canRedo,
     hasHistory: onOpenHistory != null,
     hasSaveMarkdownFile: onSaveMarkdownFile != null,
@@ -634,6 +673,7 @@ export function PageHeaderMenu({
           <List />
           {t('pageHeader.openOutline')}
         </button>
+        <FoldRows onFoldHeadings={onFoldHeadings} itemProps={menuItemProps} />
         {onOpenHistory != null && (
           <button
             type="button"

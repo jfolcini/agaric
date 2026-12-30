@@ -15,7 +15,8 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { useBlockCollapse } from '@/components/block-tree/use-block-collapse'
+import { loadCollapsedIds, useBlockCollapse } from '@/components/block-tree/use-block-collapse'
+import { foldHeadings } from '@/lib/overlay-events'
 import type { FlatBlock } from '@/lib/tree-utils'
 
 beforeEach(() => {
@@ -26,6 +27,37 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
+})
+
+describe('Collapse all headings and Expand all headings', () => {
+  const page: FlatBlock[] = [
+    makeBlock({ id: 'H1', depth: 0, content: '# Plan' }),
+    makeBlock({ id: 'P1', depth: 0, content: 'text' }),
+    makeBlock({ id: 'H2', depth: 0, content: '## Part' }),
+    makeBlock({ id: 'P2', depth: 0, content: 'more' }),
+    makeBlock({ id: 'P3', depth: 1, parent_id: 'P2', content: 'under it' }),
+    makeBlock({ id: 'H3', depth: 0, content: '# Empty' }),
+  ]
+
+  it('folds the headings with something under them, and gives a list its own fold back', () => {
+    const onBeforeCollapse = vi.fn()
+    const { result } = renderHook(() =>
+      useBlockCollapse(page, { pageKey: 'PAGE_1', onBeforeCollapse }),
+    )
+    act(() => result.current.toggleCollapse('P2'))
+    onBeforeCollapse.mockClear()
+
+    act(() => foldHeadings('PAGE_2', true))
+    expect(result.current.collapsedIds).toEqual(new Set(['P2']))
+
+    act(() => foldHeadings('PAGE_1', true))
+    expect(result.current.visibleBlocks.map((b) => b.id)).toEqual(['H1', 'H3'])
+    expect(onBeforeCollapse.mock.calls).toEqual([['H1'], ['H2']])
+    expect(loadCollapsedIds('PAGE_1')).toEqual(new Set(['P2', 'H1', 'H2']))
+
+    act(() => foldHeadings('PAGE_1', false))
+    expect(result.current.visibleBlocks.map((b) => b.id)).toEqual(['H1', 'P1', 'H2', 'P2', 'H3'])
+  })
 })
 
 describe('useBlockCollapse', () => {

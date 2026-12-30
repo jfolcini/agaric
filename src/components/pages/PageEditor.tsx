@@ -510,6 +510,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         onEditModeChange={pageModeOffered ? canvas.leave : undefined}
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
+        sourceShown={sourceMode}
         onToggleCanvas={toggleCanvas}
         onWriteInText={onWriteInText}
       />

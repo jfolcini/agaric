@@ -45,6 +45,8 @@ vi.mock('lucide-react', () => ({
   ),
   Link: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="link-icon" {...props} />,
   List: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="list-icon" {...props} />,
+  ListChevronsDownUp: () => <svg />,
+  ListChevronsUpDown: () => <svg />,
   MoreVertical: () => <svg data-testid="more-vertical-icon" />,
   Network: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="network-icon" {...props} />,
   Redo2: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="redo2-icon" {...props} />,
@@ -225,6 +227,19 @@ describe('PageHeaderMenu interaction', () => {
     await user.keyboard('{Enter}')
 
     expect(onShowInGraph).toHaveBeenCalledOnce()
+  })
+
+  it('offers to collapse and to expand the headings, on a page that has some', async () => {
+    const onFoldHeadings = vi.fn()
+    const user = userEvent.setup()
+    const { unmount } = renderMenu({ kebabOpen: true })
+    expect(screen.queryByRole('menuitem', { name: 'Collapse all headings' })).toBeNull()
+    unmount()
+
+    renderMenu({ kebabOpen: true, onFoldHeadings })
+    await user.click(screen.getByRole('menuitem', { name: 'Collapse all headings' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Expand all headings' }))
+    expect(onFoldHeadings.mock.calls).toEqual([[true], [false]])
   })
 
   it('offers "Set icon…" and no "Remove icon" on a page without an icon', async () => {

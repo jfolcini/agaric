@@ -80,6 +80,7 @@ function useOfferedCommands(
       desktop: !isMobilePlatform(),
       notPhone: !phoneLayout,
       canSync: online && !syncing,
+      page: bookmarked !== undefined,
       pageWithBookmark: bookmarked === true,
       pageWithoutBookmark: bookmarked === false,
     }

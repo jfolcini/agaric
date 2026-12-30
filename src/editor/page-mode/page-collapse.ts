@@ -50,6 +50,7 @@ import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import {
   canFold,
   carriedEnd as carriedEndOf,
+  foldableHeadings,
   foldEnd,
   foldsOver,
   hiddenRows,
@@ -79,7 +80,8 @@ interface CollapseState {
 
 /**
  * Also the meta that changes the layout: a block's id collapses it or expands
- * it, a list of ids expands each, whether revealed for the caret or not.
+ * it, a list of ids expands each, whether revealed for the caret or not, and
+ * `fold` collapses each of its ids.
  */
 export const pageCollapseKey = new PluginKey<CollapseState>('pageCollapse')
 
@@ -244,6 +246,25 @@ export function toggleFold(id: string): Command {
   }
 }
 
+/** Collapse every heading, or expand them all. A caret in what is to be hidden goes to its heading. */
+export function foldAllHeadings(
+  { state, dispatch }: Pick<EditorView, 'state' | 'dispatch'>,
+  fold: boolean,
+): void {
+  const headings = foldableHeadings(outlineOf(state.doc))
+  const tr = state.tr.setMeta(pageCollapseKey, fold ? { fold: headings } : headings)
+  const caret = caretIndex(state)
+  if (fold && caret !== null) {
+    const [outermost] = collapsedAbove(state.doc, caret, new Set(headings))
+    const index = outermost === undefined ? null : blockIndex(state.doc, outermost)
+    if (index !== null) {
+      const start = firstTokenPos(state.doc.child(index), startOf(state.doc, index))
+      tr.setSelection(TextSelection.near(tr.doc.resolve(start)))
+    }
+  }
+  dispatch(tr)
+}
+
 /** Expand block `id` if it is a heading: its section holds what comes in below it. */
 export function unfoldHeading(
   { state, dispatch }: Pick<EditorView, 'state' | 'dispatch'>,
@@ -344,13 +365,19 @@ export const PageCollapse = Extension.create<PageCollapseOptions>({
             return { collapsed, revealed, ...layout(state.doc, collapsed, revealed) }
           },
           apply: (tr, value, _old, state) => {
-            const meta = tr.getMeta(pageCollapseKey) as string | readonly string[] | undefined
+            const meta = tr.getMeta(pageCollapseKey) as
+              | string
+              | readonly string[]
+              | { fold: readonly string[] }
+              | undefined
             let { collapsed } = value
             if (typeof meta === 'string') {
               collapsed =
                 collapsed.has(meta) && !value.revealed.has(meta)
                   ? withoutId(collapsed, meta)
                   : withId(collapsed, meta)
+            } else if (meta !== undefined && 'fold' in meta) {
+              collapsed = new Set([...collapsed, ...meta.fold])
             } else {
               for (const id of meta ?? []) collapsed = withoutId(collapsed, id)
             }

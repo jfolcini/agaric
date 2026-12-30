@@ -4,7 +4,8 @@
  * Reads blocks from the per-page block store, extracts markdown headings
  * (# , ## , ### , etc.) and renders them as a hierarchical list inside a
  * slide-out Sheet. Clicking a heading opens the folds that hide its block and
- * scrolls it to the top of the view. The page-actions menu opens it.
+ * scrolls it to the top of the view. The arrow keys walk the headings. The
+ * page-actions menu and the command palette open it.
  */
 
 import { useEffect, useRef } from 'react'
@@ -12,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { menuRowVariants } from '@/components/ui/menu-row'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import {
   Sheet,
   SheetBody,
@@ -21,6 +22,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { follow } from '@/hooks/useScrollToFocus'
@@ -106,24 +108,28 @@ export function PageOutline({ open, onOpenChange, onCloseAutoFocus }: PageOutlin
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={phoneLayout ? 'bottom' : 'right'} onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent
+        side={phoneLayout ? 'bottom' : 'right'}
+        onKeyDown={moveMenuFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <SheetHeader>
           <SheetTitle>{t('outline.title')}</SheetTitle>
           <SheetDescription className="sr-only">{t('outline.navLabel')}</SheetDescription>
         </SheetHeader>
         <SheetBody>
           {headings.length === 0 ? (
-            <EmptyState compact message={t('pages.outline.empty')} />
+            <EmptyState
+              compact
+              message={t('pages.outline.empty')}
+              description={t('pages.outline.emptyHint')}
+            />
           ) : (
             <nav aria-label={t('outline.navLabel')}>
               <ul className="space-y-1">
                 {headings.map((h) => (
                   <li key={h.blockId} style={{ paddingLeft: `${(h.level - 1) * 12}px` }}>
-                    <button
-                      type="button"
-                      className={menuRowVariants()}
-                      onClick={() => handleClick(h.blockId)}
-                    >
+                    <PopoverMenuItem onClick={() => handleClick(h.blockId)}>
                       <span className="truncate font-note">
                         {renderRichContent(h.text, {
                           ...resolvers,
@@ -131,7 +137,7 @@ export function PageOutline({ open, onOpenChange, onCloseAutoFocus }: PageOutlin
                           interactive: false,
                         })}
                       </span>
-                    </button>
+                    </PopoverMenuItem>
                   </li>
                 ))}
               </ul>

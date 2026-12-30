@@ -115,6 +115,8 @@ export const pageHeader: Record<string, string> = {
   'pageDeleteAction.retry': 'Tentar novamente',
   'pageHeader.breadcrumbLabel': 'Trilha de navegação da página',
   'pageHeader.openOutline': 'Abrir esquema',
+  'pageHeader.foldHeadings': 'Recolher todos os títulos',
+  'pageHeader.unfoldHeadings': 'Expandir todos os títulos',
   'pageHeader.showInGraph': 'Mostrar no grafo',
   'pageHeader.pageHistory': 'Histórico da página',
   'outline.title': 'Esquema',
@@ -122,4 +124,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Esquema da página',
   'pages.tags.empty': 'Não há mais etiquetas',
   'pages.outline.empty': 'Nenhum título encontrado',
+  'pages.outline.emptyHint': 'Digite # e um espaço no início de uma linha para criar um.',
 }

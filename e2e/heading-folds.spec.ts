@@ -165,6 +165,27 @@ test.describe('Heading folds @editor @search', () => {
       ])
   })
 
+  test('the page menu folds every heading and unfolds them, in blocks and as one page', async ({
+    page,
+  }) => {
+    const all = await shown(page)
+    const choose = async (name: string) => {
+      await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+      await page.getByRole('menuitem', { name, exact: true }).click()
+    }
+    await choose('Collapse all headings')
+    await expect.poll(() => shown(page)).toEqual([ids.alpha, ids.delta])
+
+    await page.getByRole('radio', { name: 'Page', exact: true }).click()
+    const lines = page.locator('[data-page-block-id]:not(.page-block-hidden)')
+    await expect(lines).toHaveCount(2)
+    await choose('Expand all headings')
+    await expect(lines).toHaveCount(all.length)
+
+    await page.getByRole('radio', { name: 'Blocks', exact: true }).click()
+    await expect.poll(() => shown(page)).toEqual(all)
+  })
+
   test('a heading with nothing to fold has no chevron', async ({ page }) => {
     await row(page, ids.lone).hover()
     await expect(row(page, ids.gamma).getByTestId('collapse-toggle')).toHaveCount(1)

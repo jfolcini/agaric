@@ -23,10 +23,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { FOLD_HEADINGS_EVENT, type FoldHeadingsRequest } from '@/lib/overlay-events'
 import { hasPreference, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import {
   canFold,
   carriedEnd,
+  foldableHeadings,
   foldedSiblingsAt,
   foldsOver,
   hiddenRows,
@@ -320,6 +322,27 @@ export function useBlockCollapse(
     },
     [releaseReveal, setCollapsedIds],
   )
+
+  // *Collapse all headings* and *Expand all headings*, for the page this tree shows.
+  useEffect(() => {
+    const onFoldHeadings = (e: Event): void => {
+      const { pageId, fold } = (e as CustomEvent<FoldHeadingsRequest>).detail
+      if (pageId !== pageKey) return
+      const headings = foldableHeadings(outlineOf(blocksRef.current))
+      if (fold) for (const id of headings) onBeforeCollapse?.(id)
+      setRevealedIds(NO_REVEAL)
+      setCollapsedIds((prev) => {
+        const next = new Set(prev)
+        for (const id of headings) {
+          if (fold) next.add(id)
+          else next.delete(id)
+        }
+        return next
+      })
+    }
+    window.addEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+    return () => window.removeEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+  }, [pageKey, onBeforeCollapse, setCollapsedIds])
 
   // ── Reveal (transiently un-collapse the ancestor chain) ──────────────
   // The navigation-intent consumer (PageEditor) only knows the

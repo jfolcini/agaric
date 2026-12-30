@@ -116,6 +116,8 @@ export const pageHeader: Record<string, string> = {
   'pageDeleteAction.retry': 'Réessayer',
   'pageHeader.breadcrumbLabel': 'Fil d’Ariane de la page',
   'pageHeader.openOutline': 'Ouvrir le plan',
+  'pageHeader.foldHeadings': 'Réduire tous les titres',
+  'pageHeader.unfoldHeadings': 'Développer tous les titres',
   'pageHeader.showInGraph': 'Afficher dans le graphe',
   'pageHeader.pageHistory': 'Historique de la page',
   'outline.title': 'Plan',
@@ -123,4 +125,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Plan de la page',
   'pages.tags.empty': 'Aucune autre étiquette',
   'pages.outline.empty': 'Aucun titre trouvé',
+  'pages.outline.emptyHint': 'Tapez # et une espace au début d’une ligne pour en créer un.',
 }

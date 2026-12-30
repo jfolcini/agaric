@@ -42,6 +42,9 @@ import {
   Import,
   Keyboard,
   LayoutTemplate,
+  List,
+  ListChevronsDownUp,
+  ListChevronsUpDown,
   type LucideIcon,
   Network,
   PanelLeftIcon,
@@ -67,6 +70,8 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
+  foldHeadings,
+  OPEN_OUTLINE_EVENT,
   openNewMeetingDialog,
   openNewPageDialog,
   openQuickCapture,
@@ -119,8 +124,8 @@ export interface PaletteCommandSpec {
   /**
    * Offered only where *Read aloud* can speak (`speech`), only while it reads (`reading`), or only
    * where there is a keyboard (`keyboard`, `useKeyboardHints`) or an agent can reach the app
-   * (`desktop`), or only online with no sync running (`canSync`), or only while the page on screen
-   * has a bookmark or lacks one.
+   * (`desktop`), or only online with no sync running (`canSync`), or only while a page is on screen
+   * (`page`), or one that has a bookmark or lacks one.
    */
   requires?:
     | 'speech'
@@ -129,6 +134,7 @@ export interface PaletteCommandSpec {
     | 'desktop'
     | 'notPhone'
     | 'canSync'
+    | 'page'
     | 'pageWithBookmark'
     | 'pageWithoutBookmark'
 }
@@ -144,6 +150,11 @@ function bookmarkPageOnScreen(starred: boolean): void {
   const page = pageOnScreen()
   if (page === undefined) notify.error(t('palette.noPageToBookmark'))
   else setPageBookmarked(page.pageId, starred)
+}
+
+function foldHeadingsOnScreen(fold: boolean): void {
+  const page = pageOnScreen()
+  if (page !== undefined) foldHeadings(page.pageId, fold)
 }
 
 // The `go-<view>` entries mirror every `NAV_ITEMS` destination
@@ -455,6 +466,39 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     run: ({ onClose }) => {
       onClose()
       window.dispatchEvent(new CustomEvent(TOGGLE_PAGE_MODE_EVENT))
+    },
+  },
+  {
+    id: 'open-outline',
+    labelKey: 'pageHeader.openOutline',
+    category: 'action',
+    icon: List,
+    requires: 'page',
+    run: ({ onClose }) => {
+      onClose()
+      window.dispatchEvent(new CustomEvent(OPEN_OUTLINE_EVENT))
+    },
+  },
+  {
+    id: 'fold-headings',
+    labelKey: 'pageHeader.foldHeadings',
+    category: 'action',
+    icon: ListChevronsDownUp,
+    requires: 'page',
+    run: ({ onClose }) => {
+      onClose()
+      foldHeadingsOnScreen(true)
+    },
+  },
+  {
+    id: 'unfold-headings',
+    labelKey: 'pageHeader.unfoldHeadings',
+    category: 'action',
+    icon: ListChevronsUpDown,
+    requires: 'page',
+    run: ({ onClose }) => {
+      onClose()
+      foldHeadingsOnScreen(false)
     },
   },
   {

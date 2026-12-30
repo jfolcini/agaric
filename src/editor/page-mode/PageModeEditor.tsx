@@ -106,7 +106,12 @@ import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
+import {
+  unfoldHeading,
+  foldAllHeadings,
+  unfoldOver,
+  withSections,
+} from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { isBesideText } from '@/editor/page-mode/page-gutter'
@@ -184,6 +189,7 @@ import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { FOLD_HEADINGS_EVENT, type FoldHeadingsRequest } from '@/lib/overlay-events'
 import type { PriorityStep } from '@/lib/priority-levels'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
@@ -1467,6 +1473,16 @@ function PageModeDocument({
   useEffect(() => {
     if (editor !== null && revealBlockId !== null) unfoldOver(editor.view, revealBlockId)
   }, [editor, revealBlockId])
+
+  useEffect(() => {
+    if (editor === null) return
+    const onFoldHeadings = (e: Event): void => {
+      const { pageId: asked, fold } = (e as CustomEvent<FoldHeadingsRequest>).detail
+      if (asked === pageId) foldAllHeadings(editor.view, fold)
+    }
+    window.addEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+    return () => window.removeEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+  }, [editor, pageId])
 
   useImperativeHandle(
     ref,

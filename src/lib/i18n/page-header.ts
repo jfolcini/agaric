@@ -193,6 +193,8 @@ export const pageHeader: Record<string, string> = {
   // Translators: PageHeader kebab menu items: open the outline (list of the page's headings), show
   // the page in the Graph view, open this page's edit history.
   'pageHeader.openOutline': 'Open outline',
+  'pageHeader.foldHeadings': 'Collapse all headings',
+  'pageHeader.unfoldHeadings': 'Expand all headings',
   'pageHeader.showInGraph': 'Show in graph',
   'pageHeader.pageHistory': 'Page history',
 
@@ -204,4 +206,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Page outline',
   'pages.tags.empty': 'No more tags',
   'pages.outline.empty': 'No headings found',
+  'pages.outline.emptyHint': 'Type # and a space at the start of a line to make one.',
 }

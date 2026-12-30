@@ -159,6 +159,7 @@ Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/
 
 A parent block folds with its chevron or `Ctrl+.`.
 A heading with content after it folds too: its fold hides everything up to the next heading of the same or a higher level, so a folded H1 hides its H2 sections.
+*Collapse all headings* and *Expand all headings*, in the page menu and the command palette, do it for the whole page, in blocks and in page mode; a list keeps its folds.
 A folded heading moves, also to another page, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
 Moving a block into a folded section, `Enter` at the heading's end, a search hit or a link to a block inside it unfolds it.
 On a phone a top-level parent's chevron sits at the end of its row.

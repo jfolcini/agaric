@@ -117,6 +117,8 @@ export const pageHeader: Record<string, string> = {
   'pageDeleteAction.retry': 'Erneut versuchen',
   'pageHeader.breadcrumbLabel': 'Seitenpfad',
   'pageHeader.openOutline': 'Gliederung öffnen',
+  'pageHeader.foldHeadings': 'Alle Überschriften einklappen',
+  'pageHeader.unfoldHeadings': 'Alle Überschriften ausklappen',
   'pageHeader.showInGraph': 'Im Graph anzeigen',
   'pageHeader.pageHistory': 'Seitenverlauf',
   'outline.title': 'Gliederung',
@@ -124,4 +126,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Seitengliederung',
   'pages.tags.empty': 'Keine weiteren Tags',
   'pages.outline.empty': 'Keine Überschriften gefunden',
+  'pages.outline.emptyHint': 'Tippe # und ein Leerzeichen am Zeilenanfang, um eine anzulegen.',
 }

@@ -42,6 +42,7 @@ import {
   moveBlocks,
 } from '@/editor/page-mode/page-block-actions'
 import {
+  foldAllHeadings,
   foldIn,
   foldOf,
   isHiddenAt,
@@ -103,6 +104,40 @@ const TREE: Row[] = [
   [D, 1, 'd'],
   [E, 0, 'e'],
 ]
+
+describe('every heading at once', () => {
+  const PAGE_ROWS: Row[] = [
+    [A, 0, '# Plan'],
+    [B, 0, 'text'],
+    [C, 0, '## Part'],
+    [D, 0, 'more'],
+    [E, 1, 'under it'],
+    [F, 0, '# Empty'],
+  ]
+
+  it('collapses the headings with something under them, the caret on its own, and expands them', () => {
+    const ed = build(PAGE_ROWS, PAGE)
+    toggle(ed, D)
+    caret(ed, 3, 2)
+
+    foldAllHeadings(ed.view, true)
+    expect(hidden(ed)).toEqual([B, C, D, E])
+    expect(caretBlock(ed)).toBe(0)
+    expect(loadCollapsedIds(PAGE)).toEqual(new Set([D, A, C]))
+
+    foldAllHeadings(ed.view, false)
+    expect(hidden(ed)).toEqual([E])
+    expect(loadCollapsedIds(PAGE)).toEqual(new Set([D]))
+  })
+
+  it('leaves a caret that stays in sight where it is', () => {
+    const ed = build(PAGE_ROWS, PAGE)
+    caret(ed, 5, 3)
+    const { from } = ed.state.selection
+    foldAllHeadings(ed.view, true)
+    expect(ed.state.selection.from).toBe(from)
+  })
+})
 
 describe('collapse', () => {
   it('hides the deeper blocks after a collapsed block, up to the next as shallow, and shows them again', () => {

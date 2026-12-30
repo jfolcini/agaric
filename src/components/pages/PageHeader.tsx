@@ -48,17 +48,20 @@ import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { foldHeadings, OPEN_OUTLINE_EVENT } from '@/lib/overlay-events'
 import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
 import { cleanPath } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
+import { headingLevel } from '@/lib/section-fold'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isPageCovered } from '@/stores/back-handlers'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { openPageFolder } from '@/stores/open-page-folder'
+import { usePageBlockStore } from '@/stores/page-blocks'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { notifyRenameFailure, savePageTitle } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
@@ -84,6 +87,8 @@ export interface PageHeaderProps {
   editModeBlocked?: string | null | undefined
   /** A canvas page's Canvas option of the switch (#7214). */
   canvasView?: EditModeSwitchProps['canvas']
+  /** The page shows as Markdown, where no heading folds. */
+  sourceShown?: boolean | undefined
   /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
   onToggleCanvas?: (() => void) | undefined
   /** Puts the caret in the page's text, at its start; false where there is none to write in. */
@@ -103,6 +108,22 @@ interface TitleDraft {
   refused?: 'entered' | 'left'
 }
 
+/** The menu's *Collapse all headings* and *Expand all headings*; none for a page without a heading. */
+function useFoldHeadings(
+  pageId: string,
+  closeMenu: () => void,
+  { canvasView, sourceShown }: Pick<PageHeaderProps, 'canvasView' | 'sourceShown'>,
+): ((fold: boolean) => void) | undefined {
+  const hasHeadings = usePageBlockStore((s) =>
+    s.blocks.some((block) => headingLevel(block.content) !== null),
+  )
+  if (!hasHeadings || sourceShown || canvasView?.shown) return undefined
+  return (fold) => {
+    closeMenu()
+    foldHeadings(pageId, fold)
+  }
+}
+
 export function PageHeader({
   pageId,
   title,
@@ -112,6 +133,7 @@ export function PageHeader({
   onEditModeChange,
   editModeBlocked,
   canvasView,
+  sourceShown,
   onToggleCanvas,
   onWriteInText,
 }: PageHeaderProps) {
@@ -354,6 +376,14 @@ export function PageHeader({
     setKebabOpen(false)
   }, [])
 
+  useEffect(() => {
+    const open = () => setOutlineOpen(true)
+    window.addEventListener(OPEN_OUTLINE_EVENT, open)
+    return () => window.removeEventListener(OPEN_OUTLINE_EVENT, open)
+  }, [])
+
+  const handleFoldHeadings = useFoldHeadings(pageId, closeKebab, { canvasView, sourceShown })
+
   // On a phone the find field is in the search sheet. A keyboard has its key for it.
   const handleKebabFindInPage = useCallback(() => {
     setKebabOpen(false)
@@ -464,7 +494,6 @@ export function PageHeader({
     const originSpaceId = useSpaceStore.getState().currentSpaceId
     const onMoved = () => {
       announcePagesMovedOut([pageId], originSpaceId)
-      notify.success(t('space.movedToast', { space: targetName }))
       // Do NOT `pageStore.getState().load()` here. `load()`
       // scopes its fetch to `useSpaceStore.getState().currentSpaceId`,
       // which is still the OLD space right after this `await` — the
@@ -482,6 +511,7 @@ export function PageHeader({
       // necessarily this page, so "following" would not reliably land
       // back on the moved page anyway.)
       useTabsStore.getState().removePages([pageId])
+      notify.success(t('space.movedToast', { space: targetName }))
     }
     const onFailed = (err: unknown) => {
       logger.error('PageHeader', 'Failed to move page to space', { pageId, targetSpaceId }, err)
@@ -660,6 +690,7 @@ export function PageHeader({
         onOpenHistory={handleKebabOpenHistory}
         onOpenOutline={handleKebabOpenOutline}
         onFindInPage={onPhone ? handleKebabFindInPage : undefined}
+        onFoldHeadings={handleFoldHeadings}
         onShowInGraph={handleKebabShowInGraph}
         hasIcon={hasIcon}
         onSetIcon={handleKebabSetIcon}
