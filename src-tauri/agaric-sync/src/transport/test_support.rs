@@ -205,7 +205,7 @@ impl ServiceHarness {
     ///
     /// # Panics
     /// If either bind fails — a fixture failure, not an assertion.
-    pub async fn with_relay(relay: iroh::RelayUrl) -> Self {
+    pub async fn with_relay(relay: iroh::RelayConfig) -> Self {
         Self::bound(
             SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)),
             SecretKey::generate(),
@@ -214,7 +214,7 @@ impl ServiceHarness {
         .await
     }
 
-    async fn bound(addr: SocketAddr, secret: SecretKey, relay: Option<iroh::RelayUrl>) -> Self {
+    async fn bound(addr: SocketAddr, secret: SecretKey, relay: Option<iroh::RelayConfig>) -> Self {
         let service = crate::transport::service::SyncService::bind(
             addr,
             LOOPBACK_PREFIX,
