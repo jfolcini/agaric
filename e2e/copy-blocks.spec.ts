@@ -878,6 +878,35 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     })
   }
 
+  for (const key of ['Delete', 'Control+x', 'Control+c']) {
+    test(`${key} pressed before the editor has loaded is done once it has`, async ({ page }) => {
+      let load = () => {}
+      const held = new Promise<void>((resolve) => (load = resolve))
+      await page.route('**/assets/RovingEditorHost-*.js', async (route) => {
+        await held
+        await route.continue()
+      })
+      await waitForBoot(page)
+      const seeded = await open(page, [
+        [0, 'Buy **fresh milk** today'],
+        [0, 'Then ask'],
+      ])
+      const [first, last] = seeded.ids as [string, string]
+      await ipc(page, 'plugin:clipboard-manager|write_text', { text: 'from before' })
+      await highlight(page, [first, 6], [last, 5])
+      await page.keyboard.press(key)
+      load()
+
+      if (key !== 'Control+c') {
+        await expect(row(page, first).locator(EDITOR)).toBeFocused()
+        await page.keyboard.type('-')
+        await expectPage(page, seeded.pageId, [[first, 0, 'Buy **fr**-ask']])
+      }
+      if (key !== 'Delete')
+        await expect.poll(() => readClipboard(page)).toBe('esh milk today\n\nThen\n')
+    })
+  }
+
   const NESTED = [
     [0, 'alpha one'],
     [1, 'beta two'],

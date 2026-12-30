@@ -34,6 +34,7 @@ interface BlockCopyParams {
   pageStore: StoreApi<PageBlockState>
   visibleIds: MountedIds
   rovingEditorRef: RefObject<RovingEditorHandle | null>
+  editorLoaded: () => Promise<void>
   setFocused: (id: string | null) => void
   clearSelected: () => void
 }
@@ -61,6 +62,7 @@ export function useBlockCopy({
   pageStore,
   visibleIds,
   rovingEditorRef,
+  editorLoaded,
   setFocused,
   clearSelected,
 }: BlockCopyParams): BlockCopy {
@@ -139,6 +141,13 @@ export function useBlockCopy({
       const [first] = schema === undefined ? blocks : highlightedParts(blocks, schema)
       return storeOwnsBlock(pageStore, first?.block.id ?? null) ? blocks : []
     }
+    /** `run` with the editor's schema: text can be highlighted before the editor has loaded. */
+    const withSchema = async (run: (schema: Schema) => Promise<void>) => {
+      const schema = () => rovingEditorRef.current?.editor?.schema
+      if (schema() === undefined) await editorLoaded()
+      const loaded = schema()
+      if (loaded !== undefined) await run(loaded)
+    }
     const onCopy = (e: ClipboardEvent) => {
       if (e.defaultPrevented || isEditableTarget(e.target)) return
       const blocks = highlightedBlocks()
@@ -151,10 +160,9 @@ export function useBlockCopy({
         e.clipboardData?.setData('text/plain', words)
         return
       }
-      const schema = rovingEditorRef.current?.editor?.schema
-      if (schema === undefined || !storeOwnsBlock(pageStore, first.block.id)) return
+      if (!storeOwnsBlock(pageStore, first.block.id)) return
       e.preventDefault()
-      copyHighlight(blocks, schema).catch(reportCopyFailed)
+      withSchema((schema) => copyHighlight(blocks, schema)).catch(reportCopyFailed)
     }
     const remove = async (blocks: ReturnType<typeof highlightedBlocks>, schema: Schema) => {
       const editor = rovingEditorRef.current
@@ -182,15 +190,19 @@ export function useBlockCopy({
       const blocks = highlightFrom(e.target)
       if (blocks.length === 0) return
       e.preventDefault()
-      if (!removes) getSelection()?.removeAllRanges()
-      const schema = rovingEditorRef.current?.editor?.schema
       // A cut under way removes this highlight once it is copied.
-      if (!removes || schema === undefined || copyInFlight() !== null) return
-      if (!cut) void remove(blocks, schema)
+      if (removes && copyInFlight() !== null) return
+      // Now, so a second press does not remove it twice; a cut has `copyInFlight` for that.
+      if (!cut) getSelection()?.removeAllRanges()
+      if (!removes) return
+      if (!cut) void withSchema((schema) => remove(blocks, schema))
       else
-        holdPastesUntil(copyHighlight(blocks, schema).then(() => remove(blocks, schema))).catch(
-          reportCopyFailed,
-        )
+        holdPastesUntil(
+          withSchema(async (schema) => {
+            await copyHighlight(blocks, schema)
+            await remove(blocks, schema)
+          }),
+        ).catch(reportCopyFailed)
     }
     const onContextMenu = (e: MouseEvent) => {
       if (!(e.target instanceof Element) || e.target.closest('.block-static') === null) return
@@ -205,6 +217,6 @@ export function useBlockCopy({
       document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('contextmenu', onContextMenu, true)
     }
-  }, [pageStore, rovingEditorRef, setFocused, putCaretBeside])
+  }, [pageStore, rovingEditorRef, editorLoaded, setFocused, putCaretBeside])
   return { copy, copyAtCaret }
 }

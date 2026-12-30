@@ -59,6 +59,7 @@ function mountKeys(pageStore: PageStore, clearSelected: () => void) {
       pageStore,
       visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
       rovingEditorRef: { current: null },
+      editorLoaded: () => Promise.resolve(),
       setFocused: vi.fn(),
       clearSelected,
     })

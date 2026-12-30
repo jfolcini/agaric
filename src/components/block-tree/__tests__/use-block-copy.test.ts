@@ -55,6 +55,7 @@ function setup(pageStore: PageStore, focusedBlockId: string | null = null, isEmp
     view: { focus: vi.fn(), state: { selection: { empty: true } } },
   }
   const editor = { editor: tiptap, unmount: vi.fn(), mount: vi.fn() }
+  const editorLoaded = vi.fn(() => Promise.resolve())
   const clearSelected = vi.fn()
   const setFocused = vi.fn((id: string | null) => useBlockStore.setState({ focusedBlockId: id }))
   useBlockStore.setState({ focusedBlockId })
@@ -63,11 +64,12 @@ function setup(pageStore: PageStore, focusedBlockId: string | null = null, isEmp
       pageStore,
       visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
       rovingEditorRef: { current: editor as unknown as RovingEditorHandle },
+      editorLoaded,
       setFocused,
       clearSelected,
     }),
   )
-  return { ...result.current, clearSelected, editor, setFocused }
+  return { ...result.current, clearSelected, editor, editorLoaded, setFocused }
 }
 
 beforeEach(() => {
@@ -214,11 +216,37 @@ describe('the keys on a highlight', () => {
     setup(day)
     highlight(day)
     const drop = vi.spyOn(getSelection() as Selection, 'removeAllRanges')
-    press('Delete')
-    expect(drop).not.toHaveBeenCalled()
     expect(press('Escape')).toBe(true)
     expect(drop).toHaveBeenCalledTimes(1)
-    expect(removeHighlight).toHaveBeenCalledTimes(1)
+    expect(removeHighlight).not.toHaveBeenCalled()
+    drop.mockRestore()
+  })
+
+  it.each([
+    ['Delete', {}, 0],
+    ['x', { ctrlKey: true }, 1],
+  ])('%s before the editor has loaded removes it once it has', async (key, held, copies) => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    const { editor, editorLoaded } = setup(day)
+    highlight(day)
+    const { editor: tiptap } = editor
+    let loaded: () => void = () => {}
+    editorLoaded.mockReturnValue(
+      new Promise((resolve) => {
+        loaded = resolve
+      }),
+    )
+    Object.assign(editor, { editor: null })
+    const drop = vi.spyOn(getSelection() as Selection, 'removeAllRanges')
+    expect(press(key, held)).toBe(true)
+    // A cut keeps it until it is copied, and takes no second key meanwhile.
+    expect(drop).toHaveBeenCalledTimes(1 - copies)
+    expect(removeHighlight).not.toHaveBeenCalled()
+
+    Object.assign(editor, { editor: tiptap })
+    loaded()
+    await vi.waitFor(() => expect(removeHighlight).toHaveBeenCalledTimes(1))
+    expect(copyHighlight).toHaveBeenCalledTimes(copies)
     drop.mockRestore()
   })
 
