@@ -16,10 +16,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { useAttachmentObjectUrl } from '@/hooks/useAttachmentObjectUrl'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import { useRecordImageProperty } from '@/hooks/useRecordImageProperty'
-import { unwrap } from '@/lib/app-error'
+import { useSaveImageProperty } from '@/hooks/useSaveImageProperty'
 import { bytesToBlob, MARKDOWN_PREVIEW_CHAR_CAP, triggerDownload } from '@/lib/attachment-utils'
-import { commands } from '@/lib/bindings'
 import { formatBytes } from '@/lib/format'
 import { readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -123,7 +121,7 @@ function AttachmentImage({
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
   const isTouch = useIsTouch()
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
-  const recordSaved = useRecordImageProperty(blockId)
+  const saveProperty = useSaveImageProperty(blockId)
 
   // Caption state. The input is *controlled* rather than uncontrolled
   // (`defaultValue`): the field mounts only once the image bytes resolve, so if
@@ -235,24 +233,14 @@ function AttachmentImage({
       if (snapped === imageWidth) return
       const prev = imageWidth
       onImageWidthChange(snapped)
-      commands
-        .setProperty(blockId, 'image_width', {
-          value_text: snapped,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        })
-        .then(unwrap)
-        .then(recordSaved)
-        .catch((err) => {
-          logger.warn('AttachmentRenderer', 'resize save failed', { blockId, snapped }, err)
-          // Revert on failure — restore the previous width.
-          onImageWidthChange(prev)
-          notify.error(t('imageResize.saveFailed'))
-        })
+      saveProperty('image_width', snapped).catch((err) => {
+        logger.warn('AttachmentRenderer', 'resize save failed', { blockId, snapped }, err)
+        // Revert on failure — restore the previous width.
+        onImageWidthChange(prev)
+        notify.error(t('imageResize.saveFailed'))
+      })
     },
-    [recordSaved, blockId, imageWidth, onImageWidthChange, t],
+    [saveProperty, blockId, imageWidth, onImageWidthChange, t],
   )
 
   // When a caption exists it doubles as the image's alt text;
@@ -277,19 +265,7 @@ function AttachmentImage({
       }
       if (next === imageCaption) return
       onImageCaptionChange(next)
-      const saved =
-        next === ''
-          ? commands.deleteProperty(blockId, 'image_caption').then(unwrap)
-          : commands
-              .setProperty(blockId, 'image_caption', {
-                value_text: next,
-                value_num: null,
-                value_date: null,
-                value_ref: null,
-                value_bool: null,
-              })
-              .then(unwrap)
-      saved.then(recordSaved).catch((err) => {
+      saveProperty('image_caption', next === '' ? null : next).catch((err) => {
         logger.warn('AttachmentRenderer', 'caption save failed', { blockId }, err)
         // Revert on failure — restore the previous caption.
         onImageCaptionChange(imageCaption)
@@ -297,7 +273,7 @@ function AttachmentImage({
         notify.error(t('imageCaption.saveFailed'))
       })
     },
-    [recordSaved, blockId, imageCaption, onImageCaptionChange, t],
+    [saveProperty, blockId, imageCaption, onImageCaptionChange, t],
   )
 
   // The lightbox has this URL only while this image holds its lease.
