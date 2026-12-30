@@ -738,6 +738,35 @@ describe('ExternalLink typed addresses (#8020)', () => {
     expect(editor.state.doc).toBe(doc)
   })
 
+  it.each([
+    [
+      'another link’s end',
+      '<a href="https://b.example">docs</a>',
+      '',
+      ['docs -> https://b.example'],
+    ],
+    [
+      'another link’s start',
+      '',
+      '<a href="https://b.example">docs</a>',
+      ['docs -> https://b.example'],
+    ],
+    [
+      'another address',
+      '',
+      '<a href="https://b.example">https://b.example</a>',
+      ['https://b.example'],
+    ],
+    ['code', '', '<code>x</code>', []],
+  ])('follows it where it touches %s', (_, before, after, others) => {
+    typedIn('', `<p>${before}<a href="https://a.example">https://a.example</a>${after}</p>`)
+    editor.commands.setTextSelection(before ? 21 : 17)
+    typeKeys('x')
+    blur()
+    expect(links()).toHaveLength(others.length + 1)
+    expect(links()).toEqual(expect.arrayContaining(['https://a.examplxe', ...others]))
+  })
+
   it('takes the link off an address edited to be none', () => {
     typedIn('https://a')
     blur()

@@ -23,6 +23,7 @@
 import { getMarkRange } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import { isHistoryTransaction } from '@tiptap/pm/history'
+import type { Node } from '@tiptap/pm/model'
 import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 
 import { inUnclosedCode, outsideUnclosedCode } from '@/editor/extensions/code-context'
@@ -103,6 +104,17 @@ function addressIn(run: Run): Run | null {
   return { from: run.from + start, to: run.from + end, text: run.text.slice(start, end) }
 }
 
+/** `run` without the other links and the code it touches, which are no part of the address in `own`. */
+function clearOfOthers(run: Run, own: { from: number; to: number }, doc: Node): Run {
+  let { from, to } = run
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.marks.some(({ type }) => type.name === 'link' || type.name === 'code')) return
+    if (pos >= own.to) to = Math.min(to, pos)
+    else from = Math.max(from, pos + node.nodeSize)
+  })
+  return { from, to, text: run.text.slice(from - run.from, to - run.from) }
+}
+
 /** Link the address the user typed, up to `limit`; one that is a link already names what it now says. */
 function linkTyped(
   state: EditorState,
@@ -117,7 +129,7 @@ function linkTyped(
   const tr = state.tr.setMeta(typedKey, null)
   const old = typed.renames ? getMarkRange(state.doc.resolve(pos), link) : undefined
   if (old) tr.removeMark(old.from, old.to, link)
-  const address = addressIn(run)
+  const address = addressIn(old ? clearOfOthers(run, old, tr.doc) : run)
   if (!address) return old ? tr : null
   const { from, to, text } = address
   const marked = [link, code].some((type) => type && tr.doc.rangeHasMark(from, to, type))
