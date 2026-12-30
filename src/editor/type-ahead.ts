@@ -110,13 +110,17 @@ export function onOneLine(text: string): string {
   return text.replace(/[\n\v]+$/, '').replace(/[\n\v]+/g, ' ')
 }
 
+/** A Delete in what `keepTypedDuringPaste` kept. */
+export const DELETE = '\x7F'
+
 /**
  * Keeps what is typed in `view` until the paste just made there has landed, as only then it can go
  * at the end of that. A key that leaves the text, a press and the focus going end the keeping. A
  * chord, such as an undo, and a letter being composed act on the text, so what was kept is typed
  * where the caret is first. The function returned ends the keeping too, with what was kept.
+ * With `deletes` a Delete pressed before anything was typed is kept too, and one after is not made.
  */
-export function keepTypedDuringPaste(view: EditorView): () => string {
+export function keepTypedDuringPaste(view: EditorView, { deletes = false } = {}): () => string {
   let text = ''
   const stop = (): void => {
     window.removeEventListener('keydown', onKeyDown, true)
@@ -143,6 +147,7 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
     if (e.key.length === 1) text += e.key
     else if (e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
     else if (e.key === 'Backspace') text = text.slice(0, -1)
+    else if (deletes && e.key === 'Delete') text += /^\x7F*$/.test(text) ? DELETE : ''
     else if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
       stop()
       return

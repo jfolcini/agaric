@@ -388,18 +388,26 @@ function carriesMore(state: EditorState, block: PMNode, withKind = false): boole
   return linked
 }
 
-/** Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. */
+/**
+ * Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. A
+ * callout shows its title.
+ */
 function isEmptyLine(block: PMNode): boolean {
   let empty = true
   block.descendants((node) => {
     empty &&= node.isText
       ? node.text?.trim() === ''
-      : /^(paragraph|heading|blockquote|hardBreak)$/.test(node.type.name)
+      : /^(paragraph|heading|blockquote|hardBreak)$/.test(node.type.name) &&
+        !node.attrs['calloutType']
     return empty
   })
   // An empty code block, too: its own two ends are all it holds.
   return empty || block.content.size === 2
 }
+
+/** Whether the text of `block`, which carries nothing, is to be the empty line's heading or quote. */
+const takesFrame = (state: EditorState, line: PMNode, block: PMNode): boolean =>
+  /^(heading|blockquote)$/.test(line.child(0).type.name) && !carriesMore(state, block)
 
 /**
  * Join the block at `index` to the empty line at `above`, so that neither loses what it carries.
@@ -450,7 +458,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
-  if (isEmptyLine(line)) {
+  if (isEmptyLine(line) && !takesFrame(state, line, $from.node(1))) {
     dispatch?.(joinEmptyLine(state, above, index).scrollIntoView())
     return true
   }
@@ -498,7 +506,10 @@ export function blockDeleteJoins(state: EditorState): string | null {
   if (next === null || next >= state.doc.childCount) return null
   const block = state.selection.$from.node(1)
   const below = state.doc.child(next)
-  const joins = !isEmptyLine(block) || (carriesMore(state, block) && !carriesMore(state, below))
+  const joins =
+    !isEmptyLine(block) ||
+    takesFrame(state, block, below) ||
+    (carriesMore(state, block) && !carriesMore(state, below))
   if (!joins || edgeOf(state.doc, next, 1)) return null
   return blockIdOf(below)
 }

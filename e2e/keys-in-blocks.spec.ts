@@ -329,6 +329,24 @@ for (const mode of MODES) {
           })
       })
 
+      test(`${key} between an empty heading or callout and a plain line puts the text in it`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, '## '],
+          [0, 'Rent'],
+          [0, '> [!warning] '],
+          [0, 'Late fees'],
+        ])
+        await show(page, mode)
+        await joinUp(page, ids, 3)
+        await joinUp(page, ids, 1)
+        await expect.poll(async () => (await stored(page, pageId)).length).toBe(2)
+        const [heading, callout] = await stored(page, pageId)
+        expect(heading).toBe('## Rent')
+        expect(callout).toMatch(/^> \[!warning\]\s+Late fees$/i)
+      })
+
       test(`one Ctrl+Z after ${key} took an empty line away brings it back`, async ({ page }) => {
         const { pageId, ids } = await seedPage(page, TITLE, [
           [0, ''],
@@ -696,6 +714,70 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await page.keyboard.type('+')
     await page.keyboard.press('Escape')
     await expectStored(page, pageId, ['+Pay the dues {TODO}', '>by card'])
+  })
+
+  test('letters typed before Backspace has joined a line into a dated heading stay in order', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [
+      [0, '## '],
+      [0, 'list'],
+    ])
+    await ipc(page, 'set_due_date', { blockId: ids[0], date: '2027-01-15' })
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 1, 0)
+    await holdAnswer(page, 'get_properties')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('Read')
+    await answerHeld(page)
+    await expect.poll(() => editing(page)).toBe(ids[0])
+    await page.keyboard.type('ing ')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['## Reading list'])
+  })
+
+  test('Backspace and Delete pressed fast over empty lines each take one, and the word lands after', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, ''],
+      [0, ''],
+      [0, ''],
+      [0, 'two'],
+      [0, ''],
+      [0, ''],
+      [0, 'three'],
+    ])
+    await edit(page, 'Blocks', ids, 3, 0)
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace')
+    await page.keyboard.type('X')
+    await expectStored(page, pageId, ['oneX', 'two', '', '', 'three'])
+    await edit(page, 'Blocks', ids, 5, 0)
+    await holdAnswer(page, 'get_properties')
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Delete')
+    await page.keyboard.type('Y')
+    await answerHeld(page)
+    await expect(editor(page)).toHaveText('Ythree')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['oneX', 'two', 'Ythree'])
+  })
+
+  test('a word typed after Delete in an empty line over a heading, and left, is a line of its own', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, ''],
+      [0, '## Rent'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 0)
+    await holdAnswer(page, 'get_properties')
+    await page.keyboard.press('Delete')
+    await page.keyboard.type('Pay')
+    await page.keyboard.press('Escape')
+    await answerHeld(page)
+    await expectStored(page, pageId, ['Pay', '## Rent'])
   })
 
   test('Delete joins nothing before a divider, code or a folded line', async ({ page }) => {

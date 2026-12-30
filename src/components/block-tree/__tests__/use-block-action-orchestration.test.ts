@@ -1784,6 +1784,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     const focus = vi.fn()
     const liveEditor = {
       schema: { nodeFromJSON: (doc: unknown) => ({ of: doc }) },
+      state: { doc: {}, selection: { from: 1 } },
       commands: { setTextSelection },
       view: { focus },
     } as unknown as NonNullable<
