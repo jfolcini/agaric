@@ -41,7 +41,8 @@ function focusedButton(name: string): HTMLElement {
   return button
 }
 
-const anExit = () => new Promise((resolve) => setTimeout(resolve, 20))
+/** Past the timers a close has set, which run in turn; a timer of some ms can overtake them. */
+const anExit = () => new Promise((resolve) => setTimeout(resolve))
 
 describe('useReturnFocus', () => {
   it('gives the focus back to what had it, though no trigger opened the layer', async () => {
