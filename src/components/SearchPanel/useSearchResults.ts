@@ -46,7 +46,6 @@ import { commands } from '@/lib/bindings'
 import type { BlockRow, PageResponse, SearchBlockRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { findFoldedMatch } from '@/lib/fold-for-search'
-import { markOnLanding } from '@/lib/in-page-find/mark-on-landing'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -56,6 +55,7 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 import { astToFilterProjection, type SearchQueryAST } from '@/lib/search-query'
 import { pageTitleOf, searchTree } from '@/lib/search-query/compile-filter'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
+import { markOnLanding } from '@/stores/mark-on-landing'
 import {
   type RecentPage,
   selectRecentPagesForSpace,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clear, paint } from '@/lib/in-page-find/highlighter'
-import { markOnLanding } from '@/lib/in-page-find/mark-on-landing'
+import { markOnLanding } from '@/stores/mark-on-landing'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 vi.mock('@/lib/in-page-find/highlighter', () => ({ clear: vi.fn(), paint: vi.fn() }))
