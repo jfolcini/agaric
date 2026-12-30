@@ -242,6 +242,20 @@ describe('PageHeaderMenu interaction', () => {
     expect(onFoldHeadings.mock.calls).toEqual([[true], [false]])
   })
 
+  it('goes to the next row that starts with the letter pressed', async () => {
+    const user = userEvent.setup()
+    renderMenu({ kebabOpen: true })
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Add alias' })).toHaveFocus())
+    await user.keyboard('a')
+    expect(screen.getByRole('menuitem', { name: t('pageHeader.menuAddTag') })).toHaveFocus()
+    await user.keyboard('e')
+    expect(screen.getByRole('menuitem', { name: t('pageSource.edit') })).toHaveFocus()
+    await user.keyboard('e')
+    expect(screen.getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: t('pageHeader.deletePage') })).toHaveFocus()
+  })
+
   it('offers "Set icon…" and no "Remove icon" on a page without an icon', async () => {
     const onSetIcon = vi.fn()
     const user = userEvent.setup()

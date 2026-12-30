@@ -65,11 +65,9 @@ async function enterPageMode(page: Page): Promise<void> {
   await expect(page.locator(`[data-page-block-id="${BLOCK_GS_1}"]`)).toBeVisible()
 }
 
-/** Select page `n`'s text in the open reader with Highlight on, as a drag over it does. */
-async function highlightTextOfPage(page: Page, n: number, text: string): Promise<void> {
-  const reader = activeDialog(page)
-  await expect(reader.getByTestId('pdf-tool-highlight')).toHaveAttribute('aria-pressed', 'true')
-  const pageBox = reader.locator(`.pdfViewer .page[data-page-number="${n}"]`)
+/** Select page `n`'s text in the open reader, as a drag over it does. */
+async function selectTextOfPage(page: Page, n: number, text: string): Promise<void> {
+  const pageBox = activeDialog(page).locator(`.pdfViewer .page[data-page-number="${n}"]`)
   const span = pageBox.locator('.textLayer').getByText(text, { exact: true })
   await span.evaluate((el) => {
     const range = document.createRange()
@@ -78,7 +76,16 @@ async function highlightTextOfPage(page: Page, n: number, text: string): Promise
     selection?.removeAllRanges()
     selection?.addRange(range)
   })
-  await expect(pageBox.locator('.highlightEditor')).toHaveCount(1)
+}
+
+/** Select page `n`'s text in the open reader with Highlight on. */
+async function highlightTextOfPage(page: Page, n: number, text: string): Promise<void> {
+  const reader = activeDialog(page)
+  await expect(reader.getByTestId('pdf-tool-highlight')).toHaveAttribute('aria-pressed', 'true')
+  await selectTextOfPage(page, n, text)
+  await expect(
+    reader.locator(`.pdfViewer .page[data-page-number="${n}"] .highlightEditor`),
+  ).toHaveCount(1)
 }
 
 /** Open the reader from GS_1's file chip, highlight page 2's text, and Save; resolves the copy's id. */
@@ -171,7 +178,7 @@ async function reopenFromChipAndSave(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Open report (annotated).pdf at page 2' }).click()
   await commentOnPageTwoAndSave(page, 'Note')
   const rows = await ipc<AttachmentRow[]>(page, 'list_attachments', { blockId: BLOCK_GS_1 })
-  expect(rows.map((r) => r.filename)).toEqual(['report (annotated) (annotated).pdf'])
+  expect(rows.map((r) => r.filename)).toEqual(['report (annotated).pdf'])
   return rows[0]?.id ?? ''
 }
 
@@ -183,7 +190,7 @@ async function expectOnLiveCopy(page: Page, newest: string, first: string): Prom
   expectPageTwoBlocks(await highlightBlocksOf(page, newest), ['Page two', 'Note'])
   expect(await highlightBlocksOf(page, first)).toEqual([])
   const meta = await ipc<AttachmentRow>(page, 'read_attachment_meta', { attachmentId: newest })
-  expect(meta.filename).toBe('report (annotated) (annotated).pdf')
+  expect(meta.filename).toBe('report (annotated).pdf')
 }
 
 test.describe('A PDF highlight or comment becomes a block that links back to its page (#6629) @attachments @editor', () => {
@@ -259,10 +266,10 @@ test.describe('A PDF highlight or comment becomes a block that links back to its
 
     await reopenPage(page, 'Getting Started')
     await page.getByRole('button', { name: 'Open file report (annotated).pdf' }).click()
-    await activeDialog(page).getByRole('button', { name: 'Next page' }).click()
+    // The copy opens on page 2, where it was saved.
     await commentOnPageTwoAndSave(page, 'Note')
     const [newest] = await ipc<AttachmentRow[]>(page, 'list_attachments', { blockId: BLOCK_GS_1 })
-    expect(newest?.filename).toBe('report (annotated) (annotated).pdf')
+    expect(newest?.filename).toBe('report (annotated).pdf')
     const props = await ipc<Record<string, Array<{ key: string; value_text: string | null }>>>(
       page,
       'get_batch_properties',
@@ -291,6 +298,34 @@ test.describe('A PDF highlight or comment becomes a block that links back to its
     await expect(reader).toBeHidden()
 
     expectPageTwoHighlight(await highlightBlocksOf(page, await highlightPageTwoAndSave(page)))
+  })
+
+  test('Highlight marks what is selected already, and the reader opens where it was left', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    const open = page.getByRole('button', { name: 'Open file report.pdf' })
+    const reader = activeDialog(page)
+    await open.click()
+    await expect(reader.getByTestId('pdf-page-indicator')).toContainText('1 / 2', {
+      timeout: 15000,
+    })
+    await reader.getByRole('button', { name: 'Next page' }).click()
+    await expect(reader.getByTestId('pdf-page-indicator')).toContainText('2 / 2')
+    await reader.getByRole('button', { name: 'Close' }).click()
+    await expect(reader).toBeHidden()
+
+    await open.click()
+    await expect(reader.getByTestId('pdf-page-indicator')).toContainText('2 / 2', {
+      timeout: 15000,
+    })
+    await selectTextOfPage(page, 2, 'Page two')
+    await reader.getByTestId('pdf-tool-highlight').click()
+    await expect(reader.locator('.highlightEditor')).toHaveCount(1)
+    await reader.getByTestId('pdf-save').click()
+    await expect(reader).toBeHidden()
+    const [copy] = await ipc<AttachmentRow[]>(page, 'list_attachments', { blockId: BLOCK_GS_1 })
+    expectPageTwoHighlight(await highlightBlocksOf(page, copy?.id ?? ''))
   })
 
   test('Save follows the comment being typed, and saves it', async ({ page }) => {
