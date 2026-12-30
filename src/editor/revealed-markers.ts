@@ -170,18 +170,26 @@ function headingAtSelection(state: EditorState): HeadingMarker[] {
   return [headingMarker(state, $from.start(), Number(block.attrs['level']))]
 }
 
-/**
- * Left to right, the markers sharing a position as the serializer writes
- * them: a heading's `#` run, closes innermost first, then opens outermost
- * first. Emphasis is written inside a link's brackets, so a link is the
- * outermost; code (-1) is the innermost.
- */
-const NESTING: readonly string[] = [...MARK_ORDER, 'link']
 const HEADING_ORDER = 0
 
-function markOrder(role: 'open' | 'close', name: string): number {
-  const rank = NESTING.indexOf(name)
-  return role === 'close' ? 2 + rank : 13 - rank
+/**
+ * `runs` innermost first, as the serializer nests them: code, then the shorter run, as two that
+ * share an end differ at the other, then `MARK_ORDER`. Emphasis is written inside a link's
+ * brackets, so a link is outermost.
+ */
+function byNesting(runs: readonly MarkRun[]): MarkRun[] {
+  const length = ({ mark, from, to }: MarkRun) =>
+    mark.type.name === 'link' ? Infinity : mark.type.name === 'code' ? 0 : to - from
+  const rank = ({ mark }: MarkRun) => (MARK_ORDER as readonly string[]).indexOf(mark.type.name)
+  return runs.toSorted((a, b) => Math.sign(length(a) - length(b)) || rank(a) - rank(b))
+}
+
+/**
+ * Left to right, the markers sharing a position as the serializer writes them: a heading's `#`
+ * run, closes innermost first, then opens outermost first. `nesting` is the run's in `byNesting`.
+ */
+function markOrder(role: 'open' | 'close', nesting: number): number {
+  return role === 'close' ? 2 + nesting : 60 - nesting
 }
 
 /** The widget's `side`: its sign puts it before (negative) or after the caret at its position, `order` orders it. */
@@ -216,8 +224,7 @@ function delimiters(state: EditorState, run: MarkRun): { open: string; close: st
   return { open, close: CLOSE_DELIMITER[name] }
 }
 
-function markersOf(state: EditorState, run: MarkRun): MarkMarker[] {
-  const name = run.mark.type.name
+function markersOf(state: EditorState, run: MarkRun, nesting: number): MarkMarker[] {
   const { open, close } = delimiters(state, run)
   const typedCarries = (pos: number) => run.mark.isInSet(marksTypedAt(state, pos))
   return [
@@ -228,7 +235,7 @@ function markersOf(state: EditorState, run: MarkRun): MarkMarker[] {
       pos: run.from,
       text: open,
       // Typing at the start carries the mark: the caret is inside, after the marker.
-      side: sideFor(markOrder('open', name), typedCarries(run.from)),
+      side: sideFor(markOrder('open', nesting), typedCarries(run.from)),
       marks: markerMarks(run.parent.child(run.first), run),
     },
     {
@@ -238,7 +245,7 @@ function markersOf(state: EditorState, run: MarkRun): MarkMarker[] {
       pos: run.to,
       text: close,
       // Typing at the end does not carry the mark: the caret is outside, past the marker.
-      side: sideFor(markOrder('close', name), !typedCarries(run.to)),
+      side: sideFor(markOrder('close', nesting), !typedCarries(run.to)),
       marks: markerMarks(run.parent.child(run.last), run),
     },
   ]
@@ -278,7 +285,7 @@ export function revealedMarkers(state: EditorState): Marker[] {
   if (!reveals(state)) return []
   return [
     ...headingAtSelection(state),
-    ...runsAtSelection(state).flatMap((run) => markersOf(state, run)),
+    ...byNesting(runsAtSelection(state)).flatMap((run, i) => markersOf(state, run, i)),
   ]
 }
 

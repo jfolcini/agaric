@@ -533,16 +533,21 @@
 /* Bold, coloured type label rendered above the callout body, matching the
  * view-mode header, with room on its left for the icon. */
 .ProseMirror blockquote[data-callout-type]::before {
-  content: attr(data-callout-type);
+  content: attr(data-callout-label);
   display: block;
   margin-bottom: 0.25rem;
   padding-inline-start: calc(var(--callout-icon-size) + 0.375rem);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25rem;
-  text-transform: capitalize;
   pointer-events: none;
   user-select: none;
+}
+
+/* A title line nothing is written on takes no room, as in the view mode, until the caret is in it:
+ * then its line holds the callout's marker too. */
+.ProseMirror blockquote[data-callout-type] > p:first-child:not(:last-child):has(> br:only-child) {
+  height: 0;
 }
 
 /* The style's icon, the view mode's lucide glyph (`CALLOUT_CONFIG`) as an SVG
