@@ -1,4 +1,4 @@
-# Session 5542 — an undo past a committed marker and tag, and a rare draw of page mode's random test
+# Session 5552 — an undo past a committed marker and tag, one past a peer's text, and a rare draw of page mode's random test
 
 `page-mode.property.test.ts` draws some fifty random runs each time, with a new seed. Of 67,500 more, drawn at once after #8120, two came out red.
 
@@ -24,8 +24,14 @@ A change from elsewhere is still one range: which of its words were typed here i
 
 I first took this for the test's fault, an id it had not counted, and the review showed that counting it would have hidden the lost block. In this property an id that an undo gives to a block with text is never to be explained away.
 
+**A second fault of the app** (seeds -207256167 and 1270438173, 2 of 100,000 runs on the fix above, and on `main`). Cut a block's text, paste it back, and have a peer's edit of the block come in before the undo. The undo of the paste put back the id the cut had given the empty block, and the peer's text went under it: the block itself was deleted. An undo now puts no text under an id that was minted for an empty block and never held any (`restoredIds`); the block keeps the one it had. Two bounds the review found, each with a test: a block typed in and cleared has held text, though typing alone changes no id, and an id the undo gives to another block is that block's.
+
+One case is left worse than on `main`. A cut from a block's start into a new empty block under it, pasted back, with a peer's text come in: the first undo now keeps the block, which `main` deletes, but the second brings the cut text back as a new block without its task state, and the peer's text keeps the old one's. Two redos put it right. In 6,000 random runs with peer edits this kind came up 10 times, and a block `main` deletes was kept 786 times.
+
 **Seed 1805177720**, red on `main` before #8120, is that session's fault of a copy taken for the last cut, here of a block a peer had deleted. It stands among the examples.
 
 **A fault of the test** (seed 850153885). Enter on a block of spaces under another moves it out a level, as on an empty one (`page-keys.test.ts`). The test allowed that for the empty one alone.
+
+**Another of the test** (seed -1066422107, 1 of 100,000 on both fixes, and on `main`). A peer moves a block cut here, which brings it back, and the undo of the cut brings a second one. That one gets a new id, as `page-block-ids.test.ts` has it, and the property now allows one such id for each block a peer brought back.
 
 Each is red without its change. To look for more, raise `random` in the `it.each` of the property: 2,000 a part take three minutes.

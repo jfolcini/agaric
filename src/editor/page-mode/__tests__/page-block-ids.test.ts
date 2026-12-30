@@ -311,6 +311,12 @@ function peerAdds(ed: Editor, index: number, id: string, text: string): void {
   fromPeer(ed, (tr) => tr.insert(startOf(ed.state.doc, index), block))
 }
 
+/** A peer's `text` patched into block `index` at `offset`. */
+function peerTypes(ed: Editor, index: number, offset: number, text: string): void {
+  const tr = ed.state.tr.insertText(text, posIn(ed, index, offset))
+  ed.view.dispatch(tr.setMeta('addToHistory', false).setMeta(REMOTE_PATCH, true))
+}
+
 describe('undo and redo after a peer’s change', () => {
   it('put a cut text back under its id, though a peer rewrote the block it was pasted into', () => {
     const ed = build([
@@ -345,6 +351,128 @@ describe('undo and redo after a peer’s change', () => {
       [B, 0, 'peer '],
       [NEW_1, 0, ''],
     ])
+  })
+
+  it.each([
+    ['before', 0, 'peer '],
+    ['after', 5, ' peer'],
+  ])('leave a peer’s text %s a cut and pasted one its block', (_, offset, peer) => {
+    const ed = build([[A, 0, 'alpha']])
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 0, 5))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    expect(idsOf(ed.state.doc)).toEqual([NEW_1])
+    pasteForms(ed.view, '', html)
+    peerTypes(ed, 0, offset, peer)
+
+    // The undo puts back the id the cut gave the empty block, which holds the peer's text now.
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, peer]])
+    ed.commands.undo()
+    expect(idsOf(ed.state.doc)).toEqual([A])
+    expect(ed.state.doc.textContent).toContain('alpha')
+  })
+
+  it('leave an emptied block the id the cut gave it, so its text moves under its own', () => {
+    const ed = build([[A, 0, 'alpha']])
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 0, 5))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    pasteForms(ed.view, '', html)
+
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([[NEW_1, 0, '']])
+  })
+
+  it('leave a peer’s text its block where the undo takes out more blocks pasted after it', () => {
+    const ed = build([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+    ])
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 1, 4))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    expect(rowsOf(ed.state.doc)).toEqual([[NEW_1, 0, '']])
+    pasteForms(ed.view, '', html)
+    peerTypes(ed, 0, 0, 'peer ')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'peer alpha'],
+      [B, 0, 'beta'],
+    ])
+
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'peer ']])
+  })
+
+  it('put back the id of a new block with text, though another block’s text was pasted before it', () => {
+    const ed = build([[A, 0, 'alpha']])
+    caret(ed, 0, 5)
+    press(ed, 'Enter')
+    type(ed, 'beta')
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 0, 5))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    caret(ed, 1, 0)
+    pasteForms(ed.view, '', html)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [NEW_2, 0, ''],
+      [A, 0, 'alphabeta'],
+    ])
+
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [NEW_2, 0, ''],
+      [NEW_1, 0, 'beta'],
+    ])
+  })
+
+  it('put back a new block’s text under its id, though it was cleared before the undone Enter', () => {
+    const ed = build([[A, 0, 'alpha']])
+    caret(ed, 0, 5)
+    press(ed, 'Enter')
+    type(ed, 'beta')
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    ed.view.dispatch(ed.state.tr.delete(posIn(ed, 1, 0), posIn(ed, 1, 4)))
+    press(ed, 'Enter')
+    expect(idsOf(ed.state.doc)).toHaveLength(3)
+
+    // One undo step: the clearing and the Enter after it.
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'alpha'],
+      [NEW_1, 0, 'beta'],
+    ])
+  })
+
+  it('leave a block its id when a redone Enter puts a peer’s text in the block above it', () => {
+    const ed = build([[A, 0, 'alpha']])
+    caret(ed, 0, 0)
+    press(ed, 'Enter')
+    ed.commands.undo()
+    peerTypes(ed, 0, 0, 'peer ')
+
+    ed.commands.redo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [NEW_1, 0, 'peer '],
+      [A, 0, 'alpha'],
+    ])
+  })
+
+  it('put back the id of an empty block the page had, a peer’s text in it or not', () => {
+    const ed = build([
+      [A, 0, 'alpha'],
+      [B, 0, ''],
+    ])
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 0, 5))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    caret(ed, 1, 0)
+    pasteForms(ed.view, '', html)
+    peerRewrites(ed, 1, 'peer alpha')
+
+    ed.commands.undo()
+
+    expect(idsOf(ed.state.doc)).toEqual([NEW_1, B])
   })
 
   it('give the block an undo re-creates a new id when a peer has brought the original back', () => {

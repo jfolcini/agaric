@@ -421,6 +421,19 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // A peer's text comes in between a paste and its undo: it stays in its block.
+  [
+    [[B1, 0, 'peer ']],
+    [
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: { kind: 'edit', block: 0, text: 'peer alpha' },
+        failures: null,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
   // A block deleted by a peer is kept as new; a copy that reads as its cut does not bring it back.
   [
     [[B1, 0, 'alpha']],
