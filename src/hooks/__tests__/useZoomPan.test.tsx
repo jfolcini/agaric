@@ -1,11 +1,11 @@
 /**
  * Tests for useZoomPan — the surface the lightbox and the diagram
  * viewer share. The lightbox's own suite pins keys, buttons and wheel zoom;
- * these cover what only the diagram viewer uses: a fitted `minZoom`, wheel
- * panning, and the two-finger pinch.
+ * these cover a fitted `minZoom`, wheel panning, and what fingers do: the pinch,
+ * the double tap and the sideways stroke.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useZoomPan, type ZoomPanOptions } from '@/hooks/useZoomPan'
 
@@ -47,6 +47,15 @@ function layOut(): HTMLElement {
   const area = screen.getByTestId('area')
   area.getBoundingClientRect = () => new DOMRect(100, 50, 800, 400)
   return area
+}
+
+/** One finger down at `from` and up at `to`, `after` ms into the test; React reads 0 as no time. */
+function stroke(area: HTMLElement, from: { x: number; y: number }, to = from, after = 1): void {
+  const finger = { pointerId: 1, pointerType: 'touch' }
+  fireEvent.pointerDown(area, { ...finger, clientX: from.x, clientY: from.y })
+  const up = createEvent.pointerUp(area, { ...finger, clientX: to.x, clientY: to.y })
+  Object.defineProperty(up, 'timeStamp', { value: after })
+  fireEvent(area, up)
 }
 
 /** The spot of the surface at `at`, in its own unscaled pixels from its middle. */
@@ -142,5 +151,47 @@ describe('useZoomPan', () => {
     expect(before).toEqual({ x: 40, y: 0 })
     fireEvent.keyDown(window, { key: '+' })
     expect(spot(middle).x).toBeCloseTo(before.x, 5)
+  })
+
+  it('zooms in where a finger taps twice, and back out on the next two taps', () => {
+    render(<Surface />)
+    const area = layOut()
+    const at = { x: 620, y: 190 }
+    stroke(area, at)
+    expect(shown().zoom).toBe(1)
+    stroke(area, at, at, 200)
+    expect(shown().zoom).toBe(2.5)
+    expect(spot(at)).toEqual({ x: 120, y: -60 })
+    stroke(area, at, at, 1000)
+    stroke(area, at, at, 1200)
+    expect(shown()).toEqual({ x: 0, y: 0, zoom: 1 })
+  })
+
+  it('takes two slow taps, two apart, or a mouse’s two clicks for no double tap', () => {
+    render(<Surface />)
+    const area = layOut()
+    const at = { x: 620, y: 190 }
+    stroke(area, at)
+    stroke(area, at, at, 400)
+    stroke(area, { x: 700, y: 190 }, { x: 700, y: 190 }, 500)
+    for (let click = 0; click < 2; click++) {
+      fireEvent.pointerDown(area, { pointerId: 1, pointerType: 'mouse' })
+      fireEvent.pointerUp(area, { pointerId: 1, pointerType: 'mouse' })
+    }
+    expect(shown().zoom).toBe(1)
+  })
+
+  it('tells of a sideways stroke, and of none that is steep, short, or on a zoomed surface', () => {
+    const onUnzoomedSwipe = vi.fn()
+    render(<Surface onUnzoomedSwipe={onUnzoomedSwipe} />)
+    const area = layOut()
+    stroke(area, { x: 600, y: 200 }, { x: 540, y: 210 })
+    stroke(area, { x: 540, y: 200 }, { x: 600, y: 200 })
+    expect(onUnzoomedSwipe.mock.calls).toEqual([['left'], ['right']])
+    stroke(area, { x: 600, y: 200 }, { x: 540, y: 260 })
+    stroke(area, { x: 600, y: 200 }, { x: 570, y: 200 })
+    fireEvent.keyDown(window, { key: '+' })
+    stroke(area, { x: 600, y: 200 }, { x: 500, y: 200 })
+    expect(onUnzoomedSwipe).toHaveBeenCalledTimes(2)
   })
 })

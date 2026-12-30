@@ -134,7 +134,7 @@ export const BlockGutterControls = React.memo(
     const hasSelection = useBlockStore((s) =>
       isTouch ? selectIsPicking(s) : s.selectedBlockIds.length > 0,
     )
-    const picking = useBlockStore(selectIsPicking)
+    const picking = useBlockStore((s) => isSelected && selectIsPicking(s))
 
     // Snapshot the focus for restore-on-cancel before this press
     // blurs the editor (`pre-drag-focus.ts` says when it is used). We compose

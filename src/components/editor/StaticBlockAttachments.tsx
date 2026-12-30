@@ -20,11 +20,11 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 
 import type { AttachmentRendererProps } from '@/components/attachments/AttachmentRenderer'
 import { AttachmentRenderer } from '@/components/attachments/AttachmentRenderer'
+import { downloadAttachment } from '@/components/attachments/recording-section'
 import { useImageProperties } from '@/components/editor/useImageProperties'
 import { ImageLightbox } from '@/components/rendering/ImageLightbox'
 import { Spinner } from '@/components/ui/spinner'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
-import { openUrl } from '@/lib/open-url'
 
 // Lazy-load PdfViewerDialog to avoid bundling pdfjs-dist on initial load
 const LazyPdfViewerDialog = lazy(() =>
@@ -174,10 +174,9 @@ export function StaticBlockAttachments({
           onOpenChange={(open) => {
             if (!open) setLightboxId(null)
           }}
-          onOpenExternal={() => {
+          onDownload={() => {
             const current = lightboxImages[lightboxIndex]
-            // `openUrl` never rejects — it returns a boolean (see open-url.ts).
-            if (current) void openUrl(current.att.fs_path)
+            if (current) void downloadAttachment(current.att, 'StaticBlockAttachments')
           }}
         />
       )}

@@ -27,7 +27,7 @@ describe('MenuPopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <MenuPopoverContent>Menu body</MenuPopoverContent>
+        <MenuPopoverContent aria-label="Menu">Menu body</MenuPopoverContent>
       </Popover>,
     )
 
@@ -42,7 +42,7 @@ describe('MenuPopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <MenuPopoverContent>Default padding</MenuPopoverContent>
+        <MenuPopoverContent aria-label="Menu">Default padding</MenuPopoverContent>
       </Popover>,
     )
 
@@ -56,7 +56,9 @@ describe('MenuPopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <MenuPopoverContent className="p-3">Padded menu</MenuPopoverContent>
+        <MenuPopoverContent aria-label="Menu" className="p-3">
+          Padded menu
+        </MenuPopoverContent>
       </Popover>,
     )
 
@@ -73,7 +75,9 @@ describe('MenuPopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <MenuPopoverContent ref={ref}>Ref menu</MenuPopoverContent>
+        <MenuPopoverContent aria-label="Menu" ref={ref}>
+          Ref menu
+        </MenuPopoverContent>
       </Popover>,
     )
 
