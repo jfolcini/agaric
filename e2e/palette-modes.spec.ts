@@ -179,7 +179,17 @@ test.describe('palette rows and modes @search @pages', () => {
   test("a block hit's menu copies its block link and opens its page", async ({ page }) => {
     const block = `palette-block-${SEED_IDS.BLOCK_GS_5}`
     await openPalette(page, 'search panel')
-    let menu = await openActionMenu(page, page.getByTestId(block))
+    await page.getByTestId(block).click({ button: 'right' })
+    let menu = page.getByTestId('palette-action-menu')
+    // It stands at its row, under it or above it.
+    await expect
+      .poll(async () => {
+        const [row, box] = [await page.getByTestId(block).boundingBox(), await menu.boundingBox()]
+        if (row === null || box === null) return 'missing'
+        const gap = box.y > row.y ? box.y - row.y - row.height : row.y - box.y - box.height
+        return { left: Math.round(box.x - row.x), gap: Math.round(gap) }
+      })
+      .toEqual({ left: 0, gap: 4 })
     await menu.getByRole('menuitem', { name: 'Copy block link' }).click()
     await expect.poll(() => readClipboard(page)).toBe(`((${SEED_IDS.BLOCK_GS_5}))`)
     await expect(page.getByText('Block link copied to clipboard')).toBeVisible()

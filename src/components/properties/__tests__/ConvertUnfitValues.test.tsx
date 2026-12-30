@@ -201,7 +201,9 @@ describe('ConvertUnfitValues', () => {
       t('propertiesView.convertReplacementLabel', { value: 'alpha' }),
     )
     expect(
-      within(dialog).getByText(t('propertiesView.convertIntroList', { type: 'select' })),
+      within(dialog).getByText(
+        t('propertiesView.convertIntroList', { type: t('pageProperty.selectType') }),
+      ),
     ).toBeVisible()
 
     await user.type(replacement(dialog, 'alpha'), ', gamma')

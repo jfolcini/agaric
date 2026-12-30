@@ -115,7 +115,7 @@ It shows only when there are some, and leaves out tasks written on the day's own
 Open tasks on template pages and on the journal template are not listed, here or in Week, Month and the Agenda, whether they have a date, repeat or neither.
 
 Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
-There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
+There the tabs take two rows and each task two lines, and a day with none says *No tasks from other pages.*, so the notes keep their place from day to day.
 In a narrower view both panels are under the notes, and scroll with them.
 
 - **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
@@ -145,9 +145,12 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 - Under a heading that names the page, a row does not name it again.
 - A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *No priority*, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
+- A middle click or `Ctrl+click` anywhere on a row opens its task's page in a background tab, on the task, and `Shift+click` opens the page in the side pane.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; `Ctrl+Z` takes the change back too.
+  Ticking a task that repeats, it also says when the task is next.
 - *Move to today*, at the right of the *Overdue* heading in *Tasks*, the Agenda (grouped by date) and the Week view, gives the tasks listed there today's date in place of the one that has passed, due or scheduled.
-  Repeating tasks stay where they are. The toast says how many moved and how many did not, and its *Undo*, or `Ctrl+Z`, takes all of them back.
+  The arrow beside it moves them to *Tomorrow*, *Next week* or a date you pick instead.
+  Tasks that repeat move too, and keep their repeat. The toast says how many moved, and its *Undo*, or `Ctrl+Z`, takes all of them back.
 
 ## Completed panel (Day view)
 
@@ -162,7 +165,8 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
 
 - **State filter**: opens on TODO and DOING.
   Edit or remove the State chip, or press *Clear all*, to see DONE and CANCELLED too.
-  When no task matches, *Clear all filters* brings the default view back.
+  A chip whose last choice you clear filters nothing, and goes when its menu closes.
+  When no task matches, *Show open tasks* brings the default view back.
   Adding a *Completed date* while the chip is as it opened sets it to DONE.
 - **How many**: with only TODO and DOING asked for, every task is read before the list is drawn, so the order and the counts are of all of them.
   A list with finished tasks in it comes in pages, with *Load more*, and says that its order and counts are of the tasks loaded so far.
@@ -184,7 +188,7 @@ Grouping and sorting are kept per device, and the filters per device and space, 
 You can stack any combination of:
 
 - **State** (TODO / DOING / DONE / CANCELLED)
-- **Priority** (P1 / P2 / P3 plus none)
+- **Priority** (P1 / P2 / P3)
 - **Due date** preset (today, this week, this month, overdue, next 7 / 14 / 30 days); *overdue* leaves out tasks that are done or cancelled
 - **Scheduled date** preset (same choices as due date)
 - **Completed date** preset
@@ -242,7 +246,7 @@ A repeating task with neither a due nor a scheduled date makes no next occurrenc
 Quick capture jots a note into today's journal of the active space without leaving what you are doing.
 Open it:
 
-- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background (on Linux under Wayland only while Agaric is in front); change the keys in the first row of Settings › Keyboard;
+- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background (on Linux under Wayland only while Agaric is in front); change the keys, or take them away, in the first row of Settings › Keyboard;
 - with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](settings.md) (desktop);
 - with the red pen button in the middle of a phone's bottom bar, or *Quick capture* under *New page* in a touch tablet's sidebar;
 - by holding Agaric's icon on Android and choosing *New note*;
@@ -253,6 +257,7 @@ The line under the title says where the note goes, naming the space once you hav
 Type your note (Enter starts a new line; the field grows with it), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
 It is read as a paste is ([editor.md](editor.md#edit-as-markdown)) and goes at the end of today's page, which is created with its journal template if it does not exist yet: one line is one block, a list is a block for each item, `#tag` and `[[Page]]` are the tag and the page, made if they are new.
 A line that starts with a checkbox (`- [ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state; the lines the note opens with need no `-` before it.
+The *Task* button under the field writes that checkbox before the line you are on, or takes it off again.
 Nothing is saved until you capture.
 Closing it gives the caret back to the line you were writing.
 The message that it was captured offers *Undo*; `Ctrl+Z` on the same screen takes it back too.

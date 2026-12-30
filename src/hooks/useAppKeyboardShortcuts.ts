@@ -12,7 +12,7 @@
  *   Listens at `document` (everything else listens at `window`); only
  *   fires while `currentView === 'journal'`.
  * - **global** — `focusSearch`, `createNewPage`, the palette chords, Back / Forward,
- *   Focus mode.
+ *   Focus mode, Settings.
  * Routed through `matchesShortcutBinding` so Settings rebinding
  *   works for every entry.
  * - **space** — `switchSpace1` … `switchSpace9` digit hotkeys.
@@ -41,7 +41,7 @@ import { useEffect, useEffectEvent } from 'react'
 
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
-import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
+import { changeInterfaceZoom, sayInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { retainText } from '@/hooks/useRetainedText'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
@@ -56,6 +56,7 @@ import { isMac } from '@/lib/platform'
 import { quitApp } from '@/lib/platform/window'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
+import { closePalette } from '@/stores/close-palette'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -201,6 +202,7 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   const index = selectedTabIndex(e, tabs.length)
   if (index === null) return false
   e.preventDefault()
+  closePalette()
   leaveUnsavedField()
   // An empty tab has nothing to show; switching to it would open a blank editor.
   if ((tabs[index]?.pageStack.length ?? 0) > 0) state.switchTab(index)
@@ -272,6 +274,7 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
   // One line, as the box is: words of two blocks would run together without their line break.
   const text = selectedText()?.replace(/\s+/g, ' ')
   if (text !== undefined && currentView !== 'search') retainText('search', text)
+  closePalette()
   leaveUnsavedField()
   setView('search')
   return true
@@ -317,7 +320,7 @@ function tryRunLastCommand(e: KeyboardEvent, t: (key: string) => UiCopy): boolea
 }
 
 /**
- * Cmd/Ctrl+K opens the quick-navigation palette. Context-aware: when
+ * Cmd/Ctrl+K opens the quick-navigation palette, and closes it again. Context-aware: when
  * focus is inside a TipTap / ProseMirror surface it yields to the editor's own
  * Cmd+K link command by NOT calling preventDefault (VSCode does the same for
  * Cmd+P).
@@ -327,7 +330,9 @@ function tryPaletteOpen(e: KeyboardEvent): boolean {
   // Yield to the editor's own Cmd+K handler; consume without preventDefault.
   if (isFocusInsideEditor(e.target as HTMLElement | null)) return true
   e.preventDefault()
-  useCommandPaletteStore.getState().open$()
+  const palette = useCommandPaletteStore.getState()
+  if (palette.open) closePalette()
+  else palette.open$()
   return true
 }
 
@@ -364,6 +369,7 @@ function tryHistoryNav(e: KeyboardEvent): boolean {
   else if (matchesShortcutBinding(e, 'navigateForward')) step = navigateForward
   else return false
   e.preventDefault()
+  closePalette()
   leaveUnsavedField()
   step()
   return true
@@ -377,6 +383,7 @@ const MOUSE_FORWARD = 4
 function tryCreateNewPage(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'createNewPage')) return false
   e.preventDefault()
+  closePalette()
   openNewPageDialog()
   return true
 }
@@ -402,6 +409,7 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
   else return false
   e.preventDefault()
   changeInterfaceZoom(direction)
+  sayInterfaceZoom()
   return true
 }
 
@@ -409,6 +417,7 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
 function tryFocusMode(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'toggleFocusMode')) return false
   e.preventDefault()
+  closePalette()
   window.dispatchEvent(new CustomEvent(TOGGLE_FOCUS_MODE_EVENT))
   return true
 }
@@ -428,6 +437,15 @@ function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
   return true
 }
 
+/** `openSettings` (Ctrl+,) — while typing too. */
+function tryOpenSettings(e: KeyboardEvent): boolean {
+  if (!matchesShortcutBinding(e, 'openSettings')) return false
+  e.preventDefault()
+  leaveUnsavedField()
+  useNavigationStore.getState().setView('settings')
+  return true
+}
+
 const PALETTE_CHORDS = ['paletteOpen', 'quickSwitcher', 'commandPalette']
 
 /** The shortcuts below whose keys may do something in the WebView. */
@@ -440,6 +458,7 @@ const APP_CHORDS = [
   'navigateForward',
   'toggleFocusMode',
   'createNewPage',
+  'openSettings',
   ...TAB_SHORTCUTS.map((shortcut) => shortcut.binding),
 ]
 
@@ -503,7 +522,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
 
   // ── Global shortcuts (findInPage, focusSearch, runLastCommand, paletteOpen,
   //    quickSwitcher, commandPalette, Back / Forward, interface zoom, Focus mode,
-  //    createNewPage, quitApp) ──
+  //    openSettings, createNewPage, quitApp) ──
   // All go through matchesShortcutBinding so rebinding in Settings takes
   // Effect. Each shortcut's action lives in a module-level `try*`
   // helper that returns true once it consumes the event, keeping this
@@ -525,6 +544,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (tryPaletteMode(e)) return
       if (tryHistoryNav(e)) return
       if (tryFocusMode(e)) return
+      if (tryOpenSettings(e)) return
       tryCreateNewPage(e)
     }
     window.addEventListener('keydown', handleGlobalShortcuts)
@@ -567,6 +587,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return
       e.preventDefault()
       if (isPageCovered()) return
+      closePalette()
       leaveUnsavedField()
       if (e.button === MOUSE_BACK) navigateBack()
       else navigateForward()
@@ -623,6 +644,8 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (!shortcut) return
 
       e.preventDefault()
+      // The key that opens the palette for a new tab switches an open one to that.
+      if (shortcut.binding !== 'openInNewTab') closePalette()
       leaveUnsavedField()
       shortcut.run(state)
     }

@@ -56,7 +56,7 @@ export function isSettableField(def: PropertyDefinition | undefined): boolean {
 /** The row the value editor shows: `raw` read as `key`'s type, or empty. */
 export function rowOf(key: string, raw: string, valueType: string): PropertyRow {
   const built = buildPropertyParams('', key, raw, valueType)
-  const p: Partial<SetPropertyParams> = built.ok ? built.params : {}
+  const p: Partial<SetPropertyParams> = built.ok && raw !== '' ? built.params : {}
   return {
     key,
     value_text: p.valueText ?? null,

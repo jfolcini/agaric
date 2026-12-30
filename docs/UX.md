@@ -99,8 +99,8 @@ The non-obvious ones — duplicates of rules stated above are intentionally omit
 - **Map merge order.**
   `new Map([...stale, ...fresh])` — fresh must spread last so it wins on conflict.
 - **Property type initialisation must be type-aware.**
-  Use `buildInitParams()` in `property-save-utils.ts`.
-  It returns `null` for every definition `opensDraftRow()` names (text / select / url / ref, and any definition that holds several values), which have no valid empty initializer, so the caller opens a draft row instead of sending `valueText: ''`, a null ref or a scalar where a list belongs, which the backend refuses.
+  Only a boolean is written as it is added, as a No; `opensDraftRow()` in `property-save-utils.ts` names every other definition, whose row waits for its value.
+  A made-up one, such as 0 or today, reads as the user's, and the backend refuses `valueText: ''`, a null ref or a scalar where a list belongs.
 - **A filter picker searches by name and emits what its surface's filter takes.**
   Some filters take a name, others an id (the Pages and backlinks tag filters take the tag's id, via `TagSearchList`); the user never types or sees a ULID.
 - **SVG interactive elements need explicit keyboard support.**

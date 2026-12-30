@@ -28,6 +28,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
@@ -219,6 +220,27 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
       window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     }
     expect(opened).toEqual([''])
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+  })
+})
+
+describe('useAppKeyboardShortcuts — Settings', () => {
+  it('Ctrl+, opens Settings, from a text field too', () => {
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const field = document.createElement('textarea')
+    document.body.append(field)
+    onTestFinished(() => field.remove())
+    field.focus()
+
+    expect(fireEvent.keyDown(field, { key: ',', code: 'Comma', ctrlKey: true })).toBe(false)
+    expect(useNavigationStore.getState().currentView).toBe('settings')
+  })
+
+  it('a shortcut that has no key does nothing', () => {
+    setCustomShortcut('openSettings', '')
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+
+    expect(fireEvent.keyDown(window, { key: ',', code: 'Comma', ctrlKey: true })).toBe(true)
     expect(useNavigationStore.getState().currentView).toBe('journal')
   })
 })
@@ -758,7 +780,7 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
     },
   )
 
-  it('Ctrl+T opens the page search for a new tab; Ctrl+O and Ctrl+K open it for this one', async () => {
+  it('Ctrl+T opens the page search for a new tab; Ctrl+O and Ctrl+K open it for this one', () => {
     const palette = useCommandPaletteStore.getState
     palette().close()
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
@@ -770,7 +792,33 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
 
     fireEvent.keyDown(window, { key: 't', ctrlKey: true })
     fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
+    expect(palette().open).toBe(false)
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
     expect(palette()).toMatchObject({ open: true, newTab: false, pagesFirst: false })
+  })
+
+  it.each([
+    ['createNewPage', { key: 'n', ctrlKey: true }],
+    ['closeActiveTab', { key: 'w', ctrlKey: true }],
+    ['selectTab1', { key: '1', ctrlKey: true }],
+    ['focusSearch', { key: 'F', ctrlKey: true, shiftKey: true }],
+    ['navigateBack', { key: 'ArrowLeft', ctrlKey: true, altKey: true }],
+    ['toggleFocusMode', { key: 'F11' }],
+  ])('%s closes the open palette, over which it would act unseen', (_id, chord) => {
+    useCommandPaletteStore.getState().open$()
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    expect(fireEvent.keyDown(window, chord)).toBe(false)
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
+  it('closes the search sheet the palette is in with it', () => {
+    useSearchSheetStore.getState().open$('all-pages')
+    useCommandPaletteStore.getState().open$()
+    useCommandPaletteStore.setState({ inSheet: true })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    fireEvent.keyDown(window, { key: 'n', ctrlKey: true })
+    expect(useSearchSheetStore.getState().open).toBe(false)
+    useCommandPaletteStore.getState().close()
   })
 
   it('Ctrl+T does nothing on a touch phone, which shows no tabs', async () => {

@@ -18,9 +18,7 @@ import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { PropertyRow } from '@/lib/bindings'
 import type { PropertyDefinition } from '@/lib/bindings'
-import { getTodayString } from '@/lib/date-utils'
 import {
-  buildInitParams,
   buildPropertyParams,
   carriedRenameDefinition,
   handleDeleteProperty,
@@ -32,6 +30,7 @@ import {
   savePropertyList,
   withUnfilledRows,
 } from '@/lib/property-save-utils'
+import { VALUE_TYPES } from '@/lib/property-utils'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -179,70 +178,11 @@ describe('NON_DELETABLE_PROPERTIES', () => {
   })
 })
 
-describe('buildInitParams', () => {
-  const makeDef = (key: string, valueType: string): PropertyDefinition => ({
-    key,
-    value_type: valueType,
-    options: null,
-    created_at: '2026-01-01T00:00:00Z',
-    builtin: false,
-  })
-
-  // The draft-row types have no valid initializer: an arm returning
-  // `valueText: ''` here is the empty init the backend refuses, which is how
-  // a `url` property was declarable but never addable; a `valueRef:
-  // null` is a row with no value, refused the same way.
-  it.each(['text', 'select', 'url', 'ref'])(
-    'returns null for the draft-row type %s',
-    (valueType) => {
-      expect(buildInitParams('B1', makeDef('k', valueType))).toBeNull()
-    },
-  )
-
-  it('returns valueNum 0 for number type', () => {
-    const result = buildInitParams('B1', makeDef('weight', 'number'))
-    expect(result).toEqual({ blockId: 'B1', key: 'weight', valueNum: 0 })
-  })
-
-  it('returns today (local calendar day) as valueDate for date type', () => {
-    // Must be the local day, not the UTC day — otherwise users in
-    // negative-offset timezones get tomorrow's date by default.
-    const result = buildInitParams('B1', makeDef('due', 'date'))
-    expect(result).toEqual({ blockId: 'B1', key: 'due', valueDate: getTodayString() })
-  })
-
-  it('returns the current minute in UTC as valueDate for a datetime (#6758)', () => {
-    vi.useFakeTimers()
-    try {
-      vi.setSystemTime(new Date(Date.UTC(2026, 10, 14, 8, 30, 45)))
-      expect(buildInitParams('B1', makeDef('start', 'datetime'))).toEqual({
-        blockId: 'B1',
-        key: 'start',
-        valueDate: '2026-11-14T08:30Z',
-      })
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('returns null for unknown types', () => {
-    const result = buildInitParams('B1', makeDef('mystery', 'blob'))
-    expect(result).toBeNull()
-  })
-
-  // A key that holds several values takes a list and nothing else, so
-  // a scalar placeholder is a write the backend refuses.
-  it.each(['number', 'date'])('returns null for a %s definition that holds a list', (valueType) => {
-    expect(buildInitParams('B1', { ...makeDef('k', valueType), multiple: true })).toBeNull()
-  })
-})
-
 describe('opensDraftRow', () => {
-  it('opens a draft for a type with no empty value, and for any list definition', () => {
-    expect(opensDraftRow({ value_type: 'text' })).toBe(true)
-    expect(opensDraftRow({ value_type: 'number' })).toBe(false)
+  it('opens a draft for every type but a yes or no, which starts as a No (#8050 J6-14)', () => {
+    const written = VALUE_TYPES.filter((value_type) => !opensDraftRow({ value_type }))
+    expect(written).toEqual(['boolean'])
     expect(opensDraftRow({ value_type: 'number', multiple: true })).toBe(true)
-    expect(opensDraftRow({ value_type: 'date', multiple: true })).toBe(true)
   })
 })
 

@@ -8,7 +8,7 @@ import type React from 'react'
 import { useId, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
-import { Kbd } from '@/components/ui/kbd'
+import { ShortcutKeys } from '@/components/common/ShortcutKeys'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
@@ -299,7 +299,7 @@ export function TaskMarkerButton({
             <Trans
               i18nKey="block.taskCompleteTip"
               values={{ state: todoState }}
-              components={{ keys: <Kbd keys={getShortcutKeys('cycleTaskState')} /> }}
+              components={{ keys: <ShortcutKeys keys={getShortcutKeys('cycleTaskState')} /> }}
             />
           ) : (
             t('block.taskReopenTip', { state: todoState })

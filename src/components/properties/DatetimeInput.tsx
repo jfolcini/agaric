@@ -14,6 +14,8 @@ import { DateField } from '@/components/properties/DateField'
 import { TimeInput } from '@/components/ui/time-input'
 import { datetimeToLocalParts, localPartsToDatetime } from '@/lib/datetime-value'
 
+const localTimeNow = (): string => new Date().toTimeString().slice(0, 5)
+
 export interface DatetimeInputProps {
   /** The canonical value, or null for none. */
   value: string | null
@@ -21,6 +23,8 @@ export interface DatetimeInputProps {
   ariaLabel: string
   /** A promise resolving `true` clears both fields, for the next value. */
   onCommit: (canonical: string) => void | Promise<boolean>
+  /** A day picked before a time is written with the time it is now, not lost when the user stops there. */
+  dayAlone?: boolean | undefined
   /** A write is running: the time turns read-only, not disabled, so it keeps the focus. */
   busy?: boolean | undefined
 }
@@ -29,6 +33,7 @@ export function DatetimeInput({
   value,
   ariaLabel,
   onCommit,
+  dayAlone = false,
   busy,
 }: DatetimeInputProps): React.ReactElement {
   const { t } = useTranslation()
@@ -62,8 +67,10 @@ export function DatetimeInput({
         value={day}
         ariaLabel={t('property.datetimeDateLabel', { label: ariaLabel })}
         onPick={(picked) => {
+          const at = time === '' && dayAlone ? localTimeNow() : time
           setDay(picked)
-          commit(picked, time)
+          setTime(at)
+          commit(picked, at)
         }}
       />
       <TimeInput
