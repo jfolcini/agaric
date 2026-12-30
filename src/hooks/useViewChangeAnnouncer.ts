@@ -10,8 +10,9 @@ import { useTranslation } from 'react-i18next'
 
 import { announce } from '@/lib/announcer'
 import { useJournalStore } from '@/stores/journal'
+import { locationName } from '@/stores/location-name'
 import { useNavigationStore } from '@/stores/navigation'
-import { currentNavLocation, locationName, periodStart } from '@/stores/navigation-history'
+import { currentNavLocation, periodStart } from '@/stores/navigation-history'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
