@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Prints one line per change on the open PRs, for the Monitor an orchestrator keeps running
+# (.claude/skills/batch-issues/SKILL.md § State and coordination): a PR that merged or closed, a
+# failed check, a conflict with main, a PR that can merge, room in CI while drafts wait, a red
+# main. The first pass prints the state as it is, so a restarted watch misses nothing.
+set -uo pipefail
+
+R=repos/jfolcini/agaric
+declare -A seen open
+say() {
+  [ -n "${seen[$1]:-}" ] && return
+  seen[$1]=1
+  echo "$1"
+}
+
+while true; do
+  if ! prs=$(gh api "$R/pulls?state=open&per_page=100" --jq '.[] | "\(.number) \(.draft) \(.head.sha)"' 2>/dev/null); then
+    say "GitHub could not be read at $(date -u +%H:%M)"
+    sleep 60
+    continue
+  fi
+  now=" " held=""
+  while read -r n draft sha; do
+    [ -n "$n" ] || continue
+    now+="$n "
+    open[$n]=1
+    [ "$draft" = true ] && held+=" #$n"
+    case "$(gh api "$R/pulls/$n" --jq .mergeable_state 2>/dev/null)" in
+      dirty) say "conflict with main: #$n at ${sha:0:7}" ;;
+      clean | unstable) say "can merge: #$n at ${sha:0:7}" ;;
+    esac
+    # The two aggregators also fail when their run is cancelled, so the job behind them is named.
+    # A session-log number that another PR holds too is moved at the next push, never by a push.
+    red=$(gh api "$R/commits/$sha/check-runs?per_page=100" --jq '
+      [.check_runs | group_by(.name)[] | max_by(.id) | select(.conclusion == "failure") | .name
+        | select(test("validate-all$|^e2e-tauri-gate$|^session-log-pr-collision$") | not)] | join(", ")' 2>/dev/null)
+    [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
+  done <<<"$prs"
+  for n in "${!open[@]}"; do
+    [[ "$now" == *" $n "* ]] && continue
+    how=$(gh api "$R/pulls/$n" --jq 'if .merged then "merged" else "closed unmerged" end' 2>/dev/null) || continue
+    say "$how: #$n"
+    unset "open[$n]"
+  done
+  runs=$(gh api "$R/actions/workflows/ci.yml/runs?event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null)
+  [ -n "$held" ] && [ "${runs:-9}" -lt 3 ] && say "room in CI, held as drafts:$held"
+  main=$(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
+    [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")][0] // empty | select(.conclusion != "success") | "\(.id) at \(.head_sha[0:7])"' 2>/dev/null)
+  [ -n "$main" ] && say "main is red: run $main"
+  sleep 120
+done
