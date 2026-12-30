@@ -45,6 +45,7 @@ import {
   type LucideIcon,
   Network,
   PanelLeftIcon,
+  Power,
   RefreshCw,
   RotateCcw,
   Rows3,
@@ -77,6 +78,7 @@ import {
   TOGGLE_FOCUS_MODE_EVENT,
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
+import { quitApp } from '@/lib/platform/window'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { useJournalStore } from '@/stores/journal'
@@ -386,6 +388,18 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     run: ({ onClose }) => {
       onClose()
       openNewMeetingDialog()
+    },
+  },
+  {
+    id: 'quit',
+    labelKey: 'palette.cmdQuit',
+    category: 'action',
+    icon: Power,
+    shortcutId: 'quitApp',
+    requires: 'desktop',
+    run: ({ onClose }) => {
+      onClose()
+      quitApp()
     },
   },
   {

@@ -725,7 +725,7 @@ function DatetimeChipEditor({
     <div
       ref={rowRef}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'time') {
+        if (e.key === 'Enter' && e.target === rowRef.current?.querySelector('input')) {
           void lastSave.current.then(onDone)
         }
       }}

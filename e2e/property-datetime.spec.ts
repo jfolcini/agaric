@@ -68,7 +68,8 @@ test.describe('Datetime property @editor @pages', () => {
     await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill('2026-11-14')
     await page.keyboard.press('Enter')
     const time = sheet.getByLabel('standup value, time', { exact: true })
-    await time.fill('09:30')
+    // WebKit's own time field made 1:00 of these figures.
+    await time.fill('930')
     await time.press('Enter')
     await expect
       .poll(

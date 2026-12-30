@@ -116,6 +116,7 @@ export const palette: Record<string, string> = {
   // mode" = one editor for the whole page instead of block by block; "New meeting" opens the dialog
   // that creates a meeting page; "Copy page as Markdown" copies it to the clipboard.
   'palette.cmdCreateNewPage': 'Create new page',
+  'palette.cmdQuit': 'Quit Agaric',
   'palette.cmdNewMeeting': 'New meeting',
   'palette.cmdGoToToday': 'Go to today',
   'palette.cmdToggleSidebar': 'Toggle sidebar',

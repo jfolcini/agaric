@@ -53,6 +53,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import { readLook, useLook } from '@/hooks/useLook'
 import { pushThemeBackgroundToNative } from '@/lib/platform/android-theme-bridge'
+import { rememberWindowBackground } from '@/lib/platform/window'
 import { type Look, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
 export type ThemePreference =
@@ -293,6 +294,7 @@ export function useTheme(): UseThemeReturn {
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
     pushThemeBackgroundToNative(isResolvedDark(resolved))
+    rememberWindowBackground()
     // Paper is white: print Light, in Plain. `beforeprint` runs before the
     // browser lays the page out for printing.
     const printLight = () => applyTheme('light', 'plain')

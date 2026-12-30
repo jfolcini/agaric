@@ -1,5 +1,8 @@
+import { emit } from '@tauri-apps/api/event'
+
 import { logger } from '@/lib/logger'
 import { isMobilePlatform } from '@/lib/platform'
+import { resolveToRgb } from '@/lib/platform/android-theme-bridge'
 
 // ---------------------------------------------------------------------------
 // Window title — visual-identity surface
@@ -54,4 +57,24 @@ export async function setWebviewZoom(factor: number): Promise<void> {
   } catch (err) {
     logger.warn('window', 'setZoom() failed or webview API unavailable', { factor }, err)
   }
+}
+
+/**
+ * Tell the backend the page's background, for the next start's window before its page is there
+ * (`window_start.rs`).
+ */
+export function rememberWindowBackground(): void {
+  if (isMobilePlatform()) return
+  const rgb = resolveToRgb(getComputedStyle(document.body).backgroundColor)
+  if (!rgb) return
+  emit('window-background', [rgb.r, rgb.g, rgb.b]).catch((err: unknown) => {
+    logger.warn('window', 'reporting the background failed', undefined, err)
+  })
+}
+
+/** End the app as the tray icon's *Quit* does, once everything typed is saved (`tray.rs`). */
+export function quitApp(): void {
+  emit('tray-quit').catch((err: unknown) => {
+    logger.warn('window', 'asking the app to quit failed', undefined, err)
+  })
 }

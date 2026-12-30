@@ -324,6 +324,12 @@ mod desktop {
             }
             end(&page);
         });
+        // The palette's *Quit Agaric*, and its key.
+        let quitting = app.clone();
+        app.listen(QUIT, move |_event| {
+            let app = quitting.clone();
+            main_thread::run(&quitting, move || quit(&app));
+        });
         #[cfg(any(not(target_os = "macos"), test))]
         app.manage(Saved::default());
         #[cfg(unix)]

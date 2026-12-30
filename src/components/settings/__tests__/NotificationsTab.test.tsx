@@ -222,13 +222,16 @@ describe('NotificationsTab', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('a whole HH:MM time persists; an incomplete value does not', async () => {
+  it('a time persists once it is left; an emptied field does not', async () => {
     stored = { enabled: true, time: '09:00' }
     await renderLoaded()
     const input = screen.getByTestId('notifications-reminder-time')
     fireEvent.change(input, { target: { value: '' } })
-    expect(stored.time).toBe('09:00')
-    fireEvent.change(input, { target: { value: '07:15' } })
+    fireEvent.blur(input)
+    expect(input).toHaveValue('09:00')
+    fireEvent.change(input, { target: { value: '0715' } })
+    expect(mockSetSettings).not.toHaveBeenCalled()
+    fireEvent.blur(input)
     await waitFor(() => {
       expect(stored).toEqual({ enabled: true, time: '07:15' })
     })

@@ -136,6 +136,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleSidebar': 'Afficher/masquer la barre latérale',
   'keyboard.toggleFocusMode': 'Activer ou désactiver le mode concentration',
   'keyboard.createNewPage': 'Créer une page',
+  'keyboard.quitApp': 'Quitter Agaric',
   'keyboard.showKeyboardShortcuts': 'Afficher les raccourcis clavier',
   'keyboard.exportPageMarkdown': 'Copier la page en Markdown',
   'keyboard.showPageInGraph': 'Afficher cette page dans le graphe',

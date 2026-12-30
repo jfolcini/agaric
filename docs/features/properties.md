@@ -27,7 +27,7 @@ Built-in dates (`due_date`, `scheduled_date`, `meeting_date`) are always days, a
 
 - **Editing.**
   The Block properties drawer, the page's Properties table, a list's add control and the inline chip take a date and a time.
-  A time is to the minute.
+  A time is to the minute. On a computer you type it: `915`, `9:15`, `9.15`, `9:15p` and `21:15` are all read, on Enter or when you leave the field.
 - **Typing it.**
   `start:: 2026-11-14T09:30` (or with a space instead of `T`) under a key declared Date & time is read in your device's time zone; a time with an offset (`+01:00`) or `Z` is read as written.
   A day alone, `2026-11-14`, is not a date and time: the line stays text.

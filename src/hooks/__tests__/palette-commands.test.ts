@@ -10,6 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/platform/window', () => ({ quitApp: vi.fn() }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -33,6 +34,7 @@ import {
   SYNC_NOW_EVENT,
   TOGGLE_PAGE_MODE_EVENT,
 } from '@/lib/overlay-events'
+import { quitApp } from '@/lib/platform/window'
 import {
   type LocalGraphPreference,
   PREFERENCES,
@@ -411,4 +413,13 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
     run('bookmark-page')
     expect(error).toHaveBeenCalledWith('No page is open to bookmark')
   })
+})
+
+it('Quit Agaric closes the palette and ends the app, and is offered on a computer only', () => {
+  const onClose = vi.fn()
+  const quit = getPaletteCommand('quit')
+  quit?.run({ onClose, onEscalate: vi.fn() })
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(quitApp).toHaveBeenCalledExactlyOnceWith()
+  expect(quit?.requires).toBe('desktop')
 })
