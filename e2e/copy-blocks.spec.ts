@@ -575,6 +575,31 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await expect(selectedCheckboxes(page)).toHaveCount(0)
   })
 
+  test('a drag from just above the first block or below the last selects, and Escape ends it', async ({
+    page,
+  }) => {
+    const [first, last] = [seeded.ids[0] as string, seeded.ids.at(-1) as string]
+    const list = await page.locator('ul.block-tree').first().boundingBox()
+    if (list === null) throw new Error('the tree is not on screen')
+    const x = (await pointIn(page, first)).x
+    for (const [y, end] of [
+      [list.y - 20, first],
+      [list.y + list.height + 5, last],
+    ] as const) {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await dragTo(page, await pointIn(page, end))
+      await expect.poll(() => selected(page)).toEqual([end])
+      await page.keyboard.press('Escape')
+      await expect.poll(() => selected(page)).toEqual([])
+      await dragTo(page, await pointIn(page, seeded.ids[2] as string))
+      await page.mouse.up()
+      // Neither the moves after the key nor the release select or edit.
+      expect(await selected(page)).toEqual([])
+      await expect(page.locator(EDITOR)).toHaveCount(0)
+    }
+  })
+
   test('a drag to the edge scrolls on and takes the words it reaches', async ({ page }) => {
     const long = await seedPage(
       page,
