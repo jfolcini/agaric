@@ -537,6 +537,10 @@ describe('MarkdownReveal with the preference on', () => {
 
   it('orders markers sharing a position as the serializer writes them', () => {
     // Opens outermost first, closes innermost first.
+    const longer = createEditor('~~**one** two~~')
+    longer.commands.setTextSelection(2)
+    expect(longer.view.dom.textContent).toBe('~~**one** two~~')
+    longer.destroy()
     const nested = createEditor('***both***')
     nested.commands.setTextSelection(3)
     expect(markers(nested)).toEqual(['**', '*', '*', '**'])

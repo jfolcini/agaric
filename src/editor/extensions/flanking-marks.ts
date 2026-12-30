@@ -6,7 +6,16 @@
  * stored. The typed ones wait while code before them is still open (`` `a*b*c ``).
  */
 
-import { InputRule, type Mark, markInputRule, markPasteRule, PasteRule } from '@tiptap/core'
+import {
+  type ExtendedRegExpMatchArray,
+  InputRule,
+  type Mark,
+  markInputRule,
+  markPasteRule,
+  PasteRule,
+  type Range,
+} from '@tiptap/core'
+import type { MarkType } from '@tiptap/pm/model'
 import type { EditorState } from '@tiptap/pm/state'
 
 import { outsideUnclosedCode } from '@/editor/extensions/code-context'
@@ -72,26 +81,50 @@ function inAddress(state: EditorState, pos: number): boolean {
   return /https?:\/\/\S*$/i.test($pos.parent.textBetween(0, $pos.parentOffset, undefined, ' '))
 }
 
-/** `mark` with a typed and a pasted shortcut for each of its delimiter `runs` (`['**', '__']`). */
+/**
+ * The rule that turns `run` typed around text into the marks `types`. What is typed next has the
+ * marks the closing run was typed in, not those of the text it closes: `**bold *it***` ends both.
+ */
+function typedRule(run: string, types: readonly MarkType[]): InputRule {
+  const find = new RegExp(`${spanPattern(run)}$`)
+  const [first, ...others] = types as [MarkType, ...MarkType[]]
+  const rule = markInputRule({ find, type: first })
+  const handler = (props: {
+    state: EditorState
+    range: Range
+    match: ExtendedRegExpMatchArray
+  }) => {
+    const { state, range } = props
+    const text = props.match[1] ?? ''
+    if (inAddress(state, range.from) || !delimitersFlank(state, range, run, text)) return null
+    const typedIn = state.doc.resolve(range.to).marks()
+    if (rule.handler(props as Parameters<typeof rule.handler>[0]) === null) return null
+    for (const type of others) {
+      state.tr.addMark(range.from, range.from + text.length, type.create())
+    }
+    state.tr.setStoredMarks(typedIn.filter((mark) => !types.includes(mark.type)))
+    return undefined
+  }
+  return outsideUnclosedCode(new InputRule({ find, handler }))
+}
+
+/**
+ * `mark` with a typed and a pasted shortcut for each of its delimiter `runs` (`['**', '__']`).
+ * Bold's also type bold italic with one char more (`***both***`), which a paste reads as Markdown.
+ */
 export function withFlankingShortcuts<Options, Storage>(
   mark: Mark<Options, Storage>,
   runs: readonly string[],
 ): Mark<Options, Storage> {
   return mark.extend({
     addInputRules() {
-      return runs.map((run) => {
-        const rule = markInputRule({ find: new RegExp(`${spanPattern(run)}$`), type: this.type })
-        return outsideUnclosedCode(
-          new InputRule({
-            find: rule.find,
-            handler: (props) =>
-              !inAddress(props.state, props.range.from) &&
-              delimitersFlank(props.state, props.range, run, props.match[1] ?? '')
-                ? rule.handler(props)
-                : null,
-          }),
-        )
-      })
+      const italic = this.type.schema.marks['italic']
+      return runs.flatMap((run) => [
+        typedRule(run, [this.type]),
+        ...(this.name === 'bold' && italic
+          ? [typedRule(`${run}${run[0]}`, [this.type, italic])]
+          : []),
+      ])
     },
     addPasteRules() {
       // A match that does not flank is left as text; null instead would drop

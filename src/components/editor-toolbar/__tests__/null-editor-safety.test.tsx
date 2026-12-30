@@ -86,6 +86,7 @@ describe('#3056 — null-editor safety', () => {
         render(
           <FormatMenu
             editor={null as unknown as React.ComponentProps<typeof FormatMenu>['editor']}
+            onClose={vi.fn()}
           />,
         )
       }).not.toThrow()
@@ -95,6 +96,7 @@ describe('#3056 — null-editor safety', () => {
       render(
         <FormatMenu
           editor={null as unknown as React.ComponentProps<typeof FormatMenu>['editor']}
+          onClose={vi.fn()}
         />,
       )
       for (const key of [
@@ -117,6 +119,7 @@ describe('#3056 — null-editor safety', () => {
       const { container } = render(
         <FormatMenu
           editor={null as unknown as React.ComponentProps<typeof FormatMenu>['editor']}
+          onClose={vi.fn()}
         />,
       )
       expect(await axe(container)).toHaveNoViolations()

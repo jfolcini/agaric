@@ -353,6 +353,45 @@ for (const mode of MODES) {
       await expect.poll(() => kinds(page, pageId)).toEqual([plain('\\- m')])
     })
 
+    test('Ctrl+Shift+8 and Ctrl+Shift+7 make the line a bullet and a number', async ({ page }) => {
+      const pageId = await edit(page, mode, ['milk'])
+      // The key sends `*` with Shift on this layout.
+      await page.keyboard.press('Control+Shift+Digit8')
+      await expect.poll(() => kinds(page, pageId)).toEqual([bullet('milk')])
+      await page.keyboard.press('Control+Shift+Digit7')
+      await expect.poll(() => kinds(page, pageId)).toEqual([ordered('milk')])
+    })
+
+    test('***bold italic*** typed is both, and one Ctrl+Z gives the signs back', async ({
+      page,
+    }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('**now *here*** and ***both***', PACE)
+      const both = page.locator(`${editorOf(mode)} strong`, { hasText: 'both' })
+      await expect(both).toHaveCount(1)
+      await page.keyboard.press('Control+z')
+      await expect(both).toHaveCount(0)
+      await expect(page.locator(editorOf(mode)).first()).toContainText('***both***')
+      await page.keyboard.press('Control+y')
+      await expectStored(page, mode, pageId, ['**now *here*** and ***both***'])
+    })
+
+    test('a sign typed over a selected word formats it, and [[ looks its page up', async ({
+      page,
+    }) => {
+      const pageId = await edit(page, mode, ['buy milk now'])
+      for (const key of ['ArrowLeft', 'Shift+ArrowLeft']) {
+        for (let n = 0; n < 4; n += 1) await page.keyboard.press(key)
+      }
+      await page.keyboard.type('[[', PACE)
+      await expect(activeSuggestionPopup(page).getByText('milk').first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      // One undo gives the word back, still selected.
+      await page.keyboard.press('Control+z')
+      await page.keyboard.type('**', PACE)
+      await expectStored(page, mode, pageId, ['buy **milk** now'])
+    })
+
     test('- [ ] is a task and Enter goes on with a task', async ({ page }) => {
       const pageId = await editEmpty(page, mode)
       await page.keyboard.type('- [ ] call', PACE)
