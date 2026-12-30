@@ -14,8 +14,12 @@ on:
   push:
     branches: [main]
     tags-ignore: ['**']
+  # A draft runs nothing here, in `e2e-tauri-weekly.yml`, `codeql.yml` or
+  # `mutation-pr.yml`: its jobs skip, converting a PR to a draft cancels the run
+  # in flight through the group below, and marking it ready starts one.
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 # A newer push to a PR cancels its superseded run: a stale head is worth
 # nothing. On `main` the group is the run's own, so this cancels nothing there;
@@ -61,6 +65,7 @@ jobs:
   # docs-only PRs still benefit from.
   # ---------------------------------------------------------------------------
   validate:
+    if: ${{ !github.event.pull_request.draft }}
     # A PR's run gets a group of its own: in the shared one it would replace
     # `main`'s waiting run, and the workflow's group already cancels it.
     # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
