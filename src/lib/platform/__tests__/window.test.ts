@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '@/lib/logger'
-import { setWebviewZoom } from '@/lib/platform/window'
+import { quitApp, rememberWindowBackground, setWebviewZoom } from '@/lib/platform/window'
 
 const mockSetZoom = vi.fn()
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({ setZoom: mockSetZoom }),
 }))
+const mockEmit = vi.fn((..._args: unknown[]) => Promise.resolve())
+vi.mock('@tauri-apps/api/event', () => ({ emit: (...args: unknown[]) => mockEmit(...args) }))
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
@@ -54,5 +56,25 @@ describe('setWebviewZoom', () => {
     await setWebviewZoom(1.5)
 
     expect(mockSetZoom).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the backend is told', () => {
+  beforeEach(() => mockEmit.mockClear())
+  afterEach(() => {
+    document.body.style.removeProperty('background-color')
+  })
+
+  it('is asked to quit', () => {
+    quitApp()
+    expect(mockEmit).toHaveBeenCalledExactlyOnceWith('tray-quit')
+  })
+
+  it('hears the background on screen, and nothing where there is none', () => {
+    rememberWindowBackground()
+    expect(mockEmit).not.toHaveBeenCalled()
+    document.body.style.backgroundColor = 'rgb(18, 20, 24)'
+    rememberWindowBackground()
+    expect(mockEmit).toHaveBeenCalledExactlyOnceWith('window-background', [18, 20, 24])
   })
 })

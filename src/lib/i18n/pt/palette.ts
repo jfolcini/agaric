@@ -63,6 +63,7 @@ export const palette: Record<string, string> = {
   'palette.keywords.copyMarkdown': 'exportar',
   'palette.keywords.shortcuts': 'ajuda teclas',
   'palette.cmdCreateNewPage': 'Criar nova página',
+  'palette.cmdQuit': 'Sair do Agaric',
   'palette.cmdNewMeeting': 'Nova reunião',
   'palette.cmdGoToToday': 'Ir para hoje',
   'palette.cmdToggleSidebar': 'Alternar barra lateral',

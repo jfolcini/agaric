@@ -53,6 +53,7 @@ import {
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
 import { isMac } from '@/lib/platform'
+import { quitApp } from '@/lib/platform/window'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
 import { closePalette } from '@/stores/close-palette'
@@ -387,6 +388,14 @@ function tryCreateNewPage(e: KeyboardEvent): boolean {
   return true
 }
 
+/** `quitApp` — end the app, over a window and while typing too. */
+function tryQuit(e: KeyboardEvent): boolean {
+  if (!matchesShortcutBinding(e, 'quitApp')) return false
+  e.preventDefault()
+  quitApp()
+  return true
+}
+
 /**
  * `interfaceZoomIn` / `interfaceZoomOut` / `interfaceZoomReset` (Ctrl+= / Ctrl+-
  * / Ctrl+0) step the interface zoom. They fire while typing too, as a
@@ -513,7 +522,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
 
   // ── Global shortcuts (findInPage, focusSearch, runLastCommand, paletteOpen,
   //    quickSwitcher, commandPalette, Back / Forward, interface zoom, Focus mode,
-  //    openSettings, createNewPage) ──
+  //    openSettings, createNewPage, quitApp) ──
   // All go through matchesShortcutBinding so rebinding in Settings takes
   // Effect. Each shortcut's action lives in a module-level `try*`
   // helper that returns true once it consumes the event, keeping this
@@ -523,7 +532,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       // Ignore auto-repeat so holding the shortcut doesn't
       // re-fire view changes / new-page creation on every keypress.
       if (e.repeat) return
-      if (tryInterfaceZoom(e)) return
+      if (tryInterfaceZoom(e) || tryQuit(e)) return
       if (isPageCovered() && !opensPaletteOverWindow(e)) {
         dropAppChord(e)
         return
