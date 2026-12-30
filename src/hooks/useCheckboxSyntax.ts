@@ -75,7 +75,12 @@ export function useCheckboxSyntax({
           },
           commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
             // The state and the style it takes off are one undo entry.
-            const cleared = held !== null || state === null ? [] : await clearListStyles([blockId])
+            // Either alone can mislead: a checkbox typed after this one fills `held`, and a list
+            // marker typed before it has taken off what `before` shows.
+            const cleared =
+              (before !== null && held !== null) || state === null
+                ? []
+                : await clearListStyles([blockId])
             const { rootParentId } = pageStore.getState()
             if (rootParentId) {
               useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])
