@@ -98,7 +98,7 @@ test.describe('the journal’s titles @journal', () => {
     // The day's own, beside its tasks and over them, is in `journal-day-beside.spec.ts`.
     await openMode(page, 'Weekly view')
     expect((await boxOf(title(page))).x).toBe(
-      (await boxOf(page.getByText('Mon, Nov 23, 2026', { exact: true }))).x,
+      (await boxOf(page.getByText('Mon, Nov 23', { exact: true }))).x,
     )
     await openMode(page, 'Monthly view')
     expect((await boxOf(title(page))).x).toBe((await boxOf(page.getByRole('grid'))).x)
