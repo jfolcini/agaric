@@ -6,16 +6,26 @@
  * DOM whenever the scene changes, and only for the connectors whose cards moved or grew, so a
  * drag frame renders nothing in React. Not culled: the SVG moves with the world, so a pan costs
  * it nothing, and it draws at every tier. It takes no pointer events: a click finds a connector
- * by its distance (`CanvasStore.edgeAt`). The selected connector is ringed like a selected card:
+ * by its distance (`CanvasStore.edgeAt`), and so does the mouse over it, which gets a hand and the
+ * line a little thicker. The selected connector is ringed like a selected card:
  * a gap and a ring of one width on screen whatever the zoom (`--canvas-zoom`).
  */
 
+import { zoomTransform } from 'd3-zoom'
 import type React from 'react'
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
-import { connectorPaths } from '@/components/canvas/engine/geometry'
+import { CONNECTOR_REACH, connectorPaths } from '@/components/canvas/engine/geometry'
 import { drawnEdges, type SceneCard, type SceneEdge } from '@/components/canvas/engine/scene'
 import type { CanvasStore, EdgeEnds } from '@/components/canvas/engine/store'
+import { labelUnder, worldAt } from '@/components/canvas/engine/useConnectSession'
 import type { CanvasEdge } from '@/lib/canvas-props'
 import { cn } from '@/lib/utils'
 
@@ -55,6 +65,41 @@ function useSelectedEdge(store: CanvasStore): EdgeEnds | null {
   return useSyncExternalStore(subscribe, () => store.selectedEdge)
 }
 
+const sameEnds = (a: EdgeEnds | null, b: EdgeEnds | null): boolean =>
+  a?.source === b?.source && a?.target === b?.target
+
+/** The connector a click of the mouse would select where it is now; `data-on-connector` says so. */
+function useHoveredEdge(
+  store: CanvasStore,
+  viewportRef: React.RefObject<HTMLDivElement | null>,
+): EdgeEnds | null {
+  const [hovered, setHovered] = useState<EdgeEnds | null>(null)
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const over = (e: PointerEvent): EdgeEnds | null => {
+      // A finger hovers over nothing, and a button held is a gesture's.
+      if (e.pointerType !== 'mouse' || e.buttons !== 0) return null
+      if (e.target !== viewport) return labelUnder(e.target as Element)
+      const reach = CONNECTOR_REACH / zoomTransform(viewport).k
+      return store.edgeAt(worldAt(viewport, e.clientX, e.clientY), reach)
+    }
+    const show = (edge: EdgeEnds | null): void => {
+      viewport.toggleAttribute('data-on-connector', edge !== null)
+      setHovered((held) => (sameEnds(held, edge) ? held : edge))
+    }
+    const onMove = (e: PointerEvent): void => show(over(e))
+    const onLeave = (): void => show(null)
+    viewport.addEventListener('pointermove', onMove)
+    viewport.addEventListener('pointerleave', onLeave)
+    return () => {
+      viewport.removeEventListener('pointermove', onMove)
+      viewport.removeEventListener('pointerleave', onLeave)
+    }
+  }, [store, viewportRef])
+  return hovered
+}
+
 /** The selection ring's paths, under the line: its outer edge, then the gap inside it. */
 const RING = [
   { stroke: 'var(--primary)', screenPx: 6 },
@@ -71,10 +116,12 @@ interface DrawnAt {
 
 export interface EdgesLayerProps {
   store: CanvasStore
+  viewportRef: React.RefObject<HTMLDivElement | null>
 }
 
-export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
+export function EdgesLayer({ store, viewportRef }: EdgesLayerProps): React.ReactElement {
   const edges = useDrawnEdges(store)
+  const hovered = useHoveredEdge(store, viewportRef)
   const selected = useSelectedEdge(store)
   const svgRef = useRef<SVGSVGElement>(null)
 
@@ -117,7 +164,8 @@ export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
       height="1"
     >
       {edges.map(({ source, target, edge }) => {
-        const isSelected = selected?.source === source && selected.target === target
+        const isSelected = sameEnds(selected, { source, target })
+        const isHovered = sameEnds(hovered, { source, target })
         return (
           <g
             key={`${source}>${target}`}
@@ -130,6 +178,7 @@ export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
             data-ends={edge.ends ?? 'end'}
             data-line={edge.line ?? 'solid'}
             data-selected={isSelected ? '' : undefined}
+            data-hovered={isHovered ? '' : undefined}
           >
             {isSelected &&
               RING.map(({ stroke, screenPx }) => (
@@ -147,7 +196,7 @@ export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
               data-part="line"
               fill="none"
               stroke="currentColor"
-              strokeWidth={2}
+              strokeWidth={isHovered ? 3 : 2}
               strokeLinecap="round"
               strokeDasharray={edge.line === undefined ? undefined : DASHES[edge.line]}
             />

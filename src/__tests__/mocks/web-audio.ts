@@ -50,6 +50,13 @@ export class FakeAudioContext {
   createMediaStreamSource(_stream: MediaStream) {
     return this.source
   }
+
+  /** Whether it only measures the level, where a recorder's encodes. */
+  measures = false
+  createAnalyser() {
+    this.measures = true
+    return { fftSize: 32, getFloatTimeDomainData: () => {} }
+  }
 }
 
 export class FakeAudioWorkletNode {

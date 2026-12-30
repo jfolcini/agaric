@@ -58,6 +58,7 @@ test('adds a block when the button is clicked while an empty block is being edit
   const addBlock = page.getByRole('button', { name: /add block/i }).first()
   const editor = page.getByRole('textbox', { name: 'Block editor' })
   const rows = page.locator('[data-testid="sortable-block"]')
+  await expect(rows.first()).toBeVisible()
   const seeded = await rows.count()
 
   await addBlock.click()

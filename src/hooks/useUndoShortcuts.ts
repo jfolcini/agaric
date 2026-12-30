@@ -179,13 +179,14 @@ const blocksOf = (pageId: string) => getPageStore(pageId)?.getState().blocksById
 
 /** `what` names the step, and `text`, the block's, tells which block it was. */
 function stepMessage(step: HistoryStep, direction: Direction, text: string): string {
-  if (step.changeCount > 1) {
+  if (step.name === undefined && step.changeCount > 1) {
     return translate(`${direction}.changes`, { count: step.changeCount })
   }
-  const what = translate(`${direction}.op.${snakeToCamel(step.changeType)}`, {
+  const what = translate(`${direction}.op.${step.name ?? snakeToCamel(step.changeType)}`, {
     defaultValue: translate(direction === 'undo' ? 'undo.undoneMessage' : 'undo.redoneMessage'),
   })
-  return text === '' ? what : translate('undo.named', { what, text })
+  // A step on several blocks is named by none of them.
+  return text === '' || step.blockIds.length > 1 ? what : translate('undo.named', { what, text })
 }
 
 /** The title of `pageId`, shortened to fit a message; none while it is not known. */

@@ -26,6 +26,7 @@ const BOARD = 'Canvas board'
 const EMPTY = 'Empty canvas board'
 const TIERED = 'Tiered canvas board'
 const WIDE = 'Wide canvas board'
+const OVERLAP = 'Canvas overlap board'
 const TALL = 'Tall canvas board'
 const TASKS = 'Task canvas board'
 /** In sibling order: two placed far apart, then one with no rect. */
@@ -120,6 +121,9 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     // Sibling order, and the nested block is not a card.
     await expect(cards(page)).toHaveText(CARD_TEXTS)
     await expect(viewport(page).getByText(NESTED)).toHaveCount(0)
+    // The page's title starts where the canvas does, not at the reading width in the middle.
+    const title = await box(page.locator('.page-header'))
+    expect(Math.round(title.x)).toBe(Math.round((await box(viewport(page))).x))
     // The board opens fitted.
     await expect.poll(() => cardsInView(page)).toBe(3)
 
@@ -255,6 +259,7 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     // A board narrower than the viewport opens at 100 %: fitting it never enlarges it.
     await expect.poll(zoom).toBe(1)
     await expect(page.getByTestId('canvas-zoom-actual')).toBeDisabled()
+    await expect(page.getByTestId('canvas-zoom-actual')).toHaveText('100%')
     await expect(detail).toHaveText('Bold detail')
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
 
@@ -263,6 +268,7 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     // Each step is ×1.3: four steps out land at 35 %, under the far tier's 45 %.
     for (let i = 0; i < 4; i++) await page.keyboard.press('-')
     await expect.poll(zoom).toBe(0.35)
+    await expect(page.getByTestId('canvas-zoom-actual')).toHaveText('35%')
     await expect(first).toHaveText('Alpha card')
     await expect(detail).toHaveCount(0)
 
@@ -285,6 +291,42 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await page.keyboard.press('+')
     await expect.poll(zoom).toBe(0.59)
     await expect(detail).toHaveText('Bold detail')
+  })
+
+  test('a selected card shows over the one it overlaps, and under the labels', async ({ page }) => {
+    const pageId = await seedCanvasPage(page, OVERLAP)
+    const under = await seedBlock(page, pageId, 'Under card')
+    const over = await seedBlock(page, pageId, 'Over card')
+    for (const [blockId, key, value] of [
+      [under, 'canvas_rect', '[0,0,240,120]'],
+      [over, 'canvas_rect', '[120,60,240,120]'],
+      [under, `canvas_edge_${over}`, '{"label":"causes"}'],
+    ] as const) {
+      await ipc(page, 'set_property', { blockId, key, value: text(value) })
+    }
+    await openPage(page, OVERLAP)
+    await expect(cards(page)).toHaveCount(2)
+    /** The card on top where the two overlap, clear of the label. */
+    const onTop = async () => {
+      const { x, y } = await box(card(page, 'Over card'))
+      return await page.evaluate(
+        ([atX, atY]) =>
+          document.elementFromPoint(atX, atY)?.closest('[data-testid="canvas-card"]')?.textContent,
+        [x + 10, y + 10] as const,
+      )
+    }
+    expect(await onTop()).toBe('Over card')
+
+    await card(page, 'Under card').click({ position: { x: 40, y: 30 } })
+
+    await expect.poll(onTop).toBe('Under card')
+    const label = page.getByTestId('canvas-edge-label')
+    const { x, y, width, height } = await box(label)
+    const seen = await page.evaluate(
+      ([atX, atY]) => document.elementFromPoint(atX, atY)?.textContent,
+      [x + width / 2, y + height / 2] as const,
+    )
+    expect(seen).toBe('causes')
   })
 
   test('a card far outside the viewport is not drawn, and Fit draws it again', async ({ page }) => {
