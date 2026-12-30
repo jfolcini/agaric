@@ -124,7 +124,7 @@ test.describe('Block navigation @editor', () => {
     await openPage(page, 'Getting Started')
 
     await focusBlock(page, 0)
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
     await page.keyboard.press('ArrowDown')
 
     await expect(editorOf(page, SEED_IDS.BLOCK_GS_2)).toBeFocused()

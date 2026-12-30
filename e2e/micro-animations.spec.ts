@@ -300,22 +300,32 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
   test('the Month view pages to the next month at once, never through the loading skeleton @journal', async ({
     page,
   }) => {
-    // Counts the journal-range answers the app has received.
+    // Keeps the journal ranges the app has been answered.
     await page.evaluate(() => {
       const w = window as unknown as {
-        __rangeAnswers: number
+        __answeredRanges: { startDate: string; endDate: string }[]
         __TAURI_INTERNALS__: { invoke: (...a: unknown[]) => Promise<unknown> }
       }
       const invoke = w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__)
-      w.__rangeAnswers = 0
+      w.__answeredRanges = []
       w.__TAURI_INTERNALS__.invoke = async (...a: unknown[]) => {
         const answer = await invoke(...a)
-        if (a[0] === 'list_journal_pages_in_range') w.__rangeAnswers++
+        if (a[0] === 'list_journal_pages_in_range')
+          w.__answeredRanges.push(a[1] as { startDate: string; endDate: string })
         return answer
       }
     })
-    const answers = () =>
-      page.evaluate(() => (window as unknown as { __rangeAnswers: number }).__rangeAnswers)
+    const isAnswered = (offset: number) =>
+      page.evaluate((months) => {
+        const now = new Date()
+        const day = (date: number) =>
+          new Date(Date.UTC(now.getFullYear(), now.getMonth() + months, date))
+            .toISOString()
+            .slice(0, 10)
+        return (
+          window as unknown as { __answeredRanges: { startDate: string; endDate: string }[] }
+        ).__answeredRanges.some((r) => r.startDate <= day(1) && r.endDate >= day(28))
+      }, offset)
     const monthLabel = (offset: number) => {
       const now = new Date()
       return new Date(now.getFullYear(), now.getMonth() + offset, 1).toLocaleDateString('en-US', {
@@ -325,11 +335,10 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     }
     await page.getByRole('tab', { name: 'Monthly view' }).click()
     await expect(page.getByRole('grid', { name: 'Monthly calendar' })).toBeVisible()
-    const before = await answers()
     await page.getByRole('button', { name: 'Next month' }).click()
     await expect(page.getByTestId('date-display')).toHaveText(monthLabel(1))
     // The month after it has been asked for and answered.
-    await expect.poll(answers).toBeGreaterThan(before)
+    await expect.poll(() => isAnswered(2)).toBe(true)
 
     const skeletonFrames = await page.evaluate(
       () =>
