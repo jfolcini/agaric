@@ -39,7 +39,7 @@ A phone layout does not offer it, and narrowing the window to one turns it off.
 A `Shift+click` on a page link, block reference or tag, in a block, in page mode or in a canvas card, on a page's name where a list shows it, on a bookmark or on a recent page, opens its page in a **side pane** beside the current view, which stays editable.
 The block menu of a page link offers the same as *Open in side pane*, right after *Open in new tab*, so the keyboard reaches it too.
 The pane holds one page: opening another replaces it.
-A tag shows what it is on, as its page does.
+A tag shows what it is on; the notes on a tag are on its own page only.
 Its text cannot be edited, but a task's checkbox there works, since it changes no text: ticking it completes the task, and the view moves with it.
 Its title is a button: a click opens the page in the view and closes the pane, and `Ctrl+click` or a middle click opens it in a tab behind.
 Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.

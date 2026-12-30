@@ -665,7 +665,12 @@ export const useTabsStore = create<TabsStore>()(
             ? state.closedTabs
             : [
                 ...state.closedTabs,
-                { tab: closing, index: tabIndex, spaceKey: activeSpaceKey() },
+                {
+                  tab: closing,
+                  // Its place among the tabs that hold a page: reopening drops the empty one.
+                  index: tabs.slice(0, tabIndex).filter(holdsPage).length,
+                  spaceKey: activeSpaceKey(),
+                },
               ].slice(-MAX_CLOSED_TABS)
 
         if (tabs.length <= 1) {

@@ -23,7 +23,7 @@ import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
-import { useTabsStore } from '@/stores/tabs'
+import { type Tab, useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
@@ -690,6 +690,21 @@ describe('useAppKeyboardShortcuts — tab shortcuts', () => {
     fireEvent.keyDown(window, { key: '1', ctrlKey: true })
     expect(useNavigationStore.getState().currentView).toBe('page-editor')
     expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['A'])
+  })
+
+  it('Ctrl+W leaves an empty tab the bar does not show, and closes the page beside it once in front', () => {
+    seedThreeTabs()
+    const [, b] = useTabsStore.getState().tabs
+    const tabs = [{ id: 'empty', pageStack: [], label: '' }, b as Tab]
+    useTabsStore.setState({ tabs, tabsBySpace: { SPACE_PERSONAL: tabs } })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+
+    fireEvent.keyDown(window, { key: 'w', ctrlKey: true })
+    expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['', 'B'])
+
+    useTabsStore.getState().switchTab(1)
+    fireEvent.keyDown(window, { key: 'w', ctrlKey: true })
+    expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual([''])
   })
 
   it('Ctrl+Shift+T reopens the tab Ctrl+W closed, on its page and at its place', () => {

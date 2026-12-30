@@ -19,7 +19,7 @@
 
 import type { Rect } from '@floating-ui/dom'
 import { getMarkRange, posToDOMRect } from '@tiptap/core'
-import type { NodeSelection, Selection } from '@tiptap/pm/state'
+import type { Selection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
@@ -72,11 +72,13 @@ export function belowEditingToolbar(): Rect {
   return { x: 0, y: top, width: window.innerWidth, height: window.innerHeight - top }
 }
 
-/** A `((ref))` or `#tag` chip alone: a web address would take its place. */
-function isReferenceChip(selection: Selection): boolean {
+/** A `((ref))` or `#tag` chip alone, which takes no web address. */
+function isReferenceChip({ $from, to }: Selection): boolean {
+  const chip = $from.nodeAfter
   return (
-    'node' in selection &&
-    ['block_ref', 'tag_ref'].includes((selection as NodeSelection).node.type.name)
+    chip !== null &&
+    ['block_ref', 'tag_ref'].includes(chip.type.name) &&
+    $from.pos + chip.nodeSize === to
   )
 }
 

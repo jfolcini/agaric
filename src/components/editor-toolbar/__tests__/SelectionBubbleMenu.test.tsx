@@ -257,7 +257,7 @@ function makeEditor() {
         resolve: mockResolve,
         textBetween: mockTextBetween,
       },
-      selection: { from: 0, to: 0 },
+      selection: { from: 0, to: 0, $from: { pos: 0, nodeAfter: null } },
     },
     schema: {
       marks: {
@@ -728,7 +728,7 @@ describe('SelectionBubbleMenu', () => {
     })
 
     it('opens empty on plain text after it was dismissed on a link', () => {
-      const selection = { from: 3, to: 7 }
+      const selection = { from: 3, to: 7, $from: { pos: 3, nodeAfter: null } }
       const editor = Object.assign(makeEditor() as object, {
         state: { doc: { resolve: mockResolve, textBetween: mockTextBetween }, selection },
       }) as never
@@ -754,7 +754,7 @@ describe('SelectionBubbleMenu', () => {
       expect(popover).toHaveAttribute('data-is-editing', 'false')
       expect(popover).toHaveAttribute('data-initial-url', '')
       expect(popover).toHaveAttribute('data-initial-label', 'plain')
-      expect(popover).toHaveAttribute('data-saved-selection', JSON.stringify(selection))
+      expect(popover).toHaveAttribute('data-saved-selection', JSON.stringify({ from: 3, to: 7 }))
     })
 
     it('opens from its button on a link with the link, all of it selected', () => {
@@ -803,7 +803,7 @@ describe('SelectionBubbleMenu', () => {
         view: { dom },
         state: {
           doc: { resolve: mockResolve, textBetween: () => 'next link' },
-          selection: { from: 2, to: 2 },
+          selection: { from: 2, to: 2, $from: { pos: 2, nodeAfter: null } },
         },
         getAttributes: () => ({ href: 'https://next.example' }),
       }) as never
@@ -836,17 +836,19 @@ describe('SelectionBubbleMenu', () => {
     })
 
     it.each([
-      ['block_ref', 'false'],
-      ['tag_ref', 'false'],
-      ['block_link', 'true'],
-    ])('Ctrl+K on a selected %s chip: the form is open: %s', (name, open) => {
+      ['block_ref', 2, 'false'],
+      ['tag_ref', 2, 'false'],
+      ['block_link', 2, 'true'],
+      ['block_ref', 9, 'true'],
+    ])('Ctrl+K on a %s chip selected as far as %s: the form is open: %s', (name, to, open) => {
       const editor = makeEditor() as { state: { selection: object } }
-      editor.state.selection = { from: 1, to: 2, node: { type: { name } } }
+      const nodeAfter = { type: { name }, nodeSize: 1 }
+      editor.state.selection = { from: 1, to, $from: { pos: 1, nodeAfter } }
       render(<SelectionBubbleMenu editor={editor as never} />)
 
       act(() => {
         mockEditorDom.dispatchEvent(
-          new CustomEvent('open-link-popover', { detail: { from: 1, to: 2 } }),
+          new CustomEvent('open-link-popover', { detail: { from: 1, to } }),
         )
       })
 
