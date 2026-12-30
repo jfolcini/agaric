@@ -191,8 +191,7 @@ export const editor: Record<string, string> = {
   // Translators: inserting a template (a page whose blocks are copied in) with the /template
   // command. Toasts, except templatePicker (name of the popup list of templates) and
   // manageTemplates (its last row). templateLoadFailed also shows in the Templates view.
-  // Translators: "template" and "true" are a property name and value typed as is: keep them in
-  // English.
+  // Translators: "Use as template" is pageHeader.saveAsTemplate, word for word.
   'slash.noTemplates':
     'No templates in this space yet. In a page’s menu (⋮), choose Use as template.',
   'slash.templateLoadFailed': 'Failed to load templates',

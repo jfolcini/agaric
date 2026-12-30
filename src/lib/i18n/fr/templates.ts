@@ -38,7 +38,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Nom du jour actuel (p. ex. lundi)',
   'templates.variableMonth': 'Nom du mois actuel (p. ex. juin)',
   'templates.variableIsoweek': 'Numéro de semaine ISO',
-  'templates.variableCursor': 'Où commence le curseur, dans le jour ou la page que crée le modèle',
+  'templates.variableCursor': 'Où commence le curseur',
   'templates.variableRecording':
     'Sur un bloc à part, là où une nouvelle réunion place son enregistrement\u00A0; les autres insertions l’omettent',
   'templates.variablesMore': '+{{n}} autres',

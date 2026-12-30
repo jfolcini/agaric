@@ -39,8 +39,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Name des aktuellen Wochentags (z. B. Montag)',
   'templates.variableMonth': 'Name des aktuellen Monats (z. B. Juni)',
   'templates.variableIsoweek': 'ISO-Kalenderwoche',
-  'templates.variableCursor':
-    'Wo die Schreibmarke beginnt, auf dem Tag oder der Seite aus der Vorlage',
+  'templates.variableCursor': 'Wo die Schreibmarke beginnt',
   'templates.variableRecording':
     'Allein in einem Block: Dort fügt ein neues Meeting seine Aufnahme ein; beim sonstigen Einfügen wird er weggelassen',
   'templates.variablesMore': '+{{n}} weitere',

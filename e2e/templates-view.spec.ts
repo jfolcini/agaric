@@ -90,7 +90,10 @@ test('creates a page template and opens it, and refuses a title already taken un
   ).toHaveAccessibleDescription('A page titled "Weekly Retro" already exists in this space')
   await expect(templateRow(page, 'Weekly Retro')).toHaveCount(1)
 
-  // All of the row opens it, its very edge too.
+  // The ⓘ in the row is its own button. All else of the row opens the template, its very edge too.
+  await page.getByRole('button', { name: 'About the template type of Weekly Retro' }).click()
+  await expect(activePopover(page)).toBeVisible()
+  await page.keyboard.press('Escape')
   await templateRow(page, 'Weekly Retro').click({ position: { x: 3, y: 3 } })
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
 })
@@ -199,5 +202,9 @@ test.describe('Templates view on a phone @pages @mobile', () => {
       Math.abs(createBox.y + createBox.height / 2 - (inputBox.y + inputBox.height / 2)),
     ).toBeLessThanOrEqual(1)
     expect(createBox.x).toBeGreaterThanOrEqual(inputBox.x + inputBox.width)
+    // The row's room is the name's.
+    const row = templateRow(page, 'Meeting Notes Template')
+    await expect(row).toBeVisible()
+    await expect(row.getByText('Page template', { exact: true })).toBeHidden()
   })
 })

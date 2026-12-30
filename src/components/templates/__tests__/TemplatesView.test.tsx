@@ -31,6 +31,7 @@ import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { useNavigationStore } from '@/stores/navigation'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -383,7 +384,10 @@ describe('TemplatesView', () => {
       // In the field they are the text's own.
       await user.keyboard('o{Home}')
       expect(search).toHaveFocus()
-      await user.keyboard('{End}{ArrowUp}')
+      expect(fireEvent.keyDown(search, { key: 'ArrowUp' })).toBe(true)
+      // So is an arrow with a key held, and one among the candidates of an IME.
+      expect(fireEvent.keyDown(search, { key: 'ArrowDown', shiftKey: true })).toBe(true)
+      expect(fireEvent.keyDown(search, { key: 'ArrowDown', isComposing: true })).toBe(true)
       expect(search).toHaveFocus()
     })
 
@@ -1227,6 +1231,8 @@ describe('TemplatesView', () => {
           { pageId: 'T_NEW', title: 'My Template' },
         ]),
       )
+      // The side pane asks the store for its heading.
+      expect(useResolveStore.getState().resolveTitle('T_NEW')).toBe('My Template')
       expect(useNavigationStore.getState().currentView).toBe('page-editor')
     })
 

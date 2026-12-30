@@ -15,3 +15,9 @@ Asked: the entries of #8048 for Quick capture and templates, first half: the tem
 
 - The row's button covers the row with its `::after`, so what stands after it and has to be pressed needs a position of its own (`relative`), and a browser test cannot click the badge: Playwright says the button takes the click.
 - The filled look is three variants of `Button`. A picture with `forcedColors: 'active'` showed that the first try had left out the default one.
+- A page made outside *New page* has to tell the resolve store its name, or the side pane's heading is its raw id. The review found it by Shift+click on a fresh template.
+- A list's own arrow keys leave alone an arrow among the candidates of an input method, and one with a key held.
+
+## Reds
+
+`node scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test>`, each red at the assertion named for it: the row's Home and End guards, its ArrowUp guard, the input method and modifier guards, the name told to the store (Templates and Settings), `isTagPage` on its way to the menu, the mark in the tag row and in its tags section.

@@ -63,7 +63,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Current day name (e.g. Monday)',
   'templates.variableMonth': 'Current month name (e.g. June)',
   'templates.variableIsoweek': 'ISO week number',
-  'templates.variableCursor': 'Where the caret starts, on the day or page the template makes',
+  'templates.variableCursor': 'Where the caret starts',
   'templates.variableRecording':
     'On a block of its own, where a new meeting puts its recording; other inserts leave it out',
   // Translators: After the first placeholders shown in the Templates view, how many more the ⓘ

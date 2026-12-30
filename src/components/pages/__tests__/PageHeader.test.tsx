@@ -1586,6 +1586,15 @@ describe('PageHeader editing mode on a phone (#5691)', () => {
     return screen.findByRole('menu', { name: t('pageHeader.pageActions') })
   }
 
+  it('offers no template in the menu of a tag’s page', async () => {
+    const user = userEvent.setup()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" isTagPage />)
+    const menu = await openPageActions(user)
+    expect(
+      within(menu).queryByRole('menuitem', { name: t('pageHeader.saveAsTemplate') }),
+    ).toBeNull()
+  })
+
   it('puts the bookmark and the menu in the top bar, once each, and the title in the page', () => {
     renderPageHeader(
       <ViewHeaderOutletProvider>

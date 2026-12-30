@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { SearchInput } from '@/components/ui/search-input'
+import { hasModifier } from '@/hooks/useListKeyboardNavigation'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { useRetainedText } from '@/hooks/useRetainedText'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -40,6 +41,7 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
 import { type ListedTemplate, loadListedTemplates } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { withoutStep } from '@/stores/undo'
@@ -70,6 +72,8 @@ const SHOWN_VARIABLES = 2
 
 /** The arrow keys, Home and End go from a template to the next one; the search field is above the first. */
 function moveBetweenTemplates(e: React.KeyboardEvent<HTMLElement>): void {
+  // An arrow among an IME's candidates is the IME's.
+  if (e.nativeEvent.isComposing || hasModifier(e)) return
   const target = e.target as HTMLElement
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-template]')]
   const at = rows.indexOf(target)
@@ -164,6 +168,7 @@ export function TemplatesView(): React.ReactElement {
       // `setProperty` below fails, the page still exists as an ordinary page
       // and a warm picker cache should still know about it.
       notifyPageAdded(newId, name, activeSpaceId)
+      useResolveStore.getState().set(newId, name, false)
       unwrap(
         await commands.setProperty(newId, 'template', {
           value_text: 'true',

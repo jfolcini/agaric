@@ -93,11 +93,9 @@ test.describe('page creation routes through create_page_in_space @spaces @boot @
     const createBtn = page.getByRole('button', { name: /create template/i })
     await createBtn.click()
 
-    // The new template appears in the Templates list (handleCreateTemplate
-    // optimistically prepends it to the rendered list).
-    await expect(page.getByText('Project Brief Template').first()).toBeVisible()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Project Brief Template')
 
-    // And it surfaces in the PageBrowser list scoped to the active space —
+    // It surfaces in the PageBrowser list scoped to the active space —
     // proving the new page carries its space
     // (regression net: pre-fix, this assertion failed because the
     // template page was unscoped and the scoped `list_blocks` skipped it).

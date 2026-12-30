@@ -38,7 +38,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Nombre del día actual (p. ej., lunes)',
   'templates.variableMonth': 'Nombre del mes actual (p. ej., junio)',
   'templates.variableIsoweek': 'Número de semana ISO',
-  'templates.variableCursor': 'Dónde empieza el cursor en el día o la página que crea la plantilla',
+  'templates.variableCursor': 'Dónde empieza el cursor',
   'templates.variableRecording':
     'En un bloque propio, donde una reunión nueva coloca su grabación; las demás inserciones lo omiten',
   'templates.variablesMore': '+{{n}} más',
