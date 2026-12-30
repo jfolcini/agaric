@@ -1,6 +1,6 @@
 ---
 name: ship-issue
-description: Ships one Agaric issue as one PR, built in this session — premise check, red test, build, an independent review-branch run, fixes, a ready PR, the reviewer bot's notes, merge. Use when the user types /ship-issue with an issue number or a brief. It pushes and merges, so it starts only on that request; a sweep across several issues is batch-issues.
+description: Ships one Agaric issue as one PR, built in this session — premise check, red test, build, an independent review-branch run, fixes, a ready PR, the reviewer bot's notes, merge, closing out the issue. Use when the user types /ship-issue with an issue number or a brief. It pushes and merges, so it starts only on that request; a sweep across several issues is batch-issues.
 disable-model-invocation: true
 argument-hint: <issue-number | brief>
 ---
@@ -21,6 +21,7 @@ The item is `$ARGUMENTS`: one item, one PR, built here rather than by subagents.
 
    Done when the report is in hand.
 7. **Fix.** Give every finding, blocking or not, its disposition under agaric-pr § Disposing of a finding, and record each in the session log. Push once. Send the same subagent (SendMessage) each finding whose fix changed behaviour for a second look. Done when every finding has its disposition, the push is confirmed, and any second look came back clean.
-8. **Open the PR.** agaric-pr § Open the PR, ready for review; its body lists the reds, the edited assertions and the reviewer's findings with their dispositions. In a cloud session, subscribe to the PR's activity. Done when the PR exists and `in-progress` is off the issue.
+8. **Open the PR.** agaric-pr § Open the PR, ready for review; its body lists the reds, the edited assertions and the reviewer's findings with their dispositions. Start agaric-pr § Watch your PR; in a cloud session, also subscribe to the PR's activity. Done when the PR exists, its watch runs and `in-progress` is off the issue.
 9. **Bot notes.** agaric-pr § The reviewer bot's notes. Done when its first review is answered by one push with `re-review`, or it had no notes, or it skipped the diff.
 10. **Merge.** agaric-pr § Merge. Done when `just merge-ready <pr> --merge` prints `merged #<pr>`.
+11. **Close out.** Wait for the first run on `main` that contains your merge; if your change made it red, fix that first (agaric-pr § Merge). On the issue, tick the entries that merged with the PR's number and give each one you left out its reason: read the body again just before the PATCH and change only your lines. Close it when no entry is open. A check that needs a real device goes on #6513 (Android), #6514 (macOS), #6515 (Windows) or #7715 (Linux). Done when `main` is green with your merge and the issue says what is true.

@@ -47,6 +47,7 @@ function Table({ canSort = true, canMove = true }): React.ReactElement {
               sort={sorted}
               onSort={canSort ? setSorted : undefined}
               onColumns={onColumns}
+              isNumber={() => false}
             />
           </tr>
         </thead>

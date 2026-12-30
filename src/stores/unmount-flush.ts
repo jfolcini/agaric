@@ -29,6 +29,7 @@ import { parse } from '@/editor/markdown-parse'
 import { processCheckboxSyntax } from '@/lib/block-utils'
 import {
   type InlinePropertyLine,
+  isInlinePropertyKey,
   parseInlineProperties,
   stripPropertyLines,
 } from '@/lib/inline-property-parse'
@@ -222,8 +223,9 @@ export function runUnmountFlush(deps: UnmountFlushDeps): UnmountFlushResult {
  * order, each on the text the one before wrote. The text they produce when
  * every write succeeds is written first, before their IPCs: the page store,
  * an editor reopened on the block and a newer save then start from it, and a
- * run that newer save supersedes has already written it. A step whose
- * write fails writes its text back; tags wait for saved text. Stops once a
+ * run that newer save supersedes has already written it. A line under a name
+ * beyond a to z stays in it: the space may not have that name, and then the
+ * line is text. A step whose write fails writes its text back; tags wait for saved text. Stops once a
  * newer save started. Resolves `false` only when the last text write failed.
  */
 async function commitTyped(
@@ -236,7 +238,7 @@ async function commitTyped(
   // The user can switch spaces while a step saves.
   const spaceId = useSpaceStore.getState().currentSpaceId
   const folded = classified.kind === 'checkbox' ? classified.cleanContent : changed
-  const added = addedInlineProperties(loaded, folded)
+  const added = addedInlineProperties(loaded, folded).filter(({ key }) => isInlinePropertyKey(key))
   let content = stripPropertyLines(folded, new Set(added.map((prop) => prop.lineIndex)))
   let lastWrite =
     dedupe?.content === content

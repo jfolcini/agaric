@@ -15,14 +15,35 @@ use super::*;
 /// `:LOGBOOK:` drawers dropped, and a `((uuid))` reference to no block of the
 /// file is stripped.
 pub fn parse_logseq_markdown(content: &str) -> ParseOutput {
-    parse_import(content, ParseMode::Import, false)
+    parse_file(
+        content,
+        ImportDialect::LogseqOrg,
+        false,
+        PropertyNames::NONE,
+    )
+}
+
+/// A file as an import into a space whose names are `names` reads it:
+/// [`parse_markdown_file`]'s reading of a Markdown one, and of a Logseq or Org
+/// one [`parse_vault_markdown`]'s as a note of a folder (`in_vault`) and
+/// [`parse_logseq_markdown`]'s alone.
+pub fn parse_file(
+    content: &str,
+    dialect: ImportDialect,
+    in_vault: bool,
+    names: &PropertyNames,
+) -> ParseOutput {
+    match dialect {
+        ImportDialect::Markdown => parse_import(content, ParseMode::Document, false, names),
+        ImportDialect::LogseqOrg => parse_import(content, ParseMode::Import, in_vault, names),
+    }
 }
 
 /// [`parse_logseq_markdown`] for a note of a folder import: a `((uuid))`
 /// reference to no block of the file is kept, for `link_import_anchors` to
 /// link once the note naming it is imported.
 pub fn parse_vault_markdown(content: &str) -> ParseOutput {
-    parse_import(content, ParseMode::Import, true)
+    parse_file(content, ImportDialect::LogseqOrg, true, PropertyNames::NONE)
 }
 
 /// A Markdown file as an import reads it: its blocks as a
@@ -32,7 +53,7 @@ pub fn parse_vault_markdown(content: &str) -> ParseOutput {
 /// as [`parse_logseq_markdown`] reads them, and a trailing `^word` its
 /// block's anchor, which an Obsidian link may name.
 pub fn parse_markdown_file(content: &str) -> ParseOutput {
-    parse_import(content, ParseMode::Document, false)
+    parse_file(content, ImportDialect::Markdown, false, PropertyNames::NONE)
 }
 
 /// `text` less a leading byte order mark, which some editors and clients
@@ -45,7 +66,12 @@ fn without_bom(text: &str) -> &str {
 /// page's: the outline reading of [`parse_logseq_markdown`], keeping every
 /// `((uuid))` reference when `keep_refs`, or the Document reading of
 /// [`parse_markdown_file`].
-fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput {
+fn parse_import(
+    content: &str,
+    mode: ParseMode,
+    keep_refs: bool,
+    names: &PropertyNames,
+) -> ParseOutput {
     // Normalize line endings BEFORE any other parsing. The frontmatter strip
     // below uses `find("\n---")`, which is fragile against CRLF (works only
     // because `\n---` is a substring of `\r\n---`) and outright broken for
@@ -83,13 +109,14 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
     let mut frontmatter_text: Vec<String> = Vec::new();
     let normalized = strip_frontmatter(
         &normalized,
+        names,
         &mut frontmatter,
         &mut frontmatter_list_items,
         &mut frontmatter_text,
         &mut frontmatter_warnings,
     );
 
-    let body = strip_leading_properties(&normalized, |_, key, value| {
+    let body = strip_leading_properties(&normalized, names, |_, key, value| {
         if !push_page_property(key, value, &mut frontmatter, &mut frontmatter_list_items) {
             let (line, warning) = reserved_page_property(key, value);
             frontmatter_text.push(line);
@@ -98,7 +125,14 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
     });
 
     let mut warnings = frontmatter_warnings;
-    let mut blocks = parse_outline(body, mode, (true, true), None, keep_refs, &mut warnings);
+    let reading = Reading {
+        mode,
+        foreign: true,
+        file: true,
+        id_lines: None,
+        names,
+    };
+    let mut blocks = parse_outline(body, reading, keep_refs, &mut warnings);
     let collapsed = match mode {
         ParseMode::Import => read_logseq_bookkeeping(&mut blocks),
         ParseMode::Document => Vec::new(),
@@ -120,20 +154,24 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
 /// first block, blank lines between them included, each handed to `read` with
 /// its line's index. Returns the text after them. A bullet is the first block,
 /// even one reading `- :: value`, whose `-` is a valid key.
-fn strip_leading_properties(body: &str, mut read: impl FnMut(usize, &str, &str)) -> &str {
+fn strip_leading_properties<'a>(
+    body: &'a str,
+    names: &PropertyNames,
+    mut read: impl FnMut(usize, &str, &str),
+) -> &'a str {
     let mut rest = body;
     let mut index = 0;
     while !rest.is_empty() {
         let (line, after) = rest.split_once('\n').unwrap_or((rest, ""));
         let trimmed = line.trim();
         if !trimmed.is_empty() {
-            let Some((key, value)) = split_property_line(trimmed)
+            let Some((key, value)) = split_property_line(trimmed, names)
                 .filter(|(_, value)| !value.trim().is_empty())
                 .filter(|_| bullet_marker(trimmed).is_none())
             else {
                 break;
             };
-            read(index, key.trim(), value.trim());
+            read(index, key, value.trim());
         }
         rest = after;
         index += 1;
@@ -291,7 +329,12 @@ fn logseq_ids(blocks: &[ParsedBlock], ends_in_code: &[bool]) -> std::collections
 /// (`read_page_properties`). A block nested past the import depth limit is not
 /// flattened: a save refuses it where an import would reshape it.
 pub fn parse_document_outline(content: &str) -> ParseOutput {
-    source_outline(content, ParseMode::Document, false, None)
+    parse_document_outline_of(content, PropertyNames::NONE)
+}
+
+/// [`parse_document_outline`] for a page of a space whose names are `names`.
+pub fn parse_document_outline_of(content: &str, names: &PropertyNames) -> ParseOutput {
+    source_outline(content, false, None, names)
 }
 
 /// [`parse_document_outline`] for a buffer whose block ids travel beside the
@@ -301,18 +344,19 @@ pub fn parse_document_outline(content: &str) -> ParseOutput {
 pub fn parse_document_text(
     content: &str,
     id_lines: &std::collections::HashSet<usize>,
+    names: &PropertyNames,
 ) -> ParseOutput {
-    source_outline(content, ParseMode::Document, false, Some(id_lines))
+    source_outline(content, false, Some(id_lines), names)
 }
 
-/// A buffer read in `mode`, reading text from outside Agaric when `foreign`:
+/// A Document buffer, reading text from outside Agaric when `foreign`:
 /// flattened past [`MAX_IMPORT_DEPTH`] as an import is, an unterminated fence
 /// ending with its list item as CommonMark reads it.
 fn source_outline(
     content: &str,
-    mode: ParseMode,
     foreign: bool,
     id_lines: Option<&std::collections::HashSet<usize>>,
+    names: &PropertyNames,
 ) -> ParseOutput {
     let normalized = without_bom(content)
         .replace("\r\n", "\n")
@@ -330,10 +374,16 @@ fn source_outline(
     let body = if foreign {
         normalized
     } else {
-        read_page_properties(&normalized, &mut output)
+        read_page_properties(&normalized, names, &mut output)
     };
-    let source = (foreign, false);
-    output.blocks = parse_outline(&body, mode, source, id_lines, false, &mut output.warnings);
+    let reading = Reading {
+        mode: ParseMode::Document,
+        foreign,
+        file: false,
+        id_lines,
+        names,
+    };
+    output.blocks = parse_outline(&body, reading, false, &mut output.warnings);
     output
 }
 
@@ -346,7 +396,11 @@ fn source_outline(
 /// merge makes one, of `output.frontmatter_text`.
 /// Returns the buffer with their lines left blank, so a block after them
 /// names its line in the buffer.
-fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
+fn read_page_properties(
+    normalized: &str,
+    names: &PropertyNames,
+    output: &mut ParseOutput,
+) -> String {
     let mut refusal = None;
     // The front matter's lines, and the text after them.
     let mut front = ("", normalized);
@@ -355,6 +409,7 @@ fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
     {
         let scan = scan_frontmatter(
             yaml,
+            names,
             &mut output.frontmatter_list_items,
             &mut output.warnings,
             false,
@@ -371,7 +426,7 @@ fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
     }
     let (head, body) = front;
     let first = head.matches('\n').count() + 1;
-    let rest = strip_leading_properties(body, |index, key, value| {
+    let rest = strip_leading_properties(body, names, |index, key, value| {
         let line = first + index;
         let fm = &mut output.frontmatter;
         let value = read_source_property_value(value);
@@ -405,25 +460,26 @@ fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
 /// paste: a README or an LLM answer gives the blocks its headings,
 /// paragraphs, list items and fences are.
 pub fn parse_pasted_text(text: &str) -> Vec<ParsedBlock> {
-    read_pasted_text(text).blocks
+    read_pasted_text(text, PropertyNames::NONE).blocks
 }
 
 /// [`parse_pasted_text`] with the warnings of what it read lossily, such as a
 /// Tasks signifier it kept as text. A front matter block at byte 0,
 /// which a page copy opens with, is no block, with one warning; its
-/// lines stay blank, so a block after it names its own line.
-pub fn read_pasted_text(text: &str) -> ParseOutput {
+/// lines stay blank, so a block after it names its own line. `names` are those
+/// of the space it is pasted into.
+pub fn read_pasted_text(text: &str, names: &PropertyNames) -> ParseOutput {
     // The front matter fence and its line count are measured on the normalized text,
     // so this runs before `source_outline`, whose own pass then finds nothing to do.
     let normalized = without_bom(text).replace("\r\n", "\n").replace('\r', "\n");
-    let front = foreign_front_matter_fence(&normalized, false)
+    let front = foreign_front_matter_fence(&normalized, false, names)
         .and_then(|(_, len)| normalized.split_at_checked(len));
     let pasted_front = front.is_some();
     let body = match front {
         Some((head, rest)) => format!("{}{rest}", "\n".repeat(head.matches('\n').count())),
         None => normalized,
     };
-    let mut output = source_outline(&body, ParseMode::Document, true, None);
+    let mut output = source_outline(&body, true, None, names);
     output.blocks.iter_mut().for_each(restore_text_anchor);
     if pasted_front {
         let why = "the front matter the text opens with is a page's, so it was not pasted";
@@ -485,25 +541,35 @@ pub(super) enum ParseMode {
     Document,
 }
 
+/// How a text is read into blocks.
+#[derive(Clone, Copy)]
+pub(super) struct Reading<'a> {
+    pub(super) mode: ParseMode,
+    /// Text from outside Agaric: an import or a paste, not the page's own
+    /// buffer.
+    pub(super) foreign: bool,
+    pub(super) file: bool,
+    pub(super) id_lines: Option<&'a std::collections::HashSet<usize>>,
+    /// The names beyond a to z the text's space has.
+    pub(super) names: &'a PropertyNames,
+}
+
 /// The block scan every mode shares: lines into blocks, then anchors, unless
-/// the ids travel beside the text on `id_lines`, then, for `foreign` text (an
-/// import or a paste, not the page's own buffer), the depth clamp, appending
+/// the ids travel beside the text on `id_lines`, then, for `foreign` text, the
+/// depth clamp, appending
 /// one warning per lossy transform to `warnings`. An import keeps every
 /// `((uuid))` reference when `keep_refs` ([`read_blocks`]).
 fn parse_outline(
     normalized: &str,
-    mode: ParseMode,
-    (foreign, file): (bool, bool),
-    id_lines: Option<&std::collections::HashSet<usize>>,
+    reading: Reading<'_>,
     keep_refs: bool,
     warnings: &mut Vec<String>,
 ) -> Vec<ParsedBlock> {
-    let (mut blocks, ends_in_code, mut lossy) =
-        read_blocks(normalized, mode, (foreign, file), id_lines, keep_refs);
-    if id_lines.is_none() {
-        extract_block_anchors(&mut blocks, &ends_in_code, mode);
+    let (mut blocks, ends_in_code, mut lossy) = read_blocks(normalized, reading, keep_refs);
+    if reading.id_lines.is_none() {
+        extract_block_anchors(&mut blocks, &ends_in_code, reading.mode);
     }
-    if foreign {
+    if reading.foreign {
         lossy.clamped = clamp_block_depths(&mut blocks);
     }
     lossy.push_warnings(warnings);
@@ -516,13 +582,11 @@ fn parse_outline(
 /// text holding both is read twice.
 fn read_blocks(
     normalized: &str,
-    mode: ParseMode,
-    (foreign, file): (bool, bool),
-    id_lines: Option<&std::collections::HashSet<usize>>,
+    reading: Reading<'_>,
     keep_refs: bool,
 ) -> (Vec<ParsedBlock>, Vec<bool>, LossyCounts) {
     let none = std::collections::HashSet::new();
-    let read = parse_block_lines(normalized, mode, (foreign, file), &none, id_lines);
+    let read = parse_block_lines(normalized, reading, &none);
     let ids = if keep_refs {
         LOGSEQ_BLOCK_REF_RE
             .find_iter(normalized)
@@ -534,5 +598,5 @@ fn read_blocks(
     if read.2.stripped_refs == 0 || ids.is_empty() {
         return read;
     }
-    parse_block_lines(normalized, mode, (foreign, file), &ids, id_lines)
+    parse_block_lines(normalized, reading, &ids)
 }

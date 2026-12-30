@@ -501,6 +501,29 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
 // back in it) starts from the reword, not the pre-edit text, and the run it
 // supersedes has already written it.
 describe('a deferred branch writes its text before its IPC answers', () => {
+  it.each(['Rezept\nÜbrigens:: siehe unten', '重要:: 明日まで'])(
+    'keeps %j, a line under a name the space may not have, when a newer save supersedes it',
+    async (typed) => {
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          list_property_keys: () => {
+            bumpFlushSeq('BLOCK')
+            return []
+          },
+          list_property_defs: () => ({
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
+        }),
+      )
+      const { result, edit } = run('', typed)
+      await expect(result.outcome).resolves.toBe(true)
+      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', typed, { baseText: '' })
+    },
+  )
+
   it.each([
     { typed: 'reworded\nsize:: big', ipc: 'set_property' as const, text: 'reworded' },
     { typed: '- [ ] reworded', ipc: 'set_todo_state' as const, text: 'reworded' },

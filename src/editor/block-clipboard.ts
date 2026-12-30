@@ -378,7 +378,7 @@ export function markdownOf(documentText: string): string {
     copiedBlocks(documentText),
     (lines, { block, marker }, indent) => {
       const text = namedMarkdown(block.contentAsWritten)
-      pushDocumentLines(lines, indent, marker, taskMarker(block), text)
+      pushDocumentLines(lines, indent, marker, taskMarker(block), text, [])
     },
     (marker) => marker.length,
   )

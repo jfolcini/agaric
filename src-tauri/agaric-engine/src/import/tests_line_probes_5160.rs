@@ -32,7 +32,7 @@ fn continuation_line_escapes_cover_every_block_start() {
         "\\## H",
         "\\key:: value",
     ] {
-        assert!(continuation_line_is_ambiguous(line), "{line:?}");
+        assert!(continuation_line_is_ambiguous(line, None), "{line:?}");
     }
     for line in [
         "just prose",
@@ -49,7 +49,7 @@ fn continuation_line_escapes_cover_every_block_start() {
         "```",
         "~~~",
     ] {
-        assert!(!continuation_line_is_ambiguous(line), "{line:?}");
+        assert!(!continuation_line_is_ambiguous(line, None), "{line:?}");
     }
     // Read back: each escaped line is the block's text.
     let out = parse_logseq_markdown("- a\n  \\* b\n  \\## H\n  \\1) c\n  \\-\tdash\n");

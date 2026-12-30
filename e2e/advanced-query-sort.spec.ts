@@ -16,7 +16,6 @@ import {
   ipc,
   navigateToView,
   seedSearchBlocks,
-  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -31,9 +30,8 @@ async function expectTopRows(page: Page, words: [string, string, string]): Promi
   }
 }
 
-test('sorts by a number property over every row, and a saved view keeps the sort @search', async ({
-  page,
-}) => {
+/** Three rated blocks and `unrated` more, and a query for them all, sorted by their rating. */
+async function sortByRating(page: Page, unrated: number): Promise<void> {
   await waitForBoot(page)
   await ipc(page, 'create_property_def', {
     spaceId: SEED_IDS.SPACE_PERSONAL,
@@ -43,39 +41,34 @@ test('sorts by a number property over every row, and a saved view keeps the sort
     multiple: false,
   })
   // The first ones made, so newest-first puts them past the first page of 50.
-  const rated = await seedSearchBlocks(page, [
-    { content: 'srtword nine' },
-    { content: 'srtword ten' },
-    { content: 'srtword minus' },
+  await seedSearchBlocks(page, [
+    { content: 'srtword nine', props: { rating: 9 } },
+    { content: 'srtword ten', props: { rating: 10 } },
+    { content: 'srtword minus', props: { rating: -1 } },
+    ...Array.from({ length: unrated }, (_, i) => ({ content: `srtword unrated${i}` })),
   ])
-  for (const [i, rating] of [9, 10, -1].entries()) {
-    await ipc(page, 'set_property', {
-      blockId: rated[i],
-      key: 'rating',
-      value: {
-        value_text: null,
-        value_num: rating,
-        value_date: null,
-        value_ref: null,
-        value_bool: null,
-      },
-    })
-  }
-  await seedSearchBlocks(
-    page,
-    Array.from({ length: 52 }, (_, i) => ({ content: `srtword unrated${i}` })),
-  )
-  await settleBackend(page)
 
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill('srtword')
-  await expect(page.getByTestId('advanced-query-total')).toHaveText('55 matching blocks')
+  await expect(page.getByTestId('advanced-query-total')).toHaveText(
+    `${3 + unrated} matching blocks`,
+  )
   await page.getByRole('button', { name: 'Add sort' }).click()
   await chooseSelectOption(page, 'Sort field', 'Property')
-  await chooseSelectOption(page, 'Property to sort by', 'rating')
+  await chooseSelectOption(page, 'Property to sort by', 'Rating')
   await expectTopRows(page, ['minus', 'nine', 'ten'])
+}
+
+test('sorts by a number property over every row @search', async ({ page }) => {
+  await sortByRating(page, 52)
   await chooseSelectOption(page, 'Sort direction', 'Descending')
   // No value stays last: the rated rows lead both ways.
+  await expectTopRows(page, ['ten', 'nine', 'minus'])
+})
+
+test('a saved view keeps the sort by a property @search', async ({ page }) => {
+  await sortByRating(page, 1)
+  await chooseSelectOption(page, 'Sort direction', 'Descending')
   await expectTopRows(page, ['ten', 'nine', 'minus'])
 
   await saveQueryView(page, 'Best rated')
@@ -88,5 +81,5 @@ test('sorts by a number property over every row, and a saved view keeps the sort
   const views = await openSavedViews(page)
   await views.getByRole('button', { name: 'Apply view Best rated' }).click()
   await expectTopRows(page, ['ten', 'nine', 'minus'])
-  await expect(page.getByText('sorted by rating ↓')).toBeVisible()
+  await expect(page.getByText('sorted by Rating ↓')).toBeVisible()
 })

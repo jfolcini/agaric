@@ -132,25 +132,27 @@ test.describe('Advanced query block facets @search', () => {
     await removeLeaf(page, 'type: page')
   })
 
-  test('Due date and Scheduled narrow by the condition chosen in the date editor', async ({
-    page,
-  }) => {
-    let pop = await pickFilterRow(page, 'Due date', root(page))
+  test('Due date narrows to a day, chosen in the date editor', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Due date', root(page))
     await chooseSelectOption(page, 'Condition', 'on')
     await typeDate(page, pop.getByLabel('Date', { exact: true }), '2030-01-10')
     await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'due = 2030-01-10')).toBeVisible()
     await expectRows(page, ['alpha'])
     await removeLeaf(page, 'due = 2030-01-10')
+  })
 
-    pop = await pickFilterRow(page, 'Due date', root(page))
+  test('Due date narrows to the blocks without one', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Due date', root(page))
     await chooseSelectOption(page, 'Condition', 'is unset')
     await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'due unset')).toBeVisible()
     await expectRows(page, ['notebook', 'beta', 'gamma', 'delta', 'epsilon'])
     await removeLeaf(page, 'due unset')
+  })
 
-    pop = await pickFilterRow(page, 'Scheduled', root(page))
+  test('Scheduled narrows to the days between two', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Scheduled', root(page))
     await chooseSelectOption(page, 'Condition', 'between')
     await typeDate(page, pop.getByLabel('From date'), '2030-01-15')
     await typeDate(page, pop.getByLabel('To date'), '2030-02-15')
@@ -190,7 +192,10 @@ test.describe('Advanced query block facets @search', () => {
     await navigateToView(page, 'Advanced query')
     await expectRows(page, ['notebook'])
     await openQueryForm(page)
-    await root(page).getByTestId('filter-group-leaf').getByRole('button', { name: 'NOT' }).click()
+    await root(page)
+      .getByTestId('filter-group-leaf')
+      .getByRole('button', { name: 'NOT', exact: true })
+      .click()
     await expectRows(page, ['alpha', 'beta', 'gamma', 'delta', 'epsilon'])
     await removeLeaf(page, 'path: Zephyrine Note*')
   })
@@ -223,8 +228,8 @@ test.describe('Advanced query block facets @search', () => {
     { row: 'Linked from a page that…', chip: 'linked from a page that', found: 'notebook' },
     {
       row: 'Property is a page that…',
-      property: 'client',
-      chip: 'client is a page that',
+      property: 'Client',
+      chip: 'Client is a page that',
       found: 'epsilon',
     },
   ]) {

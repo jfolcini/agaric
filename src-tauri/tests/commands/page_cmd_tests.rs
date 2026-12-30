@@ -2887,7 +2887,15 @@ pub(super) async fn save_source(
     source: &str,
     base: &str,
 ) -> Result<PageSourceReport, AppError> {
-    save_text(pool, mat, page, anchor_free(source), base, false).await
+    save_text(
+        pool,
+        mat,
+        page,
+        anchor_free(source, agaric_store::property_names::PropertyNames::NONE),
+        base,
+        false,
+    )
+    .await
 }
 
 /// [`save_source`], with the changes the page took since `base` folded in.
@@ -2898,7 +2906,15 @@ async fn merge_source(
     source: &str,
     base: &str,
 ) -> Result<PageSourceReport, AppError> {
-    save_text(pool, mat, page, anchor_free(source), base, true).await
+    save_text(
+        pool,
+        mat,
+        page,
+        anchor_free(source, agaric_store::property_names::PropertyNames::NONE),
+        base,
+        true,
+    )
+    .await
 }
 
 /// Save `text`, each of its lines carrying the id `line_ids` gives, over
@@ -4190,9 +4206,12 @@ async fn apply_page_source_op_refs_undo_the_whole_save() {
         .unwrap();
     settle(&mat).await;
     let base = page_source(&pool, &page).await;
-    let (text, line_ids) = anchor_free(&format!(
-        "+ c ^{c}\n+ a, edited ^{a}\n- [x] task ^{task}\n+ e [[Fresh Page]]\n  owner:: ann\n"
-    ));
+    let (text, line_ids) = anchor_free(
+        &format!(
+            "+ c ^{c}\n+ a, edited ^{a}\n- [x] task ^{task}\n+ e [[Fresh Page]]\n  owner:: ann\n"
+        ),
+        agaric_store::property_names::PropertyNames::NONE,
+    );
 
     let resp = capture_op_refs(apply_page_source_inner(
         &pool,
@@ -4382,10 +4401,10 @@ async fn apply_page_source_merge_op_refs_undo_the_whole_save() {
         .unwrap();
     settle(&mat).await;
     let elsewhere = page_source(&pool, &page).await;
-    let (text, line_ids) = anchor_free(&format!(
-        "{}\nnew\n",
-        with(&base, "a ^", "a, edited here ^")
-    ));
+    let (text, line_ids) = anchor_free(
+        &format!("{}\nnew\n", with(&base, "a ^", "a, edited here ^")),
+        agaric_store::property_names::PropertyNames::NONE,
+    );
 
     let resp = capture_op_refs(apply_page_source_inner(
         &pool,

@@ -25,6 +25,7 @@ use libfuzzer_sys::fuzz_target;
 use agaric_lib::commands::pages::{anchor_free_kept, pair_unanchored_lines};
 use agaric_lib::mirror::ingest::file_text;
 use agaric_lib::mirror::splice::splice;
+use agaric_store::property_names::PropertyNames;
 
 /// A ULID-shaped id for line `n`, uppercase as block ids are.
 fn line_id(n: usize) -> String {
@@ -52,18 +53,18 @@ fuzz_target!(|data: &[u8]| {
     };
 
     // As `ingest::ingest` reads the file against the text last written.
-    let (free, _, kept) = anchor_free_kept(written);
+    let (free, _, kept) = anchor_free_kept(written, PropertyNames::NONE);
     let free_ids: Vec<Option<String>> = kept
         .iter()
         .map(|&line| written_ids.get(line).cloned().flatten())
         .collect();
-    let (edited, anchors, kept_lines) = anchor_free_kept(&text);
+    let (edited, anchors, kept_lines) = anchor_free_kept(&text, PropertyNames::NONE);
     let known: HashSet<&str> = written_ids.iter().flatten().map(String::as_str).collect();
     let anchors: Vec<Option<String>> = anchors
         .into_iter()
         .map(|id| id.filter(|id| known.contains(id.as_str())))
         .collect();
-    let line_ids = pair_unanchored_lines(&free, &free_ids, &edited, &anchors);
+    let line_ids = pair_unanchored_lines(&free, &free_ids, &edited, &anchors, PropertyNames::NONE);
     assert_eq!(line_ids.len(), anchors.len(), "one id slot per edited line");
 
     // The write-back's splice, over the ingest's ids: `write_back` pairs them
@@ -74,7 +75,14 @@ fuzz_target!(|data: &[u8]| {
             *slot = id;
         }
     }
-    let (spliced, spliced_ids) = splice(&text, &ids, None, written, &written_ids);
+    let (spliced, spliced_ids) = splice(
+        &text,
+        &ids,
+        None,
+        written,
+        &written_ids,
+        PropertyNames::NONE,
+    );
     assert_eq!(
         spliced.split('\n').count(),
         spliced_ids.len(),

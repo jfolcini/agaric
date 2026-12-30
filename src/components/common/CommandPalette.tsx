@@ -71,6 +71,7 @@ import {
   insertPageLinkInto,
   takesPageLink,
 } from '@/components/palette/insert-page-link'
+import { MatchingViews, useMatchingViews } from '@/components/palette/MatchingViews'
 import { ModeChipRow, PaletteFooterHint } from '@/components/palette/ModeChipRow'
 import { type PaletteAction, PaletteActionMenu } from '@/components/palette/PaletteActionMenu'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
@@ -1050,6 +1051,7 @@ export function PaletteBody({
   const exact = named ?? tagPage ?? groups.find((group) => group.pageTitle === typed)
   const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
   const commandsTyped = useMatchingCommands(trimmedQuery, onClose, escalate, t)
+  const viewsTyped = useMatchingViews(trimmedQuery)
   // Opened to find a page, the palette puts those the text begins a word of before the commands.
   const others = groups.filter((group) => group !== exact)
   const pagesAbove =
@@ -1096,6 +1098,8 @@ export function PaletteBody({
       t={t}
     />
   )
+  const matchingRowsStand =
+    tag !== undefined || day !== null || commandsTyped.length > 0 || viewsTyped.length > 0
   const matchingRows = showsAnswer && (
     <>
       {tag !== undefined && (
@@ -1118,6 +1122,7 @@ export function PaletteBody({
       )}
       {renderGroups(pagesAbove)}
       <MatchingCommands commands={commandsTyped} t={t} />
+      <MatchingViews views={viewsTyped} onClose={onClose} />
     </>
   )
 
@@ -1179,7 +1184,7 @@ export function PaletteBody({
           {t('palette.linkModeBadge')}
         </Alert>
       )}
-      {showNoResults && tag === undefined && day === null && commandsTyped.length === 0 && (
+      {showNoResults && !matchingRowsStand && (
         // Above the list, not in it: a listbox may hold only options, and
         // not a <CommandEmpty>, which hides once the rows below it show.
         <output

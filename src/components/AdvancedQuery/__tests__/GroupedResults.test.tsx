@@ -11,7 +11,7 @@
  *   - Priority    → the bare level `1`/`2`/`3` shown as the `P1`–`P3` badge.
  *   - DateBucket  → a week's Monday as its name, a day or a month verbatim.
  *   - State       → the engine key verbatim (the canonical app-wide token).
- *   - "none"      → the friendly "(none)" i18n string.
+ *   - "none"      → the friendly "No value" i18n string.
  *
  * The component is presentational (titles arrive via the `pageTitles` prop), so
  * these tests drive it directly. The IPC-driven resolution path — the hook
@@ -74,6 +74,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: tagId, count: 3 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Tag' } } satisfies GroupSpec}
         pageTitles={new Map([[tagId, 'project']])}
       />,
@@ -91,6 +92,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: pageId, count: 2 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         pageTitles={new Map([[pageId, 'Roadmap']])}
       />,
@@ -105,6 +107,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: pageId, count: 2 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         pageTitles={new Map([[pageId, '2026-11-11']])}
       />,
@@ -118,6 +121,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: pageId, count: 1 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         // Empty map ⇒ unresolved (foreign-space / deleted target).
         pageTitles={new Map()}
@@ -131,6 +135,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: 'TODO', count: 4 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'State' } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,
@@ -143,6 +148,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: '1', count: 7 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Priority' } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,
@@ -155,6 +161,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: '2020-01-06' })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Property', key: 'lent' } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,
@@ -171,6 +178,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'DateBucket', source: 'due', unit } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,
@@ -183,6 +191,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: 'content', count: 9 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'BlockType' } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,
@@ -191,30 +200,32 @@ describe('GroupedResults header labels (#1447)', () => {
     expect(groupKeyText()).toBe('Content')
   })
 
-  it('renders the "none" key as the friendly "(none)" label', () => {
+  it('renders the "none" key as the friendly "No value" label', () => {
     render(
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: 'none', count: 5 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'State' } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,
     )
-    expect(groupKeyText()).toBe('(none)')
+    expect(groupKeyText()).toBe('No value')
   })
 
-  it('renders "(none)" even under a Tag/Page (id-keyed) dimension', () => {
+  it('renders "No value" even under a Tag/Page (id-keyed) dimension', () => {
     // The NULL bucket is always the literal "none" — it must never be treated
     // as an id to resolve, regardless of the grouping dimension.
     render(
       <GroupedResults
         query={QUERY}
         groups={[makeGroup({ key: 'none', count: 2 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         pageTitles={new Map([['none', 'WRONG']])}
       />,
     )
-    expect(groupKeyText()).toBe('(none)')
+    expect(groupKeyText()).toBe('No value')
   })
 
   it('has no a11y violations', async () => {
@@ -226,13 +237,14 @@ describe('GroupedResults header labels (#1447)', () => {
           makeGroup({ key: tagId, count: 3, members: [makeRow({ content: 'A member' })] }),
           makeGroup({ key: 'none', count: 1, members: [makeRow({ content: 'B member' })] }),
         ]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Tag' } } satisfies GroupSpec}
         pageTitles={new Map([[tagId, 'project']])}
       />,
     )
     // Sanity: both headers resolved as expected before auditing.
     const headers = screen.getAllByTestId('advanced-query-group-key')
-    expect(headers.map((h) => h.textContent)).toEqual(['project', '(none)'])
+    expect(headers.map((h) => h.textContent)).toEqual(['project', 'No value'])
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -253,12 +265,13 @@ describe('GroupedResults header labels (#1447)', () => {
             groupCount: 3,
           }),
         ]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Page' }, inner: { type: 'Priority' } } satisfies GroupSpec}
         pageTitles={new Map([[pageId, 'Roadmap']])}
       />,
     )
     const headers = screen.getAllByTestId('advanced-query-group-key')
-    expect(headers.map((h) => h.textContent)).toEqual(['Roadmap', 'P1', '(none)'])
+    expect(headers.map((h) => h.textContent)).toEqual(['Roadmap', 'P1', 'No value'])
     const inside = screen.getByRole('list', { name: 'Roadmap' })
     expect(within(inside).getByText('Urgent row')).toBeInTheDocument()
     expect(screen.getByText('1 more group')).toBeInTheDocument()
@@ -281,6 +294,7 @@ describe('GroupedResults header labels (#1447)', () => {
       <GroupedResults
         query={{ ...QUERY, fulltext: 'budget' }}
         groups={[makeGroup({ key: 'none', count: 3, members: [], groups: [inner], groupCount: 1 })]}
+        aggregates={[]}
         groupBy={{ key: { type: 'Page' }, inner: { type: 'Priority' } } satisfies GroupSpec}
         pageTitles={new Map()}
       />,

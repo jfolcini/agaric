@@ -23,6 +23,7 @@ use crate::commands::tests::common::{
 use crate::db::init_pool;
 use crate::materializer::Materializer;
 use agaric_core::ulid::BlockId;
+use agaric_store::property_names::PropertyNames;
 
 /// A note as another editor writes it: its own front matter order, `*`
 /// bullets, a nested list in four-space indents, and a link to a note the
@@ -861,6 +862,15 @@ async fn a_refused_value_stays_once_in_the_adopted_file_over_edits_of_its_body()
     assert_eq!(fx.files()["Book.md"], "Someday\n\n- ONE\n- TWO\n");
 }
 
+fn rendered(text: &str, line_ids: &[Option<String>]) -> PageFile {
+    PageFile {
+        text: text.to_owned(),
+        line_ids: line_ids.to_vec(),
+        buffer: String::new(),
+        property_names: PropertyNames::default(),
+    }
+}
+
 /// A page whose front matter is all read has no block of it: each block of the
 /// file is the page's in the same place, also when another stands first since
 /// the import, or when the first opens as a front matter line does.
@@ -879,7 +889,11 @@ fn blocks_of_an_adopted_file_are_not_taken_for_its_front_matter() {
             &[None, None, None, id("A"), None, id("B"), None],
         ),
     ] {
-        assert_eq!(seed_line_ids(text, render, line_ids), line_ids, "{text}");
+        assert_eq!(
+            seed_line_ids(text, &rendered(render, line_ids)),
+            line_ids,
+            "{text}"
+        );
     }
 }
 
@@ -891,7 +905,7 @@ fn a_kept_front_matter_line_is_the_one_its_block_opens_with() {
     let render = "---\nrating: 4\n---\n\naño: 1967\n\n- One\n";
     let render_ids = [None, None, None, None, id("A"), None, id("B"), None];
     assert_eq!(
-        seed_line_ids(text, render, &render_ids),
+        seed_line_ids(text, &rendered(render, &render_ids)),
         [None, None, id("A"), None, id("B"), None]
     );
 }

@@ -24,7 +24,7 @@ import type { AppError, PageResponse, PropertyDefinition } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
+import { properties, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -37,7 +37,11 @@ const mockedInvoke = vi.mocked(invoke)
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
   // The list also loads its usage counts; a test that stubs none shows none.
   mockedInvoke.mockImplementation(
-    mockInvokeCommands({ count_property_usage: () => [], ...handlers }),
+    mockInvokeCommands({
+      count_property_usage: () => [],
+      list_property_keys: () => [],
+      ...handlers,
+    }),
   )
 }
 
@@ -186,6 +190,22 @@ describe('PropertyDefinitionsList', () => {
         expect.objectContaining({ key: 'Read-by' }),
       ),
     )
+  })
+
+  it('declares a name beyond a to z that a block of the space holds, as it spells it', async () => {
+    const user = userEvent.setup()
+    seedBlocks()
+    const held = { value_text: '5', value_num: null, value_date: null, value_ref: null }
+    properties.get(SEED_IDS.BLOCK_MTG_1)?.set('Größe', { key: 'Größe', ...held, value_bool: null })
+    mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args))
+    render(<PropertyDefinitionsList />)
+    await screen.findByText('Context')
+
+    await user.type(screen.getByLabelText(t('propertiesView.createKey')), 'Gro\u0308ße')
+    await user.click(screen.getByRole('button', { name: t('propertiesView.create') }))
+
+    expect(await screen.findByText('Größe')).toBeInTheDocument()
+    expect(spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).has('Größe')).toBe(true)
   })
 
   it('shows loading state initially', () => {

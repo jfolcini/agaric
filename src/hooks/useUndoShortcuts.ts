@@ -206,11 +206,11 @@ async function textElsewhere([id]: string[]): Promise<string> {
   }
 }
 
-/** The first line a block shows, as it reads on screen, shortened to fit a message. */
-export function shownText(content: string): string {
+/** The first line a block shows, as it reads on screen, shortened to fit a message, or to `max`. */
+export function shownText(content: string, max = 40): string {
   const { resolveTitle } = useResolveStore.getState()
   const lines = content.split('\n').map((line) => blockFindText(line, resolveTitle).trim())
-  return clampText(lines.find((line) => line !== '') ?? '', 40)
+  return clampText(lines.find((line) => line !== '') ?? '', max)
 }
 
 /**

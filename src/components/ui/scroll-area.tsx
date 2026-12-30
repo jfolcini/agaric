@@ -69,6 +69,8 @@ const ScrollArea = ({
         {...viewportProps}
         className={cn(
           'w-full rounded-[inherit] transition-[color,box-shadow] focus-ring-visible focus-visible:-outline-offset-3',
+          // Its cursor row has the ring (`list-cursor`).
+          'aria-[activedescendant]:focus-visible:outline-none',
           scrollsVertically ? 'flex-auto min-h-0' : 'h-full',
           viewportClassName,
           viewportProps?.className,

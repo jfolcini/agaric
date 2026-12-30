@@ -67,9 +67,8 @@ pub(super) async fn apply_frontmatter_properties(
     // already emits page properties as frontmatter, but the importer used to
     // discard them. The parser (`import::parse_markdown_file` or
     // `parse_logseq_markdown`, by dialect) has already
-    // filtered the exporter's internal/reserved keys and validated each key
-    // against the `^[A-Za-z0-9_-]{1,64}$` alphabet, so every pair here is a
-    // user-visible scalar safe to stamp onto the page. These properties are
+    // filtered the exporter's internal/reserved keys and validated each key,
+    // so every pair here is a user-visible scalar safe to stamp onto the page. These properties are
     // written into the FIRST chunk (alongside the page + space property),
     // before the block loop opens any new chunk, so they share the page's
     // atomic write.

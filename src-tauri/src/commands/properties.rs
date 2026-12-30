@@ -17,6 +17,7 @@ use agaric_store::backlink;
 use agaric_store::op::{PropertyDefState, SetPropertyDefPayload};
 use agaric_store::pagination;
 use agaric_store::pagination::ActiveBlockRow;
+use agaric_store::property_names::PropertyNames;
 use agaric_store::space::{SpaceId, SpaceScope};
 use agaric_sync::sync_events::{EVENT_PROPERTY_CHANGED, PropertyChangedEvent};
 
@@ -1538,6 +1539,31 @@ pub(crate) fn validate_property_def_state(
     Ok(())
 }
 
+/// The refusal of a key as a definition's.
+fn refused_definition_key() -> AppError {
+    AppError::validation(
+        "property definition key must contain only alphanumeric, underscore, or hyphen characters"
+            .into(),
+    )
+}
+
+/// Refuse to define `key` in `space_id` when it is a name beyond a to z the
+/// space does not have yet ([`agaric_store::property_names`]).
+pub(crate) async fn refuse_new_definition_key(
+    conn: &mut sqlx::SqliteConnection,
+    space_id: &str,
+    key: &str,
+) -> Result<(), AppError> {
+    if agaric_store::op::is_plain_property_key(key)
+        || PropertyNames::of_space(conn, Some(space_id))
+            .await?
+            .holds(key)
+    {
+        return Ok(());
+    }
+    Err(refused_definition_key())
+}
+
 /// Shape validation shared by every `property_definitions` writer:
 /// [`create_property_def_inner`] (owns its pool round-trip) and
 /// [`create_property_def_in_tx`] (writes inside a caller's transaction).
@@ -1549,19 +1575,13 @@ pub(crate) fn validate_property_def_shape(
     options: Option<&str>,
 ) -> Result<(), AppError> {
     refuse_builtin_definition_write(key)?;
-    // Validate key: non-empty, max 64 chars, alphanumeric + underscore + hyphen
-    if key.is_empty() || key.len() > 64 {
+    if !(1..=64).contains(&key.chars().count()) {
         return Err(AppError::validation(
             "property definition key must be 1-64 characters".into(),
         ));
     }
-    if !key
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-    {
-        return Err(AppError::validation(
-            "property definition key must contain only alphanumeric, underscore, or hyphen characters".into(),
-        ));
+    if !agaric_store::op::is_valid_property_key(key) {
+        return Err(refused_definition_key());
     }
     // Validate value_type
     if !matches!(
@@ -1930,6 +1950,7 @@ pub async fn create_property_def_state_inner(
     if let Some(row) = user_property_def(&mut tx, space_id, &key).await? {
         return Ok(row);
     }
+    refuse_new_definition_key(&mut tx, space_id, &key).await?;
 
     if let Some(reason) = conflicting_existing_values(&mut tx, space_id, &key, &def).await? {
         return Err(AppError::validation(reason));
@@ -2011,6 +2032,7 @@ pub async fn create_property_def_in_tx(
     if user_property_def(tx, space_id, key).await?.is_some() {
         return Ok(());
     }
+    refuse_new_definition_key(tx, space_id, key).await?;
     write_property_def_in_tx(tx, state, device_id, space_id, key, Some(def)).await
 }
 

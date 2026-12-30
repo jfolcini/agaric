@@ -12,6 +12,8 @@ import {
   navigateToView,
   openPage,
   reopenPage,
+  type SearchSeed,
+  seedSearchBlocks,
   settleBackend,
   test,
   typeSlashCommand,
@@ -90,7 +92,7 @@ async function seedTasks(
     content: title,
     spaceId: SPACE,
   })
-  const ids: string[] = []
+  const seeds: SearchSeed[] = []
   for (const { task, due, repeat, count, until, tags = [] } of tasks) {
     const chips: string[] = []
     for (const tag of tags) {
@@ -104,25 +106,19 @@ async function seedTasks(
       })
       chips.push(`#[${row.id}] `)
     }
-    const { id } = await ipc<{ id: string }>(page, 'create_block', {
-      blockType: 'content',
+    seeds.push({
       content: `${chips.join('')}${task}`,
       parentId: pageId,
-      index: null,
-      scope: SCOPE,
-      blockId: null,
+      todo: 'TODO',
+      due,
+      props: {
+        ...(repeat !== undefined && { repeat }),
+        ...(count !== undefined && { 'repeat-count': count }),
+        ...(until !== undefined && { 'repeat-until': { value_date: until } }),
+      },
     })
-    await ipc(page, 'set_todo_state', { blockId: id, state: 'TODO' })
-    await ipc(page, 'set_due_date', { blockId: id, date: due })
-    const props: Array<[string, Record<string, unknown>]> = []
-    if (repeat !== undefined) props.push(['repeat', { value_text: repeat }])
-    if (count !== undefined) props.push(['repeat-count', { value_num: count }])
-    if (until !== undefined) props.push(['repeat-until', { value_date: until }])
-    for (const [key, value] of props) await ipc(page, 'set_property', { blockId: id, key, value })
-    ids.push(id)
   }
-  await settleBackend(page)
-  return { pageId, ids }
+  return { pageId, ids: await seedSearchBlocks(page, seeds) }
 }
 
 interface TaskRow {
@@ -427,41 +423,33 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
     })
   })
 
-  test('the rule, repeat-count and repeat-until edited in the drawer drive completion', async ({
+  test('the drawer sets a rule and a count, which the next occurrence carries on', async ({
     page,
   }) => {
-    const today = localDay(0)
     const {
       pageId,
-      ids: [ruledId = '', boundedId = ''],
+      ids: [ruledId = ''],
     } = await seedTasks(page, 'Drawer page', [
-      { task: 'ruled task', due: today, repeat: 'daily', count: 9 },
-      { task: 'bounded task', due: today, repeat: 'daily', until: localDay(300) },
+      { task: 'ruled task', due: localDay(0), repeat: 'daily', count: 9 },
     ])
 
-    // Weekly, and only one more occurrence; the other task ends today.
+    // Weekly, and only one more occurrence.
     await openPage(page, 'Drawer page')
     await openPropertyDrawer(page, ruledId)
     await setDrawerField(page, 'repeat', 'weekly')
     await setDrawerField(page, 'repeat-count', '1')
     await closePropertyDrawer(page)
-    await openPropertyDrawer(page, boundedId)
-    await setDrawerDate(page, 'repeat-until', today)
-    await closePropertyDrawer(page)
     await settleBackend(page)
 
     await reopenPage(page, 'Drawer page')
     await openPropertyDrawer(page, ruledId)
-    const ruledAfterReopen = await drawerValues(page, ['repeat', 'repeat-count'])
+    expect(await drawerValues(page, ['repeat', 'repeat-count'])).toEqual({
+      repeat: 'weekly',
+      'repeat-count': '1',
+    })
     await closePropertyDrawer(page)
-    await openPropertyDrawer(page, boundedId)
-    const boundedAfterReopen = await drawerValues(page, ['repeat-until'])
-    await closePropertyDrawer(page)
-
     await tick(page, ruledId)
-    await tick(page, boundedId)
     await settleBackend(page)
-    const boundedRows = (await rowsOf(page, pageId, 'bounded task')).length
 
     // The next occurrence carries the rule on, its sequence rolled to one.
     await reopenPage(page, 'Drawer page')
@@ -469,33 +457,45 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
       (await rowsOf(page, pageId, 'ruled task')).find((row) => row.todo_state === 'TODO')?.id ??
       'no next occurrence'
     await openPropertyDrawer(page, nextId)
-    const nextOccurrence = await drawerValues(page, ['due', 'repeat', 'repeat-count', 'repeat-seq'])
+    expect(await drawerValues(page, ['due', 'repeat', 'repeat-count', 'repeat-seq'])).toEqual({
+      due: chipDay(7),
+      repeat: 'weekly',
+      'repeat-count': '1',
+      'repeat-seq': '1',
+    })
     await closePropertyDrawer(page)
 
+    // The one more occurrence the count allows, then none.
     await tick(page, nextId)
     await settleBackend(page)
-    const ruledRows = (await rowsOf(page, pageId, 'ruled task')).length
+    expect(await rowsOf(page, pageId, 'ruled task')).toHaveLength(2)
+  })
 
-    expect({
-      ruledAfterReopen,
-      boundedAfterReopen,
-      nextOccurrence,
-      ruledRows,
-      boundedRows,
-    }).toEqual({
-      ruledAfterReopen: { repeat: 'weekly', 'repeat-count': '1' },
-      boundedAfterReopen: { 'repeat-until': chipDay(0) },
-      nextOccurrence: {
-        due: chipDay(7),
-        repeat: 'weekly',
-        'repeat-count': '1',
-        'repeat-seq': '1',
-      },
-      // The one more occurrence the count allows, then none.
-      ruledRows: 2,
-      // Tomorrow is past the date: completing it made no next occurrence.
-      boundedRows: 1,
-    })
+  test('the drawer sets the last day of a repeat, after which there is no occurrence', async ({
+    page,
+  }) => {
+    const today = localDay(0)
+    const {
+      pageId,
+      ids: [boundedId = ''],
+    } = await seedTasks(page, 'Drawer page', [
+      { task: 'bounded task', due: today, repeat: 'daily', until: localDay(300) },
+    ])
+    await openPage(page, 'Drawer page')
+    await openPropertyDrawer(page, boundedId)
+    await setDrawerDate(page, 'repeat-until', today)
+    await closePropertyDrawer(page)
+    await settleBackend(page)
+
+    await reopenPage(page, 'Drawer page')
+    await openPropertyDrawer(page, boundedId)
+    expect(await drawerValues(page, ['repeat-until'])).toEqual({ 'repeat-until': chipDay(0) })
+    await closePropertyDrawer(page)
+
+    // Tomorrow is past the date: completing it makes no next occurrence.
+    await tick(page, boundedId)
+    await settleBackend(page)
+    expect(await rowsOf(page, pageId, 'bounded task')).toHaveLength(1)
   })
 
   test(

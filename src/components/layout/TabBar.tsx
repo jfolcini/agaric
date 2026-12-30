@@ -263,13 +263,13 @@ export function TabBar(): React.ReactElement | null {
     wrap: true,
   })
 
-  // Focus the active tab button after a keyboard-triggered tab switch
+  // Focus the active tab button after a key switched tabs or closed one
   useEffect(() => {
     if (keyNavRef.current) {
       tabRefs.current[activeTabIndex]?.focus()
       keyNavRef.current = false
     }
-  }, [activeTabIndex])
+  }, [activeTabIndex, tabs.length])
 
   // A narrower strip can leave the active tab outside.
   const showActiveTab = useEffectEvent(() =>

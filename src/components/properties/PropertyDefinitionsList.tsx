@@ -40,11 +40,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useNamesHeld } from '@/hooks/usePropertyKeysCache'
 import { isValidation, unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyUsage } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
-import { foldPropertyKey, isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import {
+  foldPropertyKey,
+  knownPropertyKey,
+  knownSpelling,
+  typedPropertyKey,
+} from '@/lib/inline-property-parse'
 import { shortcutText } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -99,6 +105,9 @@ export function PropertyDefinitionsList(): React.ReactElement {
 
   // Create form state
   const [newKey, setNewKey] = useState('')
+  const typedName = typedPropertyKey(newKey)
+  const namesHeld = useNamesHeld(typedName, spaceId)
+  const typedKey = knownSpelling(typedName, namesHeld)
   const [newType, setNewType] = useState<string>('text')
   const [newOptions, setNewOptions] = useState('')
   const newOptionsJson = newType === 'select' ? selectOptionsJson(newOptions) : null
@@ -151,7 +160,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   }, [loadDefinitions])
 
   const handleCreate = useCallback(async () => {
-    const key = typedPropertyKey(newKey)
+    const key = typedKey
     if (!key || spaceId === null) return
     setIsCreating(true)
     try {
@@ -186,7 +195,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
       reportIpcErrorWithReason('PropertyDefinitionsList', 'property.errorCreate', error, t, { key })
     }
     setIsCreating(false)
-  }, [spaceId, newKey, newType, newOptionsJson, newMultiple, t, refreshUsage, reload])
+  }, [spaceId, typedKey, newType, newOptionsJson, newMultiple, t, refreshUsage, reload])
 
   const handleDelete = useCallback(
     async (key: string) => {
@@ -220,11 +229,10 @@ export function PropertyDefinitionsList(): React.ReactElement {
     [spaceId, t, refreshUsage, usage, reload],
   )
 
-  const typedKey = typedPropertyKey(newKey)
   const typedFold = foldPropertyKey(typedKey)
   const keyError = definitions.some((d) => foldPropertyKey(d.key) === typedFold)
     ? t('propertiesView.duplicateKey')
-    : typedKey !== '' && !isInlinePropertyKey(typedKey)
+    : typedKey !== '' && knownPropertyKey(typedKey, namesHeld) === null
       ? t('propertiesView.keySigns')
       : null
   // Hidden from the list only: the duplicate-key check still sees it.

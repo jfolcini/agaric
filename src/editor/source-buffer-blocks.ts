@@ -23,6 +23,7 @@ import {
   DocumentLayout,
   documentFenceOpener,
   type FenceRun,
+  isUlid,
   lineLayout,
   parseDocument,
   pushDocumentLines,
@@ -92,12 +93,15 @@ interface Parsed {
   spans: SourceBlock[]
   /** Past each block's subtree, as an index into `blocks`. */
   subtreeEnds: number[]
+  /** The names beyond a to z of the page's space, whose lines are properties. */
+  names: readonly string[]
 }
 
 function readBuffer(doc: PMNode): Parsed {
   const texts = lineTexts(doc)
   const ids = lineIds(doc)
-  const { blocks } = parseDocument(texts.join('\n'), ids)
+  const names = (doc.attrs['propertyNames'] as readonly string[] | undefined) ?? []
+  const { blocks } = parseDocument(texts.join('\n'), ids, isUlid, names)
   const depth = (i: number): number => (blocks[i] as DocumentBlock).depth
   const subtreeEnds = blocks.map(() => blocks.length)
   const open: number[] = []
@@ -117,7 +121,7 @@ function readBuffer(doc: PMNode): Parsed {
       id: ids[start] ?? null,
     }
   })
-  return { texts, ids, blocks, spans, subtreeEnds }
+  return { texts, ids, blocks, spans, subtreeEnds, names }
 }
 
 /** The index of the block at line `index`: the last starting at or above it; -1 above the first. */
@@ -293,7 +297,8 @@ function writeBlocks(
     const place = layout.place(block.depth, listMarker, block.todoState, opensRule)
     if (place.blank) lines.push('')
     const head = lines.length
-    pushDocumentLines(lines, place.indent, place.marker, place.taskMarker, block.content)
+    const { indent, marker, taskMarker } = place
+    pushDocumentLines(lines, indent, marker, taskMarker, block.content, buffer.names)
     for (const property of block.properties) lines.push(place.childIndent + property.trimStart())
     out.heads.set(block.from, { line: head, count: lines.length - head })
     while (ids.length < lines.length) ids.push(null)
@@ -577,12 +582,16 @@ export interface BlockReading {
   properties: Array<[key: string, value: string]>
 }
 
-/** Every block below the front matter, in order, as the Rust grammar reads the buffer ({@link parseDocument}). */
+/**
+ * Every block below the front matter, in order, as the Rust grammar reads the buffer
+ * ({@link parseDocument}), `names` being the space's names beyond a to z.
+ */
 export function readBlocks(
   texts: readonly string[],
   ids: ReadonlyArray<string | null>,
+  names: readonly string[] = [],
 ): BlockReading[] {
-  return parseDocument(texts.join('\n'), ids).blocks.map((block) => ({
+  return parseDocument(texts.join('\n'), ids, isUlid, names).blocks.map((block) => ({
     depth: block.depth,
     listStyle: block.listStyle ?? 'none',
     taskState: block.todoState,

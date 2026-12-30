@@ -465,7 +465,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
           <Checkbox
             checked={multiSelected}
             onClick={(e) => onToggleMultiSelect(pageId, rowId, e)}
-            aria-label={t('pageBrowser.select.toggle')}
+            aria-label={`${t('pageBrowser.select.toggle')} ${title}`}
             data-testid={`page-select-${pageId}`}
             className={cn(
               'shrink-0 not-coarse:before:-inset-x-2 not-coarse:before:-inset-y-3.5',
@@ -482,7 +482,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={starred ? t('pageBrowser.removeBookmark') : t('pageBrowser.addBookmark')}
+            aria-label={`${starred ? t('pageBrowser.removeBookmark') : t('pageBrowser.addBookmark')} ${title}`}
             className={cn(
               'star-toggle shrink-0 touch-target hover-reveal focus-visible:-outline-offset-3 text-muted-foreground hover:text-star data-[starred=true]:opacity-100 data-[starred=true]:text-star',
               'not-coarse:before:-inset-x-1 not-coarse:before:-inset-y-2.5',

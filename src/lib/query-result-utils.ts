@@ -1,6 +1,7 @@
 import { ULID_RE } from '@/editor/markdown-common'
 import type { BlockRow } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
+import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { truncateContent } from '@/lib/text-utils'
 
 /**
@@ -202,11 +203,14 @@ export function resolveBlockDisplay(
     block.content ? resolveInlineRefs(block.content, resolveRefTitle) : block.content,
     80,
   )
-  const title = useResolved ? resolved : contentFallback
+  const name = useResolved ? resolved : contentFallback
+  // A day's own row names it as every list of pages does.
+  const isDay = block.block_type === 'page' && isDateFormattedPage(name)
+  const title = isDay ? displayPageTitle(name) : name
   // Empty content collapses to `null` (not `''`) so the caller has ONE test
   // for "render `title` as text": `renderRichContent('')` returns null and
   // would leave the row with no body at all.
-  const displayMarkdown = useResolved || !block.content ? null : block.content
+  const displayMarkdown = useResolved || isDay || !block.content ? null : block.content
 
   const pageTitle = block.page_id ? pageTitles.get(block.page_id) : undefined
 

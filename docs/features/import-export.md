@@ -40,6 +40,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   `key:: value` lines and YAML front matter become properties, lists included.
   `aliases`/`alias` and `tags`/`tag` become the page's aliases and tags, as Logseq's leading `alias::` and `tags::` lines do.
   Keys match existing ones ignoring case and `-`/`_` (`Priority::`, `due-date::`).
+  A key with [letters beyond a to z](properties.md#names-with-letters-beyond-a-to-z) (`Größe::`) is a property only in a space that has it, your own export's too; elsewhere the line stays text.
   A value the property's type refuses stays in the block as text, with a warning; in front matter, the line becomes text in the page's first block. A page or block that already holds a value for that property keeps it.
   A page property under a key the app keeps for itself (`created_at`, `space`) becomes such text too.
   Only `template: true` makes a page a template; another value, such as Obsidian's `template: Daily`, is kept on the page, unseen, and written back on export.

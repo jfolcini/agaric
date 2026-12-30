@@ -160,8 +160,8 @@ The round-trip invariant — `parse(serialize(parse(s))) === parse(s)` for any `
 
 Validation errors come in two flavours:
 
-- **Frontend-cheap**: glob shape checks (unbalanced brackets, nested braces, escape sequences) live in `glob-validate.ts` (`validateGlob`), which `register.ts`'s `path:` / `not-path:` parsers call; failures surface as `invalid` chips with `InvalidGlob:`-prefixed error strings. The chip renders red with the typed message as the tooltip.
-- **Backend authoritative**: `src-tauri/agaric-store/src/fts/glob_filter.rs` re-validates and brace-expands. Failures return `AppError::validation_coded(ValidationCode::InvalidGlob, …)`; the frontend keys on the structured `code` (`ValidationCode.InvalidGlob`) regardless of which side caught the error. The `InvalidGlob:` label in the client-side chip copy (`glob-validate.ts`) is display text built via `prefixed()`, not a wire prefix.
+- **Frontend-cheap**: glob shape checks (unbalanced brackets, nested braces, escape sequences) live in `glob-validate.ts` (`validateGlob`), which `register.ts`'s `path:` / `not-path:` parsers call; failures surface as `invalid` chips. The chip renders red with the typed message as the tooltip.
+- **Backend authoritative**: `src-tauri/agaric-store/src/fts/glob_filter.rs` re-validates and brace-expands. Failures return `AppError::validation_coded(ValidationCode::InvalidGlob, …)`; the frontend keys on the structured `code` (`ValidationCode.InvalidGlob`) regardless of which side caught the error.
 
 ### AST → SQL projection
 

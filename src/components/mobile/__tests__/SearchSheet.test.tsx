@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { mockInvokeCommands, pageRowInvokeFallback } from '@/__tests__/helpers/invoke'
 import { pageNameHandlers } from '@/__tests__/helpers/page-names'
 import { SearchSheet } from '@/components/mobile/SearchSheet'
 import { t } from '@/lib/i18n'
@@ -97,7 +97,11 @@ describe('SearchSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(invoke).mockImplementation(
-      mockInvokeCommands({ list_all_tags_in_space: () => [], ...pageNameHandlers() }),
+      mockInvokeCommands(
+        { list_all_tags_in_space: () => [], ...pageNameHandlers() },
+        // The space's saved views: none.
+        { fallback: pageRowInvokeFallback },
+      ),
     )
     localStorage.clear()
     resetStores()

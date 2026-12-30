@@ -42,6 +42,11 @@ pub(super) fn row(id: &str, parent: &str, position: i64, content: &str) -> Block
     }
 }
 
+/// The one name beyond a to z the space of these pages has.
+pub(super) fn names() -> PropertyNames {
+    ["Größe"].into_iter().collect()
+}
+
 pub(super) fn page_data(descendants: Vec<BlockRow>) -> PageExportData {
     let mut page = row(PAGE, PAGE, 0, "Title");
     page.block_type = "page".into();
@@ -61,6 +66,7 @@ pub(super) fn page_data(descendants: Vec<BlockRow>) -> PageExportData {
         aliases: Vec::new(),
         tag_names_fm: Vec::new(),
         name_snapshot: NameSnapshot::default(),
+        property_names: names(),
     }
 }
 
@@ -173,6 +179,16 @@ fn holds_foreign_form(line: &str) -> bool {
 
 /// A prose line, often opening with something the grammar reads as a marker,
 /// an escape or a property.
+/// The key of a line shaped like a property's: a plain one, or one beyond a to
+/// z the space has or lacks, typed after a backslash or not.
+fn arb_line_key() -> impl Strategy<Value = String> {
+    const WIDE: [&str; 4] = ["Größe", "Länge", "\\Größe", "\\Länge"];
+    prop_oneof![
+        2 => "[a-z][a-z_-]{0,5}",
+        1 => proptest::sample::select(&WIDE[..]).prop_map(str::to_owned),
+    ]
+}
+
 fn arb_line() -> impl Strategy<Value = String> {
     const PREFIXES: [&str; 20] = [
         "", "- ", "-", "1. ", "* ", "+ ", "1) ", "-\t", "# ", "## ", "[ ] ", "[x] ", "[/] ",
@@ -183,7 +199,7 @@ fn arb_line() -> impl Strategy<Value = String> {
     prop_oneof![
         4 => (proptest::sample::select(&PREFIXES[..]), arb_prose())
             .prop_map(|(prefix, prose)| format!("{prefix}{prose}")),
-        1 => ("[a-z][a-z_-]{0,5}", arb_prose()).prop_map(|(key, value)| format!("{key}:: {value}")),
+        1 => (arb_line_key(), arb_prose()).prop_map(|(key, value)| format!("{key}:: {value}")),
         1 => (proptest::sample::select(&PLANNING[..]), arb_prose())
             .prop_map(|(keyword, prose)| format!("{keyword}: <2026-10-01> {prose}")),
     ]
@@ -278,9 +294,10 @@ fn arb_property_key() -> impl Strategy<Value = String> {
         "due_date",
         "scheduled_date",
     ];
-    "[a-z][a-z0-9_-]{0,6}".prop_filter("a non-reserved key", |key| {
+    let plain = "[a-z][a-z0-9_-]{0,6}".prop_filter("a non-reserved key", |key| {
         !RESERVED.contains(&key.as_str())
-    })
+    });
+    prop_oneof![7 => plain, 1 => Just("Größe".to_owned())]
 }
 
 #[derive(Debug, Clone)]
@@ -1362,10 +1379,16 @@ proptest! {
         for (md, parsed, named) in [
             (
                 &export,
-                import::parse_logseq_markdown(&import::strip_title_heading(&export, "Title")).blocks,
+                import::parse_file(
+                    &import::strip_title_heading(&export, "Title"),
+                    ImportDialect::LogseqOrg,
+                    false,
+                    &names(),
+                )
+                .blocks,
                 true,
             ),
-            (&agent, import::parse_pasted_text(&agent), false),
+            (&agent, import::read_pasted_text(&agent, &names()).blocks, false),
         ] {
             let blocks: Vec<&str> = parsed.iter().map(|block| block.content.as_str()).collect();
             prop_assert_eq!(blocks, ["block"], "md:\n{}", md);

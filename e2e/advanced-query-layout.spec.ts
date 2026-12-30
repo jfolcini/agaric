@@ -57,7 +57,7 @@ async function loadWorkView(page: Page): Promise<void> {
   await pop.getByRole('option', { name: 'work', exact: true }).click()
   await page.getByRole('button', { name: 'Add sort', exact: true }).click()
   await saveQueryView(page, 'Work blocks')
-  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear conditions', exact: true }).click()
   const menu = await openSavedViews(page)
   await menu.getByRole('button', { name: 'Apply view Work blocks', exact: true }).click()
   await expect(resultList(page).getByRole('listitem')).toHaveCount(4)
@@ -145,7 +145,9 @@ test.describe('on a phone @search @mobile @pages', () => {
     expect(Math.round(target.y)).toBe(Math.round(opPicker.y))
     expect(key.y).toBeGreaterThan(opPicker.y + opPicker.height)
 
-    // NOT paints the 36 px of the All / Any segments beside it.
+    // NOT paints the 36 px of the All / Any segments beside it, both there for two conditions.
+    await page.getByRole('button', { name: 'Add group', exact: true }).last().click()
+    await page.getByRole('button', { name: 'Add group', exact: true }).last().click()
     const header = rootGroup(page).locator('> div').first()
     const not = header.getByRole('button', { name: 'NOT', exact: true })
     const op = header.getByRole('radiogroup', { name: 'Match' })
@@ -168,7 +170,11 @@ test('result rows carry a type icon and the shared list row height @search', asy
     list.getByRole('listitem', { name, exact: true }).getByTestId('query-result-type')
   await expect(type('work')).toHaveAttribute('data-type', 'tag')
   await expect(type('Getting Started')).toHaveAttribute('data-type', 'page')
-  await expect(type(/^\d{4}-\d{2}-\d{2}$/)).toHaveAttribute('data-type', 'journal')
+  // A journal page goes by its date as the app writes it.
+  await expect(type(/^\w{3}, \w{3} \d{1,2}, \d{4}$/).first()).toHaveAttribute(
+    'data-type',
+    'journal',
+  )
   await expect(type('Weekly standup notes Meetings')).toHaveAttribute('data-type', 'block')
   // A task shows its state's checkbox instead.
   await expect(

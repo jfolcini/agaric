@@ -278,11 +278,11 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
   test('Has-property editor adds a key=value chip', async ({ page }) => {
     await bootPages(page)
     const pop = await pickFilterRow(page, 'Has property')
-    await chooseSelectOption(page, 'Property key', 'status')
+    await chooseSelectOption(page, 'Property key', 'Context')
     // Default op is `is` (Eq) → the value input is shown and required.
     await pop.getByPlaceholder('Value', { exact: true }).fill('active')
     await pop.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(page.getByRole('group', { name: 'Filter: status = active' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter: Context = active' })).toBeVisible()
   })
 
   test('Priority and Last-edited quick-picks add chips', async ({ page }) => {

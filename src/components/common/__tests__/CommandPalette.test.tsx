@@ -55,7 +55,10 @@ import {
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { queryClient } from '@/lib/query-client'
+import { type SavedView, savedViewsQueryKey } from '@/lib/saved-views'
 import { typedDay } from '@/lib/typed-day'
+import { selectAdvancedQueryControlsForSpace, useAdvancedQueryStore } from '@/stores/advancedQuery'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectPageFiltersForSpace, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
@@ -3753,5 +3756,37 @@ describe('CommandPalette — pages by name', () => {
       expect.any(Error),
     )
     warn.mockRestore()
+  })
+})
+
+describe('CommandPalette — saved views', () => {
+  const view = (id: string, name: string, kind: 'query' | 'pages'): SavedView => ({
+    id,
+    name,
+    payload:
+      kind === 'query'
+        ? { kind, spec: { filter: { type: 'And', children: [] }, sort: [], fulltext: 'budget' } }
+        : { kind, filters: [], sort: 'alphabetical' },
+  })
+
+  it('opens a view of Advanced Query by its name', async () => {
+    queryClient.setQueryData(savedViewsQueryKey('SPACE_TEST'), [
+      view('V1', 'Weekly review', 'query'),
+      view('V2', 'Weekly pages', 'pages'),
+    ])
+    const user = userEvent.setup()
+    render(<CommandPalette />)
+    openPalette()
+    await user.type(screen.getByTestId('command-palette-input'), 'weekly')
+    const group = await screen.findByTestId('palette-saved-views')
+    expect(within(group).getAllByRole('option')).toHaveLength(1)
+    await user.click(await screen.findByRole('option', { name: 'Weekly review' }))
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+    expect(useNavigationStore.getState().currentView).toBe('query')
+    const controls = selectAdvancedQueryControlsForSpace(
+      useAdvancedQueryStore.getState(),
+      'SPACE_TEST',
+    )
+    expect(controls.fulltext).toBe('budget')
   })
 })

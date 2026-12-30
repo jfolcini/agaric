@@ -164,7 +164,7 @@ describe('AdvancedQueryView', () => {
     await screen.findByText('No blocks match these filters')
 
     expect(screen.getByText(t('advancedQuery.description'))).toBeInTheDocument()
-    expect(builder().getByText(t('advancedQuery.builder.emptyGroupAnd'))).toBeInTheDocument()
+    expect(screen.getAllByText(t('advancedQuery.builder.emptyGroupAnd'))).toHaveLength(1)
   })
 
   it('opens a query that has run on its results, the form folded under its summary (#7040)', async () => {
@@ -327,6 +327,11 @@ describe('AdvancedQueryView', () => {
     render(<AdvancedQueryView />)
     await screen.findByText('No blocks match these filters')
 
+    await addTagLeaf(user, 'a')
+    // One condition has nothing to be joined to.
+    expect(screen.queryByRole('radio', { name: 'All' })).not.toBeInTheDocument()
+    await addTagLeaf(user, 'b')
+
     // Radix reports re-clicking the active segment as a deselect (''); the
     // combinator must stay on one of And / Or.
     await user.click(screen.getByRole('radio', { name: 'All' }))
@@ -394,6 +399,7 @@ describe('AdvancedQueryView', () => {
     await screen.findByText('No blocks match these filters')
 
     await addTagLeaf(user, 'a')
+    await addTagLeaf(user, 'b')
     // The root group's NOT toggle is the first NOT button on the surface.
     await user.click(screen.getAllByRole('button', { name: 'NOT' })[0] as HTMLElement)
 
@@ -405,7 +411,10 @@ describe('AdvancedQueryView', () => {
             type: 'Not',
             child: {
               type: 'And',
-              children: [{ type: 'Leaf', primitive: { type: 'Tag', tag: seededTagId('a') } }],
+              children: ['a', 'b'].map((name) => ({
+                type: 'Leaf',
+                primitive: { type: 'Tag', tag: seededTagId(name) },
+              })),
             },
           },
           limit: 50,
@@ -627,7 +636,10 @@ describe('AdvancedQueryView', () => {
             key: 'project',
             count: 2,
             members: [makeRow({ id: 'BLK_M', content: 'Member row' })],
-            aggregates: [{ op: 'count', value: null, count: 2 }],
+            aggregates: [
+              { op: 'count', value: null, count: 2 },
+              { op: 'sum', value: 540, count: null },
+            ],
           },
         ],
         totalCount: 1,
@@ -640,7 +652,10 @@ describe('AdvancedQueryView', () => {
           fulltext: '',
           sort: [],
           groupBy: { key: { type: 'Tag' } },
-          aggregates: [],
+          aggregates: [
+            { op: 'count', target: null },
+            { op: 'sum', target: { type: 'Property', key: 'cost' } },
+          ],
           view: 'list',
           columns: null,
           columnFilters: [],
@@ -652,8 +667,12 @@ describe('AdvancedQueryView', () => {
     const group = await screen.findByTestId('advanced-query-group-section')
     expect(within(group).getByText('project')).toBeInTheDocument()
     expect(within(group).getByText('2 blocks')).toBeInTheDocument()
-    // Per-group aggregate chip.
-    expect(within(group).getByText('Count: 2')).toBeInTheDocument()
+    // Its summaries by name, but the count of every row, which the header has.
+    expect(
+      within(group)
+        .getAllByTestId('advanced-query-aggregate-chip')
+        .map((chip) => chip.textContent),
+    ).toEqual(['Sum of Cost: 540'])
     // Previewed member row renders via the shared result list.
     expect(within(group).getByText('Member row')).toBeInTheDocument()
   })
@@ -718,7 +737,10 @@ describe('AdvancedQueryView', () => {
           fulltext: '',
           sort: [],
           groupBy: { key: { type: 'Tag' } },
-          aggregates: [],
+          aggregates: [
+            { op: 'count', target: null },
+            { op: 'sum', target: { type: 'Property', key: 'cost' } },
+          ],
           view: 'list',
           columns: null,
           columnFilters: [],
