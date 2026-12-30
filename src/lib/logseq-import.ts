@@ -330,7 +330,7 @@ function mediaLinks(line: string): string {
       ? macro
       : // Text right after the macro would read as more of the address; a
         // mark that closes a phrase, as `**` or `)`, ends it.
-        url + (/^\S*[\p{L}\p{N}(]/u.test(line.slice(at + macro.length)) ? ' ' : ''),
+        url + (/^\S*[\p{L}\p{M}\p{N}(]/u.test(line.slice(at + macro.length)) ? ' ' : ''),
   )
 }
 

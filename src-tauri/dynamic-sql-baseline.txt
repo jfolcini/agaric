@@ -42,7 +42,7 @@
 13 src-tauri/agaric-store/src/tag_inheritance/incremental.rs
 3 src-tauri/agaric-store/src/tag_inheritance/rebuild.rs
 1 src-tauri/agaric-store/src/tag_query/query.rs
-2 src-tauri/agaric-store/src/tag_query/resolve.rs
+3 src-tauri/agaric-store/src/tag_query/resolve.rs
 1 src-tauri/agaric-sync/src/recovery/boot.rs
 11 src-tauri/agaric-sync/src/sync_files.rs
 4 src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs
