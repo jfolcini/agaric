@@ -9,6 +9,7 @@
 
 import { Editor, type Extensions } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
+import Code from '@tiptap/extension-code'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import Document from '@tiptap/extension-document'
 import HardBreak from '@tiptap/extension-hard-break'
@@ -325,6 +326,103 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   // `doc.cut` from the caret keeps the heading node, whose serialization
   // repeats the `## ` marker mid-text. The heading's tail and the paragraph
   // after it are two paragraphs, so a blank line separates them.
+  it('sends lines after `•` as a list, and code as the lines of one block', async () => {
+    editor = await buildEditor(EMPTY_PARAGRAPH)
+
+    pasteForms(editor.view, '• a\n• b', '')
+    pasteForms(editor.view, 'if a:\n  b\n\n  c', '')
+
+    expect(
+      dispatchBlockCommand.mock.calls.map(([, detail]) => (detail as PasteBlocksDetail).input.text),
+    ).toEqual(['- a\n- b', 'if a:\n  b\\\n\\\n  c'])
+  })
+
+  it('pastes a drop from outside where it lands', async () => {
+    editor = await buildEditor(HELLO_WORLD)
+    editor.view.posAtCoords = () => ({ pos: 7, inside: 0 })
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('text/plain', '- a\n- b')
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+
+    editor.view.dom.dispatchEvent(
+      Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer }),
+    )
+
+    expect(drop.defaultPrevented).toBe(true)
+    expect(dispatchBlockCommand).toHaveBeenCalledExactlyOnceWith(
+      'PASTE_BLOCKS',
+      expect.objectContaining({ splice: { before: 'Hello ', after: 'world' } }),
+    )
+  })
+
+  it('leaves a drag of the editor’s own to the editor', async () => {
+    editor = await buildEditor(HELLO_WORLD)
+    const { view } = editor
+    view.posAtCoords = () => ({ pos: 7, inside: 0 })
+    view.dragging = { slice: view.state.doc.slice(1, 3), move: true }
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('text/plain', '- a\n- b')
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+
+    view.dom.dispatchEvent(Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer }))
+
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+  })
+
+  describe('pictures a page holds in itself', () => {
+    const PICTURE = `<img src="data:image/png;base64,${'AAAA'.repeat(60)}">`
+
+    it('go in after the text, less a dot that only counts and one of another program’s own', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      const files: string[] = []
+      editor.view.dom.addEventListener('paste', (event) => {
+        for (const { name, size } of (event as ClipboardEvent).clipboardData?.files ?? [])
+          files.push(`${name} ${size}`)
+      })
+      htmlToOutline.mockReturnValue([{ content: 'x', depth: 0 }])
+      let read = ''
+      htmlToOutline.mockImplementation((body: ParentNode) => {
+        read = (body as HTMLElement).innerHTML
+        return [{ content: 'x', depth: 0 }]
+      })
+      const others = '<img src="file:///clip.png"><img src="data:image/png;base64,AAAA">'
+
+      paste(editor, 'x', `<p>x</p>${others}${PICTURE}`)
+
+      expect(files).toEqual(['image.png 180'])
+      expect(read).not.toContain('base64')
+    })
+
+    it('go in alone, without the words that describe one', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      const files: string[] = []
+      editor.view.dom.addEventListener('paste', (event) => {
+        for (const { name } of (event as ClipboardEvent).clipboardData?.files ?? [])
+          files.push(name)
+      })
+
+      expect(paste(editor, 'logo', PICTURE.replace('<img', '<img alt="logo"'))).toBe(true)
+
+      expect(files).toEqual(['image.png'])
+      expect(editor.getText()).toBe('Hello world')
+    })
+
+    it('go to the block path with the blocks they came with', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      htmlToOutline.mockReturnValue([
+        { content: 'a', depth: 0 },
+        { content: 'b', depth: 0 },
+      ])
+
+      paste(editor, 'a\nb', `<p>a</p><p>b</p>${PICTURE}`)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        expect.objectContaining({ pictures: [expect.objectContaining({ size: 180 })] }),
+      )
+    })
+  })
+
   it('splices mid-heading: the anchor keeps its marker, the text after the caret carries none', async () => {
     editor = await buildEditor({
       type: 'doc',
@@ -669,7 +767,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
     expect(paste(editor, 'copied', htmlOf('copied\n'))).toBe(true)
     expect(editor.state.doc.child(0).child(0).textContent).toBe('onecopied')
-    expect(paste(editor, '\\*x\\*')).toBe(true)
+    expect(paste(editor, '\\*x\\*', htmlOf('\\*x\\*'))).toBe(true)
     expect(editor.state.doc.child(0).child(0).textContent).toBe('onecopied*x*')
 
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
@@ -853,6 +951,15 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   })
 })
 
+async function buildMarkedEditor(content: object): Promise<Editor> {
+  const { HtmlPaste } = await loadModule()
+  return new Editor({
+    element: document.createElement('div'),
+    extensions: [Document, TaskParagraph, Text, HardBreak, Bold, Italic, Code, Link, HtmlPaste],
+    content,
+  })
+}
+
 describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)', () => {
   let editor: Editor | null = null
 
@@ -862,15 +969,6 @@ describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)
   })
 
   /** An editor with the marks a line of markdown can carry. */
-  async function buildMarkedEditor(content: object): Promise<Editor> {
-    const { HtmlPaste } = await loadModule()
-    return new Editor({
-      element: document.createElement('div'),
-      extensions: [Document, TaskParagraph, Text, HardBreak, Bold, Italic, Link, HtmlPaste],
-      content,
-    })
-  }
-
   function paste(ed: Editor, plain: string): boolean {
     const data = new DataTransfer()
     data.setData('text/plain', plain)
@@ -1203,8 +1301,9 @@ describe('html paste — every path lands the pasted text', () => {
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, 'C:\\dir\\notes')).toBe(false)
+      expect(paste(editor, 'C:\\dir\\notes')).toBe(true)
 
+      expect(editor.state.doc.textContent).toBe('Hello C:\\dir\\notesworld')
       expect(dispatchBlockCommand).not.toHaveBeenCalled()
     })
 
@@ -1227,22 +1326,77 @@ describe('html paste — every path lands the pasted text', () => {
       ])
     })
 
-    it('pastes an escaped line as the text it reads', async () => {
-      editor = await buildEditor(HELLO_WORLD)
+    it.each([
+      '__init__',
+      '__cafe\u0301__',
+      'in foo.__main__, and __my_var__.py',
+      'a*b*c',
+      'C:\\Users\\ann\\.ssh\\_x',
+      '\\d+\\.\\d*',
+    ])('keeps every sign of %s', async (text) => {
+      editor = await buildMarkedEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, '\\*literal\\* ')).toBe(true)
+      expect(paste(editor, text)).toBe(true)
 
-      expect(editor.state.doc.textContent).toBe('Hello *literal* world')
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: `Hello ${text}world` },
+      ])
+    })
+
+    it('reads the signs of a query as Agaric copied them', async () => {
+      editor = await buildMarkedEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, '{{query \\_\\_init\\_\\_ state:TODO}} ')).toBe(true)
+
+      expect(editor.getText()).toBe('Hello {{query __init__ state:TODO}} world')
+    })
+
+    it('keeps an address with such signs whole', async () => {
+      editor = await buildMarkedEditor(EMPTY_PARAGRAPH)
+
+      expect(paste(editor, 'see https://a.b/__c__/d*e in a*b')).toBe(true)
+
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: 'see ' },
+        {
+          type: 'text',
+          text: 'https://a.b/__c__/d*e',
+          marks: [
+            {
+              type: 'link',
+              attrs: expect.objectContaining({ href: 'https://a.b/__c__/d*e' }),
+            },
+          ],
+        },
+        { type: 'text', text: ' in a*b' },
+      ])
+    })
+
+    it('reads the Markdown around a name, and code as it is', async () => {
+      editor = await buildMarkedEditor(EMPTY_PARAGRAPH)
+
+      expect(paste(editor, '**see** __init__ and *all* of __two words__ in `a\\.b`')).toBe(true)
+
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: 'see', marks: [{ type: 'bold' }] },
+        { type: 'text', text: ' __init__ and ' },
+        { type: 'text', text: 'all', marks: [{ type: 'italic' }] },
+        { type: 'text', text: ' of ' },
+        { type: 'text', text: 'two words', marks: [{ type: 'bold' }] },
+        { type: 'text', text: ' in ' },
+        { type: 'text', text: 'a\\.b', marks: [{ type: 'code' }] },
+      ])
     })
 
     it('reads the one line of a paste after a line of spaces', async () => {
-      editor = await buildEditor(HELLO_WORLD)
+      editor = await buildMarkedEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, '   \n\\*literal\\* ')).toBe(true)
+      expect(paste(editor, '   \n*one* ')).toBe(true)
 
-      expect(editor.state.doc.textContent).toBe('Hello *literal* world')
+      expect(editor.state.doc.textContent).toBe('Hello one world')
     })
 
     it('leaves a line the schema cannot hold to the default paste, and logs why', async () => {

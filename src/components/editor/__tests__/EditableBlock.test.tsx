@@ -2101,13 +2101,13 @@ describe('EditableBlock', () => {
       }
     }
 
-    function renderStatic(content: string) {
+    function renderStatic(content: string, editor?: null) {
       render(
         <EditableBlock
           blockId="B1"
           content={content}
           isFocused={false}
-          rovingEditor={makeRovingEditor() as never}
+          rovingEditor={makeRovingEditor(editor === null ? { editor } : {}) as never}
         />,
       )
       return screen.getByTestId('static-root-B1')
@@ -2171,8 +2171,40 @@ describe('EditableBlock', () => {
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
-    it('leaves a drag of anything else to the browser', () => {
-      const block = renderStatic('see')
+    it('takes text dropped on it, opens there and pastes it', () => {
+      const dom = document.createElement('div')
+      const pasted: string[] = []
+      dom.addEventListener('paste', ({ clipboardData }) => {
+        pasted.push(clipboardData?.getData('text/html') ?? '')
+      })
+      const rovingEditor = makeRovingEditor({
+        editor: { view: { dom, focus: vi.fn() }, state: { selection: { empty: true } } },
+      })
+      render(
+        <EditableBlock
+          blockId="B1"
+          content="see"
+          isFocused={false}
+          rovingEditor={rovingEditor as never}
+        />,
+      )
+      const block = screen.getByTestId('static-root-B1')
+      const html = '<a href="https://a.example">a</a>'
+      const dataTransfer = {
+        types: ['text/html'],
+        getData: (type: string) => (type === 'text/html' ? html : ''),
+      }
+
+      expect(fireEvent.dragOver(block, { dataTransfer })).toBe(false)
+      expect(fireEvent.drop(block, { dataTransfer })).toBe(false)
+
+      expect(mockSetFocused).toHaveBeenCalledWith('B1')
+      expect(rovingEditor.mount).toHaveBeenCalled()
+      expect(pasted).toEqual([html])
+    })
+
+    it('leaves text to the browser until the editor is there', () => {
+      const block = renderStatic('see', null)
       const text = {
         types: ['text/plain'],
         getData: (type: string) => (type === 'text/plain' ? 'hello' : ''),

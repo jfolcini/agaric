@@ -32,7 +32,7 @@ import {
 } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { parseUsableHtmlBody } from '@/editor/pasted-input'
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { isRtlAt } from '@/editor/text-direction'
 import type { PasteInput } from '@/lib/bindings'
 import { findTextPieces, type MarkdownNode } from '@/lib/in-page-find/block-text'

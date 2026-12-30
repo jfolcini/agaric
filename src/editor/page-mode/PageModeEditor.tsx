@@ -121,6 +121,7 @@ import {
   restoreScrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import {
+  AS_TEXT,
   type BlockPathPaste,
   caretAtJoin,
   type Landed,
@@ -1385,6 +1386,8 @@ function PageModeDocument({
             // edited, nothing typed is left to commit.
             const loaded = typedIn.get(id)
             if (loaded && blockById(editor.state.doc, id)?.eq(loaded)) typedIn.delete(id)
+          } else if (transaction.getMeta(AS_TEXT) === true) {
+            typedIn.set(id, blockById(editor.state.doc, id))
           } else if (!typedIn.has(id)) {
             const loaded = blockById(transaction.before, id)
             // Not a block cut and pasted back: page mode knew it before.

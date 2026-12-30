@@ -38,6 +38,8 @@ let bubbleMenuSelectionEmpty = false
 // Whether the mocked selection is a TextSelection (true) or a
 // NodeSelection-like over an atom/chip (false). The bubble must hide for the latter.
 let bubbleMenuIsTextSelection = true
+/** What the editor is dragging, null for nothing. */
+let bubbleMenuDragging: object | null = null
 
 vi.mock('@tiptap/react/menus', () => ({
   BubbleMenu: ({
@@ -75,7 +77,7 @@ vi.mock('@tiptap/react/menus', () => ({
       state: { selection: fakeSelection },
       editor: {} as unknown,
       element: document.createElement('div'),
-      view: {} as unknown,
+      view: { dragging: bubbleMenuDragging } as unknown,
       from: 0,
       to: 0,
     }
@@ -276,6 +278,7 @@ describe('SelectionBubbleMenu', () => {
     // for most tests.
     bubbleMenuSelectionEmpty = false
     bubbleMenuIsTextSelection = true
+    bubbleMenuDragging = null
     mockIsTouch = false
     mockEditorState.bold = false
     mockEditorState.italic = false
@@ -294,6 +297,12 @@ describe('SelectionBubbleMenu', () => {
   // ── Visibility predicate ──────────────────────────────────────────────
 
   describe('visibility', () => {
+    it('hides while words are dragged, which may go to the line under it', () => {
+      bubbleMenuDragging = {}
+      render(<SelectionBubbleMenu editor={makeEditor()} />)
+      expect(screen.queryByTestId('selection-bubble-menu')).not.toBeInTheDocument()
+    })
+
     it('renders when selection is non-empty', () => {
       bubbleMenuSelectionEmpty = false
       render(<SelectionBubbleMenu editor={makeEditor()} />)

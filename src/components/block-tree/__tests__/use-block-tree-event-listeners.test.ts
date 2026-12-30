@@ -67,6 +67,7 @@ function makeOptions(
     handleShowProperties: vi.fn(),
     handleOpenQueryBuilder: vi.fn(),
     handleOpenEmojiPicker: vi.fn(),
+    listStyleOf: () => 'none',
     rovingEditor: {
       editor: null,
       mount: vi.fn(),
