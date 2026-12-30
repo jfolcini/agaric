@@ -63,8 +63,14 @@ import {
 import { matchSorter, rankings } from 'match-sorter'
 
 import type { PickerItem } from '@/editor/SuggestionList'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { DATE_ICONS } from '@/lib/date-icons'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
+import {
+  FOLDED_RESERVED_KEYS,
+  foldPropertyKey,
+  isInlinePropertyKey,
+} from '@/lib/inline-property-parse'
 import type { RecentCommand } from '@/lib/preferences'
 import { getPropertyKeys } from '@/lib/property-keys-cache'
 import type { TodoState } from '@/lib/task-states'
@@ -830,7 +836,7 @@ export function searchSlashCommands(
   )
 }
 
-/** The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`. */
+/** The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`, and a new one. */
 export async function searchPropertyKeys(
   query: string,
   spaceId: string | null,
@@ -844,7 +850,15 @@ export async function searchPropertyKeys(
     const keys = await getPropertyKeys(spaceId)
     // Unicode-aware fold.
     const filtered = query ? keys.filter((k) => matchesSearchFolded(k, query)) : keys
-    return filtered.map((k) => ({ id: k, label: k }))
+    const rows: PickerItem[] = filtered.map((k) => ({ id: k, label: k }))
+    // A name no key has yet can be made, below the keys that hold its letters.
+    const taken = (key: string) =>
+      isInternalPropertyKey(key) ||
+      FOLDED_RESERVED_KEYS.has(key) ||
+      keys.some((k) => foldPropertyKey(k) === key)
+    if (isInlinePropertyKey(query) && !taken(foldPropertyKey(query)))
+      rows.push({ id: '__create__', label: query, isCreate: true })
+    return rows
   } catch {
     return []
   }

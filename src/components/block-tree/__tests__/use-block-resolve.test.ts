@@ -13,6 +13,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
+import { Parentheses } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The hook now calls generated `commands.*` directly, so
@@ -505,6 +506,47 @@ describe('searchTags', () => {
 
     const createOption = items.find((i) => i.isCreate)
     expect(createOption).toBeUndefined()
+  })
+
+  it('lists the tags used most before anything is typed, those used alike by name', async () => {
+    mockedListAllTagsInSpace.mockResolvedValueOnce(
+      [
+        ['archive', 0],
+        ['home', 9],
+        ['idea', 2],
+        ['work', 9],
+      ].map(([name, usage_count]) => ({
+        tag_id: `T-${name}`,
+        name: String(name),
+        usage_count: Number(usage_count),
+        updated_at: '2024-01-01',
+      })),
+    )
+    const { result } = renderHook(() => useBlockResolve())
+
+    const labels = async (query: string) =>
+      (await result.current.searchTags(query)).map((item) => item.label)
+    expect(await labels('')).toEqual(['home', 'work', 'idea', 'archive'])
+    // The cached list keeps its own order.
+    expect(await labels('')).toEqual(['home', 'work', 'idea', 'archive'])
+  })
+
+  it('draws 50 tags at most, the exact one and Create among them', async () => {
+    mockedListAllTagsInSpace.mockResolvedValueOnce(
+      Array.from({ length: 120 }, (_, i) => ({
+        tag_id: `T${i}`,
+        name: `tag${i}`,
+        usage_count: 0,
+        updated_at: '2024-01-01',
+      })),
+    )
+    const { result } = renderHook(() => useBlockResolve())
+
+    expect(await result.current.searchTags('')).toHaveLength(50)
+    const typed = await result.current.searchTags('tag')
+    expect(typed).toHaveLength(51)
+    expect(typed.at(-1)).toMatchObject({ label: 'tag', isCreate: true })
+    expect((await result.current.searchTags('tag119'))[0]?.label).toBe('tag119')
   })
 
   it('preserves original casing in "Create new tag" label', async () => {
@@ -3673,7 +3715,8 @@ describe('searchBlockRefs — icons', () => {
     })
 
     expect(items).toHaveLength(1)
-    expect(items[0]?.icon).toBeDefined()
+    // Not the `#` of a tag.
+    expect(items[0]?.icon).toBe(Parentheses)
   })
 
   it('names a journal day as the rest of the app does, as a row and as the page above one', async () => {

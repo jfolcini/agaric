@@ -14,6 +14,22 @@ export function typedDay(text: string): string | null {
   return parseDate(weekday === undefined ? word : `this ${weekday}`)
 }
 
+/**
+ * The ISO days a link's text names: the one `typedDay` reads and, for a month and
+ * day without a year (`nov 20`), the last one that went by. The weekday a day is
+ * shown with (`Fri, Nov 20`) is read past.
+ */
+export function linkedDays(text: string): string[] {
+  const [, weekday, rest] = /^([a-z]{3,}),?\s+(.+)$/i.exec(text.trim()) ?? []
+  const isWeekday = WEEKDAYS.some((day) => day.startsWith(weekday?.toLowerCase() ?? '-'))
+  const shown = isWeekday && rest !== undefined ? rest : text.trim()
+  const next = typedDay(shown)
+  if (next === null) return []
+  if (!/^(?:[a-z]+\s+\d{1,2}|\d{1,2}\s+[a-z]+)$/i.test(shown)) return [next]
+  const before = parseDate(`${Number(next.slice(0, 4)) - 1}${next.slice(4)}`)
+  return before === null ? [next] : [next, before]
+}
+
 const SHORT_WORDS = new Map([
   ['tom', 'tomorrow'],
   ['eow', 'end of week'],

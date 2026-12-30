@@ -309,7 +309,7 @@ describe('searchPropertyKeys', () => {
   it('returns matching property keys', async () => {
     stubSlashInvoke({ list_property_keys: () => ['effort', 'assignee', 'location'] })
     const results = await searchPropertyKeys('eff', 'SPACE_A')
-    expect(results).toEqual([{ id: 'effort', label: 'effort' }])
+    expect(results[0]).toEqual({ id: 'effort', label: 'effort' })
   })
 
   it('returns all keys for empty query', async () => {
@@ -324,7 +324,7 @@ describe('searchPropertyKeys', () => {
         throw new Error('fail')
       },
     })
-    const results = await searchPropertyKeys('x', 'SPACE_A')
+    const results = await searchPropertyKeys('', 'SPACE_A')
     expect(results).toEqual([])
   })
 })

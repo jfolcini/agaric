@@ -6,9 +6,9 @@ import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { PropertyPicker } from '@/editor/extensions/property-picker'
+import { PropertyPicker, propertyChoicePluginKey } from '@/editor/extensions/property-picker'
 import type { PickerItem } from '@/editor/SuggestionList'
 
 describe('PropertyPicker', () => {
@@ -434,5 +434,57 @@ describe('PropertyPicker real-editor chain result', () => {
       content: { type: 'doc', content: [{ type: 'paragraph' }] },
     })
     expect(document.querySelectorAll('.suggestion-popup').length).toBe(0)
+  })
+})
+
+describe('the values offered after `key:: `', () => {
+  const typed = (text: string, choices = ['Idea', 'In work', 'Done']) => {
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        PropertyPicker.configure({
+          items: () => [],
+          choices: (key) => (key === 'stage' ? choices : []),
+        }),
+      ],
+    })
+    onTestFinished(() => editor.destroy())
+    editor.commands.insertContent({ type: 'text', text })
+    return editor
+  }
+  const isOpen = (editor: Editor): boolean =>
+    (propertyChoicePluginKey.getState(editor.state) as { active: boolean }).active
+
+  it.each([
+    ['stage:: ', true],
+    ['stage:: i', true],
+    ['stage:: in w', true],
+    // A whole value, one that is not a choice, another property, and words that name none.
+    ['stage:: Done', false],
+    ['stage:: later', false],
+    ['note:: ', false],
+    ['the stage:: ', false],
+    ['stage::', false],
+  ])('after %j the list is open: %s', (text, open) => {
+    expect(isOpen(typed(text))).toBe(open)
+  })
+
+  it('are asked for while the key is picked, so they are loaded when its colons are in', async () => {
+    const choices = vi.fn(() => [])
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        PropertyPicker.configure({ items: () => [], choices }),
+      ],
+    })
+    onTestFinished(() => editor.destroy())
+    editor.commands.insertContent({ type: 'text', text: '::sta' })
+    await vi.waitFor(() => expect(choices).toHaveBeenCalledWith('sta'))
   })
 })

@@ -241,6 +241,7 @@ function pageModeEditor(): Editor {
       commands: {
         searchSlashCommands: () => [],
         onSlashCommand: () => {},
+        propertyChoices: () => [],
         searchPropertyKeys: noItems,
       },
     }),

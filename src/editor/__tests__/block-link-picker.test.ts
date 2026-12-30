@@ -6,7 +6,7 @@ import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { inlineOf, pickerEditor, settle } from '@/editor/__tests__/picker-editor'
 import { BlockLink } from '@/editor/extensions/block-link'
@@ -683,6 +683,23 @@ describe('itemsWithTypedDay', () => {
     const named = page('N', 'Tomorrow')
     const items = await itemsWithTypedDay(search({ tomorrow: [named] }), 'tomorrow')
     expect(items.map((item) => item.title)).toEqual(['Tomorrow', day, undefined])
+  })
+
+  it('offers a day without its year in both years when the past one has a page, the nearer first', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
+    onTestFinished(() => void vi.useRealTimers())
+    const past = page('D', '2026-11-20')
+    const titles = async (typed: string, pages: Record<string, PickerItem[]>) =>
+      (await itemsWithTypedDay(search(pages), typed)).map((item) => item.title)
+    const has = { '2026-11-20': [past] }
+    expect(await titles('nov 20', has)).toEqual(['2026-11-20', '2027-11-20', undefined])
+    expect(await titles('Fri, Nov 20', has)).toEqual(['2026-11-20', '2027-11-20', undefined])
+    expect(await titles('nov 20', {})).toEqual(['2027-11-20', undefined])
+    // The words find that page too, and it is listed once.
+    const found = { ...has, 'nov 20': [past] }
+    expect(await titles('nov 20', found)).toEqual(['2026-11-20', '2027-11-20', undefined])
+    const early = { '2026-01-05': [page('E', '2026-01-05')] }
+    expect(await titles('jan 5', early)).toEqual(['2027-01-05', '2026-01-05', undefined])
   })
 
   it('changes nothing for a text that names no day', async () => {

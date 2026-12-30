@@ -9,7 +9,9 @@
 
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 
+import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/shared'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { foldPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
@@ -46,4 +48,21 @@ export function useSpacePropertyDefs(): ReadonlyMap<string, PropertyDefinition> 
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const { data } = useQuery({ ...defsQuery(spaceId), select: byKey }, queryClient)
   return data
+}
+
+/**
+ * The values `key` is chosen from in `spaceId`, for an editor extension, which
+ * has no hooks and no time to wait: none until the definitions this call loads
+ * are there.
+ */
+export function propertyChoices(key: string, spaceId: string | null): string[] {
+  if (spaceId === null) return []
+  const { queryKey } = defsQuery(spaceId)
+  // `loadDefs` has logged a failure.
+  void queryClient.query({ queryKey, queryFn: () => loadDefs(spaceId) }).catch(() => undefined)
+  const folded = foldPropertyKey(key)
+  const def = queryClient
+    .getQueryData<PropertyDefinition[]>(queryKey)
+    ?.find((known) => foldPropertyKey(known.key) === folded)
+  return parseSelectOptions(def)
 }

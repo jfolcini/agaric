@@ -60,13 +60,24 @@ describe('searchPropertyKeys', () => {
     expect(listPropertyKeysInvocationCount()).toBe(1)
     // Each query must be filtered against the same cached key list.
     for (const result of all) {
-      expect(result.every((r) => r.id.startsWith('p'))).toBe(true)
+      expect(result.every((r) => r.label.startsWith('p'))).toBe(true)
     }
   })
 
   it('returns matching keys filtered by the query', async () => {
     const results = await searchPropertyKeys('eff', 'SPACE_A')
-    expect(results).toEqual([{ id: 'effort', label: 'effort' }])
+    expect(results[0]).toEqual({ id: 'effort', label: 'effort' })
+  })
+
+  it('offers to make a name no key has, last', async () => {
+    const make = async (query: string) =>
+      (await searchPropertyKeys(query, 'SPACE_A')).filter((item) => item.isCreate)
+    expect(await make('eff')).toEqual([{ id: '__create__', label: 'eff', isCreate: true }])
+    expect((await searchPropertyKeys('eff', 'SPACE_A')).at(-1)?.isCreate).toBe(true)
+    // Taken, in any spelling; the app's own; or no name at all.
+    for (const query of ['effort', 'Effort', 'space', 'é', '']) {
+      expect(await make(query)).toEqual([])
+    }
   })
 
   it('returns every cached key when the query is empty', async () => {
@@ -87,7 +98,7 @@ describe('searchPropertyKeys', () => {
         list_property_keys: () => Promise.reject(new Error('IPC failure')),
       }),
     )
-    const results = await searchPropertyKeys('x', 'SPACE_A')
+    const results = await searchPropertyKeys('', 'SPACE_A')
     expect(results).toEqual([])
   })
 })

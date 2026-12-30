@@ -768,6 +768,8 @@ export interface RovingEditorOptions {
   listInputRules?: boolean
   /** Return property keys matching query (for :: picker). Without it `::` opens none. */
   searchPropertyKeys?: (query: string) => PickerItem[] | Promise<PickerItem[]>
+  /** The fixed values of a property, offered after its `key:: `. */
+  propertyChoices?: (key: string) => string[]
   /** Called when a property is selected from the :: picker. */
   onPropertySelect?: (item: PickerItem) => void
   /** Return blocks matching query (for (( picker). */
@@ -918,6 +920,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     nextBlock,
     listInputRules = true,
     searchPropertyKeys = () => [],
+    propertyChoices = () => [],
     onPropertySelect,
   } = options
 
@@ -959,6 +962,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   const searchPagesRef = useRef(searchPages)
   const searchSlashCommandsRef = useRef(searchSlashCommands)
   const searchPropertyKeysRef = useRef(searchPropertyKeys)
+  const propertyChoicesRef = useRef(propertyChoices)
   const footnotesRef = useRef(options.footnotes)
   // Written in a dependency-array-less layout effect (not during render): the
   // mirrors refresh on EVERY commit, before paint and before any passive effect
@@ -985,6 +989,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     searchPagesRef.current = searchPages
     searchSlashCommandsRef.current = searchSlashCommands
     searchPropertyKeysRef.current = searchPropertyKeys
+    propertyChoicesRef.current = propertyChoices
     footnotesRef.current = options.footnotes
   })
 
@@ -1065,9 +1070,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         : []),
       ...(hasPropertyKeys
         ? [
-            // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchPropertyKeysRef` powers the property-key picker's query and `onPropertySelectRef` fires on selection; see #4406
+            // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchPropertyKeysRef` and `propertyChoicesRef` power the property picker's two lists and `onPropertySelectRef` fires on selection; see #4406
             PropertyPicker.configure({
               items: (query: string) => searchPropertyKeysRef.current(query),
+              choices: (key: string) => propertyChoicesRef.current(key),
               onSelect: (item: PickerItem) => onPropertySelectRef.current?.(item),
             }),
           ]
