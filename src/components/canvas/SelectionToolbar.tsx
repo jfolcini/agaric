@@ -27,6 +27,7 @@ import { Circle, Diamond, Ellipsis, Square } from 'lucide-react'
 import type React from 'react'
 import {
   useCallback,
+  useEffect,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -103,6 +104,8 @@ export interface SelectionToolbarProps {
   openInOutline?: ((id: string) => void) | undefined
   /** Send the selected cards to the Trash. */
   removeSelected: () => void
+  /** On a touch screen: have taps add cards to the selection. */
+  selectMore?: (() => void) | undefined
   /** On a touch phone: offer only the outline, where the card is edited. */
   viewOnly?: boolean
   ref?: React.Ref<ToolbarHandle>
@@ -282,6 +285,17 @@ export function Frame({
 }: FrameProps): React.ReactElement {
   const reach = dotReach(useIsTouch())
   const placeRef = usePlacement(store, viewportRef, around, (dots ? reach : 0) + GAP)
+  // The toolbar lies over the canvas, not in it: the wheel goes on to it. Not in React, whose wheel
+  // listeners cannot keep the webview from zooming itself.
+  useEffect(() => {
+    const el = placeRef.current
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault()
+      viewportRef.current?.dispatchEvent(new WheelEvent('wheel', e))
+    }
+    el?.addEventListener('wheel', onWheel, { passive: false })
+    return () => el?.removeEventListener('wheel', onWheel)
+  }, [placeRef, viewportRef])
   return (
     <div
       ref={placeRef}
@@ -328,6 +342,7 @@ function Toolbar({
   insertEmoji,
   openInOutline,
   removeSelected,
+  selectMore,
   ref,
 }: SelectionToolbarProps): React.ReactElement {
   const { t } = useTranslation()
@@ -406,6 +421,7 @@ function Toolbar({
           insertEmoji={(id) => insertEmoji(id, caret)}
           openInOutline={openInOutline}
           removeSelected={removeSelected}
+          selectMore={selectMore}
         />
       </Popover>
     </Frame>
@@ -414,7 +430,14 @@ function Toolbar({
 
 interface CardMenuProps extends Pick<
   SelectionToolbarProps,
-  'store' | 'pageId' | 'announcer' | 'viewportRef' | 'editText' | 'openInOutline' | 'removeSelected'
+  | 'store'
+  | 'pageId'
+  | 'announcer'
+  | 'viewportRef'
+  | 'editText'
+  | 'openInOutline'
+  | 'removeSelected'
+  | 'selectMore'
 > {
   /** The selected card, when only one is. */
   only: string | undefined
@@ -438,6 +461,7 @@ function CardMenu({
   insertEmoji,
   openInOutline,
   removeSelected,
+  selectMore,
 }: CardMenuProps): React.ReactElement {
   const { t } = useTranslation()
   const focusMoved = useRef(false)
@@ -528,6 +552,13 @@ function CardMenu({
                 </PopoverMenuItem>
               </li>
             </>
+          )}
+          {selectMore && (
+            <li>
+              <PopoverMenuItem onClick={choose(selectMore)}>
+                {t('canvas.selectMore')}
+              </PopoverMenuItem>
+            </li>
           )}
           <li>
             {/* Its blocks' children go with it, which a canvas never shows. A visible line rather

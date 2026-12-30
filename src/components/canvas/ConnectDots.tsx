@@ -187,7 +187,8 @@ export function ConnectDots({ store, zoom, viewportRef }: ConnectDotsProps): Rea
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 in-data-moving:hidden"
+      // Over a selected card, which is raised over the others (`CardView`).
+      className="pointer-events-none absolute top-0 left-0 z-20 in-data-moving:hidden"
     >
       {ids.map((id) => (
         <CardDots key={id} store={store} id={id} zoom={zoom} touch={touch} />
