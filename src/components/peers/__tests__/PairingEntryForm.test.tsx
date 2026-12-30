@@ -54,12 +54,12 @@ const defaultProps = {
 describe('PairingEntryForm', () => {
   // The Suspense fallback for the lazy-loaded QR scanner renders a
   // shaped LoadingSkeleton placeholder (label text preserved) instead of a
-  // bare centered spinner. Must run before any other test triggers
-  // `entryMode="scan"` — React.lazy() caches the dynamic import's promise at
-  // the module level, so once any earlier test resolves it, later renders
-  // mount the (mocked) scanner synchronously and never show the fallback.
-  it('shows a shaped loading skeleton while the QR scanner loads (Suspense fallback)', () => {
-    const { container } = render(<PairingEntryForm {...defaultProps} entryMode="scan" />)
+  // bare centered spinner. `React.lazy()` keeps the scanner once a test has
+  // loaded it, so this one takes a module of its own.
+  it('shows a shaped loading skeleton while the QR scanner loads (Suspense fallback)', async () => {
+    vi.resetModules()
+    const { PairingEntryForm: Fresh } = await import('@/components/peers/PairingEntryForm')
+    const { container } = render(<Fresh {...defaultProps} entryMode="scan" />)
 
     // The Suspense fallback renders synchronously; the lazy import resolves
     // on a later microtask, so it's still showing right after render().

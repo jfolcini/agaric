@@ -11,13 +11,18 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { toast } from 'sonner'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import { Toaster } from '@/components/ui/sonner'
 
 vi.mock('sonner', async (importActual) => await importActual<typeof import('sonner')>())
+
+// Sonner replays the toasts still up to a new `Toaster`.
+afterEach(() => {
+  act(() => void toast.dismiss())
+})
 
 describe('Toaster', () => {
   it('has displayName', () => {

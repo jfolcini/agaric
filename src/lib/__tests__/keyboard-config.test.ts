@@ -37,6 +37,8 @@ const STORAGE_KEY = 'agaric-keyboard-shortcuts'
 
 beforeEach(() => {
   localStorage.clear()
+  // As in another window's clear: the module keeps what it last read.
+  window.dispatchEvent(new StorageEvent('storage'))
 })
 
 afterEach(() => {
