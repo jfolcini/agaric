@@ -64,12 +64,46 @@ describe('emoji-data', () => {
     expect((await searchEmoji('joy'))[0]?.char).toBe('\u{1F602}')
     expect((await searchEmoji('rocket'))[0]?.char).toBe('\u{1F680}')
     expect((await searchEmoji('grinning'))[0]?.char).toBe('\u{1F600}')
-    expect((await searchEmoji('thumbsup'))[0]?.char).toBe('\u{1F44D}\u{FE0F}')
+    expect((await searchEmoji('thumbsup'))[0]?.char).toBe('\u{1F44D}')
   })
 
   it('matches by alias keyword', async () => {
     // `idea` is a keyword of 💡 bulb.
     expect((await searchEmoji('idea')).some((e) => e.name === 'bulb')).toBe(true)
+  })
+
+  it('finds an emoji by the name GitHub has for it, first', async () => {
+    const chars = async (query: string) => (await searchEmoji(query)).map((e) => e.char)
+    expect((await chars('tada'))[0]).toBe('\u{1F389}')
+    expect((await chars('smile'))[0]).toBe('\u{1F604}')
+    expect(await chars('+1')).toEqual(['\u{1F44D}'])
+    expect(await chars('-1')).toEqual(['\u{1F44E}'])
+  })
+
+  it('finds a word of a name or keyword by its start, not letters inside it', async () => {
+    const names = async (query: string) => (await searchEmoji(query, 2000)).map((e) => e.name)
+    expect(await names('green h')).toContain('green_heart')
+    expect(await names('thanks')).toContain('folded_hands')
+    expect(await names('hanks')).toEqual([])
+    expect(await names('ocket')).toEqual([])
+  })
+
+  it('reads every name GitHub has as that emoji, a canonical name first', async () => {
+    const { byShortcode } = await loadEmojiDataset()
+    const read = (names: string[]) => names.map((name) => byShortcode.get(name))
+    expect(read(['smile', '+1', '-1', 'tada', 'white_check_mark', 'sob', 'pray', 'x'])).toEqual([
+      '\u{1F604}',
+      '\u{1F44D}',
+      '\u{1F44E}',
+      '\u{1F389}',
+      '\u{2705}',
+      '\u{1F62D}',
+      '\u{1F64F}',
+      '\u{274C}',
+    ])
+    // `rabbit` is another name of the rabbit face and the canonical one of the whole animal.
+    expect(read(['rabbit'])).toEqual(['\u{1F407}'])
+    expect(byShortcode.get('happy')).toBeUndefined()
   })
 
   it('strips a leading colon from the query', async () => {

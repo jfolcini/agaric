@@ -1,6 +1,6 @@
 /**
- * A marker typed at a block's start: whether it comes with the text being typed or was there before
- * it, and what taking it out of the text gave the block, for undo and redo.
+ * What the rules for a marker typed at a block's start share: whether it comes with the text being typed or
+ * was there before it, and what an undo or a redo does to what it gave the block.
  */
 
 import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
@@ -41,20 +41,13 @@ export class MarkerBefore {
   }
 }
 
-/** The styles, `S`, that markers taken out of the text gave their blocks: an undo gives a marker back, and with it the style before. */
-export class TakenMarkers<S> {
-  private readonly given = new Map<string, { was: S; is: S; undone: boolean }>()
+/** What an editor's typed markers gave their blocks (a list style, a task state), which its history does not hold. */
+export class GivenByMarker<T> {
+  private readonly given = new Map<string, { was: T; is: T; undone: boolean }>()
   /** The editor's undo depth after the last change: an undo lowers it, a redo raises it. */
   private depth = 0
-  private readonly marked: (block: PMNode | null) => boolean
 
-  /** `marked` says whether a block's text starts with a marker. */
-  constructor(marked: (block: PMNode | null) => boolean) {
-    this.marked = marked
-  }
-
-  /** A marker taken out of block `id` turned its style from `was` to `is`. */
-  give(id: string, was: S, is: S): void {
+  give(id: string, was: T, is: T): void {
     this.given.set(id, { was, is, undone: false })
   }
 
@@ -64,13 +57,13 @@ export class TakenMarkers<S> {
     this.depth = 0
   }
 
-  /** The styles `tr`, which led to `state`, sets if it is an undo or a redo; `blockIn` finds a block in a document. */
+  /** What the blocks get by `tr`, which led to `state`, if it is an undo or a redo. */
   changed(
     tr: Transaction,
     state: EditorState,
-    blockIn: (doc: PMNode, id: string) => PMNode | null,
-  ): [id: string, style: S][] {
-    const styles: [id: string, style: S][] = []
+    hasMarker: (doc: PMNode, id: string) => boolean,
+  ): [id: string, value: T][] {
+    const values: [id: string, value: T][] = []
     const history = isHistoryTransaction(tr)
     const undoing = undoDepth(state) < this.depth
     this.depth = undoDepth(state)
@@ -81,12 +74,12 @@ export class TakenMarkers<S> {
         continue
       }
       // An undo gives the marker back once, and a redo takes it again; one that goes further is neither.
-      const was = this.marked(blockIn(tr.before, id))
-      const is = this.marked(blockIn(state.doc, id))
+      const was = hasMarker(tr.before, id)
+      const is = hasMarker(state.doc, id)
       if (was === is || is !== undoing || given.undone === undoing) continue
       given.undone = undoing
-      styles.push([id, undoing ? given.was : given.is])
+      values.push([id, undoing ? given.was : given.is])
     }
-    return styles
+    return values
   }
 }

@@ -73,6 +73,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Alt+.` (`⌘⇧O` on macOS) | Zoom in to the focused block |
 | `Escape` | Zoom back out |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into a heading of that level, taking off its list style (in page mode, every block the selection touches) |
+| `Ctrl+Alt+0` | Turn the block into plain text, taking off its list style (in page mode, every block the selection touches) |
 | `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item (in page mode, every block the selection touches) |
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda, the journal's task lists and a page's reference sections, that of the task whose row has the keyboard |
 | `Ctrl+Shift+1` / `2` / `3` (`⌘⌥⇧1` / `2` / `3` on macOS) | Set priority 1 / 2 / 3 (high / medium / low) |
@@ -108,9 +109,12 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `Ctrl+Shift+S` | Strikethrough |
 | `Ctrl+Shift+H` | Highlight |
 | `Ctrl+U` | Underline |
+| `Ctrl+\` | Clear the formatting; a link keeps its address |
 | `Ctrl+Shift+C` | Code block (convert current block) |
 | `Ctrl+K` | Add / edit external link on the selection (inside the editor; outside it the same chord opens the command palette) |
 | `Backspace` (right after a link, tag or reference chip) | Delete the whole chip |
+
+With the cursor inside a word and nothing selected, a mark's key and `Ctrl+\` act on that word; at its edge the mark is on for what is typed next.
 
 ## Page-level (works inside or outside the editor)
 
@@ -143,6 +147,7 @@ The buffer uses the block editor's bindings, your rebinds included, on the block
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
 | `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |
+| `Ctrl+Alt+0` | Turn the block into plain text |
 | `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item |
 | `Ctrl+B`, `Ctrl+I` and the block editor's other keys for marks | Put the mark's signs around the selection or the caret, or take them off |
 | `Ctrl+S` | Save |

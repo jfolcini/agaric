@@ -5,7 +5,7 @@
  * The data is the full categorized Unicode set (~1900 emoji, 9 CLDR groups),
  * generated at build time from `emojibase-data` into `emoji-data.generated.ts`
  * — a devDependency only, so nothing extra ships at runtime. Regenerate with
- * `npm run gen:emoji`. This module adapts that compact blob (`c`/`n`/`k`/`s`
+ * `npm run gen:emoji`. This module adapts that compact blob (`c`/`n`/`a`/`k`/`s`
  * keys) into the `EmojiEntry` shape the pickers consume and exposes one
  * `searchEmoji` matcher (match-sorter) so both surfaces rank identically.
  *
@@ -22,15 +22,18 @@
  * keystroke.
  */
 
-import { matchSorter } from 'match-sorter'
+import { matchSorter, rankings } from 'match-sorter'
 
 import type { GeneratedEmoji, GeneratedEmojiGroup } from '@/editor/emoji-data.generated'
+import { wordsBegin } from '@/lib/word-starts'
 
 export interface EmojiEntry {
   /** The native Unicode emoji to insert. */
   readonly char: string
   /** Canonical shortcode (primary match key). */
   readonly name: string
+  /** Its other names, those of GitHub among them (`tada` of `party`). */
+  readonly otherNames: readonly string[]
   /** Additional aliases / synonyms for fuzzy search. */
   readonly keywords: readonly string[]
   /** Whether the base accepts a Fitzpatrick skin-tone modifier. */
@@ -58,18 +61,16 @@ export interface EmojiDataset {
   /** Flat list (render order = group order), shared by search + the inline picker. */
   readonly flat: readonly EmojiEntry[]
   /**
-   * Exact-shortcode → emoji lookup. Keyed on the canonical `name` (lowercased)
-   * ONLY — NOT keywords — so the `:smile:` closing-colon input rule is
-   * a deterministic 1:1 replacement (a keyword like "happy" maps to many
-   * emoji and must stay typeahead-only).
+   * Exact-shortcode → emoji lookup, for the `:smile:` closing-colon input rule.
+   * Keyed on the names, a canonical one before another emoji's other name, and
+   * never on keywords: "happy" maps to many emoji and must stay typeahead-only.
    */
   readonly byShortcode: ReadonlyMap<string, string>
 }
 
 function toEntry(e: GeneratedEmoji): EmojiEntry {
-  return e.s
-    ? { char: e.c, name: e.n, keywords: e.k ?? [], skin: true }
-    : { char: e.c, name: e.n, keywords: e.k ?? [] }
+  const entry = { char: e.c, name: e.n, otherNames: e.a ?? [], keywords: e.k ?? [] }
+  return e.s ? { ...entry, skin: true } : entry
 }
 
 function buildDataset(raw: readonly GeneratedEmojiGroup[]): EmojiDataset {
@@ -79,9 +80,11 @@ function buildDataset(raw: readonly GeneratedEmojiGroup[]): EmojiDataset {
   }))
   const flat: readonly EmojiEntry[] = grouped.flatMap((g) => g.emoji)
   const groups: readonly EmojiGroup[] = raw.map((g) => g.group)
-  const byShortcode: ReadonlyMap<string, string> = new Map(
-    flat.map((e) => [e.name.toLowerCase(), e.char]),
-  )
+  // The last entry of a key wins, so the canonical names follow the others.
+  const byShortcode: ReadonlyMap<string, string> = new Map([
+    ...flat.flatMap((e) => e.otherNames.map((name): [string, string] => [name, e.char])),
+    ...flat.map((e): [string, string] => [e.name, e.char]),
+  ])
   return { groups, grouped, flat, byShortcode }
 }
 
@@ -124,6 +127,13 @@ export function peekEmojiDataset(): EmojiDataset | null {
   return resolvedDataset
 }
 
+/** Whether the typed text begins a word of one of the emoji's names or keywords. */
+function beginsWord(e: EmojiEntry, q: string): boolean {
+  // `+1` and `-1` are names whose sign tells them apart.
+  if (/^[+-]/.test(q)) return e.otherNames.some((name) => name.startsWith(q))
+  return wordsBegin(q, [e.name, ...e.otherNames, ...e.keywords].join(' '))
+}
+
 /**
  * Pure, synchronous match-sorter filter over an already-resolved flat list.
  * Exported so a caller that holds a resolved `EmojiDataset` in state (the
@@ -139,14 +149,15 @@ export function matchEmojiQuery(
 ): EmojiEntry[] {
   const q = query.replace(/^:/, '').trim()
   if (q === '') return flat.slice(0, limit)
-  return matchSorter(flat as EmojiEntry[], q, {
-    keys: ['name', 'keywords'],
-  }).slice(0, limit)
+  return matchSorter(
+    flat.filter((e) => beginsWord(e, q)),
+    q,
+    { keys: ['name', 'otherNames', 'keywords'], threshold: rankings.NO_MATCH },
+  ).slice(0, limit)
 }
 
 /**
- * Fuzzy-search the full emoji set by shortcode + aliases. Mirrors the
- * match-sorter usage in the other pickers (`slash-commands`, tag search).
+ * Search the full emoji set by its names and keywords, best match first.
  * A leading `:` (if the caller passes the raw trigger text) is stripped.
  */
 export async function searchEmoji(query: string, limit = 24): Promise<EmojiEntry[]> {

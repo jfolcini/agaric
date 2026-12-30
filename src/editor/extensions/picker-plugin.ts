@@ -38,8 +38,8 @@ export interface PickerPluginConfig {
   /**
    * Optional gate deciding whether a match should open the popup at all.
    * Omit to use the TipTap default (always allow). Used by the emoji `:`
-   * picker to require `:` + ≥2 word-chars so it stays dormant for a bare
-   * `:`, a trailing `: `, and the `::` property trigger.
+   * picker to require the start of a name so it stays dormant for a bare
+   * `:`, a trailing `: `, a time, and the `::` property trigger.
    */
   allow?: SuggestionOptions<PickerItem>['allow']
   /** Whether the sign opens the popup in code too, where it is otherwise typed as it stands. */

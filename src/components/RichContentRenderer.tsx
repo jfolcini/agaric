@@ -1,6 +1,5 @@
 import type React from 'react'
 
-import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
 import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { renderBlock, renderBlockInline } from '@/components/RichContentRenderer/marks/block'
 import {
@@ -8,11 +7,10 @@ import {
   withoutDefinitionPrefix,
 } from '@/components/RichContentRenderer/marks/footnote'
 import { renderInlineContent } from '@/components/RichContentRenderer/marks/inline'
+import { renderParagraph } from '@/components/RichContentRenderer/marks/task'
 import { definedLabel, type FootnoteNumbering } from '@/editor/footnotes'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { BlockLevelNode, BlockLinkNode, DocNode, ParagraphNode } from '@/editor/types'
-import { i18n } from '@/lib/i18n'
-import { TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 
 // Re-export `CALLOUT_CONFIG` so existing imports keep working.
 // (`{ CALLOUT_CONFIG, renderRichContent } from '@/components/RichContentRenderer'`)
@@ -162,7 +160,9 @@ export function renderRichContent(
     if (options.paragraphs) {
       if (block.type === 'paragraph') {
         if (block.content) {
-          elements.push(renderDocumentParagraph(block, block.content, `b-${bIdx}`, ctx))
+          const key = `b-${bIdx}`
+          const text = renderInlineContent(block.content, key, ctx)
+          elements.push(renderParagraph(block.attrs?.todoState, text, key))
         }
         continue
       }
@@ -184,25 +184,4 @@ export function renderRichContent(
   }
 
   return <>{elements}</>
-}
-
-/** A document's paragraph, a task's checkbox leading it and naming its state to assistive tech. */
-function renderDocumentParagraph(
-  block: ParagraphNode,
-  content: NonNullable<ParagraphNode['content']>,
-  key: string,
-  ctx: RenderContext,
-): React.ReactElement {
-  const state = block.attrs?.todoState
-  const text = renderInlineContent(content, key, ctx)
-  if (state === undefined) return <p key={key}>{text}</p>
-  return (
-    <p key={key} className="flex items-start gap-2" data-todo-state={state}>
-      <span className="flex h-[1lh] shrink-0 items-center">
-        <TaskCheckbox state={state} />
-        <span className="sr-only">{i18n.t(TASK_STATE_LABEL_KEYS[state])}</span>
-      </span>
-      <span className="min-w-0">{text}</span>
-    </p>
-  )
 }

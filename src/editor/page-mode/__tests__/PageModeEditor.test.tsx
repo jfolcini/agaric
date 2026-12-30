@@ -2085,6 +2085,20 @@ describe('PageModeEditor tasks (#5743)', () => {
     })
   })
 
+  it('`[] ` typed becomes a task to do on its space, as in block mode', async () => {
+    const { pageId, ids } = seedPage(['buy milk'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    act(() => editor.view.focus())
+    caretTo(editor, 0)
+
+    typeKeys(editor, '[] ')
+    expect(docTexts(editor)).toEqual(['buy milk'])
+    await waitFor(() => {
+      expect(backendState(ids[0] as string)).toBe('TODO')
+    })
+  })
+
   it('the grip shows block mode’s tooltip, and a click on it still opens the menu', async () => {
     const { pageId } = seedPage(['first'])
     const { container } = renderPageMode(pageId)
@@ -2487,6 +2501,20 @@ describe('PageModeEditor tasks (#5743)', () => {
 
       expect(backendState(id)).toBe('TODO')
       expect(backendText(id)).toBe('buy milk')
+    })
+  })
+
+  it('a typed `[] ` gives TODO, as `[ ] ` does', async () => {
+    const { pageId, ids } = seedPage(['first', 'buy milk'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    typeAt(editor, 1, 0, '[] ')
+    caretTo(editor, 0)
+
+    await waitFor(() => {
+      expect(backendState(ids[1] as string)).toBe('TODO')
+      expect(backendText(ids[1] as string)).toBe('buy milk')
     })
   })
 

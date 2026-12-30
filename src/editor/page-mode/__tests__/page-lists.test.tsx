@@ -307,7 +307,7 @@ describe('the list keys and input rules', () => {
   const styles = (editor: Editor, lists: PageLists) =>
     rowsOf(editor.state.doc).map(([id]) => lists.styleOf(id))
 
-  it('`- `, `* `, `+ ` and `1. ` make the block a list, without the prefix', () => {
+  it('`- `, `* `, `+ ` and `1) ` make the block a list, without the prefix', () => {
     const { editor, lists } = open([
       [A, 0, 'one'],
       [B, 0, 'two'],
@@ -322,7 +322,7 @@ describe('the list keys and input rules', () => {
     caret(editor, 2, 0)
     typeText(editor, '+ c')
     caret(editor, 3, 0)
-    typeText(editor, '12. d')
+    typeText(editor, '12) d')
 
     expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual([
       'aone',

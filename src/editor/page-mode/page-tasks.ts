@@ -56,7 +56,7 @@ import {
 } from '@/components/editor/BlockInlineControls'
 import { StaticBlock, type StaticBlockProps } from '@/components/editor/StaticBlock'
 import { checkboxLength, TYPED_CHECKBOX_RE } from '@/editor/extensions/checkbox-input-rule'
-import { MarkerBefore, TakenMarkers } from '@/editor/extensions/typed-marker'
+import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 import { serialize } from '@/editor/markdown-serializer'
 import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
@@ -771,7 +771,7 @@ export function selectionTodo(
 // Configured only through `pageTasks`, so `tasks` is always set.
 const PageTaskKeys = Extension.create<
   { tasks: PageTaskSource },
-  { pending: Set<string>; before: MarkerBefore; taken: TakenMarkers<TodoState | null> }
+  { pending: Set<string>; before: MarkerBefore; given: GivenByMarker<TodoState | null> }
 >({
   name: 'pageTaskKeys',
   // Ahead of the list keys' Enter (a `- [ ] ` being typed is a bullet with a task's text), page mode's
@@ -781,7 +781,7 @@ const PageTaskKeys = Extension.create<
     // The tasks made here whose state waits for the save that makes the block.
     pending: new Set(),
     before: new MarkerBefore((state) => checkboxLength(state) > 0),
-    taken: new TakenMarkers((block) => block !== null && leadingTask(block) !== null),
+    given: new GivenByMarker(),
   }),
   addInputRules() {
     const { editor, storage } = this
@@ -794,12 +794,12 @@ const PageTaskKeys = Extension.create<
         handler: ({ state, match }) => {
           const { $from } = state.selection
           const id = fromBlockId(state)
-          const todoState = taskStateFromMarker(match[1] ?? '')
+          const todoState = taskStateFromMarker(match[1] || ' ')
           if (id === null || todoState === null || !inOwnTextblock($from)) return null
           if ($from.index(1) !== 0 || $from.parent.type.name !== 'paragraph') return null
           if (storage.before.isIn(state, editor.state)) return null
           state.tr.delete($from.start(), $from.start() + checkboxLength(state))
-          storage.taken.give(
+          storage.given.give(
             id,
             (tasks.blockOf(id)?.todo_state ?? null) as TodoState | null,
             todoState,
@@ -815,9 +815,9 @@ const PageTaskKeys = Extension.create<
   },
   onTransaction({ editor: { state }, transaction }) {
     if (!transaction.docChanged || transaction.getMeta(REMOTE_PATCH) === true) return
-    const given = this.storage.taken.changed(transaction, state, (doc, id) => {
+    const given = this.storage.given.changed(transaction, state, (doc, id) => {
       const index = blockIndex(doc, id)
-      return index === null ? null : doc.child(index)
+      return index !== null && leadingTask(doc.child(index)) !== null
     })
     for (const [id, todoState] of given) void this.options.tasks.setTask(id, todoState)
   },
@@ -852,7 +852,7 @@ const PageTaskKeys = Extension.create<
       Enter: ({ editor }) => {
         const { state, view } = editor
         const id = fromBlockId(state)
-        if (pickerHasChoice(view.dom) || id === null) return false
+        if (pickerHasChoice(editor) || id === null) return false
         const block = state.selection.$from.node(1)
         // A marker the block holds as text counts, as one pasted: it is to become the task.
         if (!isTask(id) && leadingTask(block) === null) return false
@@ -966,7 +966,7 @@ export function pageTasks(tasks: PageTaskSource, lists: PageLists) {
 /**
  * The task marker block `node` starts with as text, and how many characters of
  * its first paragraph it takes: `processCheckboxSyntax`'s marker, or the bare
- * `[ ] ` block mode's input rule takes too (`checkbox-input-rule.ts`).
+ * `[ ] ` and the `[] ` block mode's input rule takes too (`checkbox-input-rule.ts`).
  */
 export function leadingTask(node: PMNode): { todoState: TodoState; length: number } | null {
   // A page block holds one block or more (`PageBlock`).
@@ -974,8 +974,9 @@ export function leadingTask(node: PMNode): { todoState: TodoState; length: numbe
   if (first.type.name !== 'paragraph') return null
   // An inline node counts one character, as it takes one position.
   const text = first.textBetween(0, first.content.size, undefined, '￼')
-  const typed = processCheckboxSyntax(text)
-  const found = typed.todoState === null ? processCheckboxSyntax(`- ${text}`) : typed
+  const written = text.replace(/^(- )?\[\] /, '$1[ ] ')
+  const typed = processCheckboxSyntax(written)
+  const found = typed.todoState === null ? processCheckboxSyntax(`- ${written}`) : typed
   if (found.todoState === null) return null
   return { todoState: found.todoState, length: text.length - found.cleanContent.length }
 }

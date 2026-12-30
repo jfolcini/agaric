@@ -1,11 +1,11 @@
 /**
- * TipTap extension: a typed `- `, `* `, `+ ` or `1. ` at the start of a block.
+ * TipTap extension: a typed `- `, `* `, `+ `, `1. ` or `1) ` at the start of a block.
  *
  * The space after the marker sets the block's `listStyle` property and takes the marker out of
  * the text: a list item is a paragraph with a style (`src/lib/list-style.ts`), whose
- * marker is drawn from the property. `CheckboxInputRule`, or page mode's rule (`page-tasks.ts`),
- * then reads the `[ ] ` typed after it, so `- [ ] ` is a task. TipTap's own list rules stay for a
- * quote and for a later paragraph of a block, which are not the block's list style.
+ * marker is drawn from the property. `CheckboxInputRule` then reads the `[ ] ` typed after it, so
+ * `- [ ] ` is a task. TipTap's own list rules stay for a quote and for a later paragraph of a block,
+ * which are not the block's list style.
  *
  * A phone's keyboard can bring the space together with what follows it (` milk`), or a whole
  * line in one composition, so the text after the marker is kept, whatever its length. A block that
@@ -18,15 +18,15 @@
 import { type Editor, Extension, InputRule } from '@tiptap/core'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import type { EditorState, Plugin } from '@tiptap/pm/state'
+import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
-import { MarkerBefore, TakenMarkers } from '@/editor/extensions/typed-marker'
+import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 import type { ListStyle } from '@/lib/list-style'
 
-const MARKER_RE = /^(?:\s*[-+*]|(\d+)\.)\s/
+const MARKER_RE = /^(?:\s*[-+*]|(\d+)[.)])\s/
 /** Not on Enter, whose text is `\n`, and not a whole checkbox: `CheckboxInputRule`'s, or page mode's rule's. */
-const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]\]\s)|\d+\.\s)[^\n]*$/
+const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]?\]\s)|\d+[.)]\s)[^\n]*$/
 
 /** The marker `block`, a document of one block or a page mode block, starts with as text. */
 function markerOf(block: PMNode | null | undefined): RegExpExecArray | null {
@@ -52,13 +52,13 @@ export interface MarkedBlocks {
 }
 
 /** One editor's typed list markers: the input rule, and the styles it gave, for undo and redo. */
-export class TypedListMarkers extends TakenMarkers<ListStyle> {
+export class TypedListMarkers {
+  private readonly given = new GivenByMarker<ListStyle>()
   private readonly blockDepth: number
   private readonly before: MarkerBefore
 
   /** `blockDepth` is how deep in the document a block is. */
   constructor(blockDepth: number) {
-    super((block) => markerOf(block) !== null)
     this.blockDepth = blockDepth
     this.before = new MarkerBefore((state) => pastMarker(state, blockDepth))
   }
@@ -78,7 +78,7 @@ export class TypedListMarkers extends TakenMarkers<ListStyle> {
         if (this.before.isIn(state, editor.state)) return null
         state.tr.delete($from.start(), $from.start() + marker[0].length)
         const style = marker[1] === undefined ? 'bullet' : 'ordered'
-        this.give(id, styleOf(id), style)
+        this.given.give(id, styleOf(id), style)
         setStyle(id, style)
         return undefined
       },
@@ -87,6 +87,20 @@ export class TypedListMarkers extends TakenMarkers<ListStyle> {
 
   plugin(): Plugin {
     return this.before.plugin()
+  }
+
+  /** The editor's history is gone. */
+  forget(): void {
+    this.given.forget()
+  }
+
+  /** The styles `tr`, which led to `state`, sets if it is an undo or a redo; `blockIn` finds a block in a document. */
+  changed(
+    tr: Transaction,
+    state: EditorState,
+    blockIn: (doc: PMNode, id: string) => PMNode | null,
+  ): [id: string, style: ListStyle][] {
+    return this.given.changed(tr, state, (doc, id) => markerOf(blockIn(doc, id)) !== null)
   }
 }
 
