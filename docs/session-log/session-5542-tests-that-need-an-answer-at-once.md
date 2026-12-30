@@ -6,6 +6,8 @@ Asked: tests on the mock that fail once each answer comes 200 ms late, and what 
 
 - **A line left after *Start writing* took the caret again.** The welcome's button makes two reads and then gives today's last line the caret, however long they took. A line written and left meanwhile was opened again, 6 times of 6. It leaves the caret alone now once a block has had it since the press. Found by `onboarding-first-run`.
 - **A row in Trash grew by a line when its page's name came in**, 56 to 72 px, under a finger about to tick the next one. The line for where a block came from is there from the start now. Found by `nothing-moves`.
+- **Words typed in a new line were lost**, 5 times of 5 with that line's create held back. Leaving a blank line starts its cleanup, which looked where the caret was and then waited for the create before it removed the line. Back in the line by then, the caret and what was typed went with it. The cleanup waits first and looks after. It showed once as `editor-lifecycle` in the CI of #8118, and needs only the create to be late, so a delay of everything does not show it.
+- **A page left while it went back from Page to Blocks opened a line at the next visit.** The switch gives the caret back once the page is read again, also when the page was gone by then. Found by `issue-status`.
 
 The title typed on a page just opened is not lost: 0 of 43, with answers 200 to 700 ms late. `nothing-cut-off` failed there because the test sets the page's icon past the app while the app reads its icons.
 
@@ -16,10 +18,11 @@ The title typed on a page just opened is not lost: 0 of 43, with answers 200 to 
 - **`journal-day-heading`** measured the day's title before the day had loaded, which draws it anew.
 - **`micro-animations`** took any answer for a range of days as the next month's, also that of the month on screen.
 - **`background-tabs`** pressed a link that a late column then moved; **`phone-block-lists`** counted days without tasks before their tasks were in; **`page-alias-add`** typed in the page's first combobox, which is the palette's only once that has opened.
+- **`list-keys-views`** focused a row of the Done panel while the day still hid its panels, which it does until its notes are read; **`journal-add-block-while-editing`** counted the day's lines before there were any; **`focus-mode`** waited for all animations to finish, and a loading skeleton's is cancelled instead.
 
 ## Failed only by the delay
 
-`nothing-cut-off`'s long list, `pages-keyboard-controls`' star, `pages-scroll-restore`, `tag-list-virtualization`, `print-page`'s 80 rows and `scroll-ipc-counts`' 1,000 icons: 80 to 1,000 calls in a row to seed, each late, take longer than the test has.
+`nothing-cut-off`'s long list, `pages-keyboard-controls`' star, `pages-scroll-restore`, `tag-list-virtualization`, `pages-cursor-load-more`, `pages-filter`'s search past the first pages, `print-page`'s 80 rows and `scroll-ipc-counts`' 1,000 icons: 80 to 1,000 calls in a row to seed, each late, take longer than the test has.
 
 ## A trap in the delay itself
 
