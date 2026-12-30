@@ -13,6 +13,8 @@ A key that types a character goes on typing it, so some chords are not there on 
 - on Windows `Ctrl+Alt` with a digit where AltGr types a character with that key (`²` on a German keyboard, `~` on a French one);
 - on a Hebrew one the letters `Q` and `W`, whose keys type `/` and `'`.
 
+On a Mac `Ctrl` is `⌘` and `Alt` is `⌥`; where a shortcut has a key of its own there, the table names it.
+
 The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`, `/help`, or Settings → About) show them with your own changes.
 
 ## Where to customise
@@ -68,12 +70,12 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Tab` / `Shift+Tab` (in a code block) | Put two spaces at the cursor / take two off the start of its line; with a selection, both act where it starts and on each further line it covers; follows *Tab indents blocks* too |
 | `Enter` / `F2` (on a selected equation) | Edit its LaTeX |
 | `Ctrl+.` | Collapse / expand block children |
-| `Alt+.` | Zoom in to the focused block |
+| `Alt+.` (`⌘⇧O` on macOS) | Zoom in to the focused block |
 | `Escape` | Zoom back out |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into a heading of that level, taking off its list style (in page mode, every block the selection touches) |
 | `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item (in page mode, every block the selection touches) |
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda, the journal's task lists and a page's reference sections, that of the task whose row has the keyboard |
-| `Ctrl+Shift+1` / `2` / `3` | Set priority 1 / 2 / 3 (high / medium / low) |
+| `Ctrl+Shift+1` / `2` / `3` (`⌘⌥⇧1` / `2` / `3` on macOS) | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
@@ -119,7 +121,7 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `Ctrl+Shift+E` | Copy the current page to the clipboard as Markdown |
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
-| `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
+| `Ctrl+Space` (`⌘⇧Enter` on macOS) | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
 | `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
@@ -153,7 +155,7 @@ The global shortcuts follow Obsidian's.
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+F` | Find within the current page (in-page find bar), or in the open PDF |
-| `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
+| `Ctrl+H` (`⌘⌥F` on macOS) | Find and replace within the current page (the find bar with its replace row). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
 | `↓` / `↑` (in the Search view) | From the box to the first result / from the first result back to the box |
@@ -179,7 +181,7 @@ The global shortcuts follow Obsidian's.
 | `Delete` / `Backspace` (on a focused tab) | Close that tab (desktop) |
 | `Ctrl+Shift+T` | Reopen the last closed tab, on its pages and at its place (desktop; each window keeps its recently closed tabs for the session) |
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (desktop) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` (`⌃Tab` / `⌃⇧Tab` on macOS) | Next / previous tab (desktop) |
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
 | `Ctrl+,` | Open Settings, on the section you left it at; also while typing |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; a message says the level, with *Reset*; it is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
