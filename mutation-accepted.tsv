@@ -1002,3 +1002,5 @@ frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? [
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
 # 30 December, meeting-dialog: add_meeting names every page it makes (the title, or its default, and the day), so its content is never null; the fallback only types it
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
+# 30 December, page-tasks: the pictures a block's text shows matter only beside its attachments, and here it has none
+frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	3	1	: [],
