@@ -4,12 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FilterGroup } from '@/components/AdvancedQuery/FilterGroup'
+import type { DatePredicate } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import type { BuilderGroupNode } from '@/stores/advancedQuery'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 const TARGET = '00000000000000000000PAGE02'
+
+const DUE: DatePredicate = { type: 'On', date: 'this-week' }
 
 const root: BuilderGroupNode = {
   kind: 'group',
@@ -18,6 +21,7 @@ const root: BuilderGroupNode = {
   negated: false,
   children: [
     { kind: 'leaf', id: 1, primitive: { type: 'LinksTo', target: TARGET }, negated: false },
+    { kind: 'leaf', id: 2, primitive: { type: 'DueDate', predicate: DUE }, negated: false },
   ],
 }
 
@@ -39,6 +43,7 @@ function renderRoot() {
       node={root}
       path={[]}
       depth={0}
+      onSetLeaf={vi.fn()}
       onAddLeaf={vi.fn()}
       onAddGroup={vi.fn()}
       onRemoveNode={vi.fn()}
@@ -79,7 +84,7 @@ describe('FilterGroup', () => {
 
   it("follows a leaf's target title when the resolve cache changes it", async () => {
     const { container } = renderRoot()
-    const leaf = screen.getByTestId('filter-group-leaf')
+    const leaf = screen.getAllByTestId('filter-group-leaf')[0]
     expect(leaf).toHaveTextContent('Old title')
 
     act(() => cacheTitle('New title'))

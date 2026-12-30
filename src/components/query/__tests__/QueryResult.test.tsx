@@ -11,6 +11,7 @@ import {
   _resetBlockPropertyEventsForTest,
   recordBlockPropertyChange,
 } from '@/lib/block-property-events'
+import { displayPageTitle } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { parseQueryExpression } from '@/lib/query-utils'
@@ -278,6 +279,53 @@ describe('QueryResult', () => {
     expect(await screen.findByText(/Result/)).toBeInTheDocument()
   })
 
+  it('stays folded when its page is opened again, and the page’s other query does not', async () => {
+    mockedInvoke.mockImplementation(async (cmd: string) =>
+      cmd === 'run_advanced_query'
+        ? {
+            rows: [makeBlock({ id: 'B1', content: 'Row' })],
+            nextCursor: null,
+            hasMore: false,
+            totalCount: 1,
+          }
+        : [],
+    )
+    const user = userEvent.setup()
+    const store = createPageBlockStore('PAGE_1')
+    const page = () =>
+      render(
+        <PageBlockContext.Provider value={store}>
+          <QueryResult expression="type:tag expr:one" blockId="Q1" />
+          <QueryResult expression="type:tag expr:two" blockId="Q2" />
+        </PageBlockContext.Provider>,
+      )
+    const { unmount } = page()
+    await user.click(screen.getByRole('button', { name: /expr: one/ }))
+    unmount()
+
+    page()
+    expect(screen.getByRole('button', { name: /expr: one/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(screen.getByRole('button', { name: /expr: two/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+  })
+
+  it('names a day by its date as every list of pages does', async () => {
+    const day = makeBlock({ id: 'D1', block_type: 'page', content: '2026-07-04', page_id: 'D1' })
+    mockedInvoke.mockImplementation(async (cmd: string) =>
+      cmd === 'run_advanced_query'
+        ? { rows: [day], nextCursor: null, hasMore: false, totalCount: 1 }
+        : [],
+    )
+    render(<QueryResult expression="type:tag expr:test" />)
+    expect(await screen.findByText(displayPageTitle('2026-07-04'))).toBeInTheDocument()
+    expect(screen.queryByText('2026-07-04')).not.toBeInTheDocument()
+  })
+
   it('navigates when clicking a result item', async () => {
     const onNavigate = vi.fn()
     mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -365,6 +413,16 @@ describe('QueryResult', () => {
   it('shows error for empty expression', async () => {
     render(<QueryResult expression="" />)
     expect(await screen.findByText(/empty/i)).toBeInTheDocument()
+  })
+
+  it('offers the form for an error in the text, which no other try can mend', async () => {
+    const user = userEvent.setup()
+    render(<QueryResult expression="type:backlinks" blockId="BLOCK1" />)
+    const alert = await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByText('0 results')).not.toBeInTheDocument()
+    await user.click(within(alert).getByRole('button', { name: 'Edit query' }))
+    expect(await screen.findByTestId('query-builder-modal')).toBeInTheDocument()
   })
 
   it('renders backlinks query results (reroutes to LinksTo via run_advanced_query)', async () => {
@@ -1849,8 +1907,9 @@ describe('QueryResult – Edit Query button', () => {
 
   function mockEmptyTagResults() {
     mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'query_by_tags') {
-        return { items: [], next_cursor: null, has_more: false, total_count: null }
+      if (cmd === 'list_tags_by_prefix') return []
+      if (cmd === 'run_advanced_query') {
+        return { rows: [], nextCursor: null, hasMore: false, totalCount: null }
       }
       return null
     })

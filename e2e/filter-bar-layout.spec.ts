@@ -238,7 +238,7 @@ for (const phone of [false, true]) {
     }) => {
       const references = await openReferences(page, phone)
       const form = await pickFilterRow(page, 'Property', references)
-      await chooseSelectOption(page, 'Property key', 'context')
+      await chooseSelectOption(page, 'Property key', 'Context')
       for (const field of [
         form.getByLabel('Property key'),
         form.getByLabel('Comparison'),

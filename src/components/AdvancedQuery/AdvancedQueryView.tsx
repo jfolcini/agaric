@@ -43,6 +43,7 @@ import { QueryBoard } from '@/components/AdvancedQuery/QueryBoard'
 import { QueryControlsBar } from '@/components/AdvancedQuery/QueryControlsBar'
 import { ResultTable, type ResultTableProps } from '@/components/AdvancedQuery/ResultTable'
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
+import { cardFieldKeys } from '@/components/AdvancedQuery/use-card-fields'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { ColumnFilterChips, columnFilterText } from '@/components/query/ColumnFilterChips'
@@ -100,12 +101,14 @@ function ResultRows({
   query,
   groups,
   groupBy,
+  aggregates,
   ...table
 }: ResultTableProps & {
   view: QueryViewMode
   query: GroupedQuery
   groups: QueryGroup[] | null
   groupBy: GroupSpec | null
+  aggregates: AggregateSpec[]
   onNavigate: (pageId: string) => void
 }): React.ReactElement {
   if (view === 'table') return <ResultTable {...table} />
@@ -123,6 +126,7 @@ function ResultRows({
   return (
     <GroupedResults
       query={query}
+      aggregates={aggregates}
       groups={groups}
       groupBy={groupBy}
       pageTitles={pageTitles}
@@ -148,6 +152,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const addGroup = useAdvancedQueryStore((s) => s.addGroup)
   const removeNode = useAdvancedQueryStore((s) => s.removeNode)
   const setGroupOp = useAdvancedQueryStore((s) => s.setGroupOp)
+  const setLeaf = useAdvancedQueryStore((s) => s.setLeaf)
   const toggleNegate = useAdvancedQueryStore((s) => s.toggleNegate)
   const clearBuilder = useAdvancedQueryStore((s) => s.clearBuilder)
   const setFulltext = useAdvancedQueryStore((s) => s.setFulltext)
@@ -208,8 +213,10 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const handleRemoveNode = (path: BuilderPath): void => removeNode(spaceKey, path)
   const handleSetGroupOp = (path: BuilderPath, op: 'And' | 'Or'): void =>
     setGroupOp(spaceKey, path, op)
+  const handleSetLeaf = (path: BuilderPath, primitive: FilterPrimitive): void =>
+    setLeaf(spaceKey, path, primitive)
   const handleToggleNegate = (path: BuilderPath): void => toggleNegate(spaceKey, path)
-  const handleClearAll = (): void => clearBuilder(spaceKey)
+  const handleClearConditions = (): void => clearBuilder(spaceKey)
   const handleFulltextChange = (value: string): void => setFulltext(spaceKey, value)
   const handleSortChange = (sort: SortKey[]): void => setSort(spaceKey, sort)
   const handleGroupByChange = (groupBy: GroupSpec | null): void => setGroupBy(spaceKey, groupBy)
@@ -221,6 +228,14 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   // A query that has run opens on its results, its form folded under the summary.
   const [formOpen, setFormOpen] = useState(() => isEmptyQuery(builder, controls))
   const formId = useId()
+  const cardFields = useMemo(
+    () =>
+      cardFieldKeys(
+        controls.columns,
+        controls.groupBy?.key.type === 'Property' ? controls.groupBy.key.key : undefined,
+      ),
+    [controls.columns, controls.groupBy],
+  )
   const summary = useResolveStore((s) =>
     querySummary(
       builder,
@@ -249,9 +264,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
       )}
       data-testid="advanced-query-view"
     >
-      {/* Builder pane — the #1280 D3 recursive nested-boolean tree. It keeps
-          the list column's width beside a board. */}
-      <div className="advanced-query-builder mx-auto flex w-full max-w-list flex-col gap-3">
+      {/* Builder pane — the #1280 D3 recursive nested-boolean tree. */}
+      <div className="advanced-query-builder flex w-full flex-col gap-3">
         <FeaturePageHeader title={t('sidebar.query')} />
         {/* The buttons take a line of their own where the summary has no room beside them. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -259,7 +273,12 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             {summary}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <SavedViews spaceKey={spaceKey} spec={spec} onLoad={() => setFormOpen(false)} />
+            <SavedViews
+              spaceKey={spaceKey}
+              spec={spec}
+              onLoad={() => setFormOpen(false)}
+              onNew={() => setFormOpen(true)}
+            />
             <Button
               variant="outline"
               aria-expanded={formOpen}
@@ -273,7 +292,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
         </div>
         {/* Hidden, not unmounted: the full-text box commits its term on a
             debounce that an unmount would cancel. */}
-        <div id={formId} hidden={!formOpen} className="flex flex-col gap-3">
+        <div id={formId} hidden={!formOpen} className="flex max-w-list flex-col gap-3">
           <p className="text-sm text-muted-foreground">{t('advancedQuery.description')}</p>
           <div className="flex flex-col gap-2">
             <FilterGroup
@@ -284,12 +303,13 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
               onAddGroup={handleAddGroup}
               onRemoveNode={handleRemoveNode}
               onSetGroupOp={handleSetGroupOp}
+              onSetLeaf={handleSetLeaf}
               onToggleNegate={handleToggleNegate}
             />
             {builder.children.length > 0 && (
               <div>
-                <Button variant="ghost" size="xs" onClick={handleClearAll}>
-                  {t('filter.clearAll')}
+                <Button variant="ghost" size="xs" onClick={handleClearConditions}>
+                  {t('advancedQuery.builder.clear')}
                 </Button>
               </div>
             )}
@@ -311,11 +331,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
       </div>
 
       <div className="flex w-full flex-col gap-3" data-filtered-table>
-        <ColumnFilterChips
-          filters={columnFilters}
-          onChange={handleColumnFiltersChange}
-          className="mx-auto w-full max-w-list"
-        />
+        <ColumnFilterChips filters={columnFilters} onChange={handleColumnFiltersChange} />
         {board != null && (
           <QueryBoard
             columns={board}
@@ -323,6 +339,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             fulltext={controls.fulltext}
             sort={controls.sort}
             aggregates={controls.aggregates}
+            fields={cardFields}
             onNavigate={onNavigate}
           />
         )}
@@ -408,6 +425,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                   results={results}
                   groups={groups}
                   groupBy={groupedBy}
+                  aggregates={controls.aggregates}
                   updatedAt={resultsUpdatedAt}
                   matches={JSON.stringify([spaceKey, builderExpr, controls.fulltext])}
                   loading={loading}

@@ -186,7 +186,7 @@ test.describe('References tag and property filters @pages @search', () => {
     await expect(showing).toHaveText('Showing 2 of 6 backlinks')
 
     const property = await pickFilterRow(page, 'Property', references)
-    await chooseSelectOption(page, 'Property key', 'context')
+    await chooseSelectOption(page, 'Property key', 'Context')
     await property.getByRole('textbox', { name: 'Value' }).fill('office')
     await property.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(rows).toHaveText([/E on/])

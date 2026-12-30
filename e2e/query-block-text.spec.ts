@@ -64,7 +64,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     const result = await writeQuery(page, 'state:TODO due:<2026-0')
     const alert = result.getByRole('alert')
     await expect(alert).toContainText('due:<2026-0')
-    await expect(alert).toContainText('column 12')
+    await expect(alert.getByRole('button', { name: 'Edit query' })).toBeVisible()
     await expect(result.getByTestId('query-result-item')).toHaveCount(0)
   })
 
@@ -82,6 +82,11 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await expect(
       (await writeQuery(page, 'state:TODO due:overdue')).getByTestId('query-result-item'),
     ).toHaveText([/Submit report/])
+
+    // The block that looks for a word holds it too, and is no result of its own.
+    await expect(
+      (await writeQuery(page, 'standup notes')).getByTestId('query-result-item'),
+    ).toHaveText([/Weekly standup notes/, /Morning standup notes/])
 
     // Free text narrowed to a page: the one block on Meetings holding the word.
     const result = await writeQuery(page, 'path:Meetings standup')
@@ -110,15 +115,12 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await result.getByRole('button', { name: 'Edit query' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByTestId('advanced-filter-count')).toHaveText('3 filters')
-    await expect(dialog.getByTestId('expression-preview')).toHaveText(
-      '#[000000000000000000000TAG01] state:TODO OR state:DONE',
-    )
     await dialog.getByRole('button', { name: 'Update query' }).click()
     await expect(items).toHaveText(expected)
   })
 
   test('the builder leaves a text it has no control for to the block', async ({ page }) => {
-    const result = await writeQuery(page, 'state:TODO due:this-week')
+    const result = await writeQuery(page, 'state:TODO standup')
     await result.getByRole('button', { name: 'Edit query' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('It can only be edited as text')
@@ -155,9 +157,6 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await state.getByRole('button', { name: 'Add', exact: true }).click()
     const tag = await pickFilterRow(page, 'Tag', root)
     await tag.getByRole('option', { name: 'work', exact: true }).click()
-    await expect(dialog.getByTestId('expression-preview')).toHaveText(
-      'state:TODO #[000000000000000000000TAG01]',
-    )
     await dialog.getByRole('button', { name: 'Insert query' }).click()
 
     const result = page

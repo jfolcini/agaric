@@ -449,7 +449,7 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
       },
       async () => {
         await pickFilterRow(page, 'Property')
-        await pickInForm(page, 'Property key', 'project')
+        await pickInForm(page, 'Property key', 'Project')
         await form.getByRole('textbox', { name: 'Property value' }).fill('alpha')
         await form.getByRole('button', { name: 'Add', exact: true }).click()
       },

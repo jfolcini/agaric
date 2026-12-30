@@ -48,6 +48,7 @@ export const common: Record<string, string> = {
     'Para pegar um bloco, pressione a barra de espaço ou Enter. Enquanto arrasta, use as teclas de seta para mover o bloco para cima, para baixo ou mudar o nível de recuo. Pressione a barra de espaço ou Enter novamente para soltar o bloco na nova posição, ou pressione Esc para cancelar.',
 
   'filters.addFilter': 'Adicionar filtro',
+  'filters.thisPage': 'Esta página',
   'filters.add': 'Adicionar',
   'filters.back': 'Voltar a todos os filtros',
   'filters.pickProperty': 'Escolha uma propriedade',

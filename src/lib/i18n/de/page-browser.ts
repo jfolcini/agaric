@@ -277,6 +277,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.summaryDateOnOrBefore': '{{prefix}} ≤ {{date}}',
   'pageBrowser.filter.summaryDateOnOrAfter': '{{prefix}} ≥ {{date}}',
   'pageBrowser.filter.summaryDateOn': '{{prefix}} = {{date}}',
+  'pageBrowser.filter.summaryDateWord': '{{prefix}}: {{word}}',
   'pageBrowser.filter.summaryDateBetween': '{{prefix}} {{from}}…{{to}}',
   'pageBrowser.filter.summaryCreatedAfter': 'erstellt nach {{date}}',
   'pageBrowser.filter.summaryCreatedBefore': 'erstellt vor {{date}}',

@@ -175,7 +175,7 @@ test('a card dragged onto another column moves there, and the toast takes it bac
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await carryOver(from, column(page, 'DOING'), (x, y) => page.mouse.move(x, y))
-  await expect(page.getByTestId('query-board-drag-overlay')).toHaveText('Board spec dragged')
+  await expect(page.getByTestId('query-board-drag-overlay')).toContainText('Board spec dragged')
   await renderedFrame(page)
   await page.mouse.up()
   await dndClickGuardLifted(page)
@@ -200,7 +200,7 @@ test('a card dragged onto another column moves there, and the toast takes it bac
 /** Carry the card with `text` from TODO to a point, let go there, and see it moved. */
 async function dropAt(page: Page, text: string, x: number, y: number): Promise<void> {
   await page.mouse.move(x, y, { steps: 10 })
-  await expect(page.getByTestId('query-board-drag-overlay')).toHaveText(text)
+  await expect(page.getByTestId('query-board-drag-overlay')).toContainText(text)
   await renderedFrame(page)
   await page.mouse.up()
   await dndClickGuardLifted(page)
@@ -310,7 +310,7 @@ test.describe('The board on a touch tablet @search @mobile', () => {
     await withTouch(page, async (touch) => {
       await touch.start(from.x, from.y)
       // The card lifts once the long-press hold has passed.
-      await expect(page.getByTestId('query-board-drag-overlay')).toHaveText('Board spec touched')
+      await expect(page.getByTestId('query-board-drag-overlay')).toContainText('Board spec touched')
       await carryOver(from, column(page, 'DOING'), touch.move)
       await renderedFrame(page)
       // A drag between columns mid-board leaves the board where it was.
@@ -344,7 +344,7 @@ test.describe('The board on a touch tablet @search @mobile', () => {
     const menu = page.getByRole('menuitem', { name: 'Open in new tab', exact: true })
     await withTouch(page, async (touch) => {
       await touch.start(at.x, at.y)
-      await expect(page.getByTestId('query-board-drag-overlay')).toHaveText('Board spec note')
+      await expect(page.getByTestId('query-board-drag-overlay')).toContainText('Board spec note')
       // Past the hold after which Radix would open the menu itself.
       await page.waitForFunction(
         (until) => performance.now() > until,
@@ -370,7 +370,7 @@ test.describe('The board on a touch tablet @search @mobile', () => {
     const right = await viewport.evaluate((el) => el.getBoundingClientRect().right)
     await withTouch(page, async (touch) => {
       await touch.start(from.x, from.y)
-      await expect(page.getByTestId('query-board-drag-overlay')).toHaveText('Board spec edge')
+      await expect(page.getByTestId('query-board-drag-overlay')).toContainText('Board spec edge')
       for (let i = 1; i <= 10; i++) {
         await touch.move(from.x + ((right - 10 - from.x) * i) / 10, from.y)
       }

@@ -10,6 +10,7 @@
 
 import type { TFunction } from 'i18next'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
@@ -27,6 +28,7 @@ import {
   type PropertyOpKind,
   TODO_STATE_VALUES,
 } from '@/components/PageBrowser/add-filter/vocab'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
@@ -54,7 +56,12 @@ export interface AddFilterPopoverProps {
    * rather than imported: `MatcherEditor` and `FilterGroup` both
    * reach back here, which would close an import cycle.
    */
-  renderMatcherEditor?: (props: { onApply: (matcher: FilterExpr) => void }) => React.ReactNode
+  renderMatcherEditor?:
+    | ((props: {
+        initial?: FilterExpr | undefined
+        onApply: (matcher: FilterExpr) => void
+      }) => React.ReactNode)
+    | undefined
 }
 
 /** The `State` value that stands for `is_null` in its form. */
@@ -72,8 +79,25 @@ const adding =
     close()
   }
 
-/** The filters Pages and Query both have; `onBlocks` words and widens them for Query. */
-function sharedItems(t: TFunction, onAddFilter: AddFilter, onBlocks: boolean): AddFilterItem[] {
+/** `filter` when it is of the kind `type`, which a form then opens filled in with. */
+function ofKind<T extends FilterPrimitive['type']>(
+  filter: FilterPrimitive | undefined,
+  type: T,
+): Extract<FilterPrimitive, { type: T }> | undefined {
+  return filter?.type === type ? (filter as Extract<FilterPrimitive, { type: T }>) : undefined
+}
+
+/**
+ * The filters Pages and Query both have; `onBlocks` words and widens them for
+ * Query. With `current` the form of its kind changes that filter.
+ */
+function sharedItems(
+  t: TFunction,
+  onAddFilter: AddFilter,
+  onBlocks: boolean,
+  current?: FilterPrimitive,
+): AddFilterItem[] {
+  const property = ofKind(current, 'HasProperty')
   return [
     {
       key: 'tag',
@@ -98,6 +122,7 @@ function sharedItems(t: TFunction, onAddFilter: AddFilter, onBlocks: boolean): A
       form: (close) => (
         <PathForm
           excludeLabel={t('pageBrowser.filter.pathExcludeLabel')}
+          initial={ofKind(current, 'PathGlob')}
           onAdd={(pattern, exclude) =>
             adding(onAddFilter, close)({ type: 'PathGlob', pattern, exclude })
           }
@@ -113,6 +138,11 @@ function sharedItems(t: TFunction, onAddFilter: AddFilter, onBlocks: boolean): A
       form: (close) => (
         <PropertyForm
           {...(onBlocks ? {} : { offersOp: isPagesOp })}
+          initial={
+            property && property.predicate.type !== 'Between'
+              ? { key: property.key, predicate: property.predicate }
+              : undefined
+          }
           onAdd={(key, predicate) =>
             adding(onAddFilter, close)({ type: 'HasProperty', key, predicate })
           }
@@ -162,7 +192,9 @@ function blockItems(
   t: TFunction,
   onAddFilter: AddFilter,
   renderMatcherEditor: AddFilterPopoverProps['renderMatcherEditor'],
+  current?: FilterPrimitive,
 ): AddFilterItem[] {
+  const state = ofKind(current, 'State')
   const items: AddFilterItem[] = [
     {
       key: 'state',
@@ -173,10 +205,16 @@ function blockItems(
         <ValuesForm
           legend={t('pageBrowser.filter.stateValuesLabel')}
           choices={[
-            ...TODO_STATE_VALUES.map((state) => ({ value: state, label: state })),
+            ...TODO_STATE_VALUES.map((value) => ({ value, label: value })),
             { value: NO_STATE, label: t('pageBrowser.filter.stateIsNullLabel') },
           ]}
           excludeLabel={t('pageBrowser.filter.excludeLabel')}
+          initial={
+            state && {
+              values: [...state.values, ...(state.is_null ? [NO_STATE] : [])],
+              exclude: state.exclude ?? false,
+            }
+          }
           onAdd={(values, exclude) =>
             adding(
               onAddFilter,
@@ -204,6 +242,7 @@ function blockItems(
             label: t(`pageBrowser.filter.blockType.${type}`),
           }))}
           excludeLabel={t('pageBrowser.filter.excludeLabel')}
+          initial={ofKind(current, 'BlockType')}
           onAdd={(values, exclude) =>
             adding(onAddFilter, close)({ type: 'BlockType', values, exclude })
           }
@@ -217,6 +256,7 @@ function blockItems(
       example: t('filters.example.dateBefore'),
       form: (close) => (
         <DatePredicateForm
+          initial={ofKind(current, 'DueDate')?.predicate}
           onAdd={(predicate) => adding(onAddFilter, close)({ type: 'DueDate', predicate })}
         />
       ),
@@ -228,6 +268,7 @@ function blockItems(
       example: t('filters.example.dateBefore'),
       form: (close) => (
         <DatePredicateForm
+          initial={ofKind(current, 'Scheduled')?.predicate}
           onAdd={(predicate) => adding(onAddFilter, close)({ type: 'Scheduled', predicate })}
         />
       ),
@@ -239,6 +280,7 @@ function blockItems(
       example: t('filters.example.dateAfter'),
       form: (close) => (
         <CreatedForm
+          initial={ofKind(current, 'Created')}
           onAdd={(after, before) => adding(onAddFilter, close)({ type: 'Created', after, before })}
         />
       ),
@@ -271,6 +313,7 @@ function blockItems(
   if (renderMatcherEditor) {
     const related = (close: () => void, by: Relation): React.ReactNode =>
       renderMatcherEditor({
+        initial: ofKind(current, 'Related')?.matcher,
         onApply: (matcher) => adding(onAddFilter, close)({ type: 'Related', by, matcher }),
       })
     items.push(
@@ -325,6 +368,7 @@ function blockItems(
       description: t('pageBrowser.filter.facetHasParentMatchingDesc'),
       form: (close) =>
         renderMatcherEditor({
+          initial: ofKind(current, 'HasParentMatching')?.matcher,
           onApply: (matcher) => adding(onAddFilter, close)({ type: 'HasParentMatching', matcher }),
         }),
     })
@@ -380,5 +424,73 @@ export function AddFilterPopover({
       ]}
       note={warnManyFilters ? t('pageBrowser.filter.manyFiltersWarning') : undefined}
     />
+  )
+}
+
+/** By a filter's type, the row of *Add filter* whose form makes one; none for what no form can say. */
+const ITEM_KEYS: Readonly<Partial<Record<FilterPrimitive['type'], string>>> = {
+  Tag: 'tag',
+  PathGlob: 'path',
+  HasProperty: 'property',
+  LastEdited: 'lastEdited',
+  Priority: 'priority',
+  State: 'state',
+  BlockType: 'blockType',
+  DueDate: 'due',
+  Scheduled: 'scheduled',
+  Created: 'created',
+  LinksTo: 'linksTo',
+  LinkedFrom: 'linkedFrom',
+  HasParentMatching: 'hasParent',
+}
+
+const RELATED_KEYS: Readonly<Record<Relation['type'], string | null>> = {
+  Page: 'onPage',
+  LinksTo: 'linksToMatching',
+  LinkedFrom: 'linkedFromMatching',
+  Below: 'below',
+  // Its form asks for the property first and has no place to show the one it has.
+  Property: null,
+}
+
+function itemKeyOf(filter: FilterPrimitive): string | null {
+  if (filter.type === 'Related') return RELATED_KEYS[filter.by.type]
+  // The property's form asks for one value, not for a range.
+  if (filter.type === 'HasProperty' && filter.predicate.type === 'Between') return null
+  return ITEM_KEYS[filter.type] ?? null
+}
+
+/**
+ * Around a query's filter pill: a press on the pill opens the form that made the
+ * filter, filled in, and what the form says takes the filter's place.
+ */
+export function EditFilterPopover({
+  filter,
+  onChange,
+  renderMatcherEditor,
+  children,
+}: {
+  filter: FilterPrimitive
+  onChange: (filter: FilterPrimitive) => void
+  renderMatcherEditor: AddFilterPopoverProps['renderMatcherEditor']
+  /** The pill, which takes a ref and event props. */
+  children: React.ReactElement
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const key = itemKeyOf(filter)
+  const item = [
+    ...sharedItems(t, onChange, true, filter),
+    ...blockItems(t, onChange, renderMatcherEditor, filter),
+  ].find((one) => one.key === key)
+  if (!item || !('form' in item)) return children
+  return (
+    <Popover open={open} onOpenChange={setOpen} sheetTitle={item.label}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent align="start" className="w-80 space-y-2" aria-label={item.label}>
+        <h3 className="text-sm font-medium">{item.label}</h3>
+        {item.form(() => setOpen(false))}
+      </PopoverContent>
+    </Popover>
   )
 }

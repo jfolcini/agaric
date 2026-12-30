@@ -28,6 +28,7 @@ import { useCallback, useMemo } from 'react'
 
 import { useRowsHeld, useRowsInPlace } from '@/hooks/pressed-rows'
 import { useLoadMore } from '@/hooks/useLoadMore'
+import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -49,6 +50,7 @@ import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
+import { withRelativeRead } from '@/lib/relative-filter'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
 
@@ -258,7 +260,7 @@ interface AdvancedQueryPage {
 export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQueryResult {
   const {
     filters,
-    filterExpr,
+    filterExpr: askedExpr,
     fulltext,
     sort,
     groupBy,
@@ -268,6 +270,9 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   } = options
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const weekStartsSunday = useWeekStart().weekStartsOn === 0
+
+  const today = useToday()
+  const filterExpr = askedExpr && withRelativeRead(askedExpr, new Date(`${today}T00:00`))
 
   // Serialise every structural input into a value-stable key (the parent churns
   // array/object identity every render). These keys form the `queryKey`, so a

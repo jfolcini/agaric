@@ -394,7 +394,8 @@ describe('compileQueryText: the tokens a query block refused before #6742', () =
     (name, type, predicate) => {
       const result = run(`${type === 'DueDate' ? 'due' : 'scheduled'}:${name}`)
       expect(result.filter).toEqual(built({ type, predicate } as FilterPrimitive))
-      expect(result.textOnly).toBe(true)
+      // The builder's form has it, as the word.
+      expect(result.textOnly).toBe(false)
     },
   )
 
@@ -1026,6 +1027,14 @@ describe('filterToQueryText: the text the builder saves', () => {
     })
   })
 
+  it.each<[FilterPrimitive, string]>([
+    [{ type: 'DueDate', predicate: { type: 'On', date: 'this-week' } }, 'due:this-week'],
+    [{ type: 'Scheduled', predicate: { type: 'On', date: 'overdue' } }, 'scheduled:overdue'],
+    [{ type: 'LinksTo', target: 'this-page' }, 'links-to:this-page'],
+  ])('writes the word a form kept, %j', (primitive, word) => {
+    expect(filterToQueryText(built(primitive))).toBe(word)
+  })
+
   it('never writes a text that reads back as another filter, or as the older text', async () => {
     const value = fc.oneof(
       fc.constantFrom(
@@ -1173,7 +1182,8 @@ describe('filterToQueryText: the text the builder saves', () => {
           if (queryText.includes('NOT ')) writtenWithNot += 1
           if (queryText.includes(':(')) writtenWithRelation += 1
           expect(isLegacyQueryText(queryText)).toBe(false)
-          const read = compileQueryTextWithTags(queryText, [])
+          // As the builder reads it, `today` and `this-page` staying the words they are.
+          const read = compileQueryTextWithTags(queryText, [], null, new Map([['', 'this-page']]))
           if (!read.ok) throw new Error(`"${queryText}" did not compile`)
           expect(sortedTree(read.filter)).toEqual(sortedTree(filter))
         },

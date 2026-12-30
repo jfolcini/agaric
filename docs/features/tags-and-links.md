@@ -267,7 +267,7 @@ A saved query of the [Advanced Query](query.md) view becomes such a block with *
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
 Results load more on demand, under the count of those shown and of all ("50 of 73"), and stay in the active space.
 A press on a result opens it, in a background tab with a middle click or `Ctrl` + click and in the side pane with `Shift` + click, as [in Advanced query](query.md).
-A press on the block's header, where the query stands, edits its text; the chevron folds the results and the pencil is *Edit query*.
+A press on the block's header, where the query stands, edits its text; the chevron folds the results, which stay folded on this device, and the pencil is *Edit query*.
 A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
 Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
@@ -279,21 +279,23 @@ Each filter stands as a chip above the table: a press on it changes it in the sa
 The sort and the filters are saved in the block, as its columns are.
 An older text query that compares a priority or a state with anything but `=` has headings that do not sort or filter.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
-Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value, which its type picks or types) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
+Its *Advanced* tab combines conditions in groups of *All* and *Any*.
+Wherever the dialog asks for a page, *This page* comes first: the page the block is on.
+A date condition there can also be *in* a named stretch, such as *this week*, which is read anew each time the query runs.
 A filter the search syntax cannot express (a value that holds a `"`, or two *State* conditions under *All*) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 A filter can also be on another block: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)); the *Advanced* tab has it as *On a page that…*, beside the same for a page the block links to, is linked from or names in a property.
 `this-page` is the page the block is on, so one [template](templates.md) can serve every client: `state:TODO prop:client=this-page` ([This page](../SEARCH.md#this-page)).
 Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`, `prop:review<=today`) is read when the query runs.
-The dialog opens a query with such a word as text, since its form would save the page or the day it means now.
 A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box, its first column staying in view; a long title there ends in "…", and with room takes a second line first.
 While you type, the block shows its text; once you leave it, the query runs.
-A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date, `this-page`, or an `edited:` date); otherwise it is edited as text in the block.
+A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error that names it, with *Edit query*; a query that failed for another reason has *Retry*.
+A block that looks for words never finds itself or another query block.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date the form does not list, such as `edited:7d`, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
 A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.

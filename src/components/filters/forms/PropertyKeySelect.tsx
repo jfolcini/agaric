@@ -17,6 +17,7 @@ import {
 import { usePropertyKeysCache } from '@/hooks/usePropertyKeysCache'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 import { useSpaceStore } from '@/stores/space'
 
 const NO_KEYS: readonly string[] = []
@@ -72,7 +73,7 @@ export function PropertyKeySelect({
       <SelectContent>
         {keys.map((key) => (
           <SelectItem key={key} value={key}>
-            {key}
+            {formatPropertyName(key, t)}
           </SelectItem>
         ))}
       </SelectContent>

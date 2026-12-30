@@ -7,7 +7,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { FileSearch } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -30,31 +30,58 @@ import { DATE_WORDS, dateWordLabel } from '@/lib/column-filter'
 import { displayPageTitle, matchesPageTitle } from '@/lib/date-utils'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
+import { isDateWord } from '@/lib/relative-filter'
+import { THIS_PAGE } from '@/lib/search-query/property-value'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
-/** The predicate the fields say, or `null` while a date is missing. */
-function buildDatePredicate(op: DateOpKind, date: string, to: string): DatePredicate | null {
+/** What the form can ask: a comparison of `DatePredicate`, or a word such as *this week*. */
+type DateOp = DateOpKind | 'Within'
+
+/** The predicate the fields say, or `null` while a date is missing. A word stands as its day (`relative-filter.ts`). */
+function buildDatePredicate(op: DateOp, date: string, to: string): DatePredicate | null {
   if (op === 'IsNull') return { type: op }
   if (date === '') return null
+  if (op === 'Within') return { type: 'On', date }
   if (op !== 'Between') return { type: op, date }
   return to === '' ? null : { type: op, from: date, to }
 }
 
 /** Due / Scheduled: a comparison and the date, or the two dates, it needs. */
 export function DatePredicateForm({
+  initial,
   onAdd,
 }: {
+  initial?: DatePredicate | undefined
   onAdd: (predicate: DatePredicate) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const [op, setOp] = useState<DateOpKind>('OnOrBefore')
-  const [date, setDate] = useState('')
-  const [to, setTo] = useState('')
+  const first =
+    initial === undefined || initial.type === 'IsNull'
+      ? ''
+      : initial.type === 'Between'
+        ? initial.from
+        : initial.date
+  const [op, setOp] = useState<DateOp>(
+    isDateWord(first) ? 'Within' : (initial?.type ?? 'OnOrBefore'),
+  )
+  const [date, setDate] = useState(first)
+  const [to, setTo] = useState(initial?.type === 'Between' ? initial.to : '')
   const predicate = buildDatePredicate(op, date, to)
   return (
-    <FilterForm canAdd={predicate !== null} onAdd={() => predicate && onAdd(predicate)}>
-      <Select value={op} onValueChange={(next) => setOp(next as DateOpKind)}>
+    <FilterForm
+      canAdd={predicate !== null}
+      onAdd={() => predicate && onAdd(predicate)}
+      saves={initial !== undefined}
+    >
+      <Select
+        value={op}
+        onValueChange={(next) => {
+          // A word is no day, and a day no word.
+          if (next === 'Within' || op === 'Within') setDate('')
+          setOp(next as DateOp)
+        }}
+      >
         <SelectTrigger size="sm" aria-label={t('pageBrowser.filter.dateOpLabel')}>
           <SelectValue />
         </SelectTrigger>
@@ -64,9 +91,11 @@ export function DatePredicateForm({
               {t(o.labelKey)}
             </SelectItem>
           ))}
+          <SelectItem value="Within">{t('queryResult.filter.op.within')}</SelectItem>
         </SelectContent>
       </Select>
-      {op !== 'IsNull' && (
+      {op === 'Within' && <DateWordSelect value={date} onChange={setDate} />}
+      {op !== 'IsNull' && op !== 'Within' && (
         <DateField
           inSheet
           value={date}
@@ -114,6 +143,9 @@ export function DateWordSelect({
 }
 
 const NO_PAGES: readonly PageHeading[] = []
+
+/** Around the forms of a query that stands on a page: their pickers offer *This page* first. */
+export const OffersThisPage = createContext(false)
 
 /**
  * Shared page list + search-by-title state for a page/block picker: the
@@ -174,9 +206,15 @@ function PagePickerResults({
   onSelect: (id: string) => void
 }): React.ReactElement {
   const { t } = useTranslation()
+  const offersThisPage = useContext(OffersThisPage)
   return (
     <ScrollArea className="max-h-48">
       <div className="flex flex-col gap-0.5" aria-busy={loading}>
+        {offersThisPage && (
+          <button type="button" className={menuRowVariants()} onClick={() => onSelect(THIS_PAGE)}>
+            {t('filters.thisPage')}
+          </button>
+        )}
         {loading ? (
           <div className="flex justify-center py-3">
             <Spinner size="sm" />
@@ -250,7 +288,9 @@ export function PageRefInput({
 }): React.ReactElement {
   const { t } = useTranslation()
   // Selected as a string, so the line follows a title that changes or arrives after it mounts.
-  const selectedTitle = useResolveStore((s) => (value ? s.resolveTitle(value) : ''))
+  const selectedTitle = useResolveStore((s) =>
+    value === THIS_PAGE ? t('filters.thisPage') : value ? s.resolveTitle(value) : '',
+  )
   const [search, setSearch] = useState('')
   const { filtered, loading, labelFor } = usePagePicker(search)
 

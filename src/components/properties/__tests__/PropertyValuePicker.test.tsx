@@ -82,7 +82,7 @@ describe('PropertyValuePicker', () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     renderPicker({ selected: ['project:alpha'], onChange })
-    await screen.findByRole('option', { name: 'effort' })
+    await screen.findByRole('option', { name: 'Effort' })
 
     await user.selectOptions(screen.getByLabelText('Property key'), 'effort')
     await user.type(screen.getByLabelText('Value (optional)'), '!')

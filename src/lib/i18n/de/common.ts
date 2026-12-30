@@ -48,6 +48,7 @@ export const common: Record<string, string> = {
     'Um einen Block aufzunehmen, drücke die Leertaste oder die Eingabetaste. Verwende beim Ziehen die Pfeiltasten, um den Block nach oben oder unten zu verschieben oder seine Einrückungsebene zu ändern. Drücke erneut die Leertaste oder die Eingabetaste, um den Block an seiner neuen Position abzulegen, oder drücke Esc zum Abbrechen.',
 
   'filters.addFilter': 'Filter hinzufügen',
+  'filters.thisPage': 'Diese Seite',
   'filters.add': 'Hinzufügen',
   'filters.back': 'Zurück zu allen Filtern',
   'filters.pickProperty': 'Eigenschaft auswählen',

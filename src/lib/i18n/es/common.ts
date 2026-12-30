@@ -49,6 +49,7 @@ export const common: Record<string, string> = {
     'Para levantar un bloque, pulsa la barra espaciadora o Intro. Mientras lo arrastras, usa las flechas para moverlo arriba, abajo o cambiar su nivel de sangría. Vuelve a pulsar la barra espaciadora o Intro para soltar el bloque en su nueva posición, o pulsa Esc para cancelar.',
 
   'filters.addFilter': 'Añadir filtro',
+  'filters.thisPage': 'Esta página',
   'filters.add': 'Añadir',
   'filters.back': 'Volver a todos los filtros',
   'filters.pickProperty': 'Elige una propiedad',
