@@ -8,7 +8,7 @@
  * history, as a change from elsewhere is (`remote-patch.ts`).
  */
 
-import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
+import { noteCommitted, type PageSaveApi, type PageSaveState } from '@/editor/page-mode/page-save'
 import type { OpRef } from '@/lib/bindings'
 import { bumpFlushSeq, commitTypedTags } from '@/stores/inline-property-commit'
 import { tagsWrittenAsText } from '@/stores/unmount-flush'
@@ -28,15 +28,19 @@ export async function commitPageTags(
   const tags = tagsWrittenAsText(markdown)
   if (tags.length === 0) return []
   const refs: OpRef[] = []
+  let steps: string[] = []
   await commitTypedTags({
     blockId: id,
     content: markdown,
     tags,
     textSaved: Promise.resolve(true),
     mySeq: bumpFlushSeq(id),
+    onSteps: (texts) => {
+      steps = texts
+    },
     edit: async (_, named) => {
       refs.push(...(await api.edit(id, named, markdown)))
-      save.writes += 1
+      noteCommitted(save, id, steps)
     },
     spaceId: save.spaceId,
   })

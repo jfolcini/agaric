@@ -16,7 +16,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 
 import { serialize } from '@/editor/markdown-serializer'
 import { blockDocJson } from '@/editor/page-mode/page-document'
-import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
+import { noteCommitted, type PageSaveApi, type PageSaveState } from '@/editor/page-mode/page-save'
 import { extraPropertiesOf, type InlineProperty } from '@/hooks/useExtraBlockProperties'
 import type { OpRef, PropertyRow } from '@/lib/bindings'
 import { parseInlineProperties } from '@/lib/inline-property-parse'
@@ -75,16 +75,20 @@ export async function commitPageProperties(
   if (inlineProps.length === 0) return { refs: [], markdown }
   const refs: OpRef[] = []
   let written = markdown
+  let steps: string[] = []
   await commitInlineProperties({
     blockId: id,
     content: markdown,
     inlineProps,
     mySeq: bumpFlushSeq(id),
+    onSteps: (texts) => {
+      steps = texts
+    },
     edit: async (_, text) => {
       // Every line refused: the text stays as it is saved.
       if (text === written) return
       refs.push(...(await api.edit(id, text, written)))
-      save.writes += 1
+      noteCommitted(save, id, steps)
       written = text
     },
     rootParentId: save.pageId,
