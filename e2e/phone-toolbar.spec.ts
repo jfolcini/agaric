@@ -167,13 +167,8 @@ test.describe('Indent and Outdent on the phone toolbar @editor @mobile', () => {
     const pageBlock = page.locator(`${PAGE_EDITOR} [data-page-block-id="${second}"]`)
     await expect(pageBlock).toHaveAttribute('data-depth', '1')
 
-    // Page mode's bar also carries Block actions, which takes Outdent's slot: it is under More.
     await tapIntoPageBlock(page, second)
-    await toolbar(page).getByRole('button', { name: 'More', exact: true }).tap()
-    await page
-      .getByTestId('toolbar-overflow-menu')
-      .getByRole('button', { name: 'Outdent', exact: true })
-      .tap()
+    await toolbar(page).getByRole('button', { name: 'Outdent', exact: true }).tap()
     await expect(pageBlock).toHaveAttribute('data-depth', '0')
 
     await reopen(page, 'Phone page outdent')
