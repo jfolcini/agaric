@@ -743,7 +743,7 @@ test.describe('Property definitions view usage count @editor @settings', () => {
       .click()
     const inUse = page.getByRole('dialog', { name: '“Stage” is in use' })
     await expect(inUse).toContainText('1 block has it.')
-    await expect(inUse).toContainText('Blocks in the Trash count too.')
+    await expect(inUse).toContainText('Blocks in the Trash that have it are not counted here')
   })
 })
 
