@@ -116,6 +116,8 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     await expect(rows).toHaveCount(count)
     // Groups sort by page title, so Getting Started's one row comes first.
     await expect(rows.first()).toContainText('Wrap up notes')
+    // The day hides its panels until its notes are read, and a hidden row takes no focus.
+    await expect(rows.first()).toBeVisible()
 
     await rows.first().focus()
     await expectCursorAt(page, rows, 0)

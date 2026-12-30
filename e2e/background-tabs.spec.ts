@@ -91,6 +91,8 @@ async function queryTablePageName(page: Page): Promise<Locator> {
   await saveBlock(page)
   const pageName = page.locator('[data-testid="query-result"] table').getByRole('link').first()
   await expect(pageName).toBeVisible()
+  // The last of the columns that come after the rows and move the page names aside.
+  await expect(page.getByRole('columnheader', { name: 'Project' })).toBeVisible()
   return pageName
 }
 
