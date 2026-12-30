@@ -242,7 +242,7 @@ export function SelectItem({
     Fragment,
     null,
     optionEl,
-    createPortal([startContent, endContent], document.body),
+    createPortal(createElement(Fragment, null, startContent, endContent), document.body),
   )
 }
 
