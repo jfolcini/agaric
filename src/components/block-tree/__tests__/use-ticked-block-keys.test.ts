@@ -1,10 +1,14 @@
 /** What a key does to the ticked blocks, and when it is not theirs (`e2e/ticked-blocks.spec.ts` has the writes). */
 
-import { fireEvent, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
-import { focusCursorRow, useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
+import {
+  focusCursorRow,
+  onTickedBlocks,
+  useTickedBlockKeys,
+} from '@/components/block-tree/use-ticked-block-keys'
 import { TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -23,6 +27,7 @@ function mountTree(ids: string[], overrides: Partial<Params> = {}) {
     onMove: vi.fn(async () => {}),
     onCycleTodo: vi.fn(async () => {}),
     onSetPriority: vi.fn(async () => {}),
+    onCyclePriority: vi.fn(async () => {}),
     onTurnInto: vi.fn(async () => {}),
     onFold: vi.fn(),
     onDelete: vi.fn(async () => {}),
@@ -136,6 +141,17 @@ describe('a key on ticked blocks', () => {
     press({ key: 'Enter', ...CTRL })
     await waitFor(() => expect(tuesday.done()).toEqual([['onCycleTodo', ['C']]]))
     expect(monday.done()).toEqual([['onCycleTodo', ['B']]])
+  })
+
+  it('a menu row reaches the ticked blocks of every tree, and a page shown in two of them once', async () => {
+    const monday = mountTree(['A', 'B'])
+    const tuesday = mountTree(['C', 'D'])
+    const again = mountTree(['C', 'D'])
+    tick('B', 'C')
+    act(() => onTickedBlocks((tree, ids) => tree.onMove(ids, 'indent')))
+    await waitFor(() => expect(tuesday.done()).toEqual([['onMove', ['C'], 'indent']]))
+    expect(monday.done()).toEqual([['onMove', ['B'], 'indent']])
+    expect(again.done()).toEqual([])
   })
 
   it('opens one menu for blocks ticked in two trees, on the cursor’s', () => {

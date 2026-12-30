@@ -30,7 +30,8 @@ import type {
   QueryGroup,
   SortKey,
 } from '@/lib/bindings'
-import { displayPageTitle, formatWeekOf } from '@/lib/date-utils'
+import { displayPageTitle, formatMonthOf, formatNearDay, formatWeekOf } from '@/lib/date-utils'
+import { formatCompactDatetime } from '@/lib/datetime-value'
 
 /** The query the groups are of, which a group runs for all of its rows. */
 export interface GroupedQuery {
@@ -47,8 +48,8 @@ export interface GroupedResultsProps {
    * The active grouping dimension (mirrors the request). Used to label the
    * bucket headers: Tag/Page keys are raw block ids resolved via `pageTitles`;
    * BlockType/Priority keys are raw enum codes mapped to display labels;
-   * a week's key is its Monday, named by its days; State/Property and the
-   * other DateBucket keys are rendered verbatim. `null` should
+   * a DateBucket's key is its first day or its month, and a date property's its
+   * date; State keys are rendered verbatim. `null` should
    * not occur in grouped mode but is tolerated (keys render verbatim).
    */
   groupBy?: GroupSpec | null
@@ -90,10 +91,13 @@ function headerLabel(
   // Priority keys are stored as bare levels (`1`/`2`/`3`); the app shows them
   // as `P1`–`P3` badges (see FormattingToolbar MetadataGroup) — match that.
   if (keyType === 'Priority') return `P${key}`
-  if (groupedBy?.type === 'DateBucket' && groupedBy.unit === 'week') return formatWeekOf(key, today)
+  if (groupedBy?.type === 'DateBucket') {
+    if (groupedBy.unit === 'week') return formatWeekOf(key, today)
+    return groupedBy.unit === 'month' ? formatMonthOf(key) : formatNearDay(key, today)
+  }
+  if (keyType === 'Property') return formatCompactDatetime(key)
   // State keys (`TODO`/`DOING`/`DONE`/`CANCELLED`) are the canonical display
-  // tokens used throughout the app; Property and the other DateBucket keys are likewise
-  // already display strings emitted by the engine. Render verbatim.
+  // tokens used throughout the app.
   return key
 }
 

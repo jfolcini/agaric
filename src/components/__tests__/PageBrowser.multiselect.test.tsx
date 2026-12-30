@@ -152,6 +152,20 @@ describe('PageBrowser multi-select', () => {
     expect(screen.getByText(t('batch.selectedCount', { count: 4 }))).toBeInTheDocument()
   })
 
+  it('Space selects the page at the cursor and takes it out again', async () => {
+    const onPageSelect = vi.fn()
+    const user = userEvent.setup()
+    render(<PageBrowser onPageSelect={onPageSelect} />)
+    await screen.findByText('Alpha')
+
+    await user.keyboard('{ArrowDown} ')
+    expect(selectCheckbox('P2')).toBeChecked()
+    expect(selectCheckbox('P1')).not.toBeChecked()
+    await user.keyboard(' ')
+    expect(selectCheckbox('P2')).not.toBeChecked()
+    expect(onPageSelect).not.toHaveBeenCalled()
+  })
+
   it('Cmd/Ctrl+A selects all visible pages and Escape clears', async () => {
     const user = userEvent.setup()
     render(<PageBrowser />)

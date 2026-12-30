@@ -17,6 +17,7 @@
     body > :not(#root),
     [data-slot='sidebar'],
     [data-slot='side-pane'],
+    [data-testid='space-top-stripe'],
     [data-slot='sidebar-inset'] > :is(header, [data-recents]),
     [data-slot='scroll-area-scrollbar'],
     [data-sonner-toaster],
@@ -26,7 +27,14 @@
     .page-block-gutter,
     .page-grip,
     [data-testid='drag-handle'],
-    [data-testid='collapse-toggle']
+    [data-testid='collapse-toggle'],
+    /* What is there to press or fill in, and what other pages say of this one. */
+    .attachment-badge,
+    [data-testid='image-caption-input']:placeholder-shown,
+    [data-testid='image-resize-wrapper'] > button,
+    [data-testid^='image-resize-h'],
+    .filter-pill > button:last-child,
+    .page-references
   ) {
     display: none !important;
   }

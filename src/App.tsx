@@ -59,7 +59,6 @@ import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { useAppSpaceLifecycle } from '@/hooks/useAppSpaceLifecycle'
 import { useCustomCss } from '@/hooks/useCustomCss'
 import { useDeepLinkRouter } from '@/hooks/useDeepLinkRouter'
-import { useFocusMode } from '@/hooks/useFocusMode'
 import { useFontSize } from '@/hooks/useFontSize'
 import { useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -353,18 +352,16 @@ function ImportQuestionsHost(): ReactElement | null {
 }
 
 /**
- * Find in page, while its store is open. On desktop it sits in the App header,
- * so it covers nothing; a phone's header has no room for it and Focus mode hides
- * the header, so there it floats below. Each placement mounts its own, and
- * neither while the search sheet shows its own find.
+ * Find in page, while its store is open. It floats, so opening it moves nothing: under the
+ * view's title row, and once that has scrolled away at the top of the pane; on a phone below
+ * the top bar. Each placement mounts its own, and neither while the search sheet shows its
+ * own find.
  */
-function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement | null {
+function FindBar({ variant }: { variant: 'pane' | 'overlay' }): ReactElement | null {
   const findOpen = useInPageFindStore((s) => s.open)
   const sheetShowsFind = useSearchSheetStore((s) => s.open && s.mode === 'in-page')
   const phoneLayout = usePhoneLayout()
-  const focusMode = useFocusMode().on
-  const floats = phoneLayout || focusMode
-  if (!findOpen || sheetShowsFind || floats !== (variant === 'overlay')) return null
+  if (!findOpen || sheetShowsFind || phoneLayout !== (variant === 'overlay')) return null
   return (
     <FeatureErrorBoundary name="Find in page" nameKey="errorBoundary.section.findInPage">
       <InPageFind variant={variant} />
@@ -381,7 +378,7 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
  * ONE line on a phone rather than the three rows the stack produced. The
  * fitting is done inside `JournalControls` (a mode menu + a truncating date
  * chip), which grows from no width, so it never pushes the search trigger
- * onto a line of its own. The one line the journal wraps onto is find's.
+ * onto a line of its own.
  *
  * Every other view's items wrap freely, so a title too long for the row
  * pushes the controls onto a second row rather than overflowing the screen.
@@ -743,6 +740,27 @@ function App() {
     view.classList.add('view-enter')
   }, [viewKey])
 
+  // The second press of a double click lands in the view its first one opened, where it would tick
+  // a task or open a line for writing. The first can be on anything, a menu or the palette too.
+  const pressedView = useRef(viewKey)
+  useEffect(() => {
+    const noteFirstPress = (e: MouseEvent) => {
+      if (e.detail === 1) pressedView.current = viewKey
+    }
+    window.addEventListener('mousedown', noteFirstPress, true)
+    window.addEventListener('click', noteFirstPress, true)
+    return () => {
+      window.removeEventListener('mousedown', noteFirstPress, true)
+      window.removeEventListener('click', noteFirstPress, true)
+    }
+  }, [viewKey])
+  const dropPressOnNextView = (e: React.MouseEvent) => {
+    if (e.detail > 1 && pressedView.current !== viewKey) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
   return (
     <BootGate>
       <a
@@ -788,11 +806,6 @@ function App() {
                   <>
                     <JournalControls />
                     <HeaderBarSlot className="flex-none gap-0" />
-                    {/* The journal's row has no room left, so find takes a
-                        line of its own under it. */}
-                    <div className="order-last flex basis-full justify-end empty:hidden">
-                      <FindBar variant="header" />
-                    </div>
                   </>
                 ) : (
                   <>
@@ -812,10 +825,7 @@ function App() {
                     >
                       {headerLabel}
                     </span>
-                    {/* Beside a page's own part find needs this much room, or a line of its own. */}
-                    <div className="flex flex-1 justify-end peer-not-empty:flex-none peer-not-empty:empty:hidden @max-[45rem]:peer-not-empty:order-last @max-[45rem]:peer-not-empty:basis-full">
-                      <FindBar variant="header" />
-                    </div>
+                    <div className="flex-1 peer-not-empty:hidden" />
                     <GlobalDateControls />
                   </>
                 )}
@@ -874,11 +884,15 @@ function App() {
               data-slot="main-content"
             >
               <ViewHeaderOutletSlot insideScroller />
+              <FindBar variant="pane" />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
                 ref={viewRef}
                 className="flex flex-1 min-h-0 flex-col pr-(--side-room)"
                 data-testid="view-transition-wrapper"
+                onMouseDownCapture={dropPressOnNextView}
+                onClickCapture={dropPressOnNextView}
+                onDoubleClickCapture={dropPressOnNextView}
               >
                 <ViewDispatcher
                   currentView={currentView}

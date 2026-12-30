@@ -32,6 +32,7 @@ export const sidebar: Record<string, string> = {
   'bookmarks.title': 'Favoritos',
   'bookmarks.emptyHint': 'Adicione uma página aos favoritos para mantê-la aqui.',
   'bookmarks.remove': 'Remover {{title}} dos favoritos',
+  'bookmarks.removed': 'Removida dos favoritos',
   'bookmarks.writeFailed': 'Não foi possível salvar seus favoritos. A lista foi restaurada.',
   'bookmarks.reorderInstructions':
     'Para reordenar um favorito, pressione a barra de espaço para pegá-lo, use as teclas de seta para cima e para baixo para movê-lo e pressione a barra de espaço novamente para soltá-lo. Pressione Esc para cancelar. Pressione Enter para abrir a página.',
