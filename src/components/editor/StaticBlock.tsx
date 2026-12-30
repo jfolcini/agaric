@@ -31,6 +31,8 @@ import { parse } from '@/editor/markdown-serializer'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { inlineImageIds } from '@/lib/attachment-ref'
 import { parseEmbedToken } from '@/lib/embed-token'
+import { FILE_DROP_RING } from '@/lib/file-drag'
+import { cn } from '@/lib/utils'
 
 export interface StaticBlockProps {
   blockId: string
@@ -52,7 +54,10 @@ export interface StaticBlockProps {
   /** Ctrl+Click / Shift+Click selection callback. */
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   onMouseDown?: React.MouseEventHandler<HTMLDivElement> | undefined
+  /** A file is held over the block, which takes it. */
+  isDragOver?: boolean | undefined
   onDragOver?: React.DragEventHandler<HTMLDivElement> | undefined
+  onDragLeave?: React.DragEventHandler<HTMLDivElement> | undefined
   onDrop?: ((e: React.DragEvent<HTMLDivElement>) => void | Promise<void>) | undefined
   /** Write a query block's expression from the query builder; the page store's `edit` when absent. */
   onSaveQuery?: ((blockId: string, expression: string) => Promise<boolean>) | undefined
@@ -72,7 +77,9 @@ function StaticBlockInner({
   resolveTagStatus,
   onSelect,
   onMouseDown,
+  isDragOver,
   onDragOver,
+  onDragLeave,
   onDrop,
   onSaveQuery,
   onRemoveBrokenLink,
@@ -183,7 +190,10 @@ function StaticBlockInner({
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons */}
       <div
         id={textId}
-        className="block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal"
+        className={cn(
+          'block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal',
+          isDragOver && FILE_DROP_RING,
+        )}
         data-testid="block-static"
         data-block-id={blockId}
         // The content runs and mirrors in the direction of its first strong letter.
@@ -194,6 +204,7 @@ function StaticBlockInner({
         }}
         onClick={handleOuterClick}
         onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
         onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
       >
         <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />

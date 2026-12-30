@@ -5,7 +5,8 @@
  * the page that already carries `name` in any case or normal form
  * (`create_page_in_space` resolves an existing title to that page),
  * under its own title; `isNew` tells the two apart. A blank name takes the
- * first free `Untitled N`. The backend answers both (`resolve_page_title`). A
+ * first free `Untitled N`, and one that ends in a slash the first free one in
+ * that folder. The backend answers both (`resolve_page_title`). A
  * failure is mapped to a message in `createError` (a duplicate-name conflict
  * is user-actionable, anything else is not) and `createPage` returns `null`,
  * so the caller can keep its form open.
@@ -25,6 +26,7 @@ import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
+import { typedPageName } from '@/lib/page-tree'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useResolveStore } from '@/stores/resolve'
@@ -62,9 +64,15 @@ export function usePageCreation(): UsePageCreationResult {
         // `create_page_in_space` RESOLVES an existing title to that
         // page instead of creating one, so ask first: a taken title is
         // opened under its own title, and a blank name gets a free `Untitled N`.
-        const resolved = unwrap(
-          await commands.resolvePageTitle(rawName.trim(), requireActiveScope(activeSpaceId)),
-        )
+        const scope = requireActiveScope(activeSpaceId)
+        const typed = typedPageName(rawName)
+        const inFolder = typed.endsWith('/')
+        const resolve = async (title: string) =>
+          unwrap(await commands.resolvePageTitle(title, scope))
+        let resolved = await resolve(inFolder ? `${typed}Untitled` : typed)
+        for (let n = 2; inFolder && resolved.page_id !== null; n += 1) {
+          resolved = await resolve(`${typed}Untitled ${n}`)
+        }
         if (resolved.page_id !== null) {
           return { id: resolved.page_id, title: resolved.title, isNew: false }
         }

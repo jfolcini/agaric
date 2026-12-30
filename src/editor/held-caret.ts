@@ -3,10 +3,11 @@
  * saves the block and empties its roving editor, so a link inserted from the
  * command palette has to reopen it where the caret was.
  */
-import type { Node as PMNode } from '@tiptap/pm/model'
+import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import { getActiveEditor, getActiveRoving } from '@/editor/active-editor'
+import type { TextPoint, TextSpan } from '@/editor/click-caret'
 import { takesBuiltQuery } from '@/lib/query-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { forEachPageStore } from '@/stores/page-blocks'
@@ -77,6 +78,19 @@ export function openAgain(blockId: string): boolean {
   if (storedText(blockId) === undefined) return false
   setFocused(blockId, 'start')
   return true
+}
+
+/** The block being edited and what is selected in it; null when no block's roving editor has the focus. */
+export function editedSpan(): { blockId: string; span: TextSpan } | null {
+  const editor = getActiveEditor()
+  const blockId = getActiveRoving()?.activeBlockId
+  if (!editor?.isFocused || !blockId) return null
+  const { $from, $to } = editor.state.selection
+  const point = (at: ResolvedPos): TextPoint => ({
+    textOffset: at.doc.textBetween(0, at.pos, '', () => '').length,
+    bias: at.nodeBefore?.isText ? 'before' : 'after',
+  })
+  return { blockId, span: { from: point($from), to: point($to) } }
 }
 
 /** Null when no block's roving editor has the focus. */

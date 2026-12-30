@@ -11,6 +11,9 @@
 // granted by the capability file. The
 // Playwright twin (`e2e/block-paste-outline.spec.ts`) runs against the mock.
 //
+// What WebKitGTK keeps from the page of a paste (`src/lib/gtk-clipboard.ts`) needs the real GTK
+// clipboard: a middle click's text, and the files another program copied.
+//
 // The other plugin and capability paths share this boot:
 // - The bug report: its integrity section, the
 //   body copied verbatim through the clipboard plugin, and the ZIP with the log
@@ -31,8 +34,10 @@
 // helpers.ts.
 // ---------------------------------------------------------------------------
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import JSZip from 'jszip'
 
@@ -239,6 +244,38 @@ function hostLibraryPath(): string {
   const host = entries.filter((entry) => entry !== '' && !entry.startsWith(bundle))
   expect(host.length).toBeGreaterThan(0)
   return host.join(':')
+}
+
+/** Put `data` on the system clipboard as another program's copy: a field's, whose `copy` writes it. */
+async function copyFromField(data: Record<string, string>): Promise<void> {
+  await browser.execute((copied: Record<string, string>) => {
+    const field = document.createElement('textarea')
+    field.id = 'other-copy'
+    field.value = 'x'
+    field.addEventListener('copy', (e) => {
+      e.preventDefault()
+      for (const [type, value] of Object.entries(copied)) e.clipboardData?.setData(type, value)
+      field.dataset['copied'] = 'true'
+    })
+    document.body.append(field)
+    field.focus()
+    field.select()
+  }, data)
+  await browser.keys(['Control', 'c'])
+  await $('#other-copy[data-copied]').waitForExist({ timeout: ACTION_TIMEOUT })
+  await browser.execute(() => document.getElementById('other-copy')?.remove())
+}
+
+/** Press the middle button on `selector` at the X server: WebDriver's own press pastes nothing. */
+async function middleClick(selector: string): Promise<void> {
+  const { x, y } = await browser.execute((on: string) => {
+    const box = document.querySelector(on)?.getBoundingClientRect()
+    if (box === undefined) throw new Error(`nothing matches ${on}`)
+    return { x: Math.round(box.x + 20), y: Math.round(box.y + box.height / 2) }
+  }, selector)
+  const appWindow = execFileSync('xdotool', ['getactivewindow'], { encoding: 'utf8' }).trim()
+  const at = ['--window', appWindow, String(x), String(y)]
+  execFileSync('xdotool', ['mousemove', '--sync', ...at, 'click', '2'])
 }
 
 describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings @markdown', () => {
@@ -535,6 +572,58 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
       ['wdio-html-item', '1', true],
       ['wdio-html-nested', '2', false],
     ])
+  })
+
+  it('pastes the text selected last with a middle click, and the clipboard with Ctrl+V (#8033)', async () => {
+    const chosen = runScopedMarker('wdio-mid-chosen')
+    const line = runScopedMarker('wdio-mid-line')
+    await openNewPage()
+    await typeMarkerVerified(line)
+    await copyFromField({ 'text/plain': 'copied' })
+    // Another program's selection, as far as GTK can tell: a field's own, which WebKit publishes.
+    await browser.execute((text: string) => {
+      const field = document.createElement('input')
+      field.id = 'other-program'
+      field.value = text
+      document.body.append(field)
+      field.focus()
+    }, chosen)
+    await browser.keys(['Control', 'a'])
+    await browser.waitUntil(async () => (await invoke('read_primary_selection')) === chosen, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the selected text never became the primary selection',
+    })
+    await browser.execute(() => document.getElementById('other-program')?.remove())
+
+    await blockStaticByMarker(line).click()
+    await $(EDITOR).waitForExist({ timeout: ACTION_TIMEOUT })
+    await middleClick(EDITOR)
+    await browser.waitUntil(async () => (await $(EDITOR).getText()).includes(chosen), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the middle click did not paste the selection',
+    })
+    expect(await $(EDITOR).getText()).not.toContain('copied')
+
+    await browser.keys(['Control', 'v'])
+    await browser.waitUntil(async () => (await $(EDITOR).getText()).includes('copied'), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+V did not paste the clipboard',
+    })
+  })
+
+  it('attaches a file copied in a file manager (#8033)', async () => {
+    const line = runScopedMarker('wdio-file-line')
+    const file = path.join(appVaultDir(), 'copied leaf.txt')
+    writeFileSync(file, 'green')
+    await openNewPage()
+    await typeMarkerVerified(line)
+    await copyFromField({ 'text/uri-list': pathToFileURL(file).href })
+
+    await blockStaticByMarker(line).click()
+    await $(EDITOR).waitForExist({ timeout: ACTION_TIMEOUT })
+    await browser.keys(['Control', 'v'])
+    await waitForToast('copied leaf.txt')
+    expect(await $(EDITOR).getText()).toBe(line)
   })
 
   it('puts the integrity section in the bug report, copies the body verbatim, and saves the ZIP with the logs (#5741, #5740)', async () => {

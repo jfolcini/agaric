@@ -3,7 +3,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
+import { pasteIntoTitle, PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { focusEndOf } from '@/lib/page-title-focus'
@@ -75,6 +75,11 @@ export function PageTitleEditor({
             suppressContentEditableWarning
             className={TITLE_CLASS}
             onInput={onInput}
+            // The webview's own paste brings its lines and cells as elements, whose text runs together.
+            onPaste={(e) => {
+              e.preventDefault()
+              pasteIntoTitle(e.clipboardData.getData('text/plain'))
+            }}
             onBlur={(e) => {
               // Its own menu and picker give the focus back: saved here, the title would lose a
               // space typed before what they insert.

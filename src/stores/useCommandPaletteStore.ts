@@ -7,7 +7,7 @@
 
 import { create } from 'zustand'
 
-import { holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
+import { editedSpan, holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
 
 /** Palette modes. `'nav'`, `'spaces'`, `'agents'` and `'settings'` are reserved for later. */
 export type PaletteMode =
@@ -71,6 +71,8 @@ interface CommandPaletteState {
   pagesFirst: boolean
   /** Reopens the block that was being edited at open; `null` when none was. */
   reopenHeldCaret: ReopenHeldCaret | null
+  /** That block and its caret, which going to another page leaves it with, as Ctrl+Tab does. */
+  heldSpan: ReturnType<typeof editedSpan>
 
   /** Open the palette in search mode. Captures the current focused element. */
   open$: () => void
@@ -104,6 +106,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   newTab: false,
   pagesFirst: false,
   reopenHeldCaret: null,
+  heldSpan: null,
 
   open$: () => {
     // `HTMLElement` so `.focus()` is callable; `<body>` means nothing was focused.
@@ -131,6 +134,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       newTab: false,
       pagesFirst: false,
       reopenHeldCaret: holdCaret(),
+      heldSpan: editedSpan(),
     })
   },
 

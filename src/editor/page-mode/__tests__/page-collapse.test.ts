@@ -48,6 +48,7 @@ import {
   pageCollapseKey,
   toggleFold,
   unfoldHeading,
+  unfoldOver,
 } from '@/editor/page-mode/page-collapse'
 import { PAGE_BLOCK, startOf } from '@/editor/page-mode/page-document'
 import { indentBlocks, indentIds, outdentIds } from '@/editor/page-mode/page-keys'
@@ -136,6 +137,26 @@ describe('collapse', () => {
     expect(hidden(ed)).toEqual([C])
     unfoldHeading(ed.view, B)
     expect(hidden(ed)).toEqual([C])
+  })
+
+  it('opens every fold over a block, and no other', () => {
+    const ed = build([
+      [A, 0, '# a'],
+      [B, 0, 'b'],
+      [C, 1, 'c'],
+      [D, 0, '# d'],
+      [E, 0, 'e'],
+    ])
+    caret(ed, 0, 0)
+    toggle(ed, B)
+    toggle(ed, A)
+    toggle(ed, D)
+
+    unfoldOver(ed.view, 'GONE')
+    unfoldOver(ed.view, A)
+    expect(hidden(ed)).toEqual([B, C, E])
+    unfoldOver(ed.view, C)
+    expect(hidden(ed)).toEqual([E])
   })
 
   it('opens with block mode’s saved layout for the page, and saves a toggle there, pruned to the page’s blocks', () => {

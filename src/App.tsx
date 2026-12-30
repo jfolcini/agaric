@@ -25,7 +25,7 @@ import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
 import { QuickCaptureDialog } from '@/components/dialogs/QuickCaptureDialog'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
-import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
+import { uncoverCursor, usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
 import { AppSidebar, syncDotClass } from '@/components/layout/AppSidebar'
@@ -77,7 +77,7 @@ import { usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { useRecoveryStatus } from '@/hooks/useRecoveryStatus'
 import { useReminderText } from '@/hooks/useReminderText'
-import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { journalPlaceKey, useScrollRestore } from '@/hooks/useScrollRestore'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
 import { useSyncEvents } from '@/hooks/useSyncEvents'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
@@ -150,7 +150,8 @@ function preloadPalette(): void {
  * A phone shows toasts at the bottom, in thumb reach and clear of the header
  * and the search field under it: 0.5rem above the bottom bar, or 1rem above
  * the formatting toolbar while that is pinned on the soft keyboard (the
- * screen's foot is then the keyboard's top).
+ * screen's foot is then the keyboard's top), as on a tablet too. One that
+ * comes up over the line being written scrolls that line out from under it.
  *
  * While a bottom sheet is open the toasts move to the top, over the header the
  * sheet's scrim already covers: at the bottom they would lie on the sheet's own
@@ -176,6 +177,10 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
       // `mobileOffset` applies up to sonner's own 600 px breakpoint, `offset`
       // above it: both, so the placement follows `usePhoneLayout` alone.
       {...(phoneLayout ? { offset: mobile, mobileOffset: mobile } : {})}
+      {...(!phoneLayout && toolbarPinned
+        ? { offset: { bottom: 'calc(5rem + var(--safe-area-bottom))' } }
+        : {})}
+      onShown={uncoverCursor}
       theme={isDark ? 'dark' : 'light'}
       richColors
       closeButton
@@ -707,13 +712,13 @@ function App() {
   // ── Scroll position restoration ──────────────────────────────────
   // Pass the viewport ELEMENT (state) so the hook attaches as
   // soon as the boot-gated viewport mounts, not on the first navigation.
-  // The Agenda is a journal mode with a list of its own, so a place of its own in it.
-  const inAgenda = useJournalStore((s) => s.mode === 'agenda') && currentView === 'journal'
+  // Each journal mode has a place of its own, and in Day, Week and Month each period.
+  const journalKey = useJournalStore((s) => journalPlaceKey(s.mode, s.currentDate))
   const landsOnBlock = useNavigationStore((s) => s.selectedBlockId !== null)
   const landsInJournal = useJournalStore((s) => (s.scrollToDate ?? s.scrollToPanel) !== null)
   useScrollRestore(
     mainContentEl,
-    inAgenda ? 'agenda' : viewKey,
+    currentView === 'journal' ? journalKey : viewKey,
     landsOnBlock || (currentView === 'journal' && landsInJournal),
   )
 
@@ -977,6 +982,7 @@ function App() {
           open={newMeetingOpen}
           onClose={() => setNewMeetingOpen(false)}
           onCreated={(created) => void reloadMeetingLink(created)}
+          onOpenPage={handlePageSelect}
         />
       </LazyOverlay>
       {/* #754 — sonner defaults `theme` to 'light', so without the prop

@@ -14,6 +14,7 @@ const LINES = 'Bring the **big** map\nand [water](https://example.com/water)\n'
 const LIST = '- Food\n  - Bread\n  - _Cheese_\n- Tent\n'
 const TASKS = '- [ ] Book the train\n- [x] Ask Ana\n'
 const STEPS = '1. Pack\n2. Leave\n'
+const CODE = '```\ndef add(a, b):\n    # sum\n    total = a + b\n\n    return total\n```\n'
 
 describe('HTML another app copied', () => {
   it.each([
@@ -33,6 +34,23 @@ describe('HTML another app copied', () => {
       `## Trip\n\n${LINES}\n> Said once.\n\n${LIST}\n| Day | Town |\n| --- | --- |\n| 1 | Vigo |\n`,
     ],
   ])('%s keeps its headings, marks, lists, tasks and lines', async (name, text) => {
+    expect(await pastedInput(fixture(name), '')).toEqual({ kind: 'text', text })
+  })
+
+  it.each([
+    ['vscode', CODE],
+    ['vscode-windows', CODE],
+    ['jetbrains', CODE],
+    ['slack', `Ship it 🚀 today :partyparrot:\n\n${CODE}`],
+  ])('%s keeps the lines of its code and their indentation', async (name, text) => {
+    expect(await pastedInput(fixture(name), '')).toEqual({ kind: 'text', text })
+  })
+
+  it.each([
+    ['excel-cell', 'Bread | rolls\n'],
+    ['libreoffice-cell', 'Bread | rolls\n'],
+    ['gmail', 'Ship it 🚀 today\n'],
+  ])('%s is one line of words', async (name, text) => {
     expect(await pastedInput(fixture(name), '')).toEqual({ kind: 'text', text })
   })
 

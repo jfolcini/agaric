@@ -368,7 +368,11 @@ export function SettingsView(): React.ReactElement {
             <Tabs
               variant="vertical"
               value={activeTab}
-              onValueChange={(tab) => setActiveTab(tab as SettingsTab)}
+              onValueChange={(tab) => {
+                setActiveTab(tab as SettingsTab)
+                // The sections share the view's scroller, and each opens at its title.
+                document.getElementById('main-content')?.scrollTo({ top: 0 })
+              }}
             >
               <TabsList
                 aria-label={t('sidebar.settings')}

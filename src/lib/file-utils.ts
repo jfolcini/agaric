@@ -38,7 +38,11 @@ export function guessMimeType(filename: string): string {
 
 /** The bytes `base64` encodes. */
 export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+  const encoded = atob(base64)
+  const bytes = new Uint8Array(encoded.length)
+  // `Uint8Array.from` takes seconds for a large file.
+  for (let i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i)
+  return bytes
 }
 
 /** How much of a WebM file is read for its track list, which stands before the media. */

@@ -788,6 +788,16 @@ test.describe('Phone popovers with a field, dialogs and menus are bottom sheets 
     await expect(page.getByRole('region', { name: 'Spaces' })).toBeVisible()
   })
 
+  test('choosing a space closes the drawer over it', async ({ page }) => {
+    const drawer = await openMobileSidebar(page)
+    await drawer.getByLabel('Switch space', { exact: true }).tap()
+    await page
+      .getByRole('dialog', { name: 'Switch space' })
+      .getByRole('button', { name: 'Work' })
+      .tap()
+    await expect(drawer).toHaveCount(0)
+  })
+
   test('the voice note recorder is a bottom sheet', async ({ page }) => {
     await openPageMobile(page, PAGE)
     await focusBlock(page)

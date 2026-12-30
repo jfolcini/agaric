@@ -52,6 +52,7 @@ pub mod desktop;
 pub mod downloads;
 pub mod drafts;
 pub mod file_save;
+pub mod gtk_clipboard;
 pub mod history;
 pub mod integrations;
 pub mod journal;

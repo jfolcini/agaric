@@ -50,6 +50,7 @@ import { pageBrowserRowKey, usePageBrowserGrouping } from '@/hooks/usePageBrowse
 import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRestoration'
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
+import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useDeleteSavedView } from '@/hooks/useSavedViews'
 import { useSelectAll } from '@/hooks/useSelectAll'
@@ -66,7 +67,10 @@ import {
   type SavedPagesView,
 } from '@/lib/saved-pages-views'
 import { cn } from '@/lib/utils'
-import { isExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
+import {
+  isExcludeJournalPagesFilter,
+  usePageBrowserFiltersStore,
+} from '@/stores/pageBrowserFilters'
 import { useSpaceStore } from '@/stores/space'
 
 const createUnder = (path: string): void => openNewPageDialog(`${path}/`)
@@ -242,6 +246,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     (view: SavedPagesView) => {
       void dropOtherSpacesTagChips(view.filters, currentSpaceId).then((viewFilters) => {
         setSortOption(view.sort)
+        usePageBrowserFiltersStore.getState().leaveFolder()
         handleClearAllFilters()
         for (const filter of viewFilters) handleAddFilter(filter)
       })
@@ -402,11 +407,17 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
   const openRow = (index: number) => {
     const row = groupedRows[pageIndexToRowIndex[index] ?? -1]
-    if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
-    else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
+    if (row?.kind === 'page') {
+      rememberOpenedRow('pages', pageBrowserRowKey(row))
+      onPageSelect?.(row.page.id, row.page.content ?? undefined)
+    } else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
   }
 
-  const { focusedIndex, handleKeyDown: navHandleKeyDown } = useListKeyboardNavigation({
+  const {
+    focusedIndex,
+    setFocusedIndex,
+    handleKeyDown: navHandleKeyDown,
+  } = useListKeyboardNavigation({
     itemCount: filteredPages.length,
     // A new space, filter or sort resets the cursor; loading more only clamps it.
     resetKey: `${currentSpaceId ?? ''}|${filterText}|${sortOption}|${wireFiltersKey}`,
@@ -536,6 +547,20 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     const rowIndex = pageIndexToRowIndexRef.current[focusedIndex] ?? focusedIndex
     virtualizer.scrollToIndex(rowIndex, { align: 'auto' })
   }, [focusedIndex, virtualizer])
+
+  const cursorRowKeys = useMemo(
+    () =>
+      pageIndexToRowIndex.map((rowIndex) => {
+        const row = groupedRows[rowIndex]
+        return row ? pageBrowserRowKey(row) : ''
+      }),
+    [pageIndexToRowIndex, groupedRows],
+  )
+  useReturnToRow('pages', cursorRowKeys, (index) => {
+    setFocusedIndex(index)
+    listRef.current?.focus({ preventScroll: true })
+    return true
+  })
 
   // Wire `aria-activedescendant` so screen readers can track
   // arrow-key focus moves.
