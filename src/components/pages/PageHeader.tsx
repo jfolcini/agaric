@@ -31,6 +31,7 @@ import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialo
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { startTypeAhead } from '@/editor/type-ahead'
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { useBlockTags } from '@/hooks/useBlockTags'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { usePageAliases } from '@/hooks/usePageAliases'
@@ -41,6 +42,7 @@ import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { saveBlob } from '@/lib/attachment-utils'
+import type { OpRef } from '@/lib/bindings'
 import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
@@ -492,7 +494,7 @@ export function PageHeader({
     const target = availableSpaces.find((s) => s.id === targetSpaceId)
     const targetName = target?.name ?? ''
     const originSpaceId = useSpaceStore.getState().currentSpaceId
-    const onMoved = () => {
+    const onMoved = (_count: number, refs: OpRef[]) => {
       announcePagesMovedOut([pageId], originSpaceId)
       // Do NOT `pageStore.getState().load()` here. `load()`
       // scopes its fetch to `useSpaceStore.getState().currentSpaceId`,
@@ -511,7 +513,9 @@ export function PageHeader({
       // necessarily this page, so "following" would not reliably land
       // back on the moved page anyway.)
       useTabsStore.getState().removePages([pageId])
-      notify.success(t('space.movedToast', { space: targetName }))
+      offerUndo(t('space.movedToast', { space: targetName }), refs, () => void takeBack([], refs), {
+        kind: 'success',
+      })
     }
     const onFailed = (err: unknown) => {
       logger.error('PageHeader', 'Failed to move page to space', { pageId, targetSpaceId }, err)

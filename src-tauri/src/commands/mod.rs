@@ -662,6 +662,13 @@ pub struct MovedBlocks {
     pub moves: Vec<MoveResponse>,
 }
 
+/// Reply of [`move_blocks_to_space`]; same envelope as [`CreatedBlocks`], for a count.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct MovedToSpace {
+    /// How many live blocks moved; a missing or deleted id is skipped.
+    pub moved: i64,
+}
+
 /// Reply of [`set_todo_state`]: the block, and whether completing it made no
 /// next occurrence because its `repeat` has no due or scheduled date to shift.
 #[derive(Debug, Clone, Serialize, Type)]

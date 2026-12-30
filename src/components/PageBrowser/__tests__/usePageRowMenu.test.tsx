@@ -3,15 +3,18 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { toast } from 'sonner'
+import { type Action, toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { withOps } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
 import { type PageRowMenuPage, usePageRowMenu } from '@/components/PageBrowser/usePageRowMenu'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -274,7 +277,10 @@ describe('usePageRowMenu', () => {
     }
 
     it('lists the other spaces and moves the page to the one picked', async () => {
-      stubInvoke(mockedInvoke, { preview_space_move: () => [], move_blocks_to_space: () => 1 })
+      stubInvoke(mockedInvoke, {
+        preview_space_move: () => [],
+        move_blocks_to_space: () => withOps({ moved: 1 }),
+      })
       const markMovedOut = vi.spyOn(useResolveStore.getState(), 'markMovedOut')
       const user = userEvent.setup()
       const dialog = await openMove(user)
@@ -290,6 +296,38 @@ describe('usePageRowMenu', () => {
       expect(useTabsStore.getState().tabs.flatMap((tab) => tab.pageStack)).toEqual([])
       // The space the page left offers it as a link no more.
       expect(markMovedOut.mock.calls).toEqual([['S1', ['P1']]])
+    })
+
+    it('takes the move back from its message, and the space offers the page again', async () => {
+      seedBlocks()
+      const [home, page, moved] = [
+        SEED_IDS.SPACE_PERSONAL,
+        SEED_IDS.PAGE_QUICK_NOTES,
+        'Quick Notes',
+      ]
+      useSpaceStore.setState({
+        currentSpaceId: home,
+        availableSpaces: [
+          { id: home, name: 'Personal', accent_color: null },
+          { id: SEED_IDS.SPACE_WORK, name: 'Work', accent_color: null },
+        ],
+      })
+      mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args))
+      const { set, resolveStatus } = useResolveStore.getState()
+      set(page, moved, false)
+      const user = userEvent.setup()
+      renderMenu({ id: page, title: moved })
+      await user.click(screen.getByRole('button', { name: 'Move to space…' }))
+      await user.click(await screen.findByRole('button', { name: 'Work' }))
+      await waitFor(() => expect(messagesOf(toast.success)).toEqual(['Page moved to Work']))
+      expect(blocks.get(page)?.['space_id']).toBe(SEED_IDS.SPACE_WORK)
+      expect(resolveStatus(page)).toBe('deleted')
+
+      const action = vi.mocked(toast.success).mock.calls[0]?.[1]?.action as Action
+      act(() => action.onClick({} as React.MouseEvent<HTMLButtonElement>))
+
+      await waitFor(() => expect(resolveStatus(page)).toBe('active'))
+      expect(blocks.get(page)?.['space_id']).toBe(home)
     })
 
     it('says so when the page did not move', async () => {

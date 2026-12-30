@@ -195,8 +195,9 @@ interface ResolveStore {
     blocks: ReadonlyArray<{ id: string; block_type: string; content: string | null }>,
   ) => void
   /**
-   * Re-resolve every entry cached as deleted under `spaceId`, after a restore
-   * whose full cohort the caller cannot name. Never rejects.
+   * Re-resolve every entry cached as deleted or as not in the space under
+   * `spaceId`, after an undo or a restore whose full cohort the caller cannot
+   * name. Never rejects.
    */
   refreshDeleted: (spaceId: string | null) => Promise<void>
 }
@@ -677,11 +678,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
 
     refreshDeleted: async (spaceId) => {
       if (spaceId == null) return
-      const ids = cachedIds(
-        spaceId,
-        MAX_BATCH_BLOCK_IDS,
-        (_id, entry) => entry.deleted && entry.resolved,
-      )
+      const ids = cachedIds(spaceId, MAX_BATCH_BLOCK_IDS, (_id, entry) => entry.deleted)
       if (ids.length === 0) return
       try {
         const rows = unwrap(await commands.batchResolve(ids, { kind: 'active', space_id: spaceId }))

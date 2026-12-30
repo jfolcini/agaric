@@ -81,7 +81,9 @@ describe('undoing a cross-space move (#5057)', () => {
   beforeEach(seedPageInSpaceA)
 
   it('returns the page to its original space, not to none', () => {
-    expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
+    expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toMatchObject({
+      moved: 1,
+    })
     expect(membership()).toBe(SPACE_B)
 
     const group = dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })
@@ -99,7 +101,9 @@ describe('undoing a cross-space move (#5057)', () => {
     birth.device_id = 'peer-device'
     birth['is_replicated'] = true
 
-    expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
+    expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toMatchObject({
+      moved: 1,
+    })
     const group = dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })
     expect(group).toHaveLength(1)
 
@@ -111,7 +115,9 @@ describe('undoing a cross-space move (#5057)', () => {
     if (row) row['space_id'] = null
     opLog.length = 0
 
-    expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
+    expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toMatchObject({
+      moved: 1,
+    })
     expect(membership()).toBe(SPACE_B)
 
     // This move is the page's FIRST `set_property(space)`, i.e. its
@@ -143,7 +149,9 @@ describe('a space write covers the page group', () => {
     stampMockSpace()
     const childSpace = (): unknown => blocks.get('C1')?.['space_id']
 
-    expect(dispatch('move_blocks_to_space', { blockIds: ['P1', 'T1'], spaceId: work })).toBe(2)
+    expect(
+      dispatch('move_blocks_to_space', { blockIds: ['P1', 'T1'], spaceId: work }),
+    ).toMatchObject({ moved: 2 })
     expect(() => dispatch('add_tag', { blockId: 'C1', tagId: 'T1' })).not.toThrow()
     expect(childSpace()).toBe(work)
 

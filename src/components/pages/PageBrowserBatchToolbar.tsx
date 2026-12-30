@@ -364,7 +364,7 @@ export function PageBrowserBatchToolbar({
     if (selectedIds.length === 0 || selectedSpaceId === '' || busy) return
     const ids = [...selectedIds]
     const targetName = availableSpaces.find((s) => s.id === selectedSpaceId)?.name ?? ''
-    const onMoved = (count: number) => {
+    const onMoved = (count: number, refs: OpRef[]) => {
       // The moved pages must stop being offered by the ORIGIN
       // space's `[[` picker cache; `list_all_pages_in_space` is what fills
       // it, and a move publishes nothing to invalidate it otherwise, so a
@@ -401,7 +401,9 @@ export function PageBrowserBatchToolbar({
       closePickers()
       onClearSelection()
       onMutated()
-      notify.success(t('pageBrowser.batch.moved', { count }))
+      offerUndo(t('pageBrowser.batch.moved', { count }), refs, () => void takeBack([], refs), {
+        kind: 'success',
+      })
     }
     const onFailed = (err: unknown) => {
       logger.error('PageBrowserBatchToolbar', 'bulk move failed', { count: ids.length }, err)

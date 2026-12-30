@@ -14,6 +14,7 @@ import type { TargetMenuItem } from '@/components/common/NewTabTarget'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { MoveToSpaceDialog } from '@/components/PageBrowser/MoveToSpaceDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import type { SpaceRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
@@ -118,10 +119,15 @@ export function usePageRowMenu({
       ids: [id],
       targetSpaceId: space.id,
       targetName: space.name,
-      onMoved: () => {
+      onMoved: (_count, refs) => {
         announcePagesMovedOut([id], spaceId)
         useTabsStore.getState().removePages([id])
-        notify.success(t('space.movedToast', { space: space.name }))
+        offerUndo(
+          t('space.movedToast', { space: space.name }),
+          refs,
+          () => void takeBack([], refs),
+          { kind: 'success' },
+        )
       },
       onFailed: (err) => {
         logger.error('PageBrowser', 'Failed to move page', { pageId: id }, err)

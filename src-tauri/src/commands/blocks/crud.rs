@@ -1486,29 +1486,34 @@ pub async fn move_blocks_to_space_inner(
 }
 
 /// Tauri command: move N blocks to a target space (#81).
-/// Delegates to [`move_blocks_to_space_inner`]. Returns the number of
-/// blocks actually moved. `acknowledged_loss` is what `preview_space_move`
-/// listed and the user confirmed; `None` when it listed nothing.
+/// Delegates to [`move_blocks_to_space_inner`]. The reply carries the number of
+/// blocks actually moved and the refs of every op, the drops' among them, so the
+/// frontend undoes the move by those refs. `acknowledged_loss` is what
+/// `preview_space_move` listed and the user confirmed; `None` when it listed nothing.
 #[tauri::command]
 pub async fn move_blocks_to_space(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
     space_id: SpaceId,
     acknowledged_loss: Option<Vec<super::PropertyLoss>>,
-) -> Result<i64, AppError> {
+) -> Result<WithOps<MovedToSpace>, AppError> {
     // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
     // space-existence check with an opaque error.
     space_id.validate_shape()?;
-    move_blocks_to_space_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        block_ids,
-        space_id.into_string(),
-        &acknowledged_loss.unwrap_or_default(),
-    )
+    capture_op_refs(async {
+        move_blocks_to_space_inner(
+            ctx.pool(),
+            ctx.device_id(),
+            ctx.materializer(),
+            block_ids,
+            space_id.into_string(),
+            &acknowledged_loss.unwrap_or_default(),
+        )
+        .await
+        .map(|moved| MovedToSpace { moved })
+    })
     .await
     .map_err(sanitize_internal_error)
 }

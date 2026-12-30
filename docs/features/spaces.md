@@ -29,6 +29,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   A space comes back when another device put a page in it before it heard of the delete ([Sync](sync.md)).
   To empty a space first, use *Move to space* on its pages (or batch-move them from the Pages view).
 - **Move a page between spaces**: page menu (⋮) › *Move to space* › pick the space.
+  The message that says so has *Undo*.
   If the destination defines some of the page's properties differently, a dialog lists the values the move would remove and asks first; the page's history brings them back ([Properties](properties.md)).
   A move that would remove more values than one revert can restore is refused; move fewer pages at a time.
   A page whose title or alias the destination already uses does not move.

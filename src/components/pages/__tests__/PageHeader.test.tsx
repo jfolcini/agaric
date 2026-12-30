@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
+import { withOps } from '@/__tests__/fixtures'
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
@@ -39,7 +40,7 @@ import { writeText } from '@/lib/clipboard'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
-import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
+import { OPEN_OUTLINE_EVENT, TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
@@ -2147,6 +2148,12 @@ describe('PageHeader kebab menu (#639)', () => {
     })
   })
 
+  it('the palette’s Open outline opens it too', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    act(() => void window.dispatchEvent(new CustomEvent(OPEN_OUTLINE_EVENT)))
+    expect(await screen.findByRole('dialog', { name: t('outline.title') })).toBeInTheDocument()
+  })
+
   it('renders page actions menu button', async () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
@@ -3414,7 +3421,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
       if (cmd === 'preview_space_move') return []
       if (cmd === 'move_blocks_to_space') {
         const record = args as Record<string, unknown> | undefined
-        return (record?.['blockIds'] as string[] | undefined)?.length ?? 0
+        return withOps({ moved: (record?.['blockIds'] as string[] | undefined)?.length ?? 0 })
       }
       return null
     })
@@ -3497,7 +3504,9 @@ describe('PageHeader Move to space (Phase 2)', () => {
       })
     })
     await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalledWith(expect.stringMatching(/moved to Work/i))
+      expect(mockedToastSuccess.mock.calls.map(([message]) => message)).toEqual([
+        'Page moved to Work',
+      ])
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
@@ -3537,7 +3546,9 @@ describe('PageHeader Move to space (Phase 2)', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Work' }))
 
     await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalledWith(expect.stringMatching(/moved to Work/i))
+      expect(mockedToastSuccess.mock.calls.map(([message]) => message)).toEqual([
+        'Page moved to Work',
+      ])
     })
 
     // Consistent end state: the page is gone from every tab, the editor
