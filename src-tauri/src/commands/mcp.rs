@@ -739,6 +739,7 @@ mod tests {
             session_id: "SESSION".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         }
     }
 

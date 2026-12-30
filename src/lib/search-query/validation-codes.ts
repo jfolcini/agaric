@@ -62,4 +62,7 @@ export const ValidationCode = {
   MoveTooDeep: 'MoveTooDeep',
   /** An undo of an op that is undone already. */
   AlreadyReversed: 'AlreadyReversed',
+  MirrorFolderNotEmpty: 'MirrorFolderNotEmpty',
+  MirrorFolderOtherDevice: 'MirrorFolderOtherDevice',
+  MirrorFolderHoldsData: 'MirrorFolderHoldsData',
 } as const satisfies { [K in GeneratedValidationCode]: K }

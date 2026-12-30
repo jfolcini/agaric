@@ -1117,6 +1117,29 @@ const LOOK_PREFERENCE: PreferenceDefinition<LookPreference> = {
   serialize: identity,
 }
 
+/**
+ * `agaric:last-light-theme`, `agaric:last-dark-theme` — device-scoped: the themes
+ * *Toggle theme* goes between (`cycleThemePreference`, `src/hooks/useTheme.ts`).
+ */
+const LAST_LIGHT_THEME_PREFERENCE: PreferenceDefinition<'light' | 'solarized-light'> = {
+  key: 'agaric:last-light-theme',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'light',
+  parse: oneOf(['light', 'solarized-light']),
+  serialize: identity,
+}
+const LAST_DARK_THEME_PREFERENCE: PreferenceDefinition<
+  'dark' | 'solarized-dark' | 'dracula' | 'one-dark-pro'
+> = {
+  key: 'agaric:last-dark-theme',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'dark',
+  parse: oneOf(['dark', 'solarized-dark', 'dracula', 'one-dark-pro']),
+  serialize: identity,
+}
+
 /** Note typefaces to pick (`src/hooks/useNoteFont.ts`); `default`, the look's, until one is picked. */
 export const NOTE_FONTS = ['default', 'inter', 'literata', 'hyperlegible', 'system'] as const
 
@@ -1278,7 +1301,7 @@ export interface UpdateStatusValue {
   currentVersion?: string | undefined
   /** The newer version offered by the updater — set only when `status === 'available'`. */
   availableVersion?: string | undefined
-  /** ISO timestamp of the last COMPLETED check attempt (success or failure). */
+  /** ISO timestamp of the last check that got an answer. */
   lastCheckedAt?: string | undefined
 }
 
@@ -1937,6 +1960,8 @@ export const PREFERENCES = {
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,
   look: LOOK_PREFERENCE,
+  lastLightTheme: LAST_LIGHT_THEME_PREFERENCE,
+  lastDarkTheme: LAST_DARK_THEME_PREFERENCE,
   noteFont: NOTE_FONT_PREFERENCE,
   accent: ACCENT_PREFERENCE,
   fontSize: FONT_SIZE_PREFERENCE,

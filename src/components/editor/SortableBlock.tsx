@@ -62,6 +62,7 @@ import { UnsavedMark } from '@/components/editor/UnsavedMark'
 import { useFileDrop } from '@/components/editor/useFileDrop'
 import { textPointAtClick } from '@/editor/click-caret'
 import { takesEmoji } from '@/editor/insert-emoji'
+import { linkAtCaret } from '@/editor/revealed-markers'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
@@ -378,6 +379,17 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     attachToBlock(files, pageId, blockId, rovingEditor, t),
   )
 
+  // The frame lights up as one row, so its empty places are its text's: a press beside the chips
+  // is one on the text next to it, or leaves the caret where it is while the block is edited.
+  const pressEmptyPlace = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as Element
+    const text = document.getElementById(textId)
+    if (e.button !== 0 || text === null || target === text) return
+    if (!target.contains(text) && !target.matches('.block-metadata-row')) return
+    e.stopPropagation()
+    if (isFocused || !text.dispatchEvent(new MouseEvent(e.type, e.nativeEvent))) e.preventDefault()
+  }
+
   return (
     <div
       className={cn(
@@ -413,6 +425,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             click into a block, Ctrl+Space and Ctrl+Arrow would move an
             unmarked cursor. Both inset: on a phone the frame starts at the
             column's edge, which cuts off a ring drawn outside it. */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the frame only hands a press on its empty places to the text, which has the keys */}
       <div
         className={cn(
           'relative flex flex-1 min-w-0 items-start gap-(--block-gap) rounded-md transition-colors ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
@@ -426,6 +439,8 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           isDragOver && FILE_DROP_RING,
         )}
         data-testid="block-frame"
+        onMouseDown={pressEmptyPlace}
+        onClick={pressEmptyPlace}
       >
         {/* ── Leading control lane (desktop) — drag handle ── */}
         {/* `justify-end` keeps the grip hugging the chevron's slot. Touch
@@ -614,6 +629,12 @@ function ownsSidewaysDrag(e: React.TouchEvent<HTMLDivElement>): boolean {
   return hit.some((el) => el !== row && row.contains(el) && takesSidewaysDrag(el))
 }
 
+/** The menu of a block outside the selection acts on that block alone, so it alone stays marked. */
+function dropOtherSelection(blockId: string): void {
+  const { selectedBlockIds, clearSelected } = useBlockStore.getState()
+  if (selectedBlockIds.length > 0 && !selectedBlockIds.includes(blockId)) clearSelected()
+}
+
 function SortableBlockInner({
   blockId,
   content,
@@ -779,6 +800,7 @@ function SortableBlockInner({
 
   const {
     translateX: swipeTranslateX,
+    isRevealed: swipeRevealed,
     thresholdCrossed: swipeThresholdCrossed,
     gestureIntent: swipeGestureIntent,
     handlers: swipeHandlers,
@@ -794,6 +816,16 @@ function SortableBlockInner({
     onOutdent: onDedent ? () => void onDedent(blockId) : undefined,
   })
 
+  // A press anywhere else closes the row a swipe left open.
+  useEffect(() => {
+    if (!swipeRevealed) return
+    const closeOutside = (e: PointerEvent) => {
+      if (!blockRef.current?.contains(e.target as Node)) swipeReset()
+    }
+    document.addEventListener('pointerdown', closeOutside, true)
+    return () => document.removeEventListener('pointerdown', closeOutside, true)
+  }, [swipeRevealed, swipeReset])
+
   // A fired long-press (or native contextmenu) claims the
   // in-progress touch so a continued drag can't outdent/indent/delete the
   // block behind the open menu. The claim must live HERE (checked by the
@@ -803,13 +835,18 @@ function SortableBlockInner({
     (x: number, y: number, linkUrl?: string, pageLinkId?: string, clicked?: EventTarget) => {
       touchGestureClaimedRef.current = true
       swipeReset()
+      // Not after a hold: the blocks a finger ticked stay ticked.
+      if (clicked !== undefined) dropOtherSelection(blockId)
       // Read now: once open, the menu can lie over the clicked text.
       const text =
         clicked instanceof Element ? clicked.closest('[data-testid="block-static"]') : null
       const caret = text === null ? null : textPointAtClick(text, content, x, y)
-      openContextMenu(x, y, linkUrl, pageLinkId, caret ?? undefined)
+      // The Menu key's event is on the editor, whatever the caret is on.
+      const editor = clicked && isInsideEditableText(clicked) ? rovingEditor.editor : null
+      const link = pageLinkId ?? (editor && linkAtCaret(editor.state)) ?? undefined
+      openContextMenu(x, y, linkUrl, link, caret ?? undefined)
     },
-    [openContextMenu, swipeReset, content],
+    [openContextMenu, swipeReset, content, blockId, rovingEditor.editor],
   )
 
   const {
@@ -936,6 +973,7 @@ function SortableBlockInner({
         if (nativeEvent instanceof BlockMenuRequest) {
           e.preventDefault()
           const { clientX, clientY, turnInto } = nativeEvent
+          dropOtherSelection(blockId)
           openContextMenu(clientX, clientY, undefined, undefined, undefined, turnInto)
         } else handleContextMenu(e)
       }}

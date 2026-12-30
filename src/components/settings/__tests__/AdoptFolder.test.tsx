@@ -22,7 +22,13 @@ import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
 const notified = vi.hoisted(() =>
-  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+  Object.assign(vi.fn(), {
+    error: vi.fn(),
+    success: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  }),
 )
 vi.mock('@/lib/notify', () => ({ notify: notified }))
 
@@ -176,6 +182,8 @@ describe('Open a folder of notes', () => {
     })
     expect(await screen.findByTestId('mirror-folder')).toHaveTextContent(FOLDER)
     expect(notified.success).toHaveBeenCalledWith(t('data.mirrorAdopted', { name: 'Vault' }))
+    // A refusal of *Choose folder…* is over too.
+    expect(notified.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-folder-failed')
   })
 
   it("leaves a note's heading that repeats its name, which the mirror would take out of the file", async () => {
@@ -203,6 +211,7 @@ describe('Open a folder of notes', () => {
   ])('leaves the folder unmirrored, saying nothing more, on %s', async (_, button) => {
     const user = userEvent.setup()
     const dialog = await openFolder(user)
+    expect(dialog).toHaveTextContent('Its notes are in the new space “Vault”.')
     if (button === null) await user.keyboard('{Escape}')
     else await user.click(button(dialog))
 

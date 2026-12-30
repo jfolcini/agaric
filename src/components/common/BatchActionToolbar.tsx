@@ -10,7 +10,7 @@
  * appended to the right of the toolbar, mirroring the
  * `HistorySelectionToolbar` pattern, so the gesture surfaces in
  * every batch context (history, trash). Hidden on touch
- * via `hidden sm:inline` so we don't show a desktop-only affordance.
+ * via `hidden sm:not-coarse:inline` so we don't show a desktop-only affordance.
  */
 
 import type React from 'react'
@@ -93,7 +93,7 @@ export function BatchActionToolbar({
       {!suppressRangeSelectHint && (
         <span
           id="batch-range-select-hint"
-          className="ml-auto hidden text-xs text-muted-foreground sm:inline"
+          className="ml-auto hidden text-xs text-muted-foreground sm:not-coarse:inline"
           data-testid="batch-range-select-hint"
         >
           {t('list.rangeSelectHint')}

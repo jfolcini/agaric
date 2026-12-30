@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { cn } from '@/lib/utils'
 
@@ -49,6 +50,7 @@ export interface AddFilterMenuProps {
 
 export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): React.ReactElement {
   const { t } = useTranslation()
+  const phoneLayout = usePhoneLayout()
   const [open, setOpen] = useState(false)
   const [shown, setShown] = useState<{ form: string | null; from: string | null }>(MENU)
   const current = items.find((item) => item.key === shown.form)
@@ -59,6 +61,7 @@ export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): 
     if (!next) setShown(MENU)
   }
   const close = (): void => handleOpenChange(false)
+  const back = (): void => setShown({ form: null, from: shown.form })
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange} sheetTitle={t('filters.addFilter')}>
@@ -82,6 +85,12 @@ export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): 
         align="start"
         className={cn('w-80', form ? 'space-y-2' : 'p-1')}
         aria-label={t('filters.addFilter')}
+        // A phone's Back is an Escape, and leaves the form as its arrow does.
+        onEscapeKeyDown={(e) => {
+          if (form === null || !phoneLayout) return
+          e.preventDefault()
+          back()
+        }}
         // Its close is still running when the next button is pressed.
         onCloseAutoFocus={keepFocusThatMovedOn}
       >
@@ -95,7 +104,7 @@ export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): 
                 className="-ml-1"
                 // No tooltip: it would open with the focus this takes.
                 aria-label={t('filters.back')}
-                onClick={() => setShown({ form: null, from: form.key })}
+                onClick={back}
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- the row just pressed is gone, so the focus would fall to the page; a form with a field of its own takes it from here
                 autoFocus
               >

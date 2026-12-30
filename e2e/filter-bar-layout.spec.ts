@@ -160,7 +160,8 @@ for (const phone of [false, true]) {
       await waitForBoot(page)
     })
 
-    for (const view of VIEWS) {
+    // On the desktop Search has Add filter on its header's line (`search-view-layout.spec.ts`).
+    for (const view of VIEWS.filter(({ name }) => phone || name !== 'Search')) {
       test(`${view.name}: the chips, each with a 24 px ×, sit ${phone ? 'above' : 'before'} Add filter, which shows the funnel; trailing controls end the row`, async ({
         page,
       }) => {

@@ -11,6 +11,7 @@
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Trash2, X } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -161,10 +162,13 @@ export function TaggedTable({
     if (row.block_type !== 'page') return []
     const name = row.content || untitled
     const remove = {
+      icon: <X />,
       label: t('taggedItems.removeTag', { name: tagName }),
       onSelect: () => void removeTag(row, displayPageTitle(name)),
     }
     const trash = {
+      icon: <Trash2 />,
+      destructive: true,
       label: t('action.delete'),
       onSelect: () => requestDelete(row.id, name, { onDeleted: reread, onRestored: reread }),
     }

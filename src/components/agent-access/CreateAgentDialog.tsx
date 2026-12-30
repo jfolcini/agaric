@@ -98,6 +98,8 @@ export function CreateAgentDialog({
     } catch (err) {
       logger.error('AgentAccessSettingsTab', 'failed to create agent', { mode, allSpaces }, err)
       const code = validationCode(err)
+      // A refused name is said at its field alone.
+      if (code === null) notify.error(t('agentAccess.agents.createFailed'))
       setError(
         code === ValidationCode.DuplicateAgentName
           ? t('agentAccess.agents.duplicateName', { name: name.trim() })
@@ -105,7 +107,6 @@ export function CreateAgentDialog({
             ? t('agentAccess.agents.invalidName')
             : t('agentAccess.agents.createFailed'),
       )
-      notify.error(t('agentAccess.agents.createFailed'))
     } finally {
       inFlight.current = false
       setSubmitting(false)

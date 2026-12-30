@@ -462,13 +462,17 @@ fn free_of(text: &str, line_ids: &[Option<String>]) -> (String, Vec<Option<Strin
 }
 
 /// The text written that leaves the fewest of `text`'s lines unexplained,
-/// then of those the one differing from it in the fewest lines, the newest of
+/// then of those the one that would lose the fewest lines, the newest of
 /// equals: the base of an editor that kept an older text open, whose save
 /// reads as undoing what Agaric wrote since against any newer one. Deleting
 /// lines from the newest text cannot make an older text the base by being
 /// shorter, which would undo the deletes and add the kept lines again; and a
 /// stale save that only deletes keeps the older base, so a block Agaric added
-/// since is kept, not read as deleted. Blank lines are left out: every text
+/// since is kept, not read as deleted. A line of the newest text that the file
+/// has with more words in it ([`grows_into`]) is not lost: against an older
+/// text without the line, it would turn up twice. A line only an older text
+/// holds is, or a line typed in two goes and then corrected outside would be
+/// read as a change of its first half. Blank lines are left out: every text
 /// shares them, so they would make a file's line that only the newest text
 /// holds tie with an older text's.
 fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
@@ -478,13 +482,47 @@ fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
             .collect()
     }
     let lines = content(text);
+    let newest = content(&shadows.last()?.text);
     shadows.iter().rev().min_by_key(|shadow| {
         let written = content(&shadow.text);
-        // With the first key tied, both explain as many of the file's lines,
-        // so differing in fewer lines is being shorter.
-        let equal = equal_pairs(&written, &lines).len();
-        (lines.len() - equal, written.len())
+        let (kept, explained): (HashSet<usize>, HashSet<usize>) =
+            equal_pairs(&written, &lines).into_iter().unzip();
+        let mut new: Vec<usize> = (0..lines.len())
+            .filter(|i| !explained.contains(i))
+            .collect();
+        let unexplained = new.len();
+        let mut lost = 0;
+        for old in (0..written.len()).filter(|i| !kept.contains(i)) {
+            let grown = |&line: &usize| {
+                newest.contains(&written[old]) && grows_into(written[old], lines[line])
+            };
+            match new.iter().position(grown) {
+                Some(at) => drop(new.remove(at)),
+                None => lost += 1,
+            }
+        }
+        (unexplained, lost)
     })
+}
+
+/// Whether `new` is `old` with words put in at one place, list bullets aside.
+/// Likeness is not enough: an editor with an older text open can add "call
+/// Bob" where Agaric added "call Ana", and one would be taken for the other.
+fn grows_into(old: &str, new: &str) -> bool {
+    fn words(line: &str) -> Vec<&str> {
+        line.trim_start_matches(|c: char| c.is_whitespace() || "-*+".contains(c))
+            .split_whitespace()
+            .collect()
+    }
+    let (old, new) = (words(old), words(new));
+    let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let end = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    !old.is_empty() && new.len() >= old.len() && start + end >= old.len()
 }
 
 #[cfg(test)]

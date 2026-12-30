@@ -180,8 +180,9 @@ test.describe('Export all pages as ZIP @markdown', () => {
     // The active (only) mock space is "Personal" -> sanitized "personal".
     expect(download.suggestedFilename()).toMatch(/^agaric-export-personal-\d{4}-\d{2}-\d{2}\.zip$/)
 
-    // "Export complete" toast (data.exportSuccess).
-    await expect(page.getByText('Export complete')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText(`Exported as ${download.suggestedFilename()}`)).toBeVisible({
+      timeout: 5000,
+    })
 
     // Real IPC calls fired: one page listing, then one export per page.
     const listCalls = await getInvokeCalls(page, 'list_all_pages_in_space')

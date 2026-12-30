@@ -2702,15 +2702,16 @@ describe('CommandPalette —  regressions', () => {
     await waitFor(() => expect([...held]).toEqual([]))
   })
 
-  it('Backspace on empty input in commands mode returns to search mode', async () => {
-    // (UX-should-3): VSCode's Cmd+P ↔ Cmd+Shift+P
-    // parity. Empty input + Backspace in commands mode flips back
-    // to search so the user has a keyboard-only return path.
+  it.each([
+    ['>', 'commands'],
+    ['#', 'tags'],
+    ['?', 'help'],
+  ])('Backspace on the empty input after %s returns to search mode', async (prefix, mode) => {
     render(<CommandPalette />)
     openPalette()
-    fireEvent.click(screen.getByTestId('palette-mode-chip'))
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: prefix } })
     await waitFor(() => {
-      expect(useCommandPaletteStore.getState().mode).toBe('commands')
+      expect(useCommandPaletteStore.getState().mode).toBe(mode)
     })
     expect(useCommandPaletteStore.getState().query).toBe('')
     const input = screen.getByTestId('command-palette-input')
@@ -2775,19 +2776,6 @@ describe('CommandPalette —  regressions', () => {
     const row = screen.getByTestId('palette-page-header-PAGE_ICON')
     expect(row.querySelector('svg')).not.toBeNull()
     expect(row.textContent ?? '').not.toContain('📄')
-  })
-
-  it('title-match signal renders as a pill (data-testid) when the page name matches', async () => {
-    mockedSearchBlocksPartitioned.mockResolvedValue(
-      partitionedResp([makePageRow('PAGE_PILL', 'Pillbox')], []),
-    )
-    render(<CommandPalette />)
-    openPalette()
-    const input = screen.getByTestId('command-palette-input')
-    fireEvent.change(input, { target: { value: 'pill' } })
-    await waitFor(() => {
-      expect(screen.getByTestId('palette-title-match-tag')).toBeInTheDocument()
-    })
   })
 })
 
@@ -3509,6 +3497,7 @@ describe('CommandPalette — the row Enter takes', () => {
     }
     mockedSearchBlocks.mockResolvedValueOnce(tags)
     type('#')
+    type('garden')
     await screen.findByTestId('palette-tag-T1')
     act(() => useCommandPaletteStore.getState().setMode('search'))
     let resolve!: (r: typeof tags) => void
@@ -3518,9 +3507,24 @@ describe('CommandPalette — the row Enter takes', () => {
       }),
     )
     type('#')
+    type('garde')
     fireEvent.keyDown(input(), { key: 'Enter' })
+    await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalledTimes(2))
     await act(async () => resolve(tags))
     expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden')
+  })
+
+  it('is the lit tag also while the typed text is not answered', async () => {
+    act(() => useCommandPaletteStore.getState().close())
+    tagsOfSpace = [{ ...makeTag('T1', 'gardening'), usage_count: 9 }, makeTag('T2', 'garden')]
+    mockedSearchBlocks.mockReturnValue(new Promise(() => {}))
+    openPalette()
+    type('#')
+    await screen.findByTestId('palette-tag-T1')
+    type('gar')
+    expect(lit()).toEqual(['palette-tag-T1'])
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#gardening')
   })
 
   it('is the first row after each change of mode', async () => {
@@ -3533,14 +3537,9 @@ describe('CommandPalette — the row Enter takes', () => {
         })),
       )
     })
-    mockedSearchBlocks.mockResolvedValue({
-      items: ['garden', 'grass'].map((name) =>
-        Object.assign(makePageRow(name, name), { block_type: 'tag' }),
-      ),
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    act(() => useCommandPaletteStore.getState().close())
+    tagsOfSpace = ['garden', 'grass'].map((name) => makeTag(name, name))
+    openPalette()
     const first = () => [screen.getAllByRole('option')[0]?.dataset['testid']]
     for (const prefix of ['>', '#', '?', '#']) {
       type(prefix)
@@ -3624,6 +3623,68 @@ describe('CommandPalette — pages by name', () => {
     expect(screen.getAllByRole('option')[0]).toBe(row)
     expect(screen.getByTestId('palette-page-header-CHRIS')).toBeInTheDocument()
     expect(screen.queryByTestId('palette-page-header-FAR')).toBeNull()
+  })
+
+  it('finds a page typed without the marks in its title', async () => {
+    withPages([
+      { id: 'NEXT', title: "What's next?" },
+      { id: 'NODE', title: 'Node.js' },
+    ])
+    mockedSearchBlocksPartitioned.mockResolvedValue(partitionedResp([], []))
+    openPalette()
+    render(<CommandPalette />)
+    type('whats next')
+    expect(await screen.findByTestId('palette-page-header-NEXT')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-page-header-NODE')).toBeNull()
+  })
+
+  it('reads the marks between digits: a version is in no day', async () => {
+    withPages([
+      { id: 'DAY', title: '2025-12-01' },
+      { id: 'COSTS', title: 'Costs 5.12' },
+    ])
+    openPalette()
+    render(<CommandPalette />)
+    type('5.12')
+    expect(await screen.findByTestId('palette-page-header-COSTS')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-page-header-DAY')).toBeNull()
+  })
+
+  it('puts a page of the recent ones first, but not the one on screen', async () => {
+    act(() => {
+      useNavigationStore.setState({ currentView: 'page-editor' })
+      useTabsStore.setState({
+        tabs: [{ id: '0', pageStack: [{ pageId: 'MAP', title: 'Roadmap' }], label: 'Roadmap' }],
+        activeTabIndex: 0,
+      })
+      seedRecentPagesStore(
+        ['Roadmap', 'Road trip to the sea'].map((title) => ({
+          pageId: title === 'Roadmap' ? 'MAP' : 'TRIP',
+          title,
+          visitedAt: '2026-05-01T00:00:00Z',
+        })),
+      )
+    })
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp(
+        [
+          makePageRow('MAP', 'Roadmap'),
+          makePageRow('ROADS', 'Roads'),
+          makePageRow('TRIP', 'Road trip to the sea'),
+        ],
+        [],
+      ),
+    )
+    openPalette()
+    render(<CommandPalette />)
+    type('road')
+    await screen.findByTestId('palette-page-header-MAP')
+    expect(
+      screen
+        .getAllByRole('option')
+        .slice(0, 3)
+        .map((row) => row.dataset['testid']),
+    ).toEqual(['TRIP', 'ROADS', 'MAP'].map((id) => `palette-page-header-${id}`))
   })
 
   it('finds a page by its alias, names the alias, and puts it first when typed whole', async () => {

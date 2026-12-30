@@ -39,6 +39,8 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
+const device = vi.hoisted(() => ({ phone: false }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
@@ -586,6 +588,21 @@ describe('a tag with fields', () => {
     await user.click(await screen.findByRole('menuitem', { name: t('action.delete') }))
     await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => expect(titles()).toEqual(['Emma']))
+  })
+
+  it('names the page above what its menu offers on a phone', async () => {
+    device.phone = true
+    try {
+      const user = userEvent.setup()
+      await createBook('Dune')
+      show()
+      const button = await screen.findByRole('button', { name: 'Dune' })
+      await user.pointer({ keys: '[MouseRight]', target: button })
+      const sheet = await screen.findByRole('dialog', { name: t('contextMenu.blockActions') })
+      expect(within(sheet).getByText('Dune')).toBeInTheDocument()
+    } finally {
+      device.phone = false
+    }
   })
 
   it('keeps its sort on the tag, and asks for it when it is opened again', async () => {

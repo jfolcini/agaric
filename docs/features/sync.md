@@ -28,9 +28,9 @@ Edits from different devices merge automatically, so there is no conflict dialog
 
 1. On the **first device**: Settings › Sync & devices › *Pair new device*.
    The *Pair device* dialog opens with a QR code and a 4-word passphrase.
-   The code expires after 5 minutes; *Retry* makes a new one.
+   The code expires after 5 minutes: it fades, and *Retry* makes a new one.
 2. On the **second device**: same path, then *Have a code from the other device?*.
-   Choose *Scan QR code* (camera) or *Type passphrase* (4 word boxes).
+   Choose *Scan QR code* (camera), which a phone starts with, or *Type passphrase* (4 word boxes).
    With no camera (a second desktop, say), press *Copy pairing code* on the first device and paste it into the first word box on the second; it works like a scan.
    The code contains the passphrase, so carry it privately.
 3. Press *Pair*; once the other device confirms, both show *Device paired successfully* and remember each other.
@@ -43,6 +43,7 @@ While the pairing dialog is open the screen stays on, since Android cuts a sleep
 If the camera fails (no permission, no camera), the scanner says why and offers *Retry camera*; *Type passphrase* stays available.
 If the other device does not answer, the dialog says which address it is trying and suggests pairing the other way round (show the code on this device instead).
 A wrong passphrase is reported as such.
+When the pairing could not start, *Retry* sends the same words again.
 
 Pressing Sync before any device is paired opens a *No devices paired* dialog whose *Pair a device* opens the pairing dialog.
 The welcome dialog's *Connect my other device* (*Connect to my computer* on a phone) opens the same settings section.
@@ -63,7 +64,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   - *Offline*, strikethrough WiFi, grey dot: offline.
 - **"Last synced N ago"** survives a restart: it is the last sync stored with the paired devices, not *Never synced*.
 - **Settings › Sync & devices**, at the top once a device is paired: the overall sync state, the last successful sync, and the number of devices.
-  To retry, use a device's *Sync now* (or *Sync all*, shown with two or more devices).
+  To retry, use a device's *Sync now* (or *Sync all*, shown with two or more devices); the device whose sync failed last says *Last sync failed*.
 - **Warnings in Sync & devices**: one when automatic discovery is unavailable (pair by QR code instead), and one when sync listens on a public internet address.
   A public address is expected on some home routers; on a server, block inbound UDP or turn sync off.
   *Got it* hides that warning until the address changes.
@@ -179,7 +180,7 @@ Each paired device's row in Settings › Sync & devices offers:
   A hand-restored device can silently lose edits, or fail every sync with a message that it *holds changes … no longer has* (the other device reports the same failure from its side).
   Then, on the restored device: export its notes, set Agaric up fresh, pair again, and import.
 - **Unpairing only takes effect on the device you do it from.**
-  The other device keeps trying, is refused, and within a minute or two shows **Pairing lost**, asking you to pair again.
+  The other device keeps trying, is refused, and within a minute or two shows **Pairing lost**, with *Pair again* in place of *Sync now*.
   To be rid of a pairing on both sides, unpair on both; pairing again from either device revives it.
   Pairing a different device does not bring the removed one back, once both it and this device run a version that tells the two cases apart.
   While the removed device runs an older version, it can reappear in the list when you pair another device nearby: update it, or unpair on it too.

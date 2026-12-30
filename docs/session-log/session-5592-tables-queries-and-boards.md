@@ -1,4 +1,4 @@
-# Session 5588 — Tables, queries and boards that say what they show
+# Session 5592 — Tables, queries and boards that say what they show
 
 *Tables of data, queries, boards* in #8050. The arrow keys in a table (V2-09, N5-21) are a change of their own (#8153).
 
