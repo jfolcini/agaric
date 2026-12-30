@@ -390,6 +390,9 @@ impl ConnectedAgent {
         if let Some(page_id) = named {
             return Some(page_id.to_owned());
         }
+        if op_refs.is_empty() {
+            return None;
+        }
         let refs = serde_json::to_string(op_refs).ok()?;
         let written = sqlx::query!(
             "SELECT b.page_id AS \"page_id!: String\", \
