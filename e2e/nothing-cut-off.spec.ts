@@ -22,6 +22,7 @@ import {
   openPageInNewTab,
   openPageMobile,
   pairOnePeer,
+  pauseBetweenSyncs,
   seedBulkPages,
   settleBackend,
   syncChannelCount,
@@ -354,13 +355,14 @@ test.describe('The Sync row @sync @mobile', () => {
       )
     }
     await pairOnePeer(page)
-    // A press reads the paired devices.
+    // A press reads the paired devices, and starts no session while a scheduled one runs.
+    await pauseBetweenSyncs(page)
     await keepSyncChannels(page)
     await row.click()
     await expect.poll(() => syncChannelCount(page)).toBeGreaterThan(0)
     await finishSyncSession(page)
     await expectWhole(now)
-    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 59 * 60_000)
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 58 * 60_000)
     await page.clock.runFor(60_000)
     await expectWhole(/59/)
     await emitMockEvent(page, 'sync:error', event({ code: 'peer_away', message: 'away' }))
@@ -413,9 +415,12 @@ test.describe('A longer page title @pages', () => {
         scope: SCOPE,
       })
       await settleBackend(page)
+      // The app may be reading the icons of its start now, and hears of no icon set past it.
+      await emitMockEvent(page, 'blocks:changed', { changed_page_ids: [id] })
       await openPage(page, 'Garden')
       const title = page.locator('[aria-label="Page title"]')
       const icon = page.getByRole('button', { name: 'Change icon', exact: true })
+      await expect(icon).toBeVisible()
       const buttons = page.locator('[data-slot="title-actions"]').getByRole('button')
       const box = async (locator: Locator) => {
         const at = await locator.boundingBox()

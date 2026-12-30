@@ -144,6 +144,11 @@ export const editor: Record<string, string> = {
   'meeting.summaryAsFile': 'Attach a file',
   'meeting.summaryTextLabel': 'Summary text',
   'meeting.summaryFileLabel': 'Summary file',
+  // Translators: buttons that open the system's file chooser; the "X" beside a chosen file.
+  'meeting.chooseAudio': 'Choose audio…',
+  'meeting.chooseTranscript': 'Choose transcript…',
+  'meeting.chooseSummary': 'Choose summary…',
+  'meeting.removeFile': 'Remove {{filename}}',
   'meeting.create': 'Create meeting',
   // Translators: Toast after creating a meeting; {{title}} = the new page's name, like
   // "Meeting 2026-11-18".
@@ -191,12 +196,10 @@ export const editor: Record<string, string> = {
   // Translators: inserting a template (a page whose blocks are copied in) with the /template
   // command. Toasts, except templatePicker (name of the popup list of templates) and
   // manageTemplates (its last row). templateLoadFailed also shows in the Templates view.
-  // Translators: "template" and "true" are a property name and value typed as is: keep them in
-  // English.
+  // Translators: "Use as template" is pageHeader.saveAsTemplate, word for word.
   'slash.noTemplates':
-    'No templates found. To create one: make a page, open its properties (click the page title area), and add a "template" property set to "true".',
+    'No templates in this space yet. In a page’s menu (⋮), choose Use as template.',
   'slash.templateLoadFailed': 'Failed to load templates',
-  'slash.templateInserted': 'Template inserted',
   'slash.templateInsertFailed': 'Failed to insert template',
   'slash.templatePicker': 'Select template',
   // Translators: last row of the /template picker; opens the Templates view.
@@ -595,8 +598,8 @@ export const editor: Record<string, string> = {
   // Translators: example web address in the field; keep it as is.
   'linkEdit.urlPlaceholder': 'https://...',
 
-  // Translators: an attached image under a block's text. toggleResizeToolbar = its aria-label
-  // (Enter shows its size toolbar); saveFailed = toast.
+  // Translators: an attached image under a block's text. toggleResizeToolbar = the button on it
+  // that opens its size toolbar on touch; saveFailed = toast.
   'attachment.toggleResizeToolbar': 'Toggle resize toolbar',
   // Inline drag-to-resize corner handle.
   'imageResize.saveFailed': 'Could not save image size',

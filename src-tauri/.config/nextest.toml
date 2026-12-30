@@ -82,60 +82,14 @@ filter = 'binary_id(agaric-sync) and test(=transport::endpoint::tests::relay_end
 platform = { host = 'cfg(windows)' }
 setup = "iroh-no-proxy-windows"
 
-# Headroom for the suite's heaviest DB-bound tests so full-suite CPU contention
-# can't push them past the global 2×30s=60s terminate window, a spurious failure.
-# These tests are correct and deterministic and have no internal
-# wall-clock assertions; they're just slow by construction, so the fix is a longer
-# leash (4×30s=120s), not trimming their coverage. Found while shipping #1987.
-#
-#   * apply_reproject_proptest::{b2,b3,b4} (#1683) — drive dozens of generated
-#     op-chains through the full engine→SQL reprojection pipeline (a Loro engine +
-#     DB pools per case).
-#   (#3612 dropped draft_recovery_at_10k_ops from this list. Its ~50s was
-#   never its own subject: the fixture seeded 10K ops via `append_local_op_in_tx`,
-#   which does not materialize them, so `recover_at_boot`'s Step 1.5 boot replay
-#   drained all 10K through the Materializer/Loro apply pipeline before draft
-#   recovery was reached — 98.6% of the runtime, none of it the block-scoped
-#   op_log lookup the test guards. The fixture now marks those ops materialized;
-#   measured 39.76s -> 0.72s total, ~40× under the 30s SLOW threshold, so it
-#   needs no leash in either profile.)
-#   * replay_streams_all_rows_across_multiple_chunks_1574 — drives 205 full
-#     import_and_project rounds (one per seeded inbox row, spanning 2 replay
-#     chunks); ~50s alone on a dev box, so full-suite CPU contention pushes it
-#     past the 60s kill on the first attempt.
-#   * a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761 — pushes a
-#     snapshot of about 100 MB of Loro state through a real QUIC session
-#     (#5761); 14-15s nominal in debug on a dev box, so contention and the
-#     `cargo-tests` build's llvm-cov instrumentation (2-3× slower) reach the
-#     kill. A first-attempt termination there drops the coverage of the
-#     large-payload path, a spurious coverage ratchet failure; it
-#     replaces #611's oversized-snapshot test, which needed the same leash.
-#   * loro::engine_proptest::n_way::n_way_concurrent_mixed_streams_all_to_all_converges
-#     (#4474) — 3..=5 peers each run an independent
-#     mixed-op stream through an all-to-all snapshot sweep. Measured 15.2s
-#     nominal against the same 2×30s=60s window, and observed TMT at 60.021s in
-#     a full-workspace run.
-#   * `conformance_fuzz::mock_matches_backend_on_generated_op_chains_4669`
-#     (#4669) — the differential-fuzz lane. 256 proptest cases, each replaying a
-#     generated op chain through the real backend AND through the TS mock in a
-#     child node process. Measured 48.0s nominal against the same 2x30s=60s
-#     window, and observed TMT at 60.010s in a full-workspace run BEFORE the
-#     case count was raised. It is `#[ignore]`d, so this only bites in the
-#     weekly `--run-ignored=only` sweep — which is the one place it runs.
-#   * `write_the_conformance_fixture` (#7855) — it redraws vaults until one tells
-#     every kind of filter apart. `#[ignore]`d too, so it runs in that sweep, where
-#     more than half its 60s window is gone on a quiet box.
-#   * `spaces::move_sync_proptest` (#5712) — each case replays A's script
-#     and B's pull rounds from a pre-built seed, and full-suite contention
-#     stretches it toward the default window.
-#   * `spaces::two_device_move_proptest` (#7586) — each case runs the real
-#     commands and imports on two vaults; killed under load, passes alone.
-#   * `mirror_convergence::` — its proptest replays every generated script
-#     of edits through mirror ticks; killed under full-suite load, passes alone.
-#   * `large_batch_fanout_tests::` — each case writes a thousand blocks and
-#     drains what they queue; killed under full-suite load, passes alone.
+# `#[ignore]`d tests that need longer than the 2x30s kill in the weekly
+# `--run-ignored=only` sweep: the differential fuzz of the mock (#4669) replays 256
+# generated op chains through the backend and through the TS mock,
+# `write_the_conformance_fixture` (#7855) redraws vaults until one tells every kind
+# of filter apart, and `measure_dated_batches_back_to_back` writes a thousand dated
+# blocks and drains what they queue.
 [[profile.default.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/write_the_conformance_fixture/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/)'
+filter = 'test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/write_the_conformance_fixture/) | test(/measure_dated_batches_back_to_back/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 # The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-perf-gates`
@@ -180,8 +134,7 @@ slow-timeout = { period = "30s", terminate-after = 4 }
 # `--profile ci` invocations (`_validate.yml`'s `cargo llvm-cov nextest` run
 # and its `--features ci-smoke` UDS roundtrip) do not run ignored tests at
 # all, so a
-# `profile.ci` twin of this entry would match nothing. That is the opposite of
-# the four tests above, which are not `#[ignore]`d and so need both.
+# `profile.ci` twin of this entry would match nothing.
 [[profile.default.overrides]]
 filter = 'test(/rebuild_block_links_unresolved_residency_at_.*_blocks_4242/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
@@ -234,17 +187,3 @@ leak-timeout = "30s"
 # per shard otherwise).
 status-level = "leak"
 final-status-level = "flaky"
-
-# Same headroom in CI (3×60s=180s) — see the default-profile override above.
-# Every test flagged SLOW (>30s) in a full-suite sweep is listed here so the
-# llvm-cov `cargo-tests` build (2-3× slower) can never terminate one on the
-# first attempt and lose its coverage: apply_reproject_proptest,
-# replay_streams_all_rows…_1574,
-# a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761,
-# n_way_concurrent_mixed_streams_all_to_all_converges (#4474),
-# move_sync_proptest (#5712), and two_device_move_proptest (#7586).
-# (draft_recovery_at_10k_ops dropped in #3612 — see the default-profile note above:
-# it runs in ~0.7s now, so even a 3× coverage build stays far under 30s.)
-[[profile.ci.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/)'
-slow-timeout = { period = "60s", terminate-after = 3 }

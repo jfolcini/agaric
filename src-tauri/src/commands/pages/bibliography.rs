@@ -40,10 +40,6 @@ use crate::commands::tag_pages::import_tag_page_title;
 /// entries. Entries are tiny (1 block + ≤ 9 property ops), so 200 entries
 /// per chunk keeps typical bibliographies single-transaction while bounding
 /// pathological multi-thousand-entry files.
-///
-/// `pub` so the chunk-boundary test — now in the `commands` integration-test
-/// binary — can size a multi-chunk import relative to the
-/// threshold instead of hardcoding the number.
 pub const IMPORT_BIB_CHUNK_ENTRIES: usize = 200;
 
 /// The typed property definitions a bibliography import *prefers* for its
@@ -762,11 +758,12 @@ async fn import_bib_entries(
     let mut properties_set: u64 = 0;
     let mut chunk_entries: usize = 0;
     let mut chunks_committed: u64 = 0;
+    let chunk_cap = agaric_store::pagination::or_lowered(IMPORT_BIB_CHUNK_ENTRIES);
 
     for entry in entries {
         // #662-style chunk flush — only ever BETWEEN entries, so an entry's
         // page + properties always share one transaction.
-        if chunk_entries >= IMPORT_BIB_CHUNK_ENTRIES {
+        if chunk_entries >= chunk_cap {
             tx = flush_bib_chunk(tx, pool, materializer, chunks_committed, pages_created).await?;
             chunks_committed += 1;
             chunk_entries = 0;

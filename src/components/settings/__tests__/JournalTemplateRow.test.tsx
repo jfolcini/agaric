@@ -20,6 +20,7 @@ import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { loadJournalTemplate, loadTemplatePages } from '@/lib/template-utils'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -160,6 +161,7 @@ describe('JournalTemplateRow', () => {
     expect(template?.content).toBe(t('journal.templatePageTitle'))
     expect(navigateToPage).toHaveBeenCalledWith(template?.id, t('journal.templatePageTitle'))
     expect((await loadTemplatePages(SPACE)).map((p) => p.id)).toContain(template?.id)
+    expect(useResolveStore.getState().resolveTitle(template?.id ?? '')).toBe(template?.content)
   })
 
   it('shows a toast and leaves the journal template unset when marking fails', async () => {

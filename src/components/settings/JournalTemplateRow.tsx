@@ -28,6 +28,7 @@ import {
   loadTemplatePages,
   unsetOtherJournalTemplates,
 } from '@/lib/template-utils'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -101,6 +102,7 @@ export function JournalTemplateRow(): React.ReactElement {
       // resolves a taken title to that page.
       const pageId = unwrap(await commands.createPageInSpace(null, title, spaceId))
       notifyPageAdded(pageId, title, spaceId)
+      useResolveStore.getState().set(pageId, title, false)
       await setFlag(pageId, 'template')
       await setFlag(pageId, 'journal-template')
       await unsetOtherJournalTemplates(spaceId, pageId)
