@@ -1,4 +1,4 @@
-# Session 5559 — The pickers find more by what you type
+# Session 5562 — The pickers find more by what you type
 
 Fifth of five PRs for #8044, the second half of its heading "Slash menu and pickers".
 
