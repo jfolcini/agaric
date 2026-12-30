@@ -1,4 +1,4 @@
-# Session 5519 — no unit test over a second, and seven more that failed by chance
+# Session 5520 — no unit test over a second, and seven more that failed by chance
 
 The second half of session 5477 (#8104) for Vitest. A slow unit test is one that takes over a second alone on a quiet machine. Each was made faster or divided; none checks less.
 
@@ -18,9 +18,10 @@ Seconds per test, before and after, from two runs of the whole suite on one quie
 | `page-lists.per-key`, both properties | 1.2, 1.1 | 0.66 to 0.51 | divided in two each |
 | `CanvasView`: more cards than one call may name | 1.1 | 0.14 | 5,001 writes to the mock, for one read |
 | `PageBlockMenu`: Properties, then History | 1.05 | 0.64, 0.64 | divided; both load on demand, so only a run of it alone showed it |
+| `TaggedTable`: leaves out a page in the Trash | 0.85 to 1.00 | 0.20 | fifty rows to fill the first page; three fill one of three |
 | `spore-print`: a colour for each weekday | 0.8 | 0.19 | grains; one busier run had it at 1.04 |
 
-A divided random test runs as many cases as before, over its parts. No test takes over 0.96 seconds in the whole run. Alone, where a test also loads what an earlier one would have, the slowest takes 0.92; the 223 that took over 0.3 in the whole run were each run by themselves.
+A divided random test runs as many cases as before, over its parts. No test takes over 0.96 seconds in the whole run on a quiet machine. Alone, where a test also loads what an earlier one would have, the slowest takes 0.93; the 223 that took over 0.3 in the whole run were each run by themselves.
 
 **Seven that failed by chance**, found by each test alone, by shuffled runs and by repeats under load. Those that were red in CI went ahead, in sessions 5516 and 5518. The app was not at fault:
 
@@ -32,7 +33,7 @@ A divided random test runs as many cases as before, over its parts. No test take
 
 **A fault of the app**, seen on the way to that one: in page mode, the late end of an action closed whichever menu was open by then. After a copy and a quick right-click on another block, the new menu went. An action closes only its own menu now.
 
-**Red once each**, with a fault planted in the app (`scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test file> -t <test>`): a row the Settings list does not have, a field without a name, two weekdays of one colour, a print whose start goes unheard, an erase not waited for, a card reopened, the cards read in one call, a flatten that is quadratic, a merge that moves the caret, a later write that dismisses the message (`isUndone` taken out of `undo-message.ts`), the focus guard `undoIsNext` of `App.tsx`, the palette's `!s.inSheet`, a history loaded with its menu, the marker crossing in the reveal property, a named date in `query-text`, the layout and a block leaving its list in `page-lists`, a save that moves no block in the examples and nearly every random part of `page-mode`, and a menu's late close. The review found two tests of these that could not go red as they stood, the message's (on `main` too) and, alone, the one of `undoIsNext`: both looked before the frame in which the fault shows.
+**Red once each**, with a fault planted in the app (`scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test file> -t <test>`): a row the Settings list does not have, a field without a name, two weekdays of one colour, a print whose start goes unheard, an erase not waited for, a card reopened, the cards read in one call, a flatten that is quadratic, a merge that moves the caret, a later write that dismisses the message (`isUndone` taken out of `undo-message.ts`), the focus guard `undoIsNext` of `App.tsx`, the palette's `!s.inSheet`, a history loaded with its menu, a page made or one in the Trash that `TaggedTable` gets wrong, the marker crossing in the reveal property, a named date in `query-text`, the layout and a block leaving its list in `page-lists`, a save that moves no block in the examples and nearly every random part of `page-mode`, and a menu's late close. The review found two tests of these that could not go red as they stood, the message's (on `main` too) and, alone, the one of `undoIsNext`: both looked before the frame in which the fault shows.
 
 Traps:
 
