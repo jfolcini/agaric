@@ -1,8 +1,8 @@
 /**
  * RefPageList — the pages a page-reference key can be set to, under the field
  * that searches them: those with the tag the key takes first
- * (`list_reference_classes`), then every other, and *Create* for a name no page
- * has, which tags the new page. The arrows move a mark over them from the
+ * (`list_reference_classes`), then every other, journal days last, and *Create*
+ * for a name no page has, which tags the new page. The arrows move a mark over them from the
  * field, the first match (or the page of that very name) has it once something
  * is typed, and Enter takes it.
  */
@@ -27,6 +27,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PageHeading, PropertyList } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { blockFirstLineOr, titleRefIds } from '@/lib/block-title'
+import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { shownTitle } from '@/stores/resolve'
@@ -52,6 +53,10 @@ export interface RefPageListProps {
 const titleOf = ({ content }: RefPage): string =>
   content?.includes('[') ? blockFirstLineOr(content) : (content ?? '')
 
+/** Whether `name` is the page's whole title, as the list shows it or, for a day, as stored. */
+const isNamed = (page: { title: string; shown: string }, name: string): boolean =>
+  [page.shown, page.title].some((title) => foldForSearch(title) === foldForSearch(name))
+
 export function RefPageList(props: RefPageListProps): React.ReactElement {
   const { propKey, pages, held, search, onSearch, selectedId, savingId, onPick } = props
   const { t } = useTranslation()
@@ -70,17 +75,29 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
     useMemo(() => stored.flatMap(({ title }) => titleRefIds(title)), [stored]),
   )
   const titled = useMemo(
-    () => (inTitles ? stored.map((p) => ({ ...p, title: shownTitle(p.title) })) : stored),
+    () =>
+      stored.map((page) => ({
+        ...page,
+        shown: displayPageTitle(inTitles ? shownTitle(page.title) : page.title),
+      })),
     [stored, inTitles],
   )
   const { ofClass, others, named } = useMemo(() => {
     const taken = new Set(classes?.flatMap((tag) => tag.page_ids))
-    const matching = titled.filter((page) => matchesSearchFolded(page.title, search))
+    const matching = titled.filter(
+      (page) =>
+        matchesSearchFolded(page.shown, search) ||
+        (isDateFormattedPage(page.title) && matchesSearchFolded(page.title, search)),
+    )
     const found = matching.filter((page) => !held?.includes(page.id))
+    const rest = found.filter((page) => !taken.has(page.id))
     return {
       ofClass: found.filter((page) => taken.has(page.id)),
-      others: found.filter((page) => !taken.has(page.id)),
-      named: matching.some((page) => foldForSearch(page.title) === foldForSearch(name)),
+      others: [
+        ...rest.filter((page) => !isDateFormattedPage(page.title)),
+        ...rest.filter((page) => isDateFormattedPage(page.title)),
+      ],
+      named: matching.some((page) => isNamed(page, name)),
     }
   }, [classes, titled, held, search, name])
   const loaded = classes !== undefined && pages !== null
@@ -88,8 +105,7 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
   const offersCreate = loaded && name !== '' && !named
   const busy = savingId !== null || creating
   // Nothing typed marks no page, so a first Enter picks none; a whole name marks its page.
-  const typed = foldForSearch(name)
-  const whole = rows.findIndex((page) => foldForSearch(page.title) === typed)
+  const whole = rows.findIndex((page) => isNamed(page, name))
   const { rowProps, fieldProps } = useMatchMark({
     search,
     itemCount: rows.length + (offersCreate ? 1 : 0),
@@ -128,7 +144,7 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
       aria-busy={savingId === page.id}
     >
       {savingId === page.id && <Spinner size="sm" label={t('properties.savingRefValue')} />}
-      <span className="truncate">{page.title || t('block.untitled')}</span>
+      <span className="truncate">{page.shown || t('block.untitled')}</span>
     </button>
   )
 

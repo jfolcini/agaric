@@ -19,7 +19,7 @@ import { useStarredPages } from '@/hooks/useStarredPages'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMobilePlatform } from '@/lib/platform'
 import { isOnThisDevice, searchSettings } from '@/lib/settings-index'
-import { wordsBegin } from '@/lib/word-starts'
+import { letterCount, wordsBegin } from '@/lib/word-starts'
 import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
 import { useSyncStore } from '@/stores/sync'
@@ -151,7 +151,7 @@ export function useMatchingCommands(
   t: Translate,
 ): readonly RenderedCommand[] {
   const commands = useOfferedCommands(onClose, onEscalate, t)
-  if (typed.length < MIN_TYPED) return []
+  if (letterCount(typed) < MIN_TYPED) return []
   const { named, settings } = findCommands(commands, typed, (c) =>
     wordsBegin(typed, `${c.label} ${c.keywords}`),
   )

@@ -15,7 +15,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 - **Breadcrumb** of the folders of a namespaced title (`Projects › Website` above `Projects/Website/Backlog`); see [pages.md](pages.md).
 - **Aliases** below the title.
 - **Tag row**: inline tag editor for page-level tags; a click on a tag's name opens its page.
-- **Properties**: a *Properties N* chip ends the tag row when the page has any, and opens the page's properties in a dialog (a bottom sheet on a phone); the menu's *Properties…* opens the same surface with or without any, which is how the first one is added.
+- **Properties**: a *Properties N* chip ends the tag row when the page has any, and opens the page's properties in a dialog (a bottom sheet on a phone); the menu's *Properties…* opens the same surface with or without any, which is how the first one is added. Under the tags stand, as chips, the [properties those tags list](tags-and-links.md#tags) that the page has a value for.
   A page with a state, a priority, a due date or a scheduled date of its own, as an import can bring, shows them there first.
 - **Block tree**: the editor proper.
   See [editor.md](editor.md).

@@ -146,7 +146,7 @@ test.describe('A picture outlives the block it was pasted into @editor @attachme
     await page.keyboard.press('Escape')
     await focusBlockById(page, above)
     await expect(page.locator(EDITOR)).toBeFocused()
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
     await page.keyboard.press('Control+v')
     await page.keyboard.press('Escape')
     await expect.poll(() => textOf(page, above)).toContain(`attachment:${attachmentId}`)

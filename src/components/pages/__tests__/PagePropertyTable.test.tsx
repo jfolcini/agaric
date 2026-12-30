@@ -32,7 +32,7 @@ import {
   getBlockPropertyInvalidationKey,
   recordBlockPropertyChange,
 } from '@/lib/block-property-events'
-import { formatCompactDate, getTodayString } from '@/lib/date-utils'
+import { formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -511,52 +511,6 @@ describe('PagePropertyTable property editing', () => {
     })
   })
 
-  it('delete button calls deleteProperty after confirmation', async () => {
-    const user = userEvent.setup()
-    setupMock([makeProp('author', { value_text: 'Alice' })], [makeDef('author', 'text')])
-
-    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
-
-    await waitFor(() => {
-      expect(
-        screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-      ).toBeInTheDocument()
-    })
-
-    await user.click(
-      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-    )
-
-    // Confirmation dialog should appear
-    await waitFor(() => {
-      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
-    })
-
-    // Confirm deletion
-    await user.click(screen.getByRole('button', { name: t('property.delete') }))
-
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_property', {
-        blockId: 'PAGE_1',
-        key: 'author',
-      })
-    })
-  })
-
-  it('styles the delete confirm as a plain action: Undo brings the property back', async () => {
-    const user = userEvent.setup()
-    setupMock([makeProp('author', { value_text: 'Alice' })], [makeDef('author', 'text')])
-
-    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
-    await user.click(
-      await screen.findByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-    )
-
-    expect(await screen.findByRole('button', { name: t('property.delete') })).not.toHaveClass(
-      'bg-destructive',
-    )
-  })
-
   it('hides delete button for non-deletable builtin properties', async () => {
     setupMock(
       [
@@ -673,62 +627,26 @@ describe('PagePropertyTable add property flow', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
-  it('clicking a number definition initializes with valueNum: 0', async () => {
+  // A yes or no is the one type written on being added (`opensDraftRow`).
+  it('clicking a boolean definition starts it as a No', async () => {
     const user = userEvent.setup()
-    setupMock([], [makeDef('weight', 'number')])
-
-    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
-    await openAddPicker()
-
-    await waitFor(() => {
-      expect(screen.getByText('Weight')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByText('Weight'))
-
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('set_property', {
-        blockId: 'PAGE_1',
-        key: 'weight',
-        value: {
-          value_num: 0,
-          value_text: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        },
-      })
-    })
-  })
-
-  it('clicking a date definition initializes with today as valueDate', async () => {
-    const user = userEvent.setup()
-    setupMock([], [makeDef('deadline', 'date')])
+    setupMock([], [makeDef('billable', 'boolean')])
 
     const held = heldDuring(mockedInvoke, 'set_property')
     render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
     await openAddPicker()
+    await user.click(await screen.findByText('Billable'))
 
-    await waitFor(() => {
-      expect(screen.getByText('Deadline')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByText('Deadline'))
-
-    // Local calendar day — must match the component's `getTodayString()`
-    // (buildInitParams uses it deliberately; `toISOString()` is UTC and goes
-    // off-by-one for negative-offset timezones around midnight).
-    const today = getTodayString()
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_property', {
         blockId: 'PAGE_1',
-        key: 'deadline',
+        key: 'billable',
         value: {
-          value_date: today,
+          value_bool: false,
           value_text: null,
           value_num: null,
+          value_date: null,
           value_ref: null,
-          value_bool: null,
         },
       })
     })
@@ -745,7 +663,7 @@ describe('PagePropertyTable add property flow', () => {
   // (and the empty-draft-dropped case) is covered against the real
   // tauri-mock in the "create-def flow against the real tauri-mock"
   // describe block below.
-  it('"Create definition" flow: creates def then adds a draft row (no empty set_property)', async () => {
+  it('"Create property" flow: creates def then adds a draft row (no empty set_property)', async () => {
     const user = userEvent.setup()
     // Start with no definitions so "Create" button appears
     const props: PropertyRow[] = []
@@ -785,8 +703,8 @@ describe('PagePropertyTable add property flow', () => {
       expect(screen.getByLabelText(t('pageProperty.valueTypeLabel'))).toBeInTheDocument()
     })
 
-    // Click "Create definition" button
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    // Click "Create property" button
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('create_property_def', {
@@ -811,7 +729,7 @@ describe('PagePropertyTable add property flow', () => {
   // `url` is text on the wire, so it shares text's "no valid empty
   // initializer": the create-def flow must open a draft row, never
   // init-persist `value_text: ''` (which the backend refuses).
-  it('"Create definition" flow with the url type adds a draft row (no empty set_property)', async () => {
+  it('"Create property" flow with the url type adds a draft row (no empty set_property)', async () => {
     const user = userEvent.setup()
     const props: PropertyRow[] = []
     const defs: PropertyDefinition[] = []
@@ -839,7 +757,7 @@ describe('PagePropertyTable add property flow', () => {
     })
     await user.click(screen.getByText(/Create "homepage"/))
     await user.selectOptions(await screen.findByLabelText(t('pageProperty.valueTypeLabel')), 'url')
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('create_property_def', {
@@ -1007,12 +925,6 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
       screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
     )
 
-    // Confirm in the dialog
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: t('property.delete') })).toBeInTheDocument()
-    })
-    await user.click(screen.getByRole('button', { name: t('property.delete') }))
-
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.deleteFailed'))
     })
@@ -1020,12 +932,10 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
 
   it('set_property rejection during handleAddFromDef shows addFailed toast', async () => {
     const user = userEvent.setup()
-    // A number def persists immediately on add (buildInitParams gives
-    // a valid `value_num: 0`), so this exercises the add-time failure path.
-    // (text/select defs no longer persist on add — see the draft-row tests.)
+    // A yes or no is written on being added, so this exercises the add-time failure path.
     stubInvoke({
       get_properties: () => [],
-      list_property_defs: () => defsPage([makeDef('weight', 'number')]),
+      list_property_defs: () => defsPage([makeDef('billable', 'boolean')]),
       set_property: () => Promise.reject(new Error('backend set error')),
     })
 
@@ -1033,11 +943,11 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     await openAddPicker()
 
     await waitFor(() => {
-      expect(screen.getByText('Weight')).toBeInTheDocument()
+      expect(screen.getByText('Billable')).toBeInTheDocument()
     })
 
     const logged = vi.spyOn(logger, 'error')
-    await user.click(screen.getByText('Weight'))
+    await user.click(screen.getByText('Billable'))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.addFailed'))
@@ -1045,7 +955,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     expect(logged).toHaveBeenCalledWith(
       'PagePropertyTable',
       expect.any(String),
-      { pageId: 'PAGE_1', key: 'weight' },
+      { pageId: 'PAGE_1', key: 'billable' },
       expect.any(Error),
     )
   })
@@ -1053,7 +963,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
   it('get_properties rejection during handleAddFromDef shows addFailed toast', async () => {
     const user = userEvent.setup()
     let addPhase = false
-    // Number def (see note above): still init-persists on add. The
+    // A boolean def (see note above) is written on being added. The
     // reload AFTER that write is the one that fails, so `get_properties`
     // keys on the phase the `set_property` handler flips.
     stubInvoke({
@@ -1061,7 +971,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
         if (addPhase) throw new Error('backend reload error')
         return []
       },
-      list_property_defs: () => defsPage([makeDef('weight', 'number')]),
+      list_property_defs: () => defsPage([makeDef('billable', 'boolean')]),
       set_property: () => {
         addPhase = true
         return setPropertyResult
@@ -1072,10 +982,10 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     await openAddPicker()
 
     await waitFor(() => {
-      expect(screen.getByText('Weight')).toBeInTheDocument()
+      expect(screen.getByText('Billable')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByText('Weight'))
+    await user.click(screen.getByText('Billable'))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.addFailed'))
@@ -1125,9 +1035,9 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     await user.click(screen.getByText(/Create "status"/))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /create property/i })).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
@@ -1165,9 +1075,9 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     await user.click(screen.getByText(/Create "status"/))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /create property/i })).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('property.createDefFailed'))
@@ -1202,9 +1112,9 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     await user.click(screen.getByText(/Create "newprop"/))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /create property/i })).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('property.createDefFailed'))
@@ -1213,10 +1123,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
 
   it('set_property rejection during handleCreateDef shows error toast', async () => {
     const user = userEvent.setup()
-    // Text/select defs no longer init-persist on create (see the
-    // "creates a draft row" tests), so this exercises the init-persist
-    // failure path with a number def instead, which still calls
-    // `set_property` immediately after creation.
+    // A yes or no is written right after its definition.
     stubInvoke({
       get_properties: () => [],
       list_property_defs: () => defsPage([]),
@@ -1224,7 +1131,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
         withOps(
           makeDef(
             (args['key'] as string | undefined) ?? 'myprop',
-            (args['valueType'] as string | undefined) ?? 'number',
+            (args['valueType'] as string | undefined) ?? 'boolean',
           ),
         ),
       // The wire shape a real `set_property` rejection has (an
@@ -1258,12 +1165,12 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
       expect(screen.getByLabelText(t('pageProperty.valueTypeLabel'))).toBeInTheDocument()
     })
     const select = screen.getByLabelText(t('pageProperty.valueTypeLabel')) as HTMLSelectElement
-    await user.selectOptions(select, 'number')
+    await user.selectOptions(select, 'boolean')
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /create property/i })).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith('set failed after create')
@@ -1332,65 +1239,6 @@ describe('PagePropertyTable validation and confirmation', () => {
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('property.invalidNumber'))
     })
-  })
-
-  it('shows confirmation dialog before deleting property', async () => {
-    const user = userEvent.setup()
-    setupMock([makeProp('author', { value_text: 'Alice' })], [makeDef('author', 'text')])
-
-    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
-
-    await waitFor(() => {
-      expect(
-        screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-      ).toBeInTheDocument()
-    })
-
-    await user.click(
-      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: t('property.delete') })).toBeInTheDocument()
-    })
-  })
-
-  it('does not delete until confirmation', async () => {
-    const user = userEvent.setup()
-    setupMock([makeProp('author', { value_text: 'Alice' })], [makeDef('author', 'text')])
-
-    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
-
-    await waitFor(() => {
-      expect(
-        screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-      ).toBeInTheDocument()
-    })
-
-    await user.click(
-      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
-    )
-
-    // Dialog should be open
-    await waitFor(() => {
-      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
-    })
-
-    // deleteProperty should NOT have been called yet
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
-
-    // Cancel the dialog
-    await user.click(screen.getByRole('button', { name: /Cancel/i }))
-
-    // Dialog should be closed and deleteProperty still not called
-    await waitFor(() => {
-      expect(
-        screen.queryByText('Delete the property “Author” from this page?'),
-      ).not.toBeInTheDocument()
-    })
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
   })
 })
 
@@ -1703,7 +1551,6 @@ describe('PagePropertyTable removing the repeat rule against the real tauri-mock
 
     useUndoStore.setState({ pages: new Map() })
     await user.click(removeRule)
-    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.size).toBe(0)
@@ -1712,6 +1559,15 @@ describe('PagePropertyTable removing the repeat rule against the real tauri-mock
     await waitFor(() => {
       expect(screen.queryByLabelText(deleteLabel('repeat-count'))).not.toBeInTheDocument()
     })
+    // #8050 J6-22: gone at once, with a way back in sight.
+    expect(vi.mocked(toast)).toHaveBeenCalledWith(
+      t('property.deleted', { name: 'Repeat' }),
+      expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
+    )
+    const undo = vi.mocked(toast).mock.lastCall?.[1]?.action as unknown as { onClick: () => void }
+    act(() => undo.onClick())
+    expect(await screen.findByLabelText(deleteLabel('repeat-count'))).toBeInTheDocument()
+    expect(properties.get(PAGE_ID)?.get('repeat')?.['value_text']).toBe('daily')
   })
 })
 
@@ -1872,7 +1728,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     expect(mockedToastError).not.toHaveBeenCalled()
   })
 
-  it('number and boolean defs still init-persist immediately via the real mock', async () => {
+  it('a number starts empty and a boolean as a No, via the real mock', async () => {
     const user = userEvent.setup()
     spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).set('weight', {
       key: 'weight',
@@ -1898,9 +1754,10 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     })
 
     await user.click(screen.getByText('Weight'))
-    await waitFor(() => {
-      expect(properties.get(PAGE_ID)?.get('weight')?.['value_num']).toBe(0)
-    })
+    expect(
+      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'weight' })),
+    ).toHaveValue('')
+    expect(properties.get(PAGE_ID)?.has('weight')).toBe(false)
 
     // Picking a definition closes the popover — reopen it for the second pick.
     await user.click(screen.getByRole('button', { name: 'Add property' }))
@@ -1919,7 +1776,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
 //
 // #2792 fixed the empty-`value_text` bug for `handleAddFromDef` (adding an
 // EXISTING def); `handleCreateDef` (defining a brand-new def via the
-// "Create definition" flow, which defaults to type `text`) had the same
+// "Create property" flow, which defaults to type `text`) had the same
 // root cause and is fixed here. Mirrors the "add-from-definition against the
 // real tauri-mock" block above: the mocked `invoke` routes through
 // the real `dispatch()` so `assertValidSetPropertyValue` enforces the
@@ -1935,7 +1792,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
   })
 
-  /** Drives the popover through "Create '<key>'" up to clicking "Create definition" (type stays the default: text). */
+  /** Drives the popover through "Create '<key>'" up to clicking "Create property" (type stays the default: text). */
   async function createTextDef(user: ReturnType<typeof userEvent.setup>, key: string) {
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.searchLabel'))).toBeInTheDocument()
@@ -1950,7 +1807,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.valueTypeLabel'))).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
   }
 
   it('creates a text def and adds a draft row WITHOUT an empty set_property', async () => {
@@ -2075,7 +1932,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
       'number',
     )
     await user.click(screen.getByRole('checkbox', { name: t('properties.holdsSeveralValues') }))
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => {
       expect(spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).get('scores')).toMatchObject({
@@ -2100,7 +1957,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
       await screen.findByLabelText(t('pageProperty.valueTypeLabel')),
       'select',
     )
-    const create = screen.getByRole('button', { name: /create definition/i })
+    const create = screen.getByRole('button', { name: /create property/i })
     expect(create).toBeDisabled()
 
     await user.type(screen.getByLabelText(t('properties.newSelectOptions')), 'small, large')
@@ -2361,7 +2218,6 @@ describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5
     await addOwnerDraft(user)
 
     await user.click(removeOwner())
-    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: valueLabel('owner') })).not.toBeInTheDocument()
@@ -2379,7 +2235,6 @@ describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5
     })
 
     await user.click(removeOwner())
-    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.has('owner')).toBe(false)

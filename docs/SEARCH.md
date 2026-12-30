@@ -36,17 +36,21 @@ The palette has no filter chips and no toggles.
   Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
 - **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
+  A page in a folder ranks by its own name as well: `recipes` lists *Home/Recipes* before *Old recipes*.
   Close misspellings (`alfa` for *Alpha*) still rank well.
-- **No match**: *Create page "…"* offers the text as a new page.
-- **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the lit row, `Esc` closes.
+- **Operators** are words here: `not today` finds text with *not* in it.
+- **New page**: *Create page "…"*, below the matches, offers the text as a new page unless a page has that very name.
+- **Keyboard**: `↑` / `↓` walk the list, `Page Up` / `Page Down` go ten rows, `Enter` opens the lit row, `Esc` or a second `Ctrl+K` closes.
+  `Home` and `End` move in the text once there is some.
   Pressed before the results of what you typed are in, `Enter` waits for them and opens the first; typing on or `Esc` takes it back.
-- **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
-- **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
+- **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` or a middle click opens the row in a background tab.
+- **Row actions**: `Tab` on a row, a right click or a hold opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
 - **Page links**: typing `[[` and a title switches the palette to linking, and `Enter` puts a link to the page where your cursor was, in a block, page mode, a canvas card or *Edit as Markdown*. In a code block it writes the plain text `[[Title]]`.
   From inside a block, open the palette with `Ctrl+O` (in the editor `Ctrl+K` inserts a link instead).
   With no cursor to return to, `Enter` opens the page; if no page matches, the palette says so.
   To open a page while linking, take *Open* or *Open in new tab* from its row actions.
-- **Footer**: *Search all pages, with filters* opens the Search view with the query filled in.
+- **Footer**: *Search all pages, with filters* opens the Search view with the query filled in, and so does `Ctrl+Shift+F`.
+- **Other shortcuts** that act on the page, such as `Ctrl+N`, `Ctrl+W` or `Ctrl+E`, close the palette first.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
 The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, bookmark the page on screen, start a quick capture, a sync or an import, and more.

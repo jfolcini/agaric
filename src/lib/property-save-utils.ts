@@ -14,7 +14,6 @@ import type {
   PropertyRow,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { getTodayString } from '@/lib/date-utils'
 import { parseDatetimeInput } from '@/lib/datetime-value'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { paginationLimit } from '@/lib/safe-limit'
@@ -148,22 +147,14 @@ const DEFINABLE_VALUE_TYPES = new Set([
 ])
 
 /**
- * Types with no valid empty initializer: the backend refuses an empty
- * `value_text` (and, for `select`, any value outside the options), and a
- * `ref` with no target is a row with no value, which it refuses too.
- * `url` is text on the wire, so it is one of them.
- */
-const DRAFT_ROW_VALUE_TYPES: ReadonlySet<string> = new Set(['text', 'select', 'url', 'ref'])
-
-/**
- * Whether adding a property of `def` opens a local draft row instead of
- * init-persisting a placeholder: a type with no valid
- * empty value, or a definition that holds several values, whose
- * empty list is no value either. A ref's draft writes once its picker picks
- * a page, a list's once its first item is added.
+ * Whether adding a property of `def` opens a local draft row, written with its
+ * first value: every type but boolean, which starts as a No. The backend
+ * refuses a row with no value, and a 0 or a today nobody chose is a value
+ * like any other to the agenda and to queries. A ref's draft writes once its
+ * picker picks a page, a list's once its first item is added.
  */
 export function opensDraftRow(def: Pick<PropertyDefinition, 'value_type' | 'multiple'>): boolean {
-  return def.multiple === true || DRAFT_ROW_VALUE_TYPES.has(def.value_type)
+  return def.multiple === true || def.value_type !== 'boolean'
 }
 
 /**
@@ -358,42 +349,6 @@ export async function renameMayDeclareKey(spaceId: string, newKey: string): Prom
     ),
   )
   return holders.items.length === 0
-}
-
-/**
- * Build the type-appropriate `setProperty` params for initializing a
- * newly-added property. A definition {@link opensDraftRow} names has no valid
- * initializer and answers `null`: every caller opens a draft row for it
- * first, and an empty `value_text`, a null ref or a scalar under a list
- * definition here would be the init the backend refuses.
- */
-export function buildInitParams(
-  blockId: string,
-  def: PropertyDefinition,
-): SetPropertyParams | null {
-  if (def.multiple === true) return null
-  switch (def.value_type) {
-    case 'number': {
-      return { blockId, key: def.key, valueNum: 0 }
-    }
-    case 'date': {
-      // Local calendar day (matches getTodayString / formatDate used
-      // everywhere else); `toISOString()` would be UTC → off-by-one for
-      // users in negative-offset timezones.
-      return { blockId, key: def.key, valueDate: getTodayString() }
-    }
-    case 'datetime': {
-      // The current minute, as the canonical UTC value.
-      return { blockId, key: def.key, valueDate: `${new Date().toISOString().slice(0, 16)}Z` }
-    }
-    case 'boolean': {
-      // A freshly-added boolean property defaults to false.
-      return { blockId, key: def.key, valueBool: false }
-    }
-    default: {
-      return null
-    }
-  }
 }
 
 /** A typed number, its decimal point a dot or one comma; `null` for text that is no number. */

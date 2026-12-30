@@ -43,8 +43,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: *Fields and bulk edit* on a tag's page names the properties its blocks should have, like Logseq's classes.
   The section is closed at first and then stays as you leave it, on every tag's page of this device.
-  Add a key from the space's definitions, or create one there, and it shows as a removable chip with its *Default* beside it; each change offers Undo.
+  Add a property of the space, or create one there, and it shows as a removable chip with its *Default* beside it; each change offers Undo.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
+  A page with the tag shows the listed properties it has a value for under its title, as the chips a block has; a click on one opens the page's Properties.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages, saved views and query blocks are offered nothing.

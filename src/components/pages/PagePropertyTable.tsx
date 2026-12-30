@@ -11,7 +11,6 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { PageTaskRows } from '@/components/pages/PageTaskRows'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
@@ -21,6 +20,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { DialogBody } from '@/components/ui/dialog'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { offerPropertyBack } from '@/hooks/undo-message'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
@@ -32,13 +32,11 @@ import { isInternalPropertyKey, isListedPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import {
-  buildInitParams,
   opensDraftRow,
   APP_MANAGED_BUILTIN_KEYS,
   SYSTEM_MANAGED_PROPERTY_KEYS,
   withUnfilledRows,
 } from '@/lib/property-save-utils'
-import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
@@ -68,10 +66,8 @@ export function PagePropertyTable({
   // The page is in the active space, whose definitions apply.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const [properties, setProperties] = useState<PropertyRow[]>([])
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   // Keys of properties added but not yet persisted (`opensDraftRow`). Mirrors
-  // `BlockPropertyDrawer`'s `draftKeys`: such properties have no valid empty
-  // value (the real backend rejects it), so we render a local DRAFT row for value
+  // `BlockPropertyDrawer`'s `draftKeys`: we render a local DRAFT row for value
   // entry and only write on the first non-empty save. A draft is dropped (no
   // backend call) if the user leaves it empty or removes it.
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
@@ -156,6 +152,7 @@ export function PagePropertyTable({
     },
     logTag: 'PagePropertyTable',
     onWritten: recordWrite,
+    onDeleted: (key, refs) => offerPropertyBack(pageId, key, refs),
   })
 
   const forgetDraft = useCallback((key: string) => {
@@ -178,7 +175,7 @@ export function PagePropertyTable({
   /**
    * Wrapper that resolves valueType from def before delegating to hook.
    *
-   * For a not-yet-persisted DRAFT (text/select) row, an empty value
+   * For a not-yet-persisted DRAFT row, an empty value
    * means "nothing entered": drop the draft locally without a backend call
    * (an empty `value_text` would be rejected). A non-empty value clears the
    * draft flag and persists via the shared save hook (the reload then
@@ -203,24 +200,15 @@ export function PagePropertyTable({
   // A draft was never written, so removing one is local: a `delete_property`
   // for a key the page never held appends an op whose undo fails, which
   // aborts the page's undo group.
-  const handleConfirmDelete = useCallback(() => {
-    if (deleteTarget) {
-      if (draftKeys.has(deleteTarget)) {
-        dropDraft(deleteTarget)
-      } else {
-        // `usePropertySave` toasts and logs its own failure; never rejects.
-        void doDeleteProperty(deleteTarget)
-      }
-      setDeleteTarget(null)
-    }
-  }, [deleteTarget, doDeleteProperty, draftKeys, dropDraft])
+  const handleRemove = useCallback(
+    (key: string) => {
+      if (draftKeys.has(key)) dropDraft(key)
+      // `usePropertySave` toasts and logs its own failure; never rejects.
+      else void doDeleteProperty(key)
+    },
+    [doDeleteProperty, draftKeys, dropDraft],
+  )
 
-  // `opensDraftRow` names the definitions with no valid empty
-  // initializer (the backend rejects an empty `value_text`, a ref with no
-  // target, for select any value outside the definition's options, and
-  // anything but a list under a list definition). Add a local draft row
-  // for value entry instead of persisting an invalid placeholder; it writes on
-  // the first non-empty save (see `doSaveProperty`).
   const addDraftRow = useCallback((def: PropertyDefinition) => {
     setDraftKeys((prev) => {
       if (prev.has(def.key)) return prev
@@ -258,17 +246,15 @@ export function PagePropertyTable({
         focusAddedRow(def.key)
         return
       }
-      const params = buildInitParams(pageId, def)
-      if (!params) return
       const recorded = holdUndo(null)
       try {
         const { op_refs } = unwrap(
-          await commands.setProperty(params.blockId, params.key, {
-            value_text: params.valueText ?? null,
-            value_num: params.valueNum ?? null,
-            value_date: params.valueDate ?? null,
-            value_ref: params.valueRef ?? null,
-            value_bool: params.valueBool ?? null,
+          await commands.setProperty(pageId, def.key, {
+            value_text: null,
+            value_num: null,
+            value_date: null,
+            value_ref: null,
+            value_bool: false,
           }),
         )
         recordWrite(op_refs)
@@ -306,119 +292,105 @@ export function PagePropertyTable({
   const Body = parts.isMobile ? SheetBody : DialogBody
 
   return (
-    <>
-      <Root open={open} onOpenChange={onOpenChange}>
-        <Content
-          className="page-property-table"
-          onEscapeKeyDown={keepOpenForUnsavedField}
-          // Focus the surface, not its first value: a phone's keyboard would cover the sheet,
-          // and a keystroke would land in that value.
-          onOpenAutoFocus={(event: Event) => {
-            event.preventDefault()
-            openerRef.current = document.activeElement as HTMLElement | null
-            ;(event.currentTarget as HTMLElement | null)?.focus()
-          }}
-          onCloseAutoFocus={(event: Event) => {
-            event.preventDefault()
-            const opener = openerRef.current
-            ;(opener?.isConnected ? opener : returnFocusRef?.current)?.focus()
-          }}
-        >
-          <Header>
-            <Title>{t('pageProperty.propertiesButton')}</Title>
-            <Description>{t('pageProperty.dialogDescription')}</Description>
-          </Header>
-          <Body>
-            <div ref={rowsRef} className="space-y-1.5">
-              {loading && (
-                <div aria-busy="true">
-                  <LoadingSkeleton count={2} height="h-6" data-testid="property-loading" />
-                </div>
-              )}
-
-              {!loading && (
-                <PageTaskRows pageId={pageId} definitions={definitions} onWritten={recordWrite} />
-              )}
-
-              {!loading &&
-                listed.map((prop) => {
-                  const def = findDef(prop.key)
-                  const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                  return (
-                    <div key={prop.key} data-property-row={prop.key}>
-                      <PropertyRowEditor
-                        blockId={pageId}
-                        prop={prop}
-                        def={def}
-                        onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
-                        forceSaveOnBlur={draftKeys.has(prop.key)}
-                        onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
-                        onDefUpdated={(updatedDef) => {
-                          updateDefinitions((prev) =>
-                            prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
-                          )
-                        }}
-                        onRefSaved={(refs) =>
-                          void (async () => {
-                            recordWrite(refs)
-                            forgetDraft(prop.key)
-                            const updated = unwrap(await commands.getProperties(pageId))
-                            setProperties((shown) => withUnfilledRows(updated, shown))
-                          })()
-                        }
-                      />
-                    </div>
-                  )
-                })}
-
-              {!loading && (
-                <SuggestedPropertyRows
-                  blockId={pageId}
-                  suggestions={suggestions}
-                  definitions={definitions}
-                  shownKeys={new Set(properties.map((p) => p.key))}
-                  onSave={(key, def, raw) => void doSaveProperty(key, def, raw)}
-                  onWritten={(refs) => {
-                    recordWrite(refs)
-                    void commands
-                      .getProperties(pageId)
-                      .then(unwrap)
-                      .then((updated) => setProperties((shown) => withUnfilledRows(updated, shown)))
-                      .catch((err: unknown) => {
-                        logger.warn(
-                          'PagePropertyTable',
-                          'reload after a write failed',
-                          { pageId },
-                          err,
-                        )
-                      })
-                  }}
-                />
-              )}
-
-              {!loading && (
-                <AddPropertyPopover
-                  definitions={availableDefs}
-                  heldKeys={properties.map((p) => p.key)}
-                  onAdd={handleAddFromDef}
-                />
-              )}
-            </div>
-          </Body>
-        </Content>
-      </Root>
-
-      {/* Delete confirmation dialog */}
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onOpenChange={(confirmOpen) => {
-          if (!confirmOpen) setDeleteTarget(null)
+    <Root open={open} onOpenChange={onOpenChange}>
+      <Content
+        className="page-property-table"
+        onEscapeKeyDown={keepOpenForUnsavedField}
+        // Focus the surface, not its first value: a phone's keyboard would cover the sheet,
+        // and a keystroke would land in that value.
+        onOpenAutoFocus={(event: Event) => {
+          event.preventDefault()
+          openerRef.current = document.activeElement as HTMLElement | null
+          ;(event.currentTarget as HTMLElement | null)?.focus()
         }}
-        titleKey="property.deleteFromPageConfirm"
-        confirmKey="property.delete"
-        values={{ name: formatPropertyName(deleteTarget ?? '', t) }}
-        onConfirm={handleConfirmDelete}
-      />
-    </>
+        onCloseAutoFocus={(event: Event) => {
+          event.preventDefault()
+          const opener = openerRef.current
+          ;(opener?.isConnected ? opener : returnFocusRef?.current)?.focus()
+        }}
+      >
+        <Header>
+          <Title>{t('pageProperty.propertiesButton')}</Title>
+          <Description>{t('pageProperty.dialogDescription')}</Description>
+        </Header>
+        <Body>
+          <div ref={rowsRef} className="space-y-1.5">
+            {loading && (
+              <div aria-busy="true">
+                <LoadingSkeleton count={2} height="h-6" data-testid="property-loading" />
+              </div>
+            )}
+
+            {!loading && (
+              <PageTaskRows pageId={pageId} definitions={definitions} onWritten={recordWrite} />
+            )}
+
+            {!loading &&
+              listed.map((prop) => {
+                const def = findDef(prop.key)
+                const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                return (
+                  <div key={prop.key} data-property-row={prop.key}>
+                    <PropertyRowEditor
+                      blockId={pageId}
+                      prop={prop}
+                      def={def}
+                      onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
+                      forceSaveOnBlur={draftKeys.has(prop.key)}
+                      onDelete={canDelete ? () => handleRemove(prop.key) : undefined}
+                      onDefUpdated={(updatedDef) => {
+                        updateDefinitions((prev) =>
+                          prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
+                        )
+                      }}
+                      onRefSaved={(refs) =>
+                        void (async () => {
+                          recordWrite(refs)
+                          forgetDraft(prop.key)
+                          const updated = unwrap(await commands.getProperties(pageId))
+                          setProperties((shown) => withUnfilledRows(updated, shown))
+                        })()
+                      }
+                    />
+                  </div>
+                )
+              })}
+
+            {!loading && (
+              <SuggestedPropertyRows
+                blockId={pageId}
+                suggestions={suggestions}
+                definitions={definitions}
+                shownKeys={new Set(properties.map((p) => p.key))}
+                onSave={(key, def, raw) => void doSaveProperty(key, def, raw)}
+                onWritten={(refs) => {
+                  recordWrite(refs)
+                  void commands
+                    .getProperties(pageId)
+                    .then(unwrap)
+                    .then((updated) => setProperties((shown) => withUnfilledRows(updated, shown)))
+                    .catch((err: unknown) => {
+                      logger.warn(
+                        'PagePropertyTable',
+                        'reload after a write failed',
+                        { pageId },
+                        err,
+                      )
+                    })
+                }}
+              />
+            )}
+
+            {!loading && (
+              <AddPropertyPopover
+                definitions={availableDefs}
+                heldKeys={properties.map((p) => p.key)}
+                onAdd={handleAddFromDef}
+              />
+            )}
+          </div>
+        </Body>
+      </Content>
+    </Root>
   )
 }
