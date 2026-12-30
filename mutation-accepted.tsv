@@ -1000,3 +1000,5 @@ frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	38	1	if (!onBlock &&
 # #8031 page-keys: a key named by the mutant's text is one no keyboard sends
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
+# 30 December, meeting-dialog: add_meeting names every page it makes (the title, or its default, and the day), so its content is never null; the fallback only types it
+frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
