@@ -944,6 +944,7 @@ describe('PairingDialog', () => {
   })
 
   it('dialog has aria-labelledby pointing to the title', async () => {
+    mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [] })
     render(<PairingDialog open onOpenChange={vi.fn()} />)
 
     await screen.findByText('Pair device')
@@ -1278,10 +1279,8 @@ describe('PairingDialog', () => {
     // DialogBody owns the
     // scrollable region (flex-1 min-h-0 + ScrollArea); the frame stays
     // overflow-hidden via the DialogContent base so header/footer remain pinned.
-    // The default host screen alone (no backend mocks
-    // needed — an unstubbed invoke resolves undefined, treated as success)
-    // already exercises this — Body wraps the host content the same as it
-    // wraps the joiner content.
+    // The host screen exercises this: Body wraps the joiner content the same way.
+    mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [] })
     render(<PairingDialog open onOpenChange={vi.fn()} />)
     await waitFor(() => {
       const dialog = document.querySelector('.pairing-dialog')

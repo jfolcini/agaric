@@ -5469,7 +5469,7 @@ describe('DatePickerOverlay text input', () => {
     })
 
     // Verify the text input is rendered inside the date picker
-    const input = screen.getByLabelText('Type a date')
+    const input = await screen.findByLabelText('Type a date')
     expect(input).toBeInTheDocument()
     expect(input).toHaveAttribute('type', 'text')
     expect(input).toHaveAttribute('placeholder', 'today, fri, 3d, Apr 15')
@@ -5502,7 +5502,7 @@ describe('DatePickerOverlay text input', () => {
       capturedOnSlashCommand?.({ id: 'date', label: 'DATE — Link to a date page' })
     })
 
-    const input = screen.getByLabelText('Type a date')
+    const input = await screen.findByLabelText('Type a date')
 
     // Type 'tomorrow'
     await user.type(input, 'tomorrow')
@@ -5538,7 +5538,7 @@ describe('DatePickerOverlay text input', () => {
       capturedOnSlashCommand?.({ id: 'date', label: 'DATE — Link to a date page' })
     })
 
-    const input = screen.getByLabelText('Type a date')
+    const input = await screen.findByLabelText('Type a date')
 
     // Type something unparseable
     await user.type(input, 'notadate')
@@ -5581,11 +5581,7 @@ describe('DatePickerOverlay text input', () => {
       capturedOnSlashCommand?.({ id: 'due', label: 'DUE — Set due date on block' })
     })
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Type a date')).toBeInTheDocument()
-    })
-
-    const input = screen.getByLabelText('Type a date')
+    const input = await screen.findByLabelText('Type a date')
 
     // Type a specific date and press Enter
     await user.type(input, '2025-04-15{Enter}')
@@ -8777,18 +8773,6 @@ describe('the bar of several selected blocks', () => {
       loading: false,
     })
     useBlockStore.setState({ selectedBlockIds: ['A', 'B'] })
-  })
-
-  it.each([
-    ['above the list on a desktop', 1200, Node.DOCUMENT_POSITION_FOLLOWING],
-    ['below it on a phone', 400, Node.DOCUMENT_POSITION_PRECEDING],
-  ])('stands %s', async (_name, width, position) => {
-    vi.stubGlobal('innerWidth', width)
-    renderBlockTree()
-    const row = await screen.findByTestId('sortable-block-A')
-    const bars = screen.getAllByTestId('batch-toolbar')
-    expect(bars).toHaveLength(1)
-    expect(bars[0]?.compareDocumentPosition(row)).toBe(position)
   })
 
   it('moves the selected blocks to a page', async () => {

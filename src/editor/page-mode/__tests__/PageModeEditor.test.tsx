@@ -174,6 +174,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -1532,6 +1533,20 @@ describe('PageModeEditor', () => {
       expect(document.activeElement === editor.view.dom).toBe(focused)
       unmount()
     }
+  })
+
+  it('an empty page leaves the focus on a button pressed as it opened', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+    const { pageId } = seedPage([''])
+    const { container } = renderPageMode(pageId)
+    await screen.findByRole('textbox', { name: t('pageMode.editorLabel') })
+    const button = document.createElement('button')
+    container.append(button)
+
+    button.focus()
+    act(() => frames.splice(0).forEach((frame) => frame(0)))
+    expect(button).toHaveFocus()
   })
 
   it('opens another page while the save of the one left is still out', async () => {
@@ -5097,8 +5112,6 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     const query = inBlock(container, ids[1] as string).getByTestId('query-result')
     const asked = callsTo('run_advanced_query')
     const draw = vi.spyOn(ReactRenderer.prototype, 'render')
-    // An earlier test's spy on the prototype is this one, and counted this page's first draws.
-    draw.mockClear()
     act(() => {
       editor.view.focus()
     })

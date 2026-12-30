@@ -122,6 +122,8 @@ function makeLate({ answers, frames }: typeof LATE): void {
     window.cancelAnimationFrame = (id) => window.clearTimeout(id)
   }
   if (answers === 0) return
+  // Kept from before a test's `page.clock` replaces it: an answer waiting on a stopped clock never comes.
+  const wait = window.setTimeout.bind(window)
   const slowed =
     (invoke: Invoke): Invoke =>
     async (cmd, ...rest) => {
@@ -129,7 +131,7 @@ function makeLate({ answers, frames }: typeof LATE): void {
         return await invoke(cmd, ...rest)
       } finally {
         if (!cmd.startsWith('plugin:')) {
-          await new Promise((done) => window.setTimeout(done, Math.random() * answers))
+          await new Promise((done) => wait(done, Math.random() * answers))
         }
       }
     }

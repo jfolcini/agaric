@@ -1,8 +1,8 @@
 /**
  * The one failure mode a lazily-loaded catalog has: the chunk doesn't load.
  * Its own file because `vi.mock` is hoisted per module graph — the
- * Spanish catalog has to be breakable for the whole file, and every other
- * locale suite needs it working.
+ * catalogs have to be breakable for the whole file, and every other
+ * locale suite needs them working.
  *
  * The contract: a user who picks Spanish and doesn't get it keeps a working
  * English UI, and the failure is logged rather than swallowed. A
@@ -30,12 +30,21 @@ vi.mock('@/lib/i18n/es', () => ({
     return { 'error.generic': 'Algo ha salido mal' }
   },
 }))
+vi.mock('@/lib/i18n/fr', () => ({
+  get fr(): Record<string, string> {
+    if (chunk.shouldFail) throw new Error('chunk load failed')
+    return { 'error.generic': 'Une erreur est survenue' }
+  },
+}))
 
 describe('a locale catalog chunk that fails to load', () => {
   beforeEach(() => {
     chunk.shouldFail = true
     vi.restoreAllMocks()
   })
+
+  // A language stays loaded for the rest of the file once a test has loaded it, so
+  // the retry has one of its own.
 
   it('leaves the app on its current language and logs', async () => {
     const error = vi.spyOn(logger, 'error').mockImplementation(() => {})
@@ -49,14 +58,14 @@ describe('a locale catalog chunk that fails to load', () => {
   })
 
   it('does not cache the failure, so picking the language again retries', async () => {
-    await expect(loadLocale('es')).rejects.toThrow('chunk load failed')
-    expect(i18n.hasResourceBundle('es', 'translation')).toBe(false)
+    await expect(loadLocale('fr')).rejects.toThrow('chunk load failed')
+    expect(i18n.hasResourceBundle('fr', 'translation')).toBe(false)
 
-    // The user picks Spanish again, and this time the chunk resolves. A
+    // The user picks French again, and this time the chunk resolves. A
     // memoized rejection would hand back the first failure forever, so the
     // user could never recover without a restart.
     chunk.shouldFail = false
-    await expect(loadLocale('es')).resolves.toBeUndefined()
-    expect(i18n.hasResourceBundle('es', 'translation')).toBe(true)
+    await expect(loadLocale('fr')).resolves.toBeUndefined()
+    expect(i18n.hasResourceBundle('fr', 'translation')).toBe(true)
   })
 })

@@ -160,7 +160,7 @@ test.describe('Duplicate block (#5140 Phase 3a) @editor', () => {
 
     await blurEditors(page)
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
 
     await expect
       .poll(async () => (await childrenOf(page, PAGE_ID)).map((r) => r.id))

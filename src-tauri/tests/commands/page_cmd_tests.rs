@@ -11392,6 +11392,59 @@ async fn load_page_subtree_rejects_trashed_root_as_not_found() {
     );
 }
 
+/// A sync merging a journal day moves its page's blocks away and trashes it in
+/// one commit. A load that overlaps it shows the page as it was, or as gone:
+/// never live and empty, which took the lines just written off the screen.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn load_page_subtree_never_shows_a_page_merged_away_as_empty() {
+    let (pool, _dir) = test_pool().await;
+    ensure_test_space(&pool).await;
+    let keeper = BlockId::new();
+    insert_block(&pool, keeper.as_str(), "page", "Kept", None, Some(1)).await;
+    assign_to_space(&pool, keeper.as_str(), TEST_SPACE_ID).await;
+
+    for _ in 0..200 {
+        let (page, line) = (BlockId::new(), BlockId::new());
+        insert_block(&pool, page.as_str(), "page", "Merged", None, Some(2)).await;
+        insert_block(
+            &pool,
+            line.as_str(),
+            "content",
+            "line",
+            Some(page.as_str()),
+            Some(1),
+        )
+        .await;
+        assign_to_space(&pool, page.as_str(), TEST_SPACE_ID).await;
+
+        let merge = tokio::spawn({
+            let (pool, keeper, page) = (pool.clone(), keeper.clone(), page.clone());
+            async move {
+                let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+                sqlx::query("UPDATE blocks SET parent_id = ?1, page_id = ?1 WHERE id = ?2")
+                    .bind(keeper.as_str())
+                    .bind(line.as_str())
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+                sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+                    .bind(page.as_str())
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+                tx.commit().await.unwrap();
+            }
+        });
+        while !merge.is_finished() {
+            match load_page_subtree_inner(&pool, page.as_str(), TEST_SPACE_ID).await {
+                Ok(subtree) => assert_eq!(subtree.blocks.len(), 1, "live, so with its line"),
+                Err(err) => assert!(matches!(err, AppError::NotFound(_)), "got {err:?}"),
+            }
+        }
+        merge.await.unwrap();
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn load_page_subtree_rejects_malformed_root_id() {
     let (pool, _dir) = test_pool().await;

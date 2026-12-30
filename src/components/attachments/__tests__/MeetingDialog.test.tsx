@@ -304,6 +304,25 @@ describe('MeetingDialog', () => {
     await waitFor(() => expect(newestInView('undo')).toBeNull())
   })
 
+  it('with its link unread is no page’s step, and its message still takes it back', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      const isLink = (args as { blockId?: string })?.blockId === MEETING.link_block_id
+      if (cmd === 'get_block' && isLink) throw new Error('disk I/O error')
+      return answer(cmd, args)
+    })
+    const onClose = vi.fn()
+    render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+
+    expect([...useUndoStore.getState().pages.keys()]).toEqual([])
+    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+    const action = (options as { action?: { onClick: () => void } } | undefined)?.action
+    action?.onClick()
+    await waitFor(() => expect(undone).toEqual([MEETING.op_refs.toReversed()]))
+  })
+
   it('Cancel closes the dialog and makes nothing', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')

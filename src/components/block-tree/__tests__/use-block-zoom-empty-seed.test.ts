@@ -177,6 +177,25 @@ describe('useBlockZoomEmptySeed', () => {
     button.remove()
   })
 
+  it('takes the caret after the last line is deleted from its menu', async () => {
+    const pending = parkCreates()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })],
+    })
+    const button = document.createElement('button')
+    document.body.append(button)
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams({ zoomRootHasChildren: true }),
+    })
+    fireEvent.pointerDown(button)
+    rerender(makeParams())
+
+    pending.get('LEAF')?.resolve(created('CHILD', 'LEAF'))
+
+    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('CHILD'))
+    button.remove()
+  })
+
   it('stops listening for presses once the pane is gone', () => {
     const left = listenersLeftBy(document, () =>
       renderHook(() => useBlockZoomEmptySeed(makeParams({ enabled: false }))).unmount(),

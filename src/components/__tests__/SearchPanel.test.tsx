@@ -109,6 +109,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  stubInvoke()
   localStorage.clear()
   // useSearchResults now reads through the module-level TanStack
   // singleton (`useInfiniteQuery`). Clear it between tests so a prior test's
