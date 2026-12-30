@@ -96,6 +96,13 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const loading = usePageBlockStore((s) => s.loading)
   const editorRef = useRef<PageModeEditorHandle>(null)
   const switching = useRef(false)
+  const pageShown = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    pageShown.current = pageId
+    return () => {
+      pageShown.current = null
+    }
+  }, [pageId])
   const pageStore = usePageBlockStoreApi()
   const setFocused = useBlockStore((s) => s.setFocused)
 
@@ -193,13 +200,14 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             switching.current = false
             if (place !== null) placeInBlocks.current = { place, read: false }
             setChosen({ chosenFor, mode: 'blocks' })
-            if (at === null) return
+            // Left meanwhile, the block would open by itself at the next visit.
+            if (at === null || pageShown.current !== pageId) return
             placeOnFocus(at)
             setFocused(at.blockId)
           })
       })
     },
-    [saved, chosenFor, pageStore, setFocused, takeCursor],
+    [saved, chosenFor, pageId, pageStore, setFocused, takeCursor],
   )
 
   const wanted = mode === 'page' && blocker === null
