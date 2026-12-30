@@ -78,8 +78,8 @@ async function pressAround(page: Page, rows: Locator, ids: string[]): Promise<vo
   await letListsReadAgain(page)
   await expect(rows).toHaveCount(4)
   await page.clock.runFor(2000)
-  await expect(rows).toHaveCount(2)
   await page.clock.resume()
+  await expect(rows).toHaveCount(2)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -111,6 +111,57 @@ test('a second press acts on what is seen there: a query @search @pages', async 
   ])
   await openPage(page, 'Projects')
   await pressAround(page, page.getByTestId('query-result-item'), ids)
+})
+
+/** With the keyboard: tick the first two of four open tasks, and stop on the third. */
+async function tickDown(page: Page, rows: Locator): Promise<void> {
+  await expect(rows).toHaveCount(4)
+  await letListsReadAgain(page)
+  await stopClock(page)
+  const third = (await rows.nth(2).textContent())?.match(/errand (one|two|three|four)/)?.[0] ?? ''
+  for (const index of [0, 1]) {
+    // The arrow keys go on from the row the checkbox is in.
+    await rows.nth(index).getByTestId('task-marker').press('Space')
+    await expect(rows.nth(index).getByTestId('task-checkbox-done')).toHaveCount(1)
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(index + 1)).toBeFocused()
+  }
+  await letListsReadAgain(page)
+  await page.clock.runFor(2000)
+  await page.clock.resume()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText(third)
+  await expect(rows.nth(0)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(1)).toBeFocused()
+}
+
+test('the keyboard stays on its row as the ones ticked above it leave: the Agenda @journal', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, errands)
+  await navigateToView(page, 'Agenda')
+  await tickDown(page, page.getByTestId('agenda-results-item').filter({ hasText: 'errand' }))
+})
+
+test('the keyboard stays on its row as the ones ticked above it leave: the day’s Tasks @journal', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, errands)
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await tickDown(page, page.getByTestId('due-panel-item').filter({ hasText: 'errand' }))
+})
+
+test('the keyboard stays on its row as the ones ticked above it leave: a query @search @pages', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [
+    { content: '{{query state:TODO prop:context=errands}}' },
+    ...errands,
+  ])
+  await openPage(page, 'Projects')
+  await tickDown(page, page.getByTestId('query-result-item'))
 })
 
 test('a second press acts on what is seen there: a board @search', async ({ page }) => {

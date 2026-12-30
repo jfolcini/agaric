@@ -41,6 +41,12 @@ export interface UseListKeyboardNavigationOptions {
    * pass a `resetKey`.
    */
   resetKey?: unknown
+  /**
+   * The rows' keys, in order and each once: the cursor then stays on its row wherever the
+   * list moves it, and goes to the next one that stays when its own leaves. Without them it
+   * stays at its place in the list.
+   */
+  rowKeys?: readonly string[]
   /** Use ArrowLeft/ArrowRight instead of ArrowUp/ArrowDown (default: false) */
   horizontal?: boolean
   /** Wrap around when reaching the ends (default: true) */
@@ -250,14 +256,35 @@ function cursorToPressedRow(
   flushSync(() => setIndex(Number(row.dataset['rowIndex'])))
 }
 
+/** Where the row at `index` of `before` is now, else the next one that stayed, else the one before. */
+function followRow(before: readonly string[], now: readonly string[], index: number): number {
+  const at = new Map(now.map((key, i) => [key, i]))
+  const key =
+    before.slice(index).find((k) => at.has(k)) ??
+    before.slice(0, index).findLast((k) => at.has(k)) ??
+    ''
+  return at.get(key) ?? 0
+}
+
 export function useListKeyboardNavigation(
   options: UseListKeyboardNavigationOptions,
 ): UseListKeyboardNavigationReturn {
   const opts = resolveNavOptions(options)
   const { itemCount } = opts
-  const { resetKey } = options
+  const { resetKey, rowKeys } = options
   const hasResetKey = resetKey !== undefined
   const [focusedIndex, setFocusedIndex] = useState(0)
+
+  // While it renders: `useRovingRowFocus` takes the focus to whichever row an effect finds the
+  // cursor on.
+  const [followed, setFollowed] = useState(rowKeys)
+  if (
+    rowKeys !== undefined &&
+    (rowKeys.length !== followed?.length || rowKeys.some((key, i) => key !== followed[i]))
+  ) {
+    setFollowed(rowKeys)
+    setFocusedIndex(followRow(followed ?? [], rowKeys, focusedIndex))
+  }
 
   // Distinguish a *new list* (query change) from a list that merely
   // grew/shrank in place (group collapse, Load-More).
@@ -416,7 +443,7 @@ const TABLE_ROW = 'tr[data-query-result]'
  * list keeps its focus out of this: the block tree moves it itself.
  */
 export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
-  const held = useRef<{ row: Element; index: number } | null>(null)
+  const held = useRef<{ row: Element; index: number; rows: HTMLElement[] } | null>(null)
   useEffect(() => {
     const remember = (e: FocusEvent) => {
       const row = (e.target as Element).closest(`${TABLE_ROW}, li, section`)
@@ -428,7 +455,7 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
       }
       const rows = listRows(listRef.current)
       const index = rows.findIndex((r) => r === row || isBefore(row, r))
-      held.current = { row, index: index < 0 ? rows.length : index }
+      held.current = { row, index: index < 0 ? rows.length : index, rows }
     }
     // A click on blank space leaves the row where it is; a removed one is gone by the microtask.
     const forget = () =>
@@ -446,8 +473,11 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
   }, [listRef])
   useEffect(() => {
     if (!held.current || held.current.row.isConnected) return
+    const { index, rows: before } = held.current
     const rows = listRows(listRef.current)
-    const row = rows[Math.min(held.current.index, rows.length - 1)]
+    // Others may have left above it too.
+    const row =
+      before.slice(index).find((r) => rows.includes(r)) ?? rows[Math.min(index, rows.length - 1)]
     const target = row?.matches(TABLE_ROW) ? row.querySelector('button') : row
     if (target) target.focus({ preventScroll: true })
     else if (listRef.current?.hasAttribute('tabindex')) listRef.current.focus()

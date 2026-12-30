@@ -104,13 +104,14 @@ export function useOpenTasks(
   }, [enabled, spaceId, invalidationKey, structureKey])
 
   // Another space's tasks are not this one's while its own are read.
-  const current = enabled && read?.spaceId === spaceId ? read : NO_TASKS
-  const { tasks, titles } = useRowsInPlace<OpenTasks>(current, `${spaceId}|${enabled}`)
+  const current = enabled && read?.spaceId === spaceId ? read : undefined
+  const { tasks, titles } =
+    useRowsInPlace<OpenTasks | undefined>(current, `${spaceId}|${enabled}`) ?? NO_TASKS
   return {
     tasks,
     titles,
     // Only the first read: a later one shows the last answer until its own is in.
-    loading: enabled && spaceId != null && current === NO_TASKS && !failed,
+    loading: enabled && spaceId != null && current === undefined && !failed,
     failed: enabled && failed,
   }
 }

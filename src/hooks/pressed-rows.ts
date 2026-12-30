@@ -22,6 +22,8 @@ type Pressed = Partial<Pick<BlockRow, 'todo_state' | 'priority'>>
 interface Hold {
   pressed: ReadonlyMap<string, Pressed>
   writing: boolean
+  /** A write was refused: what is drawn is not all stored. */
+  refused: boolean
 }
 
 let hold: Hold | null = null
@@ -95,17 +97,18 @@ export async function pressRow(
   stopListening ??= subscribeToBlockPropertyEvents(() => void readPressed())
   const pressed = new Map(hold?.pressed)
   pressed.set(id, { ...pressed.get(id), ...change })
-  const held: Hold = { pressed, writing: true }
+  const held: Hold = { pressed, writing: true, refused: hold?.refused ?? false }
   hold = held
   notify()
   let written = false
   try {
     written = await write()
   } finally {
+    if (!written && hold !== null) hold.refused = true
     if (hold === held) {
       held.writing = false
       startTimer()
-      if (!written) await readPressed()
+      if (held.refused) await readPressed()
     }
   }
 }
@@ -135,12 +138,14 @@ export function useRowsHeld(): boolean {
 /**
  * `rows` as they stood at the press, while the lists are held. `list` names what
  * they are the rows of: another day or filter shows its own at once, as does a
- * list opened after the press. Keep the identity of `rows` stable.
+ * list opened after the press, or not read yet then (`undefined`). Keep the
+ * identity of `rows` stable.
  */
 export function useRowsInPlace<T>(rows: T, list: string): T {
   const held = useSyncExternalStore(subscribe, () => hold)
   const [shown, setShown] = useState({ rows, list, held })
-  if (held !== null && shown.held !== held && shown.list === list) return shown.rows
+  const wasRead = shown.list === list && shown.rows !== undefined
+  if (held !== null && shown.held !== held && wasRead) return shown.rows
   if (shown.rows !== rows || shown.list !== list || shown.held !== held) {
     setShown({ rows, list, held })
   }

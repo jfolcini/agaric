@@ -94,6 +94,7 @@ export function QueryResultList({
     itemCount: results.length,
     // One list: a task that leaves it, or a page more, clamps the cursor, not resets it.
     resetKey: listId,
+    rowKeys: results.map((block) => block.id),
     homeEnd: true,
     pageUpDown: true,
   })

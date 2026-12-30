@@ -261,6 +261,7 @@ function QueryBoardCards({
     itemCount: results.length,
     // One list per column: a refetch after a move clamps the cursor, not resets it.
     resetKey: label,
+    rowKeys: results.map((block) => block.id),
     homeEnd: true,
     pageUpDown: true,
   })

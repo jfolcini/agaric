@@ -132,7 +132,7 @@ In a narrower view both panels are under the notes, and scroll with them.
 
 A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's lists, and changes there without opening its page.
 
-- `Ctrl+Enter` or `Ctrl+L` on the row the keyboard is on, or on its checkbox, gives the task its next state, as in the text. When the task leaves the list, the next row has the keyboard.
+- `Ctrl+Enter` or `Ctrl+L` on the row the keyboard is on, or on its checkbox, gives the task its next state, as in the text. When the task leaves the list, the next row has the keyboard; on any other row, the keyboard stays where it is.
 - A row whose checkbox or priority you just pressed stays in its place, changed, until about two seconds after your last press, and the rows around it stay too; then each goes where it belongs.
   So a second press lands on the row you see, and pressing the same checkbox again takes the tick back. The same holds in Month, a query's results and a board.
 - A link in the text opens its page, and `Ctrl+click` opens it in a background tab, as in a page.

@@ -54,7 +54,7 @@ import { useListScroller } from '@/hooks/useListScroller'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { useWeekStart } from '@/hooks/useWeekStart'
-import { isUnderItsDay } from '@/lib/agenda-projection'
+import { isUnderItsDay, taskRowKeys } from '@/lib/agenda-projection'
 import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { formatDate, formatNearDay } from '@/lib/date-utils'
@@ -239,12 +239,13 @@ export function DuePanel({
   const ungroupedRows = groups === null ? sections[0]?.rows : undefined
 
   // In the order the rows are drawn, so the keyboard cursor and Enter name the same row.
+  const listedTasks = useMemo(
+    () => (groups === null ? (ungroupedRows ?? []) : groups.flatMap((g) => g.rows)),
+    [groups, ungroupedRows],
+  )
   const flatItems = useMemo(
-    () => [
-      ...(groups === null ? (ungroupedRows ?? []) : groups.flatMap((g) => g.rows)),
-      ...listedProjected.map((e) => e.block),
-    ],
-    [groups, ungroupedRows, listedProjected],
+    () => [...listedTasks, ...listedProjected.map((e) => e.block)],
+    [listedTasks, listedProjected],
   )
 
   const {
@@ -257,7 +258,12 @@ export function DuePanel({
       const block = flatItems[idx]
       if (block) handleBlockClick(block)
     },
-    { homeEnd: true, pageUpDown: true, resetKey: `${tab}|${date}` },
+    {
+      homeEnd: true,
+      pageUpDown: true,
+      resetKey: `${tab}|${date}`,
+      rowKeys: taskRowKeys(listedTasks, listedProjected),
+    },
   )
 
   // Hundreds of open tasks are common, so only the rows in view mount; the

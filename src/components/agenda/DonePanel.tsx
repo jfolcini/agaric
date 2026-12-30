@@ -212,7 +212,7 @@ export function DonePanel({
       const block = flatItems[idx]
       if (block) handleBlockClick(block)
     },
-    { homeEnd: true, pageUpDown: true, resetKey: date },
+    { homeEnd: true, pageUpDown: true, resetKey: date, rowKeys: flatItems.map((b) => b.id) },
   )
 
   // ── Virtualization ──────────────────────────────────────────────

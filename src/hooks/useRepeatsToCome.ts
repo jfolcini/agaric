@@ -77,5 +77,5 @@ export function useRepeatsToCome(days: string[], enabled: boolean): ActiveProjec
     notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
   }, [error])
 
-  return useRowsInPlace(data ?? NONE, queryKey.join('|'))
+  return useRowsInPlace(data, queryKey.join('|')) ?? NONE
 }

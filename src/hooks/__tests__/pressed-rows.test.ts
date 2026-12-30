@@ -99,6 +99,16 @@ describe('useRowsInPlace', () => {
     expect([first.result.current, opened.result.current]).toEqual([['X'], ['B']])
   })
 
+  it('shows a list the press found not read yet as soon as it is', async () => {
+    const { result, rerender } = renderHook(({ rows }) => useRowsInPlace(rows, 'today'), {
+      initialProps: { rows: undefined as string[] | undefined },
+    })
+    await press({ todo_state: 'DONE' })
+    expect(result.current).toBeUndefined()
+    rerender({ rows: ['X'] })
+    expect(result.current).toEqual(['X'])
+  })
+
   it('lets go at once for a change that is meant to move a row', async () => {
     const open = list(['A', 'B'])
     await press({ todo_state: 'DONE' })
@@ -136,6 +146,24 @@ describe('a pressed row', () => {
     expect(row.current).toEqual({ row: { todo_state: 'TODO' }, held: true })
     await pass(HOLD_MS)
     expect(row.current.held).toBe(false)
+  })
+
+  it('is drawn as it is stored when its write is refused after the next press', async () => {
+    const row = drawn()
+    let refuse = () => {}
+    act(() => {
+      const refused = new Promise<boolean>((resolve) => (refuse = () => resolve(false)))
+      void pressRow('A', { todo_state: 'DONE' }, () => refused)
+    })
+    let answer = () => {}
+    act(() => {
+      const written = new Promise<boolean>((resolve) => (answer = () => resolve(true)))
+      void pressRow('B', { todo_state: 'DONE' }, () => written)
+    })
+    await act(async () => refuse())
+    expect(row.current.row).toEqual({ todo_state: 'DONE' })
+    await act(async () => answer())
+    expect(row.current.row).toEqual({ todo_state: 'TODO' })
   })
 
   it('is drawn as an undo leaves it, and stands two seconds more', async () => {
