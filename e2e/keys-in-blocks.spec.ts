@@ -567,7 +567,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
         await page.keyboard.press('Escape')
       },
     ],
-    ['Home', (page: Page) => page.getByRole('button', { name: 'Exit zoom' }).click()],
+    ['Home', (page: Page) => page.locator('[data-zoom-crumb="home"]').click()],
     ['another page', (page: Page) => openPage(page, 'Getting Started')],
   ] as const) {
     test(`a look inside a line with nothing under it, left by ${way}, writes nothing`, async ({
@@ -581,6 +581,8 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await page.keyboard.press('Alt+.')
       await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
       await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      // Any sooner, an undo of the empty line's delete would take its create along.
+      await outlastUndoGroup()
       await leave(page)
       await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
       await expectStored(page, pageId, ['one', 'two'])
