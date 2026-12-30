@@ -23,7 +23,7 @@ import type { Editor } from '@tiptap/core'
 import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { strictInvokeFallback } from '@/__tests__/helpers/invoke'
@@ -1768,6 +1768,28 @@ describe('files pasted or dropped', () => {
       [B, [dropped]],
       [B, [dropped]],
     ])
+  })
+
+  it('a file dropped on a control is its block’s, and one on a line open in an embed is that line’s', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { container, editor } = mount([[A, 0, 'one']], tasks)
+    const checkbox = await findIn(blockEl(container, A), MARKER)
+    const at = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 1, inside: -1 })
+    onTestFinished(() => at.mockRestore())
+    const dropped = file()
+    const dropOn = (types: string[], files: File[]) =>
+      act(() => {
+        fireEvent.drop(checkbox, { dataTransfer: { files, types, getData: () => '' } })
+      })
+
+    dropOn(['text/plain'], [])
+    dropOn(['Files'], [dropped])
+    expect(tasks.attach.mock.calls).toEqual([[A, [dropped]]])
+
+    checkbox.parentElement?.classList.add('block-editor')
+    dropOn(['Files'], [dropped])
+    expect(tasks.attach).toHaveBeenCalledTimes(1)
   })
 })
 
