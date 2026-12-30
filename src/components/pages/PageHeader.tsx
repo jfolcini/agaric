@@ -59,6 +59,7 @@ import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { headingLevel } from '@/lib/section-fold'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
+import { cn } from '@/lib/utils'
 import { isPageCovered } from '@/stores/back-handlers'
 import { closePalette } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
@@ -126,6 +127,10 @@ function useFoldHeadings(
     foldHeadings(pageId, fold)
   }
 }
+
+/** The text's reading width, which a canvas has none of. */
+const widthOver = (canvas: PageHeaderProps['canvasView']): string | false =>
+  !canvas?.shown && 'mx-auto max-w-reading'
 
 export function PageHeader({
   pageId,
@@ -747,9 +752,9 @@ export function PageHeader({
         {actionsInBar && pageActions}
       </PageBar>
       <ViewHeader>
-        {/* Capped and centred like `.page-editor`, so the title and its
-            actions line up with the column below the outlet. */}
-        <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
+        {/* As wide as `.page-editor`, so the title and its actions line up with the column, or
+            the canvas, below the outlet. */}
+        <div className={cn('page-header outline-column space-y-2', widthOver(canvasView))}>
           <Breadcrumb
             items={breadcrumbItems}
             ariaLabel={t('pageHeader.breadcrumbLabel')}

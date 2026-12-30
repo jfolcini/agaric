@@ -240,6 +240,7 @@ interface PropertyRow {
   value_num: number | null
   value_date: string | null
   value_ref: string | null
+  value_list?: string[] | null
 }
 
 function propertiesOf(page: Page, blockId: string) {
@@ -532,7 +533,7 @@ test.describe('Joplin imports @markdown', { tag: '@real-only' }, () => {
         joplinItem('', { id: ids.noteTag, note_id: ids.top, tag_id: ids.tag, type_: '6' }),
       ],
     ])
-    await importFile(page, 'import-jex-input', 'export.jex', jex, 'Imported “2 notes”')
+    await importFile(page, 'import-jex-input', 'export.jex', jex, 'Imported 2 pages')
     await reopenTitled(page, 'jex-book/jex-top')
     await expect(rowOf(page, 'jex-top-body')).toBeVisible()
     // The to-do opens with a task block named after the note.
@@ -592,7 +593,7 @@ test.describe('Joplin imports @markdown', { tag: '@real-only' }, () => {
         }),
       ],
     ])
-    await importFile(page, 'import-jex-input', 'export.jex', jex, 'Imported “2 notes”')
+    await importFile(page, 'import-jex-input', 'export.jex', jex, 'Imported 2 pages')
     const title = 'jexs-A∕B/jexs-TCP∕IP'
     await reopenTitled(page, title)
     await expect(rowOf(page, 'jexs-body')).toBeVisible()
@@ -634,7 +635,7 @@ test.describe('Obsidian vault import @markdown', { tag: '@real-only' }, () => {
         'Über.md': '- obs-uber\n',
         'pic.png': PNG,
       },
-      'Imported “3 files”',
+      'Imported 3 pages',
     )
     await navigateToView(page, 'Pages')
     await expect(page.locator('span[data-page-title="obs-topic"]')).toBeVisible()
@@ -699,7 +700,7 @@ test.describe('Logseq tag pages @markdown @pages', { tag: '@real-only' }, () => 
         'pages/lst-notes.md': '- lst-ship #lst-proj\n- lst-see [[lst-proj]]\n',
         'pages/lst-proj.md': '- lst-the-plan\n',
       },
-      'Imported “2 files”',
+      'Imported 2 pages',
     )
     const tagPageId = await pageIdTitled(page, 'Tag/lst-proj')
     expect((await pagesIn(page, PERSONAL)).filter((p) => p.content === 'lst-proj')).toEqual([])
@@ -777,6 +778,92 @@ test.describe('Values no property takes @markdown @pages', { tag: '@real-only' }
     await expect(rowOf(page, 'status: In progress')).toBeVisible()
   })
 
+  test('a Notion database is a table of its pages, a relation a link, and a cut title whole @search', async ({
+    page,
+  }) => {
+    const id = (n: number) => n.toString(16).padStart(32, 'a')
+    const trip = `keep Trip Oslo ${id(1)}`
+    const task = '\n\nkeep-task\n'
+    await importFolder(
+      page,
+      'import-folder-input',
+      'keep-notion-db',
+      {
+        [`${trip}.md`]: `# keep Trip: Oslo\n\n[Tasks](${encodeURI(`${trip}/Tasks ${id(2)}.csv`)})\n`,
+        [`${trip}/Tasks ${id(2)}.csv`]: 'Name,Trip\n',
+        [`${trip}/Tasks ${id(2)}_all.csv`]: 'Name,Trip\n',
+        // The pages the tasks name import after them.
+        [`${trip}/Tasks/keep pack ${id(3)}.md`]: `# keep pack\n\nFor: keep Trip: Oslo (${encodeURI(`../../${trip}.md`)}), Zoë (${encodeURI(`../zz People/Zoë ${id(5)}.md`)})${task}`,
+        [`${trip}/Tasks/keep book ${id(4)}.md`]: `# keep book\n\nFor: Zoë (${encodeURI(`../zz People/Zoë ${id(5)}.md`)})${task}`,
+        [`${trip}/zz People/Zoë ${id(5)}.md`]: '# Zoë\n\nkeep-zoe\n',
+      },
+      'Imported 4 pages',
+    )
+    // No table was skipped, and nothing else was left out.
+    await expect(page.getByTestId('import-result-details')).toHaveCount(0)
+
+    const pack = await propertiesOf(
+      page,
+      await pageIdTitled(page, 'keep Trip: Oslo/Tasks/keep pack'),
+    )
+    expect(pack.find(({ key }) => key === 'for')).toMatchObject({
+      value_list: [
+        await pageIdTitled(page, 'keep Trip: Oslo'),
+        await pageIdTitled(page, 'keep Trip: Oslo/zz People/Zoë'),
+      ],
+    })
+
+    await reopenTitled(page, 'keep Trip: Oslo')
+    await expect(rowOf(page, '# keep Trip')).toHaveCount(0)
+    const rows = page.getByTestId('query-result').getByRole('row')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.filter({ hasText: 'keep pack' })).toContainText('Zoë')
+    await expect(rows.filter({ hasText: 'keep book' })).toContainText('Zoë')
+  })
+
+  test('a Logseq graph keeps its numbered items, people, videos and page dates', async ({
+    page,
+  }) => {
+    await importFolder(
+      page,
+      'import-folder-input',
+      'keep-logseq',
+      {
+        'logseq/config.edn': '{:file/name-format :triple-lowbar}\n',
+        'pages/keep trip.md':
+          'created-at:: 1609459200000\nkeep-owner:: [[keep Marta]]\n\n' +
+          '- keep-one\n  logseq.order-list-type:: number\n' +
+          '- logseq.order-list-type:: number\n  keep-two\n' +
+          '- {{video https://youtu.be/keep}}\n  logseq.other:: x\n',
+      },
+      'Imported “keep trip”',
+    )
+    const id = await pageIdTitled(page, 'keep trip')
+    expect(await pageHolds(page, id)).toMatchObject({
+      properties: { created: '2021-01-01T00:00:00.000Z' },
+      blocks: ['keep-one', 'keep-two', 'https://youtu.be/keep'],
+    })
+    // The graph has no file for her, so the property made her page.
+    const owner = (await propertiesOf(page, id)).find(({ key }) => key === 'keep-owner')
+    expect(owner).toMatchObject({ value_list: [await pageIdTitled(page, 'keep Marta')] })
+
+    await reopenTitled(page, 'keep trip')
+    await expect(rowOf(page, 'keep-one')).toContainText('1.')
+    await expect(rowOf(page, 'keep-two')).toContainText('2.')
+  })
+
+  test('a note in a folder of its own name has that name once', async ({ page }) => {
+    await importFolder(
+      page,
+      'import-folder-input',
+      'keep-apple',
+      { 'keep ideas/keep ideas.md': '# keep ideas\n\nkeep-body\n' },
+      'Imported “keep ideas/keep ideas”',
+    )
+    const id = await pageIdTitled(page, 'keep ideas/keep ideas')
+    expect((await pageHolds(page, id)).blocks).toEqual(['keep-body'])
+  })
+
   test('front matter keeps a name with spaces as a key, and what it cannot read as text', async ({
     page,
   }) => {
@@ -807,7 +894,7 @@ test.describe('Values no property takes @markdown @pages', { tag: '@real-only' }
         'pages/keep plan.md': '- keep-link [[Sweetgrass]]\n- keep-day [[Jan 15th, 2027]]\n',
         'pages/keep reading___Sweetgrass.md': 'alias:: Sweetgrass\n\n- a note\n',
       },
-      'Imported “2 files”',
+      'Imported 2 pages',
     )
     expect((await pagesIn(page, PERSONAL)).map((p) => p.content)).not.toContain('Sweetgrass')
 
@@ -850,7 +937,7 @@ test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only
     )
     await navigateToDataSettings(page)
     await page.getByTestId('import-folder-button').click()
-    await expect(page.getByTestId('import-result')).toContainText('Imported “2 files”')
+    await expect(page.getByTestId('import-result')).toContainText('Imported 2 pages')
 
     await reopenTitled(page, 'pw7201-notes')
     await expect(rowOf(page, 'pw7201-first')).toBeVisible()
@@ -879,7 +966,7 @@ test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only
     const dialog = page.getByTestId('import-vault-dialog')
     await expect(dialog).toContainText('pw7201/space: created')
     await dialog.getByRole('button', { name: 'Restore spaces' }).click()
-    await expect(page.getByTestId('import-result')).toContainText('2 files')
+    await expect(page.getByTestId('import-result')).toContainText('Imported 2 pages')
 
     const spaces = await ipc<{ id: string; name: string }[]>(page, 'list_spaces', undefined)
     const spaceId = spaces.find(({ name }) => name === 'pw7201/space')?.id
@@ -1361,13 +1448,7 @@ test.describe(
       files['.agaric/export-report.txt'] = Buffer.from('Agaric export report\n')
 
       await switchToEmptyWork(page)
-      await importFolder(
-        page,
-        'import-folder-input',
-        'rs-export',
-        files,
-        `Imported “${notes} files”`,
-      )
+      await importFolder(page, 'import-folder-input', 'rs-export', files, `Imported ${notes} pages`)
       await navigateToView(page, 'Pages')
       await expect(page.locator('span[data-page-title="rs-ns/rs-leaf"]')).toBeVisible()
       for (const absent of [
@@ -1427,13 +1508,7 @@ test.describe(
       const notes = Object.keys(files).filter((name) => name.endsWith('.md')).length
 
       await switchToEmptyWork(page)
-      await importFolder(
-        page,
-        'import-folder-input',
-        'g6-export',
-        files,
-        `Imported “${notes} files”`,
-      )
+      await importFolder(page, 'import-folder-input', 'g6-export', files, `Imported ${notes} pages`)
       await reopenTitled(page, 'g6-ns/g6-tree')
 
       /** Each block's depth, text, task state, files and kept properties, in tree order. */
@@ -1546,7 +1621,7 @@ test.describe(
         'import-folder-input',
         'tag-export',
         files,
-        `Imported “${notes} files”`,
+        `Imported ${notes} pages`,
       )
 
       await expect
@@ -1632,7 +1707,7 @@ test.describe(
         'import-folder-input',
         'vault-export',
         files,
-        `Imported “${notes} files”`,
+        `Imported ${notes} pages`,
         ['Restore spaces'],
       )
       const spaces = await ipc<{ id: string; name: string }[]>(page, 'list_spaces', undefined)
@@ -1669,7 +1744,7 @@ test.describe(
         'import-folder-input',
         'vault-export',
         files,
-        `Imported “${notes} files”`,
+        `Imported ${notes} pages`,
         ['Restore spaces', 'Update and import', 'Update and import'],
       )
       expect(await ipc<unknown[]>(page, 'list_spaces', undefined)).toHaveLength(4)

@@ -1486,7 +1486,11 @@ export function BlockTree({
     () => rawSelectAll(selectAllIds),
     [rawSelectAll, selectAllIds],
   )
-  const { copy: handleCopy, copyAtCaret } = useBlockCopy({
+  const {
+    copy: handleCopy,
+    copyAtCaret,
+    pasteOver,
+  } = useBlockCopy({
     pageStore,
     visibleIds,
     rovingEditorRef,
@@ -1585,6 +1589,7 @@ export function BlockTree({
         zoomedBlockId,
         spaceId,
         remove: removeLeftEmpty,
+        whenEditsSettle: pageStore.getState().whenEditsSettle,
         readBlocks: () => pageStore.getState().blocks,
         isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
         // A click away and straight back during the metadata probe must not
@@ -1637,7 +1642,7 @@ export function BlockTree({
     onShowProperties: handleShowProperties,
     onShowHistory: handleShowHistory,
   })
-  useBlockPaste(pageStore, handleCopy)
+  useBlockPaste(pageStore, handleCopy, pasteOver)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(

@@ -507,7 +507,9 @@ impl Materializer {
         runtime: tokio::runtime::Handle,
     ) -> Self {
         let (fg_tx, fg_rx) = mpsc::channel::<MaterializeTask>(FOREGROUND_CAPACITY);
-        let (bg_tx, bg_rx) = mpsc::channel::<MaterializeTask>(BACKGROUND_CAPACITY);
+        let (bg_tx, bg_rx) = mpsc::channel::<MaterializeTask>(
+            agaric_store::pagination::or_lowered(BACKGROUND_CAPACITY),
+        );
         // The struct is assembled before any task is spawned: the assembly has
         // no side effects, and the consumer spawns read their pools, flags and
         // hooks off `mat`.
@@ -949,7 +951,7 @@ impl Materializer {
         // `try_send` first: on `Full` we are about to block on a full channel, so
         // `fg_full_waits` correlates 1:1 with actual wait events. `Closed` still
         // propagates as a `Channel` error.
-        let occupancy_before = FOREGROUND_CAPACITY - tx.capacity();
+        let occupancy_before = tx.max_capacity() - tx.capacity();
         match tx.try_send(task) {
             Ok(()) => {}
             Err(mpsc::error::TrySendError::Full(task)) => {
@@ -964,7 +966,7 @@ impl Materializer {
                 ));
             }
         }
-        let depth = (occupancy_before + 1).min(FOREGROUND_CAPACITY);
+        let depth = (occupancy_before + 1).min(tx.max_capacity());
         self.metrics
             .fg_high_water
             .fetch_max(depth as u64, Ordering::Relaxed);
@@ -978,7 +980,7 @@ impl Materializer {
         // can drain it on another task before we read capacity, so a post-send
         // `CAPACITY - capacity()` races to 0 and loses the high-water mark. Our
         // task adds one slot on top of `occupancy_before`, clamped to the bound.
-        let occupancy_before = BACKGROUND_CAPACITY - tx.capacity();
+        let occupancy_before = tx.max_capacity() - tx.capacity();
         // Mirror `enqueue_foreground`: `try_send` first so a full channel bumps
         // `bg_full_waits` before the blocking send, making backpressure
         // observable in `StatusInfo`. `Closed` still propagates as `Channel`.
@@ -996,7 +998,7 @@ impl Materializer {
                 ));
             }
         }
-        let depth = (occupancy_before + 1).min(BACKGROUND_CAPACITY);
+        let depth = (occupancy_before + 1).min(tx.max_capacity());
         self.metrics
             .bg_high_water
             .fetch_max(depth as u64, Ordering::Relaxed);
@@ -1112,7 +1114,7 @@ impl Materializer {
         let tx = self.bg_sender()?;
         // Occupancy BEFORE the send — a post-send `capacity()` read races the
         // consumer draining our task (see `enqueue_background`).
-        let occupancy_before = BACKGROUND_CAPACITY - tx.capacity();
+        let occupancy_before = tx.max_capacity() - tx.capacity();
         #[cfg(any(test, feature = "test-util"))]
         let sent = {
             use std::sync::atomic::Ordering as O;
@@ -1132,7 +1134,7 @@ impl Materializer {
         let sent = tx.try_send(task);
         match sent {
             Ok(()) => {
-                let depth = (occupancy_before + 1).min(BACKGROUND_CAPACITY);
+                let depth = (occupancy_before + 1).min(tx.max_capacity());
                 self.metrics
                     .bg_high_water
                     .fetch_max(depth as u64, Ordering::Relaxed);
@@ -1149,10 +1151,10 @@ impl Materializer {
     fn check_queue_pressure(&self) {
         let fg_depth = self
             .fg_sender()
-            .map_or(0, |tx| FOREGROUND_CAPACITY - tx.capacity());
+            .map_or(0, |tx| tx.max_capacity() - tx.capacity());
         let bg_depth = self
             .bg_sender()
-            .map_or(0, |tx| BACKGROUND_CAPACITY - tx.capacity());
+            .map_or(0, |tx| tx.max_capacity() - tx.capacity());
         let episodes = &self.pressure_episodes;
         if fg_depth > FOREGROUND_CAPACITY * QUEUE_PRESSURE_NUMERATOR / QUEUE_PRESSURE_DENOMINATOR {
             if !episodes.fg_pressured.swap(true, Ordering::Relaxed) {
@@ -1330,10 +1332,10 @@ impl Materializer {
     pub async fn status_with_sync(&self, sync: SyncStatus) -> StatusInfo {
         let fg_depth = self
             .fg_sender()
-            .map_or(0, |tx| FOREGROUND_CAPACITY - tx.capacity());
+            .map_or(0, |tx| tx.max_capacity() - tx.capacity());
         let bg_depth = self
             .bg_sender()
-            .map_or(0, |tx| BACKGROUND_CAPACITY - tx.capacity());
+            .map_or(0, |tx| tx.max_capacity() - tx.capacity());
 
         let (last_materialize_at, time_since_last_materialize_secs) =
             self.last_materialize_timing();

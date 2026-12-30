@@ -1718,10 +1718,10 @@ async fn link_fetch_client_never_uses_the_system_proxy() {
     // -- Guard: the production client must connect to the host in the URL ---
     let guarded = super::shared_client().expect("shared client builds");
     let response = guarded.get(&target).send().await;
+    // The stub reports a connection before it answers it, so the answer above
+    // leaves nothing to wait for.
     assert!(
-        proxy_hits
-            .recv_timeout(std::time::Duration::from_secs(2))
-            .is_err(),
+        proxy_hits.try_recv().is_err(),
         "link-preview fetch was routed through the system proxy — that bypasses \
          SsrfGuardResolver entirely (#3317). Restore `.no_proxy()` in `shared_client`."
     );

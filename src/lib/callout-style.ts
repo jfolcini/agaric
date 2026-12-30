@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n'
+
 /**
  * The style a callout type renders in: one of the five `CALLOUT_CONFIG`
  * defines (`RichContentRenderer/context.ts`). Obsidian's types and aliases and
@@ -42,4 +44,11 @@ export function calloutStyle(type: string): CalloutStyle {
   const key = type.toLowerCase()
   // `hasOwn`, so a type named like an `Object.prototype` member is a note too.
   return Object.hasOwn(STYLE_OF_TYPE, key) ? (STYLE_OF_TYPE[key] as CalloutStyle) : 'note'
+}
+
+/** A callout's name on its card: the app's word for a style's own type, any other type itself, with a capital. */
+export function calloutLabel(type: string): string {
+  const style = calloutStyle(type)
+  if (type.toLowerCase() === style) return t(`callout.${style}`)
+  return type.charAt(0).toUpperCase() + type.slice(1)
 }

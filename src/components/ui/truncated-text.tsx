@@ -1,6 +1,6 @@
 /**
- * TruncatedText — one line of text cut with an ellipsis, whose full text shows
- * on hover when the line does not show all of it.
+ * TruncatedText — one line of text cut with an ellipsis, or more with a `line-clamp`,
+ * whose full text shows on hover when the box does not show all of it.
  *
  * The native `title` is banned in app code (`react/forbid-dom-props`): a
  * tap never shows it, and a title that repeats visible text is noise. This is
@@ -37,7 +37,7 @@ export type TruncatedTextProps = SpanProps &
   )
 
 function isCut(el: HTMLElement): boolean {
-  return el.scrollWidth > el.clientWidth
+  return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
 }
 
 function TruncatedText({

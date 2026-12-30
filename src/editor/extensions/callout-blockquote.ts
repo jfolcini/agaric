@@ -14,13 +14,14 @@
  * (the `-` / `+` after `[!TYPE]`) with it. The visible callout styling lives
  * in the static renderer (`RichContentRenderer`); in the editor the node
  * round-trips as a blockquote tagged with `data-callout-type`, and
- * `data-callout-style` names the style its type maps to for the editor's CSS.
+ * `data-callout-style` and `data-callout-label` name the style its type maps to
+ * and the word on its card for the editor's CSS.
  * The editor always shows a folded callout open.
  */
 
 import Blockquote from '@tiptap/extension-blockquote'
 
-import { calloutStyle } from '@/lib/callout-style'
+import { calloutLabel, calloutStyle } from '@/lib/callout-style'
 
 export const CalloutBlockquote = Blockquote.extend({
   addAttributes() {
@@ -31,7 +32,12 @@ export const CalloutBlockquote = Blockquote.extend({
         parseHTML: (element) => element.getAttribute('data-callout-type'),
         renderHTML: (attributes) => {
           const type = attributes['calloutType'] as string | null
-          return type ? { 'data-callout-type': type, 'data-callout-style': calloutStyle(type) } : {}
+          if (!type) return {}
+          return {
+            'data-callout-type': type,
+            'data-callout-style': calloutStyle(type),
+            'data-callout-label': calloutLabel(type),
+          }
         },
       },
       calloutFold: {
