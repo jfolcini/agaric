@@ -245,10 +245,12 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
         titleKey="blockContext.deleteConfirmTitle"
         confirmKey="action.moveToTrash"
         values={{ count }}
+        {...(inside > 0 && {
+          descriptionKey: 'blockContext.deleteConfirmInside',
+          descriptionValues: { count: inside },
+        })}
         onConfirm={() => actOnShares(shares, (share) => share.onBatchDelete())}
-      >
-        {inside > 0 && <p>{t('blockContext.deleteConfirmInside', { count: inside })}</p>}
-      </ConfirmDialog>
+      />
     </>
   )
 }

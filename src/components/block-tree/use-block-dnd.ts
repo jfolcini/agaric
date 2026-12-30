@@ -492,9 +492,8 @@ export function useBlockDnD({
         if (liftedLines.length > 0) moveToDay?.(liftedLines, day)
         else void moveTasks(liftedTasks, day)
       }
-      // Released over another day or nothing: no move in here, so restore the pre-drag focus
-      // (a successful move below restores focus on the dragged block instead). Not on a
-      // line that has left.
+      // Released over another day or nothing: no move in here, so restore the pre-drag focus.
+      // Not on a line that has left.
       if (day !== null || !over) {
         const edited = preDragFocusedIdRef.current
         const left =

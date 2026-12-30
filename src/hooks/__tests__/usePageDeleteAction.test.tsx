@@ -30,6 +30,8 @@ import {
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useNavigationStore } from '@/stores/navigation'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import { getRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -338,6 +340,19 @@ describe('the Undo of a page delete', () => {
     expect([live(PAGE), live(nested)]).toEqual([true, true])
     await waitFor(() => expect([chip(PAGE), chip(nested)]).toEqual(['active', 'active']))
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
+  })
+
+  it('is the only message: the page still on screen is not read again to say it is in the trash', async () => {
+    render(<PageBlockStoreProvider pageId={PAGE}>{null}</PageBlockStoreProvider>)
+    await act(async () => getPageStore(PAGE)?.getState().load())
+    useRecentPagesStore.getState().addRecentPage(PAGE, 'Getting Started')
+    mockedInvoke.mockClear()
+
+    await deletePage()
+
+    expect(mockedInvoke).not.toHaveBeenCalledWith('load_page_subtree', expect.anything())
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(getRecentPagesForSpace(SPACE)).toEqual([])
   })
 
   it('is what Ctrl+Z does next, which takes the message away', async () => {

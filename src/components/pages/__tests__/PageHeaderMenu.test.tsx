@@ -12,6 +12,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
+import { overlayBackHandler } from '@/stores/back-handlers'
 
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
@@ -946,7 +947,8 @@ describe('PageHeaderMenu sections on a phone', () => {
   it('drills into Export inside the sheet, and Back returns to the sections', async () => {
     const user = userEvent.setup()
     const onCopyAppLink = vi.fn()
-    renderMenu({ kebabOpen: true, onPrint: vi.fn(), onCopyAppLink })
+    const onKebabOpenChange = vi.fn()
+    renderMenu({ kebabOpen: true, onPrint: vi.fn(), onCopyAppLink, onKebabOpenChange })
     const sheet = screen.getByRole('dialog', { name: t('pageHeader.pageActions') })
     const menu = within(sheet).getByRole('menu', { name: t('pageHeader.pageActions') })
     await user.click(within(menu).getByRole('menuitem', { name: t('pageHeader.exportMenu') }))
@@ -971,6 +973,17 @@ describe('PageHeaderMenu sections on a phone', () => {
       expect(within(menu).getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toHaveFocus()
     })
     expect(within(menu).getByRole('menuitem', { name: 'Add alias' })).toBeInTheDocument()
+
+    // Android's Back steps out the same way, and then closes the menu.
+    const phoneBack = () => act(() => void overlayBackHandler())
+    await user.click(within(menu).getByRole('menuitem', { name: t('pageHeader.exportMenu') }))
+    phoneBack()
+    await waitFor(() => {
+      expect(within(menu).getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toHaveFocus()
+    })
+    expect(onKebabOpenChange).not.toHaveBeenCalled()
+    phoneBack()
+    expect(onKebabOpenChange).toHaveBeenCalledWith(false)
 
     await user.click(within(menu).getByRole('menuitem', { name: t('pageHeader.exportMenu') }))
     await user.click(within(menu).getByRole('menuitem', { name: t('pageHeader.copyAppLink') }))

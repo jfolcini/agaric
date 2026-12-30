@@ -123,6 +123,34 @@ const firstRow = (page: Page) =>
       ring: el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid',
     }))
 
+test.describe('Block menu width @editor', () => {
+  for (const [language, group] of [
+    ['en', 'Move & arrange'],
+    ['de', 'Verschieben & anordnen'],
+    ['es', 'Mover y organizar'],
+    ['fr', 'Déplacer et organiser'],
+    ['pt', 'Mover e organizar'],
+  ] as const)
+    test(`opening its widest group moves nothing in the rows above in ${language}`, async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      await openPage(page, PAGE)
+      await page.evaluate((l) => localStorage.setItem('agaric-language', l), language)
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('lang', language)
+      await page.getByTestId('block-static').nth(1).click({ button: 'right' })
+      const menu = page.locator('.block-context-menu')
+      const width = () => menu.evaluate((el) => (el as HTMLElement).offsetWidth)
+      const before = await width()
+
+      const row = menu.getByRole('menuitem', { name: group, exact: true })
+      await row.click()
+      await expect(row).toHaveAttribute('aria-expanded', 'true')
+      expect(await width()).toBe(before)
+    })
+})
+
 test.describe('Block menu opening focus @editor', () => {
   test('a right click after typing opens the menu without a ring on its first row', async ({
     page,

@@ -878,11 +878,11 @@ export function toggleWrap(open: string, close: string): Command {
       open === close
         ? before.split(open).length % 2 === 0
         : before.lastIndexOf(open) > before.lastIndexOf(close)
-    // In a run of an even number of `*`, bold's, there is no italic to take off.
+    // A run of an even number of `*` is bold's: no italic opens there.
     const stars = /\*+$/.exec(before)?.[0].length ?? 0
-    const wrapped =
-      before.endsWith(open) && after.startsWith(close) && !(open === '*' && stars % 2 === 0)
-    if (empty && opened && after.startsWith(close) && !before.endsWith(open)) {
+    const opensHere = before.endsWith(open) && !(open === '*' && stars % 2 === 0)
+    const wrapped = opensHere && after.startsWith(close)
+    if (empty && opened && after.startsWith(close) && !opensHere) {
       tr.setSelection(TextSelection.create(tr.doc, to + close.length))
     } else if (wrapped) {
       tr.delete(to, to + close.length).delete(from - open.length, from)

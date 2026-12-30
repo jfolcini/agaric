@@ -37,6 +37,8 @@ import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { clampText } from '@/lib/text-utils'
+import { getPageStore } from '@/stores/page-blocks'
+import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -185,10 +187,12 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         //
         // Cascade is space-less, see notifyPageRemoved.
         notifyPagesRemoved([canonicalSeedId], originSpaceId, cascadedPageIds)
+        // Deleted from a list it stays in the recents until it is followed (`page-blocks.ts`).
+        if (getPageStore(id) !== undefined) useRecentPagesStore.getState().removeRecentPage(id)
         // A trashed page must leave every tab, not just the one it was deleted from.
         useTabsStore.getState().removePages([canonicalSeedId, ...cascadedPageIds])
         // After `removePages`: the view that comes up then is to find the delete its newest change.
-        recordOffPage([id], op_refs)
+        recordOffPage([id], op_refs, { deleted: true })
         offerUndo(
           t('undo.deleted', { text: clampText(displayPageTitle(target.title), 40) }),
           op_refs,

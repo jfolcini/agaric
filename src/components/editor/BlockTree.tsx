@@ -138,7 +138,7 @@ import {
 } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
+import { foldEnd, foldsOnlyBeside, headingLevel, outlineOf } from '@/lib/section-fold'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import { requireActiveScope } from '@/lib/space-scope'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
@@ -1282,8 +1282,12 @@ export function BlockTree({
         return id
       }
       const isThere = (pageId: string | null) => 'id' in target && target.id === pageId
-      if (!isThere(rootParentId) && !(await moveOwnBlocks(ids, pick, leaveLink, createPage))) return
       const failed: string[] = []
+      if (!isThere(rootParentId) && !(await moveOwnBlocks(ids, pick, leaveLink, createPage))) {
+        // The page to make was not made: there is nowhere for the others to go.
+        if (!('id' in target)) return
+        failed.push(...ids)
+      }
       for (const share of others) {
         if (isThere(share.pageId) || (await share.onMoveTo(target, leaveLink))) continue
         failed.push(...share.selectedBlockIds)
@@ -1476,13 +1480,13 @@ export function BlockTree({
     },
     [handleFlush, handleZoomIn, pageStore, setFocused],
   )
-  // A childless heading's section stands beside it, not inside: a zoom would show an empty page.
+  // Not for the row's reference count: a heading's references list where it is zoomed into.
   const handleZoomKey = useCallback(
     (blockId: string) => {
-      if (foldableSet.has(blockId) && !hasChildrenSet.has(blockId)) return
+      if (foldsOnlyBeside(pageStore.getState().blocks, blockId)) return
       handleZoomFromRow(blockId)
     },
-    [foldableSet, hasChildrenSet, handleZoomFromRow],
+    [pageStore, handleZoomFromRow],
   )
   const handleZoomOutKey = useCallback(() => {
     zoomToRoot()

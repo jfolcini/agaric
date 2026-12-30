@@ -387,6 +387,9 @@ function asNamed(line: string): string {
   })
 }
 
+/** Marks a paste the app puts in itself, which has no `uiEvent` as ProseMirror's own has. */
+export const LANDED = 'pasteLanded'
+
 /** What the plain text of `data`, from elsewhere, is written in. */
 export const textSource = (data: DataTransfer): 'markdown' | 'text' =>
   data.getData('text/markdown') === '' ? 'text' : 'markdown'
@@ -425,7 +428,7 @@ export function pasteOneLine(
   // The default paste reads its signs again.
   const plain = source !== 'ours' && written === line
   if (plain && fragment.eq(Fragment.from(schema.text(line)))) return false
-  view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
+  view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)).setMeta(LANDED, true))
   return true
 }
 

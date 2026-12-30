@@ -509,7 +509,7 @@ export function PageHeaderMenu({
   const moveGroupId = useId()
   const exportGroupId = useId()
   const sectionRows = {
-    moveTo: { groupId: moveGroupId, firstRow: targets.map(moveId)[0] },
+    moveTo: { groupId: moveGroupId, firstRow: targets[0] && moveId(targets[0]) },
     exportMenu: { groupId: exportGroupId, firstRow: 'copyAppLink' },
   }
 
@@ -862,6 +862,12 @@ export function PageHeaderMenu({
         title={t('pageHeader.pageActions')}
         trigger={trigger}
         onCloseAutoFocus={onCloseAutoFocus}
+        // Android's Back, which comes as Escape, leaves the drilled-in rows first.
+        onEscapeKeyDown={(e) => {
+          if (drilled === undefined) return
+          e.preventDefault()
+          closeSection(drilled)
+        }}
       >
         <div {...menuProps}>{drilled ? drilledInto(drilled) : sections}</div>
       </MenuSheet>
