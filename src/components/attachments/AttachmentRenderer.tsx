@@ -62,14 +62,6 @@ function isMarkdownAttachment(att: Attachment): boolean {
   return name.endsWith('.md') || name.endsWith('.markdown') || name.endsWith('.txt')
 }
 
-export interface LightboxImage {
-  src: string
-  alt: string
-  fsPath: string
-  /** Optional caption (#212 item 3) — shown under the image in the lightbox. */
-  caption?: string | undefined
-}
-
 export interface AttachmentRendererProps {
   blockId: string
   attachments: Attachment[]
@@ -83,12 +75,10 @@ export interface AttachmentRendererProps {
   onImageWidthChange: (width: string) => void
   onImageAlignmentChange: (alignment: ImageAlignment) => void
   onImageCaptionChange: (caption: string) => void
-  /**
-   * Open the lightbox for `image`. `images` is the full set of loaded image
-   * attachments in this block (render order) so the lightbox can offer
-   * prev/next navigation.
-   */
-  onLightboxOpen: (image: LightboxImage, images: LightboxImage[]) => void
+  /** Open the lightbox at this image attachment. */
+  onLightboxOpen: (attachmentId: string) => void
+  /** An image's blob URL, `null` once it is gone: what the lightbox can show. Stable across renders. */
+  onImageUrlChange: (attachmentId: string, url: string | null) => void
   onPdfOpen: (url: string, filename: string, attachmentId: string) => void
 }
 
@@ -112,7 +102,7 @@ function AttachmentImage({
   onImageAlignmentChange,
   onImageCaptionChange,
   onLightboxOpen,
-  onUrlChange,
+  onImageUrlChange,
 }: {
   att: Attachment
   imageWidth: string
@@ -124,10 +114,8 @@ function AttachmentImage({
   onImageWidthChange: (width: string) => void
   onImageAlignmentChange: (alignment: ImageAlignment) => void
   onImageCaptionChange: (caption: string) => void
-  /** Open the lightbox at this image; receives this image's loaded blob URL. */
-  onLightboxOpen: (url: string) => void
-  /** Report this image's loaded blob URL (or null) to the parent registry. */
-  onUrlChange: (id: string, url: string | null) => void
+  onLightboxOpen: (attachmentId: string) => void
+  onImageUrlChange: (attachmentId: string, url: string | null) => void
 }): React.ReactElement {
   const { t } = useTranslation()
   // Viewport gate: don't read the attachment bytes over IPC
@@ -312,12 +300,12 @@ function AttachmentImage({
     [recordSaved, blockId, imageCaption, onImageCaptionChange, t],
   )
 
-  // The lightbox registry holds this URL only while this image holds its lease.
+  // The lightbox has this URL only while this image holds its lease.
   useEffect(() => {
     if (url === null) return
-    onUrlChange(att.id, url)
-    return () => onUrlChange(att.id, null)
-  }, [att.id, url, onUrlChange])
+    onImageUrlChange(att.id, url)
+    return () => onImageUrlChange(att.id, null)
+  }, [att.id, url, onImageUrlChange])
 
   if (error) {
     return (
@@ -428,7 +416,7 @@ function AttachmentImage({
           className="block cursor-pointer rounded-md border-0 bg-transparent p-0 hover:opacity-90 transition-opacity focus-ring-visible"
           onClick={(e) => {
             e.stopPropagation()
-            onLightboxOpen(url)
+            onLightboxOpen(att.id)
           }}
         >
           <img
@@ -723,57 +711,9 @@ export function AttachmentRenderer({
   onImageAlignmentChange,
   onImageCaptionChange,
   onLightboxOpen,
+  onImageUrlChange,
   onPdfOpen,
 }: AttachmentRendererProps): React.ReactElement | null {
-  // Registry of loaded image blob URLs, keyed by attachment id. Children report
-  // their URL as it loads/unloads; we read it (in attachment order) to build the
-  // lightbox image set on click so prev/next can cycle the whole block.
-  const urlsRef = useRef<Map<string, string>>(new Map())
-  const imageAttachments = useMemo(
-    () => attachments.filter((att) => att.mime_type.startsWith('image/')),
-    [attachments],
-  )
-
-  const handleUrlChange = useCallback((id: string, url: string | null) => {
-    if (url) urlsRef.current.set(id, url)
-    else urlsRef.current.delete(id)
-  }, [])
-
-  // Caption is a block-level property shared by the block's
-  // image(s); a non-empty caption doubles as the alt text (filename fallback).
-  const altFor = useCallback(
-    (att: Attachment) => imageCaption.trim() || att.filename,
-    [imageCaption],
-  )
-  const captionForLightbox = imageCaption.trim() || undefined
-
-  const buildImageSet = useCallback((): LightboxImage[] => {
-    const out: LightboxImage[] = []
-    for (const att of imageAttachments) {
-      const url = urlsRef.current.get(att.id)
-      if (url)
-        out.push({ src: url, alt: altFor(att), fsPath: att.fs_path, caption: captionForLightbox })
-    }
-    return out
-  }, [imageAttachments, altFor, captionForLightbox])
-
-  const handleImageClick = useCallback(
-    (att: Attachment, url: string) => {
-      // Build the full set for prev/next from the registry, but ensure the
-      // clicked image is present (its own loaded URL) even if the registry
-      // hasn't caught it yet, so the lightbox always opens on the right image.
-      const set = buildImageSet()
-      if (!set.some((img) => img.src === url)) {
-        set.push({ src: url, alt: altFor(att), fsPath: att.fs_path, caption: captionForLightbox })
-      }
-      onLightboxOpen(
-        { src: url, alt: altFor(att), fsPath: att.fs_path, caption: captionForLightbox },
-        set,
-      )
-    },
-    [onLightboxOpen, buildImageSet, altFor, captionForLightbox],
-  )
-
   // A recording's card comes first, then everything else in stored order.
   const recording = useMemo(() => groupRecording(attachments), [attachments])
   const chip = (att: Attachment) => <AttachmentFileChip att={att} onPdfOpen={onPdfOpen} />
@@ -811,8 +751,8 @@ export function AttachmentRenderer({
               onImageWidthChange={onImageWidthChange}
               onImageAlignmentChange={onImageAlignmentChange}
               onImageCaptionChange={onImageCaptionChange}
-              onLightboxOpen={(url) => handleImageClick(att, url)}
-              onUrlChange={handleUrlChange}
+              onLightboxOpen={onLightboxOpen}
+              onImageUrlChange={onImageUrlChange}
             />
           )
         }
