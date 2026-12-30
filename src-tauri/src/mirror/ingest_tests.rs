@@ -2231,6 +2231,22 @@ async fn a_space_turned_off_loses_its_unchanged_files_and_keeps_its_changed_ones
     );
 }
 
+/// A tick reads the settings, then takes the request for a full pass: a switch
+/// between the two gives its request to a tick that has the old spaces.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_space_switched_during_a_tick_is_followed_by_the_next() {
+    let mut fx = Fx::new().await;
+    fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+
+    for mirrored in [false, true] {
+        mirror_space(&fx, TEST_SPACE_ID, mirrored).await;
+        assert!(fx.state.take_synced().1, "the switch asks for a full pass");
+        fx.tick().await;
+        assert_eq!(fx.root.join(ALPHA).exists(), mirrored);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_file_in_an_unmirrored_space_folder_is_left_alone() {
     use crate::commands::tests::common::TEST_SPACE_B_ID;

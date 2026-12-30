@@ -1151,6 +1151,9 @@ impl Mirror {
             self.seen.refused_new.clear();
             self.seen.refused_renames.clear();
             self.unmirrored = unmirrored;
+            // The switch's own request may have gone to a tick that had already
+            // read the old spaces.
+            self.full_due = true;
         }
     }
 
