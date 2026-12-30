@@ -448,6 +448,7 @@ function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
 function tryOpenSettings(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'openSettings')) return false
   e.preventDefault()
+  closePalette()
   leaveUnsavedField()
   useNavigationStore.getState().setView('settings')
   return true

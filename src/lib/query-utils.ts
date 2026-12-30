@@ -128,6 +128,11 @@ export function parseQueryExpression(expr: string): {
   return { type: explicitType ?? 'unknown', params, propertyFilters, tagFilters }
 }
 
+/** Whether a block's `text` is a query, shown as its results rather than as text. */
+export function isQueryBlockText(text: string): boolean {
+  return text.startsWith('{{query ') && text.endsWith('}}')
+}
+
 /**
  * Whether a query from the builder takes the place of a block's `text`: nothing,
  * or a query. A block holding text keeps it, and the query goes into a new block
@@ -135,5 +140,5 @@ export function parseQueryExpression(expr: string): {
  */
 export function takesBuiltQuery(text: string): boolean {
   const held = text.trim()
-  return held === '' || (held.startsWith('{{query ') && held.endsWith('}}'))
+  return held === '' || isQueryBlockText(held)
 }

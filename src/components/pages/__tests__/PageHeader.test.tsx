@@ -39,7 +39,7 @@ import { writeText } from '@/lib/clipboard'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
-import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
+import { type PageAction, requestPageAction, TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
@@ -3390,6 +3390,50 @@ describe('PageHeader  header outlet migration', () => {
 // entry is hidden when the page itself is a space block (spaces can't
 // be nested inside other spaces).
 
+describe('PageHeader, asked by the command palette', () => {
+  const BLOCK_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  const ask = (action: PageAction) => act(async () => requestPageAction(action))
+  beforeEach(() => setupTagMock([]))
+
+  it.each(['Roadmap', `See [[${BLOCK_ID}]]`])('puts the caret in the title %j', async (title) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title={title} />)
+    await ask('rename')
+    await waitFor(() => {
+      const field = screen.getByRole('textbox', { name: 'Page title' })
+      expect(field).toHaveAttribute('contenteditable')
+      expect(field).toHaveFocus()
+    })
+  })
+
+  it.each([
+    ['add-alias', () => screen.findByLabelText('New alias input')],
+    ['add-tag', () => screen.findByPlaceholderText('Search or create tag...')],
+    ['properties', () => screen.findByRole('dialog', { name: 'Properties' })],
+    ['set-icon', () => screen.findByRole('dialog', { name: 'Page icon' })],
+    ['outline', () => screen.findByRole('dialog', { name: 'Outline' })],
+    ['delete', () => screen.findByRole('alertdialog')],
+  ] as const)('opens what the menu row opens for %s', async (action, shown) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask(action)
+    expect(await shown()).toBeInTheDocument()
+  })
+
+  it('copies the app link', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask('copy-app-link')
+    expect(mockedWriteText).toHaveBeenCalledExactlyOnceWith('agaric://page/PAGE_1')
+  })
+
+  it('opens the history of the page', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask('history')
+    expect(useNavigationStore.getState()).toMatchObject({
+      currentView: 'history',
+      pendingHistoryPage: { id: 'PAGE_1', title: 'My Page' },
+    })
+  })
+})
+
 describe('PageHeader Move to space (Phase 2)', () => {
   /**
    * Install an invoke mock for a page of the current space. Like the backend
@@ -3518,6 +3562,15 @@ describe('PageHeader Move to space (Phase 2)', () => {
       expect(mockedToastSuccess).toHaveBeenCalledWith(expect.stringMatching(/moved to Work/i))
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
+  })
+
+  it('moves to the space the command palette names', async () => {
+    setupPage()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    act(() => requestPageAction('move', SEED_IDS.SPACE_WORK))
+    await waitFor(() => {
+      expect(mockedToastSuccess).toHaveBeenCalledWith(expect.stringMatching(/moved to Work/i))
+    })
   })
 
   // Moving the CURRENTLY-VIEWED page used to reload the

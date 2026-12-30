@@ -13,6 +13,7 @@ import type { SearchBlockRow } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { t } from '@/lib/i18n'
 import { jaroWinkler } from '@/lib/jaro-winkler'
+import { holdsWithoutMarks, withoutMarks } from '@/lib/word-starts'
 
 /**
  * Merge the two FTS partitions into capped palette groups.
@@ -25,7 +26,7 @@ import { jaroWinkler } from '@/lib/jaro-winkler'
  *   ranked by the better of its title, its title without the folders, and its alias.
  * Groups are ordered by **4-band rule** (grouping"):
  *   exact title → prefix title → contains-in-title → content-only,
- *   tiebroken by the FTS-band + fuzzy blend score.
+ *   within a band the pages in `recentIds` first, then by the fuzzy score.
  * - Group count capped at `MAX_PAGE_GROUPS` (8).
  * - Matches per group capped at `MAX_MATCHES_PER_GROUP` (2); surplus
  *   surfaces as a "+N more" pill row.
@@ -39,6 +40,7 @@ export function mergeAndRankGroups(
   query: string,
   pageTitles: Readonly<Record<string, string>>,
   aliases: readonly AliasRow[] = [],
+  recentIds: ReadonlySet<string> = new Set(),
 ): PaletteGroup[] {
   const groups = new Map<string, PaletteGroup>()
   const order: string[] = []
@@ -92,7 +94,8 @@ export function mergeAndRankGroups(
   for (const id of order) {
     const g = groups.get(id)
     if (g == null) continue
-    g.score = scoreGroup(g, lower)
+    // Less than a band is worth, more than the letters within one.
+    g.score = scoreGroup(g, lower) + (recentIds.has(id) ? 0.35 : 0)
   }
 
   const orderedIds = [...order].toSorted((a, b) => {
@@ -127,12 +130,15 @@ function scoreGroup(group: PaletteGroup, lowerQuery: string): number {
   return group.alias === undefined ? byTitle : Math.max(byTitle, scoreName(group.alias, lowerQuery))
 }
 
+function bandOf(name: string, query: string): number {
+  if (name === query) return 4
+  if (name.startsWith(query)) return 3
+  return name.includes(query) ? 2 : 1
+}
+
 function scoreName(name: string, lowerQuery: string): number {
-  const title = name.toLowerCase()
-  let band: number
-  if (title === lowerQuery) band = 4
-  else if (title.startsWith(lowerQuery)) band = 3
-  else if (title.includes(lowerQuery)) band = 2
-  else band = 1
+  const band = holdsWithoutMarks(name, lowerQuery)
+    ? bandOf(withoutMarks(name), withoutMarks(lowerQuery))
+    : bandOf(name.toLowerCase(), lowerQuery)
   return 0.7 * band + 0.3 * jaroWinkler(name, lowerQuery)
 }
