@@ -420,6 +420,7 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
     await waitForBoot(page)
     const { pageId } = await seedPage(page, 'Dropped early', [[0, 'Read this today']])
     await openPageByTitle(page, 'Dropped early')
+    await expect(page.getByTestId('block-static')).toHaveText('Read this today')
     await addDragSource(page, '', 'only ')
     const { height } = page.viewportSize() ?? { height: 0 }
 
