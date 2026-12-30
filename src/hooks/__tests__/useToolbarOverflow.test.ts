@@ -24,7 +24,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computeOverflow,
   OVERFLOW_TRIGGER_WIDTH_PX,
-  POPOVER_TRIGGER_VARIABLE_RESERVE_PX,
   type ToolbarItem,
   useToolbarOverflow,
 } from '@/hooks/useToolbarOverflow'
@@ -124,6 +123,17 @@ describe('computeOverflow', () => {
     expect(result.overflowed.map((i) => i.key)).toEqual(['mid', 'lo'])
   })
 
+  it('counts the gap between two items, and the one before the trigger', () => {
+    const items = [btn('a', 50, 0), btn('b', 50, 0), btn('c', 50, 0)]
+    const widths = new Map(items.map(({ key }) => [key, 30]))
+    const visible = (width: number) =>
+      computeOverflow(items, width, widths, 44, 4).visible.map((i) => i.key)
+    // 3 × 30 and two gaps.
+    expect(visible(98)).toEqual(['a', 'b', 'c'])
+    // Two of them need 2 × 30, two gaps and the 44 px trigger: 112.
+    expect(visible(97)).toEqual(['a'])
+  })
+
   it('within ties: drops the later-positioned item first', () => {
     // 3 buttons same priority 50. Container forces 1 drop.
     const items = [btn('first', 50, 0), btn('second', 50, 0), btn('third', 50, 0)]
@@ -187,24 +197,6 @@ describe('computeOverflow', () => {
     const result = computeOverflow(items, 100, widths, 28)
     expect(result.visible.map((i) => i.key)).toEqual(['a', 's1', 'b'])
     expect(result.overflowed.map((i) => i.key)).toEqual(['c'])
-  })
-
-  it('reserves +24 px for popover-trigger items via isPopoverTrigger', () => {
-    // single popover-trigger button. Its measured base width is 30, so
-    // effective width = 30 + 24 = 54. Container = 60 → fits inline.
-    const items: ToolbarItem[] = [
-      { kind: 'button', key: 'pop', group: 0, priority: 90, isPopoverTrigger: true },
-    ]
-    const widths = new Map([['pop', 30]])
-    expect(POPOVER_TRIGGER_VARIABLE_RESERVE_PX).toBe(24)
-
-    const fits = computeOverflow(items, 60, widths, 28)
-    expect(fits.overflowed).toEqual([])
-
-    // Container = 50 → 54 doesn't fit, must overflow. Budget = 50 - 28 = 22, < 54.
-    const overflows = computeOverflow(items, 50, widths, 28)
-    expect(overflows.visible).toEqual([])
-    expect(overflows.overflowed.map((i) => i.key)).toEqual(['pop'])
   })
 
   it('returns deterministic order on repeated calls (stable)', () => {

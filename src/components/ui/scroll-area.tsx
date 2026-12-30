@@ -88,6 +88,26 @@ const ScrollArea = ({
 }
 ScrollArea.displayName = 'ScrollArea'
 
+/**
+ * A view's one long list, in a view that is a `flex flex-1 flex-col`. It is as tall as its rows,
+ * and scrolls where they need more than the room the rest of the view leaves, so the page around
+ * it does not scroll too. In a low window it keeps 16rem, and the page scrolls. The basis is 0 for
+ * the rows not to count in the page's height; without a set minimum they would, and a virtualized
+ * list would mount them all.
+ */
+const ViewListScrollArea = ({
+  hasRows = true,
+  ...props
+}: ScrollAreaProps & {
+  /** Without rows it asks for no room: the view's empty state stands in its place. */
+  hasRows?: boolean | undefined
+}) => (
+  <div className={cn('flex flex-[1_1_0px] flex-col', hasRows ? 'min-h-64' : 'min-h-0')}>
+    <ScrollArea {...props} />
+  </div>
+)
+ViewListScrollArea.displayName = 'ViewListScrollArea'
+
 const ScrollBar = ({
   ref,
   className,
@@ -123,4 +143,4 @@ ScrollBar.displayName = 'ScrollBar'
  */
 const SCROLL_ONLY_WHEN_WIDER = { style: { overflowX: 'auto' } } as const
 
-export { SCROLL_ONLY_WHEN_WIDER, ScrollArea, ScrollBar }
+export { SCROLL_ONLY_WHEN_WIDER, ScrollArea, ScrollBar, ViewListScrollArea }

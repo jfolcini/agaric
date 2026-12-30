@@ -63,7 +63,7 @@ export interface GroupItem {
  * keeps the taps there.
  */
 export const GROUP_HEADER_CLASS =
-  '[&>:first-child]:mr-[calc(var(--block-task-shift)-1.6875rem)] coarse:[&>:first-child]:relative coarse:[&>:first-child]:z-1 coarse:[&>:first-child]:mr-[calc(var(--block-task-shift)-2.5rem)] flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
+  '[&>:first-child]:mr-[calc(var(--block-task-shift)-1.6875rem)] coarse:[&>:first-child]:relative coarse:[&>:first-child]:z-2 coarse:[&>:first-child]:mr-[calc(var(--block-task-shift)-2.5rem)] flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
 
 /**
  * A group's rows, inset so their text starts under the header's title and ends
@@ -71,6 +71,13 @@ export const GROUP_HEADER_CLASS =
  */
 export const GROUP_LIST_CLASS =
   '@container/task-list mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
+
+/**
+ * A reference row's text: two lines, so the link it is listed for shows where it stands
+ * far into its line. A block reference reaches a little below its line, which the padding
+ * keeps from being clipped; more would show the top of one on a third line.
+ */
+export const REFERENCE_TEXT_CLASS = 'line-clamp-2 bidi-plaintext pb-[0.1em] -mb-[0.1em]'
 
 export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** The groups to render */
@@ -250,7 +257,11 @@ function CollapsibleGroupListInner<G extends GroupItem>({
               {group.page_id === '' ? (
                 <span className="flex-1 min-w-0 text-left">{titleText}</span>
               ) : (
-                <PageLink pageId={group.page_id} title={title} className="flex-1 min-w-0 text-left">
+                <PageLink
+                  pageId={group.page_id}
+                  title={title}
+                  className="flex-1 min-w-0 text-left touch-hit-area"
+                >
                   {titleText}
                 </PageLink>
               )}

@@ -49,16 +49,17 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 
 ## What the user sees
 
-- **Sidebar Sync row** (footer, above Settings), with the sync state in words beside its label; in the desktop icon rail it folds to an icon and the state moves to the tooltip.
+- **Sidebar Sync row** (footer, above Settings), with the sync state in a word or two beside its label; the whole sentence, such as *Last synced 5m ago*, is in the tooltip and read out by a screen reader.
+  In the desktop icon rail the row folds to an icon.
   On a phone the drawer button carries a coloured dot once a device is paired:
-  - *Last synced 5m ago*, green dot: idle.
+  - *5m ago*, green dot: idle, and when it last synced; *Never* until a first sync has finished.
   - *Syncing...*, spinning glyph, amber dot: syncing now.
   - *Failed* in red, with an alert glyph and the error in the tooltip, red dot: last attempt failed.
     A toast says so only when you pressed Sync.
-  - *Waiting for Pixel 8, last synced 2h ago*, grey dot: the other device is away (off, asleep or on another network).
+  - *Waiting*, grey dot: the other device is away (off, asleep or on another network); the tooltip names it: *Waiting for Pixel 8, last synced 2h ago*.
     This is not a failure.
     For a few minutes after a device leaves, it may still show as *Failed*.
-  - *No devices paired*: nothing to sync with yet.
+  - No word: no device is paired; the tooltip says *No devices paired*.
   - *Offline*, strikethrough WiFi, grey dot: offline.
 - **"Last synced N ago"** survives a restart: it is the last sync stored with the paired devices, not *Never synced*.
 - **Settings › Sync & devices**, at the top once a device is paired: the overall sync state, the last successful sync, and the number of devices.

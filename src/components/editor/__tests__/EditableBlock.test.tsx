@@ -99,21 +99,27 @@ vi.mock('@/components/editor/StaticBlock', () => ({
     content,
     onFocus,
     onMouseDown,
+    isDragOver,
     onDragOver,
+    onDragLeave,
     onDrop,
   }: {
     blockId: string
     content: string
     onFocus: (id: string) => void
     onMouseDown?: MouseEventHandler<HTMLDivElement>
+    isDragOver?: boolean
     onDragOver?: DragEventHandler<HTMLDivElement>
+    onDragLeave?: DragEventHandler<HTMLDivElement>
     onDrop?: DragEventHandler<HTMLDivElement>
   }) => (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mirrors StaticBlock's passive container
     <div
       data-testid={`static-root-${blockId}`}
+      data-lit={isDragOver}
       onMouseDown={onMouseDown}
       onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
       <button
@@ -2284,6 +2290,36 @@ describe('EditableBlock', () => {
       )
     })
 
+    it('attaches a file dropped on a block at rest, which is lit while it is held over', async () => {
+      render(
+        <EditableBlock
+          blockId="B1"
+          content="hello"
+          isFocused={false}
+          rovingEditor={makeRovingEditor() as never}
+        />,
+      )
+      const dataTransfer = { types: ['Files'], files: [makeFile('test.png', 'image/png')] }
+      const block = screen.getByTestId('static-root-B1')
+
+      expect(fireEvent.dragOver(block, { dataTransfer })).toBe(false)
+      expect(block).toHaveAttribute('data-lit', 'true')
+      fireEvent.dragLeave(block, { relatedTarget: document.body })
+      expect(block).toHaveAttribute('data-lit', 'false')
+
+      fireEvent.dragOver(block, { dataTransfer })
+      fireEvent.drop(block, { dataTransfer })
+      expect(block).toHaveAttribute('data-lit', 'false')
+      await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledTimes(1))
+      expect(mockAddAttachmentWithBytes).toHaveBeenCalledWith(
+        'B1',
+        'test.png',
+        'image/png',
+        CONTENT_BASE64,
+      )
+      expect(mockEdit).not.toHaveBeenCalled()
+    })
+
     it('shows success toast after file drop', async () => {
       render(
         <EditableBlock
@@ -2534,16 +2570,18 @@ describe('EditableBlock', () => {
      */
     function makeChainEditor(): {
       editor: unknown
+      focus: ReturnType<typeof vi.fn>
       insertImage: ReturnType<typeof vi.fn>
     } {
+      const focus = vi.fn(() => chain)
       const insertImage = vi.fn(() => chain)
       const chain = {
-        focus: vi.fn(() => chain),
+        focus,
         insertImage,
         run: vi.fn(() => true),
       }
       const editor = { chain: vi.fn(() => chain) }
-      return { editor, insertImage }
+      return { editor, focus, insertImage }
     }
 
     it('inserts an inline image node referencing the new attachment on image drop', async () => {
@@ -2656,6 +2694,26 @@ describe('EditableBlock', () => {
         expect(useUndoStore.getState().pages.get('PAGE_1')?.undoStack ?? []).toHaveLength(steps)
       },
     )
+
+    it.each([
+      ['takes the focus nothing has', false, 1],
+      ['leaves the focus in the field it is in', true, 0],
+    ])('a picture put in the text %s', async (_what, elsewhere, taken) => {
+      const { editor, focus } = makeChainEditor()
+      const field = document.createElement('input')
+      document.body.append(field)
+      onTestFinished(() => field.remove())
+      if (elsewhere) field.focus()
+      await processFileAttachments(
+        [makeFile('shot.png', 'image/png')],
+        'PAGE_1',
+        'BLK_1',
+        ((key: string) => key) as never,
+        { editor: editor as never, activeBlockId: 'BLK_1' },
+      )
+      expect(mockToastSuccess).toHaveBeenCalledTimes(1)
+      expect(focus).toHaveBeenCalledTimes(taken)
+    })
 
     it('does NOT insert an inline node for a non-image file', async () => {
       const { editor, insertImage } = makeChainEditor()

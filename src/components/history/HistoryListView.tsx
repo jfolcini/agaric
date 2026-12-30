@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { HistoryListItem } from '@/components/HistoryListItem'
 import { listCardVariants } from '@/components/ui/list-item'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ViewListScrollArea } from '@/components/ui/scroll-area'
 import { entryKey, isRevertible } from '@/hooks/useHistorySelection'
 import type { DiffSpan, HistoryEntry } from '@/lib/bindings'
 import { deletedBlockId } from '@/lib/history-utils'
@@ -126,20 +126,15 @@ export function HistoryListView({
   return (
     <>
       {entries.length > 0 && (
-        <ScrollArea
+        <ViewListScrollArea
           // The touch padding keeps the last row off the bottom corner, so that
-          // corner stays round under the cursor. On a touch screen the list is
-          // also shorter by the view's bottom padding (`--phone-nav-h` with the
-          // pane's gutter) and the ↑/↓ pill's row under it (4.5rem): the view
-          // then fits without scrolling and the pill, sticky only once the view
-          // scrolls, sits under the list instead of over its last row. Never
-          // under 12rem: on a landscape phone that sum is the whole screen.
+          // corner stays round under the cursor.
           className={cn(
             listCardVariants(),
             'coarse:[&:has(.list-cursor:last-child)]:rounded-es-lg',
           )}
           viewportRef={listRef}
-          viewportClassName="history-list p-0 m-0 focus:outline-none max-h-[calc(100dvh-220px)] coarse:max-h-[max(12rem,calc(100dvh-220px-var(--pane-gutter)-var(--phone-nav-h)-4.5rem-var(--safe-area-bottom)))] coarse:pb-16"
+          viewportClassName="history-list p-0 m-0 focus:outline-none coarse:pb-16"
           // ARIA grid pattern for history list — no semantic HTML
           // equivalent for a non-tabular interactive grid. Lives on the
           // scroll viewport (the focusable element keyboard nav drives).
@@ -187,7 +182,7 @@ export function HistoryListView({
               )
             })}
           </div>
-        </ScrollArea>
+        </ViewListScrollArea>
       )}
 
       <LoadMoreButton

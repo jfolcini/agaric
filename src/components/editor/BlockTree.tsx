@@ -26,7 +26,6 @@ import {
 } from '@dnd-kit/core'
 import type React from 'react'
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -120,6 +119,7 @@ import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { listStyleForBlockType, listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -147,10 +147,10 @@ import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker loads on first use, not boot.
-const BlockDatePicker = lazy(() =>
+const BlockDatePicker = lazyPart(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
 )
-const BlockTablePicker = lazy(() =>
+const BlockTablePicker = lazyPart(() =>
   import('@/components/block-tree/BlockTablePicker').then((m) => ({
     default: m.BlockTablePicker,
   })),

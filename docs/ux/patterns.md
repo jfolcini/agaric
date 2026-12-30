@@ -20,6 +20,7 @@
   A change the user can already see where they are looking needs none; one that is off-screen, invisible (clipboard, a saved file), destructive or undoable does.
   Ongoing state (syncing, offline, last synced) belongs to its status indicator, never a toast (#6870).
   A toast that can recur passes a fixed `id`, so a burst updates one toast, and names one item or counts several, never lists them.
+  It covers neither the line being written nor the toolbar over the keyboard: `Toaster`'s `onShown` scrolls the caret clear (`uncoverCursor`).
   Use `notify()` (wraps sonner) — never call sonner directly.
   Standard durations are defined in `src/lib/notify.ts` (short for ops feedback, longer for Undo / warnings).
   A message with *Undo* is raised with `offerUndo` (`src/hooks/undo-message.ts`), or `notify.undo` for a change that is no op: it names the one thing (`shownText`) or counts several, stays 8 seconds, and goes once its change is undone.
@@ -51,6 +52,8 @@
   Each has a `deleted` variant.
 - **Scroll areas.**
   Use the `ScrollArea` primitive for any scroller that needs styled scrollbars on touch (coarse pointers get a thicker thumb).
+  A view that is one long list uses `ViewListScrollArea` in a `flex flex-1 flex-col` view: the list takes the room the rest of the view leaves and is the only thing that scrolls.
+  Never cap such a list with a number of pixels.
   With a mouse the page's own scrollbar is 10 px wide and stands in the pane's margin (`controls.css`), so the text keeps its place under the header, which is outside the scroller.
 - **Overlays go through the Radix primitives** in `src/components/ui/` (`Popover`, `Dialog`, `Tooltip`, …), never a hand-rolled one.
   `@floating-ui/dom` (`computePosition` + `offset() + flip() + shift()`) is for DOM created outside React, such as the editor's suggestion popups (`src/editor/suggestion-renderer.ts`); never hand-roll coordinate math.

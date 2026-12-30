@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
-import { ownCopy, pastedInput, rememberCut } from '@/editor/pasted-input'
+import { ownCopy, pastedFiles, pastedInput, rememberCut } from '@/editor/pasted-input'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import { logger } from '@/lib/logger'
 
@@ -96,5 +96,24 @@ describe('anything else', () => {
       'title: x',
       '---',
     ])
+  })
+})
+
+describe('pastedFiles', () => {
+  const picture = new File(['x'], 'image.png', { type: 'image/png' })
+  const paste = (html: string, files: File[]) =>
+    ({
+      files,
+      getData: (type: string) => (type === 'text/html' ? html : 'x'),
+    }) as unknown as DataTransfer
+
+  it('are the files, beside text alone or the HTML of a picture', () => {
+    expect(pastedFiles(paste('', [picture]))).toEqual([picture])
+    expect(pastedFiles(paste('<img src="https://x.example/a.png">', [picture]))).toEqual([picture])
+  })
+
+  it('are none beside HTML that holds text, as the picture Excel gives of its cells', () => {
+    expect(pastedFiles(paste('<table><tr><td>Bread</td></tr></table>', [picture]))).toEqual([])
+    expect(pastedFiles(paste('', []))).toEqual([])
   })
 })

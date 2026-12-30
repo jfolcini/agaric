@@ -494,6 +494,8 @@ test.describe('More’s Attach file… @attachments @editor @mobile', () => {
         .tap()
       const chooser = await opened
       expect(chooser.isMultiple()).toBe(true)
+      // Once it has faded out the menu gives the focus back to the editor.
+      await expect(page.getByTestId('toolbar-overflow-menu')).toHaveCount(0)
       const buffer = await drawnPng(page, 40, 30)
       await chooser.setFiles(names.map((name) => ({ name, mimeType: 'image/png', buffer })))
     }

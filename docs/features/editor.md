@@ -96,6 +96,7 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **Add a link**: select text and press `Ctrl+K` (or the bubble's link button), then enter the URL.
 - **Paste a URL** to make it a link: over selected text the text becomes its label, otherwise the URL is its own label.
+  Two URLs, or a URL with words after it, paste as the text they are, each URL a link.
   A URL you type becomes a link too, without the punctuation after it, once the caret leaves it.
   Correct a link that reads as its own address and it opens the corrected one.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
@@ -193,6 +194,7 @@ Page kebab → *Edit as Markdown*, or the *Edit as Markdown* link in page mode's
 A task writes its priority, dates and repeat rule as Obsidian Tasks signifiers at the end of its line (`- [ ] text ⏫ 🔁 every week 📅 2026-10-05`), as the export does.
 Every line shows its Markdown exactly as typed, with no formatting applied.
 The title and attachments are not in it.
+It opens at the block you were at, the one with the caret or else the one at the top of the view, and closing it goes back to the block; *Save* and *Cancel* stay at the bottom of the view, and on touch in the toolbar.
 
 - **Each line keeps its block**: moving a block's lines (cut and paste, or drag) moves the block, deleting them deletes it, and joining two blocks keeps the first.
   A copy pasted, and lines pasted from elsewhere, are new blocks.
@@ -214,7 +216,7 @@ The title and attachments are not in it.
   A value holding a line break is shown as a quoted string (`note:: "two\nlines"`).
 - **Page properties, aliases and tags** are the front matter at the top (`---`, `aliases: [a, b]`, `tags: [a, b]`, `key: value`, `---`), the form Obsidian and the export use; Logseq's `key:: value` lines above the first block are read too.
   Save writes what changed, so a key you delete is deleted; keys the property table hides are not shown and are kept.
-- **A refused save names the line** (`line N: …`) and selects it.
+- **A refused save names the line** (`line N: …`) and selects it; the reason stays in view at the foot of the window, above the toolbar on a phone.
 - **Syntax from other tools** (Logseq highlights, LaTeX delimiters, Obsidian embeds) in a block you change is converted as import converts it; blocks you leave alone keep their text.
 - **Links**: `[[Page]]` and `#tag` resolve in the page's space by title ignoring case, then by alias, else the save creates them.
   `[[Page|label]]` links `Page`, shows `label`, and follows a rename.
@@ -227,7 +229,7 @@ The title and attachments are not in it.
 - **Page** (`Ctrl+E`) switches to page mode, saving a changed buffer first as Save does; if that save asks or fails, the buffer stays open.
   On a page over page mode's block limit, *Page* is disabled and says why.
 - **Edit, Preview and Changes** above the buffer switch what shows: *Preview* renders the buffer as the page would show it, and *Changes* is its line diff against the page as loaded.
-  *Save* counts the changes and is off while there are none.
+  *Save* counts the changes, on a phone's toolbar without the number, and is off while there are none.
 - **A save leaves a report** with *Undo*, which reverts the whole save while it is still the page's latest change.
   A save that deleted blocks, created pages or tags (listed, so a typo in a `[[Name]]` shows), or saved something differently than written keeps its report until you dismiss it.
 - **If the page changed elsewhere** (another device, an agent, another tab) since you opened the buffer, Save lists what changed there instead of saving.
@@ -329,6 +331,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
+  A drop needs no click first: the line under the pointer shows a ring and takes the file.
+  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
@@ -367,7 +371,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
   It is not offered in page mode.
-  *New meeting* in the command palette opens the same dialog, dated today, and links the meeting from that day's journal.
+  *New meeting* in the command palette opens the same dialog, dated today, links the meeting from that day's journal, and opens the meeting's page with the caret in its first empty line; the toast's Undo leaves the page too.
   The dialog opens on the template the last meeting in the space was made from on this device.
   A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
 - **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments.
@@ -482,6 +486,9 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
   Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
+  A line break at the end of a copied line is left out.
+- **A middle click on Linux** pastes the text selected last, in any program, where you click in the line you are writing in, or anywhere in page mode.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
   With blocks selected they go below the selection.

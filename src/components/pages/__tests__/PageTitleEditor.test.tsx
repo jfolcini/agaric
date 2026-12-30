@@ -36,6 +36,32 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+describe('a paste in the title', () => {
+  const execCommand = vi.fn()
+
+  function paste(text: string): boolean {
+    Object.assign(document, { execCommand })
+    render(<PageTitleEditor {...defaultProps} />)
+    return fireEvent.paste(screen.getByRole('textbox'), {
+      clipboardData: { getData: (type: string) => (type === 'text/plain' ? text : '<h1>x</h1>') },
+    })
+  }
+
+  it.each([
+    ['lines', 'Meeting notes\r\n\r\nNovember  review\n', 'Meeting notes November review'],
+    ['cells', 'Bread\t2\nMilk\t1\n', 'Bread 2 Milk 1'],
+    ['a word with a space before it', ' today', ' today'],
+  ])('puts %s in as one line of plain text', (_, text, line) => {
+    expect(paste(text)).toBe(false)
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith('insertText', false, line)
+  })
+
+  it('leaves the title as it is when a picture is copied', () => {
+    expect(paste('')).toBe(false)
+    expect(execCommand).not.toHaveBeenCalled()
+  })
+})
+
 describe('PageTitleEditor rendering', () => {
   it('renders the title in a textbox', () => {
     render(<PageTitleEditor {...defaultProps} />)

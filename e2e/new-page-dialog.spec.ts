@@ -52,6 +52,16 @@ test.describe('New page dialog (desktop) @pages @editor @mobile @search @setting
     await waitForBoot(page)
   })
 
+  test('Enter right after a folder’s + makes a page with a name in it', async ({ page }) => {
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(page, 'Garden/Beds')
+    await navigateToView(page, 'Pages')
+    await page.getByRole('button', { name: /^Create page under Garden/ }).click()
+    await expect(titleInput(page)).toHaveValue('Garden/')
+    await titleInput(page).press('Enter')
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Garden/Untitled')
+  })
+
   test('the Pages view leads with search, focused, and New page creates through the dialog', async ({
     page,
   }) => {
@@ -203,13 +213,15 @@ test.describe('New page dialog (desktop) @pages @editor @mobile @search @setting
   test('what is typed in the palette opened over the new page goes there @mock-only', async ({
     page,
   }) => {
-    await setMockLatency(page, 150)
+    // Once the page's first line is being edited, Ctrl+K is its link instead.
+    await setMockLatency(page, 600)
     await page.keyboard.press('Control+n')
     await expect(titleInput(page)).toBeFocused()
     await page.keyboard.type('Weekend trip')
     await page.keyboard.press('Enter')
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
-    await page.keyboard.press('Control+k')
+    // Not Ctrl+K: once the new block has the caret, that is the link key.
+    await page.keyboard.press('Control+o')
     const search = page.getByRole('dialog').getByRole('combobox')
     await expect(search).toBeFocused()
     await page.keyboard.type('Quick')

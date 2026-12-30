@@ -3,7 +3,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
+import { pasteIntoTitle, PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { cn } from '@/lib/utils'
@@ -41,7 +41,7 @@ const TITLE_CLASS = cn(
 )
 
 /** The view's one heading. The text box sits in it, since a role on it would hide its own. */
-const HEADING_CLASS = 'flex-1 min-w-48'
+const HEADING_CLASS = 'flex-auto min-w-0'
 
 export function PageTitleEditor({
   title,
@@ -74,6 +74,11 @@ export function PageTitleEditor({
             suppressContentEditableWarning
             className={TITLE_CLASS}
             onInput={onInput}
+            // The webview's own paste brings its lines and cells as elements, whose text runs together.
+            onPaste={(e) => {
+              e.preventDefault()
+              pasteIntoTitle(e.clipboardData.getData('text/plain'))
+            }}
             onBlur={(e) => {
               // Its own menu and picker give the focus back: saved here, the title would lose a
               // space typed before what they insert.
@@ -92,7 +97,7 @@ export function PageTitleEditor({
 
   // Rich display mode: render parsed title with pill chips
   return (
-    <div className="relative group flex flex-1 items-center">
+    <div className="relative group flex flex-auto min-w-0 items-center">
       <h1 className={HEADING_CLASS}>
         <div
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- rich display surface hosting parsed pill chips; <input>/<textarea> cannot render that markup

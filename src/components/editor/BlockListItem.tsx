@@ -16,7 +16,7 @@
 
 import { CalendarDays } from 'lucide-react'
 import type React from 'react'
-import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { openLinkTarget } from '@/components/block-tree/use-block-navigate-to-link'
@@ -55,6 +55,7 @@ import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichCont
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { getPageDisplayName } from '@/lib/page-display'
@@ -66,7 +67,7 @@ import { useTabsStore } from '@/stores/tabs'
 
 // Lazy: react-day-picker loads when a row's date first opens, not with every
 // agenda/due-panel row.
-const DateEditor = lazy(() =>
+const DateEditor = lazyPart(() =>
   import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
 

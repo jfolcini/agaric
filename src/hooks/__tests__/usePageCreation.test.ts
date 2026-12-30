@@ -87,6 +87,18 @@ describe('usePageCreation', () => {
     expect(created).toEqual({ id: 'OLD', title: 'My Page', isNew: false })
   })
 
+  it('takes the first free Untitled in the folder for a name that ends in a slash', async () => {
+    mockedCreate.mockResolvedValue('NEW')
+    const taken = new Set(['Garden/Untitled', 'Garden/Untitled 2'])
+    mockedResolve.mockImplementation((title: string) =>
+      Promise.resolve({ title, page_id: taken.has(title) ? 'OLD' : null }),
+    )
+
+    const { created } = await create('Garden/ ')
+
+    expect(created).toEqual({ id: 'NEW', title: 'Garden/Untitled 3', isNew: true })
+  })
+
   // Another page's alias refuses the create.
   it('maps a name another page holds to the duplicate-name message', async () => {
     mockedCreate.mockRejectedValue({

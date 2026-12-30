@@ -71,6 +71,8 @@ const TOASTER_REACT_ONLY_PROPS = new Set([
   'swipeDirections',
 ])
 
+export const useSonner = () => ({ toasts: [] })
+
 // Stub component exports so `import { Toaster } from 'sonner'` in app code
 // doesn't crash when resolved through the mock. Accepts ref as a prop so that
 // the UI wrapper in `src/components/ui/sonner.tsx` (which forwards its ref to

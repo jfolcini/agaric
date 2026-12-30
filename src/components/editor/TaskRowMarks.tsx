@@ -9,7 +9,7 @@
  */
 
 import type React from 'react'
-import { lazy, memo, Suspense, useCallback, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip, dateChipName, type DateKind } from '@/components/common/DateChip'
@@ -18,12 +18,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { type RowTask, setRowTaskPriority } from '@/hooks/block-value-write'
 import { useToday } from '@/hooks/useToday'
 import type { BlockRow } from '@/lib/bindings'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { nextPriorityLevel } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 // Lazy: react-day-picker loads when a date first opens, not with every task list.
-const DateChipEditor = lazy(() =>
+const DateChipEditor = lazyPart(() =>
   import('@/components/properties/DateChipEditor').then((m) => ({ default: m.DateChipEditor })),
 )
 

@@ -14,6 +14,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
+  The folder then stands in place of your own filter chips; they are back when you close its chip or leave *Pages*.
   A `+` on a folder creates a page in it through the New page dialog.
 - **A page's menu**: right-click a row for *Open in new tab*, *Bookmark*, *Copy link*, *Rename*, *Move to space…* and *Delete*, or on a touch phone hold it, where *Select* comes first.
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
@@ -30,6 +31,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it; `Esc` gives the old one back.
   When it failed for another reason than the title, the message offers *Retry*.
   A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
+  What you paste into a title becomes one line of plain text.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
@@ -46,6 +48,7 @@ A title typed and not used is there the next time the dialog opens; *Cancel* cle
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
 In a space with [templates](templates.md), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
-Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
+Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`, and one that ends in a `/` the first free one in that folder.
+Here and in a rename, spaces around a `/` and empty parts of the path are dropped.
 You can write on straight away: what you type while the page is being made becomes its first line.
 A folder's `+`, here or in the *Pages tree* under a page, and *Create page under …* in the menu of a page that holds others, open the dialog with the folder filled in and show the parent path.

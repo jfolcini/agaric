@@ -12,10 +12,11 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day. |
 | **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
-| **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
+| **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
+*Journal* in the sidebar goes from the Agenda to the mode the journal was in before it.
 
 Two switches in Settings › General shape Stream. *Hide empty days in the stream* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
 
@@ -247,7 +248,7 @@ Open it:
 - by sharing or selecting text in another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
 
 The line under the title says where the note goes, naming the space once you have two.
-Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
+Type your note (Enter starts a new line; the field grows with it), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
 A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.

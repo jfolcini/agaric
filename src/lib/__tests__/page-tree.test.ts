@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { buildPageTree, countPagesByFolder } from '@/lib/page-tree'
+import { buildPageTree, cleanPath, countPagesByFolder, typedPageName } from '@/lib/page-tree'
 
 describe('buildPageTree', () => {
   it('returns empty array for empty input', () => {
@@ -322,5 +322,18 @@ describe('countPagesByFolder', () => {
       (content) => ({ content }),
     )
     expect(Object.fromEntries(countPagesByFolder(pages))).toEqual({ work: 3, 'work/deep': 1 })
+  })
+})
+
+describe('a typed path', () => {
+  it.each([
+    ['Garden/', 'Garden', 'Garden/'],
+    [' Garden / Beds ', 'Garden/Beds', 'Garden/Beds'],
+    ['/Garden//Beds/ ', 'Garden/Beds', 'Garden/Beds/'],
+    [' / ', '', ''],
+    ['Plans', 'Plans', 'Plans'],
+  ])('%j is the path %j, and as a new page %j', (typed, path, name) => {
+    expect(cleanPath(typed)).toBe(path)
+    expect(typedPageName(typed)).toBe(name)
   })
 })

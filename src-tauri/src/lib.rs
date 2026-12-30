@@ -626,7 +626,13 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     #[cfg(target_os = "linux")]
-    enable_mock_capture_devices_under_e2e_sandbox(app);
+    {
+        use tauri::Manager as _;
+        enable_mock_capture_devices_under_e2e_sandbox(app);
+        if let Some(window) = app.get_webview_window("main") {
+            commands::gtk_clipboard::watch_drags(&window);
+        }
+    }
 
     Ok(())
 }

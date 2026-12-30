@@ -53,12 +53,21 @@ export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
  *
  * @internal Exported for testing.
  */
-export function parseUsableHtmlBody(html: string): ParentNode | null {
+export function parseUsableHtmlBody(html: string): HTMLElement | null {
   if (typeof DOMParser === 'undefined') return null
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   if (body.querySelector('*') === null) return null
   if (body.textContent.trim().length === 0) return null
   return body
+}
+
+/**
+ * The files a paste attaches. A program that copies text as HTML can put a picture of it beside it,
+ * as Excel does with its cells: the text is what is pasted then.
+ */
+export function pastedFiles(data: DataTransfer): File[] {
+  if (data.files.length === 0 || parseUsableHtmlBody(data.getData('text/html')) !== null) return []
+  return Array.from(data.files)
 }
 
 /** The Document text `html` carries, if it was copied in Agaric. */
@@ -103,7 +112,7 @@ export function ownCopy(html: string, plain: string): PasteInput | null {
   return { kind: 'blocks', text: copied, cut: copied === lastCut?.text ? lastCut.ids : [] }
 }
 
-/** `body` as Document text; the converter is loaded on first use. */
+/** `body` as Document text, leaving it as a web page writes it; the converter is loaded on first use. */
 export async function htmlToDocument(body: ParentNode): Promise<string> {
   const [{ createInlineTurndown }, outline] = await Promise.all([
     import('@/editor/inline-turndown'),

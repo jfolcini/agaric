@@ -15,7 +15,7 @@
  * markdown.
  */
 
-import { Editor } from '@tiptap/core'
+import { Editor, type Extensions } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import Document from '@tiptap/extension-document'
@@ -121,7 +121,7 @@ const lowlight = createLowlight(common)
  * A real editor with the paste extension, hard breaks, headings, a code block,
  * tables and bullet lists.
  */
-async function buildEditor(content: object): Promise<Editor> {
+async function buildEditor(content: object, more: Extensions = []): Promise<Editor> {
   const { HtmlPaste } = await loadModule()
   return new Editor({
     element: document.createElement('div'),
@@ -141,6 +141,7 @@ async function buildEditor(content: object): Promise<Editor> {
       ListItem,
       CopyForms,
       HtmlPaste,
+      ...more,
     ],
     content,
   })
@@ -794,6 +795,55 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(table.child(1).child(0).child(0).toJSON().content).toEqual(PASTED_AFTER_ONE)
   })
 
+  it('links the lines pasted into a table cell that are an address, but not in a plain paste', async () => {
+    const [ONE, TWO] = ['https://news.example/one', 'https://news.example/two']
+    const link = (text: string) => ({
+      type: 'text',
+      marks: [
+        expect.objectContaining({ type: 'link', attrs: expect.objectContaining({ href: text }) }),
+      ],
+      text,
+    })
+    editor = await buildEditor(TABLE_DOC, [Link])
+    const filled = () => editor?.state.doc.child(0).child(1).child(0).child(0).toJSON().content
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+
+    expect(paste(editor, `${ONE}\nand\n  ${TWO}`)).toBe(true)
+
+    expect(filled()).toEqual([
+      { type: 'text', text: 'one' },
+      link(ONE),
+      { type: 'hardBreak' },
+      { type: 'text', text: 'and' },
+      { type: 'hardBreak' },
+      link(TWO),
+    ])
+
+    editor.destroy()
+    editor = await buildEditor(TABLE_DOC, [Link])
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+    keyDown(editor, { key: 'V', ctrlKey: true, shiftKey: true })
+    expect(paste(editor, `${ONE}\n${TWO}`)).toBe(true)
+    expect(filled()).toEqual([
+      { type: 'text', text: `one${ONE}` },
+      { type: 'hardBreak' },
+      { type: 'text', text: TWO },
+    ])
+  })
+
+  it('pastes an address into a table cell as text where the editor has no links', async () => {
+    editor = await buildEditor(TABLE_DOC)
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+
+    expect(paste(editor, 'https://news.example/one\nb')).toBe(true)
+
+    expect(editor.state.doc.child(0).child(1).child(0).child(0).toJSON().content).toEqual([
+      { type: 'text', text: 'onehttps://news.example/one' },
+      { type: 'hardBreak' },
+      { type: 'text', text: 'b' },
+    ])
+  })
+
   it('leaves cells to the table they are pasted in, and takes them anywhere else', async () => {
     const CELLS = '<table><tr><td>x</td><td>y</td></tr></table>'
     editor = await buildEditor(TABLE_DOC)
@@ -1109,6 +1159,19 @@ describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)
       { type: 'text', text: 'small', marks: [{ type: 'italic' }] },
       { type: 'text', text: ' world' },
     ])
+  })
+
+  it.each([
+    ['plain words', 'just text\n', 'just text'],
+    ['an address', 'https://example.com\r\n', 'https://example.com'],
+  ])('puts %s in the line without the line break after them', async (_name, text, words) => {
+    editor = await buildMarkedEditor(HELLO_WORLD)
+    editor.commands.setTextSelection(7)
+
+    editor.view.pasteText(text)
+
+    expect(editor.state.doc.childCount).toBe(1)
+    expect(editor.state.doc.textContent).toBe(`Hello ${words}world`)
   })
 
   it('keeps a link after a delimiter that never closes', async () => {

@@ -26,6 +26,8 @@ import { SidePaneProvider } from '@/hooks/useSidePane'
 import { applyStoredTheme } from '@/hooks/useTheme'
 import { useTooltipDelay } from '@/hooks/useTooltipDelay'
 import { withholdBrowserMenu } from '@/lib/browser-menu'
+import { carriesFiles, refuseOwnPictures } from '@/lib/file-drag'
+import { installGtkClipboard } from '@/lib/gtk-clipboard'
 import { resolveLocale } from '@/lib/i18n/locales'
 // i18next initialises as a side effect of importing this module. Import
 // order here does not matter — every module that resolves a string imports
@@ -37,6 +39,7 @@ import { fillKeyCode } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { setLogBackendSink } from '@/lib/logger-transport'
 import { initFrontendObservability } from '@/lib/observability'
+import { isWebKitGtk } from '@/lib/platform'
 import { PREFERENCES, pruneImageCollapse, readPreference } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
 import { syncTouchAttribute } from '@/lib/touch'
@@ -108,10 +111,13 @@ window.addEventListener('dragover', (event) => {
   const isLink =
     types.includes('text/uri-list') &&
     !(event.target as Element).closest('input, textarea, [contenteditable="true"]')
-  if (!types.includes('Files') && !isLink) return
+  if (!carriesFiles(event.dataTransfer) && !isLink) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'none'
 })
+
+refuseOwnPictures()
+if (isWebKitGtk()) installGtkClipboard()
 
 /** Have the notes' and titles' typefaces at hand, or the first ones are set in another and swap. */
 async function loadNoteFaces(): Promise<void> {

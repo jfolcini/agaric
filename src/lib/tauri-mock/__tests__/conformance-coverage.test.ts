@@ -487,6 +487,8 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
     'no domain state — asks GitHub whether a newer release exists (#6546); Android only, and the Linux backend a fixture is authored from refuses it',
   get_mcp_status: 'no domain state — MCP server runtime status',
   get_mcp_recent_activity: 'no domain state — in-memory MCP activity ring buffer',
+  read_outside_files: 'no domain state — the files another program copied or drags here',
+  read_primary_selection: 'no domain state — the text selected last in any program',
   get_on_wayland: 'no domain state — whether the desktop session is Wayland, from its environment',
   get_speech_status:
     'no domain state — a `cfg`-picked constant per OS (#5745), fixed on the Linux backend a fixture is authored from, so a step would pin one constant against another',
@@ -604,6 +606,8 @@ const NO_DOMAIN_STATE_READ: ReadonlySet<string> = new Set([
   'check_latest_release',
   'get_mcp_status',
   'get_mcp_recent_activity',
+  'read_outside_files',
+  'read_primary_selection',
   'get_speech_status',
   'get_on_wayland',
   'get_speech_engine_available',

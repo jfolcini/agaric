@@ -199,29 +199,17 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
     // announce an empty change.
     if (prev.length === 0 && filters.length === 0) return
     let prefix = ''
-    if (filters.length > prev.length) {
-      const prevIds = new Set(prev.map((f) => f._addId))
-      const added = filters.find((f) => !prevIds.has(f._addId))
-      if (added) {
-        prefix = t('pageBrowser.filter.announceAdded', {
-          label: filterLabel(added),
-        })
-      }
-    } else if (filters.length === 0 && prev.length > 1) {
-      // Clear-all removed every chip in one shot. A single
-      // `.find()` (the per-chip remove branch below) would announce only
-      // the FIRST removed chip and silently drop the rest, so screen
-      // readers would hear "Filter removed: Orphan." after clearing five
-      // filters. Announce a dedicated clear-all message instead.
+    const added = filters.find((f) => !prev.some((p) => p._addId === f._addId))
+    const removed = prev.find((f) => !filters.some((c) => c._addId === f._addId))
+    if (filters.length === 0 && prev.length > 1) {
+      // Clear-all removed every chip in one shot: naming only the first removed
+      // chip would silently drop the rest.
       prefix = t('pageBrowser.filter.announceCleared')
-    } else if (filters.length < prev.length) {
-      const curIds = new Set(filters.map((f) => f._addId))
-      const removed = prev.find((f) => !curIds.has(f._addId))
-      if (removed) {
-        prefix = t('pageBrowser.filter.announceRemoved', {
-          label: filterLabel(removed),
-        })
-      }
+    } else if (removed) {
+      // First, as closing a folder's chip also brings the space's own chips back.
+      prefix = t('pageBrowser.filter.announceRemoved', { label: filterLabel(removed) })
+    } else if (added) {
+      prefix = t('pageBrowser.filter.announceAdded', { label: filterLabel(added) })
     }
     if (prefix === '') return
     filterAnnouncePrefixRef.current = prefix
