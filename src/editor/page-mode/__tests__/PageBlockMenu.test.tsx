@@ -1095,14 +1095,14 @@ describe('PageBlockMenu: a selection of several blocks', () => {
     [0, 'd'],
   ]
 
-  it('opens the menu for the selection, even on selected text, and Delete takes every selected block, and the blocks under them', async () => {
+  it('opens the menu for the selection, even on selected text, and Delete takes every selected block, and the blocks under them, and counts them all', async () => {
     const view = await open(rows)
     selectBlocks(view.editor, 0, 1)
     const at = vi.spyOn(view.editor.view, 'posAtCoords')
     at.mockReturnValue({ pos: 3, inside: 1 })
 
     await rightClick(view, view.ids[0] as string)
-    fireEvent.click(row(t('contextMenu.deleteSelected', { count: 2 })))
+    fireEvent.click(row(t('contextMenu.deleteSelected', { count: 3 })))
     await settled(view)
 
     expect(backendTree(view.pageId).map(([id]) => id)).toEqual([view.ids[3]])

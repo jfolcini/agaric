@@ -281,6 +281,7 @@ import type { TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageEditor } from '@/components/pages/PageEditor'
 import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
+import { switchedTo } from '@/editor/page-mode/use-page-mode'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { useBlockStore } from '@/stores/blocks'
@@ -1649,6 +1650,7 @@ describe(' responsive layout', () => {
 describe('PageEditor page mode (#5691)', () => {
   beforeEach(() => {
     removePreference(PREFERENCES.editMode)
+    switchedTo.clear()
     pageModeCursor.mockReturnValue(null)
     pageModeFlush.mockResolvedValue(true)
   })
@@ -1758,6 +1760,26 @@ describe('PageEditor page mode (#5691)', () => {
     expect(capturedPageHeaderProps?.editMode).toBe('page')
     expect(await screen.findByTestId('page-mode')).toHaveAttribute('data-ready', 'true')
     expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
+  })
+
+  it('a page switched to Page opens in it again while the app runs, and one switched back in Blocks', async () => {
+    stubInvoke({ load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }) })
+    const page = <PageEditor pageId="PAGE_1" title="My Page" />
+    const first = render(page)
+    const toPage = await modeSwitch()
+    await act(async () => toPage('page'))
+    first.unmount()
+
+    const second = render(page)
+    expect(await screen.findByTestId('page-mode')).toBeInTheDocument()
+    const toBlocks = await modeSwitch()
+    await act(async () => toBlocks('blocks'))
+    second.unmount()
+
+    writePreference(PREFERENCES.editMode, 'page')
+    render(page)
+    await modeSwitch()
+    expect(screen.queryByTestId('page-mode')).not.toBeInTheDocument()
   })
 
   it('the switch changes this page only: the setting stays, and the next page opens by it', async () => {

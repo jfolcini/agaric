@@ -1,6 +1,6 @@
 /**
  * The *Edit as Markdown* buffer's outline keys: the keyboard
- * catalog's indent, dedent, task-cycle, move and heading bindings by id, user overrides
+ * catalog's indent, dedent, task-cycle, move, heading and mark bindings by id, user overrides
  * included, acting on the blocks the selection touches as the block editor acts on
  * blocks (`source-buffer-blocks`). Tab and Shift+Tab indent and dedent too while
  * *Tab indents blocks* is on (Settings → Editor), the opt-out that gives Tab back to
@@ -18,7 +18,9 @@ import {
   cycleTaskAt,
   dedentRange,
   indentRange,
+  MARK_SYNTAX,
   moveRange,
+  toggleWrap,
   turnInto,
 } from '@/editor/source-buffer-blocks'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -72,6 +74,9 @@ function commandFor(event: KeyboardEvent): Command | null {
   if (matchesShortcutBinding(event, 'cycleTaskState')) return cycleTask
   const level = headingChordLevel(event)
   if (level !== null) return turnIntoHeading(level)
+  for (const [mark, wrap] of Object.entries(MARK_SYNTAX)) {
+    if (matchesShortcutBinding(event, mark)) return toggleWrap(wrap[0], wrap[1])
+  }
   const plainTab = isTabKey(event) && !event.ctrlKey && !event.metaKey && !event.altKey
   if (plainTab && isTabIndentEnabled()) return event.shiftKey ? dedentBlocks : indentBlocks
   return null

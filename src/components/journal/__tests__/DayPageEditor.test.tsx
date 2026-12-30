@@ -101,6 +101,7 @@ import {
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
 import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
+import { switchedTo } from '@/editor/page-mode/use-page-mode'
 import { i18n, t } from '@/lib/i18n'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { useBlockStore } from '@/stores/blocks'
@@ -177,6 +178,7 @@ const pressCtrlE = (): void => {
 beforeEach(() => {
   vi.clearAllMocks()
   removePreference(PREFERENCES.editMode)
+  switchedTo.clear()
   pageModeCursor.mockReturnValue(null)
   pageModeFlush.mockResolvedValue(true)
   useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: [] })

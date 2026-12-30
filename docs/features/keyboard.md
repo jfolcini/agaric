@@ -129,6 +129,7 @@ The buffer uses the block editor's bindings, your rebinds included, on the block
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
 | `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |
+| `Ctrl+B`, `Ctrl+I` and the block editor's other keys for marks | Put the mark's signs around the selection or the caret, or take them off |
 | `Ctrl+S` | Save |
 | `Ctrl+E` / `Ctrl+Shift+M` | Go to page mode, saving a changed buffer first |
 | `Escape` | Close an open picker; else close the buffer, asking first when it changed |

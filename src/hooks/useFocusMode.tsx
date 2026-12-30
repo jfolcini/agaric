@@ -25,7 +25,7 @@ import { getActiveEditor } from '@/editor/active-editor'
 import {
   restoreScrollPlace,
   type ScrollPlace,
-  scrollPlace,
+  placeToKeep,
 } from '@/editor/page-mode/page-mode-switch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -103,9 +103,7 @@ export function FocusModeProvider({ children }: { children: ReactNode }): ReactE
   const before = useRef<{ place: ScrollPlace | null } | null>(null)
 
   const change = useCallback((next: boolean) => {
-    // At its top a page stays there: the title is in view, not a block to hold on to.
-    const atTop = (document.getElementById('main-content')?.scrollTop ?? 0) === 0
-    before.current = { place: atTop ? null : scrollPlace() }
+    before.current = { place: placeToKeep() }
     setOn(next)
   }, [])
   const leave = useCallback(() => {

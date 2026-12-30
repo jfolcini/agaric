@@ -17,8 +17,9 @@
  * opens the block's menu (`PageBlockMenu`). It is no tab stop: with no pointer
  * it has no block, and the menu key and Shift+F10 open the menu at the
  * cursor's. A press on either keeps the editor's focus and caret, as block
- * mode's chevron does. A press beside them, left of the text, or between two
- * blocks, is on the nearest line (`pressBeside`).
+ * mode's chevron does. Its tooltip is React's (`PageGripTip`). A press beside
+ * them, left of the text, or between two blocks, is on the nearest line
+ * (`pressBeside`).
  */
 
 import { type EditorState, Selection, TextSelection } from '@tiptap/pm/state'
@@ -176,7 +177,7 @@ export class PageGutter {
 export class PageGrip {
   /** Its frame, a sibling of the editor's root, on which a press starts a drag. */
   readonly element = document.createElement('div')
-  private readonly button = document.createElement('button')
+  readonly button = document.createElement('button')
   private readonly view: EditorView
   private block: HTMLElement | null = null
   private pointedAt: EventTarget | null = null
@@ -195,7 +196,10 @@ export class PageGrip {
     element.addEventListener('pointerleave', this.leave)
     button.type = 'button'
     button.tabIndex = -1
-    button.className = cn(GUTTER_BUTTON_LOOK, 'drag-handle cursor-grab hover:text-foreground')
+    button.className = cn(
+      GUTTER_BUTTON_LOOK,
+      'drag-handle relative cursor-grab hover:text-foreground',
+    )
     button.setAttribute('aria-label', t('block.reorder'))
     button.setAttribute('aria-haspopup', 'menu')
     button.setAttribute('data-testid', 'drag-handle')

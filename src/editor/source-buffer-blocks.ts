@@ -844,9 +844,20 @@ export function fenceBefore(doc: PMNode, index: number): FenceRun | null {
   return fence
 }
 
+/** Each mark, by its key's id, as the markdown that wraps the selection. */
+export const MARK_SYNTAX = {
+  bold: ['**', '**'],
+  italic: ['*', '*'],
+  inlineCode: ['`', '`'],
+  strikethrough: ['~~', '~~'],
+  highlight: ['==', '=='],
+  underline: ['<u>', '</u>'],
+} as const
+
 /**
  * Wrap the selection in `open` and `close`, as a mark's markdown, or take
- * them off when they already wrap it; at a caret, put them either side of it.
+ * them off when they already wrap it. At a caret, put them either side of it,
+ * and with it at the end of the text they wrap, step past `close`.
  */
 export function toggleWrap(open: string, close: string): Command {
   return (state, dispatch) => {
@@ -854,7 +865,13 @@ export function toggleWrap(open: string, close: string): Command {
     const before = $from.parent.textContent.slice(0, $from.parentOffset)
     const after = $to.parent.textContent.slice($to.parentOffset)
     const tr = state.tr
-    if (!empty && before.endsWith(open) && after.startsWith(close)) {
+    const opened =
+      open === close
+        ? before.split(open).length % 2 === 0
+        : before.lastIndexOf(open) > before.lastIndexOf(close)
+    if (empty && opened && after.startsWith(close) && !before.endsWith(open)) {
+      tr.setSelection(TextSelection.create(tr.doc, to + close.length))
+    } else if (before.endsWith(open) && after.startsWith(close)) {
       tr.delete(to, to + close.length).delete(from - open.length, from)
     } else {
       tr.insertText(close, to).insertText(open, from)

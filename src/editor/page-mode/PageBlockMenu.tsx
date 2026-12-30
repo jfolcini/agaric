@@ -36,6 +36,7 @@ import { BlockContextMenu } from '@/components/editor/BlockContextMenu'
 import { takesEmoji } from '@/editor/insert-emoji'
 import {
   canMerge,
+  countDeleted,
   deleteBlocks,
   duplicateBlocks,
   mergeBlock,
@@ -95,6 +96,8 @@ interface OpenMenu {
   linkUrl?: string
   pageLinkId?: string
   selectedIds: string[]
+  /** How many blocks its *Delete* takes with them: those under them too. */
+  deleteCount: number
   /** Where *Insert emoji…* puts it: the right-clicked place, the caret, or the block's end. */
   caret: number
   /** The block's row as the store held it once saved; none while it is not saved yet. */
@@ -162,11 +165,12 @@ export function PageBlockMenu({
     if (editor === null || editor.isDestroyed) return
     const { view } = editor
     const show = (
-      menu: Omit<OpenMenu, 'row' | 'blockType' | 'fold' | 'trigger'>,
+      menu: Omit<OpenMenu, 'deleteCount' | 'row' | 'blockType' | 'fold' | 'trigger'>,
       trigger?: Element,
     ): void => {
       setOpen({
         ...menu,
+        deleteCount: countDeleted(view.state, menu.selectedIds),
         row: pageStore.getState().blocksById.get(menu.blockId),
         blockType: detectBlockType(blockText(editor, menu.blockId).read()),
         fold: foldOf(view.state, menu.blockId),
@@ -287,6 +291,7 @@ export function PageBlockMenu({
       actions={bag}
       actionIds={rows}
       selectedBlockIds={open.selectedIds}
+      deleteCount={open.deleteCount}
       hasChildren={open.fold !== null}
       isCollapsed={open.fold === 'collapsed'}
       activeBlockType={open.blockType}

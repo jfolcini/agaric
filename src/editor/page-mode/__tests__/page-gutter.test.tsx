@@ -519,7 +519,10 @@ describe('the grip', () => {
 
     const pageGrip = grip(container)
     expect(reveal).toContain('opacity-0')
-    expect(classes(pageGrip)).toEqual(classes(blockGrip).filter((name) => !reveal.includes(name)))
+    // `relative` for its tooltip's layer (`PageGripTip`).
+    expect(classes(pageGrip).filter((name) => name !== 'relative')).toEqual(
+      classes(blockGrip).filter((name) => !reveal.includes(name)),
+    )
     expect(pageGrip.getAttribute('type')).toBe(blockGrip?.getAttribute('type'))
     expect(drawing(pageGrip.querySelector('svg'))).toEqual(drawing(blockGrip?.querySelector('svg')))
   })

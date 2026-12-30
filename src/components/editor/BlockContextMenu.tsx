@@ -125,6 +125,7 @@ interface MenuGroupContext {
   actions: BlockContextMenuProps['actions']
   isBulk: boolean
   bulkIds: string[] | null
+  deleteCount: number | undefined
   dispatch: (
     action: ((blockId: string) => void | Promise<unknown>) | undefined,
     batch?: (ids: string[]) => void | Promise<void>,
@@ -193,7 +194,7 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       id: 'delete',
       label:
         isBulk && bulkIds
-          ? t('contextMenu.deleteSelected', { count: bulkIds.length })
+          ? t('contextMenu.deleteSelected', { count: ctx.deleteCount ?? bulkIds.length })
           : t('contextMenu.delete'),
       icon: <Trash2 />,
       action: deleteAction,
@@ -905,6 +906,7 @@ export function BlockContextMenu({
   onClose: onClosed,
   triggerRef,
   actions,
+  deleteCount,
   hasChildren,
   isCollapsed,
   todoState,
@@ -1202,6 +1204,7 @@ export function BlockContextMenu({
     actions,
     isBulk,
     bulkIds,
+    deleteCount,
     dispatch,
     handleAction,
     handleBulkAction,

@@ -200,14 +200,20 @@
    does: past the lane (`::before` below) that holds a block's grip, the gap
    and the inset, where its chevron sits, less the frame's border. A task's
    checkbox, its gap and the inset push its text further in, as block mode's
-   row does. */
+   row does. With a mouse the text ends where block mode's does too, so a
+   switch breaks its lines where they were. */
 .page-mode-frame {
   margin-left: calc(-1 * var(--block-hang));
 }
 .ProseMirror.page-mode-editor {
-  @apply py-3 pr-4;
+  @apply py-3;
+  padding-right: calc(var(--block-inset) - 1px);
   padding-left: calc(var(--block-hang) - 1px);
   min-height: 0;
+
+  @variant coarse {
+    @apply pr-4;
+  }
 }
 .page-mode-editor [data-page-block] {
   @apply relative;

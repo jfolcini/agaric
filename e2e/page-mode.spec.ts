@@ -988,14 +988,11 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
 
     await caret(page, 1, 0)
     await page.keyboard.type('[ ] ')
-    await expect.poll(async () => (await shown(page))[1]?.text).toBe('[ ] call mom')
-    await expect(marker(ids[1])).toHaveCount(0)
-    await page.keyboard.press('ArrowDown')
-    await expect.poll(async () => (await cursor(page)).index).toBe(2)
-    await expect(marker(ids[1])).toHaveAttribute('aria-label', 'To do')
-    await expect.poll(async () => (await backend(page, pageId))[1]?.text).toBe('call mom')
     await expect.poll(async () => (await shown(page))[1]?.text).toBe('call mom')
-    expect(await state(ids[1])).toBe('TODO')
+    await expect(marker(ids[1])).toHaveAttribute('aria-label', 'To do')
+    expect((await cursor(page)).index).toBe(1)
+    await expect.poll(async () => (await backend(page, pageId))[1]?.text).toBe('call mom')
+    await expect.poll(() => state(ids[1])).toBe('TODO')
 
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')

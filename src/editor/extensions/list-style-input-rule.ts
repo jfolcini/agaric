@@ -3,9 +3,9 @@
  *
  * The space after the marker sets the block's `listStyle` property and takes the marker out of
  * the text: a list item is a paragraph with a style (`src/lib/list-style.ts`), whose
- * marker is drawn from the property. `CheckboxInputRule` then reads the `[ ] ` typed after it, so
- * `- [ ] ` is a task. TipTap's own list rules stay for a quote and for a later paragraph of a block,
- * which are not the block's list style.
+ * marker is drawn from the property. `CheckboxInputRule`, or page mode's rule (`page-tasks.ts`),
+ * then reads the `[ ] ` typed after it, so `- [ ] ` is a task. TipTap's own list rules stay for a
+ * quote and for a later paragraph of a block, which are not the block's list style.
  *
  * A phone's keyboard can bring the space together with what follows it (` milk`), or a whole
  * line in one composition, so the text after the marker is kept, whatever its length. A block that
@@ -16,12 +16,12 @@
  */
 
 import { type Editor, Extension, InputRule } from '@tiptap/core'
-import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
+import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
+import type { EditorState, Plugin } from '@tiptap/pm/state'
 
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
-import { MarkerBefore } from '@/editor/extensions/typed-marker'
+import { MarkerBefore, TakenMarkers } from '@/editor/extensions/typed-marker'
 import type { ListStyle } from '@/lib/list-style'
 
 const MARKER_RE = /^(?:\s*[-+*]|(\d+)\.)\s/
@@ -52,15 +52,13 @@ export interface MarkedBlocks {
 }
 
 /** One editor's typed list markers: the input rule, and the styles it gave, for undo and redo. */
-export class TypedListMarkers {
-  private readonly given = new Map<string, { was: ListStyle; is: ListStyle; undone: boolean }>()
-  /** The editor's undo depth after the last change: an undo lowers it, a redo raises it. */
-  private depth = 0
+export class TypedListMarkers extends TakenMarkers<ListStyle> {
   private readonly blockDepth: number
   private readonly before: MarkerBefore
 
   /** `blockDepth` is how deep in the document a block is. */
   constructor(blockDepth: number) {
+    super((block) => markerOf(block) !== null)
     this.blockDepth = blockDepth
     this.before = new MarkerBefore((state) => pastMarker(state, blockDepth))
   }
@@ -80,7 +78,7 @@ export class TypedListMarkers {
         if (this.before.isIn(state, editor.state)) return null
         state.tr.delete($from.start(), $from.start() + marker[0].length)
         const style = marker[1] === undefined ? 'bullet' : 'ordered'
-        this.given.set(id, { was: styleOf(id), is: style, undone: false })
+        this.give(id, styleOf(id), style)
         setStyle(id, style)
         return undefined
       },
@@ -89,38 +87,6 @@ export class TypedListMarkers {
 
   plugin(): Plugin {
     return this.before.plugin()
-  }
-
-  /** The editor's history is gone. */
-  forget(): void {
-    this.given.clear()
-    this.depth = 0
-  }
-
-  /** The styles `tr`, which led to `state`, sets if it is an undo or a redo; `blockIn` finds a block in a document. */
-  changed(
-    tr: Transaction,
-    state: EditorState,
-    blockIn: (doc: PMNode, id: string) => PMNode | null,
-  ): [id: string, style: ListStyle][] {
-    const styles: [id: string, style: ListStyle][] = []
-    const history = isHistoryTransaction(tr)
-    const undoing = undoDepth(state) < this.depth
-    this.depth = undoDepth(state)
-    for (const [id, given] of this.given) {
-      if (!history) {
-        // There is no redo past an edit.
-        if (given.undone) this.given.delete(id)
-        continue
-      }
-      // An undo gives the marker back once, and a redo takes it again; one that goes further is neither.
-      const was = markerOf(blockIn(tr.before, id)) !== null
-      const is = markerOf(blockIn(state.doc, id)) !== null
-      if (was === is || is !== undoing || given.undone === undoing) continue
-      given.undone = undoing
-      styles.push([id, undoing ? given.was : given.is])
-    }
-    return styles
   }
 }
 

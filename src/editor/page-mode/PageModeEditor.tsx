@@ -117,6 +117,7 @@ import { type PageModeBlocker, readPageFit } from '@/editor/page-mode/page-mode-
 import {
   type BlockCaret,
   type PageModeOpening,
+  placeToOpen,
   restoreScrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import {
@@ -145,11 +146,12 @@ import {
   searchPageSlashCommands,
   usePageSlashCommands,
 } from '@/editor/page-mode/page-slash-commands'
-import type { PageTaskActions } from '@/editor/page-mode/page-tasks'
+import { commitPageTask, leadingTask, type PageTaskActions } from '@/editor/page-mode/page-tasks'
 import { PageToolbar } from '@/editor/page-mode/page-toolbar'
 import { PageBlockMenu } from '@/editor/page-mode/PageBlockMenu'
 import { PageBubbleMenus } from '@/editor/page-mode/PageBubbleMenus'
 import { PageFooterHint } from '@/editor/page-mode/PageFooterHint'
+import { PageGripTip } from '@/editor/page-mode/PageGripTip'
 import {
   adoptPatch,
   applyRemote,
@@ -470,6 +472,14 @@ function blockById(doc: PMNode, id: string): PMNode | null {
     if (found === null && blockIdOf(node) === id) found = node
   })
   return found
+}
+
+/** Whether block `id` starts with a task marker as text in `after`, and did not in `before`; null when it was not there. */
+function gainsTask(id: string, before: PMNode, after: PMNode): boolean | null {
+  const was = blockById(before, id)
+  const is = blockById(after, id)
+  if (is === null || leadingTask(is) === null) return false
+  return was === null ? null : leadingTask(was) === null
 }
 
 /** Whether `doc` holds a change `save` has not written yet: what a failed save leaves. */
@@ -897,6 +907,8 @@ function PageModeDocument({
     // The blocks changed whose task markers and `#name`s are not committed yet,
     // each as it was before (`commitPageTask`), and the caret's block.
     const typedIn = new Map<string, PMNode | null>()
+    // The blocks a paste left the caret in with a task marker: committed at once, not as they are left.
+    const pastedTasks = new Set<string>()
     let caretIn = cursorBlock()
     let undoable = undoDepth(editor.state)
 
@@ -943,11 +955,17 @@ function PageModeDocument({
       // A copy: a block typed in again while a commit awaits is for the next save, not this loop.
       const pending = [...typedIn]
       for (const [id, loaded] of pending) {
-        // Never the caret's block: its marker or name may still be being typed.
-        if (!closing && cursorBlock() === id) continue
+        // Never the caret's block: its name may still be being typed.
+        const caretIsIn = !closing && cursorBlock() === id
+        if (caretIsIn && !pastedTasks.has(id)) continue
         // Nor one changed since this save took the document: what is saved lacks what was typed.
         // Nor one deleted: an undo can bring it back with what was typed.
         if (save.saved.get(id)?.node !== blockById(editor.state.doc, id)) continue
+        pastedTasks.delete(id)
+        if (caretIsIn) {
+          refs.push(...(await commitPageTask(id, loaded, save, api, pageStore)).refs)
+          continue
+        }
         typedIn.delete(id)
         refs.push(...(await commitPageTyped(id, loaded, save, api, pageStore)))
       }
@@ -1311,6 +1329,13 @@ function PageModeDocument({
       },
     }
 
+    /** Commit the task marker that came into the caret's block with other text; one typed is out of it already (`page-tasks.ts`). */
+    const takePastedTask = (before: PMNode): void => {
+      if (caretIn === null || gainsTask(caretIn, before, editor.state.doc) === false) return
+      pastedTasks.add(caretIn)
+      void flush()
+    }
+
     const onTransaction = ({
       transaction,
       appendedTransactions,
@@ -1337,7 +1362,10 @@ function PageModeDocument({
             // taken out before it was committed. Back to what the block was before it was
             // edited, nothing typed is left to commit.
             const loaded = typedIn.get(id)
-            if (loaded && blockById(editor.state.doc, id)?.eq(loaded)) typedIn.delete(id)
+            const now = blockById(editor.state.doc, id)
+            if (loaded && now?.eq(loaded)) typedIn.delete(id)
+            else if (typedIn.has(id) && gainsTask(id, transaction.before, editor.state.doc))
+              typedIn.set(id, now)
           } else if (!typedIn.has(id)) {
             const loaded = blockById(transaction.before, id)
             // Not a block cut and pasted back: page mode knew it before.
@@ -1345,6 +1373,7 @@ function PageModeDocument({
             if (loaded !== null || !known) typedIn.set(id, loaded)
           }
         }
+        if (!undone) takePastedTask(transaction.before)
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
         timer = setTimeout(
@@ -1395,7 +1424,9 @@ function PageModeDocument({
       void enqueue(() => bringIn(pageStore.getState().blocks))
     }
 
-    const { cursor = null, place = null } = openedOn() ?? {}
+    const { cursor = null, place: asked = null } = openedOn() ?? {}
+    // Before the caret can scroll the page.
+    const place = placeToOpen(asked)
     // A block focused for block mode to edit, as a new journal day focuses its template's first.
     const takeFocused = (): void => {
       const { focusedBlockId, setFocused } = useBlockStore.getState()
@@ -1566,6 +1597,7 @@ function PageModeDocument({
       {editor !== null && <SelectionBubbleMenu editor={editor} caretInLinkOnTouch={false} />}
       {/* The caret's link, table, code block or selected image (#5691). */}
       {editor !== null && <PageBubbleMenus editor={editor} />}
+      {editor !== null && <PageGripTip editor={editor} />}
       <PageBlockMenu
         editor={editor}
         pageId={pageId}

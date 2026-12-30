@@ -98,7 +98,7 @@ export const GutterButton = ({
 )
 GutterButton.displayName = 'GutterButton'
 
-const MOVE_BLOCK_SHORTCUTS = ['moveBlockUp', 'moveBlockDown']
+export const MOVE_BLOCK_SHORTCUTS = ['moveBlockUp', 'moveBlockDown']
 
 /* ── BlockGutterControls ────────────────────────────────────────── */
 

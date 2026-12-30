@@ -145,6 +145,9 @@ function swallowClick(event: MouseEvent): void {
 /** The class the dragged blocks wear (`index.css`). */
 const DRAGGING = 'page-block-dragging'
 
+/** Each page mode editor's grip, for its tooltip (`PageGripTip`). */
+export const gripOf = new WeakMap<EditorView, HTMLElement>()
+
 class DragController {
   private readonly view: EditorView
   private readonly grip: PageGrip
@@ -160,6 +163,7 @@ class DragController {
   constructor(view: EditorView) {
     this.view = view
     this.grip = new PageGrip(view)
+    gripOf.set(view, this.grip.button)
     this.grip.element.addEventListener('pointerdown', this.down)
   }
 
@@ -241,19 +245,18 @@ class DragController {
       edge = blockDom(view, last)?.getBoundingClientRect().bottom
     }
     const box = view.dom.getBoundingClientRect()
+    const { paddingLeft, paddingRight } = getComputedStyle(view.dom)
     // One indent step past the text of the block it goes under, a task's text included.
     const parent = dropParent(view.state, drop, from)
     const parentText =
       parent === null ? null : blockDom(view, parent)?.querySelector(':scope > .page-block-content')
     const left =
       parentText == null
-        ? box.left +
-          Number.parseFloat(getComputedStyle(view.dom).paddingLeft) +
-          drop.depth * this.indentWidth
+        ? box.left + Number.parseFloat(paddingLeft) + drop.depth * this.indentWidth
         : parentText.getBoundingClientRect().left + this.indentWidth
     bar.style.left = `${left}px`
-    bar.style.width = `${Math.max(0, box.right - left)}px`
-    bar.style.top = `${(edge ?? box.top) - 2.5}px`
+    bar.style.width = `${Math.max(0, box.right - Number.parseFloat(paddingRight) - left)}px`
+    bar.style.top = `${(edge ?? box.top) - 1}px`
   }
 
   /** Near the scroller's top or bottom edge, scroll it, faster the nearer, as block mode's drag. */

@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   holdScroll,
   placeOf,
+  placeToKeep,
+  placeToOpen,
   restoreScrollPlace,
   scrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
@@ -47,6 +49,34 @@ describe('scrollPlace', () => {
     expect(scrollPlace()).toBeNull()
     document.body.innerHTML = '<div class="page-editor"><li data-block-id="A"></li></div>'
     expect(scrollPlace()).toBeNull()
+  })
+})
+
+describe('placeToKeep', () => {
+  it('is the block at the top once the page is scrolled, and none at its top, where the title is to stay', () => {
+    const box = scroller('<li data-block-id="A" data-box="60 90"></li>')
+    expect(placeToKeep()).toBeNull()
+    box.scrollTop = 40
+    expect(placeToKeep()).toEqual({ blockId: 'A', top: 10 })
+  })
+})
+
+describe('placeToOpen', () => {
+  const asked = { blockId: 'ASKED', top: 3 }
+
+  it('is where the tree still shown is scrolled to by now', () => {
+    const box = scroller(
+      '<div data-slot="mode-swap-outgoing"><li data-block-id="NOW" data-box="60 90"></li></div>',
+    )
+    box.scrollTop = 40
+    expect(placeToOpen(asked)).toEqual({ blockId: 'NOW', top: 10 })
+    box.scrollTop = 0
+    expect(placeToOpen(asked)).toBeNull()
+  })
+
+  it('is the place asked for where page mode takes over from no tree', () => {
+    scroller('<div data-page-block-id="A" data-box="60 90"></div>').scrollTop = 40
+    expect(placeToOpen(asked)).toBe(asked)
   })
 })
 

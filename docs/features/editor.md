@@ -270,7 +270,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
   A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).
-- **Switching keeps your place** (cursor and scroll).
+- **Switching keeps your place** (cursor and scroll), and holds for that page or day until the app closes.
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit; on touch, on every block), list markers, attachments, reference counts, query results and embeds.
@@ -278,7 +278,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
-- **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
+- **Typed markers become metadata**: a `[ ]` / `[x]` task marker, `-`, `*`, `+` or `1.` and a space at a block's start become its checkbox or list style at once, as in block mode, and `Ctrl+Z` gives the marker back as text; a `key:: value` line and a `#tag` do when you leave the block.
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into*, the task button and the priority button act on every block the selection touches.
   `/duplicate`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron; on touch the chevron always shows.

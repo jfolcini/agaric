@@ -63,6 +63,16 @@ export function scrollPlace(): ScrollPlace | null {
   return day ? { blockId: null, top: day.top, day } : null
 }
 
+/** `scrollPlace` for a change of the page's layout to keep; none at its top, where the title is to stay. */
+export function placeToKeep(): ScrollPlace | null {
+  return (scroller()?.scrollTop ?? 0) === 0 ? null : scrollPlace()
+}
+
+/** Where page mode opens: where the tree it takes over from shows the page by now (`ModeSwap`), else `asked`. */
+export function placeToOpen(asked: ScrollPlace | null): ScrollPlace | null {
+  return document.querySelector('[data-slot="mode-swap-outgoing"]') === null ? asked : placeToKeep()
+}
+
 /** Where block `blockId` starts in the view; null when it does not. */
 export function placeOf(blockId: string): ScrollPlace | null {
   const box = scroller()

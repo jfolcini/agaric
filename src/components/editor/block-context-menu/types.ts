@@ -89,6 +89,8 @@ export interface BlockContextMenuProps {
    * `onBatchMove`, `onBatchCycleTodo`, `onBatchTurnInto`, `onBatchToggleCollapse`, `onMoveToPage`, `onCopy`, `onPaste`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
    */
   actions: BlockActions
+  /** How many blocks *Delete* takes with a selection, those under it too, where nothing asks before it does. */
+  deleteCount?: number | undefined
   hasChildren?: boolean | undefined
   isCollapsed?: boolean | undefined
   todoState?: (string | null) | undefined
