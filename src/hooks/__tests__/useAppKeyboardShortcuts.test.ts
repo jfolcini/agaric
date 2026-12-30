@@ -13,10 +13,11 @@
 
 import { fireEvent, renderHook } from '@testing-library/react'
 import { format, isToday } from 'date-fns'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import type { UiCopy } from '@/lib/i18n'
+import { setCustomShortcut } from '@/lib/keyboard-config'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
@@ -199,6 +200,27 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
       window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     }
     expect(opened).toEqual([''])
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+  })
+})
+
+describe('useAppKeyboardShortcuts — Settings', () => {
+  it('Ctrl+, opens Settings, from a text field too', () => {
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const field = document.createElement('textarea')
+    document.body.append(field)
+    onTestFinished(() => field.remove())
+    field.focus()
+
+    expect(fireEvent.keyDown(field, { key: ',', code: 'Comma', ctrlKey: true })).toBe(false)
+    expect(useNavigationStore.getState().currentView).toBe('settings')
+  })
+
+  it('a shortcut that has no key does nothing', () => {
+    setCustomShortcut('openSettings', '')
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+
+    expect(fireEvent.keyDown(window, { key: ',', code: 'Comma', ctrlKey: true })).toBe(true)
     expect(useNavigationStore.getState().currentView).toBe('journal')
   })
 })
