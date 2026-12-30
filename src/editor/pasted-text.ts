@@ -59,9 +59,12 @@ const WINDOWS_PATH_RE = /(?<![^\s"'(=[])(?:(?:[a-z]:|\.{1,2}|~|%\w+%)\\(?!\\)|\\
 /** A line of `key:: value`, whose value is kept as it is written. */
 const PROPERTY_LINE_RE = /^[ \t]*(?:[-*+][ \t]+)?[\w-]+::(?:[ \t]|$)/
 
-/** Code between fences, a display equation, whose backslashes are their own, or any other line. */
+/**
+ * As `code`, a fence with its lines or a display equation, in a list item or a quote too, whose
+ * backslashes are their own; any other line.
+ */
 const LINES_RE =
-  /^[ \t>]*(?:[-*+][ \t]+)?(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t>]*\1|$(?![\s\S]))|^[ \t]*\$\$[\s\S]*?(?:\$\$|$(?![\s\S]))|[^\r\n]+/gm
+  /^(?<code>[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[.\][ \t]+)?)?(?:(?<fence>`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t>]*\k<fence>|$(?![\s\S]))|\$\$[ \t\r]*\n[\s\S]*?^[ \t>]*\$\$[ \t\r]*$|\$\$.*\$\$[ \t\r]*$))|[^\r\n]+/gm
 
 /** `line` with the backslashes of a Windows path in it kept, as in `asNamed`. */
 function pathsAsNamed(line: string): string {
@@ -107,10 +110,8 @@ export function outsideText(text: string): string {
     // The block's text reads an indented `#` as text, a paste as a heading.
     return written.replace(/^([ \t]+)(?=#{1,6}(?:[ \t]|$))/gm, '$1\\')
   }
-  return text.replace(LINES_RE, (found) =>
-    /^[ \t>]*(?:[-*+][ \t]+)?(?:`{3}|~{3}|\$\$)/.test(found)
-      ? found
-      : pathsAsNamed(found.replace(BULLET_RE, '$1- ')),
+  return text.replace(LINES_RE, (found, code?: string) =>
+    code === undefined ? pathsAsNamed(found.replace(BULLET_RE, '$1- ')) : found,
   )
 }
 

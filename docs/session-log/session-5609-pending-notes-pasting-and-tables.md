@@ -14,7 +14,7 @@ Clears the lines of #7338 about the editor's pasting, tables, code, footnotes an
 
 ## Lines with nothing to do
 
-Checked on `main` in both modes, fixed since they were seen: rich text pasted before the converter has loaded (#8126), cells copied with a picture (#8086), one line from a JetBrains editor (#8183), `Ctrl+Z` in the title and the middle click on Linux (#8126, `gtk-clipboard.ts`). A pasted task that shows `[ ]` in page mode is open PR #8188's.
+Checked on `main` (the two on Linux in its code and tests), fixed since they were seen: rich text pasted before the converter has loaded (#8126), cells copied with a picture (#8086), one line from a JetBrains editor (#8183), `Ctrl+Z` in the title and the middle click on Linux (#8126, `gtk-clipboard.ts`). A pasted task that shows `[ ]` in page mode is open PR #8188's.
 
 Left: `Shift+↓` does not go back to the line `Shift+↑` took a table from. prosemirror-tables turns that selection into cells, all of them from the last to the first, which is also what someone gets who selects upwards inside the table, and `Shift+↓` must shrink that one. Telling them apart takes a memory of where the selection began.
 

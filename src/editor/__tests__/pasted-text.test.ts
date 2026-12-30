@@ -45,6 +45,13 @@ describe('outsideText', () => {
     expect(read).toEqual(['C:\\.ssh\\a now\nD:\\_b\n\\\\srv\\_x', '%APPDATA%\\_y\n*z*'])
   })
 
+  it.each(['$$ Italian', '$$$ deals', 'x = $$\n1\n$$'])(
+    'reads the list and the path under %j, which is no equation',
+    (line) => {
+      expect(outsideText(`${line}\n• a\nC:\\.b`)).toBe(`${line}\n- a\nC:\\\\.b`)
+    },
+  )
+
   it('keeps a Windows path beside code, and in a table’s row with a pipe in a cell', () => {
     expect(outsideText('```\nC:\\.a\n```\nC:\\.b')).toBe('```\nC:\\.a\n```\nC:\\\\.b')
     expect(outsideText('| a | b |\n| --- | --- |\n| C:\\.a | c \\| d |')).toBe(
@@ -78,6 +85,10 @@ describe('outsideText', () => {
     '```\n• a\n```',
     '~~~\ncd C:\\.a\n~~~\nb',
     '> ```\n> C:\\.a\n> ```\nb',
+    '1. ```js\n   cd C:\\.a\n   ```\nb',
+    '- [ ] ```\n  cd C:\\.a\n  ```\nb',
+    '$$C:\\alpha$$\nb',
+    '- $$\n  C:\\alpha\n  $$\nb',
     '```\nC:\\.a\nb',
     'note\n  a:: b\n  c:: d',
     '# Setup\n    npm i\n    npm start\n\n## Next',
