@@ -14,15 +14,17 @@ import { RefPageList } from '@/components/properties/RefPageList'
 import { useRefTitle } from '@/components/properties/useRefTitle'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type { PropertyRow } from '@/lib/bindings'
+import type { PropertyList, PropertyRow } from '@/lib/bindings'
 
 export interface RefEditorProps {
   prop: PropertyRow
+  /** The pages of the list this adds to, which are not offered. */
+  held?: PropertyList | undefined
   state: RefPickerEditorState
   ariaLabel: string
 }
 
-export function RefEditor({ prop, state, ariaLabel }: RefEditorProps) {
+export function RefEditor({ prop, held, state, ariaLabel }: RefEditorProps) {
   const { t } = useTranslation()
   const { open, setOpen, search, setSearch, pages, savingRefPageId, handleOpen, handleSelectPage } =
     state
@@ -49,7 +51,7 @@ export function RefEditor({ prop, state, ariaLabel }: RefEditorProps) {
         <RefPageList
           propKey={prop.key}
           pages={pages}
-          held={prop.value_list}
+          held={held}
           search={search}
           onSearch={setSearch}
           selectedId={prop.value_ref}

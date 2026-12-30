@@ -5,10 +5,25 @@
  * and `ru`; Windows sends the same `key` and `code`. The Mac rows follow WebKit: `key` is what
  * Option types, and `Dead` for a dead key.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_SHORTCUTS, matchesShortcutBinding, setCustomShortcut } from '@/lib/keyboard-config'
+import { t } from '@/lib/i18n'
+import {
+  DEFAULT_SHORTCUTS,
+  editableKeys,
+  findConflicts,
+  getCurrentShortcuts,
+  getCustomOverrides,
+  getShortcutKeys,
+  matchesShortcutBinding,
+  pressedBinding,
+  setCustomShortcut,
+} from '@/lib/keyboard-config'
+import type { ShortcutBinding } from '@/lib/keyboard-config/catalog'
+import { shortcutMatches } from '@/lib/keyboard-config/filter'
+import { shortcutText } from '@/lib/keyboard-config/format'
 import { fillKeyCode } from '@/lib/keyboard-config/match'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 
 type Chord = 'C' | 'S' | 'A' | 'M'
 
@@ -58,6 +73,12 @@ describe('a layout with other letters', () => {
     expect(fired(press('C', 'ю', 'Period'))).toEqual([])
   })
 
+  it('the , of a Greek and of a Russian keyboard, which types it with Shift, opens Settings', () => {
+    expect(fired(press('C', ',', 'Comma'))).toEqual(['openSettings'])
+    expect(fired(press('C S', ',', 'Slash'))).toEqual(['openSettings'])
+    expect(fired(press('M S', ',', 'Slash'))).toEqual(['openSettings'])
+  })
+
   it('honours a binding set in its own letters', () => {
     setCustomShortcut('createNewPage', 'Ctrl + Щ')
     expect(matchesShortcutBinding(press('C', 'щ', 'KeyO'), 'createNewPage')).toBe(true)
@@ -71,7 +92,10 @@ describe('a Latin layout follows the letter, not the place of the key', () => {
     ['French A', 'a', 'KeyQ', 'C', ['selectAllBlocks', 'listSelectAll', 'canvasSelectAll']],
     ['French W', 'w', 'KeyZ', 'C', ['closeActiveTab']],
     ['French M', 'M', 'Semicolon', 'C S', ['togglePageMode']],
-    ['French ,', ',', 'KeyM', 'C', []],
+    ['French ,', ',', 'KeyM', 'C', ['openSettings']],
+    ['German ,', ',', 'Comma', 'C', ['openSettings']],
+    ['Spanish ,', ',', 'Comma', 'C', ['openSettings']],
+    ['a Mac’s ,', ',', 'Comma', 'M', ['openSettings']],
     ['Dvorak .', '.', 'KeyE', 'C', ['collapseExpand', 'runLastCommand']],
     ['German Ö', 'ö', 'Semicolon', 'C', []],
     ['Spanish Ñ', 'ñ', 'Semicolon', 'C', []],
@@ -200,6 +224,144 @@ it('the µ of AltGr+M is typed also where Ctrl+Alt+M is a shortcut', () => {
   setCustomShortcut('createNewPage', 'Ctrl + Alt + M')
   expect(fired(press('C A', 'm', 'KeyM'))).toEqual(['createNewPage'])
   expect(fired(press('C A', 'µ', 'KeyM'))).toEqual([])
+})
+
+describe('pressedBinding', () => {
+  /** The binding a press names; AltGr is held where Linux and Windows say so. */
+  const pressed = (mods: string, key: string, code: string, altGr = false) =>
+    pressedBinding({ ...press(mods, key, code), getModifierState: () => altGr })
+
+  const PRESSES = [
+    ['US', 'C S', 'K', 'KeyK', 'Ctrl + Shift + K'],
+    ['US', 'C S', '?', 'Slash', 'Ctrl + ?'],
+    ['US', 'A', 'ArrowUp', 'ArrowUp', 'Alt + Arrow Up'],
+    ['US', 'C', ' ', 'Space', 'Ctrl + Space'],
+    ['US', 'C', 'PageDown', 'PageDown', 'Ctrl + Page Down'],
+    ['US', '', 'F6', 'F6', 'F6'],
+    ['German', 'C A', 'z', 'KeyY', 'Ctrl + Alt + Z'],
+    ['German', 'C S', '/', 'Digit7', 'Ctrl + Shift + 7'],
+    ['German', 'C', 'ü', 'BracketLeft', 'Ctrl + Ü'],
+    ['German', 'C', 'ß', 'Minus', 'Ctrl + ß'],
+    ['German', 'C', '+', 'BracketRight', 'Ctrl + +'],
+    ['French', 'C', 'é', 'Digit2', 'Ctrl + 2'],
+    ['French', 'C S', '.', 'Comma', 'Ctrl + .'],
+    ['French', 'C', ',', 'KeyM', 'Ctrl + ,'],
+    ['Spanish', 'C', 'ñ', 'Semicolon', 'Ctrl + Ñ'],
+    ['Spanish', 'C S', '·', 'Digit3', 'Ctrl + Shift + 3'],
+    ['Greek', 'C', 'κ', 'KeyK', 'Ctrl + K'],
+    ['Greek', 'C S', 'Ξ', 'KeyJ', 'Ctrl + Shift + J'],
+    ['Russian', 'C', 'л', 'KeyK', 'Ctrl + K'],
+    ['Russian', 'A', 'е', 'KeyT', 'Alt + T'],
+    ['Russian', 'C S', ',', 'Slash', 'Ctrl + ,'],
+  ] as const
+
+  it.each(PRESSES)('%s: [%s] %s at %s is %s, and fires it', (_layout, mods, key, code, binding) => {
+    expect(pressed(mods, key, code)).toBe(binding)
+    setCustomShortcut('createNewPage', binding)
+    expect(fired(press(mods, key, code))).toContain('createNewPage')
+  })
+
+  describe('on a Mac', () => {
+    beforeEach(() => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+      )
+      __resetPlatformCacheForTests()
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      __resetPlatformCacheForTests()
+    })
+
+    it.each([
+      ['Command', 'M S', 'k', 'KeyK', 'Ctrl + Shift + K', '⌘ + ⇧ + K'],
+      ['Option', 'A', '†', 'KeyT', 'Alt + T', '⌥ + T'],
+      ['French Command §', 'M', '§', 'Digit6', 'Ctrl + 6', '⌘ + 6'],
+      ['Russian Command', 'M', 'л', 'KeyK', 'Ctrl + K', '⌘ + K'],
+    ])('%s', (_name, mods, key, code, binding, shown) => {
+      expect(pressed(mods, key, code)).toBe(binding)
+      expect(editableKeys(binding)).toBe(shown)
+      // What the field shows is saved as what it means.
+      setCustomShortcut('createNewPage', shown)
+      expect(getShortcutKeys('createNewPage')).toBe(binding)
+      expect(fired(press(mods, key, code))).toContain('createNewPage')
+    })
+  })
+
+  it.each([
+    ['a letter', '', 'k', 'KeyK', false],
+    ['a capital', 'S', 'K', 'KeyK', false],
+    ['Enter', '', 'Enter', 'Enter', false],
+    ['an arrow', '', 'ArrowLeft', 'ArrowLeft', false],
+    ['Backspace', '', 'Backspace', 'Backspace', false],
+    ['copy', 'C', 'c', 'KeyC', false],
+    ['paste, in Russian', 'C', 'м', 'KeyV', false],
+    ['undo, in German', 'C', 'z', 'KeyY', false],
+    ['Ctrl alone', 'C', 'Control', 'ControlLeft', false],
+    ['Shift with Ctrl', 'C S', 'Shift', 'ShiftLeft', false],
+    ['a dead key', 'C', 'Dead', 'BracketLeft', false],
+    ['the @ of AltGr on Linux', '', '@', 'KeyQ', true],
+    ['the @ of AltGr on Windows', 'C A', '@', 'KeyQ', true],
+    ['the Windows key', 'M', 'e', 'KeyE', false],
+  ])('leaves %s to the field', (_name, mods, key, code, altGr) => {
+    expect(pressed(mods, key, code, altGr)).toBeNull()
+  })
+})
+
+describe('the defaults a Mac has of its own', () => {
+  const others = findConflicts()
+
+  beforeEach(() => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+    )
+    __resetPlatformCacheForTests()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    __resetPlatformCacheForTests()
+  })
+
+  it.each([
+    ['nextTab', '⌃Tab', 'C', 'Tab', 'Tab'],
+    ['previousTab', '⌃⇧Tab', 'C S', 'Tab', 'Tab'],
+    ['toggleBlockSelectionKbd', '⌘⇧Enter', 'M S', 'Enter', 'Enter'],
+    ['replaceInPage', '⌘⌥F', 'M A', 'ƒ', 'KeyF'],
+    ['replaceInPage', '⌘⌥F', 'M A', 'f', 'KeyF'],
+    ['priority1', '⌘⌥⇧1', 'M A S', '⁄', 'Digit1'],
+    ['priority2', '⌘⌥⇧2', 'M A S', '”', 'Digit2'],
+    ['priority3', '⌘⌥⇧3', 'M A S', '#', 'Digit3'],
+    ['priority3', '⌘⌥⇧3', 'M A S', '3', 'Digit3'],
+    ['zoomIn', '⌘⇧O', 'M S', 'O', 'KeyO'],
+    ['zoomIn', '⌘⇧O', 'M S', 'Щ', 'KeyO'],
+    ['zoomIn', '⌘⇧O', 'M S', 'Ο', 'KeyO'],
+  ])('%s is %s with [%s] %s, and nothing else', (id, shown, mods, key, code) => {
+    expect(shortcutText(id)).toBe(shown)
+    expect(fired(press(mods, key, code))).toEqual([id])
+  })
+
+  it('clash with nothing the other defaults do not', () => {
+    expect(findConflicts()).toEqual(others)
+  })
+
+  it('give way to keys somebody has set, and come back with them reset or typed', () => {
+    setCustomShortcut('replaceInPage', '⌃H')
+    expect(getShortcutKeys('replaceInPage')).toBe('Ctrl + H')
+    setCustomShortcut('replaceInPage', editableKeys('Ctrl + Alt + F'))
+    expect(getCustomOverrides()).toEqual({})
+    // What a press of ⌃Tab writes into the field.
+    setCustomShortcut('nextTab', 'Ctrl + Tab')
+    expect(shortcutText('nextTab')).toBe('⌃Tab')
+  })
+
+  it('are found by the keys as typed, and clash with a key set to the same press', () => {
+    const nextTab = getCurrentShortcuts().find((s) => s.id === 'nextTab')
+    expect(shortcutMatches(nextTab as ShortcutBinding, '⌃Tab', t)).toBe(true)
+    expect(shortcutMatches(nextTab as ShortcutBinding, '/', t)).toBe(false)
+    expect(editableKeys('Control + Shift + Tab')).toBe('⌃ + ⇧ + Tab')
+    setCustomShortcut('reopenClosedTab', '⌃Tab')
+    expect(findConflicts().flatMap((c) => c.ids)).toContain('nextTab')
+  })
 })
 
 describe('fillKeyCode', () => {

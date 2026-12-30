@@ -178,6 +178,12 @@ describe('Open a folder of notes', () => {
     expect(notified.success).toHaveBeenCalledWith(t('data.mirrorAdopted', { name: 'Vault' }))
   })
 
+  it("leaves a note's heading that repeats its name, which the mirror would take out of the file", async () => {
+    disk = { 'Ideas/Ideas.md': '# Ideas\n\nOne\n' }
+    await openFolder(userEvent.setup())
+    expect(imported.map((note) => note.content)).toEqual(['# Ideas\n\nOne\n'])
+  })
+
   it('refuses a Logseq graph before anything is written', async () => {
     const user = userEvent.setup()
     disk = { 'logseq/config.edn': '{}', 'pages/A.md': '- a\n' }

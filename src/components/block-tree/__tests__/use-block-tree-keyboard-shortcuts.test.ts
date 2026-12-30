@@ -1059,7 +1059,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
       fireEvent.keyDown(document, { key: '1', ctrlKey: true, altKey: true })
 
-      expect(opts.handleSlashCommand).toHaveBeenCalledWith({ id: 'h1', label: 'Heading 1' })
+      expect(opts.handleSlashCommand).toHaveBeenCalledWith({ id: 'h1', label: 'h1' })
     })
 
     it('calls handleSlashCommand with heading level for Ctrl+Alt+6', () => {
@@ -1068,7 +1068,22 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
       fireEvent.keyDown(document, { key: '6', ctrlKey: true, altKey: true })
 
-      expect(opts.handleSlashCommand).toHaveBeenCalledWith({ id: 'h6', label: 'Heading 6' })
+      expect(opts.handleSlashCommand).toHaveBeenCalledWith({ id: 'h6', label: 'h6' })
+    })
+
+    it.each([
+      ['7', 'numbered-list'],
+      ['8', 'bullet-list'],
+    ])('Ctrl+Shift+%s turns the block into a %s', (key, type) => {
+      const opts = makeOptions()
+      renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+
+      fireEvent.keyDown(document, { key, ctrlKey: true, shiftKey: true })
+
+      expect(opts.handleSlashCommand).toHaveBeenCalledExactlyOnceWith({
+        id: `turn-${type}`,
+        label: type,
+      })
     })
 
     it('ignores Ctrl+Shift+number (reserved for priority)', () => {
@@ -1328,8 +1343,8 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       fireEvent.keyDown(document, { key: '.', altKey: true })
 
       expect(opts.zoomIn).toHaveBeenCalledWith('BLOCK_1')
-      // Flushes before navigating, like the other zoom paths; `zoomIn` places the caret.
-      expect(opts.handleFlush).toHaveBeenCalled()
+      // `zoomIn` flushes when it zooms; a flush without a zoom would leave the block an empty editor.
+      expect(opts.handleFlush).not.toHaveBeenCalled()
     })
 
     it('#922 — zooms into a LEAF (childless) block too — the gate is gone', () => {
@@ -1341,7 +1356,6 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       fireEvent.keyDown(document, { key: '.', altKey: true })
 
       expect(opts.zoomIn).toHaveBeenCalledWith('BLOCK_1')
-      expect(opts.handleFlush).toHaveBeenCalled()
     })
 
     it('does not zoom in when no block is focused', () => {
@@ -1429,7 +1443,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       dispatchKey({ key: '1', ctrlKey: true, altKey: true })
 
       expect(treeA.handleSlashCommand).toHaveBeenCalledTimes(1)
-      expect(treeA.handleSlashCommand).toHaveBeenCalledWith({ id: 'h1', label: 'Heading 1' })
+      expect(treeA.handleSlashCommand).toHaveBeenCalledWith({ id: 'h1', label: 'h1' })
       expect(treeB.handleSlashCommand).not.toHaveBeenCalled()
     })
 

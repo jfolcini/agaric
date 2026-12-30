@@ -2155,43 +2155,45 @@ mod tests {
     async fn a_template_over_the_op_cap_creates_an_empty_day() {
         // The copy counts its ops before the first insert, so a day whose
         // template exceeds what one undo reverts commits without any of them.
+        // Of the cap, the day itself is one op and the seeded template three
+        // blocks.
+        const CAP: usize = 1 + 3 + 2;
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
         let space = mk_space(&pool, "Personal").await;
         let template = seed_template(&pool, &mat, &space).await;
-        // Rows only: the copy reads its source from SQL, and a block written
-        // through a command costs seconds per thousand to create and settle.
         // The day drops each placeholder, counted all the same.
-        let add_lines = |lines: std::ops::RangeInclusive<usize>| {
+        let add_line = |line: i64| {
             let (pool, template) = (&pool, &template);
             async move {
-                for line in lines {
-                    crate::commands::tests::common::insert_block(
-                        pool,
-                        BlockId::new().as_str(),
-                        "content",
-                        "<% recording %>",
-                        Some(template),
-                        Some(i64::try_from(10 + line).unwrap()),
-                    )
-                    .await;
-                }
+                crate::commands::tests::common::insert_block(
+                    pool,
+                    BlockId::new().as_str(),
+                    "content",
+                    "<% recording %>",
+                    Some(template),
+                    Some(10 + line),
+                )
+                .await;
             }
         };
-        let cap = agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
-        // The day itself is one op, and the seeded template three blocks.
-        let room = cap - 1 - 3;
 
-        add_lines(1..=room).await;
+        add_line(1).await;
+        add_line(2).await;
         let day = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
-        let page = journal_for_date_inner(&pool, DEV, &mat, day, &space)
+        let written = journal_for_date_inner(&pool, DEV, &mat, day, &space);
+        let page = agaric_store::pagination::with_lowered_cap(CAP, written)
             .await
             .unwrap();
         let copied = page_blocks(&pool, page.id.as_str()).await;
         assert_eq!(copied.len(), 3, "a day of exactly the cap: {copied:?}");
 
-        add_lines(room + 1..=room + 1).await;
-        assert_refused_template_gives_empty_days(&pool, &mat, &space).await;
+        add_line(3).await;
+        agaric_store::pagination::with_lowered_cap(
+            CAP,
+            assert_refused_template_gives_empty_days(&pool, &mat, &space),
+        )
+        .await;
 
         mat.shutdown();
     }

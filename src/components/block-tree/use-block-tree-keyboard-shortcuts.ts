@@ -19,8 +19,9 @@ import type { StoreApi } from 'zustand'
 import { copyBlocks, reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
 import { scrollBlockIntoView } from '@/components/block-tree/use-block-action-orchestration'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
+import { rowsAround } from '@/components/block-tree/use-block-drag-select'
 import { holdPastesUntil } from '@/lib/copy-in-flight'
-import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { isEditableTarget, matchesShortcutBinding, turnIntoChord } from '@/lib/keyboard-config'
 import {
   clearTreeInteractionIfHolder,
   isLastInteractedTree,
@@ -276,7 +277,8 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const state = useBlockStore.getState()
-      if (!storeOwnsBlock(pageStore, selectCursorBlockId(state))) return
+      const fromId = selectCursorBlockId(state)
+      if (!storeOwnsBlock(pageStore, fromId)) return
       // Editor active → browser owns Shift+Arrow text selection.
       if (state.focusedBlockId) return
       if (e.defaultPrevented || isPageCovered()) return
@@ -284,7 +286,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       const direction = e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowUp' ? 'up' : null
       if (direction === null) return
       e.preventDefault()
-      extendSelection(direction, visibleIds)
+      extendSelection(direction, rowsAround(fromId, visibleIds))
       // The bar comes up with the second block, over the foot of the view.
       const cursorId = selectCursorBlockId(useBlockStore.getState())
       if (cursorId !== null) scrollBlockIntoView(cursorId)
@@ -352,7 +354,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       }
       if (direction === null) return
       e.preventDefault()
-      moveCursor(direction, visibleIds)
+      moveCursor(direction, rowsAround(cursorId, visibleIds))
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
@@ -466,15 +468,11 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       addOwnedBlockListener(pageStore, focusedBlockId, 'keydown', (e, ownedBlockId) => {
         if (e.defaultPrevented) return
         if (!matchesShortcutBinding(e, 'zoomIn')) return
-        // The gate (addOwnedBlockListener) keeps the flush/zoom side
-        // effects provably scoped to the tree whose store owns the focused block.
         e.preventDefault()
-        // Flush any pending editor edits before navigating so the zoom
-        // doesn't strand an unsaved buffer (mirrors the drag/zoom-out paths).
-        handleFlush()
+        // `zoomIn` flushes the editor itself, and only when it zooms: a flush unmounts it.
         zoomIn(ownedBlockId)
       }),
-    [focusedBlockId, pageStore, zoomIn, handleFlush],
+    [focusedBlockId, pageStore, zoomIn],
   )
 
   // ── Keyboard shortcut for task cycling (`cycleTaskState`, default
@@ -516,18 +514,18 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
     ],
   )
 
-  // ── Keyboard shortcut: heading level (configurable) ──────────────────
+  // ── Keyboard shortcut: turn into a heading or a list (configurable) ──
   useEffect(
     () =>
       addOwnedBlockListener(pageStore, focusedBlockId, 'keydown', (e) => {
-        const level = headingChordLevel(e)
-        if (level === null) return
+        const type = turnIntoChord(e)
+        if (type === null) return
         // A non-owning tree's slash-command path would route into
         // `applyContentEdit` against ITS idle editor (content-overwrite
         // risk); the gate (addOwnedBlockListener) confines the chord to the
         // owning tree.
         e.preventDefault()
-        void handleSlashCommand({ id: `h${level}`, label: `Heading ${level}` })
+        void handleSlashCommand({ id: type.startsWith('h') ? type : `turn-${type}`, label: type })
       }),
     [focusedBlockId, pageStore, handleSlashCommand],
   )

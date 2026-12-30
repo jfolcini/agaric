@@ -1085,6 +1085,7 @@ fn undo_result(
         reversed_op: reversed.clone(),
         reversed_op_type: reversed_op_type.to_owned(),
         block_id: reverse.block_id().map(str::to_owned),
+        property_key: reverse.property_key().map(str::to_owned),
         new_op_ref: OpRef {
             device_id: appended.device_id.clone(),
             seq: appended.seq,
@@ -2525,6 +2526,7 @@ pub async fn redo_page_op_inner(
         reversed_op: undo_ref,
         reversed_op_type: undo_op_type,
         block_id: reverse_payload.block_id().map(str::to_owned),
+        property_key: reverse_payload.property_key().map(str::to_owned),
         new_op_ref,
         new_op_type,
         is_redo: true,

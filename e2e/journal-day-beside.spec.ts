@@ -221,12 +221,12 @@ test('a day with no tasks keeps the column, so its notes do not move @journal', 
   // Far enough back that nothing seeded is dated or done there.
   await page.getByRole('button', { name: 'Open calendar picker' }).waitFor()
   for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Previous day' }).click()
-  await expect(page.getByText('No tasks here.')).toBeVisible()
+  await expect(page.getByText('No tasks from other pages.')).toBeVisible()
   await expect(tasks(page)).toHaveCount(0)
   expect((await box(page.locator('h1'))).x).toBeCloseTo(before, 0)
 
   await page.setViewportSize({ width: 1100, height: 900 })
-  await expect(page.getByText('No tasks here.')).toBeHidden()
+  await expect(page.getByText('No tasks from other pages.')).toBeHidden()
 })
 
 test('the page names of the tasks beside the notes end at one edge, dated today or later @journal', async ({
@@ -293,6 +293,36 @@ test('a click on the empty room under the notes starts a line at 1440 px too @jo
   const editor = page.getByRole('textbox', { name: 'Block editor' })
   await expect(editor).toBeFocused()
   await expect(editor).toHaveText('')
+})
+
+test('a drag over the notes that strays beside them highlights only the notes @journal @editor', async ({
+  page,
+}) => {
+  await openDay(page, { noteCount: 3 })
+  const lines = ['Note 1', 'Note 2']
+  const [first, second] = await Promise.all(
+    lines.map((line) => box(notes(page).getByTestId('block-static').filter({ hasText: line }))),
+  )
+  if (first === undefined || second === undefined) throw new Error('no notes')
+  const highlighted = () => page.evaluate(() => String(getSelection()).split('\n').filter(Boolean))
+  const middle = ({ y, bottom }: { y: number; bottom: number }) => (y + bottom) / 2
+  // Between two letters of the line, wherever its text starts.
+  const start = first.x + 30
+
+  for (const [beside, one, two] of [
+    [(await box(tasks(page))).x + 60, /^.+1$/, lines[1]],
+    [100, /^N.*$/, undefined],
+  ] as const) {
+    await page.mouse.move(start, middle(first))
+    await page.mouse.down()
+    await page.mouse.move(beside, middle(first), { steps: 8 })
+    expect(await highlighted()).toEqual([expect.stringMatching(one)])
+    await page.mouse.move(beside, middle(second), { steps: 4 })
+    await page.mouse.up()
+    expect((await highlighted())[1]).toBe(two)
+    await page.keyboard.press('Escape')
+    await expect.poll(highlighted).toEqual([])
+  }
 })
 
 for (const [where, at] of [

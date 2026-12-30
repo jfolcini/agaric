@@ -94,6 +94,7 @@ function remove(
   to: number | null,
   cutInto: FlatBlock[] = [],
   attachedAfter: FlatBlock[] = [],
+  replacement?: Parameters<typeof removeHighlight>[3],
 ): Promise<boolean> {
   const highlighted = blocks.map((block, i) => {
     const span: TextSpan = {
@@ -106,9 +107,10 @@ function remove(
       span,
       cutInto: cutInto.includes(block),
       attachedAfter: attachedAfter.includes(block),
+      touched: false,
     }
   })
-  return removeHighlight(highlighted, schema, putCaret)
+  return removeHighlight(highlighted, schema, putCaret, replacement)
 }
 
 beforeEach(async () => {
@@ -131,6 +133,59 @@ function refuse(command: 'edit_block' | 'merge_blocks' | 'move_blocks_batch'): v
 }
 
 describe('removeHighlight', () => {
+  it('puts what is typed where it began, formatted as the text there, in one undo step', async () => {
+    const { pageId, blocks } = await pageOf([0, 'a **bold word**'], [0, 'between'], [0, 'the end'])
+    expect(await remove(blocks, 6, 4, [], [], 'X')).toBe(true)
+    expect(await stored(pageId)).toEqual([[0, 'a **boldX**end']])
+    expect(putCaret).toHaveBeenLastCalledWith({
+      id: blocks[0]?.id,
+      content: 'a **boldX**end',
+      pos: 8,
+    })
+    expect(useUndoStore.getState().pages.get(pageId)?.undoStack).toHaveLength(1)
+  })
+
+  it('types in the end that has a text, and over two that have none changes nothing', async () => {
+    const query = '{{query tag:x}}'
+    const { pageId, blocks } = await pageOf([0, query], [0, 'the end'], [0, query])
+    const [first, middle, last] = blocks as [FlatBlock, FlatBlock, FlatBlock]
+    const before = await stored(pageId)
+    expect(await remove(blocks, null, null, [first, last], [], 'X')).toBe(true)
+    expect(await stored(pageId)).toEqual(before)
+    expect(putCaret).not.toHaveBeenCalled()
+
+    expect(await remove([first, middle], null, 4, [first], [], 'X')).toBe(true)
+    expect(await stored(pageId)).toEqual([
+      [0, query],
+      [0, 'Xend'],
+      [0, query],
+    ])
+    expect(putCaret).toHaveBeenCalledWith({ id: middle.id, content: 'Xend', pos: 2 })
+  })
+
+  it('takes a paste into its undo step, also one of blocks', async () => {
+    const { pageId, blocks } = await pageOf([0, 'one two'], [0, 'three four'])
+    const store = mounted[0]?.[1] as PageStore
+    const before = await stored(pageId)
+    const paste = async () => {
+      const [anchor] = store.getState().blocks as [FlatBlock]
+      await store.getState().pasteBlocks(anchor.id, { kind: 'text', text: 'pasted' } as never)
+    }
+    expect(await remove(blocks, 4, 6, [], [], paste)).toBe(true)
+    expect(await stored(pageId)).toEqual([
+      [0, 'one four'],
+      [0, 'pasted'],
+    ])
+    expect(useUndoStore.getState().pages.get(pageId)?.undoStack).toHaveLength(1)
+    await useUndoStore.getState().undo(pageId)
+    expect(await stored(pageId)).toEqual(before)
+    // Any other paste keeps a step of its own.
+    await store.getState().load()
+    await paste()
+    await paste()
+    expect(useUndoStore.getState().pages.get(pageId)?.undoStack).toHaveLength(2)
+  })
+
   it('takes a highlighted picture’s file along, in the same undo step', async () => {
     const { pageId, blocks } = await pageOf([0, 'the sea'], [0, 'below'])
     const line = blocks[0] as FlatBlock

@@ -46,7 +46,7 @@ describe('PaletteFooterHint', () => {
   it('says that Enter opens in a new tab, and names no second chord for it', () => {
     render(<PaletteFooterHint newTab t={t} />)
     expect(screen.getByTestId('palette-footer-hint').textContent).toBe(
-      `Enter${t('palette.footerHintOpenNewTab')}Esc${t('palette.footerHintClose')}`,
+      `Enter${t('palette.footerHintOpenNewTab')}Tab${t('palette.footerHintActions')}Esc${t('palette.footerHintClose')}`,
     )
   })
 

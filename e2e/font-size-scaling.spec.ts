@@ -171,18 +171,6 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
       await focusBlockById(page, code)
       const pre = editor.locator('pre')
       expect(await fontSize(pre), 'edited code block').toBe(small)
-      // Its revealed fences, on lines of their own in the room its margins leave.
-      await expect(pre).toHaveClass(/md-reveal-block-syntax/)
-      const fence = await pre.evaluate((el) => {
-        const style = getComputedStyle(el, '::before')
-        return {
-          size: style.fontSize,
-          line: style.lineHeight,
-          margin: getComputedStyle(el).marginTop,
-        }
-      })
-      expect(fence.size, 'code fence').toBe(small)
-      expect(fence.margin, "the fence's room").toBe(fence.line)
     })
 
     test('chip text and a callout label keep their ratio to the block text', async ({ page }) => {

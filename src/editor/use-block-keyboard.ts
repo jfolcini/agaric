@@ -2,9 +2,11 @@
  * useBlockKeyboard — keyboard boundary handling for the roving editor.
  *
  * ArrowUp on the first visual line → prev block, ArrowDown on the last → next
- * block, at the same x. ArrowLeft / ArrowRight past the edge they point
- * at → prev block from the start, next block from the end; in a right-to-left
- * paragraph ArrowRight leaves from the start and ArrowLeft from the end.
+ * block, at the x the run of them started at. ArrowLeft / ArrowRight past the
+ * edge they point at, by letter or by word → prev block from the start, next
+ * block from the end; in a right-to-left paragraph ArrowRight leaves from the
+ * start and ArrowLeft from the end. PageUp / PageDown → the block a page away.
+ * Ctrl+Home / Ctrl+End at the block's start / end → the page's first / last.
  * Shift+ArrowUp/Down at the block's edge → block selection.
  * Backspace on empty → delete block + focus prev. Delete at the end → join the
  * next block. Enter → create new sibling. Tab → indent. Shift+Tab → dedent.
@@ -12,7 +14,7 @@
 
 import type { Editor } from '@tiptap/core'
 import type { EditorState as ProseMirrorState } from '@tiptap/pm/state'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { focusViewToolbar } from '@/editor/editor-portal'
 import { getSelectionProbe } from '@/editor/pm-selection-probe'
@@ -22,6 +24,7 @@ import { enterOpensMath } from '@/editor/selected-math'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { isTabKey } from '@/lib/keyboard-config/keys'
+import { isMac } from '@/lib/platform'
 
 /**
  * Check whether a suggestion popup (.suggestion-popup) is currently visible.
@@ -156,6 +159,10 @@ export interface BlockKeyboardCallbacks {
    * ArrowDown), with the caret on its first line at that viewport x.
    */
   onFocusNext: (caretX?: number) => void
+  /** Scroll a page up (-1) or down (1), the caret going to the text now at its height. */
+  onPageStep?: ((direction: 1 | -1) => void) | undefined
+  /** Save the block and go to the start of the page's first block or the end of its last. */
+  onFocusEdge?: ((edge: 'first' | 'last') => void) | undefined
   /**
    * Leave editing with this block and its neighbour in `direction` block-selected
    * (Shift+Arrow past the block's edge). The caller flushes first.
@@ -260,6 +267,13 @@ function isProseMirrorState(state: EditorState): state is EditorState & ProseMir
   return typeof state.doc.resolve === 'function'
 }
 
+/** `$head` is in the first (`'up'`) or last (`'down'`) row of a table that starts / ends the doc. */
+function isInEdgeRow($head: ProseMirrorState['selection']['$head'], dir: 'up' | 'down'): boolean {
+  if ($head.depth < 3 || $head.node(2).type.name !== 'tableRow') return false
+  const count = (depth: number) => (dir === 'up' ? 0 : $head.node(depth).childCount - 1)
+  return $head.index(0) === count(0) && $head.index(1) === count(1)
+}
+
 /** What is selected is no text but a block of its own, a display equation or a rule. */
 function onBlockAtom(state: EditorState): boolean {
   return (
@@ -272,7 +286,7 @@ function onBlockAtom(state: EditorState): boolean {
 /**
  * The caret is on the block's first (`'up'`) or last (`'down'`) visual line, so
  * that arrow leaves the block: ProseMirror's `endOfTextblock` for the
- * line, in the doc's first / last textblock. Without a view, the doc's start / end.
+ * line, in the doc's first / last textblock or table row. Without a view, the doc's start / end.
  */
 function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
   const { state, view } = editor
@@ -285,7 +299,9 @@ function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
   if (!view || !probe || !isProseMirrorState(state) || !state.selection.empty) return false
   const { doc, selection }: ProseMirrorState = state
   const edge = dir === 'up' ? probe.atStartFrom(doc) : probe.atEndTo(doc)
-  return doc.resolve(edge).parent === selection.$head.parent && view.endOfTextblock(dir)
+  const { $head } = selection
+  const onEdge = doc.resolve(edge).parent === $head.parent || isInEdgeRow($head, dir)
+  return onEdge && view.endOfTextblock(dir)
 }
 
 /** The selection's moving end is at the doc's start (`'up'`) or end (`'down'`). */
@@ -445,26 +461,42 @@ interface KeyContext {
   canHistory: (direction: 'undo' | 'redo') => boolean
 }
 
+const hasCommandKey = (e: KeyEvent): boolean => e.ctrlKey || e.metaKey || e.altKey
+
+const isPlain = (e: KeyEvent): boolean => !e.shiftKey && !hasCommandKey(e)
+
+/** An arrow by word: Ctrl+Arrow, Option+Arrow on macOS. */
+const isByWord = (e: KeyEvent): boolean =>
+  !e.shiftKey && !e.metaKey && (isMac() ? e.altKey && !e.ctrlKey : e.ctrlKey && !e.altKey)
+
 /**
  * Which way ArrowLeft / ArrowRight leaves the block, if it does: past the edge
  * it points at, which is the start (`'prev'`) or the end (`'next'`) by the
  * paragraph's direction, or past a block of its own that is selected there. An
  * empty block, at both, runs left to right. A revealed marker on that side takes
- * the arrow.
+ * the plain arrow.
  */
 function horizontalExit(e: KeyEvent, ctx: KeyContext): 'prev' | 'next' | null {
   const side = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : null
-  if (side === null) return null
+  const byWord = isByWord(e)
+  if (side === null || !(isPlain(e) || byWord)) return null
   if (ctx.onBlockAtom) {
     if (side === 'left') return ctx.onFirstLine ? 'prev' : null
     return ctx.onLastLine ? 'next' : null
   }
   if (!(ctx.atStart || ctx.atEnd) || !ctx.leaves(side)) return null
-  if (ctx.atStart && !(ctx.atEnd && side === 'right')) return ctx.markerBeforeCaret ? null : 'prev'
-  return ctx.markerAfterCaret ? null : 'next'
+  const back = ctx.atStart && !(ctx.atEnd && side === 'right')
+  if (!byWord && (back ? ctx.markerBeforeCaret : ctx.markerAfterCaret)) return null
+  return back ? 'prev' : 'next'
 }
 
-const hasCommandKey = (e: KeyEvent): boolean => e.ctrlKey || e.metaKey || e.altKey
+/** Which end of the page the key names: Ctrl+Home / Ctrl+End, Cmd+ArrowUp / Cmd+ArrowDown on macOS. */
+function pageEdge(e: KeyEvent): 'first' | 'last' | null {
+  const mac = isMac()
+  if (e.shiftKey || e.altKey || e.metaKey !== mac || e.ctrlKey === mac) return null
+  if (e.key === (mac ? 'ArrowUp' : 'Home')) return 'first'
+  return e.key === (mac ? 'ArrowDown' : 'End') ? 'last' : null
+}
 
 interface KeyRule {
   match: (event: KeyEvent, ctx: KeyContext) => boolean
@@ -674,7 +706,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onEscapeSave()
     },
   },
-  // `toggleBlockSelectionKbd` (default Ctrl/Cmd+Space): leave the block as
+  // `toggleBlockSelectionKbd` (default Ctrl+Space, ⌘⇧Enter on a Mac): leave the block as
   // Escape does, selected and with the block-select cursor on it. An
   // open picker keeps the chord.
   {
@@ -705,18 +737,11 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   // ArrowUp on the first visual line, ArrowLeft / ArrowRight out of the start
   // (`horizontalExit`) → previous block (suppressed when popup open); ArrowUp
   // keeps the caret's x.
-  // `!e.shiftKey`: Shift+Arrow before the edge extends the text selection
-  // (the rule above takes it at the edge). Plain Arrow still moves block focus.
-  // `!ctrlKey && !metaKey && !altKey`: word/line-wise motion
-  // (Ctrl/Alt+Arrow, Cmd+Arrow) must defer to native caret movement rather than
-  // jumping to the adjacent block.
+  // Shift+Arrow before the edge extends the text selection (the rule above takes
+  // it at the edge). By word, Left / Right leave from the very start / end alike.
   {
     match: (e, ctx) =>
-      (e.key === 'ArrowUp' ? ctx.onFirstLine : horizontalExit(e, ctx) === 'prev') &&
-      !e.shiftKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
+      (e.key === 'ArrowUp' ? ctx.onFirstLine && isPlain(e) : horizontalExit(e, ctx) === 'prev') &&
       !isSuggestionPopupVisible(),
     handle: (e, cb, ctx) => {
       e.preventDefault()
@@ -726,20 +751,39 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   },
   // ArrowDown on the last visual line, ArrowLeft / ArrowRight out of the end → next block
   // (suppressed when popup open); ArrowDown keeps the caret's x.
-  // `!e.shiftKey`; `!ctrlKey && !metaKey && !altKey`: see the
-  // ArrowUp/ArrowLeft rule above.
   {
     match: (e, ctx) =>
-      (e.key === 'ArrowDown' ? ctx.onLastLine : horizontalExit(e, ctx) === 'next') &&
-      !e.shiftKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
+      (e.key === 'ArrowDown' ? ctx.onLastLine && isPlain(e) : horizontalExit(e, ctx) === 'next') &&
       !isSuggestionPopupVisible(),
     handle: (e, cb, ctx) => {
       e.preventDefault()
       const x = e.key === 'ArrowDown' ? ctx.caretX() : null
       cb.onFocusNext(x ?? undefined)
+    },
+  },
+  // The browser scrolls the page and leaves the caret, and the next letter scrolls back to it.
+  {
+    match: (e) =>
+      (e.key === 'PageUp' || e.key === 'PageDown') && isPlain(e) && !isSuggestionPopupVisible(),
+    handle: (e, cb) => {
+      if (cb.onPageStep === undefined) return
+      e.preventDefault()
+      cb.onPageStep(e.key === 'PageUp' ? -1 : 1)
+    },
+  },
+  // The first press goes to the block's own start or end, as Select all takes its text first.
+  {
+    match: (e, ctx) => {
+      const edge = pageEdge(e)
+      if (edge === null) return false
+      if (ctx.onBlockAtom) return edge === 'first' ? ctx.onFirstLine : ctx.onLastLine
+      return edge === 'first' ? ctx.atStart : ctx.atEnd
+    },
+    handle: (e, cb) => {
+      const edge = pageEdge(e)
+      if (edge === null || cb.onFocusEdge === undefined) return
+      e.preventDefault()
+      cb.onFocusEdge(edge)
     },
   },
   // Backspace on empty block → delete block (unless sole remaining block).
@@ -794,10 +838,54 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   },
 ]
 
+const isVertical = (e: KeyEvent): boolean =>
+  (e.key === 'ArrowUp' || e.key === 'ArrowDown') && isPlain(e)
+
+/**
+ * A run of ArrowUp / ArrowDown, which keeps the x it started at over a shorter line on the
+ * way. Any other key or a press ends it.
+ */
+function useArrowRun() {
+  const x = useRef<number | null>(null)
+  // The last arrow out of a block is not drawn yet. A held arrow repeats faster than a slow
+  // machine steps, and what queues up would run on after its release.
+  const stepping = useRef(false)
+
+  const end = useCallback(() => {
+    x.current = null
+  }, [])
+  const start = useCallback((editor: Editor) => {
+    x.current ??= editor.view.coordsAtPos(editor.state.selection.head).left
+  }, [])
+  const isBehind = useCallback(
+    (e: KeyboardEvent) => e.repeat && stepping.current && e.key.startsWith('Arrow') && isPlain(e),
+    [],
+  )
+  const step = useCallback(
+    (focus: (caretX?: number) => void) => (caretX?: number) => {
+      stepping.current = true
+      requestAnimationFrame(() => {
+        stepping.current = false
+      })
+      focus(caretX === undefined ? undefined : (x.current ?? caretX))
+    },
+    [],
+  )
+
+  useEffect(() => {
+    document.addEventListener('pointerdown', end, true)
+    return () => document.removeEventListener('pointerdown', end, true)
+  }, [end])
+
+  return useMemo(() => ({ end, start, isBehind, step }), [end, start, isBehind, step])
+}
+
 export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboardCallbacks): void {
   const {
     onFocusPrev,
     onFocusNext,
+    onPageStep,
+    onFocusEdge,
     onSelectWithNeighbour,
     onDeleteBlock,
     onIndent,
@@ -822,9 +910,12 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
     isLastBlock,
   } = callbacks
 
+  const run = useArrowRun()
+
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (!editor) return
+      if (!isVertical(event)) run.end()
 
       // A key typed into a control, inside a node view (an image's collapse
       // toggle or resize handle) or beside the text (a bubble menu's button),
@@ -846,6 +937,13 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       // Before the rules below read the caret.
       readDomSelection(editor.view)
 
+      if (run.isBehind(event)) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      if (isVertical(event)) run.start(editor)
+
       if (isShownPopupsKey(event, editor.view.dom)) return
       if (isOpenPickersPick(event, editor.view.dom)) return
 
@@ -866,8 +964,10 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       }
 
       handleBlockKeyDown(event, editor, {
-        onFocusPrev,
-        onFocusNext,
+        onFocusPrev: run.step(onFocusPrev),
+        onFocusNext: run.step(onFocusNext),
+        onPageStep,
+        onFocusEdge,
         onSelectWithNeighbour,
         onDeleteBlock,
         onIndent,
@@ -900,8 +1000,11 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
     },
     [
       editor,
+      run,
       onFocusPrev,
       onFocusNext,
+      onPageStep,
+      onFocusEdge,
       onSelectWithNeighbour,
       onDeleteBlock,
       onIndent,

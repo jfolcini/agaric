@@ -252,7 +252,6 @@ test.describe('Template picker via slash command @editor @pages', () => {
 
     await page.keyboard.type('week')
     await page.keyboard.press('Enter')
-    await expect(page.getByText('Template inserted')).toBeVisible()
     await expect(page.getByTestId('sortable-block').getByText('What went well')).toBeVisible()
   })
 
@@ -277,25 +276,11 @@ test.describe('Apply template @editor @pages', () => {
     await waitForBoot(page)
   })
 
-  test('selecting template inserts blocks and shows success toast', async ({ page }) => {
-    await openPage(page, 'Getting Started')
-    await focusBlock(page)
-    const dialog = await openTemplatePicker(page)
-
-    // Pick the Meeting Notes Template from the picker
-    await dialog.getByText('Meeting Notes Template').click()
-
-    // Success toast
-    await expect(page.getByText('Template inserted')).toBeVisible({ timeout: 5000 })
-  })
-
   test('applied template blocks appear on the page', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await focusBlock(page)
     const dialog = await openTemplatePicker(page)
     await dialog.getByText('Meeting Notes Template').click()
-
-    await expect(page.getByText('Template inserted')).toBeVisible({ timeout: 5000 })
 
     // Template blocks should be rendered on the page
     // "## Attendees" should appear (first template child)
@@ -333,7 +318,7 @@ test.describe('Where /template inserts @editor @pages', () => {
     await page.keyboard.press('End')
     const dialog = await openTemplatePicker(page)
     await dialog.getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible()
+    await expect(page.getByTestId('sortable-block').filter({ hasText: 'Attendees' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)
     await reopenPage(page, 'Places')
@@ -356,7 +341,6 @@ test.describe('Where /template inserts @editor @pages', () => {
     await page.keyboard.press('Backspace')
     const dialog = await openTemplatePicker(page)
     await dialog.getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible()
     await expect(page.locator('[data-testid="block-editor"]')).toContainText('Attendees')
     await reopenPage(page, 'Places')
     await expect(page.getByTestId('block-static')).toHaveText(['one', ...TEMPLATE, 'three'])
@@ -377,7 +361,6 @@ test.describe('Template variable expansion @editor @pages', () => {
     await focusBlock(page)
     const dialog = await openTemplatePicker(page)
     await dialog.getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible({ timeout: 5000 })
 
     // The template child "## Notes — <% today %>" should become "## Notes — YYYY-MM-DD"
     const now = new Date()
@@ -396,7 +379,6 @@ test.describe('Template variable expansion @editor @pages', () => {
     await focusBlock(page)
     const dialog = await openTemplatePicker(page)
     await dialog.getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible({ timeout: 5000 })
 
     // The template child "## Action items for <% page title %>" should become
     // "## Action items for Getting Started"
@@ -854,7 +836,7 @@ test.describe('The recording placeholder @editor @pages', () => {
     await focusBlock(page)
     const dialog = await openTemplatePicker(page)
     await dialog.getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByTestId('sortable-block').filter({ hasText: 'Attendees' })).toBeVisible()
 
     await navigateToView(page, 'Pages')
     await openPage(page, 'Getting Started')

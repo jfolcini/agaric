@@ -58,7 +58,7 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     const input = page.getByTestId('command-palette-input')
     await expect(input).toBeFocused()
     await expect(page.getByTestId('palette-footer-hint')).toHaveText(
-      /^Enteropen in a new tabEscclose$/,
+      /^Enteropen in a new tabTabactionsEscclose$/,
     )
 
     // Escape changes nothing, and the next Ctrl+K opens in place again.
@@ -96,6 +96,60 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await expect(editor).toBeFocused()
     await page.keyboard.type('q')
     await expect(editor).toHaveText(`${text.slice(0, -1)}q${text.slice(-1)}`)
+  })
+
+  test('F6 leaves the block being edited for the sidebar, and comes back to its caret', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    const editor = await focusBlock(page)
+    await editor.press('End')
+    await editor.press('ArrowLeft')
+    const text = (await editor.textContent()) ?? ''
+
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    await page.keyboard.press('Shift+F6')
+    await page.keyboard.type('q')
+    await expect(editor).toHaveText(`${text.slice(0, -1)}q${text.slice(-1)}`)
+  })
+
+  test('F6 keeps a new empty line, and the caret in the page’s name', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    const blocks = page.getByTestId('sortable-block')
+    const count = await blocks.count()
+    const editor = await focusBlock(page)
+    await editor.press('End')
+    await editor.press('Enter')
+    await expect(blocks).toHaveCount(count + 1)
+
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    await page.keyboard.press('Shift+F6')
+    await page.keyboard.type('hello')
+    await expect(editor).toHaveText('hello')
+    await expect(blocks).toHaveCount(count + 1)
+
+    // Left empty and pressed away from, it goes only once the press has landed.
+    await editor.press('Enter')
+    await expect(blocks).toHaveCount(count + 2)
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    const next = blocks.nth(3)
+    const id = await next.getAttribute('data-block-id')
+    await next.locator('p, span').first().click({ delay: 150 })
+    await expect(blocks).toHaveCount(count + 1)
+    await expect(page.locator(`[data-block-id="${id}"] .ProseMirror`)).toBeFocused()
+
+    const title = page.locator('[aria-label="Page title"]')
+    await title.click()
+    await title.press('End')
+    await page.keyboard.type(' two')
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    await page.keyboard.press('Shift+F6')
+    await page.keyboard.type('Z')
+    await expect(title).toHaveText('Getting Started twoZ')
   })
 
   test('Ctrl+T makes a page in a new tab when no page has the name', async ({ page }) => {

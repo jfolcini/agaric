@@ -13,6 +13,8 @@ A key that types a character goes on typing it, so some chords are not there on 
 - on Windows `Ctrl+Alt` with a digit where AltGr types a character with that key (`²` on a German keyboard, `~` on a French one);
 - on a Hebrew one the letters `Q` and `W`, whose keys type `/` and `'`.
 
+On a Mac `Ctrl` is `⌘` and `Alt` is `⌥`; where a shortcut has a key of its own there, the table names it.
+
 The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`, `/help`, or Settings → About) show them with your own changes.
 
 ## Where to customise
@@ -21,8 +23,14 @@ Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
 Keys have the names printed on a keyboard of the app's language, here and in every hint: `Shift` is `Umschalt` in German.
 Both fields take those names and the English ones.
-The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
-Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
+The search field finds a shortcut by its action, its section, its keys however you write them (`ctrl k`, `Cmd+K`, `⌘K`), or the word *Customized*, and `Escape` empties it, as it does any search field of a view.
+Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for the new ones: press them, or type them (`Ctrl + Alt + K`).
+A press does nothing but fill the field.
+Type the keys the field itself needs: `Ctrl+A`, `C`, `V`, `X` and `Z`, and a key without `Ctrl`, `Alt` or `⌘` that is not an F-key.
+`Enter` saves and `Escape` leaves it as it was.
+Leave the field empty and save, and the action has no key; its button, menu entry or palette command still works.
+The Quick capture row, the first, works the same way.
+The system holds that shortcut, so a press sets it only with a letter, a digit, an F-key or a named key like `Space`, and on a Mac only with a letter that is where a US keyboard has it.
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
@@ -41,11 +49,13 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 
 | Shortcut | Action |
 | --- | --- |
-| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it |
+| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it; at the end of a block whose sub-items show, add the first of them (fold it, or `Shift+Tab` after, for a block at its own level) |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
-| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below |
+| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position, also over a shorter line on the way. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below; so do `Ctrl+←` / `Ctrl+→` (`Option` on macOS), which move by word |
+| `Page Up` / `Page Down` | Scroll a page, the caret going along |
+| `Ctrl+Home` / `Ctrl+End` | Go to the block's start / end, and from there to the page's; in page mode, to the page's at once. On macOS `⌘↑` / `⌘↓` |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |
 | `Shift+Enter` | Soft line break inside the current block |
 | `Backspace` (at block start) | Merge into the previous block; on a list block or a task, take its marker or checkbox off first |
@@ -60,11 +70,12 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Tab` / `Shift+Tab` (in a code block) | Put two spaces at the cursor / take two off the start of its line; with a selection, both act where it starts and on each further line it covers; follows *Tab indents blocks* too |
 | `Enter` / `F2` (on a selected equation) | Edit its LaTeX |
 | `Ctrl+.` | Collapse / expand block children |
-| `Alt+.` | Zoom in to the focused block |
+| `Alt+.` (`⌘⇧O` on macOS) | Zoom in to the focused block |
 | `Escape` | Zoom back out |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into a heading of that level, taking off its list style (in page mode, every block the selection touches) |
+| `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item (in page mode, every block the selection touches) |
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda, the journal's task lists and a page's reference sections, that of the task whose row has the keyboard |
-| `Ctrl+Shift+1` / `2` / `3` | Set priority 1 / 2 / 3 (high / medium / low) |
+| `Ctrl+Shift+1` / `2` / `3` (`⌘⌥⇧1` / `2` / `3` on macOS) | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
@@ -110,14 +121,14 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `Ctrl+Shift+E` | Copy the current page to the clipboard as Markdown |
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
-| `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
-| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
+| `Ctrl+Space` (`⌘⇧Enter` on macOS) | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
+| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead; in the journal's Week and Stream these keys and `Shift+↑` / `Shift+↓` go on into the next day |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
-| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
+| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings, lists and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
-| `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
+| `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it, what you type or paste replaces it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
 | `Ctrl+V` | Paste below the selected blocks; a cut and pasted block is the same block, moved ([details](editor.md#pitfalls-to-know)) |
 
 ## Edit as Markdown
@@ -132,6 +143,7 @@ The buffer uses the block editor's bindings, your rebinds included, on the block
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
 | `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |
+| `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item |
 | `Ctrl+S` | Save |
 | `Ctrl+E` / `Ctrl+Shift+M` | Go to page mode, saving a changed buffer first |
 | `Escape` | Close an open picker; else close the buffer, asking first when it changed |
@@ -143,11 +155,11 @@ The global shortcuts follow Obsidian's.
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+F` | Find within the current page (in-page find bar), or in the open PDF |
-| `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
+| `Ctrl+H` (`⌘⌥F` on macOS) | Find and replace within the current page (the find bar with its replace row). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
 | `↓` / `↑` (in the Search view) | From the box to the first result / from the first result back to the box |
-| `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
+| `Ctrl+K` | Open the command palette (outside the editor), or close it; the header's *Go to…* button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search with matching pages before commands, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
@@ -155,21 +167,25 @@ The global shortcuts follow Obsidian's.
 | `?` | Open the *Quick reference*: every shortcut with your keys, the Markdown syntax and the `agaric://` links |
 | `Escape` | Close all overlays; clear selection. In Focus mode, the last press leaves it: from a block, the first leaves the block, the second clears its selection, the third leaves Focus mode |
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical), also while typing; on macOS only outside a text, where `⌥` with a digit types a character. The digits are the top row's: on Windows `Alt` with the number pad types a character |
+| `F6` / `Shift+F6` | Next / previous part of the window: the sidebar, the page and the side pane, each back to where the focus was; on a canvas `F6` is its toolbar's |
 | `Ctrl+B` | Toggle the sidebar (outside the editor, a search or name field included); in Focus mode, leave it |
 | `F11` | Focus mode on or off, also while typing |
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
-| `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
+| `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` or a middle click on it does |
+| `Tab` (in the command palette) | Open the menu of the highlighted page or block, as a right click on it does |
+| `Page Up` / `Page Down` (in the command palette) | Move ten rows up or down |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
 | `Delete` / `Backspace` (on a focused tab) | Close that tab (desktop) |
 | `Ctrl+Shift+T` | Reopen the last closed tab, on its pages and at its place (desktop; each window keeps its recently closed tabs for the session) |
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (desktop) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` (`⌃Tab` / `⌃⇧Tab` on macOS) | Next / previous tab (desktop) |
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
+| `Ctrl+,` | Open Settings, on the section you left it at; also while typing |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; a message says the level, with *Reset*; it is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
 | `+` / `-` / `0` (in the Graph view or an image viewer) | Zoom in / out / reset |
 | `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard). On Linux under Wayland it works only while Agaric is in front |
 

@@ -55,6 +55,7 @@ import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
+import { DropMark } from '@/editor/extensions/drop-mark'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import {
   ExternalLink,
@@ -87,6 +88,7 @@ import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { WrapSelection } from '@/editor/extensions/wrap-selection'
 import { focusSoon } from '@/editor/focus-soon'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { type HeldSelection, heldIn } from '@/editor/held-selection'
@@ -368,6 +370,25 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
       }
     return {
       ...parent,
+      // The new line starts under the text of the one above. The spaces of a line with nothing
+      // else on it go, so two blank lines still leave the code where it is indented.
+      Enter: (props) => {
+        const { $from, $to, from, to, empty } = this.editor.state.selection
+        if ($from.parent.type !== this.type || !$from.sameParent($to)) return false
+        const before = $from.parent.textContent.slice(0, $from.parentOffset)
+        const line = before.slice(before.lastIndexOf('\n') + 1)
+        const indent = /^[ \t]*/.exec(line)?.[0] ?? ''
+        const blank = indent === line ? indent.length : 0
+        const atEnd = $from.parentOffset === $from.parent.content.size
+        if (empty && atEnd && before.slice(0, before.length - blank).endsWith('\n\n')) {
+          if (blank > 0) this.editor.commands.deleteRange({ from: from - blank, to })
+          return parent['Enter']?.(props) ?? false
+        }
+        return this.editor.commands.command(({ tr }) => {
+          tr.insertText(`\n${indent}`, from - blank, to).scrollIntoView()
+          return true
+        })
+      },
       Tab: indents('Tab'),
       'Shift-Tab': indents('Shift-Tab'),
       ...tipTapShortcutMap('codeBlock', () => {
@@ -624,12 +645,11 @@ export interface ContentExtensionOptions {
  * page mode (`page-mode-extensions.ts`) after its list keys.
  */
 export function contentExtensions(o: ContentExtensionOptions) {
-  const listTypes = o.listInputRules
-    ? [OrderedList, BulletList]
-    : [
-        OrderedList.extend({ addInputRules: () => [] }),
-        BulletList.extend({ addInputRules: () => [] }),
-      ]
+  // Their stock keys make a list inside the block; `turnIntoChord` makes the block a list item.
+  const listTypes = [
+    OrderedList.extend({ addKeyboardShortcuts: () => ({}) }),
+    BulletList.extend({ addKeyboardShortcuts: () => ({}) }),
+  ].map((list) => (o.listInputRules ? list : list.extend({ addInputRules: () => [] })))
   const text: Extensions = [
     // Paragraph carrying the GFM task `todoState` attr so parsed checkbox
     // state survives `nodeFromJSON` (the stock Paragraph drops it).
@@ -642,6 +662,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     withFlankingShortcuts(StrikeWithShortcut, ['~~']),
     withFlankingShortcuts(HighlightWithShortcut, ['==']),
     Underline,
+    WrapSelection,
   ]
   const lists: Extensions = [
     CalloutBlockquote,
@@ -660,6 +681,8 @@ export function contentExtensions(o: ContentExtensionOptions) {
     CodeBlockWithShortcut.configure({
       lowlight,
       HTMLAttributes: { dir: 'ltr' },
+      // It looks for a next line inside the block alone and adds one; both editors go to the next block.
+      exitOnArrowDown: false,
       enableTabIndentation: true,
       tabSize: 2,
     }),
@@ -1066,6 +1089,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       PriorityShortcuts,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `placeholderRef` supplies the empty-state placeholder text; see #4406
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
+      DropMark,
       ...content.chips,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchSlashCommandsRef` powers the `/`-menu's query and `onSlashCommandRef` fires on selection; see #4406
       SlashCommand.configure({

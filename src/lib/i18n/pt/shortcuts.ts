@@ -83,6 +83,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.heading4': 'Título 4',
   'keyboard.heading5': 'Título 5',
   'keyboard.heading6': 'Título 6',
+  'keyboard.numberedList': 'Lista numerada',
+  'keyboard.bulletList': 'Lista com marcadores',
   'keyboard.tagPicker': 'Seletor de etiquetas',
   'keyboard.blockLinkPicker': 'Seletor de links',
   'keyboard.blockRefPicker': 'Seletor de referências de bloco',
@@ -136,6 +138,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Abrir a paleta de comandos',
   'keyboard.navigateBack': 'Voltar',
   'keyboard.navigateForward': 'Avançar',
+  'keyboard.nextPart': 'Próxima parte da janela (barra lateral, página, painel lateral)',
+  'keyboard.previousPart': 'Parte anterior da janela',
   'keyboard.findInPageNext': 'Próxima correspondência na página',
   'keyboard.findInPagePrev': 'Correspondência anterior na página',
   'keyboard.condition.findInPageOpen': 'Quando a barra Localizar na página está aberta',
@@ -143,6 +147,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Ativar ou desativar o modo de foco',
   'keyboard.createNewPage': 'Criar nova página',
   'keyboard.showKeyboardShortcuts': 'Mostrar atalhos de teclado',
+  'keyboard.openSettings': 'Abrir as configurações',
   'keyboard.exportPageMarkdown': 'Copiar página como Markdown',
   'keyboard.showPageInGraph': 'Mostrar esta página no grafo',
   'keyboard.togglePageMode':
@@ -228,9 +233,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.conflictWarning': 'Conflita com: {{shortcuts}}',
   'keyboard.settings.customized': 'Personalizado',
   'keyboard.settings.noKey': 'Sem tecla',
-  'keyboard.settings.typeNewBinding': 'Digite a nova combinação de teclas...',
-  'keyboard.settings.formatHint': 'Formato: Ctrl + Shift + E',
-  'keyboard.settings.emptyBinding': 'A combinação de teclas não pode ficar vazia',
+  'keyboard.settings.typeNewBinding': 'Pressione as novas teclas',
+  'keyboard.settings.formatHint':
+    'Pressione as teclas ou digite-as como em {{keys}}. Deixe vazio para nenhuma tecla.',
   'keyboard.settings.validationModifierOnly':
     'A combinação deve incluir pelo menos uma tecla que não seja modificadora',
   'keyboard.settings.validationUnknownKey':

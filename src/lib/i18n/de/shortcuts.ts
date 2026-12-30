@@ -84,6 +84,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.heading4': 'Überschrift 4',
   'keyboard.heading5': 'Überschrift 5',
   'keyboard.heading6': 'Überschrift 6',
+  'keyboard.numberedList': 'Nummerierte Liste',
+  'keyboard.bulletList': 'Aufzählung',
   'keyboard.tagPicker': 'Tag-Auswahl',
   'keyboard.blockLinkPicker': 'Blocklink-Auswahl',
   'keyboard.blockRefPicker': 'Blockverweis-Auswahl',
@@ -137,6 +139,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Befehlspalette öffnen',
   'keyboard.navigateBack': 'Zurück',
   'keyboard.navigateForward': 'Vorwärts',
+  'keyboard.nextPart': 'Nächster Teil des Fensters (Seitenleiste, Seite, Seitenbereich)',
+  'keyboard.previousPart': 'Vorheriger Teil des Fensters',
   'keyboard.findInPageNext': 'Nächster Treffer auf der Seite',
   'keyboard.findInPagePrev': 'Vorheriger Treffer auf der Seite',
   'keyboard.condition.findInPageOpen': 'Wenn die Suchleiste geöffnet ist',
@@ -144,6 +148,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Fokusmodus ein-/ausschalten',
   'keyboard.createNewPage': 'Neue Seite erstellen',
   'keyboard.showKeyboardShortcuts': 'Tastenkürzel anzeigen',
+  'keyboard.openSettings': 'Einstellungen öffnen',
   'keyboard.exportPageMarkdown': 'Seite als Markdown kopieren',
   'keyboard.showPageInGraph': 'Diese Seite im Graph anzeigen',
   'keyboard.togglePageMode':
@@ -229,9 +234,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.conflictWarning': 'Konflikt mit: {{shortcuts}}',
   'keyboard.settings.customized': 'Angepasst',
   'keyboard.settings.noKey': 'Keine Taste',
-  'keyboard.settings.typeNewBinding': 'Neue Tastenkombination eingeben...',
-  'keyboard.settings.formatHint': 'Eingabeformat: Strg + Umschalt + E',
-  'keyboard.settings.emptyBinding': 'Die Tastenkombination darf nicht leer sein',
+  'keyboard.settings.typeNewBinding': 'Neue Tasten drücken',
+  'keyboard.settings.formatHint':
+    'Drücke die Tasten oder tippe sie wie in {{keys}}. Leer lassen für keine Taste.',
   'keyboard.settings.validationModifierOnly':
     'Die Tastenkombination muss mindestens eine Taste enthalten, die keine Modifikatortaste ist',
   'keyboard.settings.validationUnknownKey':

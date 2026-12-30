@@ -227,39 +227,52 @@ mod tests {
         }
     }
 
-    #[test]
-    fn emits_and_sends_stay_in_the_callers_trace() {
+    fn log_every_parent() -> ParentLog {
         use tracing_subscriber::layer::SubscriberExt as _;
         let log = ParentLog::default();
         tracing::subscriber::set_global_default(tracing_subscriber::registry().with(log.clone()))
             .expect("no other global subscriber in this test process");
+        log
+    }
+
+    /// Run `call` on a worker thread, in the span `caller`.
+    fn call_from_a_worker(call: impl FnOnce() + Send + 'static) {
+        std::thread::spawn(move || {
+            let _caller = tracing::info_span!("caller").entered();
+            call();
+        })
+        .join()
+        .expect("worker thread panicked");
+    }
+
+    #[test]
+    fn an_emit_stays_in_the_callers_trace() {
+        let log = log_every_parent();
         let (app, _) = running_mock_app();
         let (tx, rx) = mpsc::channel();
-        let emitted = tx.clone();
         app.listen("test:event", move |_| {
-            let _ = emitted.send(());
+            let _ = tx.send(());
         });
+        call_from_a_worker(move || emit(&app, "test:event", 1));
+        rx.recv_timeout(TIMEOUT).expect("event never delivered");
+
+        assert_eq!(log.parent_of("app::emit").as_deref(), Some("caller"));
+    }
+
+    #[test]
+    fn a_channel_send_stays_in_the_callers_trace() {
+        let log = log_every_parent();
+        let (app, _) = running_mock_app();
+        let (tx, rx) = mpsc::channel();
         let channel = Channel::<u32>::new(move |_| {
             let _callback = tracing::info_span!("channel_callback").entered();
             let _ = tx.send(());
             Ok(())
         });
-        let ui_channel = UiChannel::new(app.clone(), channel);
+        let ui_channel = UiChannel::new(app, channel);
+        call_from_a_worker(move || ui_channel.send(2));
+        rx.recv_timeout(TIMEOUT).expect("message never delivered");
 
-        let worker_app = app.clone();
-        std::thread::spawn(move || {
-            let _caller = tracing::info_span!("caller").entered();
-            emit(&worker_app, "test:event", 1);
-            ui_channel.send(2);
-        })
-        .join()
-        .expect("worker thread panicked");
-        for _ in 0..2 {
-            rx.recv_timeout(TIMEOUT)
-                .expect("event or message never delivered");
-        }
-
-        assert_eq!(log.parent_of("app::emit").as_deref(), Some("caller"));
         assert_eq!(log.parent_of("channel_callback").as_deref(), Some("caller"));
     }
 

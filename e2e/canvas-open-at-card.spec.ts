@@ -233,7 +233,9 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @ed
 
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page.locator('[aria-label="Page title"]')).toHaveText(LINK_BOARD)
-    await expect(selectedCard(page)).toHaveCount(0)
+    // The canvas comes back as it was left: with the card whose link was followed selected.
+    await expect(selectedCard(page)).toHaveCount(1)
+    await expect(card(page, 'Chips')).toHaveAttribute('aria-selected', 'true')
     expect(await offCentre(page, linkedCard)).not.toEqual([0, 0])
     await card(page, 'Chips').getByTestId('block-ref-chip').click()
     await expect(selectedCard(page)).toHaveAttribute('data-card-id', linked)

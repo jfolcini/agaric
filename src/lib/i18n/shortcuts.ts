@@ -108,7 +108,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.insertLineBreak': 'Insert line break (soft return)',
 
   // Translators: Block tree section: actions on the block being edited. "Heading 1" to "Heading
-  // 6" turn it into a heading of that level; "subtree" = the block and the blocks nested under it.
+  // 6" turn it into a heading of that level, the lists into a list item; "subtree" = the block and the blocks nested under it.
   'keyboard.openDatePicker': 'Open date picker',
   'keyboard.openPropertiesDrawer': 'Open block properties drawer',
   'keyboard.openBlockHistory': 'Open block history',
@@ -120,6 +120,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.heading4': 'Heading 4',
   'keyboard.heading5': 'Heading 5',
   'keyboard.heading6': 'Heading 6',
+  'keyboard.numberedList': 'Ordered list',
+  'keyboard.bulletList': 'Bullet list',
 
   // Translators: Pickers section: pop-up lists that open when you type @, [[, (( or / in a block.
   // "Block link picker" links to a page; "Block reference picker" points at a single block.
@@ -198,6 +200,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Open the command palette',
   'keyboard.navigateBack': 'Go back',
   'keyboard.navigateForward': 'Go forward',
+  'keyboard.nextPart': 'Next part of the window (sidebar, page, side pane)',
+  'keyboard.previousPart': 'Previous part of the window',
   'keyboard.findInPageNext': 'Next match in page',
   'keyboard.findInPagePrev': 'Previous match in page',
   'keyboard.condition.findInPageOpen': 'When the find toolbar is open',
@@ -205,6 +209,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Focus mode on or off',
   'keyboard.createNewPage': 'Create new page',
   'keyboard.showKeyboardShortcuts': 'Show keyboard shortcuts',
+  'keyboard.openSettings': 'Open Settings',
 
   // Translators: Page editor section, while a page is open: save it as a Markdown file, show it
   // in the Graph view (map of linked pages), and switch its edit mode: "as blocks" (one block
@@ -340,12 +345,14 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.customized': 'Customized',
   'keyboard.settings.noKey': 'No key',
 
-  // Translators: Inline key-combination editor: input placeholder, format hint and error messages.
+  // Translators: Inline key-combination editor: input placeholder, hint and error messages.
+  // The keys can be pressed or typed; {{keys}} = an example. An empty field
+  // leaves the action without a shortcut.
   // Key names (Ctrl, Shift, Escape, Page Up, Arrow Up…) are what the user types: write each as its
   // `keyName.*` text above. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
-  'keyboard.settings.typeNewBinding': 'Type new key binding...',
-  'keyboard.settings.formatHint': 'Format: Ctrl + Shift + E',
-  'keyboard.settings.emptyBinding': 'Key binding cannot be empty',
+  'keyboard.settings.typeNewBinding': 'Press the new keys',
+  'keyboard.settings.formatHint':
+    'Press the keys, or type them as in {{keys}}. Leave empty for no key.',
   'keyboard.settings.validationModifierOnly': 'Binding must include at least one non-modifier key',
   'keyboard.settings.validationUnknownKey':
     'Unrecognized key name. Use a single character, F1-F24, or a key name like Escape, Enter, Tab, Backspace, Delete, Home, End, Page Up, Page Down, Space, or Arrow Up',

@@ -62,7 +62,7 @@ import type {
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, openAction } from '@/stores/undo-holds'
 
 /**
  * Record a successful local write: push the undo entry (by the command's
@@ -79,11 +79,16 @@ export function notifyUndoNewAction(
   rootParentId: string | null,
   opRefs: OpRef[],
   coalesceKey?: string,
-  { undoable = true, merge = true }: { undoable?: boolean; merge?: boolean } = {},
+  {
+    undoable = true,
+    merge = true,
+    name,
+  }: { undoable?: boolean; merge?: boolean; name?: string | undefined } = {},
 ): void {
   if (rootParentId && undoable) {
     const { onNewAction } = useUndoStore.getState()
     if (!merge) onNewAction(rootParentId, opRefs, coalesceKey, { merge })
+    else if (name !== undefined) onNewAction(rootParentId, opRefs, coalesceKey, { name })
     else if (coalesceKey !== undefined) onNewAction(rootParentId, opRefs, coalesceKey)
     else onNewAction(rootParentId, opRefs)
   }
@@ -633,7 +638,7 @@ export function createReducers({
       }
     },
 
-    removeMany: async (ids: readonly string[]): Promise<RemoveManyResult> => {
+    removeMany: async (ids: readonly string[], name?: string): Promise<RemoveManyResult> => {
       // As `remove`: a block's create and its last save must land before its delete.
       await Promise.all(ids.flatMap((id) => heldBlocks.get(id) ?? []))
       const { rootParentId, blocks: shown } = get()
@@ -652,7 +657,7 @@ export function createReducers({
           committed.push(...chunk)
           result.affectedPageIds.push(...resp.affected_page_ids)
           result.opRefs.push(...resp.op_refs)
-          notifyUndoNewAction(rootParentId, resp.op_refs)
+          notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { name })
         } catch (err) {
           logger.error('page-blocks', 'Failed to delete blocks', { count: chunk.length }, err)
           result.failed = ids.slice(i)
@@ -1317,7 +1322,8 @@ export function createReducers({
             .pasteBlocks(below ?? anchorBlockId, input, below === null ? (splice ?? null) : null)
             .then(unwrap),
         )
-        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge: false })
+        const merge = rootParentId !== null && openAction(rootParentId)?.takesPaste === true
+        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge })
         announceCreatedNames(resp.blocks, spaceId)
         // A property line the paste kept as text, named.
         if (resp.warnings.length > 0) {

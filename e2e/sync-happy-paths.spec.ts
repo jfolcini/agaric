@@ -1,15 +1,16 @@
-import { devices, type Locator, type Page } from '@playwright/test'
+import { devices, type Page } from '@playwright/test'
 
 import { finishSyncSession } from './domain'
 import {
   emitMockEvent,
   expect,
+  expectRaised,
   ipc,
   keepSyncChannels,
   navigateToView,
   openSettingsTab,
   pairOnePeer,
-  pauseClock,
+  pauseBetweenSyncs,
   streamSyncProgress,
   syncButton,
   syncChannelCount,
@@ -66,24 +67,6 @@ async function releaseStartSync(page: Page): Promise<void> {
       return w.__releaseStartSync !== undefined
     })
   await expect.poll(release).toBe(true)
-}
-
-/** Stop the clock just after a scheduled sync, so that the next is a whole minute away. */
-async function pauseBetweenSyncs(page: Page): Promise<void> {
-  const ended = () => expect(syncButton(page)).toHaveAttribute('aria-disabled', 'false')
-  await pauseClock(page)
-  await ended()
-  await page.clock.fastForward('01:00')
-  await ended()
-}
-
-/** Run the stopped clock, which Sonner draws by, until `toast` is up. */
-async function expectRaised(page: Page, toast: Locator): Promise<void> {
-  const shown = async () => {
-    await page.clock.runFor(100)
-    return toast.isVisible()
-  }
-  await expect.poll(shown).toBe(true)
 }
 
 /** Answer every `start_sync` as the backend does while it is already syncing with the peer. */

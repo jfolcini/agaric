@@ -80,6 +80,36 @@ async function holdEditsUntilBlockReread(page: import('@playwright/test').Page):
   })
 }
 
+/** Hold every `create_block` from here on; the function returned lets them go and waits for their answers. */
+async function holdCreates(page: import('@playwright/test').Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const held = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+      __letCreatesGo: () => Promise<unknown>
+    }
+    const invoke = held.__TAURI_INTERNALS__.invoke.bind(held.__TAURI_INTERNALS__)
+    let letGo = () => {}
+    const released = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    const answers: Promise<unknown>[] = []
+    held.__TAURI_INTERNALS__.invoke = (cmd, ...rest) => {
+      if (cmd !== 'create_block') return invoke(cmd, ...rest)
+      const answer = released.then(() => invoke(cmd, ...rest))
+      answers.push(answer)
+      return answer
+    }
+    held.__letCreatesGo = () => {
+      letGo()
+      return Promise.all(answers)
+    }
+  })
+  return () =>
+    page.evaluate(async () => {
+      await (window as unknown as { __letCreatesGo: () => Promise<unknown> }).__letCreatesGo()
+    })
+}
+
 /** Click "Add block", wait for the TipTap editor to appear, type text, press Enter to save. */
 async function addBlock(page: import('@playwright/test').Page, text: string) {
   await page.getByRole('button', { name: /add block/i }).click()
@@ -128,6 +158,30 @@ test.describe('Editor lifecycle @editor @mobile @journal @pages', () => {
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(initialCount + 2)
     await expect(page.getByText('Block A')).toBeVisible()
     await expect(page.getByText('Block B')).toBeVisible()
+  })
+
+  test('a new line left and gone back to keeps its words when its create is answered late', async ({
+    page,
+  }) => {
+    await openGettingStarted(page)
+    const rows = page.locator('[data-testid="sortable-block"]')
+    const initialCount = await rows.count()
+    const letCreatesGo = await holdCreates(page)
+    const addButton = page.getByRole('button', { name: /add block/i })
+    const editor = page.getByRole('textbox', { name: 'Block editor' })
+
+    await addButton.click()
+    await editor.press('Escape')
+    await expect(editor).toHaveCount(0)
+    // Back into the same line, which is still blank.
+    await addButton.click()
+    await editor.pressSequentially('typed before the answer')
+    await letCreatesGo()
+    await editor.press('Escape')
+
+    await expect(rows).toHaveCount(initialCount + 1)
+    await reopenPage(page, 'Getting Started')
+    await expect(page.getByText('typed before the answer')).toBeVisible()
   })
 
   test('clicks a block to edit it inline', async ({ page }) => {

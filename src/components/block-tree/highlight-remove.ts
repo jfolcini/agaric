@@ -4,7 +4,7 @@
  * first block. Ends that cannot make one line (two pages, a code block, a table,
  * a file attached to the last, a text over the length cap) keep what is left of each. A block wholly inside
  * goes to the Trash. What was under it and is not highlighted stays: a fold hid
- * it, or it follows the highlight.
+ * it, or it follows the highlight. What replaces the words goes where they began.
  */
 
 import type { Node as PMNode, ResolvedPos, Schema } from '@tiptap/pm/model'
@@ -20,7 +20,7 @@ import { attachmentRef, inlineImageIds } from '@/lib/attachment-ref'
 import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import { forEachPageStore, type PageBlockState } from '@/stores/page-blocks'
 import { deleteRemovedPictures } from '@/stores/removed-pictures'
-import { holdUndoWhile } from '@/stores/undo-holds'
+import { holdUndoWhile, takePaste } from '@/stores/undo-holds'
 
 type HighlightedPart = ReturnType<typeof highlightedParts>[number]
 
@@ -44,20 +44,34 @@ function around(pos: ResolvedPos): string | null {
   return types.map((t) => t.name).join()
 }
 
-/** The one text that is left of `first` and `last`; null where they do not join. */
-async function joinedText(first: HighlightedPart, last: HighlightedPart): Promise<string | null> {
+/** `doc` with `text` at `pos`, formatted as the text there. */
+async function withText(doc: PMNode, pos: number, text: string): Promise<PMNode> {
+  if (text === '') return doc
+  const { Transform } = await import('@tiptap/pm/transform')
+  const node = doc.type.schema.text(text, doc.resolve(pos).marks())
+  return new Transform(doc).insert(pos, node).doc
+}
+
+/** The one text that is left of `first` and `last`, `text` between them; null where they do not join. */
+async function joinedText(
+  first: HighlightedPart,
+  last: HighlightedPart,
+  text: string,
+): Promise<string | null> {
   if (first.cutInto || last.cutInto) return null
   if (first === last) {
     const { Transform } = await import('@tiptap/pm/transform')
-    return markdown(new Transform(first.doc).delete(first.from, first.to).doc)
+    const rest = new Transform(first.doc).delete(first.from, first.to).doc
+    return markdown(await withText(rest, first.from, text))
   }
   // It would go to the Trash with its block.
   if (last.attachedAfter) return null
   const inFirst = around(first.doc.resolve(first.from))
   if (inFirst === null || inFirst !== around(last.doc.resolve(last.to))) return null
   const rest = last.doc.slice(last.to, last.doc.content.size)
-  const text = markdown(first.doc.replace(first.from, first.doc.content.size, rest))
-  return new TextEncoder().encode(text).length > MAX_CAPTURE_TEXT_BYTES ? null : text
+  const both = first.doc.replace(first.from, first.doc.content.size, rest)
+  const joined = markdown(await withText(both, first.from, text))
+  return new TextEncoder().encode(joined).length > MAX_CAPTURE_TEXT_BYTES ? null : joined
 }
 
 /**
@@ -87,62 +101,75 @@ function movesOut(state: PageBlockState, first: FlatBlock, gone: ReadonlySet<str
 /**
  * Remove `blocks`' highlighted words in one undo step. Once the new text shows, `putCaret` gets the
  * end on the first page that has some, and where the highlight was in it, or the blocks that go, to
- * put the caret beside. Keys pressed while blocks still move out are lost: only then is there a text
- * to type in. Resolves false when the new text could not be saved.
+ * put the caret beside: only once they moved out is there a text to type in. Resolves false when the new text could not be saved.
+ *
+ * `replacement`, a text or a paste into the editor the caret is put in, joins the same undo step.
+ * Where the first page has no end with a text to take it, nothing changes.
  */
 export async function removeHighlight(
   blocks: ReturnType<typeof highlightedBlocks>,
   schema: Schema,
   putCaret: (at: { id: string; content: string; pos: number } | ReadonlySet<string>) => void,
+  replacement: string | (() => Promise<void>) = '',
 ): Promise<boolean> {
   const parts = highlightedParts(blocks, schema)
   const [first] = parts
   const last = parts.at(-1)
   if (first === undefined || last === undefined) return true
+  const text = typeof replacement === 'string' ? replacement : ''
   const pages: { pageId: string; store: StoreApi<PageBlockState>; top: FlatBlock }[] = []
   forEachPageStore((pageId, store) => {
     const top = parts.find(({ block }) => store.getState().blocksById.has(block.id))?.block
     if (top === first.block) pages.unshift({ pageId, store, top })
     else if (top !== undefined) pages.push({ pageId, store, top })
   })
-  const joined = pages.length === 1 ? await joinedText(first, last) : null
+  const taker = first.cutInto ? last : first
+  const canTake = !taker.cutInto && pages[0]?.store.getState().blocksById.has(taker.block.id)
+  if (replacement !== '' && canTake !== true) return true
+  // At once: another key meanwhile must not remove it again.
+  getSelection()?.removeAllRanges()
+  const joined = pages.length === 1 ? await joinedText(first, last, text) : null
   // The new text of each end that stays, null where it stays as it is.
   const ends = new Map<HighlightedPart, string | null>()
-  const trim = (end: HighlightedPart, rest: PMNode) => {
+  const trim = async (end: HighlightedPart, rest: PMNode) => {
     if (end.cutInto) ends.set(end, null)
+    else if (end === taker && replacement !== '')
+      ends.set(end, markdown(await withText(rest, end.from, text)))
     else if (end.attachedAfter || !isBlank(rest)) ends.set(end, markdown(rest))
   }
   if (joined === null) {
-    trim(first, first.doc.cut(0, first.from))
-    trim(last, last.doc.cut(last.to))
+    await trim(first, first.doc.cut(0, first.from))
+    await trim(last, last.doc.cut(last.to))
   } else ends.set(first, joined)
   const gone = new Set(parts.filter((part) => !ends.has(part)).map((part) => part.block.id))
-  getSelection()?.removeAllRanges()
 
-  const save = async ({ block }: HighlightedPart, text: string | null): Promise<boolean> => {
+  const save = async ({ block }: HighlightedPart, content: string | null): Promise<boolean> => {
     const state = pages.map((page) => page.store.getState()).find((s) => s.blocksById.has(block.id))
-    if (state === undefined || text === null) return true
+    if (state === undefined || content === null) return true
     const baseText = block.content ?? ''
     if (gone.has(last.block.id) && joined !== null)
-      return state.mergeInto(last.block.id, block.id, text, { baseText })
+      return state.mergeInto(last.block.id, block.id, content, { baseText })
     const undoGroup = `highlight:${performance.now()}`
-    return state.edit(block.id, text, { undoGroup, baseText, revertOnFailure: true })
+    return state.edit(block.id, content, { undoGroup, baseText, revertOnFailure: true })
   }
   let saved = false
+  const [page, ...others] = pages.map(({ pageId }) => pageId)
   const write = async () => {
     for (const { store, top } of pages) {
       for (const { ids, newParentId, index } of movesOut(store.getState(), top, gone)) {
         if (!(await store.getState().moveBlocks(ids, newParentId, index))) return
       }
     }
-    const saves = [...ends].map(([part, text]) => save(part, text))
+    const saves = [...ends].map(([part, content]) => save(part, content))
     const onFirstPage = pages[0]?.store.getState().blocksById
     const left = [...ends].find(
       (end): end is [HighlightedPart, string] =>
         end[1] !== null && onFirstPage?.has(end[0].block.id) === true,
     )
-    if (left !== undefined) putCaret({ id: left[0].block.id, content: left[1], pos: left[0].from })
-    else if (gone.size > 0) putCaret(gone)
+    if (left !== undefined) {
+      const [{ block, from }, content] = left
+      putCaret({ id: block.id, content, pos: from + (left[0] === taker ? text.length : 0) })
+    } else if (gone.size > 0) putCaret(gone)
     saved = !(await Promise.all(saves)).includes(false)
     const between = pages.map(({ store }) => {
       const state = store.getState()
@@ -151,16 +178,18 @@ export async function removeHighlight(
     if (!saved) return
     await deleteBlocks(between)
     for (const { pageId, store } of pages) {
-      for (const [{ block, doc }, text] of ends) {
-        if (text === null || !store.getState().blocksById.has(block.id)) continue
+      for (const [{ block, doc }, content] of ends) {
+        if (content === null || !store.getState().blocksById.has(block.id)) continue
         const removed = inlineImageIds(doc.toJSON()).filter(
-          (id) => !text.includes(attachmentRef(id)),
+          (id) => !content.includes(attachmentRef(id)),
         )
         await deleteRemovedPictures(pageId, block.id, removed)
       }
     }
+    if (typeof replacement === 'string') return
+    takePaste(page ?? null)
+    await replacement()
   }
-  const [page, ...others] = pages.map(({ pageId }) => pageId)
   await holdUndoWhile(page ?? null, write, others)
   return saved
 }

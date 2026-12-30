@@ -348,6 +348,22 @@ test.describe('Bookmarks as a page property @pages', () => {
     await expect.poll(() => storedBookmarkOrder(page)).toEqual(['Projects', 'Quick Notes'])
     await navigateToView(page, 'Journal')
     await expect(rows).toHaveText(['Projects', 'Quick Notes'])
+
+    // By keyboard, where the view has a list of its own that hears the arrows.
+    await navigateToView(page, 'Pages')
+    await expect(page.locator('[data-page-item]').first()).toBeVisible()
+    await rows.nth(0).focus()
+    await page.keyboard.press('Space')
+    // dnd-kit's keyboard sensor starts listening on a timer the Space sets.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Projects moved over Quick Notes.' }),
+    ).toBeAttached()
+    await expect(rows.nth(0)).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(rows).toHaveText(['Quick Notes', 'Projects'])
+    await expect.poll(() => storedBookmarkOrder(page)).toEqual(['Quick Notes', 'Projects'])
   })
 })
 

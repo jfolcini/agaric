@@ -75,7 +75,7 @@ export function renderTableBlock(
               key={cellKey}
               scope="col"
               className={cn(
-                'border-b border-border/60 bg-muted/60 px-3 py-1.5 text-block-sm font-medium align-top not-last:border-e',
+                'min-w-20 border-b border-border/60 bg-muted/60 px-3 py-1.5 text-block-sm font-medium align-top not-last:border-e',
                 'first:rounded-ss-[calc(var(--radius-md)-1px)] last:rounded-se-[calc(var(--radius-md)-1px)]',
                 align ? ALIGN_CLASS[align] : 'text-start',
               )}
@@ -86,7 +86,7 @@ export function renderTableBlock(
             <td
               key={cellKey}
               className={cn(
-                'border-border/60 px-3 py-1.5 text-block-sm align-top not-last:border-e [tr:not(:first-child)>&]:border-t',
+                'min-w-20 border-border/60 px-3 py-1.5 text-block-sm align-top not-last:border-e [tr:not(:first-child)>&]:border-t',
                 align && ALIGN_CLASS[align],
               )}
             >
@@ -108,7 +108,7 @@ export function renderTableBlock(
     // Not `ScrollArea`: its root writes `dir="ltr"`, which would keep an Arabic
     // table's columns left to right and out of the block's direction.
     // The editor's own wrapper (`.tableWrapper`) is a plain scroller too.
-    <div key={key} className="my-1 overflow-x-auto">
+    <div key={key} className="markdown-table my-1 overflow-x-auto">
       <table
         data-testid="rich-table"
         className="w-auto border-separate border-spacing-0 rounded-md border border-border"

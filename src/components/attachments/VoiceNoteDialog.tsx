@@ -15,6 +15,7 @@ import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MicrophoneLevel } from '@/components/attachments/MicrophoneLevel'
 import {
   releaseMicrophone,
   startVoiceRecorder,
@@ -86,6 +87,7 @@ export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): Rea
   const pageStore = usePageBlockStoreApi()
   const [phase, setPhase] = useState<Phase>('idle')
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [heard, setHeard] = useState<MediaStream | null>(null)
   const sessionRef = useRef<Session | null>(null)
   const unsavedRef = useRef<Recording | null>(null)
   const mountedRef = useRef(false)
@@ -217,6 +219,7 @@ export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): Rea
     }
     sessionRef.current = session
     setElapsedSeconds(0)
+    setHeard(stream)
     setPhase('recording')
   }
 
@@ -277,6 +280,7 @@ export function VoiceNoteDialog({ blockId, onClose }: VoiceNoteDialogProps): Rea
           >
             {formatElapsed(elapsedSeconds)}
           </span>
+          {phase === 'recording' && heard && <MicrophoneLevel stream={heard} />}
           <span
             aria-live="polite"
             className={cn(

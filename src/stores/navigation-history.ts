@@ -189,6 +189,9 @@ function isInClosedTab(loc: NavLocation): boolean {
   )
 }
 
+/** How many steps the menu of Back or Forward lists. */
+const MAX_LISTED_STEPS = 10
+
 /** The index Back (-1) or Forward (1) lands on, or `-1` when there is none. */
 function stepTarget({ entries, index }: NavHistory, delta: -1 | 1): number {
   const here = entries[index]
@@ -199,6 +202,17 @@ function stepTarget({ entries, index }: NavHistory, delta: -1 | 1): number {
   let target = index + delta
   while (entries[target] !== undefined && skipped(entries[target] as NavLocation)) target += delta
   return entries[target] === undefined ? -1 : target
+}
+
+/** The steps Back (-1) or Forward (1) leads through, the nearest first, as places in `history`. */
+export function stepsAhead(history: NavHistory, delta: -1 | 1): number[] {
+  const steps: number[] = []
+  let at = stepTarget(history, delta)
+  while (at !== -1 && steps.length < MAX_LISTED_STEPS) {
+    steps.push(at)
+    at = stepTarget({ entries: history.entries, index: at }, delta)
+  }
+  return steps
 }
 
 /** `entries`, those of a closed tab moved to the empty one that opens the page at `target`. */
@@ -213,11 +227,11 @@ function inOpenTab(entries: readonly NavLocation[], target: number): NavLocation
   )
 }
 
-function step(delta: -1 | 1): void {
+/** Goes to one entry of the active space's history, as so many presses of Back or Forward would. */
+export function goToStep(target: number): void {
   const space = activeSpaceKey()
   const nav = useNavigationStore.getState()
   const history = selectNavHistory(nav, space)
-  const target = stepTarget(history, delta)
   const entries = inOpenTab(history.entries, target)
   const loc = entries[target]
   if (loc === undefined) return
@@ -225,6 +239,10 @@ function step(delta: -1 | 1): void {
   steppedTo = loc
   nav.setNavHistory(space, { entries, index: target })
   replay(loc)
+}
+
+function step(delta: -1 | 1): void {
+  goToStep(stepTarget(selectNavHistory(useNavigationStore.getState(), activeSpaceKey()), delta))
 }
 
 export function navigateBack(): void {
