@@ -200,7 +200,7 @@ export function QuickCaptureDialog({
     const next = task ? (inList ? '- ' : '') : '- [ ] '
     // Not `setRangeText`, which React does not see: an edit back to the old text would fire no change.
     field.value = content.slice(0, start) + next + content.slice(start + marker.length)
-    const moved = Math.max(start, at + next.length - marker.length)
+    const moved = Math.max(start + next.length, at + next.length - marker.length)
     field.focus()
     field.setSelectionRange(moved, moved)
     setCaret(moved)

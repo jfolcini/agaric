@@ -391,7 +391,7 @@ describe('JournalControls', () => {
   // CSS shows one of the texts; `e2e/phone-top-bar.spec.ts` measures which.
   it.each([
     ['within a month', new Date(2025, 5, 15), 'Jun 9–15', '9–15', 'max-[360px]'],
-    ['across two', new Date(2026, 8, 30), 'Sep 28–Oct 4', '9/28–10/4', 'max-[412px]'],
+    ['across two', new Date(2026, 8, 30), 'Sep 28–Oct 4', '9/28–10/4', 'coarse:max-[412px]'],
     ['across two years', new Date(2026, 11, 30), 'Dec 28, 2026–Jan 3, 2027', '12/28–1/3', 'max-sm'],
   ])('a week %s has a shorter text for a phone', (_, currentDate, long, short, below) => {
     useJournalStore.setState({ mode: 'weekly', currentDate })
@@ -400,8 +400,8 @@ describe('JournalControls', () => {
     const [full, brief] = screen.getByTestId('date-display').children
     expect(full?.textContent?.replaceAll(/\s/g, ' ')).toBe(long)
     expect(brief).toHaveTextContent(short)
-    expect(full).toHaveClass(`coarse:${below}:hidden`)
-    expect(brief).toHaveClass('hidden', `coarse:${below}:inline`)
+    expect(full).toHaveClass(`${below}:hidden`)
+    expect(brief).toHaveClass('hidden', `${below}:inline`)
     expect(screen.getByRole('button', { name: /open calendar picker/i })).toHaveAccessibleName(
       `${formatWeekRange(currentDate)} · Open calendar picker`,
     )

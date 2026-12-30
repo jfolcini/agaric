@@ -444,7 +444,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
   {
     id: 'createJournalBlock',
-    keys: 'Enter / n',
+    keys: 'Enter',
     category: 'keyboard.category.journal',
     description: 'keyboard.createJournalBlock',
     condition: 'keyboard.condition.emptyDaily',

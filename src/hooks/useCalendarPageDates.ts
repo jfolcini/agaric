@@ -56,6 +56,8 @@ export interface UseCalendarPageDatesOptions {
   startDate: string
   /** Inclusive end of the visible date range (`YYYY-MM-DD`). */
   endDate: string
+  /** The caller shows a failed read itself, by `failed`. */
+  showsFailure?: boolean
 }
 
 export interface UseCalendarPageDatesResult {
@@ -78,6 +80,10 @@ export interface UseCalendarPageDatesResult {
    * (`JournalPage` stays mounted across a space switch).
    */
   fetchedThisMount: boolean
+  /** The range on screen could not be read: a day `pageMap` lacks may have a page. */
+  failed: boolean
+  /** Read it again. */
+  retry: () => void
   /** Merge a locally-created page into the map without re-fetching. */
   addPage: (dateStr: string, pageId: string) => void
 }
@@ -90,7 +96,7 @@ export interface UseCalendarPageDatesResult {
 export function useCalendarPageDates(
   opts: UseCalendarPageDatesOptions,
 ): UseCalendarPageDatesResult {
-  const { startDate, endDate } = opts
+  const { startDate, endDate, showsFailure = false } = opts
   const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const rangeKey = `${currentSpaceId}|${startDate}|${endDate}`
@@ -106,12 +112,20 @@ export function useCalendarPageDates(
   const [fetchedKey, setFetchedKey] = useState<string | null>(
     seed != null && !seed.claimed ? rangeKey : null,
   )
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   // Track mount state so we don't setState after unmount.
   const mountedRef = useRef(true)
   const epoch = useCalendarPageDatesEpoch()
   // The range on screen. An invalidation re-fetches it in place: blanking it
   // would unmount the journal's day editors behind the loading skeleton.
   const shownRangeRef = useRef<string | null>(seed == null ? null : rangeKey)
+  /** The range whose pages are known. */
+  const readRangeRef = useRef<string | null>(seed == null ? null : rangeKey)
+  const retry = useCallback(() => {
+    shownRangeRef.current = null
+    setAttempt((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
@@ -125,6 +139,7 @@ export function useCalendarPageDates(
         currentSpaceId == null ? null : settledEntry(makeKey(currentSpaceId, startDate, endDate))
       setLoading(settled == null)
       setPageMap(settled?.map ?? new Map())
+      setFailed(false)
     }
     // b1 — `listJournalPagesInRange` is required-active: with no active
     // space there are no journal pages to show, so short-circuit locally
@@ -142,6 +157,8 @@ export function useCalendarPageDates(
         if (cancelled || !mountedRef.current) return
         setFetchedKey(claimSettled(currentSpaceId, startDate, endDate) ? rangeKey : null)
         setPageMap((prev) => (samePageMap(prev, map) ? prev : map))
+        readRangeRef.current = rangeKey
+        setFailed(false)
         logger.debug('useCalendarPageDates', 'journal pages loaded', {
           pageCount: map.size,
           startDate,
@@ -152,6 +169,10 @@ export function useCalendarPageDates(
       .catch((err) => {
         if (cancelled || !mountedRef.current) return
         logger.warn('useCalendarPageDates', 'page-dates fetch failed', undefined, err)
+        // A later read of a range on screen leaves what the first one found.
+        const unread = readRangeRef.current !== rangeKey
+        setFailed(unread)
+        if (unread && showsFailure) return
         notify.error(t('journal.loadCalendarFailed'), { id: 'journal-load-calendar-failed' })
       })
       .finally(() => {
@@ -162,7 +183,7 @@ export function useCalendarPageDates(
       cancelled = true
       mountedRef.current = false
     }
-  }, [t, currentSpaceId, startDate, endDate, rangeKey, epoch])
+  }, [t, currentSpaceId, startDate, endDate, rangeKey, epoch, attempt, showsFailure])
 
   const addPage = useCallback(
     (dateStr: string, pageId: string) => {
@@ -198,6 +219,8 @@ export function useCalendarPageDates(
     highlightedDays,
     loading,
     fetchedThisMount: fetchedKey === rangeKey,
+    failed,
+    retry,
     addPage,
   }
 }

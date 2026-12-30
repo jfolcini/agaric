@@ -52,8 +52,9 @@ describe('UnpairConfirmDialog', () => {
     expect(
       screen.getByText('It stops syncing. Your notes stay on both devices.'),
     ).toBeInTheDocument()
-    // Pairing again brings it back.
-    expect(screen.getByRole('button', { name: 'Unpair' })).not.toHaveClass('bg-destructive')
+    // A stray Enter cancels.
+    expect(screen.getByRole('button', { name: 'Unpair' })).toHaveClass('bg-destructive')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
   })
 
   it('calls onConfirm when "Unpair" is clicked', async () => {

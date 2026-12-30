@@ -46,7 +46,7 @@ import { settlePendingSaves } from '@/stores/unmount-flush'
  * one; a focused blank tail it drops when the new block takes focus. The flat
  * tree's tail is a direct child of the page only when it is childless.
  */
-function unfocusedBlankTail(blocks: readonly FlatBlock[], pageId: string): string | null {
+export function unfocusedBlankTail(blocks: readonly FlatBlock[], pageId: string): string | null {
   const last = blocks.at(-1)
   if (
     last?.parent_id === pageId &&

@@ -23,6 +23,7 @@ import type { SpaceRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
+import { accentTokenSwatches } from '@/lib/tag-colors'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -146,6 +147,41 @@ describe('SpacesTab', () => {
       await waitFor(() => expect(opener()).toHaveFocus())
     }
     await settleProbes()
+  })
+
+  it('starts a new space in the first colour no space has, or in none once all are taken', async () => {
+    const user = userEvent.setup()
+    const space = (accent_color: string | null, i: number) => ({
+      id: `S${i}`,
+      name: `S${i}`,
+      accent_color,
+    })
+    const checked = () =>
+      within(
+        screen
+          .getAllByRole('radiogroup', { name: t('space.accentColorLabel') })
+          .at(-1) as HTMLElement,
+      )
+        .queryAllByRole('radio', { checked: true })
+        .map((radio) => radio.getAttribute('aria-label'))
+    render(<SpacesTab />)
+    await settleProbes()
+
+    // A space without a colour shows as blue.
+    act(() => {
+      useSpaceStore.setState({ availableSpaces: ['accent-emerald', null].map(space) })
+    })
+    await user.click(screen.getByRole('button', { name: t('space.createSpaceLabel') }))
+    expect(checked()).toEqual([t('tagList.color.violet')])
+    await user.keyboard('{Escape}')
+
+    act(() => {
+      useSpaceStore.setState({
+        availableSpaces: accentTokenSwatches(t).map(({ value }, i) => space(value, i)),
+      })
+    })
+    await user.click(screen.getByRole('button', { name: t('space.createSpaceLabel') }))
+    expect(checked()).toEqual([])
   })
 
   it('keeps the form and reports a failed create', async () => {
