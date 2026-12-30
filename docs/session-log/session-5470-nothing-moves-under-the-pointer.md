@@ -8,8 +8,8 @@ The eight boxes of #8036: picking rows, a message, a dialog, a tip or a web link
 - **A floating bar comes up under the pointer itself** when the row pressed is at the foot, so it ignores the second press of a double click.
 - **It is drawn into the pane, not where its view is.** Inside the scroller an `absolute` bar would scroll away, and `sticky` would give it a place in the flow again.
 - **One tree per day.** Week and Stream mount a `BlockTree` for each day, and each drew a bar for its own share. The trees publish their shares (`selection-shares.ts`); the first draws the bar, and an act runs on every share inside one `holdUndoWhile`, so one Ctrl+Z takes it back on every day.
-- **The backdrop is what the second press hits.** Radix takes it for a press outside. The scrim's own `mousedown` also took the focus from the dialog's field, which is why the guard alone was not enough.
-- **An empty day takes the focus the space picker gives back**, so the tip shows only on a change to a space whose day has blocks. The spec changes space twice for that.
+- **The backdrop is what the second press hits.** Radix takes it for a press outside, and its `mousedown` also took the focus from the dialog's field. The issue asked for half a second in which no press outside counts; that broke every test that presses outside at once, and would have turned others flaky. The browser counts the presses itself (`detail`), so the scrim ignores the second one and nothing else.
+- **An empty day takes the focus the space picker gives back**, so the tip shows only on a change to a space whose day has blocks. The spec changes space twice for that. The tip itself is gone since #8088, whose tooltips open only for a focus that a key moved; here is only its test.
 
 ## Choices
 
@@ -29,8 +29,5 @@ The eight boxes of #8036: picking rows, a message, a dialog, a tip or a web link
 - `BatchActionToolbar.test.tsx`: off a phone the bar stayed in the flow and claimed no room.
 - `BlockTree.test.tsx`: the bar's place before or after the rows. Its place is measured in the spec now.
 - `use-block-multi-select.test.ts`: the message's parameter is `count`, for its plural.
-- `dialog.test.tsx`, `VoiceNoteDialog.test.tsx`: a press outside right after the dialog opened closed it; they press after half a second now.
-- `onboarding-first-run.spec.ts`, `phone-bottom-sheets.spec.ts`: the same press outside, tried again until the half second is over.
-- `theme-overlay.spec.ts`: the space switcher's tip opened when the list gave the focus back; it is hovered now.
 - `recents-row-hides.spec.ts`: the row of recent pages kept clear of the block bar at the top, where the bar no longer is.
 - Eleven specs look for the region *Notifications F8* rather than *Notifications alt+T*.
