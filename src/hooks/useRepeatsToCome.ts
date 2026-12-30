@@ -7,6 +7,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useToday } from '@/hooks/useToday'
@@ -76,5 +77,5 @@ export function useRepeatsToCome(days: string[], enabled: boolean): ActiveProjec
     notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
   }, [error])
 
-  return data ?? NONE
+  return useRowsInPlace(data ?? NONE, queryKey.join('|'))
 }

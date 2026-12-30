@@ -15,9 +15,10 @@ import { useTranslation } from 'react-i18next'
 import { DateChip, dateChipName, type DateKind } from '@/components/common/DateChip'
 import { PriorityBadge, priorityLabel } from '@/components/editor/PriorityBadge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cycleRowTaskPriority, type RowTask } from '@/hooks/block-value-write'
+import { type RowTask, setRowTaskPriority } from '@/hooks/block-value-write'
 import { useToday } from '@/hooks/useToday'
 import type { BlockRow } from '@/lib/bindings'
+import { nextPriorityLevel } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
@@ -66,7 +67,6 @@ function RowDateChipInner({
       closed={closed}
       className={cn('two-line:touch-hit-below', kind === 'due' && 'agenda-results-due')}
       tabIndex={tabIndex}
-      onClick={(e) => e.stopPropagation()}
       // The row opens its block on Enter or Space; the arrow keys are the list's from here too.
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
@@ -154,7 +154,9 @@ function TaskRowMarksInner({
       {priority && (
         <PriorityBadge
           priority={priority}
-          onCycle={task ? () => void cycleRowTaskPriority(task) : undefined}
+          onCycle={
+            task ? () => void setRowTaskPriority(task, nextPriorityLevel(priority)) : undefined
+          }
           className="two-line:touch-hit-below"
           tabIndex={tabIndex}
         />

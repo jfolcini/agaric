@@ -8,6 +8,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useLoadMore } from '@/hooks/useLoadMore'
@@ -114,7 +115,7 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
   const loadMore = useLoadMore({ data, fetchNextPage })
 
   return {
-    entries,
+    entries: useRowsInPlace(entries, JSON.stringify([currentSpaceId, filters])),
     hasMore,
     loadingMore: isFetchingNextPage,
     loadMore,

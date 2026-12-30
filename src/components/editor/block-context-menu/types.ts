@@ -36,6 +36,7 @@ export const BLOCK_MENU_ACTION_IDS = [
   'setTodo',
   'dueDate',
   'cyclePriority',
+  'clearPriority',
   'insertEmoji',
   'turnInto',
   'moveArrange',

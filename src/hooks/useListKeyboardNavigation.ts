@@ -411,7 +411,8 @@ const TABLE_ROW = 'tr[data-query-result]'
  * row now in its place takes it. Rows are the list's `<li tabindex>`, or a query
  * table's `<tr>`, which takes it on its first control. A heading
  * with a button goes too, an `<li>` without one or with the `<section>` it heads,
- * and the row after it, else the last one, takes its focus. A note's block in the
+ * and the row after it, else the last one, takes its focus. With no such row, as on
+ * a board, a list with a `tabindex` takes it itself. A note's block in the
  * list keeps its focus out of this: the block tree moves it itself.
  */
 export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
@@ -448,7 +449,8 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
     const rows = listRows(listRef.current)
     const row = rows[Math.min(held.current.index, rows.length - 1)]
     const target = row?.matches(TABLE_ROW) ? row.querySelector('button') : row
-    target?.focus({ preventScroll: true })
+    if (target) target.focus({ preventScroll: true })
+    else if (listRef.current?.hasAttribute('tabindex')) listRef.current.focus()
   })
 }
 

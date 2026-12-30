@@ -5,6 +5,7 @@
  * reverses it, and the toast's Undo reverses it from the view.
  */
 
+import { pressedRow, pressRow, releaseRows } from '@/hooks/pressed-rows'
 import {
   type DateWrite,
   fieldsToMove,
@@ -27,7 +28,6 @@ import { t, type UiCopy } from '@/lib/i18n'
 import { inChunks, MAX_BATCH_BLOCK_IDS, readProperties } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { nextPriority } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { isClosedTaskState, nextTaskState, type TodoState } from '@/lib/task-states'
@@ -116,13 +116,19 @@ async function undoableWrite(
   }
 }
 
+/** `undoableWrite` of what is meant to move the row, or to show on it: no list stands still for it. */
+function movingWrite(...args: Parameters<typeof undoableWrite>): Promise<boolean> {
+  releaseRows()
+  return undoableWrite(...args)
+}
+
 /** Give `block` the target's value, then `recordBlockWrite`; a failure is the `failed` toast. */
 export async function writeBlockValue(
   block: Pick<BlockRow, 'id' | 'page_id'>,
   target: BlockValueTarget,
   toasts: { done: UiCopy; failed: UiCopy },
 ): Promise<void> {
-  await undoableWrite(block, async () => ({ refs: await writeValue(block.id, target) }), {
+  await movingWrite(block, async () => ({ refs: await writeValue(block.id, target) }), {
     done: () => toasts.done,
     failed: toasts.failed,
   })
@@ -131,7 +137,7 @@ export async function writeBlockValue(
 /** The task a list row or a card shows. */
 export type RowTask = Pick<BlockRow, 'id' | 'page_id' | 'content' | 'todo_state'>
 
-/** A task to date, and what its toast calls it. */
+/** A task to change, and what its toast calls it. */
 type DatedTask = Pick<BlockRow, 'id' | 'page_id' | 'content'>
 
 /** What a toast calls `task`: its first line. */
@@ -175,7 +181,7 @@ function undoableDates(
   write: () => Promise<WrittenDates>,
   done: () => UiCopy,
 ): Promise<boolean> {
-  return undoableWrite(
+  return movingWrite(
     first,
     async () => {
       const { refs, refused } = await write()
@@ -185,57 +191,63 @@ function undoableDates(
   )
 }
 
-let lastWrite: Promise<void> = Promise.resolve()
+let lastWrite: Promise<unknown> = Promise.resolve()
 
 /**
  * Run `write` after the row write before it, which it may repeat or step on from. An undo pressed
  * meanwhile waits for it, or it would take the change before.
  */
-function inTurn(write: () => Promise<void>): Promise<void> {
-  lastWrite = lastWrite.then(write, write).finally(holdUndo(null))
-  return lastWrite
+function inTurn(write: () => Promise<boolean>): Promise<boolean> {
+  const written = lastWrite.then(write, write).finally(holdUndo(null))
+  lastWrite = written
+  return written
 }
 
 /**
  * Set the state of a task outside its page, as its checkbox and the menu there
- * ask, or step it to the `'next'` one, as `cycleTaskState` does in the text.
+ * ask, or step it to the `'next'` one, as `cycleTaskState` does in the text. The
+ * row stays where it is for a while (`pressRow`).
  */
 export function setRowTaskState(task: RowTask, to: TodoState | 'next'): Promise<void> {
-  return inTurn(async () => {
-    // A row shows its old state until its list is read again, so a double-click
-    // asks for the same one twice, and a second key press steps on from the first.
-    const now = await commands.getBlock(task.id)
-    const current = now.status === 'ok' ? now.data.todo_state : task.todo_state
-    const state = to === 'next' ? nextTaskState(current) : to
-    if (now.status === 'ok' && current === state) return
-    await writeBlockValue(task, state === null ? {} : { value: state }, {
-      done: taskStateMessage(task, state),
-      failed: t('blockTree.setTaskStateFailed'),
-    })
-  })
+  const drawn = { ...task, ...pressedRow(task.id) }
+  const state = to === 'next' ? nextTaskState(drawn.todo_state) : to
+  return pressRow(task.id, { todo_state: state }, () =>
+    inTurn(async () => {
+      const now = await commands.getBlock(task.id)
+      // Changed elsewhere meanwhile: a second DONE would complete a repeating task twice.
+      if (now.status === 'ok' && now.data.todo_state === state) return true
+      return undoableWrite(
+        task,
+        async () => ({ refs: await writeValue(task.id, state === null ? {} : { value: state }) }),
+        {
+          done: () => taskStateMessage(drawn, state),
+          failed: t('blockTree.setTaskStateFailed'),
+        },
+      )
+    }),
+  )
 }
 
-/** Step the priority of a task outside its page to the next one, as its badge there does. */
-export function cycleRowTaskPriority(task: RowTask): Promise<void> {
-  return inTurn(async () => {
-    let priority: string | null
-    await undoableWrite(
-      task,
-      async () => {
-        // Read, not the row's own: a second click may come before the list is read again.
-        priority = nextPriority(unwrap(await commands.getBlock(task.id)).priority)
-        const set = unwrap(await commands.setPropertyBatch([task.id], 'priority', priority))
-        return { refs: set.op_refs }
-      },
-      {
-        done: () =>
-          priority
-            ? t('taskRow.priority', { text: nameOf(task), priority })
-            : t('taskRow.noPriority', { text: nameOf(task) }),
-        failed: t('blockTree.setPriorityFailed'),
-      },
-    )
-  })
+/** Set the priority of a task outside its page. The row stays where it is for a while (`pressRow`). */
+export function setRowTaskPriority(task: DatedTask, priority: string | null): Promise<void> {
+  return pressRow(task.id, { priority }, () =>
+    inTurn(() =>
+      undoableWrite(
+        task,
+        async () => {
+          const set = unwrap(await commands.setPropertyBatch([task.id], 'priority', priority))
+          return { refs: set.op_refs }
+        },
+        {
+          done: () =>
+            priority
+              ? t('taskRow.priority', { text: nameOf(task), priority })
+              : t('taskRow.noPriority', { text: nameOf(task) }),
+          failed: t('blockTree.setPriorityFailed'),
+        },
+      ),
+    ),
+  )
 }
 
 /** Write `dates` on a task outside its page. Whether they were written. */
@@ -259,6 +271,7 @@ export function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> {
 }
 
 async function moveLateDates(tasks: readonly BlockRow[]): Promise<boolean> {
+  releaseRows()
   const today = dayFromToday(0)
   const refs: OpRef[] = []
   let moving: BlockRow[] = []
@@ -351,7 +364,7 @@ export async function tagBlocks(
   const [first] = blocks
   if (!first) return
   const ids = blocks.map((block) => block.id)
-  await undoableWrite(
+  await movingWrite(
     first,
     async () => ({ refs: unwrap(await commands.addTagsByIds(ids, tag.tag_id)).op_refs }),
     {
@@ -367,7 +380,7 @@ export async function untagBlock(
   tagId: string,
   name: string,
 ): Promise<boolean> {
-  return undoableWrite(
+  return movingWrite(
     block,
     async () => ({ refs: unwrap(await commands.removeTag(block.id, tagId)).op_refs }),
     {

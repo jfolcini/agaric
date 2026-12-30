@@ -22,6 +22,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { useToday } from '@/hooks/useToday'
@@ -149,6 +150,8 @@ export interface UseDuePanelDataReturn {
   readFailed: boolean
   /** The page is today's or a later one's, which list every open task under tabs. */
   fromToday: boolean
+  /** Some of the day's rows are not read yet, or are being read again. */
+  unread: boolean
   loadMore: () => void
 }
 
@@ -175,6 +178,8 @@ export function useDuePanelData({
   const [projectedEntries, setProjectedEntries] = useState<ActiveProjectedAgendaEntry[]>([])
   const [projectedLoading, setProjectedLoading] = useState(false)
   const [readFailed, setReadFailed] = useState(false)
+  /** The list `blocks` were last read for, which a new day's first render is not. */
+  const [readList, setReadList] = useState<string | null>(null)
 
   const todayStr = useToday()
   const fromToday = date >= todayStr
@@ -250,7 +255,10 @@ export function useDuePanelData({
         logger.warn('useDuePanelData', 'block fetch failed', undefined, err)
         if (!cancelled) setReadFailed(true)
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+          setReadList(rowsKey)
+        }
       }
     }
     void doFetch()
@@ -358,20 +366,20 @@ export function useDuePanelData({
   }, [nextCursor, fetchBlocks])
 
   const allTitles = useMemo(() => new Map([...pageTitles, ...taskTitles]), [pageTitles, taskTitles])
+  const list = `${currentSpaceId}|${date}`
+  const listed = useRowsInPlace(blocks, list)
+  const projected = useRowsInPlace(projectedEntries, list)
   const filteredBlocks = useMemo(
-    () => (excludePageId ? blocks.filter((b) => b.page_id !== excludePageId) : blocks),
-    [blocks, excludePageId],
+    () => (excludePageId ? listed.filter((b) => b.page_id !== excludePageId) : listed),
+    [listed, excludePageId],
   )
   const filteredOpenTasks = useMemo(
     () => (excludePageId ? openTasks.filter((b) => b.page_id !== excludePageId) : openTasks),
     [openTasks, excludePageId],
   )
   const filteredProjectedEntries = useMemo(
-    () =>
-      excludePageId
-        ? projectedEntries.filter((e) => e.block.page_id !== excludePageId)
-        : projectedEntries,
-    [projectedEntries, excludePageId],
+    () => (excludePageId ? projected.filter((e) => e.block.page_id !== excludePageId) : projected),
+    [projected, excludePageId],
   )
 
   return {
@@ -385,6 +393,7 @@ export function useDuePanelData({
     openTasksLoading,
     readFailed: readFailed || openTasksFailed,
     fromToday,
+    unread: readList !== list || projectedLoading || openTasksLoading,
     loadMore,
   }
 }

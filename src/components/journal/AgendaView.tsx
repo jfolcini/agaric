@@ -16,6 +16,7 @@ import {
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { DEFAULT_AGENDA_FILTERS, useAgendaPreferences } from '@/hooks/useAgendaPreferences'
 import { useAgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
@@ -108,6 +109,10 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   const { invalidationKey } = useBlockPropertyEvents()
   const today = useToday()
   const projected = useAgendaProjectedEntries(agendaFilters)
+  const shownBlocks = useRowsInPlace(
+    filteredBlocks,
+    JSON.stringify([currentSpaceId, agendaFilters]),
+  )
 
   // ── Agenda filter execution ────────────────────────────────────────
   useEffect(() => {
@@ -252,7 +257,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           </div>
         </ViewHeader>
         <AgendaResults
-          blocks={filteredBlocks}
+          blocks={shownBlocks}
           loading={agendaLoading}
           error={agendaError}
           onRetry={retryFilters}

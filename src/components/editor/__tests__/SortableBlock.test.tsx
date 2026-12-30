@@ -1211,7 +1211,7 @@ describe('SortableBlock priority badge', () => {
     await user.click(badge)
 
     expect(onTogglePriority).toHaveBeenCalledOnce()
-    expect(onTogglePriority).toHaveBeenCalledWith('BLOCK_42')
+    expect(onTogglePriority.mock.calls[0]?.[0]).toBe('BLOCK_42')
   })
 
   it('does not crash when onTogglePriority is not provided', async () => {

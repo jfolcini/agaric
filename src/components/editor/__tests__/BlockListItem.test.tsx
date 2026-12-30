@@ -21,6 +21,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { cloneElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -75,7 +76,9 @@ vi.mock('@/components/ui/popover', () => ({
   }: {
     children: React.ReactNode
     asChild?: boolean
-  }) => <>{children}</>,
+    // A trigger hands its child an `onClick`, by which a date chip knows it is a button.
+  }) =>
+    cloneElement(children as React.ReactElement<{ onClick: () => void }>, { onClick: () => {} }),
   PopoverContent: ({
     children,
   }: {
@@ -881,8 +884,8 @@ describe('BlockListItem — one task row (#7040)', () => {
     await waitFor(() => expect(written).toHaveLength(2))
     screen.getByTestId('task-marker').focus()
     await user.keyboard('{Control>}{Enter}{/Control}')
-    // The state after TODO, not the DONE a press of the checkbox gives.
-    await waitFor(() => expect(written).toEqual(['DOING', 'DOING', 'DOING']))
+    // Each steps on from the state the row shows, not to the DONE a press of the checkbox gives.
+    await waitFor(() => expect(written).toEqual(['DOING', 'DONE', 'CANCELLED']))
     const keys = () => onKeyDown.mock.calls.map(([e]) => e.key).filter((key) => key !== 'Control')
     expect(keys()).toEqual([])
 
@@ -940,7 +943,7 @@ describe('BlockListItem — one task row (#7040)', () => {
 
   it.each([
     ['1', '{Enter}', '2', t('taskRow.priority', { text: 'Ship it', priority: '2' })],
-    ['3', ' ', null, t('taskRow.noPriority', { text: 'Ship it' })],
+    ['3', ' ', '1', t('taskRow.priority', { text: 'Ship it', priority: '1' })],
   ])(
     'its priority %s, pressed with "%s", goes to %s and names the task',
     async (from, key, to, message) => {
@@ -965,24 +968,6 @@ describe('BlockListItem — one task row (#7040)', () => {
       expect(onKeyDown).toHaveBeenCalledTimes(1)
     },
   )
-
-  it('its priority, stepped to none, leaves the focus on its row', () => {
-    const list = (priority: string | null) => (
-      <ul>
-        <BlockListItem {...defaultProps({ content: 'Ship it', blockId: 'BLOCK1', priority })} />
-      </ul>
-    )
-    const { rerender } = render(list('3'))
-    screen.getByTestId('priority-badge').focus()
-    rerender(list(null))
-    expect(screen.getByRole('listitem')).toHaveFocus()
-
-    // One that did not hold it, as after a click elsewhere, takes nothing.
-    rerender(list('3'))
-    screen.getByRole('listitem').blur()
-    rerender(list(null))
-    expect(document.body).toHaveFocus()
-  })
 
   it('its priority is no button on a row that names no block', () => {
     renderTask({ blockId: '' })
@@ -1173,9 +1158,22 @@ describe('BlockListItem — one task row (#7040)', () => {
         'Next week',
         'Pick a date…',
         'Priority 1 → 2',
+        'No priority',
         'Cancel task',
         'Open in new tab',
       ])
+    })
+
+    it('takes the priority off in one step', async () => {
+      const user = await openMenu()
+      await user.click(screen.getByRole('menuitem', { name: 'No priority' }))
+      await waitFor(() => expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'priority', null]]))
+    })
+
+    it('has one entry for no priority where the next step is that', async () => {
+      await openMenu({ priority: '3' })
+      expect(labels()).toContain('Priority 3 → Clear')
+      expect(labels()).not.toContain('No priority')
     })
 
     it('says no due date where it moves the scheduled one, and cancels no closed task', async () => {

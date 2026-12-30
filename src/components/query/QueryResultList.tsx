@@ -11,8 +11,14 @@ import {
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
 import { QueryResultTarget } from '@/components/query/QueryResultTarget'
-import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
+import {
+  isRowClick,
+  listRowVariants,
+  ROW_BODY_CLASS,
+  ROW_TEXT_CLASS,
+} from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
+import { usePressedRows } from '@/hooks/pressed-rows'
 import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
@@ -80,6 +86,7 @@ export function QueryResultList({
   // while their rows still resolve chips. See `resolveBlockDisplay`.
   const resolveRefTitle = useRefTitleResolver()
   const markNames = useTaskMarkNames()
+  const pressed = usePressedRows()
   const listId = useId()
   const listRef = useRef<HTMLUListElement>(null)
   useKeepListFocus(listRef)
@@ -109,7 +116,8 @@ export function QueryResultList({
         if (handleKeyDown(e)) e.preventDefault()
       }}
     >
-      {results.map((block, index) => {
+      {results.map((result, index) => {
+        const block = { ...result, ...pressed.get(result.id) }
         const {
           title,
           displayMarkdown,
@@ -151,9 +159,8 @@ export function QueryResultList({
                 if (e.target === e.currentTarget) setFocusedIndex(index)
               }}
               onClick={(e) => {
+                if (!isRowClick(e)) return
                 e.stopPropagation()
-                // A tap that closes a date's sheet reaches the row through React's tree.
-                if (!e.currentTarget.contains(e.target as Node)) return
                 handleBlockNavigation(block, onNavigate)
               }}
               onKeyDown={(e) => {

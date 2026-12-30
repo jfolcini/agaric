@@ -19,6 +19,7 @@ import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import { dueDateColor, formatCompactDate } from '@/lib/date-utils'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
+import { nextPriorityLevel, type PriorityStep } from '@/lib/priority-levels'
 import { isUnfit } from '@/lib/property-fit'
 import { formatRepeatLabel } from '@/lib/repeat-utils'
 import type { TodoState } from '@/lib/task-states'
@@ -56,7 +57,7 @@ export interface BlockInlineControlsProps {
 export interface BlockMetadataRowProps {
   blockId: string
   priority?: (string | null) | undefined
-  onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
+  onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
   /** A finished or cancelled task, whose due date is never urgent. */
   closed?: boolean | undefined
   dueDate?: (string | null) | undefined
@@ -540,7 +541,9 @@ export const BlockMetadataRow = React.memo(
         {priority && (
           <PriorityBadge
             priority={priority}
-            onCycle={readOnly ? undefined : () => void onTogglePriority?.(blockId)}
+            onCycle={
+              readOnly ? undefined : () => void onTogglePriority?.(blockId, nextPriorityLevel)
+            }
           />
         )}
 

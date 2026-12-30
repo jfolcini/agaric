@@ -257,10 +257,7 @@ export function TaskMarkerButton({
             data-testid="task-marker"
             // Keep editor focus on click (see collapse-toggle note).
             onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => {
-              e.stopPropagation()
-              setTodo(clicked)
-            }}
+            onClick={() => setTodo(clicked)}
             {...longPress}
             onPointerDown={(e) => {
               if (e.pointerType === 'mouse') return
