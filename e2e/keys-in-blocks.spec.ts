@@ -581,8 +581,6 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await page.keyboard.press('Alt+.')
       await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
       await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
-      // A longer look than the undo window, within which the line made to write in and its delete are one.
-      await outlastUndoGroup(page)
       await leave(page)
       await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
       await expectStored(page, pageId, ['one', 'two'])

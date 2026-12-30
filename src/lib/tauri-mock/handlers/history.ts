@@ -64,11 +64,6 @@ function enumerateUndoGroup(
   windowMs: number,
   scope: Set<string>,
 ): MockOpLogEntry[] {
-  const tidiedAway = new Set(
-    opLog
-      .filter((o) => o.op_type === 'delete_block' && o.origin === 'housekeeping')
-      .map((o) => (JSON.parse(o.payload) as { block_id: string }).block_id),
-  )
   // Newest-first ordering on (created_at DESC, seq DESC) — see
   // `sortOpLogNewestFirst` (shared.ts). The page's birth ops are
   // outside the row universe, as on the backend.
@@ -78,7 +73,6 @@ function enumerateUndoGroup(
         !o.is_undo &&
         // The backend's `origin` allow-list: housekeeping ops are not the person's.
         (o.origin === undefined || o.origin === 'user' || o.origin.startsWith('agent:')) &&
-        !(o.op_type === 'create_block' && tidiedAway.has(JSON.parse(o.payload).block_id)) &&
         new Date(o.created_at).getTime() >= since &&
         !wasReversed(o) &&
         opInPageScope(o, scope) &&

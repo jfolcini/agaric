@@ -45,7 +45,7 @@ test('adds a block when the button is clicked while an empty block is being edit
     const internals = w.__TAURI_INTERNALS__
     if (!internals) throw new Error('no __TAURI_INTERNALS__ to inject IPC latency into')
     const original = internals['invoke'] as (cmd: string, args: unknown, opts?: unknown) => unknown
-    const slow = new Set(['create_block', 'delete_leaked_block', 'edit_block', 'load_page_subtree'])
+    const slow = new Set(['create_block', 'delete_block', 'edit_block', 'load_page_subtree'])
     internals['invoke'] = async (cmd: string, args: unknown, opts?: unknown) => {
       const result = await original(cmd, args, opts)
       if (slow.has(cmd)) {

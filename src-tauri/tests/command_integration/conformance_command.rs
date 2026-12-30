@@ -60,12 +60,6 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["deleted_at", "descendants_affected"],
         &["affected_page_ids"],
     ),
-    (
-        "delete_leaked_block",
-        "block_id",
-        &["deleted_at", "descendants_affected"],
-        &["affected_page_ids"],
-    ),
     ("purge_block", "block_id", &["purged_count"], &[]),
     // The `property_definitions` writers answer with the row (a
     // delete with the row it deleted), so their shape is

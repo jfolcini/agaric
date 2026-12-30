@@ -994,37 +994,6 @@ pub async fn delete_block_inner(
     })
 }
 
-/// [`delete_block_inner`] of a blank block the user left behind. The app tidies
-/// it away unasked, so its op is [`Actor::Housekeeping`]'s, and the positional
-/// undo passes over it and over the block's create. Where any other op names the
-/// block, as one that moved a line into it does, it stays the user's delete:
-/// that op cannot be undone while the block is in the Trash.
-#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
-pub async fn delete_leaked_block_inner(
-    pool: &SqlitePool,
-    device_id: &str,
-    materializer: &Materializer,
-    block_id: BlockId,
-) -> Result<DeleteResponse, AppError> {
-    let only_created = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) = 1 AS "only_created!: bool" FROM op_log
-           WHERE instr(payload, ?1) > 0 AND rowid >= (SELECT MIN(rowid) FROM op_log
-               WHERE block_id = ?1 AND op_type = 'create_block')"#,
-        block_id
-    )
-    .fetch_one(pool)
-    .await?;
-    let delete = delete_block_inner(pool, device_id, materializer, block_id);
-    if !only_created {
-        return delete.await;
-    }
-    let context = ActorContext {
-        actor: Actor::Housekeeping,
-        request_id: format!("delete-leaked-block:{}", crate::db::now_ms()),
-    };
-    ACTOR.scope(context, delete).await
-}
-
 /// What [`delete_block_in_tx`] hands its caller for the post-commit FTS
 /// removal and the response.
 pub(crate) struct DeleteInTx {
@@ -2588,23 +2557,6 @@ pub async fn delete_block(
     block_id: BlockId,
 ) -> Result<WithOps<DeleteResponse>, AppError> {
     capture_op_refs(delete_block_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        block_id,
-    ))
-    .await
-    .map_err(sanitize_internal_error)
-}
-
-/// Tauri command: tidy away a blank block the user left behind. Delegates to
-/// [`delete_leaked_block_inner`]; answers as [`delete_block`] does.
-#[tauri::command]
-pub async fn delete_leaked_block(
-    ctx: State<'_, WriteCtx>,
-    block_id: BlockId,
-) -> Result<WithOps<DeleteResponse>, AppError> {
-    capture_op_refs(delete_leaked_block_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),

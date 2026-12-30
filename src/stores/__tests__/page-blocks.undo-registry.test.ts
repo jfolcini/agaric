@@ -228,8 +228,7 @@ describe('PageBlockStore', () => {
     describe('#4729 housekeeping deletes are not undoable', () => {
       const DELETE_REFS: OpRef[] = [{ device_id: 'dev1', seq: 7 }]
       const stubDelete = (): void => {
-        const answer = () => deleteResp('A', DELETE_REFS)
-        stubInvoke(mockedInvoke, { delete_block: answer, delete_leaked_block: answer })
+        stubInvoke(mockedInvoke, { delete_block: () => deleteResp('A', DELETE_REFS) })
       }
 
       it('remove with { undoable: false } does NOT notify the undo store', async () => {
@@ -277,13 +276,13 @@ describe('PageBlockStore', () => {
         expect(mockOnNewAction).toHaveBeenCalledWith('PAGE_1', DELETE_REFS)
       })
 
-      it('the block is still deleted, as the app’s own delete', async () => {
+      it('the block is still deleted, and the delete IPC still issued', async () => {
         store.setState({ blocks: [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })] })
         stubDelete()
 
         await store.getState().remove('A', { undoable: false })
 
-        expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'A' })
+        expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'A' })
         expect(store.getState().blocksById.has('A')).toBe(false)
       })
 

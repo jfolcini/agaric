@@ -33,7 +33,6 @@ macro_rules! agaric_commands {
             // Replace across pages writes every block in one transaction.
             $crate::commands::blocks::batch_edit::edit_blocks_batch,
             $crate::commands::blocks::crud::delete_block,
-            $crate::commands::blocks::crud::delete_leaked_block,
             // Multi-select batch delete: one IMMEDIATE tx with a single
             // recursive CTE seeded from every root.
             $crate::commands::blocks::crud::delete_blocks_by_ids,

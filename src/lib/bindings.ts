@@ -62,11 +62,6 @@ export const commands = {
 	 */
 	deleteBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<WithOps<DeleteResponse>, AppError>(__TAURI_INVOKE("delete_block", { blockId }, options)),
 	/**
-	 * Tauri command: tidy away a blank block the user left behind. Delegates to
-	 * [`delete_leaked_block_inner`]; answers as [`delete_block`] does.
-	 */
-	deleteLeakedBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<WithOps<DeleteResponse>, AppError>(__TAURI_INVOKE("delete_leaked_block", { blockId }, options)),
-	/**
 	 * Tauri command: batch-delete blocks by ids.
 	 * 
 	 * Delegates to [`delete_blocks_by_ids_inner`]. Single IMMEDIATE tx
