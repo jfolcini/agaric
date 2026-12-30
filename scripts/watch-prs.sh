@@ -31,10 +31,9 @@ while true; do
       clean | unstable) say "can merge: #$n at ${sha:0:7}" ;;
     esac
     # The two aggregators also fail when their run is cancelled, so the job behind them is named.
-    # A session-log number that another PR holds too is moved at the next push, never by a push.
     red=$(gh api "$R/commits/$sha/check-runs?per_page=100" --jq '
       [.check_runs | group_by(.name)[] | max_by(.id) | select(.conclusion == "failure") | .name
-        | select(test("validate-all$|^e2e-tauri-gate$|^session-log-pr-collision$") | not)] | join(", ")' 2>/dev/null)
+        | select(test("validate-all$|^e2e-tauri-gate$") | not)] | join(", ")' 2>/dev/null)
     [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
   done <<<"$prs"
   for n in "${!open[@]}"; do

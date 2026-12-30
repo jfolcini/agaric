@@ -116,7 +116,9 @@ import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { announce } from '@/lib/announcer'
+import { unwrap } from '@/lib/app-error'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
+import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -133,17 +135,19 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
 import { searchPropertyKeys } from '@/lib/slash-commands'
+import { requireActiveScope } from '@/lib/space-scope'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
 import { getDragDescendants, planRunMove, selectionRuns } from '@/lib/tree-utils'
 import { dropDraft } from '@/lib/unsaved-edits'
 import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
-import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
+import { deleteBlockIfLeakedEmpty, isLeakedEmptyCandidate } from '@/stores/empty-block-cleanup'
 import {
   isFirstLoad,
   clearTaskStates,
   saveUnsavedEdits,
   storeOwnsBlock,
+  trackPageFlush,
   usePageBlockStore,
   usePageBlockStoreApi,
 } from '@/stores/page-blocks'
@@ -1017,6 +1021,37 @@ export function BlockTree({
     [pageStore, unfoldLanded],
   )
 
+  const { onCreatePage } = resolve
+  const moveOwnBlocks = useCallback(
+    (ids: string[], pick: PagePick, leaveLink: boolean, createPage = onCreatePage) => {
+      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
+      return moveToPickedPage({
+        pageStore,
+        ids,
+        carried,
+        pick,
+        leaveLink,
+        onCreatePage: createPage,
+      })
+    },
+    [onCreatePage, pageStore, foldedSiblings],
+  )
+  const moveToDay = useCallback(
+    (ids: string[], day: string) => {
+      const move = async () => {
+        const scope = requireActiveScope(useSpaceStore.getState().currentSpaceId ?? '')
+        const page = unwrap(await commands.getJournalPageByDate(day, scope))
+        await moveOwnBlocks(ids, page ? { id: page.id, title: day } : { create: day }, false)
+      }
+      // From the drop on, so that Ctrl+Z pressed at once waits for the move and takes it back.
+      holdUndoWhile(pageStore.getState().rootParentId, move).catch((err: unknown) => {
+        logger.error('BlockTree', 'moving lines to another day failed', { ids, day }, err)
+        notify.error(t('error.moveBlockFailed'))
+      })
+    },
+    [moveOwnBlocks, pageStore, t],
+  )
+
   // ── DnD hook (needs handleFlush + collapsedVisible) ────────────────
   // When zoomed, the DnD projection's root is the zoomed block, not the page
   // root: `zoomedVisible` rebases `depth` to 0 at its children but keeps real
@@ -1037,6 +1072,7 @@ export function BlockTree({
     moveBlocks: useMemo(() => landing(moveBlocks), [landing, moveBlocks]),
     foldedSiblings,
     scrollContainerRef,
+    moveToDay,
   })
 
   // A drag is work in this tree, so Ctrl+Z on a journal day takes it back.
@@ -1113,20 +1149,49 @@ export function BlockTree({
     rovingEditorRef.current = rovingEditor
   })
 
+  // What was opened from the block gives it the caret back, or a link picked in the palette. A
+  // page opened from there unmounts this tree first: the store it left is still the block's.
+  const dropIfBlank = useCallback(
+    async (blockId: string, spaceId: string | null) => {
+      await heldBlockLetGo(blockId)
+      await deleteBlockIfLeakedEmpty({
+        blockId,
+        zoomedBlockId,
+        spaceId,
+        remove: removeLeftEmpty,
+        whenEditsSettle: pageStore.getState().whenEditsSettle,
+        readBlocks: () => pageStore.getState().blocks,
+        isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
+        // A click away and straight back during the metadata probe must not
+        // delete the block out from under a caret that is already back in it.
+        isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,
+      })
+    },
+    [removeLeftEmpty, pageStore, zoomedBlockId],
+  )
+
   // A view change taken while a block is edited (Back, Focus search) unmounts
   // the tree with no blur, so the leave runs here, while the editor is alive:
   // a layout cleanup runs before the editor's own teardown. An
   // embedded row is another page's and keeps its own unmount save. A block
   // already left (a modal took focus, then wrote the block through the store)
   // is not edited, and its stale editor must not write over that.
+  // The space of these blocks: a switch to another one unmounts the tree after it.
+  const [ownSpaceId] = useState(() => useSpaceStore.getState().currentSpaceId)
   const leaveOnUnmount = useEffectEvent(() => {
     const re = rovingEditorRef.current
     const id = re?.activeBlockId ?? null
     if (re && storeOwnsBlock(pageStore, id) && useBlockStore.getState().focusedBlockId === id) {
       persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
     }
+    if (rootParentId === null) return
     // After the leave: the block it saves is not sent a second time.
-    if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
+    saveUnsavedEdits(rootParentId, pageStore)
+    // The focus leaves the block after the tree is gone, so the cleanup on a focus change never
+    // hears of it. Another view of the page that mounts meanwhile reads it again once this is done.
+    if (id === null || preserveEmptyBlockIds.current.has(id)) return
+    if (isLeakedEmptyCandidate({ blocks: pageStore.getState().blocks, blockId: id, zoomedBlockId }))
+      trackPageFlush(rootParentId, dropIfBlank(id, ownSpaceId))
   })
   useLayoutEffect(() => () => leaveOnUnmount(), [])
 
@@ -1187,21 +1252,6 @@ export function BlockTree({
         announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
       }),
     [asOneStep, handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
-  )
-  const { onCreatePage } = resolve
-  const moveOwnBlocks = useCallback(
-    (ids: string[], pick: PagePick, leaveLink: boolean, createPage = onCreatePage) => {
-      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
-      return moveToPickedPage({
-        pageStore,
-        ids,
-        carried,
-        pick,
-        leaveLink,
-        onCreatePage: createPage,
-      })
-    },
-    [onCreatePage, pageStore, foldedSiblings],
   )
   // Selected blocks go with those of the journal's other days, all to the one page made. Those on
   // the page picked stay where they are, and those that could not be moved stay selected.
@@ -1594,24 +1644,8 @@ export function BlockTree({
     // `useBlockPageHistory` register the ids; this is the single consumption point.
     if (preserveEmptyBlockIds.current.delete(prevId)) return
 
-    const spaceId = useSpaceStore.getState().currentSpaceId
-    // What was opened from the block gives it the caret back, or a link picked in the palette. A
-    // page opened from there unmounts this tree first: the store it left is still the block's.
-    void heldBlockLetGo(prevId).then(() =>
-      deleteBlockIfLeakedEmpty({
-        blockId: prevId,
-        zoomedBlockId,
-        spaceId,
-        remove: removeLeftEmpty,
-        whenEditsSettle: pageStore.getState().whenEditsSettle,
-        readBlocks: () => pageStore.getState().blocks,
-        isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
-        // A click away and straight back during the metadata probe must not
-        // delete the block out from under a caret that is already back in it.
-        isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
-      }),
-    )
-  }, [focusedBlockId, removeLeftEmpty, pageStore, zoomedBlockId, load])
+    void dropIfBlank(prevId, useSpaceStore.getState().currentSpaceId)
+  }, [focusedBlockId, dropIfBlank, pageStore, load])
 
   // ── Extracted keyboard shortcuts (document-level keydown listeners) ─
   useBlockTreeKeyboardShortcuts({

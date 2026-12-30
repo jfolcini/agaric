@@ -34,6 +34,8 @@ const mockStream = vi.hoisted(() => ({
   loadingOlder: false,
   reachedEnd: false,
   loadOlder: vi.fn(),
+  failed: false,
+  retry: vi.fn(),
 }))
 
 vi.mock('@/hooks/useStreamDates', async (importOriginal) => {
@@ -168,6 +170,7 @@ beforeEach(() => {
   mockStream.loading = false
   mockStream.loadingOlder = false
   mockStream.reachedEnd = false
+  mockStream.failed = false
   renderCounts.clear()
 })
 
@@ -337,6 +340,17 @@ describe('StreamView', () => {
     render(<StreamView onPageCreated={vi.fn()} />)
     expect(screen.getByTestId('stream-end')).toBeInTheDocument()
     expect(screen.queryByTestId('stream-sentinel')).not.toBeInTheDocument()
+  })
+
+  it('after a failed read, asks in place of the older days, and loads none by itself', () => {
+    mockStream.failed = true
+    mockStream.reachedEnd = true
+    render(<StreamView onPageCreated={vi.fn()} />)
+    expect(screen.getByTestId('day-section-2026-06-18')).toBeInTheDocument()
+    expect(screen.queryByTestId('stream-sentinel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stream-end')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(mockStream.retry).toHaveBeenCalledOnce()
   })
 
   it('has no a11y violations', async () => {

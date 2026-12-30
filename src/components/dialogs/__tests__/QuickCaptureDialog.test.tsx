@@ -207,6 +207,18 @@ describe('QuickCaptureDialog', () => {
       expect(mockedInvoke).not.toHaveBeenCalledWith('quick_capture_block', expect.anything())
     })
 
+    it('puts a caret from the indent after the new box, not in it', () => {
+      render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+      fireEvent.change(field(), { target: { value: '  milk' } })
+      field().setSelectionRange(0, 0)
+      fireEvent.select(field())
+
+      fireEvent.click(task())
+
+      expect(field()).toHaveValue('  - [ ] milk')
+      expect((field() as HTMLTextAreaElement).selectionStart).toBe('  - [ ] '.length)
+    })
+
     it.each([
       ['first\nsecond', 8, 'first\n- [ ] second'],
       ['first\nsecond', 5, '- [ ] first\nsecond'],

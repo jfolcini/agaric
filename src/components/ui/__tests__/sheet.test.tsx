@@ -5,7 +5,7 @@
  *  - displayName is set on all exported components
  *  - ref forwarding for styled sub-components (Header, Footer)
  *  - a finger pulls a bottom sheet down, and the drawer to the left, away
- *  - useBottomSheetOpen follows open bottom sheets, stacked and uncontrolled ones included
+ *  - useSheetOpen follows open sheets, stacked, uncontrolled and side ones included
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
@@ -23,7 +23,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-  useBottomSheetOpen,
+  useSheetOpen,
 } from '@/components/ui/sheet'
 
 const BOTTOM_CAP = 'max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))]'
@@ -319,12 +319,12 @@ describe('SheetBody', () => {
 })
 
 // ---------------------------------------------------------------------------
-// useBottomSheetOpen
+// useSheetOpen
 // ---------------------------------------------------------------------------
 
-describe('useBottomSheetOpen', () => {
+describe('useSheetOpen', () => {
   function Probe(): React.ReactElement {
-    return <output data-testid="probe">{String(useBottomSheetOpen())}</output>
+    return <output data-testid="probe">{String(useSheetOpen())}</output>
   }
 
   function Sheets({
@@ -334,7 +334,7 @@ describe('useBottomSheetOpen', () => {
   }: {
     a: boolean
     b: boolean
-    side?: 'bottom' | 'right'
+    side?: 'bottom' | 'left'
   }): React.ReactElement {
     return (
       <>
@@ -357,7 +357,7 @@ describe('useBottomSheetOpen', () => {
 
   const probe = () => screen.getByTestId('probe').textContent
 
-  it('stays true until the last of two stacked bottom sheets closes', () => {
+  it('stays true until the last of two stacked sheets closes', () => {
     const { rerender } = render(<Sheets a={false} b={false} />)
     expect(probe()).toBe('false')
     rerender(<Sheets a b={false} />)
@@ -390,9 +390,9 @@ describe('useBottomSheetOpen', () => {
     expect(probe()).toBe('false')
   })
 
-  it('ignores a side sheet', () => {
-    render(<Sheets a b={false} side="right" />)
-    expect(probe()).toBe('false')
+  it('counts a side sheet, as the drawer of a phone is', () => {
+    render(<Sheets a b={false} side="left" />)
+    expect(probe()).toBe('true')
   })
 })
 

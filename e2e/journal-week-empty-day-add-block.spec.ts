@@ -28,6 +28,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 
     await section.getByRole('button', { name: 'Add block', exact: true }).click()
 
+    // Before the line is there.
+    await page.keyboard.type('blue ')
+
     const editor = section.getByRole('textbox', { name: 'Block editor' })
     await expect(editor).toBeFocused()
     await expect(section.locator('[data-testid="sortable-block"]')).toHaveCount(1)
@@ -36,9 +39,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(emptyDays).toHaveCount(5)
 
     await editor.pressSequentially('moss ledger', { delay: 10 })
-    await expect(editor).toHaveText('moss ledger')
+    await expect(editor).toHaveText('blue moss ledger')
     await page.keyboard.press('Escape')
-    const committed = section.locator('[data-testid="block-static"]', { hasText: 'moss ledger' })
+    const committed = section.locator('[data-testid="block-static"]', {
+      hasText: 'blue moss ledger',
+    })
     await expect(committed).toBeVisible()
 
     // Durable: the block outlives a view round trip.

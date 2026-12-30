@@ -14,9 +14,10 @@
  */
 
 import { ChevronDown, Plus } from 'lucide-react'
-import { type ComponentProps, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SpaceDot } from '@/components/common/SpaceDot'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { MenuSheet } from '@/components/ui/menu-sheet'
@@ -34,12 +35,10 @@ import { SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import type { SpaceRow } from '@/lib/bindings'
 import { getShortcutKeys } from '@/lib/keyboard-config'
-import { accentVar } from '@/lib/space-accent'
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
-import { DEFAULT_ACCENT_TOKEN, useSpaceStore } from '@/stores/space'
+import { useSpaceStore } from '@/stores/space'
 
 /**
  * Sentinel value used by the `t('space.manage')` item so Radix Select
@@ -72,20 +71,6 @@ const MAX_HOTKEY_SPACES = 9
 /** The Nth space's `switchSpaceN` binding (`Alt + 1`). */
 function spaceHotkey(index: number): string {
   return getShortcutKeys(`switchSpace${index + 1}`)
-}
-
-/** A space's colour, as `SpaceTopStripe` paints it once the space is current. */
-function SpaceDot({ space, ...props }: { space: SpaceRow } & ComponentProps<'span'>) {
-  return (
-    <span
-      aria-hidden="true"
-      className="h-2 w-2 shrink-0 rounded-full"
-      // An unset accent is the default, not `--accent-current`: that is the
-      // active space's colour, wrong on any other space's row.
-      style={{ backgroundColor: accentVar(space.accent_color || DEFAULT_ACCENT_TOKEN) }}
-      {...props}
-    />
-  )
 }
 
 interface SpaceSwitcherProps {

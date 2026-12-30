@@ -201,7 +201,10 @@ The global shortcuts follow Obsidian's.
 | `Alt+←` / `Alt+→` | Previous / next day, week or month, as the header's arrows |
 | `Alt+T` | Jump to today, from any view |
 | `Alt+D` / `Alt+W` / `Alt+M` / `Alt+S` / `Alt+A` | Open Day, Week, Month, Stream or Agenda, from any view |
-| `n` / `Enter` (Day view, on a day with no page yet) | Start that day's page |
+| Any letter, or `Enter` (Day view, on a day with no page yet) | Start that day's page; the letter is its first |
+| `↑` / `↓` (Week list and Stream, on the first / last line of a day) | Go on into the day above / below |
+| Arrow keys, `PageUp` / `PageDown`, `Home` / `End` (Month view) | Go to a day, a month back / on, the ends of the week |
+| `←` / `→`, `↓` (the Week view's columns, on a day's header) | Go to another day's header, into its tasks |
 
 ## Canvas (when the canvas has focus)
 
