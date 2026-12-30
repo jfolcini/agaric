@@ -43,6 +43,7 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state'
+import { cellAround, CellSelection, TableMap } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { atTagPickerPluginKey, hashTagPickerPluginKey } from '@/editor/extensions/at-tag-picker'
@@ -591,6 +592,8 @@ function toTitle(state: EditorState, view: EditorView): boolean {
  */
 function extendPastTable(dir: 1 | -1): Command {
   return ({ doc, selection: { $anchor, $head }, tr }, dispatch, view) => {
+    // Everything is selected.
+    if ($head.depth === 0) return false
     let table = tableAround($head, $anchor)
     if (table === null && view?.endOfTextblock(dir > 0 ? 'down' : 'up')) {
       const side = dir > 0 ? $head.after() : $head.before()
@@ -598,12 +601,47 @@ function extendPastTable(dir: 1 | -1): Command {
       table = next && tableAround(next.$head, $anchor)
     }
     if (table === null) return false
-    const edge = dir > 0 ? table.end : table.start
-    const past =
-      Selection.findFrom(doc.resolve(edge), dir, true) ?? Selection.near(doc.resolve(edge), -dir)
-    dispatch?.(tr.setSelection(TextSelection.create(doc, $anchor.pos, past.head)).scrollIntoView())
+    let past: Selection | null = null
+    let edge = 0
+    // Tables in a row have no line between them to stop at.
+    while (table !== null) {
+      edge = dir > 0 ? table.end : table.start
+      past = Selection.findFrom(doc.resolve(edge), dir, true)
+      table = past && tableAround(past.$head, $anchor)
+    }
+    const { $head: $to } = past ?? Selection.near(doc.resolve(edge), -dir)
+    const selection = overTable(doc, $anchor, $to)
+    if (selection) dispatch?.(tr.setSelection(selection).scrollIntoView())
     return true
   }
+}
+
+/**
+ * The selection from `$anchor` to `$head`, one of which may be in a table. prosemirror-tables
+ * narrows one that ends at the start of a textblock to a single cell or line, so its later end
+ * steps back to the text before; all cells where only a table is left, null where nothing is.
+ */
+function overTable(doc: PMNode, $anchor: ResolvedPos, $head: ResolvedPos): Selection | null {
+  if (tableAround($anchor, $head) === null && tableAround($head, $anchor) === null) {
+    return TextSelection.create(doc, $anchor.pos, $head.pos)
+  }
+  const down = $head.pos > $anchor.pos
+  const $from = down ? $anchor : $head
+  let $to = down ? $head : $anchor
+  while ($to.parentOffset === 0) {
+    const before = Selection.findFrom(doc.resolve($to.before()), -1, true)
+    if (before === null || before.head <= $from.pos) return null
+    $to = before.$head
+  }
+  const $cell = cellAround($from)
+  if ($cell && tableAround($from, $to) === null) {
+    const start = $cell.start(-1)
+    const { map } = TableMap.get($cell.node(-1))
+    const top = start + (map.at(0) as number)
+    const bottom = start + (map.at(-1) as number)
+    return CellSelection.create(doc, down ? top : bottom, down ? bottom : top)
+  }
+  return TextSelection.create(doc, (down ? $from : $to).pos, (down ? $to : $from).pos)
 }
 
 /** The table `$pos` is in, where `$outside` is not in it. */
