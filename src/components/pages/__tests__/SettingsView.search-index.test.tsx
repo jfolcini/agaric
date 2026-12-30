@@ -61,7 +61,7 @@ beforeEach(() => {
 
 const TABS = Object.keys(SETTINGS_TAB_LABEL_KEYS) as SettingsTab[]
 
-it.each<[SettingsTab, string]>([
+const SECTIONS: Array<[SettingsTab, string]> = [
   ...TABS.map((tab): [SettingsTab, string] => [tab, 'desktop']),
   // The sections with a row that only a desktop has.
   ['general', 'phone'],
@@ -69,7 +69,10 @@ it.each<[SettingsTab, string]>([
   ['editor', 'phone'],
   ['keyboard', 'phone'],
   ['data', 'phone'],
-])('the search list holds every row of %s on a %s, and no other', async (tab, device) => {
+]
+
+/** Open section `tab` as `device` shows it, and wait until its rows are the ones the search lists. */
+async function openSection(tab: SettingsTab, device: string) {
   vi.mocked(isMobilePlatform).mockReturnValue(device === 'phone')
   localStorage.setItem('agaric-settings-active-tab', tab)
   const { container } = render(<SettingsView />)
@@ -84,8 +87,24 @@ it.each<[SettingsTab, string]>([
     expect(new Set(shown)).toEqual(new Set(listed))
   }
   await waitFor(expectSameRows)
+  return { container, expectSameRows }
+}
+
+it.each(SECTIONS)(
+  'the search list holds every row of %s on a %s, and no other',
+  async (tab, device) => {
+    const { expectSameRows } = await openSection(tab, device)
+    // Again, now that the rows that wait for an answer are in: *Keep running* is one.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expectSameRows()
+  },
+)
+
+it.each(SECTIONS)('%s on a %s has no a11y violations', async (tab, device) => {
+  const { container, expectSameRows } = await openSection(tab, device)
   expect(await axe(container)).toHaveNoViolations()
-  // Again, now that the rows that wait for an answer are in: *Keep running* is one.
   expectSameRows()
 })
 

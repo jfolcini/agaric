@@ -590,6 +590,7 @@ function BlockListItemInner({
             <PopoverContent
               align="end"
               className="w-auto"
+              aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               onCloseAutoFocus={(e) => {

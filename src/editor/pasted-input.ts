@@ -12,7 +12,7 @@
 
 import { parsePastedText } from '@/editor/source-buffer-document'
 import type { PasteInput } from '@/lib/bindings'
-import { plainCopySource } from '@/lib/clipboard'
+import { type CopiedForms, lastCopied, plainCopySource } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 
 export const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
@@ -91,13 +91,24 @@ export function copiedDocumentText(html: string, plain: string): string | null {
   return html === '' ? plainCopySource(plain) : copiedSource(html)
 }
 
-/** The blocks last cut, and the text the cut put on the clipboard. */
-let lastCut: { ids: string[]; text: string } | null = null
+/** The blocks last cut, the text the cut put on the clipboard, and that copy. */
+let lastCut: { ids: string[]; text: string; copy: CopiedForms | null } | null = null
 
 /** `ids`, in document order and none under another, were cut with `text` as their copy. */
 export function rememberCut(ids: string[], text: string): void {
-  lastCut = ids.length === 0 ? null : { ids, text }
+  lastCut = ids.length === 0 ? null : { ids, text, copy: lastCopied() }
 }
+
+/**
+ * Whether a later copy than `cut` reads as `text` too, so a paste of `text` is not that cut's.
+ * One that reads otherwise leaves the cut to a paste from the system's clipboard history.
+ */
+export const copiedAgain = (cut: CopiedForms | null, text: string): boolean =>
+  lastCopied() !== cut && lastCopied()?.documentText === text
+
+/** The blocks last cut, where a paste of `text` is that cut's. */
+const cutAs = (text: string): string[] =>
+  lastCut?.text === text && !copiedAgain(lastCut.copy, text) ? lastCut.ids : []
 
 /**
  * What a copy made in Agaric holds: blocks, or the Markdown of words within one
@@ -109,7 +120,7 @@ export function ownCopy(html: string, plain: string): PasteInput | null {
   if (copied === null) return null
   // Words end no line, so a word that reads as the cut block does is not it.
   if (!copied.endsWith('\n')) return { kind: 'text', text: copied }
-  return { kind: 'blocks', text: copied, cut: copied === lastCut?.text ? lastCut.ids : [] }
+  return { kind: 'blocks', text: copied, cut: cutAs(copied) }
 }
 
 /** `body` as Document text, leaving it as a web page writes it; the converter is loaded on first use. */
