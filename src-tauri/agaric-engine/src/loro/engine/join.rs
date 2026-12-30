@@ -2835,28 +2835,36 @@ mod tests {
         ends_in_one_vault(&steps, 284);
     }
 
-    proptest::proptest! {
+    /// Three devices, each converted when it is: they end with one and the
+    /// same vault, every page is once in it, and no word is lost, unless
+    /// it was on a page deleted for good.
+    fn any_history_across_the_conversion_ends_in_one_vault_7901(
+        part: agaric_store::test_support::Part,
+    ) {
+        use proptest::test_runner::{Config, RngSeed};
+        let drawn = Config::default();
         // The same histories in every run: a pull request is not the place to
         // find a new one that fails. `PROPTEST_RNG_SEED` draws others.
-        #![proptest_config({
-            use proptest::test_runner::{Config, RngSeed};
-            let drawn = Config::default();
-            let rng_seed = match drawn.rng_seed {
-                RngSeed::Random => RngSeed::Fixed(7901),
-                given => given,
-            };
-            Config { rng_seed, ..drawn }
-        })]
-        /// Three devices, each converted when it is: they end with one and the
-        /// same vault, every page is once in it, and no word is lost, unless
-        /// it was on a page deleted for good.
-        #[test]
-        fn any_history_across_the_conversion_ends_in_one_vault_7901(
+        let rng_seed = match drawn.rng_seed {
+            RngSeed::Random => RngSeed::Fixed(7901 + u64::from(part.number)),
+            given => given,
+        };
+        let config = Config {
+            rng_seed,
+            cases: part.share(drawn.cases),
+            source_file: Some(file!()),
+            ..drawn
+        };
+        proptest::proptest!(config, |(
             steps in proptest::collection::vec(step(), 1..60),
             names in 0..1000_usize,
-        ) {
+        )| {
             ends_in_one_vault(&steps, names);
-        }
+        });
+    }
+    agaric_store::in_parts! {
+        any_history_across_the_conversion_ends_in_one_vault_7901:
+            part_0 part_1 part_2 part_3
     }
 
     /// A known limit. Two devices on 1.1.0, with no sync between. A typed on a

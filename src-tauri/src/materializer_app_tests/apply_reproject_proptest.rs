@@ -79,6 +79,7 @@ use agaric_store::op::{
 };
 use agaric_store::op_log::{OpRecord, append_local_op_at};
 use agaric_store::space::SpaceId;
+use agaric_store::test_support::Part;
 use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
 use agaric_sync::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use proptest::prelude::*;
@@ -801,6 +802,22 @@ async fn distinct_parents(pool: &SqlitePool) -> Vec<Option<String>> {
         .into_iter()
         .map(|r| r.0)
         .collect()
+}
+
+/// The failures on record are replayed in the first part alone.
+fn config(cases: u32, part: Part) -> ProptestConfig {
+    let config = ProptestConfig {
+        cases: part.share(cases),
+        source_file: Some(file!()),
+        ..ProptestConfig::default()
+    };
+    if part.number == 0 {
+        return config;
+    }
+    ProptestConfig {
+        failure_persistence: None,
+        ..config
+    }
 }
 
 proptest! {
@@ -1529,19 +1546,14 @@ proptest! {
     }
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig { cases: B3_CASES, .. ProptestConfig::default() })]
-
-    /// **B3 — idempotent boot-replay.** The same op chain re-applied from a
-    /// fresh boot (a cleared engine + a fresh DB, re-driven through the
-    /// production `apply_op_tx` engine path) yields byte-identical materialized
-    /// SQL `(parent_id, position)` for every block. A reprojection bug that
-    /// depended on residual engine/SQL state from the first apply (rather than
-    /// the op log alone — a #891-class divergence) would surface here.
-    #[test]
-    fn b3_boot_replay_is_idempotent(
-        sketches in op_chain_strategy(CHAIN_LEN),
-    ) {
+/// **B3 — idempotent boot-replay.** The same op chain re-applied from a
+/// fresh boot (a cleared engine + a fresh DB, re-driven through the
+/// production `apply_op_tx` engine path) yields byte-identical materialized
+/// SQL `(parent_id, position)` for every block. A reprojection bug that
+/// depended on residual engine/SQL state from the first apply (rather than
+/// the op log alone — a #891-class divergence) would surface here.
+fn b3_boot_replay_is_idempotent(part: Part) {
+    proptest!(config(B3_CASES, part), |(sketches in op_chain_strategy(CHAIN_LEN))| {
         let rt = Runtime::new().unwrap();
         rt.block_on(async {
             let state = &agaric_engine::loro::shared::LoroState::new();
@@ -1615,29 +1627,30 @@ proptest! {
             );
             Ok(())
         })?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    b3_boot_replay_is_idempotent:
+        part_0 part_1
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig { cases: B4_CASES, .. ProptestConfig::default() })]
-
-    /// **B4 — two-peer convergence to identical SQL.** Two peers each apply
-    /// their own random chain through the production engine path and each edits
-    /// [`SHARED_ID`], the one block both write, then exchange
-    /// full snapshots through the production inbound-sync path
-    /// (`apply_remote` → `import_and_project`, then the fan-out a session runs
-    /// after an import). After both peers have imported the other's snapshot,
-    /// their SQL `blocks` rows and `block_links` must be identical for every
-    /// block, as the import left them: the test reprojects nothing itself.
-    /// This is the #891-class merge property the engine-only convergence
-    /// proptests cannot see (they never reproject SQL).
-    #[test]
-    fn b4_two_peer_snapshot_exchange_converges_sql(
+/// **B4 — two-peer convergence to identical SQL.** Two peers each apply
+/// their own random chain through the production engine path and each edits
+/// [`SHARED_ID`], the one block both write, then exchange
+/// full snapshots through the production inbound-sync path
+/// (`apply_remote` → `import_and_project`, then the fan-out a session runs
+/// after an import). After both peers have imported the other's snapshot,
+/// their SQL `blocks` rows and `block_links` must be identical for every
+/// block, as the import left them: the test reprojects nothing itself.
+/// This is the #891-class merge property the engine-only convergence
+/// proptests cannot see (they never reproject SQL).
+fn b4_two_peer_snapshot_exchange_converges_sql(part: Part) {
+    proptest!(config(B4_CASES, part), |(
         sketches_a in op_chain_strategy(CHAIN_LEN),
         sketches_b in op_chain_strategy(CHAIN_LEN),
         shared_a in "[a-z]{0,8}",
         shared_b in "[a-z]{0,8}",
-    ) {
+    )| {
         let rt = Runtime::new().unwrap();
         rt.block_on(async {
             let state = &agaric_engine::loro::shared::LoroState::new();
@@ -1743,7 +1756,12 @@ proptest! {
             mat_b.shutdown();
             Ok(())
         })?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    b4_two_peer_snapshot_exchange_converges_sql:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11 part_12 part_13 part_14 part_15
 }
 
 /// A block of the shared base that BOTH peers edit, so the exchange has a
@@ -1890,41 +1908,36 @@ async fn merge_snapshot(
     }
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig { cases: B5_CASES, .. ProptestConfig::default() })]
-
-    /// **B5 — LOCAL command path == REMOTE (`apply_op_tx`) path.** The Stage-1
-    /// safety net for the #2325/#2250 apply-path collapse. Every mutating op is
-    /// projected to SQL through two entry points that MUST stay byte-identical:
-    ///
-    /// * the **LOCAL** command path calls `apply_*_via_loro` directly inside a
-    ///   `CommandTx` and deliberately does NOT advance the apply cursor;
-    /// * the **REMOTE** / boot-replay path (`apply_op_tx`) dispatches by op_type
-    ///   (deserializing an `OpRecord`), advances the cursor, and does
-    ///   count-maintenance / cohort capture around the SAME helpers.
-    ///
-    /// This drives the SAME resolved op chain through BOTH entry points on TWO
-    /// independently-seeded pools + freshly-cleared engines (the B3 pattern),
-    /// then asserts the projected `blocks` (id / parent_id / position / content
-    /// / deleted_at) and `block_properties` rows are identical at the end, and
-    /// the `block_links` rows after every op. A create or an edit runs the
-    /// kernel on both sides, so the link rows can differ only if the kernel
-    /// does not repeat itself; the check that some row exists is what fails
-    /// when links stop being written.
-    /// Today both entry points funnel into the same `apply_*_via_loro` helpers,
-    /// so this pins that equivalence; when Stage 2 collapses the two paths into
-    /// one `advance_cursor: bool` function, any accidental divergence (a
-    /// cursor/count side-effect leaking into the projection, or a mis-mapped
-    /// dispatch arm) fails here. It is not always-true: it round-trips each op
-    /// through JSON serialize→deserialize→string-dispatch on the REMOTE side vs
-    /// a typed direct call on the LOCAL side, on separate engines/DBs, and
-    /// compares the full materialized state. The per-drive fallback-count guards
-    /// assert BOTH paths ran on the engine, not the SQL-only fallback (the #891
-    /// false-green trap), so the equivalence is genuinely exercised.
-    #[test]
-    fn b5_local_command_path_matches_remote_apply_op_tx(
-        sketches in op_chain_strategy(CHAIN_LEN),
-    ) {
+/// **B5 — LOCAL command path == REMOTE (`apply_op_tx`) path.** The Stage-1
+/// safety net for the #2325/#2250 apply-path collapse. Every mutating op is
+/// projected to SQL through two entry points that MUST stay byte-identical:
+///
+/// * the **LOCAL** command path calls `apply_*_via_loro` directly inside a
+///   `CommandTx` and deliberately does NOT advance the apply cursor;
+/// * the **REMOTE** / boot-replay path (`apply_op_tx`) dispatches by op_type
+///   (deserializing an `OpRecord`), advances the cursor, and does
+///   count-maintenance / cohort capture around the SAME helpers.
+///
+/// This drives the SAME resolved op chain through BOTH entry points on TWO
+/// independently-seeded pools + freshly-cleared engines (the B3 pattern),
+/// then asserts the projected `blocks` (id / parent_id / position / content
+/// / deleted_at) and `block_properties` rows are identical at the end, and
+/// the `block_links` rows after every op. A create or an edit runs the
+/// kernel on both sides, so the link rows can differ only if the kernel
+/// does not repeat itself; the check that some row exists is what fails
+/// when links stop being written.
+/// Today both entry points funnel into the same `apply_*_via_loro` helpers,
+/// so this pins that equivalence; when Stage 2 collapses the two paths into
+/// one `advance_cursor: bool` function, any accidental divergence (a
+/// cursor/count side-effect leaking into the projection, or a mis-mapped
+/// dispatch arm) fails here. It is not always-true: it round-trips each op
+/// through JSON serialize→deserialize→string-dispatch on the REMOTE side vs
+/// a typed direct call on the LOCAL side, on separate engines/DBs, and
+/// compares the full materialized state. The per-drive fallback-count guards
+/// assert BOTH paths ran on the engine, not the SQL-only fallback (the #891
+/// false-green trap), so the equivalence is genuinely exercised.
+fn b5_local_command_path_matches_remote_apply_op_tx(part: Part) {
+    proptest!(config(B5_CASES, part), |(sketches in op_chain_strategy(CHAIN_LEN))| {
         let rt = Runtime::new().unwrap();
         rt.block_on(async {
             let state = &agaric_engine::loro::shared::LoroState::new();
@@ -2044,7 +2057,11 @@ proptest! {
             );
             Ok(())
         })?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    b5_local_command_path_matches_remote_apply_op_tx:
+        part_0 part_1
 }
 
 // ---------------------------------------------------------------------------

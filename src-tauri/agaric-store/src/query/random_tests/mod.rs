@@ -33,6 +33,7 @@ use sqlx::SqlitePool;
 
 use super::*;
 use crate::filters::primitive::{FilterPrimitive, Projection as _};
+use crate::test_support::Part;
 use model::Vault;
 
 /// How many vaults each property is tried on, and filters on each: a vault
@@ -60,17 +61,17 @@ fn assert_summaries(
     Ok(())
 }
 
-/// Try `law` on random vaults, each with random `input`. The seed is fixed,
-/// so a run answers for the change it is on; `QUERY_TEST_VAULTS=2000` tries
-/// that many vaults from a new seed.
-fn for_vaults<S, F>(input: S, law: impl Fn(Vault, SqlitePool, S::Value) -> F)
+/// Try `law` on the part's share of random vaults, each with random `input`.
+/// The seed is fixed, so a run answers for the change it is on;
+/// `QUERY_TEST_VAULTS=2000` tries that many vaults from a new seed.
+fn for_vaults<S, F>(part: Part, input: S, law: impl Fn(Vault, SqlitePool, S::Value) -> F)
 where
     S: Strategy,
     F: Future<Output = Result<(), TestCaseError>>,
 {
     let more = std::env::var("QUERY_TEST_VAULTS").ok();
     let config = Config {
-        cases: more.as_ref().map_or(VAULTS, |n| n.parse().unwrap()),
+        cases: part.share(more.as_ref().map_or(VAULTS, |n| n.parse().unwrap())),
         failure_persistence: None,
         // Under the 60 s a test may run.
         max_shrink_time: 20_000,
@@ -85,7 +86,8 @@ where
     let mut runner = if more.is_some() {
         TestRunner::new(config)
     } else {
-        TestRunner::new_with_rng(config, TestRng::deterministic_rng(RngAlgorithm::ChaCha))
+        let seed = [u8::try_from(part.number).unwrap(); 32];
+        TestRunner::new_with_rng(config, TestRng::from_seed(RngAlgorithm::ChaCha, &seed))
     };
     let outcome = runner.run(&(input, generate::vault()), |(input, vault)| {
         runtime.block_on(async {
@@ -130,9 +132,8 @@ async fn engine_ids(pool: &SqlitePool, filter: &FilterExpr) -> BTreeSet<String> 
         .collect()
 }
 
-#[test]
-fn a_random_filter_returns_what_the_reference_says() {
-    for_vaults(filters(), |vault, pool, filters| async move {
+fn a_random_filter_returns_what_the_reference_says(part: Part) {
+    for_vaults(part, filters(), |vault, pool, filters| async move {
         for filter in filters {
             let expected: BTreeSet<String> =
                 vault.answer(&filter).into_iter().map(model::id).collect();
@@ -140,6 +141,10 @@ fn a_random_filter_returns_what_the_reference_says() {
         }
         Ok(())
     });
+}
+crate::in_parts! {
+    a_random_filter_returns_what_the_reference_says:
+        part_0 part_1
 }
 
 /// The evaluator's `match` makes a new primitive compile only once it has a
@@ -210,10 +215,9 @@ async fn engine_pages(
 
 /// Ties and missing values included: `Vault::sorted` is one total order, and
 /// the pages must follow it row by row.
-#[test]
-fn the_pages_joined_are_the_whole_answer_in_order() {
+fn the_pages_joined_are_the_whole_answer_in_order(part: Part) {
     let runs = prop::collection::vec((generate::filter(), generate::sort(), 1..7_i64), 12);
-    for_vaults(runs, |vault, pool, runs| async move {
+    for_vaults(part, runs, |vault, pool, runs| async move {
         for (filter, sort, limit) in runs {
             let expected: Vec<String> = vault
                 .sorted(vault.answer(&filter), &sort)
@@ -230,9 +234,12 @@ fn the_pages_joined_are_the_whole_answer_in_order() {
         Ok(())
     });
 }
+crate::in_parts! {
+    the_pages_joined_are_the_whole_answer_in_order:
+        part_0 part_1
+}
 
-#[test]
-fn groups_and_summaries_are_the_references() {
+fn groups_and_summaries_are_the_references(part: Part) {
     let run = (
         generate::filter(),
         generate::group_key(),
@@ -243,7 +250,7 @@ fn groups_and_summaries_are_the_references() {
         1..5_i64,
     );
     let runs = prop::collection::vec(run, 12);
-    for_vaults(runs, |vault, pool, runs| async move {
+    for_vaults(part, runs, |vault, pool, runs| async move {
         for (filter, key, inner, sort, summaries, limit) in runs {
             let slots = vault.answer(&filter);
             let summary = |slots: &[usize]| -> Vec<Option<f64>> {
@@ -309,6 +316,10 @@ fn groups_and_summaries_are_the_references() {
         }
         Ok(())
     });
+}
+crate::in_parts! {
+    groups_and_summaries_are_the_references:
+        part_0 part_1 part_2
 }
 
 fn labels(groups: &[QueryGroup]) -> Vec<(String, i64)> {
@@ -381,9 +392,8 @@ fn not(filter: &FilterExpr) -> FilterExpr {
     }
 }
 
-#[test]
-fn a_filter_and_its_negation_split_the_space() {
-    for_vaults(filters(), |_, pool, filters| async move {
+fn a_filter_and_its_negation_split_the_space(part: Part) {
+    for_vaults(part, filters(), |_, pool, filters| async move {
         let everything = engine_ids(&pool, &default_filter()).await;
         for filter in filters.iter().filter(|f| !names_templates(f)) {
             let matching = engine_ids(&pool, filter).await;
@@ -395,10 +405,13 @@ fn a_filter_and_its_negation_split_the_space() {
         Ok(())
     });
 }
+crate::in_parts! {
+    a_filter_and_its_negation_split_the_space:
+        part_0 part_1 part_2
+}
 
-#[test]
-fn a_double_negation_changes_nothing() {
-    for_vaults(filters(), |_, pool, filters| async move {
+fn a_double_negation_changes_nothing(part: Part) {
+    for_vaults(part, filters(), |_, pool, filters| async move {
         for filter in &filters {
             prop_assert_eq!(
                 engine_ids(&pool, &not(&not(filter))).await,
@@ -410,12 +423,15 @@ fn a_double_negation_changes_nothing() {
         Ok(())
     });
 }
+crate::in_parts! {
+    a_double_negation_changes_nothing:
+        part_0 part_1 part_2
+}
 
 /// The order of children is free, and so is De Morgan's way round.
-#[test]
-fn children_commute_and_de_morgan_holds() {
+fn children_commute_and_de_morgan_holds(part: Part) {
     let children = prop::collection::vec(prop::collection::vec(generate::filter(), 0..4), 10);
-    for_vaults(children, |_, pool, runs| async move {
+    for_vaults(part, children, |_, pool, runs| async move {
         for children in runs {
             let mut reversed = children.clone();
             reversed.reverse();
@@ -438,4 +454,8 @@ fn children_commute_and_de_morgan_holds() {
         }
         Ok(())
     });
+}
+crate::in_parts! {
+    children_commute_and_de_morgan_holds:
+        part_0 part_1 part_2 part_3
 }

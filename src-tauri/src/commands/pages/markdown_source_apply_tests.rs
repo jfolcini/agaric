@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use agaric_store::test_support::Part;
 use tokio::runtime::Runtime;
 
 use super::*;
@@ -356,16 +357,16 @@ async fn fewest_moves(pool: &SqlitePool, after: &BTreeMap<String, Vec<String>>) 
     moves
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(CASES))]
-
-    /// The page's blocks shuffled and re-indented, each line keeping its id: the
-    /// save lands exactly that tree, with moves only, and no more of them than
-    /// the tree needs.
-    #[test]
-    fn a_rearranged_source_lands_its_tree_with_the_fewest_moves(
-        (forest, order, levels) in arb_rearrangement()
-    ) {
+/// The page's blocks shuffled and re-indented, each line keeping its id: the
+/// save lands exactly that tree, with moves only, and no more of them than
+/// the tree needs.
+fn a_rearranged_source_lands_its_tree_with_the_fewest_moves(part: Part) {
+    let config = ProptestConfig {
+        cases: part.share(CASES),
+        source_file: Some(file!()),
+        ..ProptestConfig::default()
+    };
+    proptest!(config, |((forest, order, levels) in arb_rearrangement())| {
         Runtime::new().unwrap().block_on(async {
             let fx = fixture().await;
             let ids = create_forest(&fx, &forest).await;
@@ -390,19 +391,23 @@ proptest! {
             prop_assert_eq!(saved, source, "the page is now the rearranged tree");
             Ok(())
         })?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    a_rearranged_source_lands_its_tree_with_the_fewest_moves:
+        part_0 part_1
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(CASES))]
-
-    /// #5691 G1 — the page's own Document buffer, saved by its line ids, writes
-    /// nothing, a task whose list style the buffer hides among the blocks
-    /// the generator writes, under the page's front matter.
-    #[test]
-    fn saving_a_pages_own_document_by_its_line_ids_writes_nothing(
-        (forest, front) in (arb_forest(), arb_front())
-    ) {
+/// #5691 G1 — the page's own Document buffer, saved by its line ids, writes
+/// nothing, a task whose list style the buffer hides among the blocks
+/// the generator writes, under the page's front matter.
+fn saving_a_pages_own_document_by_its_line_ids_writes_nothing(part: Part) {
+    let config = ProptestConfig {
+        cases: part.share(CASES),
+        source_file: Some(file!()),
+        ..ProptestConfig::default()
+    };
+    proptest!(config, |((forest, front) in (arb_forest(), arb_front()))| {
         Runtime::new().unwrap().block_on(async {
             let fx = fixture().await;
             let ids = create_forest(&fx, &forest).await;
@@ -441,7 +446,11 @@ proptest! {
             );
             Ok(())
         })?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    saving_a_pages_own_document_by_its_line_ids_writes_nothing:
+        part_0 part_1
 }
 
 /// A task with a list style shows as a task in a Document buffer. Saved

@@ -87,6 +87,7 @@ use agaric_store::op::{
     SetPropertyPayload,
 };
 use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
+use agaric_store::test_support::Part;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -1800,7 +1801,8 @@ fn local_times(raw: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-async fn run_fixture(path: &PathBuf) {
+/// Runs the fixture at `path`, and `reads` of its read steps.
+async fn run_fixture(path: &PathBuf, reads: Part) {
     let mut raw = std::fs::read_to_string(path).unwrap();
     let local_times = local_times(&raw);
     for (token, instant) in &local_times {
@@ -1809,6 +1811,11 @@ async fn run_fixture(path: &PathBuf) {
     let mut fixture: Value = serde_json::from_str(&raw)
         .unwrap_or_else(|e| panic!("parse fixture {}: {e}", path.display()));
     let name = fixture["name"].as_str().unwrap_or("<unnamed>").to_owned();
+    for steps in ["queries", "expected_queries"] {
+        if let Some(steps) = fixture.get_mut(steps).and_then(Value::as_array_mut) {
+            *steps = reads.of(std::mem::take(steps)).collect();
+        }
+    }
 
     let replay = replay_fixture(&fixture, &name, Declarations::Enforced).await;
     let snapshot_value = replay.snapshot.clone();
@@ -1916,50 +1923,56 @@ async fn run_fixture(path: &PathBuf) {
     }
 }
 
-/// Every fixture, dealt to as many tests as are named here, which nextest runs
-/// side by side.
-mod conformance_fixtures_match_backend {
-    use super::{fixture_paths, run_fixture};
-
-    macro_rules! parts {
-        ($($name:ident = $part:literal),+ $(,)?) => {
-            const PARTS: &[usize] = &[$($part),+];
-            $(
-                #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-                async fn $name() {
-                    run_part($part).await;
-                }
-            )+
+/// The largest fixture takes many times as long as most, so each, largest
+/// first, goes to the part that holds the fewest bytes so far. One of hundreds
+/// of read steps is run twice, for half of them each time.
+fn fixtures_of(part: Part, paths: Vec<PathBuf>) -> Vec<(PathBuf, Part)> {
+    const HALVED: u64 = 200_000;
+    let mut sized: Vec<(u64, PathBuf, Part)> = Vec::new();
+    for path in paths {
+        let size = std::fs::metadata(&path).unwrap().len();
+        // An update writes the file, so it needs every step.
+        let of = if size > HALVED && !update_mode() {
+            2
+        } else {
+            1
         };
+        for number in 0..of {
+            sized.push((size / u64::from(of), path.clone(), Part { number, of }));
+        }
     }
+    sized.sort_unstable_by(|a, b| (b.0, &b.1, b.2.number).cmp(&(a.0, &a.1, a.2.number)));
+    let mut parts = vec![(0, Vec::new()); part.of as usize];
+    for (size, path, reads) in sized {
+        let lightest = parts.iter_mut().min_by_key(|(bytes, _)| *bytes).unwrap();
+        lightest.0 += size;
+        lightest.1.push((path, reads));
+    }
+    parts.swap_remove(part.number as usize).1
+}
 
-    parts!(
-        part_0 = 0,
-        part_1 = 1,
-        part_2 = 2,
-        part_3 = 3,
-        part_4 = 4,
-        part_5 = 5,
-        part_6 = 6,
-        part_7 = 7,
+fn conformance_fixtures_match_backend(part: Part) {
+    let paths = fixture_paths();
+    assert!(
+        paths.len() > part.of as usize,
+        "too few conformance fixtures"
     );
-
-    // A number left out would leave its fixtures out.
-    const _: () = {
-        let mut i = 0;
-        while i < PARTS.len() {
-            assert!(PARTS[i] == i, "the parts are numbered from 0, in order");
-            i += 1;
-        }
-    };
-
-    async fn run_part(part: usize) {
-        let paths = fixture_paths();
-        assert!(paths.len() > PARTS.len(), "too few conformance fixtures");
-        for path in paths.iter().skip(part).step_by(PARTS.len()) {
-            run_fixture(path).await;
-        }
+    // One thread: a step waits for its writes to settle, so a second only adds
+    // the switches between them.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    for (path, reads) in fixtures_of(part, paths) {
+        runtime.block_on(run_fixture(&path, reads));
     }
+}
+agaric_store::in_parts! {
+    conformance_fixtures_match_backend:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11 part_12 part_13 part_14 part_15 part_16 part_17 part_18 part_19 part_20
+        part_21 part_22 part_23 part_24 part_25 part_26 part_27 part_28 part_29 part_30
+        part_31 part_32 part_33 part_34 part_35 part_36 part_37 part_38 part_39
 }
 
 /// The engine-path guard must cover a real fixture whose op list has

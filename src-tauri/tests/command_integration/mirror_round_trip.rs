@@ -8,8 +8,8 @@
 //! and the save against the shadow's buffer. The pages are the
 //! `markdown-corpus` documents, imported, and generated trees whose blocks
 //! repeat their contents, so a line has twins to be paired with. Importing the
-//! corpus is most of what a vault costs, so each encoding gets one vault
-//! holding several generated pages.
+//! corpus is most of what a vault costs, so it is divided between a few vaults
+//! for each encoding.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -29,6 +29,7 @@ use agaric_lib::db::init_pool;
 use agaric_lib::materializer::Materializer;
 use agaric_lib::mirror::ingest::{Ingest, MirrorIngested};
 use agaric_lib::mirror::{Mirror, MirrorState};
+use agaric_store::test_support::Part;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -81,15 +82,15 @@ async fn op_count(pool: &SqlitePool) -> i64 {
         .unwrap()
 }
 
-/// Import every corpus document into the test space, then add `pages`, each a
-/// tree of copies of the imported blocks' contents.
-async fn seed(pool: &SqlitePool, mat: &Materializer, data: &Path, pages: &[Vec<Spec>]) {
+/// Import the part's corpus documents into the test space, then add `pages`,
+/// each a tree of copies of the imported blocks' contents.
+async fn seed(pool: &SqlitePool, mat: &Materializer, data: &Path, part: Part, pages: &[Vec<Spec>]) {
     let mut corpus: Vec<_> = std::fs::read_dir(CORPUS)
         .expect("the corpus directory")
         .map(|entry| entry.unwrap().path())
         .collect();
     corpus.sort();
-    for path in corpus {
+    for path in part.of(corpus) {
         let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
         let text = std::fs::read_to_string(&path).expect("a UTF-8 document");
         import_markdown_inner(
@@ -159,7 +160,11 @@ async fn add_generated_page(
     }
 }
 
-async fn round_trip(pages: Vec<Vec<Spec>>, encoding: (bool, bool)) -> Result<(), TestCaseError> {
+async fn round_trip(
+    part: Part,
+    pages: Vec<Vec<Spec>>,
+    encoding: (bool, bool),
+) -> Result<(), TestCaseError> {
     let db = TempDir::new().unwrap();
     let data = TempDir::new().unwrap();
     let folder = TempDir::new().unwrap();
@@ -167,7 +172,7 @@ async fn round_trip(pages: Vec<Vec<Spec>>, encoding: (bool, bool)) -> Result<(),
     let mat = Materializer::new(pool.clone());
     ensure_test_space(&pool).await;
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
-    seed(&pool, &mat, data.path(), &pages).await;
+    seed(&pool, &mat, data.path(), part, &pages).await;
 
     let state = MirrorState::new(data.path().to_path_buf());
     let root = folder.path().to_path_buf();
@@ -248,26 +253,38 @@ async fn round_trip(pages: Vec<Vec<Spec>>, encoding: (bool, bool)) -> Result<(),
     Ok(())
 }
 
-fn arb_pages() -> impl Strategy<Value = Vec<Vec<Spec>>> {
+fn arb_pages(pages: u32) -> impl Strategy<Value = Vec<Vec<Spec>>> {
     let specs = prop::collection::vec((0usize..4, any::<usize>()), 1..24);
-    prop::collection::vec(specs, 8)
+    prop::collection::vec(specs, pages as usize)
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(1))]
+/// One vault, of the part's share of the corpus and of the generated pages.
+fn every_file_reads_back(part: Part, encoding: (bool, bool)) {
+    proptest!(ProptestConfig::with_cases(1), |(pages in arb_pages(part.share(8)))| {
+        Runtime::new().unwrap().block_on(round_trip(part, pages, encoding))?;
+    });
+}
 
-    #[test]
-    fn every_mirrored_file_saved_with_crlf_reads_back_with_no_op(pages in arb_pages()) {
-        Runtime::new().unwrap().block_on(round_trip(pages, (true, false)))?;
-    }
+fn every_mirrored_file_saved_with_crlf_reads_back_with_no_op(part: Part) {
+    every_file_reads_back(part, (true, false));
+}
+agaric_store::in_parts! {
+    every_mirrored_file_saved_with_crlf_reads_back_with_no_op:
+        part_0 part_1 part_2
+}
 
-    #[test]
-    fn every_mirrored_file_saved_with_a_bom_reads_back_with_no_op(pages in arb_pages()) {
-        Runtime::new().unwrap().block_on(round_trip(pages, (false, true)))?;
-    }
+fn every_mirrored_file_saved_with_a_bom_reads_back_with_no_op(part: Part) {
+    every_file_reads_back(part, (false, true));
+}
+agaric_store::in_parts! {
+    every_mirrored_file_saved_with_a_bom_reads_back_with_no_op:
+        part_0 part_1 part_2
+}
 
-    #[test]
-    fn every_mirrored_file_saved_with_crlf_and_a_bom_reads_back_with_no_op(pages in arb_pages()) {
-        Runtime::new().unwrap().block_on(round_trip(pages, (true, true)))?;
-    }
+fn every_mirrored_file_saved_with_crlf_and_a_bom_reads_back_with_no_op(part: Part) {
+    every_file_reads_back(part, (true, true));
+}
+agaric_store::in_parts! {
+    every_mirrored_file_saved_with_crlf_and_a_bom_reads_back_with_no_op:
+        part_0 part_1 part_2
 }
