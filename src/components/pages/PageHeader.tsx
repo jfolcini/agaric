@@ -56,6 +56,7 @@ import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isPageCovered } from '@/stores/back-handlers'
+import { closePalette } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { openPageFolder } from '@/stores/open-page-folder'
@@ -317,10 +318,13 @@ export function PageHeader({
     function handlePageShortcut(e: KeyboardEvent) {
       if (matchesShortcutBinding(e, 'exportPageMarkdown')) {
         e.preventDefault()
-        if (!isPageCovered()) void copyPageMarkdownToClipboard()
+        if (isPageCovered()) return
+        closePalette()
+        void copyPageMarkdownToClipboard()
       } else if (matchesShortcutBinding(e, 'showPageInGraph')) {
         e.preventDefault()
         if (isPageCovered()) return
+        closePalette()
         leaveUnsavedField()
         showPageInGraph()
       }

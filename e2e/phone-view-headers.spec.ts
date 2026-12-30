@@ -212,7 +212,8 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
           return {
             onScreen: boxes.filter((r) => r.bottom > top && r.top < window.innerHeight).length > 3,
             above: boxes.filter((r) => r.bottom <= top).length,
-            below: boxes.filter((r) => r.top >= window.innerHeight).length,
+            // The virtualizer still counts a row that starts right at the edge as on screen.
+            below: boxes.filter((r) => r.top > window.innerHeight).length,
           }
         }, bar),
       )

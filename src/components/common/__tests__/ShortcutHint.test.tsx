@@ -57,6 +57,7 @@ describe('shortcutText', () => {
     expect(shortcutText('togglePageMode')).toBe('Ctrl+E')
     onMac()
     expect(shortcutText('togglePageMode')).toBe('⌘E')
-    expect(shortcutText('noSuchShortcut')).toBe('')
+    setCustomShortcut('togglePageMode', '')
+    expect(shortcutText('togglePageMode')).toBe('No key')
   })
 })

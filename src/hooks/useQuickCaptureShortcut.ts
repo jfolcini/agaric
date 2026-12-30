@@ -82,6 +82,7 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
   // registered — both ride the sequenced chain, so the OS only ever
   // has one binding at a time.
   useEffect(() => {
+    if (quickCaptureChord === '') return
     let active = true
     const accelerator = quickCaptureChord
 

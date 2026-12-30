@@ -18,6 +18,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { useIsTouch } from '@/hooks/useIsTouch'
+
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
 const defaultProps = {
   id: 'sample-toggle',
@@ -70,6 +73,25 @@ describe('ToggleRow', () => {
 
     expect(onCheckedChange).toHaveBeenCalledTimes(1)
     expect(onCheckedChange).toHaveBeenCalledWith(true)
+  })
+
+  it.each([
+    ['a finger on the help text flips it', true, 1],
+    ['a mouse on the help text can select it', false, 0],
+  ])('%s', async (_what, touch, flips) => {
+    vi.mocked(useIsTouch).mockReturnValue(touch)
+    const user = userEvent.setup()
+    const onCheckedChange = vi.fn()
+    const { container } = render(
+      <ToggleRow {...defaultProps} onCheckedChange={onCheckedChange} info="More about it" />,
+    )
+
+    await user.click(screen.getByText('Turns the sample feature on or off.'))
+
+    expect(onCheckedChange).toHaveBeenCalledTimes(flips)
+    const toggle = screen.getByRole('switch', { name: 'Enable feature' })
+    expect(toggle).toHaveAccessibleDescription(/^Turns the sample feature on or off\./)
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('does not fire onCheckedChange when disabled', async () => {

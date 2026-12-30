@@ -1,7 +1,8 @@
 /**
  * KeyboardTab — keyboard shortcut customization panel.
  * The system-wide quick-capture chord comes first, then the search field, then
- * every in-app shortcut grouped by category with inline editing.
+ * every in-app shortcut grouped by category with inline editing: the field takes
+ * a shortcut by pressing it (`pressedBinding`) or typed, and an empty one is no key.
  */
 
 import { Check, Pencil, Search, X } from 'lucide-react'
@@ -10,6 +11,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
+import { ShortcutKeys } from '@/components/common/ShortcutKeys'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { QuickCaptureRow } from '@/components/settings/QuickCaptureRow'
 import { Badge } from '@/components/ui/badge'
@@ -18,19 +20,20 @@ import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/
 import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
-import { Kbd } from '@/components/ui/kbd'
 import { SearchInput } from '@/components/ui/search-input'
 import {
+  editableKeys,
   findConflicts,
   getCurrentShortcuts,
   normalizeBinding,
+  pressedBinding,
   resetAllShortcuts,
   resetShortcut,
   type ShortcutBinding,
   setCustomShortcut,
 } from '@/lib/keyboard-config'
 import { shortcutMatches } from '@/lib/keyboard-config/filter'
-import { localKeys, storedKeys } from '@/lib/keyboard-config/key-names'
+import { storedKeys } from '@/lib/keyboard-config/key-names'
 // Imported from the submodule (not the barrel) so the validator is
 // the SAME tokenizer the matcher parses with; a separate one would accept
 // formats (`Ctrl+E`/`Cmd + K`) the matcher saves dead.
@@ -79,19 +82,15 @@ export function KeyboardTab(): React.ReactElement {
   )
   const customCount = shortcuts.filter((s) => s.isCustom).length
 
-  // Validate the in-progress edit value; the key the action has, or that it has none, is no error.
-  const actionKeys = shortcuts.find((s) => s.id === editingId)?.keys
+  // Validate the in-progress edit value (only meaningful while editing).
   const validationError = useMemo<BindingValidationError | null>(() => {
-    if (!editingId || editedKeys === actionKeys) return null
+    if (!editingId) return null
     return validateBindingInput(editedKeys)
-  }, [editingId, editedKeys, actionKeys])
-  // `'empty'` has its own message below the list; the other two are
-  // blocking errors rendered inline next to the input.
-  const inlineError = validationError === 'modifierOnly' || validationError === 'unknownKey'
+  }, [editingId, editedKeys])
 
   const startEdit = (id: string, currentKeys: string): void => {
     setEditingId(id)
-    setEditValue(localKeys(currentKeys, t))
+    setEditValue(editableKeys(currentKeys, t))
   }
 
   const cancelEdit = useCallback(() => {
@@ -149,9 +148,9 @@ export function KeyboardTab(): React.ReactElement {
         </CardHeader>
         <CardContent className="space-y-4">
           <QuickCaptureRow />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              wrapperClassName="flex-1"
+              wrapperClassName="min-w-48 flex-1"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder={t('keyboard.filterPlaceholder')}
@@ -215,16 +214,20 @@ export function KeyboardTab(): React.ReactElement {
                                   autoFocus
                                   aria-invalid={validationError ? true : undefined}
                                   aria-describedby={
-                                    validationError === 'empty'
-                                      ? 'kbd-empty-binding-error'
-                                      : inlineError
-                                        ? `kbd-validation-error-${shortcut.id}`
-                                        : conflictNames
-                                          ? `kbd-conflict-${shortcut.id}`
-                                          : undefined
+                                    validationError
+                                      ? `kbd-validation-error-${shortcut.id}`
+                                      : conflictNames
+                                        ? `kbd-conflict-${shortcut.id}`
+                                        : undefined
                                   }
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
+                                    const pressed = pressedBinding(e.nativeEvent)
+                                    if (pressed !== null) {
+                                      e.preventDefault()
+                                      // Nor does the app act on what is being set.
+                                      e.stopPropagation()
+                                      setEditValue(editableKeys(pressed, t))
+                                    } else if (e.key === 'Enter') {
                                       e.preventDefault()
                                       saveEdit()
                                     } else if (e.key === 'Escape') {
@@ -237,7 +240,7 @@ export function KeyboardTab(): React.ReactElement {
                                   variant="ghost"
                                   size="icon-xs"
                                   onClick={saveEdit}
-                                  disabled={!editValue.trim() || inlineError}
+                                  disabled={validationError !== null}
                                   tooltip={t('keyboard.settings.saveButton')}
                                   ariaLabel={t('keyboard.settings.saveButton')}
                                 >
@@ -253,7 +256,7 @@ export function KeyboardTab(): React.ReactElement {
                                   <X />
                                 </IconButton>
                               </div>
-                              {inlineError && (
+                              {validationError && (
                                 <FieldError id={`kbd-validation-error-${shortcut.id}`}>
                                   {validationError === 'unknownKey'
                                     ? t('keyboard.settings.validationUnknownKey')
@@ -261,18 +264,14 @@ export function KeyboardTab(): React.ReactElement {
                                 </FieldError>
                               )}
                               <p className="text-xs text-muted-foreground mt-1">
-                                {t('keyboard.settings.formatHint')}
+                                {t('keyboard.settings.formatHint', {
+                                  keys: editableKeys('Ctrl + Shift + E', t),
+                                })}
                               </p>
                             </>
                           ) : (
                             <span className="inline-flex flex-wrap items-center gap-1">
-                              {shortcut.keys === '' ? (
-                                <span className="text-sm text-muted-foreground">
-                                  {t('keyboard.settings.noKey')}
-                                </span>
-                              ) : (
-                                <Kbd keys={shortcut.keys} />
-                              )}
+                              <ShortcutKeys keys={shortcut.keys} />
                               {shortcut.isCustom && (
                                 <Badge tone="secondary" className="ml-1">
                                   {t('keyboard.settings.customized')}
@@ -333,13 +332,6 @@ export function KeyboardTab(): React.ReactElement {
               </div>
             ))}
           </div>
-
-          {/* Empty binding validation message */}
-          {validationError === 'empty' && (
-            <FieldError id="kbd-empty-binding-error">
-              {t('keyboard.settings.emptyBinding')}
-            </FieldError>
-          )}
         </CardContent>
       </Card>
 
