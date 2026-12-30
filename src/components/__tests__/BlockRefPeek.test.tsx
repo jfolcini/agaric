@@ -524,13 +524,13 @@ describe('BlockRefPeek', () => {
   describe('page-link preview', () => {
     const LINKED = '01DRZ3NDEKTSV4RRFFQ69G5FAV'
 
-    function stubPage(listBlocks: TypedInvokeHandler<'list_blocks'>): void {
+    function stubPage(listBlocks: TypedInvokeHandler<'list_blocks'>, title = 'Design Notes'): void {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
           batch_resolve: (args) =>
             (args['ids'] as string[]).map((id) => ({
               id,
-              title: 'Design Notes',
+              title,
               block_type: 'page',
               deleted: false,
             })),
@@ -589,6 +589,14 @@ describe('BlockRefPeek', () => {
       await waitFor(() => expect(peek).toHaveAccessibleName('Preview of Design Notes'))
       // A block-reference peek's count and copy action are about a block.
       expect(within(peek).queryByRole('button', { name: 'Copy reference' })).toBeNull()
+    })
+
+    it('names a journal page as the lists do', async () => {
+      const user = setupUser()
+      stubPage(() => children('A thought'), '2024-11-25')
+      render(<PageLink />)
+      const peek = await ctrlHover(user)
+      expect(await within(peek).findByText('Mon, Nov 25, 2024')).toBeInTheDocument()
     })
 
     it('stays visible, and keeps its name, when the blocks land and re-place it', async () => {

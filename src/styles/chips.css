@@ -388,8 +388,23 @@
 .embed-tree {
   @apply py-0.5;
 }
+/* The dot hangs beside the first line, so every line starts under the first one's text. The
+   editor in an unlocked row keeps the text's size and place. */
+.embed-row-text {
+  position: relative;
+}
 .embed-row-marker {
-  @apply me-2 inline-block h-1 w-1 shrink-0 rounded-full align-middle bg-muted-foreground/60;
+  @apply absolute h-1 w-1 rounded-full bg-muted-foreground/60;
+  inset-inline-start: var(--block-inset);
+  top: calc(var(--block-pad) + 0.5lh);
+  translate: 0 -50%;
+}
+.embed-row-text:not(.embed-row-editing):has(> .embed-row-marker),
+.embed-row-editing:has(> .embed-row-marker) .ProseMirror {
+  padding-inline-start: calc(var(--block-inset) + 0.75rem);
+}
+.embed-row-editing .ProseMirror {
+  @apply text-block-sm;
 }
 /* Collapse hides the body and leaves the strip; no height animation, so the
    `prefers-reduced-motion` case needs no separate rule. */

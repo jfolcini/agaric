@@ -26,6 +26,8 @@
 
 import { createContext, useContext, type ReactElement } from 'react'
 
+import type { ListStyle } from '@/lib/list-style'
+
 /** The subset of the host editable row's props an embedded row supplies. */
 export interface EmbedRowEditorProps {
   blockId: string
@@ -35,6 +37,8 @@ export interface EmbedRowEditorProps {
   resolveTagName?: ((id: string) => string) | undefined
   resolveBlockStatus?: ((id: string) => 'active' | 'deleted') | undefined
   resolveTagStatus?: ((id: string) => 'active' | 'deleted') | undefined
+  listStyle?: ListStyle | undefined
+  listOrdinal?: number | undefined
 }
 
 /**

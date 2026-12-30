@@ -148,6 +148,9 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     // The cursor starts on the first row.
     await page.keyboard.press('ArrowDown')
     await expectCursorAt(page, linkedRows, 1)
+    // The row's ring says it: the list around it draws none.
+    await expect(linkedRows.nth(1)).toHaveCSS('box-shadow', /inset/)
+    await expect(linkedList).toHaveCSS('outline-style', 'none')
     await page.keyboard.press('ArrowUp')
     await expectCursorAt(page, linkedRows, 0)
     await page.keyboard.press('ArrowDown')

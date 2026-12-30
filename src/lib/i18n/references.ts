@@ -216,7 +216,7 @@ export const references: Record<string, string> = {
 
   // Translators: References panel: line under the filter bar while filters are active; {{filtered}}
   // = blocks shown, {{total}} = all linking blocks.
-  'backlink.showingCount': 'Showing {{filtered}} of {{total}} backlinks',
+  'backlink.showingCount': 'Showing {{filtered}} of {{total}} links',
 
   // Translators: aria-label of the "Link it" button on an Incoming mentions row; {{text}} = the
   // start of the block's text.

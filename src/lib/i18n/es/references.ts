@@ -100,7 +100,7 @@ export const references: Record<string, string> = {
   'backlink.sortPriority': 'Prioridad',
   'backlink.sortCompleted': 'Finalización',
   'backlink.sortDirectionLabel': 'Orden {{direction}}, haz clic para invertirlo',
-  'backlink.showingCount': 'Mostrando {{filtered}} de {{total}} retroenlaces',
+  'backlink.showingCount': 'Mostrando {{filtered}} de {{total}} enlaces',
   'backlinks.linkMention': 'Enlazar: {{text}}',
   'references.panelLabel': 'Referencias',
   'unlinkedRefs.panelLabel': 'Menciones entrantes',

@@ -184,7 +184,8 @@
    padding, and the chips row takes that space below itself. Static and
    editing boxes alike, so focus does not move the chips. */
 .block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror),
-.embed-row-text:has(+ .block-metadata-row) {
+.embed-row-text:has(+ .block-metadata-row),
+.embed-row-editing:has(+ .block-metadata-row) .ProseMirror {
   padding-bottom: 0;
 }
 .block-tree .block-metadata-row {

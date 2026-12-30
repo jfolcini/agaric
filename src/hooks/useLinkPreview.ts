@@ -7,8 +7,8 @@
  * Mouse users. Returns the hovered/focused URL, cached/fetched
  * metadata, anchor rect for tooltip positioning, and loading state.
  *
- * Implements a 150ms debounce before triggering metadata fetches to avoid
- * rapid hover flicker. Uses a stale-request ref to cancel outdated fetches
+ * Opens 150ms after the pointer or the focus came, so that nothing flickers as the pointer
+ * crosses a text, and closes on a press. Uses a stale-request ref to cancel outdated fetches
  * when the user moves between links quickly.
  *
  * Escape dismisses the preview when shown, but only when no other handler
@@ -50,6 +50,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
   // Ref to track the current hovered/focused URL — used to discard stale fetches
   const activeUrlRef = useRef<string | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressedRef = useRef(false)
 
   const clearDebounce = useCallback(() => {
     if (debounceTimerRef.current) {
@@ -67,19 +68,18 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
       const rect = anchor.getBoundingClientRect()
       activeUrlRef.current = href
 
-      // Set URL and rect immediately (so tooltip shell can appear)
-      setState({
-        url: href,
-        metadata: null,
-        anchorRect: rect,
-        isLoading: true,
-      })
-
-      // Debounce the metadata fetch
+      // A pointer only passing over the link opens nothing.
       clearDebounce()
       debounceTimerRef.current = setTimeout(() => {
         // Guard: if user already moved away, skip
         if (activeUrlRef.current !== href) return
+
+        setState({
+          url: href,
+          metadata: null,
+          anchorRect: rect,
+          isLoading: true,
+        })
 
         // Try cache first
         commands
@@ -160,11 +160,18 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
         return
       }
       const anchor = target.closest('.external-link') as HTMLElement | null
-      if (!anchor) return
+      // The focus a press brings asks for no preview.
+      if (!anchor || pressedRef.current) return
       openPreview(anchor)
     },
     [openPreview],
   )
+
+  // A press follows the link or puts the caret in it.
+  const handlePointerDown = useCallback(() => {
+    pressedRef.current = true
+    dismissPreview()
+  }, [dismissPreview])
 
   const handleFocusOut = useCallback(
     (e: Event) => {
@@ -175,14 +182,6 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
       }
       const anchor = target.closest('.external-link') as HTMLElement | null
       if (!anchor) return
-      // Guard against desync: dismissing a preview that was never shown is
-      // a no-op but worth logging once so we notice ordering bugs.
-      if (activeUrlRef.current === null) {
-        logger.warn('useLinkPreview', 'focusout on link with no active preview', {
-          href: anchor.getAttribute('href') ?? anchor.getAttribute('data-href'),
-        })
-        return
-      }
       dismissPreview()
     },
     [dismissPreview],
@@ -209,6 +208,12 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
 
     container.addEventListener('pointerenter', handlePointerEnter, true)
     container.addEventListener('pointerleave', handlePointerLeave, true)
+    const release = () => {
+      pressedRef.current = false
+    }
+    container.addEventListener('pointerdown', handlePointerDown, true)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
     container.addEventListener('focusin', handleFocusIn)
     container.addEventListener('focusout', handleFocusOut)
     window.addEventListener('keydown', handleKeyDown)
@@ -218,6 +223,9 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
     return () => {
       container.removeEventListener('pointerenter', handlePointerEnter, true)
       container.removeEventListener('pointerleave', handlePointerLeave, true)
+      container.removeEventListener('pointerdown', handlePointerDown, true)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
       container.removeEventListener('focusin', handleFocusIn)
       container.removeEventListener('focusout', handleFocusOut)
       window.removeEventListener('keydown', handleKeyDown)
@@ -232,6 +240,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
     container,
     handlePointerEnter,
     handlePointerLeave,
+    handlePointerDown,
     handleFocusIn,
     handleFocusOut,
     handleKeyDown,

@@ -161,6 +161,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       link.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
 
     expect(result.current.url).toBe('https://example.com')
@@ -177,6 +178,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       link.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
 
     expect(result.current.url).toBe('https://example.com')
@@ -350,6 +352,39 @@ describe('useLinkPreview', () => {
     expect(mockGetLinkMetadata).toHaveBeenCalledWith('https://example.com/2')
   })
 
+  it('opens nothing for a pointer that only passes over, and closes on a press', () => {
+    const dom = makeContainer()
+    // The release is heard on the window.
+    document.body.append(dom)
+    const link = createExternalLink()
+    dom.append(link)
+    const { result } = renderHook(() => useLinkPreview(dom))
+    const send = (event: Event) =>
+      act(() => {
+        link.dispatchEvent(event)
+      })
+    const wait = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+
+    send(new PointerEvent('pointerenter', { bubbles: true }))
+    wait(149)
+    expect(result.current.url).toBeNull()
+    wait(1)
+    expect(result.current.url).toBe('https://example.com')
+
+    send(new PointerEvent('pointerdown', { bubbles: true }))
+    // The focus the press brings does not open it again, a later one does.
+    send(new FocusEvent('focusin', { bubbles: true }))
+    wait(200)
+    expect(result.current.url).toBeNull()
+    send(new PointerEvent('pointerup', { bubbles: true }))
+    send(new FocusEvent('focusin', { bubbles: true }))
+    wait(150)
+    expect(result.current.url).toBe('https://example.com')
+  })
+
   it('does not fire fetch for non-link elements', () => {
     const dom = makeContainer()
     const span = document.createElement('span')
@@ -406,6 +441,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       span.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
 
     expect(result.current.url).toBe('https://static.example.com')
@@ -424,6 +460,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
 
     expect(result.current.url).toBe('https://example.com')
@@ -440,6 +477,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
     expect(result.current.url).toBe('https://example.com')
 
@@ -500,6 +538,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
     expect(result.current.url).toBe('https://example.com')
 
@@ -523,6 +562,7 @@ describe('useLinkPreview', () => {
       const { result, unmount } = renderHook(() => useLinkPreview(dom))
       act(() => {
         link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        vi.advanceTimersByTime(150)
       })
       expect(result.current.url).toBe('https://example.com')
       act(() => {
@@ -543,6 +583,7 @@ describe('useLinkPreview', () => {
 
     act(() => {
       link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
     expect(result.current.url).toBe('https://example.com')
 
@@ -584,6 +625,7 @@ describe('useLinkPreview', () => {
     // Hover still works
     act(() => {
       link.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+      vi.advanceTimersByTime(150)
     })
     expect(result.current.url).toBe('https://example.com')
 

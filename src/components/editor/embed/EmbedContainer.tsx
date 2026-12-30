@@ -97,6 +97,7 @@ import { embedAncestors, selectEmbeddedRows } from '@/components/editor/embed/em
 import { EmbeddedBlockTree } from '@/components/editor/embed/EmbeddedBlockTree'
 import { useEmbedTarget } from '@/components/editor/embed/use-embed-target'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { normalizeBlockRefTitle } from '@/lib/block-title'
 import { displayPageTitle } from '@/lib/date-utils'
@@ -594,6 +595,7 @@ function EmbedBody({
       collapsed={collapsed}
       onToggleCollapse={onToggleCollapse}
       onOpenSource={onOpenSource}
+      targetId={targetId}
       testId="embed-container"
       unlocked={unlocked}
       onToggleUnlock={canEdit ? toggleUnlock : null}
@@ -640,6 +642,7 @@ function EmbedShell({
   collapsed,
   onToggleCollapse,
   onOpenSource,
+  targetId,
   testId,
   action,
   unlocked = false,
@@ -654,6 +657,8 @@ function EmbedShell({
   collapsed: boolean
   onToggleCollapse: (() => void) | null
   onOpenSource: (() => void) | null
+  /** What *Open source* opens, for a middle or a Ctrl+click on it (`pageLinkIdAt`). */
+  targetId?: string
   testId: string
   action?: React.ReactNode
   /** This embed is editable in place right now. */
@@ -764,20 +769,18 @@ function EmbedShell({
     >
       <header className="embed-header flex items-center gap-1 px-2 py-1 text-xs text-muted-foreground">
         {onToggleCollapse && (
-          <button
-            type="button"
-            className="embed-collapse-toggle shrink-0 rounded-sm p-0.5 hover:bg-accent focus-ring-visible"
+          <IconButton
+            variant="ghost"
+            size="icon-xs"
+            className="embed-collapse-toggle shrink-0"
             tabIndex={-1}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? t('embed.expand') : t('embed.collapse')}
+            tooltip={collapsed ? t('embed.expand') : t('embed.collapse')}
+            ariaLabel={collapsed ? t('embed.expand') : t('embed.collapse')}
             onClick={onToggleCollapse}
           >
-            {collapsed ? (
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
+            {collapsed ? <ChevronRight /> : <ChevronDown />}
+          </IconButton>
         )}
         <nav aria-label={t('embed.breadcrumbLabel')} className="min-w-0 flex-1 truncate">
           <span className="embed-strip">{strip}</span>
@@ -798,24 +801,23 @@ function EmbedShell({
           // usually skipped past; an editable region's way IN has to be
           // reachable without first landing on the container and guessing a
           // key. The other two controls stay opted out.
-          <button
-            type="button"
-            className="embed-unlock-toggle shrink-0 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-accent focus-ring-visible coarse:min-h-(--touch-target) coarse:min-w-(--touch-target)"
+          <IconButton
+            variant="ghost"
+            size="icon-xs"
+            className="embed-unlock-toggle shrink-0"
             aria-pressed={unlocked}
-            aria-label={unlocked ? t('embed.lock') : t('embed.unlock')}
+            tooltip={unlocked ? t('embed.lock') : t('embed.unlock')}
+            ariaLabel={unlocked ? t('embed.lock') : t('embed.unlock')}
             data-testid="embed-unlock-toggle"
             onClick={onToggleUnlock}
           >
-            {unlocked ? (
-              <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
+            {unlocked ? <LockOpen /> : <Lock />}
+          </IconButton>
         )}
         {onOpenSource && (
           <button
             type="button"
+            {...(targetId !== undefined && { 'data-type': 'embed-source', 'data-id': targetId })}
             className="embed-open-source shrink-0 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-accent focus-ring-visible"
             tabIndex={-1}
             onClick={onOpenSource}

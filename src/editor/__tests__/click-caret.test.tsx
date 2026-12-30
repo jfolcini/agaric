@@ -338,6 +338,29 @@ describe('a highlight on the static render maps into the editor document (#7964)
     ).toBe('old end')
   })
 
+  it('takes a chip it starts or ends in whole', () => {
+    const LINK = `[[${'01H'.padEnd(26, 'A')}]]`
+    /** The Markdown between the highlight's ends, from the middle of `one` to the middle of `other`. */
+    const taken = (text: string, one: (root: Element) => Node, other: (root: Element) => Node) => {
+      const root = staticRender(text)
+      getSelection()?.setBaseAndExtent(one(root), 1, other(root), 1)
+      const span = highlightIn(root, text)
+      getSelection()?.removeAllRanges()
+      if (span === null) throw new Error('no highlight')
+      editor?.destroy()
+      editor = editorWith(text)
+      const { from, to } = posOfSpan(editor.state.doc, span)
+      return editor.state.doc.textBetween(from, to, '', '*')
+    }
+    const chip = (root: Element) => root.querySelector('.block-link-chip')?.firstChild as Node
+    const text = (words: string) => (root: Element) => inText(root as HTMLElement, words, 1).node
+
+    expect(taken(`see ${LINK} then`, chip, text(' then'))).toBe('* ')
+    expect(taken(`see ${LINK} then`, text('see '), chip)).toBe('ee *')
+    expect(taken(`${LINK} then`, chip, text(' then'))).toBe('* ')
+    expect(taken(`see ${LINK}`, text('see '), chip)).toBe('ee *')
+  })
+
   it('a caret, or a highlight elsewhere, is none', () => {
     expect(mapped((root) => getSelection()?.collapse(inText(root, 'bold', 1).node, 1))).toBeNull()
     expect(

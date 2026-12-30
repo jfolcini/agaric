@@ -114,8 +114,8 @@ Nothing shows during a range selection, so the selected text holds still, or whi
   A URL you type becomes a link too, without the punctuation after it, once the caret leaves it.
   Correct a link that reads as its own address and it opens the corrected one.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
-- **Open a link**: `Ctrl+click` (a plain click places the caret), or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
-- **Hover preview** (desktop): hovering or focusing a link shows the site's title and icon, fetched once and kept on this device.
+- **Open a link**: click it; in the block you are writing in, and in page mode, `Ctrl+click`, since a click there places the caret. Or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
+- **Hover preview** (desktop): resting the pointer on a link, or focusing it, shows the site's title and icon, fetched once and kept on this device.
   Turning off *Fetch link previews on hover* in Settings → Editor stops that fetch, which tells the site you have the link; cached previews still show.
 - **A link to a heading on the page** (`[label](#heading-slug)`) scrolls to that heading instead of leaving the app.
 

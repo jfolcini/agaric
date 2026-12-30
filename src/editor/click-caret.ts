@@ -321,17 +321,28 @@ export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
   return found ?? lastEnd
 }
 
+/** A page link, a block reference or a tag, as the static render draws it. */
+const CHIP = '.block-link-chip, .block-ref-chip, .tag-ref-chip'
+
 /** What the page's highlight covers of `content`, whose static render is `root`; null where it covers none. */
 export function highlightIn(root: Node, content: string): TextSpan | null {
   const selection = getSelection()
   if (selection === null || selection.isCollapsed) return null
   const range = selection.getRangeAt(0)
   if (!range.intersectsNode(root)) return null
-  const at = (node: Node, offset: number) =>
-    root.contains(node) ? textPointAt(root, content, { node, offset }) : null
+  const at = (node: Node, offset: number, side: 'start' | 'end') => {
+    if (!root.contains(node)) return null
+    // Part of a chip lit is the whole chip.
+    const chip = (node instanceof Element ? node : node.parentElement)?.closest(CHIP)
+    if (chip == null) return textPointAt(root, content, { node, offset })
+    const edge = side === 'start' ? 0 : chip.childNodes.length
+    const point = textPointAt(root, content, { node: chip, offset: edge })
+    // No text comes before the chip: from the block's start.
+    return side === 'start' && point?.bias === 'after' ? null : point
+  }
   return {
-    from: at(range.startContainer, range.startOffset),
-    to: at(range.endContainer, range.endOffset),
+    from: at(range.startContainer, range.startOffset, 'start'),
+    to: at(range.endContainer, range.endOffset, 'end'),
   }
 }
 

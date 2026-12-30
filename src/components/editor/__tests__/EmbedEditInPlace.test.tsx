@@ -319,6 +319,10 @@ describe('the per-embed unlock', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('B1')
     expect(handle.mount).toHaveBeenCalledWith('B1', 'Target block')
 
+    // The row keeps what stood around its text.
+    const editor = await screen.findByTestId('block-editor')
+    expect(editor.closest('.embed-row-text')?.querySelector('.embed-row-marker')).not.toBeNull()
+
     // …and a click still moves it to any other row.
     await user.click(await embedRow('Child of target'))
     expect(useBlockStore.getState().focusedBlockId).toBe('B1C')

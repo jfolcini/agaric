@@ -183,6 +183,9 @@ function EmbeddedRowList({
   )
 }
 
+const ROW_CLASS =
+  'embed-row flex w-full min-h-[1.5rem] items-start rounded-md text-start text-block-sm'
+
 /** The read-only metadata row never calls its edit handlers. */
 const NO_EDIT = (): void => {}
 
@@ -259,25 +262,37 @@ function EmbeddedRow({
   }
 
   if (editable && isFocused) {
-    return renderRow({
-      blockId: row.id,
-      content,
-      onNavigate,
-      resolveBlockTitle: resolvers?.resolveBlockTitle,
-      resolveTagName: resolvers?.resolveTagName,
-      resolveBlockStatus: resolvers?.resolveBlockStatus,
-      resolveTagStatus: resolvers?.resolveTagStatus,
-    })
+    return (
+      <div className={ROW_CLASS}>
+        <EmbeddedRowBody
+          row={row}
+          properties={properties}
+          listStyle={listStyle}
+          listOrdinal={listOrdinal}
+          onSetTodo={onSetTodo}
+          editing
+        >
+          {renderRow({
+            blockId: row.id,
+            content,
+            onNavigate,
+            resolveBlockTitle: resolvers?.resolveBlockTitle,
+            resolveTagName: resolvers?.resolveTagName,
+            resolveBlockStatus: resolvers?.resolveBlockStatus,
+            resolveTagStatus: resolvers?.resolveTagStatus,
+            listStyle,
+            listOrdinal,
+          })}
+        </EmbeddedRowBody>
+      </div>
+    )
   }
 
   return (
     // No handler at all while locked, so the read-only embed stays inert.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface while unlocked, as `StaticBlock`'s row is: the click mounts the editor, and keyboard users reach the content through the inner chips
     <div
-      className={cn(
-        'embed-row flex w-full min-h-[1.5rem] items-start rounded-md text-start text-block-sm',
-        editable && 'cursor-text hover:bg-accent/50',
-      )}
+      className={cn(ROW_CLASS, editable && 'cursor-text hover:bg-accent/50')}
       data-embed-editable={editable ? 'true' : undefined}
       onClick={editable ? handleRowClick : undefined}
     >
@@ -308,6 +323,7 @@ function EmbeddedRowBody({
   listStyle,
   listOrdinal,
   onSetTodo,
+  editing = false,
   children,
 }: {
   row: FlatBlock
@@ -315,6 +331,8 @@ function EmbeddedRowBody({
   listStyle: ListStyle
   listOrdinal: number | undefined
   onSetTodo: (blockId: string, state: TodoState) => Promise<void>
+  /** The editor holds the text: it brings the padding and the list marker. */
+  editing?: boolean
   children: React.ReactNode
 }): React.ReactElement {
   const content = row.content ?? ''
@@ -341,11 +359,15 @@ function EmbeddedRowBody({
       )}
       <div className="min-w-0 flex-1">
         {/* Its text and marker take its own direction, as `StaticBlock`'s do (#7040). */}
-        <div id={textId} dir="auto" className="embed-row-text px-3 py-(--block-pad)">
+        <div
+          id={textId}
+          dir="auto"
+          className={cn('embed-row-text', editing ? 'embed-row-editing' : 'px-3 py-(--block-pad)')}
+        >
           {task === null && !showsListMarker && (
             <span className="embed-row-marker" aria-hidden="true" />
           )}
-          <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
+          {!editing && <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />}
           {children}
         </div>
         <BlockMetadataRow

@@ -118,7 +118,7 @@ describe('BacklinkFilterBuilder', () => {
       filteredCount: 5,
       totalCount: 10,
     })
-    expect(screen.getByText('Showing 5 of 10 backlinks')).toBeInTheDocument()
+    expect(screen.getByText('Showing 5 of 10 links')).toBeInTheDocument()
   })
 
   it('gives the focus back to Add filter after a pill, or all of them, is removed', async () => {

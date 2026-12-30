@@ -83,6 +83,36 @@ test.describe('focus moves no text sideways @editor @pages', () => {
     }
   })
 
+  test('an embed’s row keeps its text where it is once unlocked, each line under the first', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 700, height: 800 })
+    const { ids } = await seedPage(page, 'Survey', [
+      [0, 'Walk the harbour at low tide and note each mooring that has moved. '.repeat(4).trim()],
+    ])
+    await seedPage(page, 'Embeds it', [[0, `{{embed ((${ids[0]}))}}`]])
+    await openPageByTitle(page, 'Embeds it')
+    const embed = page.getByTestId('embed-container')
+    const embedded = embed.locator(`[data-embed-block-id="${ids[0]}"]`)
+    /** Where each line of the row's text starts, from the row's left edge, and the row's height. */
+    const lines = () =>
+      embedded.evaluate((el) => {
+        const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Node
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const box = el.getBoundingClientRect()
+        const starts = [...range.getClientRects()].map((line) => Math.round(line.left - box.left))
+        return { starts, height: Math.round(box.height) }
+      })
+    await expect(embedded.getByText('Walk the harbour')).toBeVisible()
+    const locked = await lines()
+    expect(locked.starts.length).toBeGreaterThan(1)
+    expect(new Set(locked.starts).size, 'each line under the first').toBe(1)
+    await embed.getByRole('button', { name: 'Edit this embed in place' }).click()
+    await expect(embedded.locator('.ProseMirror')).toBeVisible()
+    expect(await lines()).toEqual(locked)
+  })
+
   test('a code block keeps its text and its box, and the block after it its place', async ({
     page,
   }) => {
