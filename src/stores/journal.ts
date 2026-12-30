@@ -5,7 +5,16 @@
  * starts on today in `daily` mode.
  */
 
-import { addDays, addMonths, addWeeks, isAfter, isBefore } from 'date-fns'
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  isAfter,
+  isBefore,
+  isSameMonth,
+  isWithinInterval,
+  startOfDay,
+} from 'date-fns'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -47,9 +56,9 @@ interface JournalStore {
   /** Navigate to daily view for a date and scroll to a specific panel. */
   goToDateAndPanel: (date: Date, panel: JournalPanel) => void
   /**
-   * Jump to today for the current mode. Agenda and stream have no day to
-   * scroll to, so Today lands on today's daily page, where the writing
-   * happens; weekly and monthly scroll to today's section.
+   * Jump to today. Week and Month go to the period today is in and scroll to it;
+   * with today on the screen, as from the agenda and the stream, which have no day to
+   * scroll to, Today lands on today's daily page, where the writing happens.
    */
   goToToday: () => void
   /** On a new day, move the date of every space that stood on today to the new today. */
@@ -88,6 +97,19 @@ const JOURNAL_MODES: ReadonlySet<string> = new Set<JournalMode>([
   'stream',
 ])
 
+/** Whether the week is scrolled to where the name of `day` is off the screen. */
+function isOffScreen(day: string): boolean {
+  const heading = document.querySelector(`#journal-${day} h2`)
+  const pane = heading?.closest('[data-slot="main-content"]')
+  if (!heading || !pane) return false
+  const { top, bottom } = pane.getBoundingClientRect()
+  const at = heading.getBoundingClientRect().top
+  return at < top - 1 || at > bottom - HEADING_HEIGHT
+}
+
+/** A day's heading, with the phone's bottom bar that can lie over it. */
+const HEADING_HEIGHT = 96
+
 const ADD_PERIOD: Partial<Record<JournalMode, (date: Date, amount: number) => Date>> = {
   daily: addDays,
   weekly: addWeeks,
@@ -99,7 +121,9 @@ const ADD_PERIOD: Partial<Record<JournalMode, (date: Date, amount: number) => Da
  * the agenda and the stream, which show no date to step from.
  */
 export function journalStep(mode: JournalMode, date: Date, delta: -1 | 1): Date | null {
-  const inside = delta < 0 ? isAfter(date, MIN_JOURNAL_DATE) : isBefore(date, getMaxJournalDate())
+  const day = startOfDay(date)
+  const inside =
+    delta < 0 ? isAfter(day, MIN_JOURNAL_DATE) : isBefore(day, startOfDay(getMaxJournalDate()))
   return inside ? (ADD_PERIOD[mode]?.(date, delta) ?? null) : null
 }
 
@@ -252,9 +276,13 @@ export const useJournalStore = create<JournalStore>()(
           scrollToPanel: panel,
         })),
       goToToday: () => {
-        const { mode, navigateToDate, goToDateAndScroll, setCurrentDate } = get()
+        const { mode, currentDate, navigateToDate, goToDateAndScroll, setCurrentDate } = get()
         const today = new Date()
-        if (mode === 'weekly' || mode === 'monthly') {
+        const elsewhere =
+          mode === 'weekly'
+            ? !isWithinInterval(today, getWeekRange(currentDate)) || isOffScreen(dateToISO(today))
+            : mode === 'monthly' && !isSameMonth(today, currentDate)
+        if (elsewhere) {
           goToDateAndScroll(today, dateToISO(today))
           return
         }

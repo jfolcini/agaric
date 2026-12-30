@@ -14,13 +14,9 @@ import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import {
-  Calendar,
-  type CalendarPicker,
-  SWIPE_MIN_DISTANCE,
-  YEAR_PICKER_SPAN,
-} from '@/components/ui/calendar'
+import { Calendar, type CalendarPicker, YEAR_PICKER_SPAN } from '@/components/ui/calendar'
 import { Popover, PopoverContent } from '@/components/ui/popover'
+import { SWIPE_MIN_DISTANCE } from '@/hooks/useSwipeSteps'
 import { i18n } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
 
@@ -420,6 +416,8 @@ describe('Calendar', () => {
       )
       const weekBtns = screen.getAllByRole('button', { name: /go to week \d+/i })
       expect(weekBtns.length).toBeGreaterThanOrEqual(4)
+      // The number alone is 16 px tall.
+      expect(weekBtns[0]).toHaveClass('touch-hit-area')
     })
 
     it('fires onWeekNumberClick with the week number and its dates', async () => {

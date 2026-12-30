@@ -288,11 +288,11 @@ describe('DaySection', () => {
     const entry = makeDayEntry({ displayDate: 'Sun, Jun 15, 2025' })
 
     const { rerender } = render(<DaySection entry={entry} mode="stream" onAddBlock={noop} />)
-    expect(screen.getByRole('heading', { level: 3 })).not.toHaveClass('text-xl')
+    expect(screen.getByRole('heading', { level: 2 })).not.toHaveClass('text-xl')
     expect(screen.queryByTestId('day-header-separator')).not.toBeInTheDocument()
 
     rerender(<DaySection entry={entry} mode="stream" dayHeader onAddBlock={noop} />)
-    expect(screen.getByRole('heading', { level: 3 })).toHaveClass('text-xl')
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('text-xl')
     expect(screen.getByTestId('day-header-separator')).toBeInTheDocument()
   })
 
@@ -376,7 +376,7 @@ describe('DaySection', () => {
     render(<DaySection entry={entry} mode="daily" onAddBlock={noop} />)
 
     // In daily mode, isClickable is false, so heading is not a button
-    expect(screen.queryByRole('button', { name: /Go to daily view/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sun, Jun 15, 2025' })).not.toBeInTheDocument()
     expect(screen.getByText('Sun, Jun 15, 2025')).toBeInTheDocument()
   })
 
@@ -395,10 +395,9 @@ describe('DaySection', () => {
     const displayDate = titles === 'locale' ? 'Wed, Jun 14, 2023' : '14/06/2024'
     const entry = makeDayEntry({ dateStr, displayDate, date: new Date(`${dateStr}T00:00`) })
     render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
-    expect(screen.getByRole('heading')).toHaveTextContent(heading)
-    // The year is still said.
-    expect(screen.getByRole('button', { name: /^Go to daily view/ })).toHaveAccessibleName(
-      `Go to daily view for ${displayDate}`,
+    // The date itself is what opens the day, and what a list of headings says.
+    expect(screen.getByRole('heading', { level: 2, name: heading })).toContainElement(
+      screen.getByRole('button', { name: heading }),
     )
   })
 
@@ -426,9 +425,7 @@ describe('DaySection', () => {
 
     render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
 
-    expect(
-      screen.getByRole('button', { name: /Go to daily view for Sun, Jun 15, 2025/ }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sun, Jun 15, 2025' })).toBeInTheDocument()
   })
 
   // 6. Clicking heading navigates to daily view for that date
@@ -441,7 +438,7 @@ describe('DaySection', () => {
     render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
 
     const headingBtn = screen.getByRole('button', {
-      name: /Go to daily view for Sun, Jun 15, 2025/,
+      name: 'Sun, Jun 15, 2025',
     })
     await user.click(headingBtn)
 
@@ -1055,11 +1052,8 @@ describe('DaySection', () => {
         expect(
           within(row)
             .getAllByRole('button')
-            .map((b) => b.getAttribute('aria-label')),
-        ).toEqual([
-          t('journal.goToDailyView', { date: entry.displayDate }),
-          t('journal.dayActions', { date: entry.displayDate }),
-        ])
+            .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+        ).toEqual([entry.displayDate, t('journal.dayActions', { date: entry.displayDate })])
 
         await openDayMenu(user, entry.displayDate)
         expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([

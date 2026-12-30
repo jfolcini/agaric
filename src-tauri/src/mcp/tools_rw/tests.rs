@@ -6479,7 +6479,7 @@ async fn add_meeting_makes_what_the_app_command_makes_5364() {
     );
     assert_eq!(
         attached(&pool, tool["recording_block_id"].as_str().unwrap()).await,
-        attached(&pool, app.recording_block_id.as_str()).await,
+        attached(&pool, app.recording_block_id.unwrap().as_str()).await,
     );
     assert_eq!(
         child_texts(&pool, tool_page).await,
@@ -6568,7 +6568,7 @@ async fn add_meeting_makes_what_add_meeting_inner_makes_5364() {
     );
     assert_eq!(
         attached(&pool, tool["recording_block_id"].as_str().unwrap()).await,
-        attached(&pool, inner.recording_block_id.as_str()).await,
+        attached(&pool, inner.recording_block_id.unwrap().as_str()).await,
     );
     assert_eq!(
         child_texts(&pool, tool_page).await,

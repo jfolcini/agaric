@@ -53,7 +53,6 @@ export const journal: Record<string, string> = {
   'journal.loadCountsFailed': 'Impossible de charger les compteurs du calendrier',
   'journal.loadCalendarFailed': 'Impossible de charger le calendrier',
   'journal.rescheduleFailed': 'Impossible de replanifier la tâche',
-  'journal.goToDailyView': 'Aller à la vue quotidienne du {{date}}',
   'journal.agendaCountBadge_one': '{{count}} élément ({{label}}), cliquez pour afficher',
   'journal.agendaCountBadge_other': '{{count}} éléments ({{label}}), cliquez pour afficher',
   'journal.countMeetingDate': 'Date de la réunion',
