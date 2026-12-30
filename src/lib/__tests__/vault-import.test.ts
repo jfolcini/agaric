@@ -2162,6 +2162,17 @@ describe('the encoding of a picked note', () => {
     })
   })
 
+  it.each(['ÿa', 'aþ', 'þa', 'aÿ'])(
+    'takes half a byte order mark for the letter it is: %s',
+    async (text) => {
+      const bytes = Uint8Array.from(text, (letter) => letter.charCodeAt(0))
+      expect(await load(new File([bytes], 'old.txt'))).toEqual({
+        content: text,
+        warnings: [t('data.importOldEncoding', { name: 'old.txt' })],
+      })
+    },
+  )
+
   it('reads UTF-8 without a word, a written \uFFFD included', async () => {
     expect(await load(new File(['Málaga \uFFFD'], 'note.md'))).toEqual({
       content: 'Málaga \uFFFD',

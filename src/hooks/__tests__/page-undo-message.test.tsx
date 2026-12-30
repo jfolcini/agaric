@@ -164,6 +164,21 @@ describe('the message of a page undo or redo (#7599)', () => {
     }, SOON)
   })
 
+  it('says only that a page came back while its title is not known', async () => {
+    const { op_refs } = dispatch('delete_block', { blockId: PAGE }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+    useResolveStore.setState({ cache: new Map() })
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands(
+        { get_block: () => Promise.reject(new Error('busy')) },
+        { fallback: async (cmd, args) => dispatch(cmd, args) },
+      ),
+    )
+
+    expect(await undo()).toBe(true)
+    await expectMessage('Undid delete')
+  })
+
   it('answers a click on Redo while more is left to redo', async () => {
     await act(() => store.getState().remove(idOf('Second idea')))
     nextStep()
