@@ -13,3 +13,7 @@ Asked: issue #8049, *The date editor and the block menu*.
 - *Set due date* is in Settings → Keyboard, without a key.
 
 ## Checks
+
+- Each new test was red with its part of the change taken out, the two browser tests with the editor back in its dialog.
+- Two guards written first were deleted because nothing went red without them: one that kept the chip's place, and one that kept a press on the chip from closing the editor before its click. The chip stays while the editor is open, and Radix leaves that press alone.
+- The desktop test of a double click whose second click landed in the dialog is gone: the editor no longer opens under the pointer. The phone's double tap keeps its test.
