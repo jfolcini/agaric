@@ -699,6 +699,8 @@ export function BlockTree({
     setDatePickerOpen,
     setDatePickerMode,
     openDatePickerFor,
+    datePickerAnchor,
+    setDueDate,
     handleDatePick,
     datePickerValue,
     clearPickerDate,
@@ -1757,6 +1759,7 @@ export function BlockTree({
     onShowHistory: handleShowHistory,
     onShowProperties: handleShowProperties,
     onOpenDatePicker: openDatePickerFor,
+    onSetDueDate: setDueDate,
     onInsertEmoji: handleInsertEmoji,
     onZoomIn: handleZoomFromRow,
     onSelect: handleSelect,
@@ -1953,6 +1956,7 @@ export function BlockTree({
                 <BlockDatePicker
                   mode={datePickerMode}
                   value={datePickerValue}
+                  anchor={datePickerAnchor}
                   onSelect={(day) => {
                     if (day) void handleDatePick(day)
                   }}

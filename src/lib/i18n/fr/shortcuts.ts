@@ -72,6 +72,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.moveBlockDown': 'Déplacer le bloc vers le bas',
   'keyboard.insertLineBreak': 'Insérer un saut de ligne (retour à la ligne simple)',
   'keyboard.openDatePicker': 'Ouvrir le sélecteur de date',
+  'keyboard.setDueDate': 'Définir la date d’échéance',
   'keyboard.openPropertiesDrawer': 'Ouvrir le panneau des propriétés du bloc',
   'keyboard.openBlockHistory': 'Ouvrir l’historique du bloc',
   'keyboard.duplicateBlock': 'Dupliquer le bloc (et sa sous-arborescence)',

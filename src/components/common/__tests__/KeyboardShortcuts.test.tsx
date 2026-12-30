@@ -109,7 +109,8 @@ describe('KeyboardShortcuts', () => {
     // Tab indents / dedents, and a key of the user's own would.
     expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
     expect(screen.getAllByText(t('keyboard.dedentBlock'))).toHaveLength(2)
-    expect(screen.getAllByText(t('keyboard.settings.noKey'))).toHaveLength(2)
+    // As those of a due date, which has none until one is set.
+    expect(screen.getAllByText(t('keyboard.settings.noKey'))).toHaveLength(3)
     expect(screen.getByText(t('keyboard.tagPicker'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.blockLinkPicker'))).toBeInTheDocument()
     expect(screen.getAllByText(t('keyboard.slashCommandMenu')).length).toBeGreaterThanOrEqual(1)

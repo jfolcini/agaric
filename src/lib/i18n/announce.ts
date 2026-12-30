@@ -54,11 +54,13 @@ export const announce: Record<string, string> = {
   'announce.blockCollapsed': 'Block collapsed',
   'announce.blockExpanded': 'Block expanded',
 
-  // Translators: Announcer (spoken) after a block's task state, priority or scheduled date changes;
-  // {{state}} = a task state such as "To do" (or "none"); {{level}} = "High", "Medium", "Low" or
-  // "none", in English; {{date}} = a date written 2026-06-17.
+  // Translators: Announcer (spoken) after a block's task state, priority, due or scheduled date changes;
+  // {{state}} = a task state such as "To do" (or "none"); {{level}} = the priority as its
+  // chip shows it, "P1"; {{date}} = a day in full, "Wednesday, June 17, 2026".
   'announce.taskState': 'Task state: {{state}}',
   'announce.prioritySet': 'Priority set to {{level}}',
+  'announce.priorityCleared': 'Priority removed',
+  'announce.dueDateSet': 'Due date set to {{date}}',
   'announce.scheduledDateSet': 'Scheduled date set to {{date}}',
 
   // Translators: Announcer (spoken) in the PairingDialog (linking a new device) as the pairing

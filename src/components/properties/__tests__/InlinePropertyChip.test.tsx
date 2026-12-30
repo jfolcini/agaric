@@ -65,6 +65,17 @@ describe('InlinePropertyChip', () => {
     expect(onEditProp).toHaveBeenCalledExactlyOnceWith({ key: 'effort', value: '2h' })
   })
 
+  it('shows a day as the date chips do, and edits the stored one', async () => {
+    const user = userEvent.setup()
+    const onEditProp = vi.fn()
+    const property = { key: 'bought', value: '2099-06-10', kind: 'date' } as const
+    renderChip(property, { onEditProp })
+
+    await user.click(screen.getByRole('button', { name: 'Bought: Jun 10, 2099' }))
+
+    expect(onEditProp).toHaveBeenCalledExactlyOnceWith({ key: 'bought', value: '2099-06-10' })
+  })
+
   // A datetime's chip shows its local date and time; the editor gets the stored value.
   it('shows a datetime as its local date and time', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')

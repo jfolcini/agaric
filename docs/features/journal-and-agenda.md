@@ -224,7 +224,9 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
-On a phone the keyboard stays away until you tap the field, so the whole month shows.
+It opens beside the chip, and a second click on the chip closes it; from a menu, a command or a key it is a dialog, whose title says what it sets.
+The down arrow goes from the field to the calendar.
+On a phone it is a sheet, and the keyboard stays away until you tap the field, so the whole month shows.
 The second press of a double click or double tap picks nothing in the editor that has just opened, and a press on another row's date, checkbox or priority closes it.
 A block's dates, a date property, a date in a query's table, the date of a filter, of *New meeting* and of the Pages selection's *Set property* open the same editor.
 

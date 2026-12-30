@@ -25,6 +25,8 @@ export const announce: Record<string, string> = {
   'announce.blockExpanded': 'Block ausgeklappt',
   'announce.taskState': 'Aufgabenstatus: {{state}}',
   'announce.prioritySet': 'Priorität auf {{level}} gesetzt',
+  'announce.priorityCleared': 'Priorität entfernt',
+  'announce.dueDateSet': 'Fälligkeitsdatum auf {{date}} gesetzt',
   'announce.scheduledDateSet': 'Geplantes Datum auf {{date}} gesetzt',
   'announce.pairingCountdown': 'Kopplungssitzung läuft in {{seconds}} Sekunden ab',
   'announce.pairingCountdownMinute': 'Kopplungssitzung läuft in 1 Minute ab',

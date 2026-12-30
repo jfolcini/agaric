@@ -25,6 +25,8 @@ export const announce: Record<string, string> = {
   'announce.blockExpanded': 'Bloco expandido',
   'announce.taskState': 'Estado da tarefa: {{state}}',
   'announce.prioritySet': 'Prioridade definida como {{level}}',
+  'announce.priorityCleared': 'Prioridade removida',
+  'announce.dueDateSet': 'Data de vencimento definida como {{date}}',
   'announce.scheduledDateSet': 'Data agendada definida como {{date}}',
   'announce.pairingCountdown': 'A sessão de pareamento expira em {{seconds}} segundos',
   'announce.pairingCountdownMinute': 'A sessão de pareamento expira em 1 minuto',

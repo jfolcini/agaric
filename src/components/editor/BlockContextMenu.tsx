@@ -14,7 +14,6 @@ import { autoUpdate, computePosition, flip, offset, shift, size } from '@floatin
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
-  CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -80,6 +79,8 @@ import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { writeText } from '@/lib/clipboard'
+import { DATE_ICONS } from '@/lib/date-icons'
+import { dayFromToday, formatShortDay, nextWeekDay } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
@@ -136,6 +137,7 @@ interface MenuGroupContext {
   isCollapsed: boolean | undefined
   todoState: (string | null) | undefined
   priority: (string | null) | undefined
+  dueDate: (string | null) | undefined
   linkUrl: string | undefined
   pageLinkId: string | undefined
   /** Whether there is a side pane to open a page link in (`useOpenInSidePane`). */
@@ -158,6 +160,9 @@ interface MenuGroupContext {
   moveArrangeOpen: boolean
   setMoveArrangeOpen: React.Dispatch<React.SetStateAction<boolean>>
   moveArrangeGroupId: string
+  dueDateOpen: boolean
+  setDueDateOpen: React.Dispatch<React.SetStateAction<boolean>>
+  dueDateGroupId: string
   copyAsOpen: boolean
   setCopyAsOpen: React.Dispatch<React.SetStateAction<boolean>>
   copyAsGroupId: string
@@ -400,6 +405,39 @@ function buildSelectGroup(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
+/** *Due date*: a disclosure with a task row's days, and the calendar. */
+function buildDueDateRows(
+  ctx: MenuGroupContext,
+  openPicker: NonNullable<BlockContextMenuProps['actions']['onOpenDatePicker']>,
+): MenuItem[] {
+  const { t, handleAction, actions, dueDate } = ctx
+  const { onSetDueDate } = actions
+  const row = (label: string, action: (id: string) => void | Promise<unknown>): MenuItem => ({
+    id: 'dueDate',
+    label,
+    icon: <DATE_ICONS.due />,
+    action: () => handleAction(action),
+    indented: true,
+    disclosureId: ctx.dueDateGroupId,
+    disclosureLabel: t('datePicker.dueTitle'),
+  })
+  const day = (labelKey: string, date: string): MenuItem => ({
+    ...row(t(labelKey), (id) => onSetDueDate?.(id, date)),
+    note: formatShortDay(date),
+  })
+  return [
+    ...(onSetDueDate
+      ? [
+          day('dateChip.today', dayFromToday(0)),
+          day('dateChip.tomorrow', dayFromToday(1)),
+          day('dateChip.nextWeek', nextWeekDay()),
+          ...(dueDate ? [row(t('agenda.noDate'), (id) => onSetDueDate(id, null))] : []),
+        ]
+      : []),
+    row(t('taskRow.menuPickDate'), (id) => openPicker(id, 'due')),
+  ]
+}
+
 /** Group 4: TODO cycle, on a selection one state set on all of it, a block's due date, Priority cycle and its end. */
 function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, todoState, priority } = ctx
@@ -431,16 +469,6 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
           action: () => handleAction(() => onBatchSetTodo(state)),
         }))
       : []),
-    ...(!isBulk && onOpenDatePicker
-      ? [
-          {
-            id: 'dueDate' as const,
-            label: t('contextMenu.dueDate'),
-            icon: <CalendarDays />,
-            action: () => handleAction((id) => onOpenDatePicker(id, 'due')),
-          },
-        ]
-      : []),
     {
       id: 'cyclePriority',
       label: isBulk ? t('contextMenu.cyclePrioritySelected') : getPriorityLabel(priority, t),
@@ -456,6 +484,20 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
             icon: <Signal />,
             action: () => handleAction((id) => onTogglePriority(id, () => null)),
           },
+        ]
+      : []),
+    // Last: the rows it opens render at their group's end.
+    ...(!isBulk && onOpenDatePicker
+      ? [
+          {
+            id: 'dueDate' as const,
+            label: t('datePicker.dueTitle'),
+            icon: <DATE_ICONS.due />,
+            action: () => ctx.setDueDateOpen((open) => !open),
+            expanded: ctx.dueDateOpen,
+            disclosureId: ctx.dueDateGroupId,
+          },
+          ...(ctx.dueDateOpen ? buildDueDateRows(ctx, onOpenDatePicker) : []),
         ]
       : []),
   ]
@@ -904,7 +946,7 @@ export function BlockContextMenu({
   isCollapsed,
   todoState,
   priority,
-  dueDate: _dueDate,
+  dueDate,
   linkUrl,
   pageLinkId,
   pageRefId,
@@ -968,7 +1010,9 @@ export function BlockContextMenu({
   // Stable id linking the "Move & arrange" toggle (`aria-controls`) to
   // its inline-expanded options group, announced to screen readers.
   const moveArrangeGroupId = useId()
-  // *Copy as*, the same way.
+  // *Due date* and *Copy as*, the same way.
+  const [dueDateOpen, setDueDateOpen] = useState(false)
+  const dueDateGroupId = useId()
   const [copyAsOpen, setCopyAsOpen] = useState(false)
   const copyAsGroupId = useId()
 
@@ -1197,6 +1241,7 @@ export function BlockContextMenu({
     isCollapsed,
     todoState,
     priority,
+    dueDate,
     linkUrl,
     pageLinkId,
     hasSidePane,
@@ -1213,6 +1258,9 @@ export function BlockContextMenu({
     moveArrangeOpen,
     setMoveArrangeOpen,
     moveArrangeGroupId,
+    dueDateOpen,
+    setDueDateOpen,
+    dueDateGroupId,
     copyAsOpen,
     setCopyAsOpen,
     copyAsGroupId,

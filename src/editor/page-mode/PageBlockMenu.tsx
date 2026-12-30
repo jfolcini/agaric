@@ -66,6 +66,7 @@ export interface PageBlockMenuActions {
   /** Step every block of `ids` to its next priority, once they are saved. */
   cyclePriorities: (ids: string[]) => void
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
+  setDueDate: (id: string, date: string | null) => void
   openPropertyDrawer: (id: string) => void
   openHistory: (id: string) => void
   /** Ask which page the blocks of `ids` go to. */
@@ -288,6 +289,7 @@ export function PageBlockMenu({
       activeBlockType={open.blockType}
       todoState={open.row?.todo_state}
       priority={open.row?.priority}
+      dueDate={open.row?.due_date}
       linkUrl={open.linkUrl}
       pageLinkId={open.pageLinkId}
       pageRefId={pageId}
@@ -326,6 +328,7 @@ function menuActions(
     onTogglePriority: (id, next) => actions.current.cyclePriority(id, next),
     onBatchCyclePriority: (ids) => actions.current.cyclePriorities(shownOf(view.state, ids)),
     onOpenDatePicker: (id, mode) => actions.current.openDatePicker(id, mode),
+    onSetDueDate: (id, date) => actions.current.setDueDate(id, date),
     onShowProperties: (id) => actions.current.openPropertyDrawer(id),
     onShowHistory: (id) => actions.current.openHistory(id),
     onIndent: once('indent', () => run(indentIds(() => roots))),

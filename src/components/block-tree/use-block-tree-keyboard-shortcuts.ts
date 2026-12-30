@@ -496,12 +496,13 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
   useEffect(
     () =>
       addOwnedBlockListener(pageStore, focusedBlockId, 'keydown', (e) => {
-        if (!matchesShortcutBinding(e, 'openDatePicker')) return
+        const due = matchesShortcutBinding(e, 'setDueDate')
+        if (!due && !matchesShortcutBinding(e, 'openDatePicker')) return
         // The gate (addOwnedBlockListener) runs BEFORE preventDefault: a
         // non-owning tree neither opens its own dialog nor swallows the chord.
         e.preventDefault()
         datePickerCursorPos.current = rovingEditor.editor?.state.selection.$anchor.pos ?? undefined
-        setDatePickerMode('date')
+        setDatePickerMode(due ? 'due' : 'date')
         setDatePickerOpen(true)
       }),
     [

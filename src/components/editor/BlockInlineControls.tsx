@@ -67,7 +67,9 @@ export interface BlockMetadataRowProps {
    * where it was, so the focus-keyed command bus would open the picker for
    * whichever block is being edited, or for none.
    */
-  onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
+  onOpenDatePicker?:
+    | ((blockId: string, mode: 'due' | 'schedule', anchor?: HTMLElement) => void)
+    | undefined
   properties?: InlineProperty[] | undefined
   /** The attached tags the text does not show (`useBlockTagChips`). */
   tagIds: readonly string[]
@@ -214,9 +216,9 @@ export function BlockCollapseControl({
  * being edited (see the collapse-toggle note above).
  */
 function chipTrigger(
-  open: () => void,
+  open: (chip: HTMLElement) => void,
 ): Pick<React.ComponentProps<'button'>, 'onMouseDown' | 'onClick'> {
-  return { onMouseDown: (e) => e.preventDefault(), onClick: open }
+  return { onMouseDown: (e) => e.preventDefault(), onClick: (e) => open(e.currentTarget) }
 }
 
 /**
@@ -585,7 +587,7 @@ export const BlockMetadataRow = React.memo(
             kind="due"
             date={dueDate}
             closed={closed}
-            {...(readOnly ? {} : chipTrigger(() => onOpenDatePicker?.(blockId, 'due')))}
+            {...(readOnly ? {} : chipTrigger((chip) => onOpenDatePicker?.(blockId, 'due', chip)))}
           />
         )}
 
@@ -593,7 +595,9 @@ export const BlockMetadataRow = React.memo(
           <DateChip
             kind="scheduled"
             date={scheduledDate}
-            {...(readOnly ? {} : chipTrigger(() => onOpenDatePicker?.(blockId, 'schedule')))}
+            {...(readOnly
+              ? {}
+              : chipTrigger((chip) => onOpenDatePicker?.(blockId, 'schedule', chip)))}
           />
         )}
 

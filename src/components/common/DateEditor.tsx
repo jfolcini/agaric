@@ -92,6 +92,12 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
           judgeAfterPause(e.target.value)
         }}
         onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            // The day the calendar's own keys start from: the selected one, or today.
+            ref.current?.querySelector<HTMLElement>('[data-day] button[tabindex="0"]')?.focus()
+            return
+          }
           if (e.key !== 'Enter') return
           e.preventDefault()
           if (clears) onClear()

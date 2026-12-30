@@ -64,7 +64,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda, the journal's task lists and a page's reference sections, that of the task whose row has the keyboard |
 | `Ctrl+Shift+1` / `2` / `3` | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
-| `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
+| `Ctrl+Shift+D` | Insert a date at the cursor. A due date has no key until you set one for *Set due date* in Settings → Keyboard; until then, and for a scheduled date, use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
 | `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last, and their text only |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |

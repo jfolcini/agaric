@@ -1,7 +1,8 @@
 /**
- * BlockDatePicker — the date editor (`DateEditor`) in a dialog, for a block's
- * due or scheduled date, a repeat's end or a link to a day. *Clear* shows only
- * while the block has the date, and always for a selection of blocks.
+ * BlockDatePicker — the date editor (`DateEditor`) for a block's due or
+ * scheduled date, a repeat's end or a link to a day: beside the chip it was
+ * opened from, as in the task lists, or in a dialog without one. *Clear* shows
+ * only while the block has the date, and always for a selection of blocks.
  *
  * On a phone it is a bottom sheet (`useDialogOrSheet`), in thumb reach.
  */
@@ -12,13 +13,52 @@ import { useTranslation } from 'react-i18next'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
 import { DateEditor } from '@/components/common/DateEditor'
 import { DialogBody } from '@/components/ui/dialog'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { parseISODate } from '@/stores/journal'
 
-const TITLE_KEYS: Partial<Record<DatePickerMode, string>> = {
+const TITLE_KEYS: Record<DatePickerMode, string> = {
+  date: 'datePicker.linkTitle',
   due: 'datePicker.dueTitle',
   schedule: 'datePicker.scheduledTitle',
+  'repeat-until': 'datePicker.repeatUntilTitle',
+}
+
+/** The picker beside `chip`. */
+function BesideChip({
+  chip,
+  name,
+  onClose,
+  children,
+}: {
+  chip: HTMLElement
+  name: string
+  onClose: () => void
+  children: React.ReactNode
+}): React.ReactElement {
+  const returnFocus = useReturnFocus(true, undefined, undefined)
+  return (
+    <Popover
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <PopoverAnchor virtualRef={{ current: chip }} />
+      <PopoverContent
+        align="start"
+        className="date-picker-popup w-auto"
+        aria-label={name}
+        data-testid="date-picker-popup"
+        data-editor-portal=""
+        {...returnFocus}
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 export function BlockDatePicker({
@@ -27,21 +67,25 @@ export function BlockDatePicker({
   onSelect,
   onClose,
   onClear,
-  clearable = false,
+  count,
+  anchor = null,
 }: {
-  /** Which date the picker edits; a due or scheduled date names the title. */
-  mode?: DatePickerMode
+  /** Which date the picker edits, for its title. */
+  mode: DatePickerMode
   /** The edited date the block already has (YYYY-MM-DD): selected, in view, and clearable. */
   value?: string | null
   onSelect: (day: Date | undefined) => void
   onClose: () => void
-  /** Removes `value`; offered only while there is one, or `clearable`. */
+  /** Removes `value`; offered only while there is one, or with a `count`. */
   onClear?: () => void
-  /** Offer *Clear* without a `value`: several blocks have no one date. */
-  clearable?: boolean
+  /** How many blocks get the date: they have no one `value`. */
+  count?: number
+  /** The chip it was opened from. */
+  anchor?: HTMLElement | null
 }): React.ReactElement {
   const { t } = useTranslation()
-  const title = t(TITLE_KEYS[mode ?? 'date'] ?? 'journal.datePickerLabel')
+  const title =
+    count === undefined ? t(TITLE_KEYS[mode]) : t('datePicker.selectionTitle', { count })
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description } = parts
 
@@ -49,9 +93,17 @@ export function BlockDatePicker({
     <DateEditor
       value={value}
       onPick={(date) => onSelect(parseISODate(date) ?? undefined)}
-      onClear={value === null && !clearable ? undefined : onClear}
+      onClear={value === null && count === undefined ? undefined : onClear}
     />
   )
+
+  if (anchor !== null && !parts.isMobile) {
+    return (
+      <BesideChip chip={anchor} name={title} onClose={onClose}>
+        {body}
+      </BesideChip>
+    )
+  }
 
   return (
     <Root

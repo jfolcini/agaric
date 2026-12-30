@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
 import {
-  activeDialog,
   activeMenu,
   emitMockEvent,
   expect,
@@ -72,8 +71,7 @@ export async function runSlashCommand(page: Page, query: string, option: string)
 
 /** Pick the ISO day `isoDay` in the open date picker and wait for the picker to close. */
 export async function pickDate(page: Page, isoDay: string): Promise<void> {
-  const picker = activeDialog(page)
-  await expect(picker).toHaveAttribute('data-testid', 'date-picker-popup')
+  const picker = page.getByTestId('date-picker-popup')
   await picker.locator(`[role="gridcell"][data-day="${isoDay}"]`).getByRole('button').click()
   await expect(picker).toBeHidden()
 }
@@ -152,4 +150,20 @@ export async function expectToastCloseInside(toast: Locator): Promise<void> {
   expect(close.y + close.height).toBeLessThanOrEqual(t.y + t.height)
   expect(close.x).toBeGreaterThanOrEqual(title.x + title.width)
   expect(Math.abs(close.y + close.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(1)
+}
+
+/** `overlay` stands right under or over the control that was at `at`, its left edge on the control's. */
+export async function expectBeside(
+  overlay: Locator,
+  at: { x: number; y: number; width: number; height: number } | null,
+): Promise<void> {
+  if (at === null) throw new Error('the control is not shown')
+  await expect
+    .poll(async () => {
+      const box = await overlay.boundingBox()
+      if (box === null) return null
+      const gap = Math.max(box.y - at.y - at.height, at.y - box.y - box.height)
+      return { aligned: Math.abs(box.x - at.x) <= 8, near: Math.abs(gap) <= 12 }
+    })
+    .toEqual({ aligned: true, near: true })
 }

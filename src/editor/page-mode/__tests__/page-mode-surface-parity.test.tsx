@@ -288,6 +288,7 @@ describe('the block menu', () => {
         cyclePriority: vi.fn(),
         cyclePriorities: vi.fn(),
         openDatePicker: vi.fn(),
+        setDueDate: vi.fn(),
         openPropertyDrawer: vi.fn(),
         openHistory: vi.fn(),
         openMoveToPage: vi.fn(),

@@ -3768,7 +3768,7 @@ describe('SortableBlock due date chip click-to-edit', () => {
       expect(chip).toBeInTheDocument()
       await user.click(chip)
 
-      expect(onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_1', mode)
+      expect(onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_1', mode, chip)
     },
   )
 

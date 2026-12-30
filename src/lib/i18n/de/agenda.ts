@@ -113,6 +113,10 @@ export const agenda: Record<string, string> = {
   'datePicker.typed': '{{date}} · Enter',
   'datePicker.dueTitle': 'Fälligkeitsdatum',
   'datePicker.scheduledTitle': 'Geplantes Datum',
+  'datePicker.repeatUntilTitle': 'Wiederholen bis',
+  'datePicker.linkTitle': 'Link zu einem Tag',
+  'datePicker.selectionTitle_one': 'Fälligkeitsdatum für {{count}} Block',
+  'datePicker.selectionTitle_other': 'Fälligkeitsdatum für {{count}} Blöcke',
   'agenda.day.empty': 'Nichts geschrieben am {{date}}.',
   'agenda.day.addBlock': 'Block hinzufügen',
 }

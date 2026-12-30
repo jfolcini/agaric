@@ -49,6 +49,16 @@ describe('DateEditor', () => {
     expect(onPick.mock.calls).toEqual([['2026-05-20']])
   })
 
+  it.each([
+    ['its date', '2099-03-20', '2099-03-20'],
+    ['today', null, '2099-03-11'],
+  ])('the down arrow goes from the field to %s in the calendar', async (_, value, day) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
+    const { container } = render(<DateEditor value={value} onPick={onPick} />)
+    await userEvent.setup().type(field(), '{ArrowDown}')
+    expect(container.querySelector(`[data-day="${day}"] button`)).toHaveFocus()
+  })
+
   it('takes no press while it may be the second of the double click that opened it', () => {
     vi.useFakeTimers()
     render(<DateEditor value={null} onPick={onPick} />)

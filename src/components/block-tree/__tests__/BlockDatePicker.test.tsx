@@ -79,7 +79,7 @@ describe('BlockDatePicker', () => {
   // ── 1. Render test ──────────────────────────────────────────────────
 
   it('renders calendar and text input inside a Radix Dialog', () => {
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     // Calendar mock is present
     expect(screen.getByTestId('calendar-mock')).toBeInTheDocument()
@@ -90,22 +90,32 @@ describe('BlockDatePicker', () => {
 
     // Radix renders a dialog — look up by role. Radix auto-applies
     // aria-labelledby to the DialogTitle, so the accessible name comes from it.
-    const dialog = screen.getByRole('dialog', { name: 'Date picker' })
+    const dialog = screen.getByRole('dialog', { name: 'Link to a day' })
     expect(dialog).toBeInTheDocument()
   })
 
-  it('shows one visible "Date picker" title instead of a hidden title plus a muted label', () => {
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+  it.each([
+    ['date', 'Link to a day'],
+    ['due', 'Due date'],
+    ['schedule', 'Scheduled date'],
+    ['repeat-until', 'Repeat until'],
+  ] as const)('for %s it is called "%s"', (mode, name) => {
+    render(<BlockDatePicker mode={mode} onSelect={onSelect} onClose={onClose} />)
+    expect(screen.getByRole('dialog', { name })).toBeInTheDocument()
+  })
 
-    expect(screen.getAllByText('Date picker')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: 'Date picker' })).not.toHaveClass('sr-only')
+  it('shows one visible title instead of a hidden title plus a muted label', () => {
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
+
+    expect(screen.getAllByText('Link to a day')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Link to a day' })).not.toHaveClass('sr-only')
   })
 
   // ── 2. Escape key closes picker (via Radix) ────────────────────────
 
   it('calls onClose when Escape is pressed (Radix onOpenChange)', async () => {
     const user = userEvent.setup()
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     await user.keyboard('{Escape}')
 
@@ -118,7 +128,7 @@ describe('BlockDatePicker', () => {
     mockParseDate.mockReturnValue('2025-03-15')
     const user = userEvent.setup()
 
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     const input = screen.getByRole('textbox', { name: 'Type a date' })
     await user.type(input, '2025-03-15')
@@ -130,7 +140,7 @@ describe('BlockDatePicker', () => {
     mockParseDate.mockReturnValue(null)
     const user = userEvent.setup()
 
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     const input = screen.getByRole('textbox', { name: 'Type a date' })
     expect(input).toHaveAttribute('aria-invalid', 'false')
@@ -146,7 +156,7 @@ describe('BlockDatePicker', () => {
   it('calls onSelect when a calendar date is clicked', async () => {
     const user = userEvent.setup()
 
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     const dayButton = screen.getByTestId('calendar-day-15')
     await user.click(dayButton)
@@ -158,7 +168,7 @@ describe('BlockDatePicker', () => {
   // ── 5. Axe accessibility audit ─────────────────────────────────────
 
   it('has no a11y violations', async () => {
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
     // Audit the whole document.body because Radix portals content outside
     // the component's container.
     const results = await axe(document.body)
@@ -168,7 +178,7 @@ describe('BlockDatePicker', () => {
   // ── 6. Focus auto-capture on mount ─────────────────────────────────
 
   it('auto-focuses the text input on mount', () => {
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     const input = screen.getByRole('textbox', { name: 'Type a date' })
     expect(document.activeElement).toBe(input)
@@ -177,11 +187,11 @@ describe('BlockDatePicker', () => {
   // ── 7. Radix Dialog semantics ──────────────────────────────────────
 
   it('Radix Dialog renders a close button (part of DialogContent)', () => {
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     // The Radix DialogContent includes a close button for mouse users.
     // It's rendered as a button inside the dialog.
-    const dialog = screen.getByRole('dialog', { name: 'Date picker' })
+    const dialog = screen.getByRole('dialog', { name: 'Link to a day' })
     // Inside the dialog there is at least one button (the close button
     // and our calendar-day mock)
     const buttons = dialog.querySelectorAll('button')
@@ -203,7 +213,7 @@ describe('BlockDatePicker', () => {
           <button type="button" data-testid="trigger">
             Open
           </button>
-          {isOpen && <BlockDatePicker onSelect={vi.fn()} onClose={handleClose} />}
+          {isOpen && <BlockDatePicker mode="date" onSelect={vi.fn()} onClose={handleClose} />}
         </div>
       )
     }
@@ -211,7 +221,7 @@ describe('BlockDatePicker', () => {
     const { rerender } = render(<Harness />)
 
     // Dialog is visible
-    expect(screen.getByRole('dialog', { name: 'Date picker' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Link to a day' })).toBeInTheDocument()
 
     // Close via Escape (Radix internal behavior → onOpenChange → onClose)
     await user.keyboard('{Escape}')
@@ -220,7 +230,7 @@ describe('BlockDatePicker', () => {
 
     // After parent re-renders with isOpen=false, the dialog should unmount
     rerender(<Harness />)
-    expect(screen.queryByRole('dialog', { name: 'Date picker' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Link to a day' })).not.toBeInTheDocument()
   })
 
   // ── Focus on close ────────────────────────────────────────────────
@@ -233,6 +243,7 @@ describe('BlockDatePicker', () => {
         <input aria-label="Elsewhere" />
         {open && (
           <BlockDatePicker
+            mode="date"
             onSelect={vi.fn()}
             onClose={() => {
               setOpen(false)
@@ -273,11 +284,60 @@ describe('BlockDatePicker', () => {
     expect(refocused).not.toHaveBeenCalled()
   })
 
+  // ── Beside a chip ─────────────────────────────────────────────────
+
+  function OpenedFromChip() {
+    const [chip, setChip] = useState<HTMLElement | null>(null)
+    return (
+      <>
+        <button type="button" onClick={(e) => setChip(chip ? null : e.currentTarget)}>
+          Chip
+        </button>
+        {chip && (
+          <BlockDatePicker
+            mode="due"
+            anchor={chip}
+            onSelect={onSelect}
+            onClose={() => setChip(null)}
+          />
+        )}
+      </>
+    )
+  }
+
+  it('from a chip it opens beside it, without a heading or a dimmed page, and gives the focus back', async () => {
+    const user = userEvent.setup()
+    render(<OpenedFromChip />)
+    const chip = screen.getByRole('button', { name: 'Chip' })
+    await user.click(chip)
+
+    const popover = await screen.findByRole('dialog', { name: 'Due date' })
+    expect(popover).toHaveAttribute('data-slot', 'popover-content')
+    expect(popover).toHaveAttribute('data-editor-portal')
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Type a date' })).toHaveFocus()
+    expect(await axe(popover)).toHaveNoViolations()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(popover).not.toBeInTheDocument())
+    await waitFor(() => expect(chip).toHaveFocus())
+  })
+
+  it('a second press on the chip closes it', async () => {
+    const user = userEvent.setup()
+    render(<OpenedFromChip />)
+    const chip = screen.getByRole('button', { name: 'Chip' })
+    await user.click(chip)
+    await screen.findByRole('dialog')
+    await user.click(chip)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   // ── 9. Tab cycles interactive elements inside the dialog ───────────
 
   it('Tab cycles through focusable elements inside the dialog', async () => {
     const user = userEvent.setup()
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     // First focusable — text input
     const input = screen.getByRole('textbox', { name: 'Type a date' })
@@ -288,7 +348,7 @@ describe('BlockDatePicker', () => {
     await user.tab()
     expect(document.activeElement).not.toBe(document.body)
     // After tabbing, focus must still be inside the dialog
-    const dialog = screen.getByRole('dialog', { name: 'Date picker' })
+    const dialog = screen.getByRole('dialog', { name: 'Link to a day' })
     expect(dialog.contains(document.activeElement)).toBe(true)
   })
 })
@@ -308,9 +368,9 @@ describe('BlockDatePicker on a phone', () => {
   })
 
   it('opens as a sheet that keeps the editor-portal marker', async () => {
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
-    const sheet = screen.getByRole('dialog', { name: 'Date picker' })
+    const sheet = screen.getByRole('dialog', { name: 'Link to a day' })
     expect(sheet).toHaveAttribute('data-slot', 'sheet-content')
     expect(sheet).toHaveAttribute('data-testid', 'date-picker-popup')
     expect(sheet).toHaveAttribute('data-editor-portal')
@@ -318,10 +378,20 @@ describe('BlockDatePicker on a phone', () => {
     expect(await axe(sheet)).toHaveNoViolations()
   })
 
+  it('is a sheet from a chip too', () => {
+    render(
+      <BlockDatePicker mode="due" anchor={document.body} onSelect={onSelect} onClose={onClose} />,
+    )
+    expect(screen.getByRole('dialog', { name: 'Due date' })).toHaveAttribute(
+      'data-slot',
+      'sheet-content',
+    )
+  })
+
   it('a typed date selects it on Enter, and Escape closes', async () => {
     mockParseDate.mockReturnValue('2025-03-15')
     const user = userEvent.setup()
-    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+    render(<BlockDatePicker mode="date" onSelect={onSelect} onClose={onClose} />)
 
     await user.type(screen.getByRole('textbox', { name: 'Type a date' }), 'mar 15{Enter}')
     expect(onSelect).toHaveBeenCalledWith(new Date(2025, 2, 15))

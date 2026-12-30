@@ -112,6 +112,11 @@ export const agenda: Record<string, string> = {
   'datePicker.typed': '{{date}} · Enter',
   'datePicker.dueTitle': 'Data de vencimento',
   'datePicker.scheduledTitle': 'Data agendada',
+  'datePicker.repeatUntilTitle': 'Repetir até',
+  'datePicker.linkTitle': 'Link para um dia',
+  'datePicker.selectionTitle_one': 'Data de vencimento de {{count}} bloco',
+  'datePicker.selectionTitle_many': 'Data de vencimento de {{count}} blocos',
+  'datePicker.selectionTitle_other': 'Data de vencimento de {{count}} blocos',
   'agenda.day.empty': 'Nada escrito em {{date}}.',
   'agenda.day.addBlock': 'Adicionar bloco',
 }

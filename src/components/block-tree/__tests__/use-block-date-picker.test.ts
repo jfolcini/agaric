@@ -299,6 +299,30 @@ describe('useBlockDatePicker opened from a date chip', () => {
     ])
   })
 
+  it('stands beside the chip, which pressed again closes it', () => {
+    const { result } = renderHook(() => useBlockDatePicker(makeDefaultParams()), { wrapper })
+    const [chip, other] = [document.createElement('button'), document.createElement('button')]
+
+    act(() => result.current.openDatePickerFor('BLOCK_2', 'due', chip))
+    expect(result.current.datePickerAnchor).toBe(chip)
+    act(() => result.current.openDatePickerFor('BLOCK_2', 'schedule', other))
+    expect(result.current.datePickerAnchor).toBe(other)
+    act(() => result.current.openDatePickerFor('BLOCK_2', 'schedule', other))
+    expect(result.current.datePickerOpen).toBe(false)
+    expect(result.current.datePickerAnchor).toBeNull()
+  })
+
+  it("sets a block's due date without the picker", async () => {
+    const { result } = renderHook(() => useBlockDatePicker(makeDefaultParams()), { wrapper })
+    const due = () => pageStore.getState().blocks.map((b) => b.due_date)
+
+    await act(() => result.current.setDueDate('BLOCK_2', '2025-01-15'))
+    expect(due()).toEqual([null, '2025-01-15'])
+    await act(() => result.current.setDueDate('BLOCK_2', null))
+    expect(due()).toEqual([null, null])
+    expect(result.current.datePickerOpen).toBe(false)
+  })
+
   it("forgets the chip's block once the picker closes", async () => {
     const params = makeDefaultParams({ focusedBlockId: 'BLOCK_1' })
     const { result } = renderHook(() => useBlockDatePicker(params), { wrapper })
@@ -863,11 +887,12 @@ describe('useBlockDatePicker says what it did', () => {
   }
   beforeEach(() => pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', ...DATES })] }))
 
-  it('names the scheduled day', async () => {
-    await pick('schedule')
-    expect(vi.mocked(announce).mock.calls).toEqual([
-      [t('announce.scheduledDateSet', { date: '2025-03-10' })],
-    ])
+  it.each([
+    ['schedule', 'Scheduled date set to Monday, March 10, 2025'],
+    ['due', 'Due date set to Monday, March 10, 2025'],
+  ] as const)('names the %s day in words', async (mode, said) => {
+    await pick(mode)
+    expect(vi.mocked(announce).mock.calls).toEqual([[said]])
   })
 
   it('names the day a repeat ends', async () => {
@@ -875,11 +900,6 @@ describe('useBlockDatePicker says what it did', () => {
     expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe(
       t('blockTree.repeatUntilMessage', { date: '2025-03-10' }),
     )
-  })
-
-  it('does not say a due date was cleared when one was set', async () => {
-    await pick('due')
-    expect(announce).not.toHaveBeenCalledWith(t('announce.dateCleared'))
   })
 
   it.each([

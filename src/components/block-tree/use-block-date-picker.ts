@@ -9,6 +9,7 @@ import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { formatFullDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -49,8 +50,15 @@ export interface UseBlockDatePickerReturn {
   datePickerCursorPos: RefObject<number | undefined>
   setDatePickerOpen: (open: boolean) => void
   setDatePickerMode: (mode: DatePickerMode) => void
-  /** Open the picker for `blockId` instead of the focused block (a date chip, page mode's `/due`). */
-  openDatePickerFor: (blockId: string, mode: DatePickerMode) => void
+  /**
+   * Open the picker for `blockId` instead of the focused block (a date chip, page mode's `/due`),
+   * beside `anchor` where one is given; pressed again, that closes it.
+   */
+  openDatePickerFor: (blockId: string, mode: DatePickerMode, anchor?: HTMLElement) => void
+  /** What the open picker stands beside: the chip it was opened from. */
+  datePickerAnchor: HTMLElement | null
+  /** Set the due date of `blockId`, or clear it with `null`, without the picker. */
+  setDueDate: (blockId: string, date: string | null) => Promise<void>
   handleDatePick: (d: Date) => Promise<void>
   /** The due or scheduled date the open picker edits, if the block has one. */
   datePickerValue: string | null
@@ -112,6 +120,19 @@ function formatLegacyDate(d: Date): string {
 /** What writing a due or scheduled date needs: the date itself is the writer's argument. */
 type DateWriteContext = Pick<DatePickContext, 'blockId' | 'rootParentId' | 'pageStore' | 't'>
 
+/** Tell a screen reader the day that was set, in words, or that there is none now. */
+function announceDate(
+  t: TFn,
+  key: 'announce.dueDateSet' | 'announce.scheduledDateSet',
+  date: string | null,
+): void {
+  announce(
+    date === null
+      ? t('announce.dateCleared')
+      : t(key, { date: formatFullDate(new Date(`${date}T00:00`)) }),
+  )
+}
+
 /** Set the block's due date, or clear it with `null`. */
 async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise<void> {
   const { blockId } = ctx
@@ -126,7 +147,7 @@ async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise
     },
     commit: () => {
       notifyUndo(ctx.rootParentId)
-      if (date === null) announce(ctx.t('announce.dateCleared'))
+      announceDate(ctx.t, 'announce.dueDateSet', date)
     },
   }))
 }
@@ -169,11 +190,7 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
     },
     commit: () => {
       notifyUndo(ctx.rootParentId)
-      announce(
-        date === null
-          ? ctx.t('announce.dateCleared')
-          : ctx.t('announce.scheduledDateSet', { date }),
-      )
+      announceDate(ctx.t, 'announce.scheduledDateSet', date)
     },
   }))
 }
@@ -296,18 +313,28 @@ export function useBlockDatePicker({
   // for, which need not be the focused one. Every other opener acts on
   // the focused block, so any other open or close drops it.
   const [chipBlockId, setChipBlockId] = useState<string | null>(null)
+  const [datePickerAnchor, setAnchor] = useState<HTMLElement | null>(null)
   const datePickerCursorPos = useRef<number | undefined>(undefined)
 
   const setDatePickerOpen = useCallback((open: boolean) => {
     setChipBlockId(null)
+    setAnchor(null)
     setOpen(open)
   }, [])
 
-  const openDatePickerFor = useCallback((blockId: string, mode: DatePickerMode) => {
-    setChipBlockId(blockId)
-    setDatePickerMode(mode)
-    setOpen(true)
-  }, [])
+  const openDatePickerFor = useCallback(
+    (blockId: string, mode: DatePickerMode, anchor?: HTMLElement) => {
+      if (anchor !== undefined && anchor === datePickerAnchor) {
+        setDatePickerOpen(false)
+        return
+      }
+      setChipBlockId(blockId)
+      setAnchor(anchor ?? null)
+      setDatePickerMode(mode)
+      setOpen(true)
+    },
+    [datePickerAnchor, setDatePickerOpen],
+  )
 
   // Invariant — `handleDatePick` reads the editor through this ref, so it is not
   // rebuilt whenever the handle changes. Block mode's handle is created once per
@@ -351,6 +378,12 @@ export function useBlockDatePicker({
     ],
   )
 
+  const setDueDate = useCallback(
+    (blockId: string, date: string | null) =>
+      writeDueDate({ blockId, rootParentId, pageStore, t: tRef.current }, date),
+    [rootParentId, pageStore],
+  )
+
   const blockDate = BLOCK_DATES[datePickerMode]
   const pickerBlockId = chipBlockId ?? focusedBlockId
   const datePickerValue = useStore(pageStore, (s) =>
@@ -375,6 +408,8 @@ export function useBlockDatePicker({
     setDatePickerOpen,
     setDatePickerMode,
     openDatePickerFor,
+    datePickerAnchor,
+    setDueDate,
     handleDatePick,
     datePickerValue,
     clearPickerDate,

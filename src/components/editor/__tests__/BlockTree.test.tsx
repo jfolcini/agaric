@@ -2987,7 +2987,7 @@ describe('BlockTree repeat end-condition commands', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: 'Date picker' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Repeat until' })).toBeInTheDocument()
     })
   })
 

@@ -227,10 +227,15 @@ export const agenda: Record<string, string> = {
   // Translators: Line under a date input: the date it understood, then the key that applies it.
   'datePicker.typed': '{{date}} · Enter',
 
-  // Translators: Title of the date-picker dialog for a block's due date (deadline) or scheduled
-  // date (planned start).
+  // Translators: Title of the date-picker dialog, for what it sets: a block's due date (deadline;
+  // also a row of the block menu) or scheduled date (planned start), the last day a repeating task
+  // falls on, a link to a day's page in the text, or the due date of the selected blocks.
   'datePicker.dueTitle': 'Due date',
   'datePicker.scheduledTitle': 'Scheduled date',
+  'datePicker.repeatUntilTitle': 'Repeat until',
+  'datePicker.linkTitle': 'Link to a day',
+  'datePicker.selectionTitle_one': 'Due date for {{count}} block',
+  'datePicker.selectionTitle_other': 'Due date for {{count}} blocks',
 
   // Translators: A Journal day that has no blocks yet: screen-reader-only text and the "+" button
   // that adds the first block (screen-reader label and tooltip); {{date}} = the day's title, a

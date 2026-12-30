@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { PropertyChip } from '@/components/properties/PropertyChip'
 import { useRefTitle, useRefTitles } from '@/components/properties/useRefTitle'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
+import { formatCompactDate } from '@/lib/date-utils'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 
 interface InlinePropertyChipProps {
@@ -94,7 +95,7 @@ export function InlinePropertyChip({
   return (
     <PropertyChip
       propKey={key}
-      value={kind === 'date' ? formatDatetimeForDisplay(value) : value}
+      value={kind === 'date' ? formatCompactDate(formatDatetimeForDisplay(value)) : value}
       onClick={readOnly ? undefined : () => onEditProp({ key, value })}
       onKeyClick={onKeyClick}
       unfit={unfit}
