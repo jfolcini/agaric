@@ -264,13 +264,8 @@ export class PageGrip {
    * the like (`endsClosed`), it writes on.
    */
   private readonly pressBeside = (event: MouseEvent): void => {
-    const { target } = event
     const { view } = this
-    const inLane =
-      target instanceof Element &&
-      target.hasAttribute('data-page-block') &&
-      event.clientX < target.getBoundingClientRect().left
-    if (!inLane && target !== view.dom) return
+    if (!isBesideText(view, event)) return
     event.preventDefault()
     const pressed = event.button === 0 ? this.nearestLine(event) : null
     if (pressed === null) return
@@ -383,6 +378,16 @@ export class PageGrip {
       new CustomEvent<GripMenuDetail>(GRIP_MENU, { detail: { blockId, grip: this.button } }),
     )
   }
+}
+
+/** Whether the pointer is in a block's lane beside the grip, or between two blocks: `pressBeside` answers there. */
+export function isBesideText(view: EditorView, { target, clientX }: MouseEvent): boolean {
+  if (target === view.dom) return true
+  return (
+    target instanceof Element &&
+    target.hasAttribute('data-page-block') &&
+    clientX < target.getBoundingClientRect().left
+  )
 }
 
 /** `turned`: the block has just folded or unfolded, so the glyph turns into place (`index.css`). */

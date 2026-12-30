@@ -26,7 +26,7 @@ import { Selection, type Transaction } from '@tiptap/pm/state'
 import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tiptap/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
+import { CARET_PROPS } from '@/editor/caret-props'
 import {
   equationAt,
   posAtTextPoint,
@@ -87,6 +87,7 @@ import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
+import { type HeldSelection, heldIn } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { openMathSource, selectedMath } from '@/editor/selected-math'
@@ -161,23 +162,7 @@ const EDITOR_PROPS = {
     spellcheck: 'true',
     inputmode: 'text',
   },
-  // The cursor scrolls into view above the toolbar pinned on touch, not under it.
-  scrollThreshold: {
-    top: 0,
-    right: 0,
-    left: 0,
-    get bottom() {
-      return pinnedToolbarCover()
-    },
-  },
-  scrollMargin: {
-    top: 5,
-    right: 5,
-    left: 5,
-    get bottom() {
-      return 5 + pinnedToolbarCover()
-    },
-  },
+  ...CARET_PROPS,
 } as const
 
 const INITIAL_CONTENT: Content = { type: 'doc', content: [{ type: 'paragraph' }] }
@@ -813,10 +798,11 @@ export interface MountOptions {
    * Where to place the caret after the mount focuses the editor.
    * `'end'` → end of the document (e.g. Backspace-delete landing in the
    * previous block); `'start'` → start; a `TextPoint` → where a click on the
-   * static block landed; a `TextSpan` → that text selected. Omitted → TipTap's default focus behaviour
+   * static block landed; a `TextSpan` → that text selected; a `HeldSelection` → the
+   * selection held from the document this one replaces. Omitted → TipTap's default focus behaviour
    * (restore previous selection / document start).
    */
-  cursorPlacement?: 'start' | 'end' | TextPoint | TextSpan | undefined
+  cursorPlacement?: 'start' | 'end' | TextPoint | TextSpan | HeldSelection | undefined
 }
 
 export interface RovingEditorHandle {
@@ -1269,9 +1255,11 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       const placement = opts?.cursorPlacement ?? null
       let equation: number | null = null
       if (typeof placement !== 'object' || placement === null) editor.commands.focus(placement)
-      else if ('from' in placement) {
-        const span = posOfSpan(editor.state.doc, placement)
-        editor.chain().focus(span.from).setTextSelection(span).run()
+      else if ('from' in placement || 'anchor' in placement) {
+        const { doc } = editor.state
+        const span = 'from' in placement ? posOfSpan(doc, placement) : heldIn(doc, placement)
+        if (span === null) editor.commands.focus('end')
+        else editor.chain().focus(span.from).setTextSelection(span).run()
       } else {
         equation = equationAt(editor.state.doc, placement)
         if (equation === null) editor.commands.focus(posAtTextPoint(editor.state.doc, placement))

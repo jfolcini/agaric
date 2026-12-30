@@ -161,6 +161,20 @@ describe('toggleCodeBlockSafely', () => {
     editor.destroy()
   })
 
+  it('leaves the caret between the letters of a line that has some', () => {
+    const { editor, cleanup } = makeRealEditor({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one two' }] }],
+    })
+    editor.commands.setTextSelection(4)
+
+    toggleCodeBlockSafely(editor)
+
+    expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock')
+    expect(editor.state.selection.head).toBe(4)
+    cleanup()
+  })
+
   it('passes the language attribute through to toggleCodeBlock', () => {
     const { editor, calls } = makeMockEditor()
 
@@ -239,21 +253,20 @@ describe('toggleCodeBlockSafely', () => {
       }
     })
 
-    it('still re-anchors into the code block on a single-node doc (upstream regression pin)', () => {
+    it('re-anchors into the code block on an emptied single-node doc (upstream regression pin)', () => {
       const { editor, cleanup } = makeRealEditor({
         type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'solo' }] }],
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: '/code' }] }],
       })
       try {
-        editor.commands.setTextSelection(3)
+        editor.commands.deleteRange({ from: 1, to: 6 })
 
         toggleCodeBlockSafely(editor)
 
-        const { $from, empty } = editor.state.selection
-        expect($from.parent.type.name).toBe('codeBlock')
-        // Doc-end re-anchor: caret sits at the END of the (only) code block.
-        expect(empty).toBe(true)
-        expect($from.parentOffset).toBe($from.parent.content.size)
+        editor.commands.insertContent('typed')
+        expect(editor.state.doc.childCount).toBe(1)
+        expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock')
+        expect(editor.state.doc.firstChild?.textContent).toBe('typed')
       } finally {
         cleanup()
       }

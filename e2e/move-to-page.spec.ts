@@ -146,7 +146,8 @@ test.describe('Move to page @editor @pages', () => {
     const dialog = await expectWindow(page)
     await pick(page, dialog, 'Brand new', 'Create page “Brand new”')
 
-    await expect(texts(page)).toHaveText(['one', 'three', 'four'])
+    await expect(texts(page)).toHaveText(['one', 'four'])
+    await expect(page.locator('[data-testid="block-editor"]')).toHaveText('three')
     await openPage(page, 'Brand new')
     await expect(texts(page)).toHaveText(['two, edited'])
   })

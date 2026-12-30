@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
 import { textPointAtLine } from '@/editor/click-caret'
 import { shouldSplitOnBlur } from '@/editor/content-delta'
+import { type HeldSelection, holdSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
 import { getSelectionProbe } from '@/editor/pm-selection-probe'
 import type { DocNode } from '@/editor/types'
@@ -197,10 +198,11 @@ function planChildReparent(
   return { childIds, newIndex }
 }
 
-/** The focused editor's markdown and the content it was mounted with. */
+/** The focused editor's markdown, the content it was mounted with, and what is selected in it. */
 interface EditorCapture {
   content: string
   loaded: string
+  selection: HeldSelection | null
 }
 
 export interface UseBlockActionOrchestrationParams {
@@ -255,7 +257,7 @@ export interface UseBlockActionOrchestrationParams {
   handleFlush: () => string | null
   /**
    * Page store API, read for the post-flush remount baseline (see
-   * {@link useBlockActionOrchestration}'s `remountBaseline`).
+   * {@link useBlockActionOrchestration}'s `remount`).
    */
   pageStore: ReturnType<typeof usePageBlockStoreApi>
   remove: (id: string, options?: DeleteBlockOptions) => Promise<unknown>
@@ -659,30 +661,34 @@ export function useBlockActionOrchestration({
   )
 
   /**
-   * What the focused editor holds right before a flush: its markdown, and the
+   * What the focused editor holds right before a flush: its markdown, the
    * content it was mounted with, which the flush's split decision compares it
-   * against and `unmount()` resets.
+   * against, and its selection; `unmount()` resets all three.
    */
-  const captureEditor = useCallback(
-    (): EditorCapture => ({
-      content: rovingEditorRef.current.getMarkdown?.() ?? '',
-      loaded: rovingEditorRef.current.originalMarkdown,
-    }),
-    [],
-  )
+  const captureEditor = useCallback((): EditorCapture => {
+    const { editor, getMarkdown, originalMarkdown } = rovingEditorRef.current
+    return {
+      content: getMarkdown?.() ?? '',
+      loaded: originalMarkdown,
+      selection: editor === null ? null : holdSelection(editor.state.doc, editor.state.selection),
+    }
+  }, [])
 
   /**
-   * What the restructure handlers remount with after `handleFlush()`. A capture
-   * that added blocks was split: `splitBlock` wrote line 1 into the store
-   * synchronously, so remounting the full capture would re-commit lines 2..N
-   * that now exist as siblings. The `?? content` covers a block another page's
-   * store owns (an embed), which the flush leaves unsplit.
+   * Give a restructured block its editor back after `handleFlush()`, with what
+   * was selected in it. A capture that added blocks was split: `splitBlock`
+   * wrote line 1 into the store synchronously, so remounting the full capture
+   * would re-commit lines 2..N that now exist as siblings. The `?? content`
+   * covers a block another page's store owns (an embed), which the flush leaves
+   * unsplit.
    */
-  const remountBaseline = useCallback(
-    (blockId: string, { content, loaded }: EditorCapture): string =>
-      shouldSplitOnBlur(content, loaded)
+  const remount = useCallback(
+    (blockId: string, { content, loaded, selection }: EditorCapture): void => {
+      const text = shouldSplitOnBlur(content, loaded)
         ? (pageStore.getState().blocksById.get(blockId)?.content ?? content)
-        : content,
+        : content
+      rovingEditorRef.current.mount(blockId, text, { cursorPlacement: selection ?? undefined })
+    },
     [pageStore],
   )
 
@@ -740,12 +746,10 @@ export function useBlockActionOrchestration({
         t,
         'announce.blockIndented',
       )
-      if (content !== null) {
-        rovingEditorRef.current.mount(id, remountBaseline(id, content))
-      }
+      if (content !== null) remount(id, content)
       return result
     },
-    [captureEditor, handleFlush, indent, remountBaseline, t],
+    [captureEditor, handleFlush, indent, remount, t],
   )
 
   const handleDedentById = useCallback(
@@ -760,12 +764,10 @@ export function useBlockActionOrchestration({
         t,
         'announce.blockDedented',
       )
-      if (content !== null) {
-        rovingEditorRef.current.mount(id, remountBaseline(id, content))
-      }
+      if (content !== null) remount(id, content)
       return result
     },
-    [captureEditor, dedent, handleFlush, remountBaseline, t],
+    [captureEditor, dedent, handleFlush, remount, t],
   )
 
   const handleMoveUpById = useCallback(
@@ -781,12 +783,10 @@ export function useBlockActionOrchestration({
         'announce.blockMovedUp',
         () => scrollBlockIntoView(id),
       )
-      if (content !== null) {
-        rovingEditorRef.current.mount(id, remountBaseline(id, content))
-      }
+      if (content !== null) remount(id, content)
       return result
     },
-    [captureEditor, handleFlush, moveUp, remountBaseline, t],
+    [captureEditor, handleFlush, moveUp, remount, t],
   )
 
   const handleMoveDownById = useCallback(
@@ -802,12 +802,10 @@ export function useBlockActionOrchestration({
         'announce.blockMovedDown',
         () => scrollBlockIntoView(id),
       )
-      if (content !== null) {
-        rovingEditorRef.current.mount(id, remountBaseline(id, content))
-      }
+      if (content !== null) remount(id, content)
       return result
     },
-    [captureEditor, handleFlush, moveDown, remountBaseline, t],
+    [captureEditor, handleFlush, moveDown, remount, t],
   )
 
   // Until Enter's create lands the backend does not have the block it focused,
@@ -845,7 +843,7 @@ export function useBlockActionOrchestration({
     // Announce on resolution: a no-op (already at outermost level) or a backend
     // rejection must not announce a phantom "indented".
     void announceMoveResult(indent(blockId), t, 'announce.blockIndented')
-    rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
+    remount(blockId, content)
   }, [
     afterEnterSettles,
     captureEditor,
@@ -853,7 +851,7 @@ export function useBlockActionOrchestration({
     handleFlush,
     handleIndentById,
     indent,
-    remountBaseline,
+    remount,
     t,
   ])
 
@@ -864,7 +862,7 @@ export function useBlockActionOrchestration({
     const content = captureEditor()
     handleFlush()
     void announceMoveResult(dedent(blockId), t, 'announce.blockDedented')
-    rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
+    remount(blockId, content)
   }, [
     afterEnterSettles,
     captureEditor,
@@ -872,7 +870,7 @@ export function useBlockActionOrchestration({
     handleFlush,
     handleDedentById,
     dedent,
-    remountBaseline,
+    remount,
     t,
   ])
 
@@ -887,7 +885,7 @@ export function useBlockActionOrchestration({
     void announceMoveResult(moveUp(blockId), t, 'announce.blockMovedUp', () =>
       scrollBlockIntoView(blockId),
     )
-    rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
+    remount(blockId, content)
   }, [
     afterEnterSettles,
     captureEditor,
@@ -895,7 +893,7 @@ export function useBlockActionOrchestration({
     handleFlush,
     handleMoveUpById,
     moveUp,
-    remountBaseline,
+    remount,
     t,
   ])
 
@@ -908,7 +906,7 @@ export function useBlockActionOrchestration({
     void announceMoveResult(moveDown(blockId), t, 'announce.blockMovedDown', () =>
       scrollBlockIntoView(blockId),
     )
-    rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
+    remount(blockId, content)
   }, [
     afterEnterSettles,
     captureEditor,
@@ -916,7 +914,7 @@ export function useBlockActionOrchestration({
     handleFlush,
     handleMoveDownById,
     moveDown,
-    remountBaseline,
+    remount,
     t,
   ])
 

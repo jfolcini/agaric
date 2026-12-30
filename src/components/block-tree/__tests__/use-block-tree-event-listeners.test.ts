@@ -398,7 +398,9 @@ describe('useBlockTreeEventListeners', () => {
         }),
       )
       // The block is re-mounted with the new content (matches the slash path).
-      await vi.waitFor(() => expect(mount).toHaveBeenCalledWith('BLOCK_1', toText))
+      await vi.waitFor(() =>
+        expect(mount).toHaveBeenCalledWith('BLOCK_1', toText, { cursorPlacement: undefined }),
+      )
     })
 
     // TURN_INTO_BLOCK also writes the `listStyle` property the
