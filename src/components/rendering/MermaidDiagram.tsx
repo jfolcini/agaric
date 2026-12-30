@@ -174,16 +174,14 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   }
 
   if (error) {
+    const line = /\bline (\d+)/i.exec(error)?.[1]
     return (
       <Alert
         tone="error"
         data-testid="mermaid-error"
-        title={
-          <>
-            {t('mermaid.error')}: {error}
-          </>
-        }
+        title={line === undefined ? t('mermaid.error') : t('mermaid.errorOnLine', { line })}
       >
+        <p className="font-mono text-xs whitespace-pre-wrap">{error}</p>
         <ScrollArea orientation="horizontal" className="rounded-sm bg-muted text-foreground">
           <pre className="text-xs font-mono p-2">
             <code>{code}</code>
@@ -194,7 +192,8 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   }
 
   return (
-    <div className="group/diagram relative">
+    // On touch the Expand button always shows: in room of its own, off the diagram.
+    <div className="group/diagram relative coarse:pt-12">
       <ScrollArea
         ref={scrollRootRef}
         orientation="horizontal"

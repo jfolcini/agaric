@@ -156,6 +156,24 @@ export function DiagramViewer({
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{t('diagramViewer.description')}</DialogDescription>
 
+        <div className="flex shrink-0 flex-wrap items-center gap-2 p-4 pr-16">
+          <Button variant="outline" size="sm" onClick={copy} data-testid="diagram-viewer-copy">
+            <Copy className="h-4 w-4" aria-hidden="true" />
+            {copyLabel}
+          </Button>
+          {svg && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={download}
+              data-testid="diagram-viewer-download"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {t('diagramViewer.downloadSvg')}
+            </Button>
+          )}
+        </div>
+
         <div
           ref={setGestureArea}
           {...zoomPan.gestureHandlers}
@@ -173,24 +191,6 @@ export function DiagramViewer({
           >
             {children}
           </div>
-        </div>
-
-        <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2 pr-16">
-          <Button variant="outline" size="sm" onClick={copy} data-testid="diagram-viewer-copy">
-            <Copy className="h-4 w-4" aria-hidden="true" />
-            {copyLabel}
-          </Button>
-          {svg && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={download}
-              data-testid="diagram-viewer-download"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {t('diagramViewer.downloadSvg')}
-            </Button>
-          )}
         </div>
 
         <div className="absolute bottom-4 left-4 flex flex-col items-start gap-1">

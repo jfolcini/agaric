@@ -390,9 +390,10 @@ export const editor: Record<string, string> = {
   'editor.brokenRefTooltip': 'Broken ref — target block deleted',
 
   // Translators: footnote numbers in a block's text. footnoteLink = aria-label of the number,
-  // {{number}} = 1, 2, 3…; footnoteMissing = what a tap on a number whose text no block gives shows.
+  // {{number}} = 1, 2, 3…; footnoteBackLink = the same at the note itself; footnoteMissing = what a tap on a number whose text no block gives shows.
   // A footnote reference `[^label]`, shown as its number on the page.
   'editor.footnoteLink': 'Footnote {{number}}',
+  'editor.footnoteBackLink': 'Back to where footnote {{number}} is used',
   'editor.footnoteMissing': 'No block on this page defines this footnote',
 
   // Translators: errors about a block's attached files (toasts), and rename = aria-label of the
@@ -538,7 +539,8 @@ export const editor: Record<string, string> = {
   // toggle button on a diagram while editing; empty = message in an empty diagram.
   // Translators: error = heading followed by ": " and a technical message; no colon at the end.
   'mermaid.loading': 'Rendering diagram…',
-  'mermaid.error': 'Diagram error',
+  'mermaid.error': 'This diagram has a mistake',
+  'mermaid.errorOnLine': 'This diagram has a mistake on line {{line}}',
   'mermaid.label': 'Mermaid diagram',
   'mermaid.editSource': 'Edit source',
   'mermaid.showDiagram': 'Show diagram',

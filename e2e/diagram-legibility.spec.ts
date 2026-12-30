@@ -179,7 +179,9 @@ for (const width of ['phone', 'desktop'] as const) {
   })
 }
 
-test('a tall diagram is capped inline and shows the fade @editor @mobile', async ({ page }) => {
+test('a tall diagram is capped inline and shows the fade, and its viewer fits it under the buttons @editor @mobile', async ({
+  page,
+}) => {
   await openSeeded(page, 'desktop', [TALL_FLOWCHART])
   await expect(page.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible()
   const box = await page
@@ -187,6 +189,15 @@ test('a tall diagram is capped inline and shows the fade @editor @mobile', async
     .boundingBox()
   expect(box?.height).toBeLessThanOrEqual(VIEWPORTS.desktop.height * 0.7 + 1)
   await expect(page.getByTestId('mermaid-fade')).toBeVisible()
+
+  await page.setViewportSize(VIEWPORTS.phone)
+  await page.getByTestId('diagram-expand').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('diagram-viewer-zoom')).toBeVisible()
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  const copy = await boxOf(page.getByTestId('diagram-viewer-copy'))
+  const surface = await boxOf(page.getByTestId('diagram-viewer-surface'))
+  expect(surface.y).toBeGreaterThanOrEqual(copy.y + copy.height)
 })
 
 /**

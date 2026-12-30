@@ -8,7 +8,7 @@
  *  - a11y compliance
  */
 
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -315,6 +315,16 @@ describe('MermaidDiagram', () => {
     expect(errorEl.querySelector('code')?.textContent).toBe('invalid mermaid')
   })
 
+  it('says which line the mistake is on, the parser’s own words under it', async () => {
+    const words = 'Parse error on line 2:\n...TD; A--\n-----^\nExpecting LINK'
+    mockedRender.mockRejectedValue(new Error(words))
+    render(<MermaidDiagram code="graph TD; A--" />)
+
+    const error = await screen.findByTestId('mermaid-error')
+    expect(within(error).getByText('This diagram has a mistake on line 2')).toBeInTheDocument()
+    expect(error).toHaveTextContent('Expecting LINK')
+  })
+
   it('shows error state with non-Error rejection', async () => {
     mockedRender.mockRejectedValue('string error')
 
@@ -415,7 +425,8 @@ describe('MermaidDiagram', () => {
     await user.click(screen.getByRole('button', { name: 'Expand' }))
 
     const dialog = screen.getByRole('dialog')
-    const svg = dialog.querySelector('svg')
+    const surface = screen.getByTestId('diagram-viewer-surface')
+    const svg = surface.querySelector('svg')
     expect(svg).toHaveAttribute('width', '300')
     expect(svg).toHaveAttribute('height', '100')
     expect(svg?.getAttribute('style') ?? '').not.toContain('max-width')

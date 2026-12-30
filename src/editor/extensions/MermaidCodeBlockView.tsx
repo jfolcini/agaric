@@ -60,8 +60,13 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
       const pos = getPos()
       const nodeAt = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null
       const { from, to } = editor.state.selection
+      // A document just opened has its selection at its start, where nobody is writing yet.
       const inside =
-        nodeAt !== null && typeof pos === 'number' && from >= pos && to <= pos + nodeAt.nodeSize
+        editor.isFocused &&
+        nodeAt !== null &&
+        typeof pos === 'number' &&
+        from >= pos &&
+        to <= pos + nodeAt.nodeSize
       if (inside && !wasInside) setShowSource(true)
       wasInside = inside
     }
@@ -70,8 +75,10 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
     // selectionUpdate.
     syncToSelection()
     editor.on('selectionUpdate', syncToSelection)
+    editor.on('focus', syncToSelection)
     return () => {
       editor.off('selectionUpdate', syncToSelection)
+      editor.off('focus', syncToSelection)
     }
   }, [editor, getPos, language])
 
@@ -111,7 +118,7 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
           // contentEditable=false so the toggle button itself is never part of
           // the editable surface / selection.
           contentEditable={false}
-          className="font-sans text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline focus-ring-visible"
+          className="font-sans text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline focus-ring-visible touch-hit-area"
           data-testid="mermaid-toggle-source"
           aria-pressed={showSource}
           // preventDefault on mousedown so clicking the toggle does NOT blur the
