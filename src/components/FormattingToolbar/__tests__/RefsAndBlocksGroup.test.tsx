@@ -223,6 +223,8 @@ describe('RefsAndBlocksGroup popover triggers', () => {
         expect(await screen.findByTestId(contentTestId)).toBeInTheDocument()
         // Radix's default onOpenAutoFocus would move focus into the popover.
         expect(document.activeElement).toBe(editorStandIn)
+        // An input method's words have the arrows first.
+        expect(fireEvent.keyDown(editorStandIn, { key: 'ArrowDown', isComposing: true })).toBe(true)
         // The next arrow key goes to the rows, not to the caret.
         expect(fireEvent.keyDown(editorStandIn, { key: 'ArrowDown' })).toBe(false)
         expect(screen.getByTestId(contentTestId)).toHaveFocus()

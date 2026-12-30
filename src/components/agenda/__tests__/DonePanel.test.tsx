@@ -70,7 +70,8 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   ChevronRight: (props: Record<string, unknown>) => <svg data-testid="chevron-right" {...props} />,
   ChevronDown: (props: Record<string, unknown>) => <svg data-testid="chevron-down" {...props} />,
   Check: (props: Record<string, unknown>) => <svg data-testid="check" {...props} />,

@@ -827,4 +827,21 @@ test.describe('A toolbar menu and the keys @editor', () => {
     await expect(menu(page)).toHaveCount(0)
     await expect(editor).toBeFocused()
   })
+
+  test('open while a page is linked, it leaves the arrows to the list of pages', async ({
+    page,
+  }) => {
+    await page.keyboard.press('End')
+    await page.getByRole('button', { name: 'Format', exact: true }).click()
+    const format = page.getByRole('dialog', { name: 'Format' })
+    await format.getByRole('button', { name: 'Bold' }).click()
+    await page.keyboard.type(' [[Pro')
+    const options = page.getByTestId('suggestion-popup').getByRole('option')
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+    await expect(options).toHaveCount(2)
+    await page.keyboard.press('ArrowDown')
+    await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('combobox', { name: 'Block editor' })).toBeFocused()
+    await expect(format).toBeVisible()
+  })
 })

@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Kbd } from '@/components/ui/kbd'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 
@@ -112,6 +113,8 @@ function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
       return
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    // The words an input method offers, and an open `[[` or `/` list, have the arrows first.
+    if (e.isComposing || isSuggestionPopupVisible()) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !editor.view.hasFocus()) return
     const stops = [...menu.querySelectorAll('button')].filter((b) => !b.disabled && b.tabIndex >= 0)
     e.preventDefault()
