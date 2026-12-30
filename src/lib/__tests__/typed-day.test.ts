@@ -50,6 +50,13 @@ it.each([
   expect(linkedDays(text)).toEqual(days)
 })
 
+it.each(['friday next week', 'sat tomorrow', 'monday today'])(
+  'reads a weekday past before a month and day alone: %j names no day',
+  (text) => {
+    expect(linkedDays(text)).toEqual([])
+  },
+)
+
 it('leaves a bare weekday a word for parseDate, which queries ask', () => {
   expect(parseDate('friday')).toBeNull()
 })

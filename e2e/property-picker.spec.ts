@@ -335,7 +335,7 @@ test.describe('Property pickers — the active space only @editor @search @space
 
       await expect(
         page.locator('[data-testid="suggestion-list"] [data-testid="suggestion-item"]'),
-      ).toHaveText(['zzhere', 'zzmood', 'Create zz'])
+      ).toHaveText(['zzhere', 'zzmood'])
     })
 
     test(`a property with fixed choices offers them after its colons, in ${mode}`, async ({
@@ -363,9 +363,19 @@ test.describe('Property pickers — the active space only @editor @search @space
       }
       const rows = page.locator('[data-testid="suggestion-list"] [data-testid="suggestion-item"]')
 
-      await page.keyboard.type('zzstage:: ', { delay: 30 })
+      // The key from its own list, whose close leaves the next list announced; no block holds it yet.
+      await page.keyboard.type('::zzsta', { delay: 30 })
+      await expect(rows).toHaveText(['zzstage', 'Create zzsta'])
+      await page.keyboard.press('Enter')
       await expect(rows).toHaveText(['to read', 'reading', 'read'])
-      await page.keyboard.type('ing', { delay: 30 })
+      const editor = page.locator('.ProseMirror-focused')
+      await expect(editor).toHaveAttribute('role', 'combobox')
+      await expect(editor).toHaveAttribute('aria-controls', /./)
+
+      // The whole value in other letters first, then the one it begins.
+      await page.keyboard.type('READ', { delay: 30 })
+      await expect(rows).toHaveText(['read', 'reading', 'to read'])
+      await page.keyboard.type('i', { delay: 30 })
       await expect(rows).toHaveText(['reading'])
       await page.keyboard.press('Enter')
       await expect(rows).toHaveCount(0)
@@ -374,7 +384,23 @@ test.describe('Property pickers — the active space only @editor @search @space
       await expect
         .poll(async () => (await storedProperties(page, ids[0] as string))['zzstage'])
         .toBe('reading')
-      expect((await backendBlocks(page, pageId)).map(({ text }) => text)).toEqual(['', 'next'])
+
+      // Escape closes the list and leaves the caret in the line, where the value is typed on.
+      await page.keyboard.press('End')
+      await page.keyboard.press('Shift+Enter')
+      await page.keyboard.type('zzstage:: ', { delay: 30 })
+      await expect(rows).toHaveCount(3)
+      await page.keyboard.press('Escape')
+      await expect(rows).toHaveCount(0)
+      await page.keyboard.type('to read')
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowUp')
+      await expect
+        .poll(async () => (await storedProperties(page, ids[1] as string))['zzstage'])
+        .toBe('to read')
+      await expect
+        .poll(async () => (await backendBlocks(page, pageId)).map(({ text }) => text))
+        .toEqual(['', 'next'])
     })
   }
 

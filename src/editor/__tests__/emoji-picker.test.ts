@@ -103,14 +103,17 @@ describe('EmojiPicker — EMOJI_QUERY_RE gate (allow)', () => {
     expect(allow({ state: stateReturning(text), range: { from: 0, to: text.length } })).toBe(true)
   })
 
-  it('loads the names on the first letter, for one that is a single letter (`:x:`)', async () => {
-    const opts = await loadWithCapturedOptions()
-    const data = await import('@/editor/emoji-data')
-    expect(data.peekEmojiDataset()).toBeNull()
-    const allow = opts['allow'] as (ctx: { state: unknown; range: unknown }) => boolean
-    allow({ state: stateReturning(':x'), range: { from: 0, to: 2 } })
-    await vi.waitFor(() => expect(data.peekEmojiDataset()).not.toBeNull())
-  })
+  it.each([':x', ':1'])(
+    'loads the names on %j, for `:x:` and `:100:`, which open no list',
+    async (text) => {
+      const opts = await loadWithCapturedOptions()
+      const data = await import('@/editor/emoji-data')
+      expect(data.peekEmojiDataset()).toBeNull()
+      const allow = opts['allow'] as (ctx: { state: unknown; range: unknown }) => boolean
+      allow({ state: stateReturning(text), range: { from: 0, to: text.length } })
+      await vi.waitFor(() => expect(data.peekEmojiDataset()).not.toBeNull())
+    },
+  )
 
   it.each(DORMANT)('stays dormant for %j', async (text) => {
     const opts = await loadWithCapturedOptions()

@@ -59,8 +59,8 @@ export const EmojiPicker = Extension.create({
           if (!isEmojiPickerEnabled()) return false
           // 'U+FFFC' is the leaf placeholder textBetween uses for non-text nodes.
           const text = state.doc.textBetween(range.from, range.to, undefined, '\uFFFC')
-          // `:x:` is a name with no list before its closing colon, which reads the loaded data.
-          if (/^:[A-Za-z]$/.test(text)) loadForInputRule()
+          // `:x:` and `:100:` are names with no list before their closing colon, which reads the loaded data.
+          if (/^:[A-Za-z0-9]$/.test(text)) loadForInputRule()
           return EMOJI_QUERY_RE.test(text)
         },
         editor: this.editor,
@@ -82,17 +82,16 @@ export const EmojiPicker = Extension.create({
   /**
    * `:shortcode:` closing-colon auto-replace. The suggestion popup above
    * fires as the user types `:joy`; this rule additionally converts a COMPLETED
-   * `:joy:` (Slack/GitHub style) the instant the closing colon is typed. Exact
-   * `name` match only (deterministic 1:1), gated by the same enable preference,
+   * `:joy:` (Slack/GitHub style) the instant the closing colon is typed. One
+   * of its whole names only (deterministic 1:1), gated by the same enable preference,
    * and it preserves any leading whitespace the boundary regex consumed.
    *
    * `InputRule.handler` must run synchronously (it mutates the SAME
    * transaction the input event produced; there's no later point to apply an
    * async result to), but the dataset is now lazy-loaded. `peekEmojiDataset()`
    * reads whatever is already cached — which is virtually always populated by
-   * this point, because the suggestion popup above (`allow` + `items`)
-   * already fired on every keystroke since the opening `:` and kicked off the
-   * load. On the (pathological) chance nothing has triggered the load yet —
+   * this point, because the popup's `allow` above kicked off the load on the first
+   * character after the opening `:`. On the (pathological) chance nothing has triggered the load yet —
    * e.g. a complete `:joy:` pasted in one shot before any `:` was ever typed
    * interactively — this rule kicks off the load for next time and leaves the
    * text untouched THIS time rather than block; the leading-`:` typeahead

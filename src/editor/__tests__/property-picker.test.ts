@@ -59,7 +59,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -83,7 +83,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -109,7 +109,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -136,7 +136,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -183,7 +183,7 @@ describe('PropertyPicker suggestion command', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedCommand = opts['command'] as typeof capturedCommand
+        if (opts['char'] === '::') capturedCommand = opts['command'] as typeof capturedCommand
         return { key: opts['pluginKey'] }
       },
     }))
@@ -470,6 +470,12 @@ describe('the values offered after `key:: `', () => {
     ['stage::', false],
   ])('after %j the list is open: %s', (text, open) => {
     expect(isOpen(typed(text))).toBe(open)
+  })
+
+  it('stay closed with the caret inside a value, where a pick would leave its end', () => {
+    const editor = typed('stage:: Idea')
+    editor.commands.setTextSelection(editor.state.selection.from - 1)
+    expect(isOpen(editor)).toBe(false)
   })
 
   it('are asked for while the key is picked, so they are loaded when its colons are in', async () => {

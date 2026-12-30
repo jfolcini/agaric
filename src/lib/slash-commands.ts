@@ -63,6 +63,7 @@ import {
 import { matchSorter, rankings } from 'match-sorter'
 
 import type { PickerItem } from '@/editor/SuggestionList'
+import type { PropertyDefinition } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { DATE_ICONS } from '@/lib/date-icons'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
@@ -72,7 +73,9 @@ import {
   isInlinePropertyKey,
 } from '@/lib/inline-property-parse'
 import type { RecentCommand } from '@/lib/preferences'
+import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { getPropertyKeys } from '@/lib/property-keys-cache'
+import { queryClient } from '@/lib/query-client'
 import type { TodoState } from '@/lib/task-states'
 
 /**
@@ -836,7 +839,10 @@ export function searchSlashCommands(
   )
 }
 
-/** The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`, and a new one. */
+/**
+ * The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`,
+ * then the ones only defined there, then `query` itself as a new one.
+ */
 export async function searchPropertyKeys(
   query: string,
   spaceId: string | null,
@@ -848,15 +854,18 @@ export async function searchPropertyKeys(
     // dedupes concurrent fetches and invalidates on
     // `block:properties-changed`.
     const keys = await getPropertyKeys(spaceId)
-    // Unicode-aware fold.
-    const filtered = query ? keys.filter((k) => matchesSearchFolded(k, query)) : keys
-    const rows: PickerItem[] = filtered.map((k) => ({ id: k, label: k }))
-    // A name no key has yet can be made, below the keys that hold its letters.
-    const taken = (key: string) =>
-      isInternalPropertyKey(key) ||
-      FOLDED_RESERVED_KEYS.has(key) ||
-      keys.some((k) => foldPropertyKey(k) === key)
-    if (isInlinePropertyKey(query) && !taken(foldPropertyKey(query)))
+    if (query === '') return keys.map((k) => ({ id: k, label: k }))
+    // `propertyChoices` loads them: until then, no name is known to be new.
+    const defs = queryClient.getQueryData<PropertyDefinition[]>(propertyDefsQueryKey(spaceId))
+    const isOwn = (key: string) =>
+      !isInternalPropertyKey(key) && !FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))
+    const unused = (defs ?? []).map(({ key }) => key).filter((k) => isOwn(k) && !keys.includes(k))
+    const known = [...keys, ...unused]
+    const rows: PickerItem[] = known
+      .filter((k) => matchesSearchFolded(k, query))
+      .map((k) => ({ id: k, label: k }))
+    const isNew = !known.some((k) => foldPropertyKey(k) === foldPropertyKey(query))
+    if (defs !== undefined && isNew && isInlinePropertyKey(query) && isOwn(query))
       rows.push({ id: '__create__', label: query, isCreate: true })
     return rows
   } catch {

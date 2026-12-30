@@ -46,7 +46,10 @@ import { atTagPickerPluginKey, hashTagPickerPluginKey } from '@/editor/extension
 import { blockLinkPickerPluginKey } from '@/editor/extensions/block-link-picker'
 import { blockRefPickerPluginKey } from '@/editor/extensions/block-ref-picker'
 import { emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
-import { propertyPickerPluginKey } from '@/editor/extensions/property-picker'
+import {
+  propertyChoicePluginKey,
+  propertyPickerPluginKey,
+} from '@/editor/extensions/property-picker'
 import { queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { openSlashPicker, slashCommandPluginKey } from '@/editor/extensions/slash-command'
 import { fenceToCode } from '@/editor/fence-to-code'
@@ -97,6 +100,7 @@ const pickerKeys = [
   blockRefPickerPluginKey,
   slashCommandPluginKey,
   propertyPickerPluginKey,
+  propertyChoicePluginKey,
   queryPickerPluginKey,
   emojiPickerPluginKey,
 ]

@@ -73,7 +73,11 @@ import { ListStyleUndo } from '@/editor/extensions/list-style-undo'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
 import { MathBlock, MathInline, MathKeys } from '@/editor/extensions/math'
 import { MermaidCodeBlockView } from '@/editor/extensions/MermaidCodeBlockView'
-import { PropertyPicker, propertyPickerPluginKey } from '@/editor/extensions/property-picker'
+import {
+  PropertyPicker,
+  propertyChoicePluginKey,
+  propertyPickerPluginKey,
+} from '@/editor/extensions/property-picker'
 import { QueryHint } from '@/editor/extensions/query-hint'
 import { QueryPicker, queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { RefPaste } from '@/editor/extensions/ref-paste'
@@ -117,6 +121,7 @@ const suggestionPluginKeys = [
   blockRefPickerPluginKey,
   emojiPickerPluginKey,
   propertyPickerPluginKey,
+  propertyChoicePluginKey,
   queryPickerPluginKey,
   slashCommandPluginKey,
 ]

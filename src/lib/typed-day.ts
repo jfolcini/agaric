@@ -14,6 +14,9 @@ export function typedDay(text: string): string | null {
   return parseDate(weekday === undefined ? word : `this ${weekday}`)
 }
 
+/** `nov 20` or `20 nov`, its year perhaps after it. */
+const MONTH_DAY = /^(?:[a-z]+\s+\d{1,2}|\d{1,2}\s+[a-z]+)(?<year>,?\s+\d{4})?$/i
+
 /**
  * The ISO days a link's text names: the one `typedDay` reads and, for a month and
  * day without a year (`nov 20`), the last one that went by. The weekday a day is
@@ -22,10 +25,11 @@ export function typedDay(text: string): string | null {
 export function linkedDays(text: string): string[] {
   const [, weekday, rest] = /^([a-z]{3,}),?\s+(.+)$/i.exec(text.trim()) ?? []
   const isWeekday = WEEKDAYS.some((day) => day.startsWith(weekday?.toLowerCase() ?? '-'))
-  const shown = isWeekday && rest !== undefined ? rest : text.trim()
+  const shown = isWeekday && MONTH_DAY.test(rest ?? '') ? (rest ?? '') : text.trim()
   const next = typedDay(shown)
   if (next === null) return []
-  if (!/^(?:[a-z]+\s+\d{1,2}|\d{1,2}\s+[a-z]+)$/i.test(shown)) return [next]
+  const read = MONTH_DAY.exec(shown)
+  if (read === null || read.groups?.['year'] !== undefined) return [next]
   const before = parseDate(`${Number(next.slice(0, 4)) - 1}${next.slice(4)}`)
   return before === null ? [next] : [next, before]
 }

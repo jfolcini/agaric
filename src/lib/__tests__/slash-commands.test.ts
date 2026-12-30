@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (): Promise<() => void> => () => {}),
@@ -19,7 +19,9 @@ vi.mock('@tauri-apps/api/event', () => ({
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { i18n } from '@/lib/i18n'
+import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { _resetPropertyKeysCacheForTest } from '@/lib/property-keys-cache'
+import { queryClient } from '@/lib/query-client'
 import {
   ALL_SLASH_COMMANDS,
   REPEAT_COMMANDS,
@@ -69,15 +71,30 @@ describe('searchPropertyKeys', () => {
     expect(results[0]).toEqual({ id: 'effort', label: 'effort' })
   })
 
-  it('offers to make a name no key has, last', async () => {
-    const make = async (query: string) =>
-      (await searchPropertyKeys(query, 'SPACE_A')).filter((item) => item.isCreate)
-    expect(await make('eff')).toEqual([{ id: '__create__', label: 'eff', isCreate: true }])
-    expect((await searchPropertyKeys('eff', 'SPACE_A')).at(-1)?.isCreate).toBe(true)
-    // Taken, in any spelling; the app's own; or no name at all.
-    for (const query of ['effort', 'Effort', 'space', 'é', '']) {
-      expect(await make(query)).toEqual([])
+  it('offers a key only defined after those in use, and to make a name no key has, last', async () => {
+    const defs = ['effort', 'effortless', 'due_date', 'listStyle', 'created_at']
+    queryClient.setQueryData(
+      propertyDefsQueryKey('SPACE_A'),
+      defs.map((key) => ({ key })),
+    )
+    onTestFinished(() => queryClient.removeQueries({ queryKey: propertyDefsQueryKey('SPACE_A') }))
+    const shown = async (query: string) =>
+      (await searchPropertyKeys(query, 'SPACE_A')).map(({ label, isCreate }) =>
+        isCreate ? `+ ${label}` : label,
+      )
+    expect(await shown('eff')).toEqual(['effort', 'effortless', '+ eff'])
+    expect(await shown('Effort')).toEqual(['effort', 'effortless'])
+    expect(await shown('due-date')).toEqual([])
+    // The app's own, and no name at all.
+    for (const query of ['space', 'listStyle', 'journal-template', 'created_at', 'a b']) {
+      expect(await shown(query)).toEqual([])
     }
+  })
+
+  it('offers no new name before the definitions are there', async () => {
+    expect((await searchPropertyKeys('eff', 'SPACE_A')).map(({ label }) => label)).toEqual([
+      'effort',
+    ])
   })
 
   it('returns every cached key when the query is empty', async () => {

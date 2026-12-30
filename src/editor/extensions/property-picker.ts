@@ -17,11 +17,11 @@
 
 import type { Editor } from '@tiptap/core'
 import { Extension } from '@tiptap/core'
-import { PluginKey } from '@tiptap/pm/state'
+import { type EditorState, PluginKey } from '@tiptap/pm/state'
+import { matchSorter, rankings } from 'match-sorter'
 
 import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import type { PickerItem } from '@/editor/SuggestionList'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { t } from '@/lib/i18n'
 
 export const propertyPickerPluginKey = new PluginKey('propertyPicker')
@@ -39,11 +39,27 @@ export interface PropertyPickerOptions {
   choices: (key: string) => string[]
 }
 
-/** The choices that hold the typed text, unless it is one of them already. */
+/** The choices that hold the typed text, a whole one and one it begins first, unless it is one already. */
 function openChoices(choices: string[], typed: string): string[] {
   const text = typed.trim()
   if (choices.includes(text)) return []
-  return text === '' ? choices : choices.filter((choice) => matchesSearchFolded(choice, text))
+  return matchSorter(choices, text, {
+    threshold: rankings.CONTAINS,
+    baseSort: (a, b) => a.index - b.index,
+  })
+}
+
+/** The part of the line of `pos` before it. */
+function lineBefore(state: EditorState, pos: number): string {
+  const { parent, parentOffset } = state.doc.resolve(pos)
+  const text = parent.textBetween(0, parentOffset, undefined, '\n')
+  return text.slice(text.lastIndexOf('\n') + 1)
+}
+
+/** Whether nothing follows `pos` on its line. */
+function endsLine(state: EditorState, pos: number): boolean {
+  const { parent, parentOffset } = state.doc.resolve(pos)
+  return /^(?:\n|$)/.test(parent.textBetween(parentOffset, parent.content.size, undefined, '\n'))
 }
 
 export const PropertyPicker = Extension.create<PropertyPickerOptions>({
@@ -60,7 +76,35 @@ export const PropertyPicker = Extension.create<PropertyPickerOptions>({
   addProseMirrorPlugins() {
     const extensionOptions = this.options
     let choices: string[] = []
+    let startsLine = false
     return [
+      createPickerPlugin({
+        loggerComponent: 'PropertyPicker',
+        displayName: t('editor.suggestion.properties'),
+        pluginKey: propertyPickerPluginKey,
+        char: '::',
+        // A name typed before its colons, `Status::`, is the property's own.
+        allowedPrefixes: [' ', '\u00A0', '\n'],
+        allow: ({ state, range }) => {
+          startsLine = lineBefore(state, range.from).trim() === ''
+          return true
+        },
+        editor: this.editor,
+        items: async (query) => {
+          // Loads the choices, so their list opens as soon as a key is picked.
+          extensionOptions.choices(query)
+          const makes = startsLine
+          // `::before` in a sentence: a line that starts with other words sets no property.
+          return (await extensionOptions.items(query)).filter((item) => makes || !item.isCreate)
+        },
+        command: ({ editor, range, props }) => {
+          const item = props as PickerItem
+          // Replace the :: trigger + query with `key:: `
+          editor.chain().focus().deleteRange(range).insertContent(`${item.label}:: `).run()
+          // Notify parent to create the property
+          extensionOptions.onSelect?.(item, editor)
+        },
+      }),
       createPickerPlugin({
         loggerComponent: 'PropertyPicker',
         displayName: t('editor.suggestion.propertyValues'),
@@ -69,10 +113,8 @@ export const PropertyPicker = Extension.create<PropertyPickerOptions>({
         allowSpaces: true,
         allowedPrefixes: null,
         allow: ({ state, range }) => {
-          const $from = state.doc.resolve(range.from)
-          const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\n')
-          const key = before.slice(before.lastIndexOf('\n') + 1).trim()
-          choices = extensionOptions.choices(key)
+          if (!endsLine(state, range.to)) return false
+          choices = extensionOptions.choices(lineBefore(state, range.from).trim())
           const typed = state.doc.textBetween(range.from + SEPARATOR.length, range.to)
           return openChoices(choices, typed).length > 0
         },
@@ -87,27 +129,6 @@ export const PropertyPicker = Extension.create<PropertyPickerOptions>({
             .deleteRange(typed)
             .insertContent({ type: 'text', text: label })
             .run()
-        },
-      }),
-      createPickerPlugin({
-        loggerComponent: 'PropertyPicker',
-        displayName: t('editor.suggestion.properties'),
-        pluginKey: propertyPickerPluginKey,
-        char: '::',
-        // A name typed before its colons, `Status::`, is the property's own.
-        allowedPrefixes: [' ', '\u00A0', '\n'],
-        editor: this.editor,
-        items: (query) => {
-          // Loads the choices, so their list opens as soon as a key is picked.
-          extensionOptions.choices(query)
-          return extensionOptions.items(query)
-        },
-        command: ({ editor, range, props }) => {
-          const item = props as PickerItem
-          // Replace the :: trigger + query with `key:: `
-          editor.chain().focus().deleteRange(range).insertContent(`${item.label}:: `).run()
-          // Notify parent to create the property
-          extensionOptions.onSelect?.(item, editor)
         },
       }),
     ]
