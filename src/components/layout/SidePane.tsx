@@ -124,7 +124,7 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
   )
 }
 
-/** A page's blocks, or what a tag is on, since a tag's page has no blocks. */
+/** A page's blocks, or what a tag is on, since a tag has no blocks of its own. */
 function PaneContent({ pageId, name }: { pageId: string; name: string }): React.ReactElement {
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
   const openHere: NavigateToPageFn = (id, title = '', blockId) => navigateToPage(id, title, blockId)

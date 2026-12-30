@@ -159,7 +159,12 @@ const TAB_SHORTCUTS: ReadonlyArray<TabShortcut> = [
     binding: 'closeActiveTab',
     run: (state) => {
       const spaceId = useSpaceStore.getState().currentSpaceId
-      state.closeTab(selectActiveTabIndexForSpace(state, spaceId))
+      const tabs = selectTabsForSpace(state, spaceId)
+      const idx = selectActiveTabIndexForSpace(state, spaceId)
+      const active = tabs[idx]
+      // The bar shows no empty tab beside others, so closing it would close nothing in sight.
+      if (tabs.length > 1 && active !== undefined && !holdsPage(active)) return
+      state.closeTab(idx)
     },
   },
   {

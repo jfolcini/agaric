@@ -13,6 +13,7 @@ The other 15 entries under *Tables, code, equations, footnotes* of #8046. One wa
 ## Traps
 
 - A word joiner does not hold a number to its word when the number is a button: Chromium can break a line before any inline block, even after a no-break space. The number is text now, and its button lies over it.
+- prosemirror-tables narrows a text selection with one end in a cell to that cell or line when it ends at the start of a textblock, so Shift+arrows end on text (`overTable`).
 - prosemirror-tables answers Shift+Down with the head of the selection in a cell by selecting that cell alone, wherever the anchor is.
 - `row.hover()` and names: the drag handle is named by its block's content, so `Copy code` needs an exact match in a test.
 
