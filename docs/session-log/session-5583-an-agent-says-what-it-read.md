@@ -1,4 +1,4 @@
-# Session 5573 — an agent says what it read
+# Session 5583 — an agent says what it read
 
 `update_block_content` over MCP wrote the agent's text over whatever the block held: what the user typed, or a sync brought, after the agent read it was gone, with page history the only way back. Session 5326 did this for the app's own saves.
 
