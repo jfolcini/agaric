@@ -44,6 +44,7 @@ interface Overrides {
   onMoveToPage?: () => void
   onCopy?: (cut: boolean) => Promise<boolean>
   onBatchDelete?: () => void
+  countInside?: () => number
   onSetBatchDeleteConfirm?: (open: boolean) => void
   onClearSelection?: () => void
 }
@@ -63,6 +64,7 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
     onMoveTo: vi.fn(() => Promise.resolve(true)),
     onCopy: vi.fn(() => Promise.resolve(true)),
     onBatchDelete: vi.fn(),
+    countInside: () => 0,
     onSetBatchDeleteConfirm: vi.fn(),
     onClearSelection: vi.fn(),
     ...overrides,
@@ -329,6 +331,17 @@ describe('BlockBatchActionMenu', () => {
 
     const dialog = screen.getByRole('alertdialog')
     expect(within(dialog).getByText('Move 3 blocks to the Trash?')).toBeInTheDocument()
+  })
+
+  it.each([
+    [0, null],
+    [1, 'The 1 block inside them goes too.'],
+    [3, 'The 3 blocks inside them go too.'],
+  ])('with %i more blocks inside, the dialog says so: %s', (count, words) => {
+    renderToolbar({ batchDeleteConfirm: true, countInside: () => count })
+    const dialog = screen.getByRole('alertdialog')
+    if (words === null) expect(dialog).not.toHaveTextContent(/inside/)
+    else expect(within(dialog).getByText(words)).toBeInTheDocument()
   })
 
   it('confirm action in the dialog calls onBatchDelete', async () => {

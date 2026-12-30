@@ -135,6 +135,8 @@ describe('the chevron', () => {
     expect(fold).toHaveAttribute('aria-expanded', 'true')
     expect(fold).toHaveAttribute('aria-label', t('block.collapseChildren'))
     expect(fold).toHaveAttribute('aria-keyshortcuts', 'Control+.')
+    // Hidden at rest, but not where there is no pointer to show it.
+    expect(fold).toHaveClass('opacity-0', 'coarse:opacity-100', 'coarse:pointer-events-auto')
     expect(fold).not.toHaveAttribute('title')
     expect(blockEl(container, A).querySelector('.page-block-content')?.contains(fold)).toBe(false)
     for (const id of [B, C]) {
@@ -517,7 +519,10 @@ describe('the grip', () => {
 
     const pageGrip = grip(container)
     expect(reveal).toContain('opacity-0')
-    expect(classes(pageGrip)).toEqual(classes(blockGrip).filter((name) => !reveal.includes(name)))
+    // `relative` for its tooltip's layer (`PageGripTip`).
+    expect(classes(pageGrip).filter((name) => name !== 'relative')).toEqual(
+      classes(blockGrip).filter((name) => !reveal.includes(name)),
+    )
     expect(pageGrip.getAttribute('type')).toBe(blockGrip?.getAttribute('type'))
     expect(drawing(pageGrip.querySelector('svg'))).toEqual(drawing(blockGrip?.querySelector('svg')))
   })

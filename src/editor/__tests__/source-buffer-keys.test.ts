@@ -229,6 +229,66 @@ describe('indent and dedent', () => {
     expect(lines(ed)).toEqual(rows)
   })
 
+  it.each([
+    ['b', false, '**'],
+    ['i', false, '*'],
+    ['s', true, '~~'],
+    ['h', true, '=='],
+  ])(
+    'the key for a mark (%s) puts its signs around the selection, and takes them off again',
+    (key, shiftKey, sign) => {
+      const ed = build([['- one two', A]])
+      ed.commands.setTextSelection({ from: at(ed, 0, 2), to: at(ed, 0, 5) })
+
+      expect(press(ed, key, { ctrlKey: true, shiftKey })).toBe(true)
+      expect(lines(ed)).toEqual([[`- ${sign}one${sign} two`, A]])
+
+      press(ed, key, { ctrlKey: true, shiftKey })
+      expect(lines(ed)).toEqual([['- one two', A]])
+    },
+  )
+
+  it('the key for a mark starts and ends it around text typed at the caret, or takes its signs off while empty', () => {
+    const ed = build([['- one ', A]])
+    const typed = () => lines(ed)[0]?.[0]
+    caret(ed, 0, 6)
+
+    press(ed, 'b', { ctrlKey: true })
+    expect(typed()).toBe('- one ****')
+    press(ed, 'b', { ctrlKey: true })
+    expect(typed()).toBe('- one ')
+
+    press(ed, 'b', { ctrlKey: true })
+    ed.commands.insertContent('two')
+    press(ed, 'b', { ctrlKey: true })
+    ed.commands.insertContent(' three')
+    expect(typed()).toBe('- one **two** three')
+
+    press(ed, 'u', { ctrlKey: true })
+    ed.commands.insertContent('four')
+    press(ed, 'u', { ctrlKey: true })
+    ed.commands.insertContent('!')
+    expect(typed()).toBe('- one **two** three<u>four</u>!')
+  })
+
+  it('bold and italic at one caret go around each other, and come off one at a time', () => {
+    const ed = build([['', A]])
+    const typed = () => lines(ed)[0]?.[0]
+
+    press(ed, 'b', { ctrlKey: true })
+    press(ed, 'i', { ctrlKey: true })
+    ed.commands.insertContent('x')
+    expect(typed()).toBe('***x***')
+
+    ed.commands.setTextSelection({ from: at(ed, 0, 3), to: at(ed, 0, 4) })
+    press(ed, 'i', { ctrlKey: true })
+    expect(typed()).toBe('**x**')
+    press(ed, 'i', { ctrlKey: true })
+    expect(typed()).toBe('***x***')
+    press(ed, 'b', { ctrlKey: true })
+    expect(typed()).toBe('*x*')
+  })
+
   it('with Tab indents blocks off, Tab is left to the browser and the key set for it still indents', () => {
     writePreference(PREFERENCES.tabIndentsBlocks, false)
     const ed = build([

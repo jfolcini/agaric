@@ -52,7 +52,7 @@ export function ModeSwap({
           className={holding ? 'absolute inset-x-0 top-0 z-10' : undefined}
           inert={holding || undefined}
           aria-hidden={holding || undefined}
-          data-testid={holding ? 'mode-swap-outgoing' : undefined}
+          data-slot={holding ? 'mode-swap-outgoing' : undefined}
         >
           {blocks}
         </div>

@@ -771,8 +771,8 @@ function SortableBlockInner({
   const pageId = usePageBlockStoreOptional((s) => s.rootParentId)
 
   // ── Delete with an Undo toast (swipe, context menu) ──────────
-  // A 200 px left-swipe deletes immediately — best on mobile, where
-  // a blocking confirm dialog is worse — but that makes a silent 200 px drag
+  // A full left swipe deletes immediately — best on mobile, where
+  // a blocking confirm dialog is worse — but that makes a silent drag
   // destructive. Surface a Gmail-style "Undo" toast as the recoverability net;
   // the context menu's Delete, which removes a whole subtree, takes the same
   // toast.

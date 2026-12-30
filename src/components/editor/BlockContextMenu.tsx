@@ -87,6 +87,7 @@ import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { writeText } from '@/lib/clipboard'
 import { DATE_ICONS } from '@/lib/date-icons'
 import { dayFromToday, formatShortDay, nextWeekDay } from '@/lib/date-utils'
+import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
@@ -136,6 +137,7 @@ interface MenuGroupContext {
   isBulk: boolean
   /** The selected blocks the menu acts on, those of the journal's other days last; `null` for its one block. */
   bulkIds: string[] | null
+  deleteCount: number | undefined
   /** Those of `bulkIds` that are on this page. */
   ownIds: string[]
   dispatch: (
@@ -189,7 +191,7 @@ interface MenuGroupContext {
 
 /** Group 1: the (single or bulk) Delete row. */
 function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, isBulk, bulkIds, onClose, handleAction, handleBulkAction, actions } = ctx
+  const { t, isBulk, bulkIds, onClose, handleAction, handleBulkAction, actions, actionIds } = ctx
   const { onDelete, onBatchDelete } = actions
   // In bulk mode prefer the batch delete
   // (`onBatchDelete`: confirm dialog + undo toast) over looping `onDelete`.
@@ -210,21 +212,18 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       id: 'delete',
       label:
         isBulk && bulkIds
-          ? t('contextMenu.deleteSelected', { count: bulkIds.length })
+          ? t('contextMenu.deleteSelected', { count: ctx.deleteCount ?? bulkIds.length })
           : t('contextMenu.delete'),
       icon: <Trash2 />,
       action: deleteAction,
       tone: 'destructive',
-      // Surface the delete binding. It's positional
-      // (`deleteBlock`: Backspace on an empty block), so the hint carries the
-      // "(when empty)" condition rather than implying Backspace always deletes.
-      // Suppressed in bulk mode, where the batch-delete has no single-key chord.
-      // The key is sourced from the `deleteBlock` catalog entry
-      // (positional, documentation-only); the "(when empty)" condition follows
-      // it as the row's `shortcutNote`.
-      ...(isBulk
-        ? {}
-        : { shortcut: shortcutHint('deleteBlock'), shortcutNote: t('contextMenu.whenEmpty') }),
+      // The key of selected blocks. Page mode and the Markdown buffer, which name their rows,
+      // have no such key: there `Backspace` deletes a block that is empty.
+      ...(actionIds === undefined
+        ? { shortcut: shortcutHint('deleteSelectedBlocks') }
+        : isBulk
+          ? {}
+          : { shortcut: shortcutHint('deleteBlock'), shortcutNote: t('contextMenu.whenEmpty') }),
     },
   ]
 }
@@ -1013,9 +1012,10 @@ function onScreen(ids: readonly string[]): string[] {
 export function BlockContextMenu({
   blockId,
   position,
-  onClose,
+  onClose: onClosed,
   triggerRef,
   actions,
+  deleteCount,
   hasChildren,
   isCollapsed,
   todoState,
@@ -1033,6 +1033,13 @@ export function BlockContextMenu({
   // The sheet brings its own dismissal and placement: the outside-press and
   // Escape listeners and floating-ui below are the dropdown's.
   const phoneLayout = usePhoneLayout()
+  // The sheet slides away before the menu is gone. Asked for at another place, it is open again.
+  const [closedAt, setClosedAt] = useState<BlockContextMenuProps['position'] | null>(null)
+  const closing = closedAt === position
+  const onClose = useCallback(() => {
+    if (phoneLayout) setClosedAt(position)
+    else onClosed()
+  }, [phoneLayout, position, onClosed])
   const hasSidePane = useOpenInSidePane() !== undefined
 
   // The per-block action callbacks arrive as a single cohesive
@@ -1312,6 +1319,7 @@ export function BlockContextMenu({
     actions,
     isBulk,
     bulkIds,
+    deleteCount,
     ownIds,
     dispatch,
     handleAction,
@@ -1419,8 +1427,9 @@ export function BlockContextMenu({
       aria-label={t('contextMenu.blockActions')}
       className={cn(
         'block-context-menu text-popover-foreground outline-hidden',
-        !phoneLayout &&
-          'fixed z-50 min-w-[160px] rounded-md border bg-popover p-1 shadow-(--shadow-floating)',
+        !phoneLayout && 'fixed z-50 rounded-md border bg-popover p-1 shadow-(--shadow-floating)',
+        // The widest group's width, so that opening one moves no key in the rows above it.
+        !phoneLayout && (keyboardHints ? 'min-w-88' : 'min-w-[160px]'),
         !phoneLayout && (positioned ? 'animate-in fade-in-0 zoom-in-95 opacity-100' : 'opacity-0'),
       )}
       style={phoneLayout ? undefined : { left: computedPos.x, top: computedPos.y }}
@@ -1480,9 +1489,13 @@ export function BlockContextMenu({
   if (phoneLayout) {
     return (
       <MenuSheet
-        open
+        open={!closing}
         onOpenChange={(open) => {
           if (!open) onClose()
+        }}
+        onCloseAutoFocus={(event) => {
+          keepFocusThatMovedOn(event)
+          onClosed()
         }}
         title={t('contextMenu.blockActions')}
         subject={
