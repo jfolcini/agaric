@@ -4,15 +4,16 @@
  * A recogniser is a pure function `(rawValue: string, valueSpan) ->
  * FilterToken`. The parser splits the input into whitespace-delimited
  * raw tokens and asks each registered prefix recogniser whether the
- * token belongs to it. The first matching prefix wins. Unknown
- * prefix-shaped tokens (e.g. `unknown:foo`) are surfaced as `invalid`.
+ * token belongs to it. The first matching prefix wins. A token with a key
+ * that is a slip of a registered one (`stat:todo`) is surfaced as `invalid`;
+ * any other `word:text` is free text.
  *
  * Will register new prefixes (`state:`, `priority:`, `due:`,
  * `scheduled:`, `prop:`, `not-prop:`) here without touching
  * `tokenize.ts` or `classify.ts`.
  */
 
-import type { FilterToken } from '@/lib/search-query/types'
+import { type FilterToken, RELATION_WORDS } from '@/lib/search-query/types'
 
 /**
  * Parse a token's `value` portion into a concrete `FilterToken`.
@@ -69,8 +70,8 @@ export function recognise(raw: string, span: [number, number]): FilterToken | nu
 
 /**
  * Detect a token that *looks* like a prefix call (`foo:bar`) but isn't
- * registered. Used to surface "unknown filter key" as an `invalid`
- * chip instead of silently dropping it into free-text.
+ * registered. A query block names it as an unknown key, the search box
+ * only when {@link isSlipOfAKey} says so.
  *
  * A bare `:` not preceded by a recognised identifier is treated as
  * ordinary free-text (e.g. URLs, time literals).
@@ -87,4 +88,35 @@ export function looksLikeUnknownPrefix(raw: string): { key: string } | null {
   // invalid chip so the URL isn't silently stripped from the query.
   if (raw.slice(m[0].length).startsWith('//')) return null
   return { key: m[1] }
+}
+
+/** Letters to type, leave out, change or swap to get from `a` to `b`. */
+function slipsBetween(a: string, b: string): number {
+  const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)]
+  const at = (i: number, j: number): number => rows[i]?.[j] ?? Infinity
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    rows.push(row)
+    for (let j = 1; j <= b.length; j++) {
+      const swapped = a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]
+      row.push(
+        Math.min(
+          at(i - 1, j) + 1,
+          at(i, j - 1) + 1,
+          at(i - 1, j - 1) + (a[i - 1] === b[j - 1] ? 0 : 1),
+          swapped ? at(i - 2, j - 2) + 1 : Infinity,
+        ),
+      )
+    }
+  }
+  return at(a.length, b.length)
+}
+
+/** Whether `key` is a filter's key mistyped: one letter off, or two in a key of five or more. */
+export function isSlipOfAKey(key: string): boolean {
+  if (key.length < 3) return false
+  const slips = key.length < 5 ? 1 : 2
+  return [...registrations.map((r) => r.prefix.slice(0, -1)), ...RELATION_WORDS].some(
+    (known) => slipsBetween(key.toLowerCase(), known) <= slips,
+  )
 }

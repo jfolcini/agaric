@@ -5,8 +5,8 @@
  */
 
 import { t } from '@/lib/i18n'
-import { looksLikeUnknownPrefix, recognise } from '@/lib/search-query/registry'
-import type { RawToken } from '@/lib/search-query/tokenize'
+import { isSlipOfAKey, looksLikeUnknownPrefix, recognise } from '@/lib/search-query/registry'
+import { type RawToken, tokenize } from '@/lib/search-query/tokenize'
 import {
   type FilterToken,
   RELATION,
@@ -61,20 +61,30 @@ export function classifyWord(
   // quotes exactly as `tag:#"my tag"` does and serialises back to it.
   // A `#` word is never an unknown `key:`, so one that is no tag is free text.
   if (tok.text.startsWith('#') && tok.text.length > 1) return recognise(`tag:${tok.text}`, tok.span)
-  // Token shaped like `xxx:yyy` but unregistered → invalid chip.
-  // `looksLikeUnknownPrefix` returns null for `key://…`
-  // (pasted URLs), so those fall through to free-text instead of
-  // being consumed as an invalid chip and silently dropped.
+  // `stat:todo` is a filter mistyped; `Re:` and `localhost:3000` are text.
   const unk = looksLikeUnknownPrefix(tok.text)
-  if (unk) {
-    return {
-      kind: 'invalid',
-      source: tok.text,
-      error: `unknown filter key '${unk.key}:'`,
-      span: tok.span,
-    }
+  if (unk && tok.text.length > unk.key.length + 1 && isSlipOfAKey(unk.key)) {
+    return { kind: 'invalid', source: tok.text, error: unknownKeyError(unk.key), span: tok.span }
   }
   return null
+}
+
+const unknownKeyError = (key: string): string => `unknown filter key '${key}:'`
+
+/**
+ * The words of `input` with a key no filter has that `ast` reads as text. A query block names them:
+ * its text is written as a query, not pasted from a note.
+ */
+export function unknownKeyWords(
+  input: string,
+  { filters }: SearchQueryAST,
+): { source: string; error: string; span: [number, number] }[] {
+  return tokenize(input, true).flatMap((tok) => {
+    const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(tok.text) : null
+    const [start, end] = tok.span
+    if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []
+    return [{ source: tok.text, error: unknownKeyError(unk.key), span: tok.span }]
+  })
 }
 
 /**

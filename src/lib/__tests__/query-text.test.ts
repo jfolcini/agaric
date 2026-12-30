@@ -545,6 +545,12 @@ describe('compileQueryText: what it cannot run, named with its column', () => {
     ])
   })
 
+  it('a word with a key no filter has, which search reads as text', async () => {
+    expect(await problems('state:TODO foo:bar')).toEqual([
+      { token: 'foo:bar', column: 12, message: "unknown filter key 'foo:'" },
+    ])
+  })
+
   it('an incomplete token', async () => {
     expect(await problems('due:<2026-0')).toEqual([
       {
