@@ -109,19 +109,20 @@ function startWriting(pageId: string, blockId: string | undefined): void {
 /** The pages map of a space this journal has created no page in. */
 const NO_CREATED_PAGES = new Map<string, string>()
 
-function lastBlockOf(pageId: string | null): FlatBlock | undefined {
-  return pageId === null ? undefined : getPageStore(pageId)?.getState().blocks.at(-1)
+function blocksOf(pageId: string | null): FlatBlock[] {
+  return (pageId === null ? undefined : getPageStore(pageId)?.getState().blocks) ?? []
 }
 
 /**
- * The block `adding` takes text before its create answers. With text in it, or with a line that
- * Enter made below it, another press asks for the next one. A tap leaves its editor open, which
- * then holds text the store does not.
+ * The block `adding`, the first one of a day being made, takes text before its create answers. With
+ * text in it, or with a line that Enter made below it, another press asks for the next one. A tap
+ * leaves its editor open, which then holds text the store does not.
  */
 function asksForNext(pageId: string | null, adding: FlatBlock | undefined): boolean {
-  const last = lastBlockOf(pageId)
+  const blocks = blocksOf(pageId)
+  const last = blocks.at(-1)
   if (last === undefined) return false
-  if (adding !== undefined && last.id !== adding.id) return true
+  if (last.id !== (adding ?? blocks[0])?.id) return true
   const roving = getActiveRoving()
   const text = roving?.activeBlockId === last.id ? roving.getMarkdown() : last.content
   return Boolean(text?.trim())
@@ -254,7 +255,7 @@ export function useJournalBlockCreation({
           const store = getPageStore(pageId)?.getState()
           if (store) {
             const added = addBlockAtEnd(store, pageId)
-            inFlight.set(day, lastBlockOf(pageId))
+            inFlight.set(day, blocksOf(pageId).at(-1))
             if (await added) return true
           }
           const spaceId = useSpaceStore.getState().currentSpaceId

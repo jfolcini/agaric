@@ -203,3 +203,33 @@ test('a press on Add block adds a line below the one Enter made, before the firs
   await expect(lines.nth(-2)).toHaveText('zap of ink')
   await expect(lines.last()).toHaveText('bun kit')
 })
+
+test('a press on Add block adds a line below the one Enter made, before the press that made the day is answered @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await holdAnswer(page, 'create_page_in_space')
+  await page.getByRole('button', { name: 'Add your first block' }).click()
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  await page.keyboard.type('first')
+  await page.keyboard.press('Enter')
+  const lines = page.getByTestId('sortable-block')
+  await expect(lines).toHaveCount(2)
+  const editorRow = page.getByTestId('block-editor')
+  const byEnter = await lines.last().getAttribute('data-block-id')
+  if (byEnter === null) throw new Error('the line Enter made has no id')
+  await expect(editorRow).toHaveAttribute('data-block-id', byEnter)
+
+  await page.getByRole('button', { name: /add block/i }).click()
+  await expect(editorRow).not.toHaveAttribute('data-block-id', byEnter)
+  await page.keyboard.type('second')
+  await answerHeld(page)
+  await page.keyboard.press('Escape')
+  await expect(lines).toHaveText(['first', 'second'])
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(lines).toHaveText(['first', 'second'])
+})
