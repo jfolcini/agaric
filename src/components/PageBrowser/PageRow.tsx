@@ -43,6 +43,7 @@ import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import { getAppLocaleTag } from '@/lib/date-locale'
+import { formatTimestamp, ulidToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export interface PageRowProps {
@@ -101,6 +102,8 @@ export interface PageRowProps {
   // ── Typed metadata primitives (IPC columns) ────────
   /** Epoch-ms from `last_modified_at`. `null` renders "never". */
   lastModifiedAt: number | null
+  /** The list is sorted by creation, so the age is the page's own and not its last edit's. */
+  sortedByCreation: boolean
   /** Inbound link count. Zero suppresses the badge. */
   inboundLinkCount: number
   /** Descendant non-deleted block count. Zero suppresses the badge. */
@@ -110,8 +113,8 @@ export interface PageRowProps {
   /** Whether this row is in the batch selection. Drives the leading
    * checkbox's checked state and the `data-selected` attribute. */
   multiSelected: boolean
-  /** Some row in the list is selected. On a touch phone the checkboxes show only
-   * then, and a tap on the row toggles it instead of opening the page. */
+  /** Some row in the list is selected. On touch a tap on the row then toggles it
+   * instead of opening the page, and a phone shows the checkboxes only then. */
   selectionActive: boolean
   /** Toggle this row's batch selection (additive to the single-row
    * bookmark button). Receives the click event so the parent's
@@ -206,6 +209,37 @@ const METADATA_SLOT = 'flex w-12 shrink-0 justify-end'
 /** The age's, which holds "vor 11 Monaten". On a phone it is the only column, so its text sets it. */
 const AGE_SLOT = 'flex w-24 shrink-0 justify-end whitespace-nowrap max-sm:w-auto'
 
+/**
+ * With a mouse the row's checkbox and bookmark take a press on the row's whole height and 32 px of
+ * its width, whatever their size: the insets are the control's own.
+ */
+const MOUSE_PRESS_AREA =
+  "not-coarse:relative not-coarse:before:absolute not-coarse:before:content-['']"
+
+/** When the page was last edited, or created where the list is sorted by that. */
+function PageAge({
+  pageId,
+  lastModifiedAt,
+  sortedByCreation,
+}: Pick<PageRowProps, 'pageId' | 'lastModifiedAt' | 'sortedByCreation'>): React.ReactElement {
+  const { t } = useTranslation()
+  const created = sortedByCreation ? ulidToDate(pageId)?.getTime() : undefined
+  const relative = formatRelativeShort(created ?? lastModifiedAt) || t('pageBrowser.metadata.never')
+  return (
+    <MetadataValue
+      data-metadata-relative
+      className={AGE_SLOT}
+      label={
+        created === undefined
+          ? t('pageBrowser.metadata.lastModified', { relative })
+          : t('metadata.created', { date: formatTimestamp(created, 'date') })
+      }
+    >
+      {relative}
+    </MetadataValue>
+  )
+}
+
 function PageRowInner(props: PageRowProps): React.ReactElement {
   const { t } = useTranslation()
   const {
@@ -227,6 +261,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
     showAliasBadge,
     duplicateTitle,
     lastModifiedAt,
+    sortedByCreation,
     inboundLinkCount,
     childBlockCount,
     multiSelected,
@@ -297,9 +332,6 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
     })
   }
 
-  const relative = formatRelativeShort(lastModifiedAt)
-  const relativeLabel = relative === '' ? t('pageBrowser.metadata.never') : relative
-
   return (
     <NewTabTarget
       pageId={pageId}
@@ -359,8 +391,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
             )}
             style={isFolder ? undefined : { paddingLeft: rowInset(depth) }}
             onClick={(e) => {
-              const selects =
-                e.ctrlKey || e.metaKey || e.shiftKey || (touchSelect && selectionActive)
+              const selects = e.ctrlKey || e.metaKey || e.shiftKey || (isTouch && selectionActive)
               if (selects) onToggleMultiSelect(pageId, rowId, e)
               else onSelect(pageId, title)
             }}
@@ -410,13 +441,11 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
                   </MetadataValue>
                 )}
               </span>
-              <MetadataValue
-                data-metadata-relative
-                className={AGE_SLOT}
-                label={t('pageBrowser.metadata.lastModified', { relative: relativeLabel })}
-              >
-                {relativeLabel}
-              </MetadataValue>
+              <PageAge
+                pageId={pageId}
+                lastModifiedAt={lastModifiedAt}
+                sortedByCreation={sortedByCreation}
+              />
             </span>
           </button>
         </div>
@@ -438,7 +467,11 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
             onClick={(e) => onToggleMultiSelect(pageId, rowId, e)}
             aria-label={`${t('pageBrowser.select.toggle')} ${title}`}
             data-testid={`page-select-${pageId}`}
-            className={cn('shrink-0', !multiSelected && 'hover-reveal')}
+            className={cn(
+              'shrink-0 not-coarse:before:-inset-x-2 not-coarse:before:-inset-y-3.5',
+              MOUSE_PRESS_AREA,
+              !multiSelected && 'hover-reveal',
+            )}
           />
         </div>
         <div
@@ -450,7 +483,11 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
             variant="ghost"
             size="icon-xs"
             aria-label={`${starred ? t('pageBrowser.removeBookmark') : t('pageBrowser.addBookmark')} ${title}`}
-            className="star-toggle shrink-0 touch-target hover-reveal focus-visible:-outline-offset-3 text-muted-foreground hover:text-star data-[starred=true]:opacity-100 data-[starred=true]:text-star"
+            className={cn(
+              'star-toggle shrink-0 touch-target hover-reveal focus-visible:-outline-offset-3 text-muted-foreground hover:text-star data-[starred=true]:opacity-100 data-[starred=true]:text-star',
+              'not-coarse:before:-inset-x-1 not-coarse:before:-inset-y-2.5',
+              MOUSE_PRESS_AREA,
+            )}
             data-starred={starred}
             onClick={() => onToggleStar(pageId)}
           >

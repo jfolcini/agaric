@@ -664,7 +664,9 @@ export const useTabsStore = create<TabsStore>()(
               ].slice(-MAX_CLOSED_TABS)
 
         if (tabs.length <= 1) {
-          set({ ...spliceTabs(state, emptyTabList(), 0), closedTabs })
+          // Under an id of its own: Back takes the closed tab's pages by theirs.
+          const empty = [{ id: String(nextTabId++), pageStack: [], label: '' }]
+          set({ ...spliceTabs(state, empty, 0), closedTabs })
           setNavigationView('pages')
           setNavigationSelectedBlockId(null)
           return
@@ -695,12 +697,7 @@ export const useTabsStore = create<TabsStore>()(
         // Closing the last tab leaves one empty tab, which the reopened one replaces.
         const kept = tabs.length === 1 && tabs[0]?.pageStack.length === 0 ? [] : tabs
         const index = Math.min(closed.index, kept.length)
-        // A fresh id: the old one may be in use again (the empty tab closing the last leaves is '0').
-        const tab: Tab = {
-          ...closed.tab,
-          id: String(nextTabId++),
-          enteredFrom: nextEnteredFrom(closed.tab),
-        }
+        const tab: Tab = { ...closed.tab, enteredFrom: nextEnteredFrom(closed.tab) }
         recordTabShown(tab)
         set({
           ...spliceTabs(state, enterTab(kept.toSpliced(index, 0, tab), index), index),

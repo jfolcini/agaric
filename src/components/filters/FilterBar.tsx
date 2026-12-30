@@ -1,8 +1,8 @@
 /**
  * FilterBar — the one filter-bar layout every view shares: the
- * active chips on their own wrapping row, then one actions row of Add filter,
- * Clear all and the view's own trailing controls, which end the row at the
- * inline end. Each view keeps its chips,
+ * active chips, then Add filter, Clear all and the view's own trailing
+ * controls, which end the row at the inline end. They share one wrapping row;
+ * on touch the chips have a row of their own. Each view keeps its chips,
  * actions and data flow; this only places them. On a phone Pages, Search and
  * Graph have the bar in a `FiltersSheet`, and its `line` under their controls.
  */
@@ -17,13 +17,13 @@ import { useFocusNear } from '@/hooks/useFocusNear'
 import { cn } from '@/lib/utils'
 
 export interface FilterBarProps {
-  /** Whether any chip is active; without one the chips row and Clear all are left out. */
+  /** Whether any chip is active; without one the chips and Clear all are left out. */
   hasChips: boolean
   chips: React.ReactNode
   addFilter: React.ReactNode
   /** Removes every chip. The bar draws the button. */
   onClearAll?: (() => void) | undefined
-  /** The view's own controls, pushed to the end of the actions row. */
+  /** The view's own controls, pushed to the end of the row. */
   trailing?: React.ReactNode
   /** The chips alone, on one line that scrolls sideways; nothing without a chip. */
   line?: boolean | undefined
@@ -33,7 +33,7 @@ export interface FilterBarProps {
 
 // On touch a wrapped line sits far enough below the chips that its controls'
 // 44 px hit areas do not take the chips' lower edge.
-const ROW = 'flex flex-wrap items-center gap-1.5 coarse:gap-y-4'
+const ROW = 'contents coarse:flex flex-wrap items-center gap-1.5 coarse:gap-y-4'
 
 export function FilterBar({
   hasChips,
@@ -62,7 +62,10 @@ export function FilterBar({
   return (
     <div
       ref={barRef}
-      className={cn('flex min-w-0 flex-col gap-1.5 coarse:gap-4', className)}
+      className={cn(
+        'flex min-w-0 flex-wrap items-center gap-1.5 coarse:flex-col coarse:items-stretch coarse:gap-4',
+        className,
+      )}
       data-testid={testId}
     >
       {hasChips && (

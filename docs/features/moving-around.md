@@ -6,7 +6,8 @@ A tab bar above the active view holds open pages (hidden on a touch phone and wh
 Each tab persists per space — switching spaces restores that space's tabs.
 While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
 A click on a tab opens it, and a middle click closes it.
-When the tabs are wider than the window, the strip scrolls to the tab you switch to.
+When the tabs are wider than the window, the strip scrolls to the tab you switch to, and keeps it in sight when the window gets narrower.
+Close one with the mouse and the next takes its width until the pointer leaves the strip, so its × is where you clicked.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 
@@ -38,6 +39,7 @@ A `Shift+click` on a page link or block reference, in a block, in page mode or i
 The block menu of a page link offers the same as *Open in side pane*, right after *Open in new tab*, so the keyboard reaches it too.
 The pane holds one page: opening another replaces it.
 Its text cannot be edited, but a task's checkbox there works, since it changes no text: ticking it completes the task, and the view moves with it.
+Its title is a button: a click opens the page in the view and closes the pane, and `Ctrl+click` or a middle click opens it in a tab behind.
 Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.
 Its close button or Escape inside it closes it; dragging its left edge, or `←` / `→` on that edge, resizes it, except on a touch screen, where it keeps its width.
 It closes when the space is switched, and coming back does not reopen it; it closes when its page is trashed or moved to another space, and it is not kept across a restart.
@@ -61,9 +63,11 @@ They step through the journal days, pages and views visited in the current space
 Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
 A journal day's zoom is not a step; there the back gesture zooms out first.
 `Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).
+The pages of a tab you closed are stepped over, until you reopen it.
 Android's back gesture, the phone's way back, closes an open dialog, menu or popup first, then walks the same history.
 Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.
 You come back to the place you left: the line that was at the top of the view stands there again, on a page with references and in a journal week, month or stream too, until you scroll, click or press a key.
+So does the page that was open when the app was last hidden, as when Android closes it behind another.
 A row of Agenda, Pages or Search that you opened with the keyboard is the current one again, so the arrow keys go on from it.
 On a desktop, a page in block mode that you left while you were writing opens that line again, with the caret where it was. It stays closed if you had left it with `Escape` or a click elsewhere on the page, or had scrolled on past it.
 A zoom that ends, by Back, `Escape` or the path, leaves its block where it was on screen, selected.

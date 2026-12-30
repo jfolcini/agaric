@@ -175,9 +175,9 @@ The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
-| `Alt+←` | Previous day / week / month |
-| `Alt+→` | Next day / week / month |
-| `Alt+T` | Jump to today |
+| `Alt+←` / `Alt+→` | Previous / next day, week or month, as the header's arrows |
+| `Alt+T` | Jump to today, from any view |
+| `Alt+D` / `Alt+W` / `Alt+M` / `Alt+S` / `Alt+A` | Open Day, Week, Month, Stream or Agenda, from any view |
 | `n` / `Enter` (Day view, on a day with no page yet) | Start that day's page |
 
 ## Canvas (when the canvas has focus)
@@ -204,10 +204,10 @@ The global shortcuts follow Obsidian's.
 | `↑` / `↓` or `j` / `k` | Move down / up the list (History view) |
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
-| `Space` | Toggle selection on the focused row (multi-select lists) |
+| `Space` | Toggle selection on the focused row (Pages, Trash, History) |
 | `Shift+F10` or the Menu key | Open the menu of the row the arrow keys are on (Pages view) |
 | `Enter` | Revert the selected entries, asking first (History view) |
-| `Shift+Click` | Range-select |
+| `Shift+Click` | Select from the row picked last to this one, in place of what was selected |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
 | `Shift+R` / `Shift+Delete` or `Shift+Backspace` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |

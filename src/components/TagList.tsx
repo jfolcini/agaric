@@ -21,8 +21,7 @@ import { ListViewState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
-import { TagRowMenu } from '@/components/TagList/TagRowMenu'
-import { Badge } from '@/components/ui/badge'
+import { TagRow } from '@/components/TagList/TagRow'
 import { Button } from '@/components/ui/button'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { ViewListScrollArea } from '@/components/ui/scroll-area'
@@ -34,8 +33,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { TruncatedText } from '@/components/ui/truncated-text'
 import { useFocusNear } from '@/hooks/useFocusNear'
+import { useRegisterSearchFocus } from '@/hooks/usePrimaryFocus'
 import { useTagColors } from '@/hooks/useTagColors'
 import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { TagCacheRow } from '@/lib/bindings'
@@ -53,13 +52,13 @@ import {
   notifyTagRenamed,
   subscribeToNameChanges,
 } from '@/lib/name-change-bus'
+import { dashedTagName } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
 import { PREFERENCES, type TagSort, usePreference } from '@/lib/preferences'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
-import { tagColorStyle } from '@/lib/tag-colors'
 import { renameNested } from '@/stores/nested-rename'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
@@ -74,7 +73,7 @@ const estimateTagRowHeight = (): number => 40
  * tags are nested under that no tag holds (`projects` with only
  * `projects/web`).
  */
-interface TagRow {
+interface TagListRow {
   key: string
   depth: number
   /** The last segment of the name, which the indent completes; the whole name in a flat list. */
@@ -82,12 +81,14 @@ interface TagRow {
   tag: TagCacheRow | undefined
 }
 
+const MAX_TAG_NAME = 100
+
 const byName = new Intl.Collator().compare
 
 /** The tags by name, nested as the Pages view nests page namespaces, each under its parent name. */
-function tagRows(tags: readonly TagCacheRow[]): TagRow[] {
+function tagRows(tags: readonly TagCacheRow[]): TagListRow[] {
   const byId = new Map(tags.map((tag) => [tag.tag_id, tag]))
-  const rows: TagRow[] = []
+  const rows: TagListRow[] = []
   const walk = (nodes: PageTreeNode[], depth: number) => {
     for (const node of nodes) {
       const tag = node.pageId === undefined ? undefined : byId.get(node.pageId)
@@ -109,16 +110,18 @@ function tagRows(tags: readonly TagCacheRow[]): TagRow[] {
 }
 
 /** The tags whose name holds `query`: the tree when there is none to find, else a flat list. */
-function shownRows(tags: readonly TagCacheRow[], query: string, sort: TagSort): TagRow[] {
+function shownRows(tags: readonly TagCacheRow[], query: string, sort: TagSort): TagListRow[] {
   const tree = tagRows(tags)
   if (query === '' && sort === 'name') return tree
   const found = tree.flatMap((row) =>
-    row.tag !== undefined && matchesSearchFolded(row.tag.name, query)
+    row.tag !== undefined &&
+    (matchesSearchFolded(row.tag.name, query) ||
+      matchesSearchFolded(row.tag.name, dashedTagName(query)))
       ? [{ ...row, depth: 0, label: untitledOr(row.tag.name) }]
       : [],
   )
   if (sort === 'name') return found
-  const uses = (row: TagRow): number => row.tag?.usage_count ?? 0
+  const uses = (row: TagListRow): number => row.tag?.usage_count ?? 0
   return found.toSorted((a, b) => uses(b) - uses(a))
 }
 
@@ -126,7 +129,7 @@ function shownRows(tags: readonly TagCacheRow[], query: string, sort: TagSort): 
 const tagKey = (name: string): string => name.normalize('NFC').toLowerCase().normalize('NFC')
 
 /** The virtualizer asks only for indices below its `count`, which is `rows.length`. */
-function rowAt(rows: readonly TagRow[], index: number): TagRow {
+function rowAt(rows: readonly TagListRow[], index: number): TagListRow {
   const row = rows[index]
   if (row === undefined) throw new Error(`TagList: no row at index ${index}`)
   return row
@@ -165,14 +168,18 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const loadSeqRef = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
+  useRegisterSearchFocus(fieldRef)
 
   // `#` is how a tag is written, never part of its name.
   const query = fieldText.trim().replace(/^#/, '')
+  const newName = dashedTagName(query)
   const rows = useMemo(() => shownRows(tags, query, sort), [tags, query, sort])
   const rowsRef = useFocusNear<HTMLUListElement>('li', (li) =>
     rows.some((row) => row.key === li.getAttribute('data-row-key')),
   )
-  const namedTag = tags.find((tag) => tagKey(tag.name) === tagKey(query))
+  const namedTag =
+    tags.find((tag) => tagKey(tag.name) === tagKey(query)) ??
+    tags.find((tag) => tagKey(tag.name) === tagKey(newName))
   const offersCreate = query !== '' && namedTag === undefined && !loading && !loadError
   // oxlint-disable-next-line react/incompatible-library -- The Compiler skips memoizing a component that calls this API, so nothing virtualizer-derived is cached inside this component. Its values reach only `ListItem`, a plain function component (not `memo`): `measureElement`, assigned once in the Virtualizer constructor, and a `style` rebuilt from `start` every render.
   const virtualizer = useVirtualizer({
@@ -225,8 +232,8 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   )
 
   const handleCreateTag = useCallback(async () => {
-    const name = query
-    if (name.length > 100) {
+    const name = newName
+    if (name.length > MAX_TAG_NAME) {
       notify.error(t('tags.nameTooLong'))
       return
     }
@@ -270,14 +277,12 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // the user sees "already exists" instead of the generic toast.
       if (isConflict(error)) {
         notify.error(t('tags.duplicateName'))
-      } else if (validationCode(error) === ValidationCode.TagNameWhitespace) {
-        notify.error(t('tags.nameHasWhitespace'))
       } else {
         notify.error(t('tags.createFailed'))
       }
     }
     setIsCreating(false)
-  }, [query, t])
+  }, [newName, t])
 
   const handleRestoreTag = useCallback(
     async (tagId: string, spaceId: string | null) => {
@@ -332,15 +337,8 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   }, [deleteTarget, handleDeleteTag])
 
   const handleRenameTag = useCallback(
-    async (newName: string) => {
-      if (!renameTarget) return
-      const trimmed = newName.trim()
-      if (!trimmed) return
-      const key = tagKey(trimmed)
-      if (tags.some((tag) => tag.tag_id !== renameTarget.id && tagKey(tag.name) === key)) {
-        notify.error(t('tags.duplicateName'))
-        return
-      }
+    async (trimmed: string): Promise<string | null> => {
+      if (!renameTarget) return null
       // Captured before the awaited `editBlock`, same rationale as
       // `handleDeleteTag`'s capture above.
       const spaceId = useSpaceStore.getState().currentSpaceId
@@ -376,18 +374,38 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         // A name another live tag of the space holds is refused
         // coded, which the list above can miss when it is stale.
         if (isConflict(error) || validationCode(error) === ValidationCode.DuplicatePageTitle) {
-          notify.error(t('tags.duplicateName'))
-        } else if (validationCode(error) === ValidationCode.TagNameWhitespace) {
-          notify.error(t('tags.nameHasWhitespace'))
-        } else if (validationCode(error) === ValidationCode.TagPageTitleTaken) {
-          // The tag's page would move onto another page's title.
-          notify.error(t('tags.pageTitleTaken'))
-        } else {
-          notify.error(isValidation(error) ? error : t('tags.renameFailed'))
+          return t('tags.duplicateName')
         }
+        // The tag's page would move onto another page's title.
+        if (validationCode(error) === ValidationCode.TagPageTitleTaken) {
+          return t('tags.pageTitleTaken')
+        }
+        notify.error(isValidation(error) ? error : t('tags.renameFailed'))
       }
+      return null
     },
-    [renameTarget, tags, t],
+    [renameTarget, t],
+  )
+
+  const renameProblem = (name: string): string | null => {
+    if (dashedTagName(name) !== name) return t('tags.nameHasWhitespace')
+    const key = tagKey(name)
+    const taken = tags.some((tag) => tag.tag_id !== renameTarget?.id && tagKey(tag.name) === key)
+    return taken ? t('tags.duplicateName') : null
+  }
+
+  const createRow = offersCreate && (
+    <Button
+      variant="outline"
+      className="w-full justify-start"
+      disabled={isCreating}
+      data-testid="tag-create-row"
+      // `handleCreateTag` toasts its own failure; never rejects.
+      onClick={() => void handleCreateTag()}
+    >
+      <Plus />
+      <span className="truncate">{t('pageHeader.createTag', { name: `#${newName}` })}</span>
+    </Button>
   )
 
   return (
@@ -422,19 +440,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         </Select>
       </form>
 
-      {offersCreate && (
-        <Button
-          variant="outline"
-          className="w-full justify-start"
-          disabled={isCreating}
-          data-testid="tag-create-row"
-          // `handleCreateTag` toasts its own failure; never rejects.
-          onClick={() => void handleCreateTag()}
-        >
-          <Plus />
-          <span className="truncate">{t('pageHeader.createTag', { name: `#${query}` })}</span>
-        </Button>
-      )}
+      {rows.length === 0 && createRow}
 
       <ListViewState
         loading={loading}
@@ -446,7 +452,12 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       >
         {() =>
           rows.length > 0 && (
-            <ViewListScrollArea className={listCardVariants()} viewportRef={listRef}>
+            // After what was found, as in the tag picker and the palette.
+            <ViewListScrollArea
+              className={listCardVariants()}
+              viewportRef={listRef}
+              after={createRow}
+            >
               <ul
                 ref={rowsRef}
                 className="relative w-full"
@@ -477,39 +488,23 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                       </ListItem>
                     )
                   }
-                  const color = tagColors[tag.tag_id]
                   const tagName = untitledOr(tag.name)
                   return (
-                    <ListItem key={virtualRow.key} {...rowProps}>
-                      {indent}
-                      <Tag className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <button
-                        type="button"
-                        // Its `::after` is the row, all of which opens the tag but the ⋮ after it.
-                        className="min-w-0 cursor-pointer rounded-sm border-none bg-transparent p-0 focus-ring-visible after:absolute after:inset-0"
-                        onClick={() => onTagClick?.(tag.tag_id, tagName)}
-                        data-testid={`tag-item-${tagName}`}
-                        // The name sits inside the badge's TruncatedText, past what the lint can see.
-                        aria-label={`${label} ${tag.usage_count}`}
-                      >
-                        <Badge tone="tag" className="max-w-full" style={tagColorStyle(color)}>
-                          {/* Above the row's `::after`, or the hover that shows a cut name never reaches it. */}
-                          <TruncatedText className="relative z-10">{label}</TruncatedText>
-                          <span className="ml-1.5 shrink-0">{tag.usage_count}</span>
-                        </Badge>
-                      </button>
-                      <div className="flex-1" />
-                      <TagRowMenu
-                        tagName={tagName}
-                        color={color}
-                        onSetColor={(value) => void setColor(tag.tag_id, value)}
-                        onClearColor={() => void clearColor(tag.tag_id)}
-                        onRename={() => setRenameTarget({ id: tag.tag_id, name: tagName })}
-                        onDelete={() =>
-                          setDeleteTarget({ id: tag.tag_id, name: tagName, usage: tag.usage_count })
-                        }
-                      />
-                    </ListItem>
+                    <TagRow
+                      key={virtualRow.key}
+                      {...rowProps}
+                      tag={tag}
+                      label={label}
+                      indent={indent}
+                      tagColor={tagColors[tag.tag_id]}
+                      onOpen={() => onTagClick?.(tag.tag_id, tagName)}
+                      onSetColor={(value) => void setColor(tag.tag_id, value)}
+                      onClearColor={() => void clearColor(tag.tag_id)}
+                      onRename={() => setRenameTarget({ id: tag.tag_id, name: tagName })}
+                      onDelete={() =>
+                        setDeleteTarget({ id: tag.tag_id, name: tagName, usage: tag.usage_count })
+                      }
+                    />
                   )
                 })}
               </ul>
@@ -530,7 +525,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         placeholder={t('tags.renamePlaceholder')}
         ariaLabel={t('tagList.renameInputLabel')}
         isPath
-        onConfirm={(newName) => void handleRenameTag(newName)}
+        maxLength={MAX_TAG_NAME}
+        validate={renameProblem}
+        onConfirm={handleRenameTag}
       />
 
       {/* Delete confirmation dialog */}

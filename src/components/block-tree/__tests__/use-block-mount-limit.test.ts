@@ -13,7 +13,7 @@
  * - Custom initialLimit / step options are honoured
  */
 
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
@@ -182,6 +182,17 @@ describe('useBlockMountLimit', () => {
 
     rerender({ pageKey: null })
     expect(result.current.mounted).toHaveLength(1000)
+  })
+
+  it('mounts every row for a print, and the capped rows again after it', () => {
+    const { result } = renderHook(() =>
+      useBlockMountLimit(makeFlatBlocks(1200), { initialLimit: 500 }),
+    )
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(result.current.mounted).toHaveLength(1200)
+    expect(result.current.hiddenCount).toBe(0)
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(result.current.mounted).toHaveLength(500)
   })
 
   it('handles an empty block list gracefully', () => {

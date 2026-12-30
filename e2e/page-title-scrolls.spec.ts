@@ -283,29 +283,39 @@ test('the name follows the title at once, and a page left scrolled comes back wi
   await expect(name(page)).toHaveCSS('transition-duration', '0s')
 })
 
-test('Find in page takes the place of the name @pages', async ({ page }) => {
+test('Find in page stands under the name and covers no button @pages', async ({ page }) => {
   await openLong(page)
   await wheel(page, 700)
   await expect(name(page)).toBeVisible()
   await page.keyboard.press('Control+f')
-  const field = bar(page).getByRole('textbox', { name: /find/i })
+  const find = page.getByTestId('in-page-find-toolbar')
+  const field = find.getByRole('textbox', { name: /find/i })
   await expect(field).toBeVisible()
-  await expect(name(page)).toBeHidden()
-  await expect(inBar(page)).toBeVisible()
+  await expect(name(page)).toBeVisible()
   await field.fill('line 50')
   await expect(page.getByText('line 50', { exact: true })).toBeInViewport()
   await field.press('Escape')
   await expect(name(page)).toBeVisible()
 
-  // In a narrower window it has a line of its own, and covers no button.
+  // Under the formatting bar while a block is edited.
   await page.keyboard.press('Control+f')
+  await page.getByText('line 50', { exact: true }).click()
+  const formatting = page.getByRole('toolbar', { name: 'Formatting' })
+  await formatting.getByRole('button').last().click({ trial: true })
+  await expect
+    .poll(async () => {
+      const text = await formatting.boundingBox()
+      const box = await find.boundingBox()
+      return (box?.y ?? 0) - ((text?.y ?? 0) + (text?.height ?? 0))
+    })
+    .toBeGreaterThanOrEqual(0)
+
   for (const width of [768, 860, 900, 960, 1024]) {
     await page.setViewportSize({ width, height: 700 })
-    const find = page.getByTestId('in-page-find-toolbar')
     const right = await find.evaluate((el) => el.getBoundingClientRect().right)
     expect(right, `at ${width}`).toBeLessThanOrEqual(width)
     await inBar(page).click({ trial: true })
-    await bar(page).getByRole('button', { name: 'Close', exact: true }).click({ trial: true })
+    await find.getByRole('button', { name: 'Close', exact: true }).click({ trial: true })
   }
 })
 

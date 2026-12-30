@@ -21,7 +21,7 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
   A write that can show before its answer is here holds the press meanwhile (`holdUndo`, `src/stores/undo-holds.ts`), and one that is no step of undo is wrapped in `withoutStep` or calls `passOver`, so nothing older is taken in its place.
   The page level stops at the start of the visit to the page.
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
-- **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
+- **Journal** — `Alt+←` / `Alt+→` (prev / next); from any view `Alt+T` (today) and `Alt+` `D` / `W` / `M` / `S` / `A` (the modes).
 - **Menus** — the up and down arrows walk the rows of any menu of `PopoverMenuItem`s and wrap, `Home` and `End` go to the ends, and a letter goes to the next row that starts with it (`moveMenuFocus`, which `PopoverContent` and `MenuSheet` call; a menu that moves its own focus calls `rowByLetter`); a text field in the menu keeps its keys.
   In the page's menu the right arrow opens *Move to space* or *Export* and goes in, and the left arrow closes it and comes back.
   A toolbar menu opened by a key takes the focus. Opened by a press it leaves the caret in the text, and the up or down arrow goes to its rows (`toolbarMenuOpen`).

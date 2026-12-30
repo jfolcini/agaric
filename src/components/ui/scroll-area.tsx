@@ -99,13 +99,17 @@ ScrollArea.displayName = 'ScrollArea'
  */
 const ViewListScrollArea = ({
   hasRows = true,
+  after,
   ...props
 }: ScrollAreaProps & {
   /** Without rows it asks for no room: the view's empty state stands in its place. */
   hasRows?: boolean | undefined
+  /** What stands right under the last row, and stays in view under a list that scrolls. */
+  after?: React.ReactNode
 }) => (
-  <div className={cn('flex flex-[1_1_0px] flex-col', hasRows ? 'min-h-64' : 'min-h-0')}>
+  <div className={cn('flex flex-[1_1_0px] flex-col gap-4', hasRows ? 'min-h-64' : 'min-h-0')}>
     <ScrollArea {...props} />
+    {after}
   </div>
 )
 ViewListScrollArea.displayName = 'ViewListScrollArea'
