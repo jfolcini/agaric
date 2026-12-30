@@ -57,6 +57,10 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  // Sonner draws a message on the next timer turn, and loses a dismissal that comes before.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
   act(() => void toast.dismiss())
   await waitFor(() => expect(messages()).toHaveLength(0))
 })
