@@ -189,13 +189,13 @@ test.describe('on a desktop @search', () => {
     await page.mouse.move(0, 0)
     await expect(toggle).toHaveCSS('opacity', '0')
 
-    // Tab walks the palette's action panel and wraps to the input, then the toggle.
+    // Tab in the field opens the lit row's menu, so the way to the toggle is Shift+Tab.
     for (
       let i = 0;
       i < 12 && !(await toggle.evaluate((el) => el === document.activeElement));
       i++
     ) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
     }
     await expect(toggle).toBeFocused()
     await expect(toggle).toHaveCSS('opacity', '1')

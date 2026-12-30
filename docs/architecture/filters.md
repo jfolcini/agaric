@@ -68,8 +68,10 @@ other groups are surface specialties.
   comparators `Lt` / `Gt` / `Lte` / `Gte` / `Contains` / `StartsWith` (each
   carrying a `PropertyValue`), and `Between { from, to }`, which one value has to
   satisfy at both ends: two comparisons would let two items of a list each meet one.
-- **`PropertyValue`** — `Text { value }` (`Eq` / `Ne` fold ASCII case as
-  `Contains` does, except a select's options: `text_is`) / `Ref { value }`,
+- **`PropertyValue`** — `Text { value }` (`Eq` / `Ne` fold case in every
+  alphabet, by the `IGNORE_CASE` collation, except a select's options: `text_is`;
+  `Contains` / `StartsWith` fold it too, by a `GLOB` that spells out the cases
+  where `LIKE`, which folds ASCII only, would miss them: `like_test`) / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no

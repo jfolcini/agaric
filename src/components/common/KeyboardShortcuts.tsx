@@ -10,10 +10,10 @@ import { ChevronRight, Keyboard, Settings as SettingsIcon } from 'lucide-react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ShortcutKeys } from '@/components/common/ShortcutKeys'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Kbd } from '@/components/ui/kbd'
 import {
   Sheet,
   SheetBody,
@@ -320,7 +320,7 @@ export function KeyboardShortcuts({
                     <tr key={entry.description} className="border-b last:border-0">
                       <td className="py-3 pr-4">
                         <span className="inline-flex flex-wrap items-center gap-1">
-                          <Kbd keys={essentialKeys(entry)} size="md" />
+                          <ShortcutKeys keys={essentialKeys(entry)} size="md" />
                         </span>
                       </td>
                       <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
@@ -363,13 +363,7 @@ export function KeyboardShortcuts({
                         >
                           <td className="py-3 pr-4">
                             <span className="inline-flex flex-wrap items-center gap-1">
-                              {shortcut.keys === '' ? (
-                                <span className="text-muted-foreground">
-                                  {t('keyboard.settings.noKey')}
-                                </span>
-                              ) : (
-                                <Kbd keys={shortcut.keys} size="md" />
-                              )}
+                              <ShortcutKeys keys={shortcut.keys} size="md" />
                               {shortcut.condition && (
                                 <small className="text-xs text-muted-foreground font-normal">
                                   {t(shortcut.condition)}
