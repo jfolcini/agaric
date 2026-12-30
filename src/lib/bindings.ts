@@ -158,6 +158,8 @@ export const commands = {
 	listBlocks: (request: ListBlocksRequest, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_blocks", { request, scope }, options)),
 	/** Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`]. */
 	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, includeEmpty: boolean, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope, includeEmpty }, options)),
+	/** Tauri command: search the Trash. Delegates to [`search_trash_inner`]. */
+	searchTrash: (query: string, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<TrashMatch>, AppError>(__TAURI_INVOKE("search_trash", { query, cursor, limit, scope }, options)),
 	/**
 	 * Tauri command: fetch a single block by ID. Delegates to
 	 * [`get_active_block_inner`].
@@ -5904,6 +5906,15 @@ export type TodoStateSet = {
 	repeat_needs_date?: boolean,
 	/**  The first of the next occurrence's two dates, where the task lists have it. */
 	next_date?: string | null,
+} & BlockRow;
+
+/**  A row of the Trash that [`search_trash`] found. */
+export type TrashMatch = {
+	/**
+	 *  The line that matched, where it is not the row's own text but that of a
+	 *  block deleted along with it.
+	 */
+	inside: string | null,
 } & BlockRow;
 
 /**  The menu's words, in the UI language. */

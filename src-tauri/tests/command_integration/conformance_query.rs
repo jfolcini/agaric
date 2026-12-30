@@ -1409,6 +1409,21 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &|row| row_token(row, "id", BLOCK_ATTRS),
             )
         }
+        "search_trash" => {
+            let scope: SpaceScope = arg_req(args, "scope");
+            let resp = search_trash_inner(
+                pool,
+                arg_req(args, "query"),
+                opt_arg(args, "cursor").and_then(|v| v.as_str().map(str::to_owned)),
+                opt_arg(args, "limit").and_then(|v| v.as_i64()),
+                scope.space_id().as_str().to_owned(),
+            )
+            .await?;
+            page_result_with(
+                &serde_json::to_value(&resp).expect("serialize PageResponse"),
+                &|row| row_token(row, "id", &["deleted_at", "inside"]),
+            )
+        }
         "count_trash" => {
             let scope: SpaceScope = arg_req(args, "scope");
             let space_id = scope.space_id();
@@ -3325,7 +3340,9 @@ mod reader_delegation_tests {
     // #7857 wired `list_referencing_keys`: one `query!` SELECT over
     // `block_properties`, `blocks` and `property_definitions`
     // (`commands/tag_references.rs`). Writer set unchanged.
-    const SWEPT_ARM_COUNT: usize = 76;
+    // #8054 wired `search_trash`: one `query_as!` SELECT over `blocks`
+    // (`pagination::search_trash`). Writer set unchanged.
+    const SWEPT_ARM_COUNT: usize = 77;
 
     /// The WRITE sweep, recorded where its conclusion is cited.
     ///

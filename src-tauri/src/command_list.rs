@@ -56,6 +56,7 @@ macro_rules! agaric_commands {
             $crate::commands::blocks::split_merge::merge_blocks,
             $crate::commands::blocks::queries::list_blocks,
             $crate::commands::blocks::queries::list_trash,
+            $crate::commands::blocks::queries::search_trash,
             $crate::commands::blocks::queries::get_block,
             $crate::commands::blocks::queries::batch_resolve,
             $crate::commands::tags::add_tag,

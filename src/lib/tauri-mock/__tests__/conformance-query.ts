@@ -698,6 +698,12 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
+  search_trash: {
+    rows: PAGED,
+    token: { kind: 'id', idKey: 'id', attrKeys: ['deleted_at', 'inside'] },
+    hasMoreKey: 'has_more',
+    totalKey: 'total_count',
+  },
   // The trash BADGE's count, beside the listing it counts: a bare `i64`, so
   // the token is the value itself and both scalars stay `null`.
   count_trash: {

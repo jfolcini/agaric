@@ -694,10 +694,7 @@ mod block_row_canonical_conformance {
         // removed), this assertion fails — bump the constant
         // deliberately and confirm the new site uses the canonical
         // SELECT.
-        // Export_page_markdown_inner inlined its page-row lookup as a
-        // canonical-column `query_as!(BlockRow, …)` (snapshot-isolation fix),
-        // adding one site in commands/pages/markdown_export.rs → 16.
-        const EXPECTED_HITS: usize = 16;
+        const EXPECTED_HITS: usize = 17;
         assert_eq!(
             total_hits, EXPECTED_HITS,
             "expected {EXPECTED_HITS} `query_as!(BlockRow, …)` \

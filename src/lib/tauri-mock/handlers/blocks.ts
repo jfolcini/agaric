@@ -12,6 +12,7 @@
 import { readPastedText } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8, isBase64UrlNoPad, utf8ToBase64Url } from '@/lib/base64url'
 import type { AppError, MovedBlocks, PasteInput, PasteSplice, WithOps } from '@/lib/bindings'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { INLINE_PROPERTY_RESERVED_KEYS } from '@/lib/inline-property-parse'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -370,6 +371,26 @@ function isTrashRoot(b: Record<string, unknown>): boolean {
   if (!b['deleted_at']) return false
   const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
   return parent == null || parent['deleted_at'] !== b['deleted_at']
+}
+
+/** The blocks deleted along with `row`, below it. */
+function deletedWith(row: Record<string, unknown>): Record<string, unknown>[] {
+  const children = [...blocks.values()].filter(
+    (b) => b['parent_id'] === row['id'] && b['deleted_at'] === row['deleted_at'],
+  )
+  return children.concat(children.flatMap(deletedWith))
+}
+
+/** What `search_trash` adds to a row it finds; `null` where neither it nor what went with it matches. */
+function trashMatch(row: Record<string, unknown>, query: string): { inside: string | null } | null {
+  const lineWithQuery = (b: Record<string, unknown>): string | undefined =>
+    ((b['content'] as string | null) ?? '')
+      .split('\n')
+      .find((line) => matchesSearchFolded(line, query))
+  if (lineWithQuery(row) !== undefined) return { inside: null }
+  const below = deletedWith(row).toSorted((x, y) => compareSortKeys(idKey(x), idKey(y)))
+  const inside = below.map(lineWithQuery).find((line) => line !== undefined)
+  return inside === undefined ? null : { inside }
 }
 
 /** `ORDER BY deleted_at DESC, id ASC` — `list_trash` (`pagination::list_trash`). */
@@ -1594,6 +1615,28 @@ export const blocksHandlers = {
     )
   },
 
+  // Mirrors `pagination::search_trash`: `list_trash`'s order and keyset.
+  search_trash: (args) => {
+    const a = args as Record<string, unknown>
+    const spaceId = readActiveSpaceScope('search_trash', a)
+    const limit = listBlocksLimit(a['limit'])
+    const query = (a['query'] as string).trim()
+    const found = [...blocks.values()].flatMap((b) => {
+      if (!isTrashRoot(b) || ownerSpaceOf(b) !== spaceId) return []
+      const match = trashMatch(b, query)
+      return match === null ? [] : [{ ...b, ...match }]
+    })
+    return paginateKeyset(
+      found,
+      (b) => [String(b['deleted_at']), String(b['id'])],
+      limit,
+      a['cursor'],
+      found.length,
+      ['deleted_at'],
+      compareTrashKeys,
+    )
+  },
+
   create_block: (args) => {
     const a = args as Record<string, unknown>
     const blockType = a['blockType'] as string
@@ -2566,6 +2609,7 @@ export const blocksHandlers = {
   TypedHandlers,
   | 'list_blocks'
   | 'list_trash'
+  | 'search_trash'
   | 'create_block'
   | 'create_blocks_batch'
   | 'duplicate_block'

@@ -32,6 +32,7 @@ import { TrashView } from '@/components/TrashView'
 import { invalidateDomains } from '@/hooks/derived-caches'
 import type { AppError } from '@/lib/app-error'
 import { TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
@@ -133,6 +134,15 @@ function mockListAndResolve(items: ReturnType<typeof makeBlock>[], hasMore = fal
   }
   stubInvoke({
     list_trash: () => page,
+    search_trash: (args) => {
+      const found = items.filter((b) => matchesSearchFolded(b.content ?? '', String(args['query'])))
+      return {
+        items: found.map((b) => ({ ...b, inside: null })),
+        next_cursor: null,
+        has_more: false,
+        total_count: found.length,
+      }
+    },
     batch_resolve: () => [],
     trash_descendant_counts: () => ({}),
   })
@@ -1679,25 +1689,57 @@ describe('TrashView', () => {
     expect(screen.getByTestId('trash-clear-filter-btn')).toBeInTheDocument()
   })
 
-  // The filter is an in-memory pass over the loaded pages, so with a
-  // page still behind the cursor "no match" must not read as "purged".
-  it('no-match names the loaded basis and offers Load more when pages remain', async () => {
+  it('searches the backend, and says what it found inside an item', async () => {
     const user = userEvent.setup()
-    mockListAndResolve(
-      [makeBlock({ id: 'B1', content: 'apple pie', deleted_at: 1736899200000 })],
-      true,
-    )
-
+    stubInvoke({
+      list_trash: () => ({
+        items: [makeBlock({ id: 'B1', content: 'Loaded', deleted_at: 1736899200000 })],
+        next_cursor: 'more',
+        has_more: true,
+        total_count: null,
+      }),
+      search_trash: () => ({
+        items: [
+          {
+            ...makeBlock({
+              id: 'P9',
+              block_type: 'page',
+              content: 'Not loaded',
+              deleted_at: 1736812800000,
+            }),
+            inside: 'call the **plumber**',
+          },
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: 1,
+      }),
+      batch_resolve: () => [],
+      trash_descendant_counts: () => ({}),
+    })
     render(<TrashView />)
+    await screen.findByText('Loaded')
 
+    await user.type(screen.getByTestId('trash-filter-input'), 'plumber')
+
+    expect(await screen.findByText('Not loaded')).toBeInTheDocument()
+    expect(screen.getByTestId('trash-item-inside')).toHaveTextContent('Inside: call the plumber')
+    expect(screen.queryByText('Loaded')).not.toBeInTheDocument()
+    expect(screen.getByTestId('trash-filter-count')).toHaveTextContent('1 item found')
+  })
+
+  it('keeps the search field when nothing is found, and offers nothing for the whole bin', async () => {
+    const user = userEvent.setup()
+    mockListAndResolve([makeBlock({ id: 'B1', content: 'apple pie', deleted_at: 1736899200000 })])
+    render(<TrashView />)
     await screen.findByText('apple pie')
+
     await user.type(screen.getByTestId('trash-filter-input'), 'xyz')
 
-    const emptyState = await screen.findByRole('region', {
-      name: 'No matching deleted items (1 loaded, more available)',
-    })
-    expect(within(emptyState).getByTestId('trash-clear-filter-btn')).toBeInTheDocument()
-    expect(within(emptyState).getByRole('button', { name: /Load more/i })).toBeInTheDocument()
+    await screen.findByText('No matching deleted items')
+    expect(screen.getByTestId('trash-filter-input')).toHaveFocus()
+    expect(screen.queryByTestId('trash-empty-trash-btn')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('trash-restore-all-btn')).not.toBeInTheDocument()
   })
 
   it('clear button resets filter', async () => {
@@ -1782,7 +1824,7 @@ describe('TrashView', () => {
 
     await waitFor(() => {
       const count = screen.getByTestId('trash-filter-count')
-      expect(count).toHaveTextContent('Showing 2 of 3 deleted items')
+      expect(count).toHaveTextContent('2 items found')
     })
   })
 
@@ -1821,27 +1863,6 @@ describe('TrashView', () => {
     await waitFor(async () => {
       const results = await axe(document.body)
       expect(results).toHaveNoViolations()
-    })
-  })
-
-  // Unicode-aware fold: trash filter matches Turkish / German
-  // / accented content via `matchesSearchFolded`.
-  it('filter matches Turkish İstanbul when query is lowercase istanbul', async () => {
-    const user = userEvent.setup()
-    mockListAndResolve([
-      makeBlock({ id: 'B1', content: 'İstanbul trip notes', deleted_at: 1736899200000 }),
-      makeBlock({ id: 'B2', content: 'Ankara notes', deleted_at: 1736812800000 }),
-    ])
-
-    render(<TrashView />)
-    await screen.findByText('İstanbul trip notes')
-
-    const input = screen.getByTestId('trash-filter-input')
-    await user.type(input, 'istanbul')
-
-    await waitFor(() => {
-      expect(screen.getByText('İstanbul trip notes')).toBeInTheDocument()
-      expect(screen.queryByText('Ankara notes')).not.toBeInTheDocument()
     })
   })
 
@@ -3087,14 +3108,14 @@ describe('TrashView  batch toolbar interaction', () => {
     expect(await screen.findByText(/Delete 1 items? for good/i)).toBeInTheDocument()
   })
 
-  it('toolbar shortcuts do nothing when nothing is selected', async () => {
+  it('with nothing selected, Shift+R restores the row under the cursor and Shift+Delete does nothing', async () => {
     const user = userEvent.setup()
     const blocks = [makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })]
     stubInvoke({
       list_trash: () => ({ items: blocks, next_cursor: null, has_more: false, total_count: null }),
       batch_resolve: () => [],
       trash_descendant_counts: () => ({}),
-      restore_blocks_by_ids: () => ({ affected_count: 1 }),
+      restore_block: () => ({ block_id: 'B1', restored_count: 1, op_refs: [] }),
     })
 
     render(<TrashView />)
@@ -3103,9 +3124,12 @@ describe('TrashView  batch toolbar interaction', () => {
     await user.keyboard('{Shift>}R{/Shift}')
     await user.keyboard('{Shift>}{Delete}{/Shift}')
 
-    // Neither shortcut should have produced a side-effect: no batch IPC,
-    // no batch purge confirmation dialog mounted.
-    expect(mockedInvoke).not.toHaveBeenCalledWith('restore_blocks_by_ids', expect.anything())
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'restore_block',
+        expect.objectContaining({ blockId: 'B1' }),
+      ),
+    )
     expect(mockedInvoke).not.toHaveBeenCalledWith('purge_blocks_by_ids', expect.anything())
     expect(screen.queryByText(/Delete \d+ items for good\?/i)).not.toBeInTheDocument()
   })

@@ -125,8 +125,8 @@ pub use blocks::{
     move_blocks_to_space, move_blocks_to_space_inner, preview_space_move, preview_space_move_inner,
     purge_all_deleted_inner, purge_block, purge_block_inner, purge_blocks_by_ids,
     purge_blocks_by_ids_inner, restore_all_deleted_inner, restore_block, restore_block_inner,
-    restore_blocks_by_ids, restore_blocks_by_ids_inner, split_block, split_block_inner,
-    trash_descendant_counts, trash_descendant_counts_inner,
+    restore_blocks_by_ids, restore_blocks_by_ids_inner, search_trash, search_trash_inner,
+    split_block, split_block_inner, trash_descendant_counts, trash_descendant_counts_inner,
 };
 pub use bug_report::{
     BugReport, LogFileEntry, RetryQueueSummary, collect_bug_report_metadata,

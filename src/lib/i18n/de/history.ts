@@ -125,6 +125,7 @@ export const history: Record<string, string> = {
   'trash.selectItemLabel': '{{content}} auswählen',
   'trash.listLabel': 'Elemente im Papierkorb',
   'trash.fromPage': 'aus: {{page}}',
+  'trash.foundInside': 'Darin: {{text}}',
   'trash.deletedPage': 'eine gelöschte Seite',
   'trash.deletedPageNamed': '{{page}} (gelöscht)',
   'trash.batchRestored_one': '{{count}} Block wiederhergestellt',
@@ -142,12 +143,9 @@ export const history: Record<string, string> = {
   'trash.editHistoryButton': 'Bearbeitungsverlauf',
   'trash.regionLabel': 'Papierkorb',
   'trash.filterPlaceholder': 'Papierkorb durchsuchen',
-  'trash.showingCount': '{{filtered}} von {{total}} gelöschten Elementen',
+  'trash.matchCount_one': '{{count}} Element gefunden',
+  'trash.matchCount_other': '{{count}} Elemente gefunden',
   'trash.noMatchMessage': 'Keine passenden gelöschten Elemente',
-  'trash.noMatchLoadedMessage_one':
-    'Keine passenden gelöschten Elemente ({{count}} geladen, weitere verfügbar)',
-  'trash.noMatchLoadedMessage_other':
-    'Keine passenden gelöschten Elemente ({{count}} geladen, weitere verfügbar)',
   'trash.clearFilter': 'Filter löschen',
   'trash.itemsInBatch_one': '+{{count}} Block',
   'trash.itemsInBatch_other': '+{{count}} Blöcke',
@@ -218,6 +216,8 @@ export const history: Record<string, string> = {
   'redo.op.newCard': 'Neue Karte wiederholt',
   'history.loadFailed':
     'Der Verlauf konnte nicht geladen werden. Versuche es erneut oder starte Agaric neu.',
+  'history.revertSuccess_one': '{{count}} Änderung zurückgesetzt',
+  'history.revertSuccess_other': '{{count}} Änderungen zurückgesetzt',
   'history.revertFailed': 'Die Operationen konnten nicht zurückgesetzt werden',
   'history.restoreUndoFailed': 'Die Wiederherstellung konnte nicht rückgängig gemacht werden',
   'history.restoreUndone': 'Wiederherstellung rückgängig gemacht',

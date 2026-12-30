@@ -124,6 +124,7 @@ export const history: Record<string, string> = {
   'trash.selectItemLabel': 'Selecionar {{content}}',
   'trash.listLabel': 'Itens da lixeira',
   'trash.fromPage': 'de: {{page}}',
+  'trash.foundInside': 'Dentro: {{text}}',
   'trash.deletedPage': 'uma página excluída',
   'trash.deletedPageNamed': '{{page}} (excluída)',
   'trash.batchRestored_one': '{{count}} bloco restaurado',
@@ -141,12 +142,9 @@ export const history: Record<string, string> = {
   'trash.editHistoryButton': 'Histórico de edições',
   'trash.regionLabel': 'Lixeira',
   'trash.filterPlaceholder': 'Pesquisar na lixeira',
-  'trash.showingCount': 'Mostrando {{filtered}} de {{total}} itens excluídos',
+  'trash.matchCount_one': '{{count}} item encontrado',
+  'trash.matchCount_other': '{{count}} itens encontrados',
   'trash.noMatchMessage': 'Nenhum item excluído corresponde ao filtro',
-  'trash.noMatchLoadedMessage_one':
-    'Nenhum item excluído corresponde ao filtro ({{count}} carregado, há mais)',
-  'trash.noMatchLoadedMessage_other':
-    'Nenhum item excluído corresponde ao filtro ({{count}} carregados, há mais)',
   'trash.clearFilter': 'Limpar filtro',
   'trash.itemsInBatch_one': '+{{count}} bloco',
   'trash.itemsInBatch_other': '+{{count}} blocos',
@@ -216,6 +214,8 @@ export const history: Record<string, string> = {
   'redo.op.newCard': 'Novo cartão refeito',
   'history.loadFailed':
     'Não foi possível carregar o histórico. Tente de novo ou reinicie o Agaric.',
+  'history.revertSuccess_one': '{{count}} alteração revertida',
+  'history.revertSuccess_other': '{{count}} alterações revertidas',
   'history.revertFailed': 'Não foi possível reverter as operações',
   'history.restoreUndoFailed': 'Não foi possível desfazer a restauração',
   'history.restoreUndone': 'Restauração desfeita',

@@ -222,7 +222,10 @@ export const history: Record<string, string> = {
   // Translators: Line under each Trash row naming the page the block was deleted from: {{page}} =
   // the page title; trash.deletedPageNamed when that page is in the Trash too ({{page}} = its
   // title), trash.deletedPage when it is gone for good (both inserted as {{page}}, so lowercase).
+  // trash.foundInside: while searching, the line that matched, of a block deleted together with
+  // the row's page or block.
   'trash.fromPage': 'from: {{page}}',
+  'trash.foundInside': 'Inside: {{text}}',
   'trash.deletedPage': 'a deleted page',
   'trash.deletedPageNamed': '{{page}} (deleted)',
 
@@ -256,17 +259,12 @@ export const history: Record<string, string> = {
   // Translators: Screen-reader name of the whole Trash view.
   'trash.regionLabel': 'Trash',
 
-  // Translators: Trash filter box: placeholder (also its screen-reader label), the count shown while filtering ({{filtered}} =
-  // matching items, {{total}} = all listed items), the empty states when nothing matches ({{count}}
-  // = items listed so far, more not loaded yet), and a button that empties the filter box.
+  // Translators: Trash filter box: placeholder (also its screen-reader label), how many items
+  // the search found, the empty state when nothing matches, and a button that empties the filter box.
   'trash.filterPlaceholder': 'Search the Trash',
-  'trash.showingCount': 'Showing {{filtered}} of {{total}} deleted items',
+  'trash.matchCount_one': '{{count}} item found',
+  'trash.matchCount_other': '{{count}} items found',
   'trash.noMatchMessage': 'No matching deleted items',
-  // The filter runs in memory over the loaded pages only, so with more pages
-  // behind "Load more" a no-match can just mean "not on this page".
-  'trash.noMatchLoadedMessage_one': 'No matching deleted items ({{count}} loaded, more available)',
-  'trash.noMatchLoadedMessage_other':
-    'No matching deleted items ({{count}} loaded, more available)',
   'trash.clearFilter': 'Clear filter',
 
   // Translators: Chip on a Trash row: the number of child blocks deleted together with it
@@ -367,7 +365,9 @@ export const history: Record<string, string> = {
   // Translators: History view load-error banner, with a Retry button, and a toast.
   'history.loadFailed': "Couldn't load the history. Try again, or restart Agaric.",
 
-  // Translators: Toast when reverting the ticked History entries fails.
+  // Translators: Toasts after reverting the ticked History entries, which offers Undo, and when it fails.
+  'history.revertSuccess_one': '{{count}} change reverted',
+  'history.revertSuccess_other': '{{count}} changes reverted',
   'history.revertFailed': 'Failed to revert operations',
   // Translators: Toasts after pressing Undo on the "Reverted successfully" toast of the Block
   // History sheet: the restore could not be undone, or was undone.

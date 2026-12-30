@@ -17,12 +17,16 @@ import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Kbd } from '@/components/ui/kbd'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
-import type { BlockRow } from '@/lib/bindings'
+import type { BlockRow, TrashMatch } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { formatRelativeTime } from '@/lib/format-relative-time'
+import { blockFindText } from '@/lib/in-page-find/block-text'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -32,8 +36,11 @@ const TYPE_KEYS: Record<string, string> = {
   tag: 'trash.typeTag',
 }
 
+/** A row of the list; a search says where it matched. */
+export type TrashRow = BlockRow & Partial<Pick<TrashMatch, 'inside'>>
+
 interface TrashRowItemProps {
-  block: BlockRow
+  block: TrashRow
   isSelected: boolean
   isFocused: boolean
   pageLabel: string | null
@@ -75,6 +82,8 @@ export function TrashRowItem({
   style,
 }: TrashRowItemProps): React.ReactElement {
   const { t } = useTranslation()
+  const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
   const content =
     block.block_type === 'page' && block.content ? displayPageTitle(block.content) : block.content
 
@@ -152,9 +161,15 @@ export function TrashRowItem({
         <Checkbox
           checked={isSelected}
           onCheckedChange={() => onToggleSelection(block.id)}
-          onClick={(e) => e.stopPropagation()}
-          // Keys stay on the checkbox: the row toggles itself on Enter and Space.
-          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            // With Shift the row picks the range.
+            if (e.shiftKey) e.preventDefault()
+            else e.stopPropagation()
+          }}
+          // These two press the checkbox; the row would toggle itself on them too.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+          }}
           aria-label={t('trash.selectItemLabel', {
             content: content ?? t('trash.emptyContent'),
           })}
@@ -175,6 +190,16 @@ export function TrashRowItem({
         )}
         <div className="flex flex-col min-w-0">
           <span className="trash-item-text text-block-sm truncate">{renderedContent}</span>
+          {block.inside != null && (
+            <span
+              className="truncate text-xs text-muted-foreground"
+              data-testid="trash-item-inside"
+            >
+              {t('trash.foundInside', {
+                text: blockFindText(block.inside, useResolveStore.getState().resolveTitle),
+              })}
+            </span>
+          )}
           <span className="trash-item-date text-xs text-muted-foreground">
             {t('trash.deletedPrefix')}{' '}
             {block.deleted_at ? formatRelativeTime(block.deleted_at, t) : ''}
@@ -207,13 +232,17 @@ export function TrashRowItem({
               data-testid="trash-restore-btn"
               onClick={() => onRestore(block)}
               tabIndex={-1}
+              aria-keyshortcuts="Shift+R"
             >
               <RotateCcw />
               {t('trash.restoreButton')}
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>{t('trash.restoreTooltip')}</p>
+            {t('trash.restoreTooltip')}
+            {!(isTouch && phoneLayout) && (
+              <Kbd keys="Shift+R" className="ml-1" aria-hidden="true" />
+            )}
           </TooltipContent>
         </Tooltip>
         {/* Tooltip on the destructive Purge button so users

@@ -4,6 +4,7 @@ use sqlx::SqlitePool;
 
 use super::{BlockRow, Cursor, PageRequest, PageResponse, build_page_response};
 use agaric_core::error::AppError;
+use agaric_core::text_utils::fold_for_search;
 
 /// List soft-deleted blocks (trash view), paginated.
 ///
@@ -93,6 +94,120 @@ pub async fn list_trash(
             last.deleted_at.map(|v| v.to_string()),
         )
     })
+}
+
+/// A row of the Trash that [`search_trash`] found.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct TrashMatch {
+    #[serde(flatten)]
+    pub block: BlockRow,
+    /// The line that matched, where it is not the row's own text but that of a
+    /// block deleted along with it.
+    pub inside: Option<String>,
+}
+
+/// The rows of the Trash in `deleted`, a space's deleted blocks, that hold
+/// `query`: the line it was found in, `None` for one of the row's own.
+fn rows_with_text<'a>(deleted: &'a [BlockRow], query: &str) -> HashMap<&'a str, Option<String>> {
+    let query = fold_for_search(query.trim());
+    let line_with_query = |block: &BlockRow| -> Option<String> {
+        let mut lines = block.content.as_deref().unwrap_or_default().lines();
+        lines
+            .find(|line| fold_for_search(line).contains(&query))
+            .map(str::to_owned)
+    };
+    let by_id: HashMap<&str, &BlockRow> = deleted.iter().map(|b| (b.id.as_str(), b)).collect();
+    // The parent, if it went to the Trash in the same delete; none for a row of the Trash.
+    let deleted_with = |block: &BlockRow| -> Option<&BlockRow> {
+        let parent = by_id.get(block.parent_id.as_ref()?.as_str()).copied()?;
+        (parent.deleted_at == block.deleted_at).then_some(parent)
+    };
+
+    let mut matches: HashMap<&str, Option<String>> = HashMap::new();
+    for block in deleted {
+        let Some(line) = line_with_query(block) else {
+            continue;
+        };
+        let Some(mut row) = deleted_with(block) else {
+            matches.insert(block.id.as_str(), None);
+            continue;
+        };
+        for _ in 0..100 {
+            let Some(parent) = deleted_with(row) else {
+                break;
+            };
+            row = parent;
+        }
+        matches.entry(row.id.as_str()).or_insert(Some(line));
+    }
+    matches
+}
+
+/// The rows of [`list_trash`] whose text holds `query`, or that of a block
+/// deleted along with them, in the same order, paginated the same way.
+/// `total_count` is how many there are.
+///
+/// The match folds case and accents, which `LIKE` does not, so it runs here
+/// over the space's deleted blocks and not in SQL.
+pub async fn search_trash(
+    pool: &SqlitePool,
+    page: &PageRequest,
+    space_id: &str,
+    query: &str,
+) -> Result<PageResponse<TrashMatch>, AppError> {
+    let deleted = sqlx::query_as!(
+        BlockRow,
+        r#"SELECT id as "id!: agaric_core::ulid::BlockId", block_type, content,
+                parent_id as "parent_id: agaric_core::ulid::BlockId", position,
+                deleted_at,
+                todo_state, priority, due_date, scheduled_date,
+                page_id as "page_id: agaric_core::ulid::BlockId"
+         FROM blocks
+         WHERE deleted_at IS NOT NULL AND space_id = ?1
+         ORDER BY deleted_at DESC, id ASC"#,
+        space_id,
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let matches = rows_with_text(&deleted, query);
+    let total = i64::try_from(matches.len()).unwrap_or(i64::MAX);
+    let after = match page.after.as_ref() {
+        None => None,
+        Some(c) => {
+            let deleted_at = c.deleted_at.as_deref().and_then(|v| v.parse::<i64>().ok());
+            let deleted_at = deleted_at.ok_or_else(|| {
+                AppError::validation("cursor deleted_at missing or not an integer".into())
+            })?;
+            Some((std::cmp::Reverse(deleted_at), c.id.as_str()))
+        }
+    };
+    let rows: Vec<TrashMatch> = deleted
+        .iter()
+        .filter(|b| {
+            let key = (
+                std::cmp::Reverse(b.deleted_at.unwrap_or_default()),
+                b.id.as_str(),
+            );
+            after.is_none_or(|after| key > after)
+        })
+        .filter_map(|b| {
+            let inside = matches.get(b.id.as_str())?.clone();
+            Some(TrashMatch {
+                block: b.clone(),
+                inside,
+            })
+        })
+        .take(usize::try_from(page.limit + 1).unwrap_or(usize::MAX))
+        .collect();
+    let mut response = build_page_response(rows, page.limit, |last| {
+        Cursor::for_id_and_deleted_at(
+            last.block.id.clone().into_string(),
+            last.block.deleted_at.map(|v| v.to_string()),
+        )
+    })?;
+    response.total_count = Some(total);
+    Ok(response)
 }
 
 /// For each root in `root_ids`, return the count of descendants that share

@@ -629,7 +629,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Shift + R',
     category: 'keyboard.category.listSelection',
     description: 'keyboard.trashRestoreSelected',
-    condition: 'keyboard.condition.trashSelection',
+    condition: 'keyboard.condition.inTrash',
     rebindable: false,
   },
   {

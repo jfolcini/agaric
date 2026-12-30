@@ -1,35 +1,24 @@
 /**
- * UseTrashFilter — search-filter state for TrashView.
- *
- * Owns the filter input value, its 300ms debounced echo, the
- * Unicode-aware filteredBlocks memo, and the clearFilter helper.
- * Extracted from TrashView.tsx so the orchestrator stays
- * focused on data fetching and dialog wiring.
+ * UseTrashFilter — search-field state for TrashView: the typed text, and its
+ * 300 ms debounced echo, trimmed, which the search runs on.
  */
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import type { BlockRow } from '@/lib/bindings'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
-
-export interface UseTrashFilterOptions {
-  blocks: BlockRow[]
-}
 
 export interface UseTrashFilterReturn {
   filterText: string
   setFilterText: (value: string) => void
   debouncedFilter: string
-  filteredBlocks: BlockRow[]
   clearFilter: () => void
 }
 
-export function useTrashFilter({ blocks }: UseTrashFilterOptions): UseTrashFilterReturn {
+export function useTrashFilter(): UseTrashFilterReturn {
   const [filterText, setFilterTextState] = useState('')
   const [debouncedFilter, setDebouncedFilter] = useState('')
   const debounced = useDebouncedCallback((value: string) => {
-    setDebouncedFilter(value)
+    setDebouncedFilter(value.trim())
   }, 300)
 
   // Wrapping the raw value setter + debounce.schedule into a single
@@ -42,23 +31,11 @@ export function useTrashFilter({ blocks }: UseTrashFilterOptions): UseTrashFilte
     [debounced],
   )
 
-  const filteredBlocks = useMemo(() => {
-    if (!debouncedFilter) return blocks
-    // Unicode-aware fold (Turkish / German / accented).
-    return blocks.filter((b) => matchesSearchFolded(b.content ?? '', debouncedFilter))
-  }, [blocks, debouncedFilter])
-
   const clearFilter = useCallback(() => {
     setFilterTextState('')
     setDebouncedFilter('')
     debounced.cancel()
   }, [debounced])
 
-  return {
-    filterText,
-    setFilterText,
-    debouncedFilter,
-    filteredBlocks,
-    clearFilter,
-  }
+  return { filterText, setFilterText, debouncedFilter, clearFilter }
 }

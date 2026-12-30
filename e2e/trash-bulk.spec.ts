@@ -323,7 +323,7 @@ test.describe('Trash search @pages', () => {
     // No `waitForTimeout` — Playwright's auto-retrying `expect` absorbs the
     // 300ms debounce (useTrashFilter, src/hooks/useTrashFilter.ts).
     await expect(rows).toHaveCount(1)
-    await expect(page.getByTestId('trash-filter-count')).toHaveText('Showing 1 of 2 deleted items')
+    await expect(page.getByTestId('trash-filter-count')).toHaveText('1 item found')
     await expect(rows.first()).toContainText('Welcome to Agaric')
 
     // No-match state + its Clear-filter action.
@@ -333,6 +333,47 @@ test.describe('Trash search @pages', () => {
     await expect(filterInput).toHaveValue('')
     await expect(rows).toHaveCount(2)
   })
+})
+
+test('a search finds a deleted page by a line in it, and Restore brings both back @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'House repairs',
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  await ipc(page, 'create_block', {
+    blockType: 'content',
+    content: 'Call the **Plumber** on Monday',
+    parentId: pageId,
+    index: null,
+    scope,
+    blockId: null,
+  })
+  for (const blockId of [SEED_IDS.BLOCK_GS_1, pageId]) await ipc(page, 'delete_block', { blockId })
+  await settleBackend(page)
+  await navigateToView(page, 'Trash')
+  const rows = page.getByTestId('trash-item')
+  await expect(rows).toHaveCount(2)
+
+  await page.getByTestId('trash-filter-input').fill('plumber')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('House repairs')
+  await expect(rows.getByTestId('trash-item-inside')).toHaveText(
+    'Inside: Call the Plumber on Monday',
+  )
+  // It would empty the whole Trash, not what was found.
+  await expect(page.getByTestId('trash-empty-trash-btn')).toHaveCount(0)
+
+  await rows.getByTestId('trash-restore-btn').click()
+  await expect(page.getByText('No matching deleted items')).toBeVisible()
+  await page.getByTestId('trash-clear-filter-btn').click()
+  await expect(rows).toHaveCount(1)
+  await openPage(page, 'House repairs')
+  await expect(page.getByText('Call the Plumber on Monday')).toBeVisible()
 })
 
 test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {

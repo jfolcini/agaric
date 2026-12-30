@@ -125,6 +125,7 @@ export const history: Record<string, string> = {
   'trash.selectItemLabel': 'Seleccionar {{content}}',
   'trash.listLabel': 'Elementos de la papelera',
   'trash.fromPage': 'de: {{page}}',
+  'trash.foundInside': 'Dentro: {{text}}',
   'trash.deletedPage': 'una página eliminada',
   'trash.deletedPageNamed': '{{page}} (eliminada)',
   'trash.batchRestored_one': '{{count}} bloque restaurado',
@@ -142,12 +143,9 @@ export const history: Record<string, string> = {
   'trash.editHistoryButton': 'Historial de ediciones',
   'trash.regionLabel': 'Papelera',
   'trash.filterPlaceholder': 'Buscar en la papelera',
-  'trash.showingCount': 'Mostrando {{filtered}} de {{total}} elementos eliminados',
+  'trash.matchCount_one': '{{count}} elemento encontrado',
+  'trash.matchCount_other': '{{count}} elementos encontrados',
   'trash.noMatchMessage': 'Ningún elemento eliminado coincide',
-  'trash.noMatchLoadedMessage_one':
-    'Ningún elemento eliminado coincide ({{count}} cargado, hay más)',
-  'trash.noMatchLoadedMessage_other':
-    'Ningún elemento eliminado coincide ({{count}} cargados, hay más)',
   'trash.clearFilter': 'Quitar filtro',
   'trash.itemsInBatch_one': '+{{count}} bloque',
   'trash.itemsInBatch_other': '+{{count}} bloques',
@@ -217,6 +215,8 @@ export const history: Record<string, string> = {
   'redo.op.newCard': 'Tarjeta nueva rehecha',
   'history.loadFailed':
     'No se ha podido cargar el historial. Vuelve a intentarlo o reinicia Agaric.',
+  'history.revertSuccess_one': '{{count}} cambio revertido',
+  'history.revertSuccess_other': '{{count}} cambios revertidos',
   'history.revertFailed': 'No se han podido revertir las operaciones',
   'history.restoreUndoFailed': 'No se ha podido deshacer la restauración',
   'history.restoreUndone': 'Restauración deshecha',
