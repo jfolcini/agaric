@@ -70,6 +70,8 @@ export async function openPageByTitle(page: Page, title: string): Promise<void> 
     .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, PAGE_EDITOR))
     .toBe(false)
   await page.keyboard.press('Control+k')
+  // Each frame: `fill` looks again only every 500 ms once the palette's first 270 ms are past.
+  await page.waitForFunction(() => document.querySelector('[role="dialog"] [cmdk-input]') !== null)
   await page.getByRole('dialog').locator('[cmdk-input]').fill(title)
   await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
   await page.keyboard.press('Enter')

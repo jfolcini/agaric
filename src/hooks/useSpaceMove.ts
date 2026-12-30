@@ -22,6 +22,7 @@ import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { withoutStep } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface SpaceMoveRequest {
   /** The pages to move. */
@@ -104,6 +105,8 @@ export function useSpaceMove(): {
   const [confirmation, setConfirmation] = useState<SpaceMoveConfirmation | null>(null)
 
   const requestMove = useCallback(async (request: SpaceMoveRequest): Promise<void> => {
+    // From the press on, so a Ctrl+Z during the preview waits for the move it may lead to.
+    const over = holdUndo(null)
     try {
       const losses = unwrap(await commands.previewSpaceMove(request.ids, request.targetSpaceId))
       if (losses.length > 0) {
@@ -113,6 +116,8 @@ export function useSpaceMove(): {
       await moveOrAskAgain(request, null, setConfirmation)
     } catch (err) {
       request.onFailed(err)
+    } finally {
+      over()
     }
   }, [])
 

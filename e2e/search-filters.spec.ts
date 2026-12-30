@@ -388,6 +388,7 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
   test('Due date takes a named range and Scheduled date a comparison, each from the shape Select', async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     const form = page.getByTestId('date-filter-form')
     await pickFilterRow(page, 'Due date')
     await page.getByRole('button', { name: 'Back to all filters' }).click()
