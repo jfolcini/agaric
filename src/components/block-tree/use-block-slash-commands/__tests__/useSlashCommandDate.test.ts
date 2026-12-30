@@ -23,7 +23,7 @@ describe('useSlashCommandDate', () => {
     await result.current.exact['date']?.(ctx, { id: 'date', label: 'DATE' })
 
     expect(setDatePickerMode).toHaveBeenCalledWith('date')
-    expect(setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('opens picker in `due` mode for /due', async () => {
@@ -33,7 +33,7 @@ describe('useSlashCommandDate', () => {
     await result.current.exact['due']?.(ctx, { id: 'due', label: 'DUE' })
 
     expect(setDatePickerMode).toHaveBeenCalledWith('due')
-    expect(setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('opens picker in `schedule` mode for /schedule', async () => {
@@ -43,7 +43,7 @@ describe('useSlashCommandDate', () => {
     await result.current.exact['schedule']?.(ctx, { id: 'schedule', label: 'SCHEDULED' })
 
     expect(setDatePickerMode).toHaveBeenCalledWith('schedule')
-    expect(setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('opens picker in `repeat-until` mode for /repeat-until', async () => {
@@ -53,7 +53,7 @@ describe('useSlashCommandDate', () => {
     await result.current.exact['repeat-until']?.(ctx, { id: 'repeat-until', label: 'REPEAT UNTIL' })
 
     expect(setDatePickerMode).toHaveBeenCalledWith('repeat-until')
-    expect(setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('exposes exactly the four date commands and no prefix entries', () => {

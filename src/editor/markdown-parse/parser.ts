@@ -265,6 +265,15 @@ export function parseMathBlock(lines: readonly string[], i: number): BlockParseR
   return { blocks: [block], consumed: j - i }
 }
 
+/**
+ * What a quote's line holds after its `>`, or null for one that is not in it. A mail writes a quote
+ * in the quote as `>> `; at a quote's start that is text, as a pasted Python prompt is.
+ */
+function quoted(line: string): string | null {
+  if (line.startsWith('> ')) return line.slice(2)
+  return line === '>' || line.startsWith('>>') ? line.slice(1) : null
+}
+
 /** Blockquote: `> ` prefix (optionally with a `[!TYPE]` callout marker). */
 export function parseBlockquote(
   lines: readonly string[],
@@ -275,9 +284,10 @@ export function parseBlockquote(
   if (!line.startsWith('> ') && line !== '>') return null
   const quoteLines: string[] = []
   let j = i
-  while (j < lines.length && (lines[j]?.startsWith('> ') || lines[j] === '>')) {
-    quoteLines.push(lines[j] === '>' ? '' : (lines[j]?.slice(2) as string))
-    j++
+  for (; j < lines.length; j++) {
+    const text = quoted(lines[j] as string)
+    if (text === null) break
+    quoteLines.push(text)
   }
   const callout = extractCallout(quoteLines)
   const innerDoc = parse(quoteLines.join('\n'), depth + 1)

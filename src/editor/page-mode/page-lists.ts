@@ -344,7 +344,7 @@ const PageListKeys = Extension.create<
       Enter: () => {
         const { state, view } = editor
         const id = fromBlockId(state)
-        if (pickerHasChoice(view.dom) || id === null) return false
+        if (pickerHasChoice(editor) || id === null) return false
         const style = source.lists.shownStyleOf(id)
         if (style === 'none') return false
         // An empty list block leaves the list, as block mode's Enter does.

@@ -36,7 +36,8 @@ export interface SlashCommandContext {
   pageStore: StoreApi<PageBlockState>
   datePickerCursorPos: RefObject<number | undefined>
   setDatePickerMode: (mode: DatePickerMode) => void
-  setDatePickerOpen: (open: boolean) => void
+  /** `word`: the day its field opens on, `today`. */
+  setDatePickerOpen: (open: boolean, word?: string) => void
   t: TFn
   openTemplatePicker: () => Promise<void>
   /** Open the visual query builder (#215) pre-populated for the focused block. */

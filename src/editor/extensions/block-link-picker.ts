@@ -46,7 +46,7 @@ import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
 import { type LinkReading, linkBodyReadings, nameKey } from '@/lib/name-tokens'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
-import { typedDay } from '@/lib/typed-day'
+import { linkedDays } from '@/lib/typed-day'
 
 export const blockLinkPickerPluginKey = new PluginKey('blockLinkPicker')
 
@@ -103,27 +103,36 @@ export function matchBlockLinkItem(items: PickerItem[], text: string): PickerIte
 /**
  * The rows for `query`, with the journal day it names (`tomorrow`, `fri`) ahead
  * of all but a page of that very name. A day without a page yet is a create
- * item whose `title` is the page to make.
+ * item whose `title` is the page to make. A day without its year (`nov 20`) is
+ * the next to come and, where it has a page, the last that went by, the nearer first.
  */
 export async function itemsWithTypedDay(
   items: BlockLinkPickerOptions['items'],
   query: string,
 ): Promise<PickerItem[]> {
-  const day = typedDay(query)
-  if (day === null) return items(query)
-  const [found, ofDay] = await Promise.all([items(query), items(day)])
-  const dayItem = ofDay.find((item) => item.title === day) ?? {
+  const [day, before] = linkedDays(query)
+  if (day === undefined) return items(query)
+  const pageOf = async (title: string) => (await items(title)).find((item) => item.title === title)
+  const [found, ofDay, ofBefore] = await Promise.all([
+    items(query),
+    pageOf(day),
+    before === undefined ? undefined : pageOf(before),
+  ])
+  const dayItem = ofDay ?? {
     id: '__create_day__',
     label: displayPageTitle(day),
     title: day,
     icon: Calendar,
     isCreate: true,
   }
-  const others = found.filter((item) => item.id !== dayItem.id)
+  const away = (title: string) => Math.abs(new Date(title).getTime() - Date.now())
+  const days = ofBefore === undefined ? [dayItem] : [dayItem, ofBefore]
+  days.sort((a, b) => away(a.title ?? '') - away(b.title ?? ''))
+  const others = found.filter((item) => !days.some((shown) => shown.id === item.id))
   const named = matchBlockLinkItem(others, query)
   return [
     ...(named === undefined ? [] : [named]),
-    dayItem,
+    ...days,
     ...others.filter((item) => item !== named),
   ]
 }

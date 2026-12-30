@@ -79,24 +79,30 @@ function useHeld(): (point: Point | null) => void {
 
 /**
  * While `lifted`, outlines the day under the pointer, except `from`, the one the
- * task stood on. The returned function reads that day's `data-drop-date` for
- * the drop: a refetch can have moved what was under the pointer since.
+ * task stood on, and *No date* for what never has one (`takesNoDate`). The
+ * returned function reads that day's `data-drop-date` for the drop: a refetch can
+ * have moved what was under the pointer since.
  */
-export function useDropDay(lifted: boolean, from: string | null): () => string | null {
+export function useDropDay(
+  lifted: boolean,
+  from: string | null,
+  takesNoDate = true,
+): () => string | null {
   const pointer = useRef<Point | null>(null)
   const outlined = useRef<HTMLElement | null>(null)
   const hold = useHeld()
 
   const look = useCallback((): string | null => {
     const day = pointer.current && dropDayAt(pointer.current)
-    const over = day?.dataset['dropDate'] === from ? null : day
+    const date = day?.dataset['dropDate']
+    const over = date === from || (date === NO_DATE && !takesNoDate) ? null : day
     if (over !== outlined.current) {
       outlined.current?.removeAttribute('data-drop-over')
       over?.setAttribute('data-drop-over', '')
       outlined.current = over
     }
     return over?.dataset['dropDate'] ?? null
-  }, [from])
+  }, [from, takesNoDate])
 
   useEffect(() => {
     if (!lifted) return
