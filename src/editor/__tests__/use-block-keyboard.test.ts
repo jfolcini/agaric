@@ -1134,6 +1134,21 @@ describe('handleBlockKeyDown', () => {
       cleanup()
     })
 
+    it.each(['Enter', 'Tab'])(
+      '%s is the menu’s that a command opened, with nothing to choose too',
+      (key) => {
+        addVisiblePopup()
+        const { callbacks, target, editor, cleanup } = setupHookWithRealEditor()
+        editor.view.dom.setAttribute('aria-expanded', 'false')
+        editor.storage.slashCommand = { isPickerOpen: () => true, openPicker: vi.fn() }
+
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+
+        expect(callbacks._calls).toEqual({})
+        cleanup()
+      },
+    )
+
     it('Enter does NOT trigger onEnterSave when popup is visible (hook-level yield)', () => {
       addVisiblePopup()
       const { callbacks, target, editor, cleanup } = setupHookWithRealEditor()
