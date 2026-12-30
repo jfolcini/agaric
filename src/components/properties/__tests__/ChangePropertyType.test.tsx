@@ -20,7 +20,8 @@ import type {
   PropertyTypeChangeCounts,
   PropertyTypeChangeValue,
 } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import {
   blocks,
@@ -50,7 +51,7 @@ async function setContext(blockId: string, text: string): Promise<void> {
   await dispatch('set_property', { blockId, key: 'context', value: { value_text: text } })
 }
 
-const TYPE_DIALOG = { name: t('propertiesView.typeChangeTitle', { key: 'context' }) }
+const typeDialog = () => ({ name: t('propertiesView.typeChangeTitle', { key: 'context' }) })
 
 /** `key`'s property sheet: the one open, else opened from its row. */
 async function openSheet(key = 'context', title = 'Context'): Promise<HTMLElement> {
@@ -90,7 +91,7 @@ function counts(dialog: HTMLElement): HTMLElement {
 async function openDialog(): Promise<HTMLElement> {
   const user = userEvent.setup()
   await user.click(changeButton(await openSheet()) as HTMLElement)
-  return screen.findByRole('dialog', TYPE_DIALOG)
+  return screen.findByRole('dialog', typeDialog())
 }
 
 function severalBox(dialog: HTMLElement): HTMLElement {
@@ -135,6 +136,33 @@ describe('ChangePropertyType', () => {
   })
 
   // A datetime to date keeps its local day; the preview shows the time it drops.
+  it('names the types in the language the app is shown in', async () => {
+    await loadLocale('de')
+    await i18n.changeLanguage('de')
+    try {
+      render(<PropertyDefinitionsList />)
+      const dialog = await openDialog()
+
+      expect(contextType()).toBe('Text')
+      expect(
+        within(dialog)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual([
+        'Text',
+        'Zahl',
+        'Datum',
+        'Datum und Uhrzeit',
+        'Auswahl',
+        'Verweis',
+        'Wahrheitswert',
+        'URL',
+      ])
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('previews a datetime to date as its local value and the day it becomes', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     try {
@@ -479,7 +507,7 @@ describe('ChangePropertyType', () => {
       await user.click(severalBox(dialog))
       await user.click(within(dialog).getByRole('button', { name: t('action.cancel') }))
       await waitFor(() => {
-        expect(screen.queryByRole('dialog', TYPE_DIALOG)).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', typeDialog())).not.toBeInTheDocument()
       })
       dialog = await openDialog()
       expect(severalBox(dialog)).not.toBeChecked()

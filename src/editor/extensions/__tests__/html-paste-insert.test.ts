@@ -97,6 +97,9 @@ function paste(ed: Editor, html: string, plain: string): boolean {
   )
 }
 
+/** The body of clipboard `html`, as `handlePaste` reads it. */
+const bodyOf = (html: string): ParentNode => new DOMParser().parseFromString(html, 'text/html').body
+
 /** Bold-marked runs of the first paragraph, e.g. ['bold']. */
 function boldRuns(json: DocNode): string[] {
   const para = json.content?.[0] as ParagraphNode | undefined
@@ -111,7 +114,7 @@ describe('insertInlineMarkdown — single inline run pastes INLINE (no block spl
     // Caret between 'hello' and ' world' (text starts at pos 1).
     editor.commands.setTextSelection(6)
 
-    await convertAndInsert(editor.view, '<p><strong>bold</strong> word</p>', 'bold word', null)
+    convertAndInsert(editor.view, bodyOf('<p><strong>bold</strong> word</p>'), 'bold word')
 
     // ONE paragraph — the block must not be split into three.
     expect(editor.state.doc.childCount).toBe(1)
@@ -124,7 +127,7 @@ describe('insertInlineMarkdown — single inline run pastes INLINE (no block spl
     editor = build(paragraphDoc('hello '))
     editor.commands.setTextSelection(editor.state.doc.content.size - 1)
 
-    await convertAndInsert(editor.view, '<p><strong>bold</strong> word</p>', 'bold word', null)
+    convertAndInsert(editor.view, bodyOf('<p><strong>bold</strong> word</p>'), 'bold word')
 
     expect(editor.state.doc.childCount).toBe(1)
     expect(editor.state.doc.child(0).textContent).toBe('hello bold word')
@@ -135,7 +138,7 @@ describe('insertInlineMarkdown — single inline run pastes INLINE (no block spl
     editor = build(paragraphDoc(''))
     editor.commands.focus()
 
-    await convertAndInsert(editor.view, '<p><strong>bold</strong> word</p>', 'bold word', null)
+    convertAndInsert(editor.view, bodyOf('<p><strong>bold</strong> word</p>'), 'bold word')
 
     expect(editor.state.doc.childCount).toBe(1)
     expect(editor.state.doc.child(0).textContent).toBe('bold word')
@@ -155,7 +158,7 @@ describe('insertInlineMarkdown — single inline run pastes INLINE (no block spl
     })
     editor.commands.setTextSelection(6)
 
-    await convertAndInsert(editor.view, '<strong>BOLD</strong>', 'BOLD', null)
+    convertAndInsert(editor.view, bodyOf('<strong>BOLD</strong>'), 'BOLD')
 
     // The tail must not be severed into a separate non-task block.
     expect(editor.state.doc.childCount).toBe(1)
@@ -206,7 +209,7 @@ describe('handlePaste — code-block context guard', () => {
 // `isUsableHtml` gate) and the conversion (`convertAndInsert`'s DOM walk)
 // used to independently `DOMParser().parseFromString()` the SAME clipboard
 // HTML string, so every usable-HTML paste parsed the payload twice. Runs the
-// FULL production path (real `handlePaste` prop → real async
+// FULL production path (real `handlePaste` prop → real
 // `convertAndInsert`), not a unit call, so it actually exercises the
 // double-parse this finding is about.
 //
@@ -239,11 +242,7 @@ describe('handlePaste — single DOM parse per usable paste (#3277)', () => {
     const handled = paste(editor, html, 'bold word')
     expect(handled).toBe(true)
 
-    // The claim is synchronous; the conversion + insert is async (dynamic
-    // import + DOM walk) — wait for it to land before counting parses.
-    await vi.waitFor(() => {
-      expect(editor?.state.doc.child(0).textContent).toBe('hellobold word world')
-    })
+    expect(editor.state.doc.child(0).textContent).toBe('hellobold word world')
 
     expect(countParsesOf(parseSpy, html)).toBe(1)
   })
@@ -273,7 +272,7 @@ describe('convertAndInsert — HTML that yields no inline run', () => {
     editor = build(paragraphDoc('hello '))
     editor.commands.setTextSelection(7)
 
-    await convertAndInsert(editor.view, '<style>p { color: red }</style>', 'plain words', null)
+    convertAndInsert(editor.view, bodyOf('<style>p { color: red }</style>'), 'plain words')
 
     expect(editor.state.doc.childCount).toBe(1)
     expect(editor.state.doc.child(0).textContent).toBe('hello plain words')
@@ -284,7 +283,7 @@ describe('convertAndInsert — HTML that yields no inline run', () => {
     editor = build(paragraphDoc('hello '))
     editor.commands.setTextSelection(7)
 
-    await convertAndInsert(editor.view, '<hr>', 'rule', null)
+    convertAndInsert(editor.view, bodyOf('<hr>'), 'rule')
 
     expect(editor.state.doc.child(0).textContent).toBe('hello ---')
     expect(warn).not.toHaveBeenCalled()

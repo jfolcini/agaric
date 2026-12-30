@@ -145,6 +145,27 @@ describe('useStarredPages', () => {
     await waitFor(() => expect(properties.get(QN)?.has('bookmark')).toBe(false))
   })
 
+  it('remove() says so, and its Undo puts the page back in its place', async () => {
+    seedBookmark(QN, { num: 1 })
+    seedBookmark(PROJ, { num: 2 })
+    seedBookmark(MEET, { num: 3 })
+    const { result } = renderHook(() => useStarredPages())
+    await waitFor(() => expect(result.current.starredIds.size).toBe(3))
+
+    act(() => result.current.remove(PROJ))
+    await waitFor(() => expect(toast).toHaveBeenCalled())
+    expect(storedOrder(PROJ)).toBeUndefined()
+    const [message, options] = vi.mocked(toast).mock.lastCall as unknown as [
+      string,
+      { action: { onClick: () => void } },
+    ]
+    expect(message).toBe('Removed from bookmarks')
+
+    await act(async () => options.action.onClick())
+    await waitFor(() => expect([...result.current.starredIds]).toEqual([QN, PROJ, MEET]))
+    expect(storedOrder(PROJ)).toBe(2)
+  })
+
   it('setMany() writes one property per page, in order, and skips pages already bookmarked', async () => {
     seedBookmark(PROJ, { num: 1 })
     const { result } = renderHook(() => useStarredPages())

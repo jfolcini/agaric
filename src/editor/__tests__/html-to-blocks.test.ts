@@ -8,7 +8,7 @@
  * Document text a paste sends is `html-to-document.test.ts`.
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { htmlBodyToOutline, type OutlineBlock } from '@/editor/html-to-blocks'
 import { createInlineTurndown } from '@/editor/inline-turndown'
@@ -31,8 +31,11 @@ function convert(html: string): OutlineBlock[] {
 // no longer had. Retargeted at the function `handlePaste` actually calls:
 // a `null` return IS the "fall through to plain text" answer.
 describe('parseUsableHtmlBody — handlePaste’s usability gate', () => {
-  it('rejects empty payloads', () => {
+  it('rejects empty payloads, without parsing them', () => {
+    const domParse = vi.spyOn(DOMParser.prototype, 'parseFromString')
     expect(parseUsableHtmlBody('')).toBeNull()
+    expect(domParse).not.toHaveBeenCalled()
+    domParse.mockRestore()
   })
 
   it('rejects tag-free escaped plain text', () => {

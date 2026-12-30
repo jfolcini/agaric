@@ -102,6 +102,16 @@ export function toolbarPressHandlers(
 }
 
 /**
+ * Whether a menu of the toolbar takes the focus as it opens: not from the text, whose caret keeps a
+ * mark set for what is typed next, but from the button a key pressed, or no key would reach its rows.
+ */
+export function toolbarMenuFocus(editor: Editor): (e: Event) => void {
+  return (e) => {
+    if (editor.view.hasFocus()) e.preventDefault()
+  }
+}
+
+/**
  * What closing a toolbar menu does, on the menu's content: the caret stays in
  * the text. No menu has a Radix trigger, so a closed one leaves the focus it
  * held nowhere, and the editor takes it unless the row pressed gave it to a

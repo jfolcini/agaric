@@ -15,7 +15,8 @@
 //! `generate::SORT_COLUMNS`. **A group key or a summary:** `Vault::labels` or
 //! `Vault::number`, and `generate::group_key` or `generate::summaries`.
 //!
-//! A day asked of a datetime key is the device's day. On a machine in UTC that
+//! A day asked of a datetime key, and the day a group of creations or edits is
+//! of, is the device's day. On a machine in UTC that
 //! is the stored day: `TZ=Pacific/Chatham`, which CI sets, tells them apart.
 
 mod evaluate;
@@ -116,6 +117,7 @@ fn request(filter: FilterExpr) -> AdvancedQueryRequest {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     }
 }
 
