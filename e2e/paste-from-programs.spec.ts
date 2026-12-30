@@ -4,7 +4,16 @@ import path from 'node:path'
 
 import type { Page } from '@playwright/test'
 
-import { blurEditors, expect, focusBlockById, ipc, pageTitle, test, waitForBoot } from './helpers'
+import {
+  blurEditors,
+  expect,
+  focusBlockById,
+  ipc,
+  pageTitle,
+  selectEditorRange,
+  test,
+  waitForBoot,
+} from './helpers'
 import {
   backendTexts,
   caret,
@@ -319,6 +328,97 @@ for (const mode of ['block', 'page'] as const) {
     expect(await backendTexts(page, otherId)).toEqual(['elsewhere'])
   })
 }
+
+/** Where `word` is shown in the page: its left edge, its middle and its line's height. */
+const placeOf = (page: Page, word: string): Promise<{ left: number; middle: number; y: number }> =>
+  page.locator('main').evaluate((main, text) => {
+    const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode() && !texts.currentNode.textContent?.includes(text));
+    const at = texts.currentNode.textContent?.indexOf(text) ?? 0
+    const range = document.createRange()
+    range.setStart(texts.currentNode, at)
+    range.setEnd(texts.currentNode, at + text.length)
+    const { x, y, width, height } = range.getBoundingClientRect()
+    return { left: x + 1, middle: x + width / 2, y: y + height / 2 }
+  }, word)
+
+/** Drag what is at `from` and let go before `word`. */
+async function dragBefore(page: Page, from: { x: number; y: number }, word: string): Promise<void> {
+  const to = await placeOf(page, word)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.left, to.y, { steps: 5 })
+  await page.mouse.up()
+}
+
+test.describe('Text dragged into a page is pasted where it is let go (#8047) @editor @pages', () => {
+  for (const mode of ['block', 'page'] as const)
+    test(`from another window, with its link, in ${mode} mode`, async ({ page }) => {
+      const pageId = await writeAfter(page, mode, 'Read this today', 'Read ')
+      if (mode === 'block') await blurEditors(page)
+      // Outside the editor, it is another window to it.
+      await page.evaluate(() => {
+        const source = Object.assign(document.createElement('div'), { draggable: true })
+        source.style.cssText =
+          'position:fixed;inset:auto auto 0 0;width:40px;height:40px;z-index:99'
+        source.addEventListener('dragstart', ({ dataTransfer }) => {
+          dataTransfer?.setData('text/html', '<a href="https://a.example/">the news</a>')
+          dataTransfer?.setData('text/plain', 'the news')
+        })
+        document.body.append(source)
+      })
+      const { height } = page.viewportSize() ?? { height: 0 }
+
+      await dragBefore(page, { x: 20, y: height - 20 }, 'this')
+
+      const link = '[the news](https://a.example/)'
+      await expect.poll(() => backendTexts(page, pageId)).toEqual([`Read ${link}this today`])
+      await page.keyboard.type(' and ')
+      await expect.poll(() => backendTexts(page, pageId)).toEqual([`Read ${link} and this today`])
+    })
+
+  test('a word dragged out of the line being written moves to the line at rest', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, 'A word moved', [
+      [0, 'buy bread today'],
+      [0, 'and butter'],
+    ])
+    await openPageByTitle(page, 'A word moved')
+    await focusBlockById(page, ids[0] as string)
+    await selectEditorRange(page, 'buy '.length, 'buy bread '.length)
+    const { middle, y } = await placeOf(page, 'bread')
+
+    await dragBefore(page, { x: middle, y }, 'butter')
+
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy today', 'and bread butter'])
+  })
+})
+
+for (const mode of ['block', 'page'] as const)
+  test(`lines pasted into an empty task are a task each, in ${mode} mode @editor @pages`, async ({
+    page,
+  }) => {
+    const title = `Shopping in ${mode} mode`
+    const { pageId, ids } = await seedPage(page, title, [[0, '']])
+    await ipc(page, 'set_todo_state', { blockId: ids[0], state: 'TODO' })
+    if (mode === 'page') {
+      await openInPageMode(page, title, 1)
+      await caret(page, 0, 0)
+    } else {
+      await openPageByTitle(page, title)
+      await focusBlockById(page, ids[0] as string)
+    }
+    await copyFrom(page, 'milk\neggs\nbread')
+
+    await page.keyboard.press('Control+v')
+    await expect.poll(() => backendTexts(page, pageId)).toHaveLength(3)
+    // Page mode makes a line its task once the caret leaves it.
+    if (mode === 'page') await caret(page, 0, 0)
+
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['milk', 'eggs', 'bread'])
+    await expect(page.locator('main [data-testid^="task-checkbox"]')).toHaveCount(3)
+  })
 
 test('a picture dropped on a line at rest is attached to it and shows under it @attachments @editor', async ({
   page,

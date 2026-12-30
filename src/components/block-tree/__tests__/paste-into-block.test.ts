@@ -350,12 +350,17 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     expect(vi.mocked(toast)).not.toHaveBeenCalled()
   })
 
-  it('leaves the caret in the last pasted block, just before the text that followed the cursor', async () => {
+  it('leaves the caret in the last pasted block, just before the text that followed the cursor, with the pictures', async () => {
     const { target: live, handle } = liveTarget()
+    const attached: unknown[] = []
+    handle.editor?.view.dom.addEventListener('paste', (event) => {
+      attached.push([handle.activeBlockId, event.clipboardData?.files.length])
+    })
 
-    await pasteIntoBlock(live, PASTE)
+    await pasteIntoBlock(live, { ...PASTE, pictures: [new File(['x'], 'image.png')] })
 
     const last = pageStore.getState().blocks.find((b) => b.content === 'Secondworld')?.id
+    expect(attached).toEqual([[last, 1]])
     expect(last).toBeDefined()
     expect(useBlockStore.getState().focusedBlockId).toBe(last)
     expect(handle.activeBlockId).toBe(last)

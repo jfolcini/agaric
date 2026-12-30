@@ -197,7 +197,9 @@ export function useBlockPaste(
       const pasteBelowSelection = async () => {
         await copyInFlight()
         // A cut that was under way has selected another block.
-        const { selectedBlockIds } = useBlockStore.getState()
+        const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
+        // One of highlighted words has put the caret in a block, whose editor takes this paste.
+        if (focusedBlockId !== null) return
         const anchor = anchorOf(selectedBlockIds.length > 0 ? selectedBlockIds : selected)
         if (anchor !== undefined) await pasteFromClipboard(anchor)
       }

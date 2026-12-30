@@ -39,6 +39,7 @@ const ANDROID_UA =
 let pageStore: StoreApi<PageBlockState>
 let exportPageMarkdown: () => string
 let saveToDownloads: (args: unknown) => string
+let blocksSource: (args: unknown) => string
 
 // The anchor `saveBlob` clicks, read at click time: what the webview saves.
 let saved: { blob: Blob | undefined; download: string }[]
@@ -76,6 +77,7 @@ beforeEach(() => {
         { id: PAGE_ID, title: TITLE, block_type: 'page', deleted: false },
       ],
       export_page_markdown: () => exportPageMarkdown(),
+      get_blocks_source: (args) => blocksSource(args),
       save_to_downloads: (args) => saveToDownloads(args),
       read_attachment_meta: () => ({
         id: ATTACHMENT_ID,
@@ -470,12 +472,10 @@ describe('PageHeader kebab — Share…', () => {
     })
     let source = '**one**\n\n- two\n'
     const asked: unknown[] = []
-    const others = vi.mocked(invoke).getMockImplementation()
-    vi.mocked(invoke).mockImplementation(async (command, args) => {
-      if (command !== 'get_blocks_source') return others?.(command, args)
+    blocksSource = (args) => {
       asked.push(args)
       return source
-    })
+    }
     const share = async () => {
       await openMenu(user)
       await user.click(screen.getByRole('menuitem', { name: t('pageHeader.share') }))

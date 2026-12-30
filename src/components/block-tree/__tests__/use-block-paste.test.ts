@@ -13,6 +13,7 @@ import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
 import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { copyInFlight } from '@/lib/copy-in-flight'
 import { t } from '@/lib/i18n'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -29,6 +30,11 @@ vi.mock('@/lib/clipboard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/clipboard')>()),
   writeCopy: ({ documentText }: { documentText: string }) => mockWriteText(documentText),
   readText: () => mockReadText(),
+}))
+
+vi.mock('@/hooks/useUndoShortcuts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/useUndoShortcuts')>()),
+  performPageUndo: vi.fn(),
 }))
 
 type PageStore = StoreApi<PageBlockState>
@@ -55,7 +61,7 @@ function makePageStore(rows: { id: string; depth?: number; parent_id?: string }[
 }
 
 /** The keys of the tree over `pageStore`, its cut the tree's own. */
-function mountKeys(pageStore: PageStore, clearSelected: () => void) {
+function mountKeys(pageStore: PageStore, clearSelected: () => void, rootId: string | null = null) {
   renderHook(() => {
     const { copy, pasteOver } = useBlockCopy({
       pageStore,
@@ -64,12 +70,12 @@ function mountKeys(pageStore: PageStore, clearSelected: () => void) {
       setFocused: vi.fn(),
       clearSelected,
     })
-    useBlockPaste(pageStore, null, copy, pasteOver)
+    useBlockPaste(pageStore, rootId, copy, pasteOver)
   })
 }
 
 /** The hook mounted over blocks A (with child A1) and B, `selected` selected. */
-function setup(selected: string[]) {
+function setup(selected: string[], rootId: string | null = null) {
   const pageStore = makePageStore([
     { id: 'A' },
     { id: 'A1', depth: 1, parent_id: 'A' },
@@ -78,7 +84,7 @@ function setup(selected: string[]) {
   mountedStores.push(pageStore)
   const clearSelected = vi.fn()
   useBlockStore.setState({ selectedBlockIds: selected })
-  mountKeys(pageStore, clearSelected)
+  mountKeys(pageStore, clearSelected, rootId)
   return { pageStore, clearSelected }
 }
 
@@ -420,7 +426,7 @@ describe('useBlockPaste', () => {
     expect(mockReadText).not.toHaveBeenCalled()
   })
 
-  it('offers to undo what it pasted', async () => {
+  it('offers to undo what it pasted, while nothing was written since', async () => {
     const { pageStore } = setup(['A'])
     pageStore.setState({ rootParentId: 'PAGE_1' })
     const refs = [{ device_id: 'D', seq: 7 }]
@@ -438,15 +444,30 @@ describe('useBlockPaste', () => {
         expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
       ),
     )
+    const undo = vi.mocked(toast).mock.lastCall?.[1]?.action as unknown as {
+      onClick: () => void
+    }
+    undo.onClick()
+    expect(performPageUndo).toHaveBeenCalledExactlyOnceWith('PAGE_1')
+    useUndoStore.getState().onNewAction('PAGE_1', [{ device_id: 'D', seq: 8 }])
+    undo.onClick()
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('block.pasteUndoStale'))
+    expect(performPageUndo).toHaveBeenCalledTimes(1)
   })
 
-  it('with nothing selected, pastes below the last block of the one page shown', async () => {
-    const { pageStore } = setup([])
+  it.each([
+    ['page', null, 'B'],
+    ['block zoomed into', 'A', 'A1'],
+  ])(
+    'with nothing selected, pastes below the last block of the one %s',
+    async (_, rootId, last) => {
+      const { pageStore } = setup([], rootId)
 
-    expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(true)
+      expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(true)
 
-    await waitFor(() => expect(pageStore.__pasteBlocks.mock.calls[0]?.[0]).toBe('B'))
-  })
+      await waitFor(() => expect(pageStore.__pasteBlocks.mock.calls[0]?.[0]).toBe(last))
+    },
+  )
 
   it('with nothing selected and two days shown, pastes nowhere', () => {
     setup([])

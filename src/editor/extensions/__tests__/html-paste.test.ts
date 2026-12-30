@@ -355,20 +355,52 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     )
   })
 
-  it.each([
-    ['a dot that only counts', 'AAAA'],
-    ['one of another program’s own', undefined],
-  ])('takes no picture that is %s', async (_, data) => {
+  it('leaves a drag of the editor’s own to the editor', async () => {
     editor = await buildEditor(HELLO_WORLD)
-    const files = vi.fn()
-    editor.view.dom.addEventListener('paste', (event) => {
-      if ((event as ClipboardEvent).clipboardData?.files.length) files()
+    const { view } = editor
+    view.posAtCoords = () => ({ pos: 7, inside: 0 })
+    view.dragging = { slice: view.state.doc.slice(1, 3), move: true }
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('text/plain', '- a\n- b')
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+
+    view.dom.dispatchEvent(Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer }))
+
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+  })
+
+  describe('pictures a page holds in itself', () => {
+    const PICTURE = `<img src="data:image/png;base64,${'AAAA'.repeat(60)}">`
+
+    it('go in after the text, less a dot that only counts and one of another program’s own', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      const files: string[] = []
+      editor.view.dom.addEventListener('paste', (event) => {
+        for (const { name, size } of (event as ClipboardEvent).clipboardData?.files ?? [])
+          files.push(`${name} ${size}`)
+      })
+      htmlToOutline.mockReturnValue([{ content: 'x', depth: 0 }])
+      const others = '<img src="file:///clip.png"><img src="data:image/png;base64,AAAA">'
+
+      paste(editor, 'x', `<p>x</p>${others}${PICTURE}`)
+
+      expect(files).toEqual(['image.png 180'])
     })
-    const src = data === undefined ? 'file:///clip.png' : `data:image/png;base64,${data}`
 
-    pasteForms(editor.view, 'x', `<p>x</p><img src="${src}">`)
+    it('go to the block path with the blocks they came with', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      htmlToOutline.mockReturnValue([
+        { content: 'a', depth: 0 },
+        { content: 'b', depth: 0 },
+      ])
 
-    expect(files).not.toHaveBeenCalled()
+      paste(editor, 'a\nb', `<p>a</p><p>b</p>${PICTURE}`)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        expect.objectContaining({ pictures: [expect.objectContaining({ size: 180 })] }),
+      )
+    })
   })
 
   it('splices mid-heading: the anchor keeps its marker, the text after the caret carries none', async () => {
