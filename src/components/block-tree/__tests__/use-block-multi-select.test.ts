@@ -183,6 +183,19 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
     expect(vi.mocked(toast.success)).toHaveBeenCalled()
   })
 
+  it('says nothing for one block, which changes in plain sight', async () => {
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(() => result.current.handleBatchSetTodo('TODO'))
+
+    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state_batch', {
+      blockIds: ['BLOCK_1'],
+      state: 'TODO',
+    })
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
+  })
+
   it('shows error toast when the batch IPC fails', async () => {
     stubMultiSelectInvoke({
       set_todo_state_batch: () => {
@@ -1009,7 +1022,7 @@ describe('useBlockMultiSelect past the backend id cap', () => {
     expect(propertyReads).toEqual([MAX_BATCH_BLOCK_IDS, 1])
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     expect(params.t).toHaveBeenCalledWith('blockTree.setStateMessage', {
-      successCount: OVER_CAP,
+      count: OVER_CAP,
       state: 'TODO',
     })
     expect(onNewActionSpy.mock.calls).toEqual([

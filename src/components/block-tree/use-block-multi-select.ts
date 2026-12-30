@@ -148,9 +148,12 @@ async function writeTodoStates(
     notify.error(t('blockTree.updateFailedMessage', { failCount, totalCount: ids.length }))
     return false
   }
-  notify.success(
-    t('blockTree.setStateMessage', { successCount, state: state ?? t('task.noneState') }),
-  )
+  // One block changes under the eyes of who changed it.
+  if (ids.length > 1) {
+    notify.success(
+      t('blockTree.setStateMessage', { count: successCount, state: state ?? t('task.noneState') }),
+    )
+  }
   for (const [i, chunk] of chunks.entries()) {
     const made = chunk.filter((id) => madeTasks.has(id))
     if (made.length > 0) chunkRefs[i] = [...(chunkRefs[i] ?? []), ...(await clearLists(made))]
