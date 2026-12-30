@@ -20,7 +20,11 @@ import type { BlockRow } from '@/lib/bindings'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { parseImageAlt } from '@/lib/image-alt-size'
-import { parseInlineProperties, stripPropertyLines } from '@/lib/inline-property-parse'
+import {
+  isInlinePropertyKey,
+  parseInlineProperties,
+  stripPropertyLines,
+} from '@/lib/inline-property-parse'
 import { isTodoState } from '@/lib/task-states'
 
 /**
@@ -75,7 +79,11 @@ function spokenContent(content: string, ctx: SpeakContext): string {
   // The same whole-block sniffs `StaticBlock` renders a widget for.
   if (parseEmbedToken(content) !== null) return ctx.t('readAloud.embed')
   if (content.startsWith('{{query ') && content.endsWith('}}')) return ctx.t('readAloud.query')
-  const propertyLines = new Set(parseInlineProperties(content).map((line) => line.lineIndex))
+  const propertyLines = new Set(
+    parseInlineProperties(content)
+      .filter((line) => isInlinePropertyKey(line.key))
+      .map((line) => line.lineIndex),
+  )
   const doc = parse(stripPropertyLines(content, propertyLines))
   return (doc.content?.flatMap((node) => blockLines(node, ctx)) ?? [])
     .filter((line) => line.trim() !== '')

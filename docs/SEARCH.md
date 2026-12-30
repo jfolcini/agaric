@@ -274,7 +274,7 @@ A range takes two numbers (`prop:rating=3..5`) or two dates (`prop:finished=2026
 `today` is a date read on the day the query runs, alone (`prop:finished=today`, `prop:review<=today`) or as an end of a range (`prop:review=today..2026-12-31`); `prop:when="today"` is the word, and so is `today` after `~=` or `^=`.
 A page name the space does not have matches nothing in the search box, and is an error in a query block.
 Task state, priority and dates have their own tokens (`state:`, `priority:`, `due:`, `scheduled:`).
-Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ.
+Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ, and so do the two Unicode forms of a letter such as `ö`.
 
 ### Glob matching
 

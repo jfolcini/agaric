@@ -246,7 +246,10 @@ async fn a_save_records_where_a_moved_block_sat_behind_a_block_it_created() {
         .await
         .unwrap()
         .source;
-    let (text, line_ids) = anchor_free(&format!("+ new\n+ b ^{b}\n+ c ^{c}\n+ a ^{a}\n"));
+    let (text, line_ids) = anchor_free(
+        &format!("+ new\n+ b ^{b}\n+ c ^{c}\n+ a ^{a}\n"),
+        agaric_store::property_names::PropertyNames::NONE,
+    );
 
     let report = apply_page_source_inner(
         &pool,

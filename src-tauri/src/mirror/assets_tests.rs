@@ -25,6 +25,7 @@ use crate::materializer::Materializer;
 use crate::mirror::ingest::Ingest;
 use crate::mirror::{Mirror, MirrorState, MirrorStatus};
 use agaric_core::ulid::{AttachmentId, BlockId};
+use agaric_store::property_names::PropertyNames;
 
 #[derive(serde::Deserialize)]
 struct AssetNameCase {
@@ -74,6 +75,7 @@ fn file(text: &str) -> PageFile {
         text: text.to_owned(),
         line_ids: vec![None; text.split('\n').count()],
         buffer: String::new(),
+        property_names: PropertyNames::default(),
     }
 }
 

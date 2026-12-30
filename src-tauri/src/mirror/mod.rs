@@ -50,6 +50,7 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use agaric_core::error::{AppError, ValidationCode};
+use agaric_store::property_names::PropertyNames;
 use agaric_sync::sync_events::SyncEvent;
 
 use crate::commands::pages::{PageFile, get_page_file_inner};
@@ -64,6 +65,19 @@ const TICK: Duration = Duration::from_millis(if cfg!(any(test, feature = "test-u
 } else {
     2_000
 });
+
+/// [`TICK`], or what `AGARIC_E2E_MIRROR_TICK_MS` says: the bridge's seam, so a
+/// spec that waits for ticks waits a moment. Debug builds only.
+fn tick_length() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("AGARIC_E2E_MIRROR_TICK_MS")
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+    {
+        return Duration::from_millis(ms);
+    }
+    TICK
+}
 
 /// How often a full pass runs when nothing else asks for one.
 const BACKSTOP: Duration = Duration::from_secs(3600);
@@ -681,8 +695,9 @@ pub fn spawn(
 ) -> tauri::async_runtime::JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
         let mut mirror = None;
+        let tick = tick_length();
         loop {
-            tokio::time::sleep(TICK).await;
+            tokio::time::sleep(tick).await;
             let mirror = match &mut mirror {
                 Some(mirror) => mirror,
                 None => match Mirror::start(&pool, &device_id, &state, &ingest).await {
@@ -789,6 +804,9 @@ struct Seen {
     refused_new: HashMap<String, (Vec<u8>, String)>,
     /// The pages whose file vanished, by the ticks it has been missing.
     missing: HashMap<String, u8>,
+    /// Each space's property names beyond a to z, if any, which every file of it is
+    /// written and read with.
+    names: HashMap<String, PropertyNames>,
     /// The pages whose file was renamed to a path a refusal keeps, by that
     /// path: held as missing while the refused file stays as it was.
     refused_renames: HashMap<String, String>,
@@ -1246,6 +1264,7 @@ impl Mirror {
         if let Err(e) = self.read_new_files(&root).await {
             tracing::warn!(error = %e, "the Markdown mirror cannot read its new files");
         }
+        self.full_due |= self.names_changed().await?;
         let touched = self.touched_since_watermark().await?;
         let (mut dirty, full_requested) = self.state.take_synced();
         self.full_due |= full_requested;
@@ -1581,6 +1600,23 @@ impl Mirror {
         .await?;
         self.watermark = head;
         Ok(Some(pages.into_iter().collect()))
+    }
+
+    /// Whether a space came by, or lost, a property name beyond a to z since
+    /// the last tick: a line under it in any file of the space then needs its
+    /// `\`, or none.
+    async fn names_changed(&mut self) -> Result<bool, AppError> {
+        let mut names = HashMap::new();
+        for space in crate::commands::spaces::list_spaces_inner(&self.pool).await? {
+            let mut conn = self.pool.acquire().await?;
+            let of_space = PropertyNames::of_space(&mut conn, Some(&space.id)).await?;
+            if of_space != *PropertyNames::NONE {
+                names.insert(space.id, of_space);
+            }
+        }
+        let changed = names != self.seen.names;
+        self.seen.names = names;
+        Ok(changed)
     }
 
     /// One pass: `dirty`, the pages renamed since the last pass and those
@@ -1998,6 +2034,7 @@ impl Mirror {
                 last.base(),
                 &file.text,
                 &file.line_ids,
+                &file.property_names,
             ),
             None => (file.text.clone(), file.line_ids.clone()),
         }

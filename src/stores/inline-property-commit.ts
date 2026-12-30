@@ -26,6 +26,8 @@ import {
   buildInlinePropertySetParams,
   type InlineSetPropertyParams,
   foldPropertyKey,
+  isInlinePropertyKey,
+  knownPropertyKey,
   type InlinePropertyLine,
   stripPropertyLines,
 } from '@/lib/inline-property-parse'
@@ -34,6 +36,7 @@ import { logger } from '@/lib/logger'
 import { notifyTagAdded } from '@/lib/name-change-bus'
 import { dashedTagName, type TagToken } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
+import { fetchPropertyKeysOnce } from '@/lib/property-keys-cache'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import {
   invalidRepeatRuleMessage,
@@ -76,6 +79,18 @@ function writtenColumn({
   return {}
 }
 
+/** Show what a write set in the block's own columns on its row at once. */
+function showColumns(
+  pageStore: PageBlockStoreLike | undefined,
+  blockId: string,
+  columns: Partial<BlockColumns>,
+): void {
+  if (Object.keys(columns).length === 0) return
+  pageStore?.setState((s) => ({
+    blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...columns } : b)),
+  }))
+}
+
 /** Per-block flush sequence tokens; see the module doc. */
 const flushSeqByBlock = new Map<string, number>()
 
@@ -99,6 +114,15 @@ async function resolveTypedKey(
   const [def] = matches
   if (matches.length !== 1 || def === undefined) return { key: typed, def: null }
   return { key: def.key, def }
+}
+
+/** Every property key `spaceId` declares or a live block of it holds a value under. */
+async function namesOf(spaceId: string): Promise<string[]> {
+  const [defs, held] = await Promise.all([
+    listAllPropertyDefs(spaceId),
+    fetchPropertyKeysOnce(spaceId),
+  ])
+  return [...defs.map((def) => def.key), ...held]
 }
 
 /**
@@ -164,13 +188,21 @@ export async function commitInlineProperties(opts: {
   let repeatReason: UiCopy | null = null
   let date: string | null = null
   let defs: Promise<PropertyDefinition[]> | undefined
-  const resolveKey = async (typed: string) =>
-    spaceId === null
-      ? { key: typed, def: null }
-      : resolveTypedKey(typed, spaceId, () => (defs ??= listAllPropertyDefs(spaceId)))
+  let names: Promise<string[]> | undefined
+  /** The key a line names; null for a name beyond a to z the space has not, whose line is text. */
+  const resolveKey = async (typed: string) => {
+    if (spaceId === null) return isInlinePropertyKey(typed) ? { key: typed, def: null } : null
+    const named = isInlinePropertyKey(typed)
+      ? typed
+      : knownPropertyKey(typed, await (names ??= namesOf(spaceId)))
+    if (named === null) return null
+    return resolveTypedKey(named, spaceId, () => (defs ??= listAllPropertyDefs(spaceId)))
+  }
   for (const prop of inlineProps) {
     try {
-      const { key, def } = await resolveKey(prop.key)
+      const named = await resolveKey(prop.key)
+      if (named === null) continue
+      const { key, def } = named
       const params = buildInlinePropertySetParams(blockId, key, typedValue(key, prop.value), def)
       if (params === null) {
         keptAsText.push(`${prop.key}:: ${prop.value}`)
@@ -208,11 +240,7 @@ export async function commitInlineProperties(opts: {
   if (keptAsText.length > 0) {
     notify.error(repeatReason ?? keptAsTextMessage(keptAsText.join(', '), date))
   }
-  if (Object.keys(columns).length > 0) {
-    pageStore?.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...columns } : b)),
-    }))
-  }
+  showColumns(pageStore, blockId, columns)
   // Superseded: skip `edit()` and resolve `true`. Re-seeding a draft with this
   // stale content would resurrect the stripped line over the newer text.
   if (readFlushSeq(blockId) !== mySeq) return true

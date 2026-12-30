@@ -375,7 +375,7 @@ fn a_rearranged_source_lands_its_tree_with_the_fewest_moves(part: Part) {
             let expected_moves = fewest_moves(&fx.pool, &tree).await;
             let before = op_counts(&fx.pool).await;
 
-            let report = save(&fx, anchor_free(&source), &base).await;
+            let report = save(&fx, anchor_free(&source, PropertyNames::NONE), &base).await;
 
             let after = op_counts(&fx.pool).await;
             let moves = [("move_block".to_string(), expected_moves)];
