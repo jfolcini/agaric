@@ -184,7 +184,7 @@ Suggestion-popup passthrough: when a picker is visible, `Enter / Tab / Escape / 
 
 `Tab` / `Shift+Tab` ARE bound to indent / dedent the focused block — the universal outliner restructure key (Logseq, Workflowy, Roam, Notion). The `indentBlock` / `dedentBlock` rows of the keyboard catalog have no default key: `Ctrl+Shift+→` / `Ctrl+Shift+←` select a word. Suppressed inside a table (falls through to `@tiptap/extension-table`'s own `goToNextCell`/`goToPreviousCell` keymap) and inside a code block (falls through to TipTap's own two-space indent, `enableTabIndentation`), same guard as the Enter rule above.
 
-`flushSync` on blur: `useEditorBlur` runs the synchronous `edit()` / `splitBlock()` calls of the unmount flush inside `flushSync()` (`runUnmountFlush`'s `invokeSync`) so the store update renders before the editor unmounts. Otherwise the editor disappears before the save completes.
+`flushSync` on blur: `useEditorBlur` runs the synchronous `edit()` / `splitBlock()` calls of the unmount flush inside `flushSync()` (`runUnmountFlush`'s `invokeSync`) so the store update renders before the editor unmounts. Otherwise the editor disappears before the save completes. Not when the focus went to a dialog: that happens while React draws the dialog, where `flushSync` draws nothing and warns.
 
 ## Multi-selection
 

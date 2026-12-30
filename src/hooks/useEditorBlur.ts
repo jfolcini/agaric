@@ -63,6 +63,11 @@ for (const type of ['pointerup', 'pointercancel', 'dragstart', 'contextmenu']) {
 }
 window.addEventListener('blur', endPress)
 
+/** Draws the save at once, but not where a dialog took the focus: React is drawing it, and `flushSync` only warns. */
+function drawSave(related: Element | null): <T>(write: () => T) => T {
+  return related?.closest('[role="dialog"], [role="alertdialog"]') ? (write) => write() : flushSync
+}
+
 export function useEditorBlur(params: {
   rovingEditor: Pick<
     RovingEditorHandle,
@@ -277,7 +282,7 @@ export function useEditorBlur(params: {
           splitBlock,
           rootParentId,
           pageStore,
-          invokeSync: flushSync,
+          invokeSync: drawSave(related),
           dedupe:
             earlyPersisted !== null
               ? { content: earlyPersisted, outcome: earlyPersistOutcome }
