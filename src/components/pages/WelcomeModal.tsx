@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { FileText, FolderInput, type LucideIcon, MonitorSmartphone } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { listCardVariants, listRowVariants } from '@/components/ui/list-item'
 import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { startTypeAhead } from '@/editor/type-ahead'
+import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { focusIsFree, useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { unwrap } from '@/lib/app-error'
@@ -185,10 +185,20 @@ export function WelcomeModal() {
     markOnboardingDone()
   }, [])
 
+  // Where the close leads to a line, what is typed from the close itself is kept for it: the
+  // line takes the caret only once the close has rendered and its editor is open.
+  const typeAhead = useRef<TypeAhead | null>(null)
+  const keepKeys = () => {
+    if (typeAhead.current !== null) return
+    typeAhead.current = startTypeAhead()
+    typeAhead.current.handOver()
+  }
+
   // Today's page is already behind the welcome on a first run, not when Settings opened it.
   const startWriting = () => {
     useNavigationStore.getState().setView('journal')
     useJournalStore.getState().navigateToDate(new Date(), 'daily')
+    keepKeys()
     handleDismiss()
     void focusToday().catch((err: unknown) => {
       logger.warn('WelcomeModal', 'Failed to put the caret in today', undefined, err)
@@ -213,11 +223,15 @@ export function WelcomeModal() {
   // running app asks for this, and its user has not answered the welcome. So
   // does the `closeOverlays` key, but Escape, its default, reaches the dialog
   // first and dismisses it for good.
+  const closeForNow = useEffectEvent(() => {
+    keepKeys()
+    setOpen(false)
+  })
   useEffect(() => {
-    const closeForNow = () => setOpen(false)
+    if (!open) return
     window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeForNow)
     return () => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeForNow)
-  }, [])
+  }, [open])
 
   // Retry indirection: the failure toast's action has to re-run the very
   // callback that produced it, so it reads the latest one out of a ref
@@ -265,9 +279,12 @@ export function WelcomeModal() {
     forEachPageStore((_pageId, store) => {
       shown ||= storeOwnsBlock(store, blockId)
     })
-    if (!shown || isOverlayOpen()) return
-    // The line's editor may take a moment to open, and the first letters come sooner.
-    startTypeAhead().handOver()
+    if (!shown || isOverlayOpen()) {
+      // The journal may still be making its first line, which takes the caret itself.
+      const lineToCome = useNavigationStore.getState().currentView === 'journal'
+      if (!lineToCome || isOverlayOpen()) typeAhead.current?.drop()
+      return
+    }
     useBlockStore.getState().setFocused(blockId)
     // An editor that opened behind the welcome was refused the focus, so it is
     // still open and the store already names its block.
@@ -321,7 +338,9 @@ export function WelcomeModal() {
     <Root
       open={open}
       onOpenChange={(value) => {
-        if (!value) handleDismiss()
+        if (value) return
+        keepKeys()
+        handleDismiss()
       }}
     >
       <Content

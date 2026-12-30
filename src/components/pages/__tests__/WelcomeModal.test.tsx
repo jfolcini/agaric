@@ -4,10 +4,10 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
@@ -312,6 +312,45 @@ describe('WelcomeModal', () => {
 
       await waitFor(() => expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument())
       expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    })
+  })
+
+  describe('the letters typed as it closes', () => {
+    /** Whether the app keeps the letter pressed next, before the close has rendered. */
+    const keepsLetter = () =>
+      !fireEvent.keyDown(document.activeElement ?? document.body, { key: 'D' })
+
+    afterEach(() => {
+      // A press of the pointer ends the keeping, which else goes on for some seconds.
+      fireEvent.pointerDown(document.body)
+    })
+
+    it('are kept for the line from the very next one on', () => {
+      render(<WelcomeModal />)
+      expect(keepsLetter()).toBe(false)
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+      expect(keepsLetter()).toBe(true)
+    })
+
+    it('stay the app’s when the close leads to Settings', async () => {
+      render(<WelcomeModal />)
+
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Bring in my notes/ }))
+
+      expect(keepsLetter()).toBe(false)
+    })
+
+    it('are the app’s again where the view it leaves has no line', async () => {
+      useNavigationStore.setState({ currentView: 'settings' })
+      render(<WelcomeModal />)
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      expect(keepsLetter()).toBe(true)
+
+      // Long before the keeping ends by itself.
+      await waitFor(() => expect(keepsLetter()).toBe(false), { timeout: 1000 })
     })
   })
 
