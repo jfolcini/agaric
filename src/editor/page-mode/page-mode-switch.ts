@@ -4,9 +4,12 @@
  * editor holds one block's content as its document, page mode's `pageBlock`
  * holds the same nodes), and the place the page is scrolled to, as the block
  * at the top of the app's scroller. A block is the place, not the scroll
- * offset: the two modes draw a block at different heights. No TipTap here:
- * `usePageMode` imports it statically.
+ * offset: the two modes draw a block at different heights. Back, a closed zoom
+ * and *Edit as Markdown* come back to a place the same way (`holdScroll`). No
+ * TipTap here: `usePageMode` imports it statically.
  */
+
+import { whileLoading } from '@/lib/while-loading'
 
 export interface BlockCaret {
   blockId: string
@@ -15,9 +18,12 @@ export interface BlockCaret {
 }
 
 export interface ScrollPlace {
-  blockId: string
-  /** How far below the scroller's top the block starts. */
+  /** Null among journal days without a block. */
+  blockId: string | null
+  /** How far below the scroller's top the block, else the day, starts. */
   top: number
+  /** The journal day at the top: its tree mounts only once it is in view, and it may have none. */
+  day?: { id: string; top: number }
 }
 
 /** What page mode opens on after a switch: block mode's caret and the block at the top. */
@@ -32,6 +38,8 @@ const ROWS = {
   blocks: '#main-content li[data-block-id]:not([data-slot="below-notes"] *)',
 } as const
 
+const DAYS = '#main-content section[id^="journal-"]'
+
 function rowId(row: Element): string | null {
   return row.getAttribute('data-page-block-id') ?? row.getAttribute('data-block-id')
 }
@@ -43,16 +51,34 @@ function blockTop(row: Element): number {
 
 const scroller = (): HTMLElement | null => document.getElementById('main-content')
 
-/** The first block of the page not scrolled above the scroller's top; none without one. */
+/** The first block of the page not scrolled above the scroller's top, and the journal day there; none without either. */
 export function scrollPlace(): ScrollPlace | null {
   const at = scroller()?.getBoundingClientRect().top
   if (at === undefined) return null
-  for (const row of document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`)) {
-    const blockId = rowId(row)
-    if (row.getBoundingClientRect().bottom > at && blockId !== null)
-      return { blockId, top: blockTop(row) - at }
-  }
-  return null
+  const shows = (el: Element): boolean => el.getBoundingClientRect().bottom > at
+  const section = [...document.querySelectorAll(DAYS)].find(shows)
+  const day = section && { id: section.id, top: section.getBoundingClientRect().top - at }
+  const row = [...document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`)].find(shows)
+  if (row) return { blockId: rowId(row), top: blockTop(row) - at, ...(day && { day }) }
+  return day ? { blockId: null, top: day.top, day } : null
+}
+
+/** Where block `blockId` starts in the view; null when it does not. */
+export function placeOf(blockId: string): ScrollPlace | null {
+  const box = scroller()
+  const row = findRow(blockId)
+  if (box === null || row === undefined) return null
+  const top = blockTop(row) - box.getBoundingClientRect().top
+  return top >= 0 && top < box.clientHeight ? { blockId, top } : null
+}
+
+function findRow(blockId: string | null, mode?: keyof typeof ROWS): Element | undefined {
+  const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
+  return [...rows].find((el) => rowId(el) === blockId)
+}
+
+export function scrollRowTo(box: HTMLElement, row: Element, top: number): void {
+  box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - top
 }
 
 /**
@@ -70,12 +96,9 @@ export function restoreScrollPlace(
   again?: () => void,
 ): void {
   const box = scroller()
-  const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
-  const row = [...rows].find((el) => rowId(el) === place.blockId)
+  const row = findRow(place.blockId, mode)
   if (box === null || row === undefined) return
-  const restore = (): void => {
-    box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
-  }
+  const restore = (): void => scrollRowTo(box, row, place.top)
   restore()
   if (!row.hasAttribute('data-placeholder')) return
   new MutationObserver((_, observer) => {
@@ -83,4 +106,42 @@ export function restoreScrollPlace(
     restore()
     again?.()
   }).observe(row, { childList: true })
+}
+
+/**
+ * Bring a view that is still loading back to `place`, or to the offset `top` while its block is not
+ * drawn, and keep it there: until the user acts, the view scrolls itself, or it has had the time to
+ * load. The browser keeps what is on screen still as content grows above it, which here is what
+ * loads first (a page's references, its blocks coming in above them), so it is told not to
+ * meanwhile. Returns what stops it; `onEnd` runs once it has.
+ */
+export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () => void): () => void {
+  const box = scroller()
+  let reached: number | null = null
+  let reachedEnd = false
+  const atEnd = (el: HTMLElement): boolean => el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+  // Content that shrinks leaves the scroller at its end, which nobody scrolled to, and may have
+  // grown again by the next frame.
+  const scrolledAway = (el: HTMLElement): boolean =>
+    reached !== null &&
+    (el.scrollTop > reached || (el.scrollTop < reached && !reachedEnd && !atEnd(el)))
+  box?.style.setProperty('overflow-anchor', 'none')
+  return whileLoading(
+    () => {
+      if (box === null || scrolledAway(box)) return false
+      const row = place?.blockId != null && findRow(place.blockId)
+      const day = place?.day && document.getElementById(place.day.id)
+      if (row) scrollRowTo(box, row, place.top)
+      // Not yet as tall as it was, it could end above the view, where its tree never mounts.
+      else if (day) scrollRowTo(box, day, Math.max(place.day?.top ?? 0, 1 - day.clientHeight))
+      else box.scrollTop = top
+      reached = box.scrollTop
+      reachedEnd = atEnd(box)
+      return true
+    },
+    () => {
+      box?.style.removeProperty('overflow-anchor')
+      onEnd?.()
+    },
+  )
 }

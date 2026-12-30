@@ -21,6 +21,10 @@ interface JournalStore {
   currentDateBySpace: Record<string, string>
   /** Last-active mode per space. */
   modeBySpace: Record<string, JournalMode>
+  /** The mode each space went to its Agenda from, where *Journal* in the sidebar returns. */
+  modeBeforeAgendaBySpace: Record<string, JournalMode>
+  /** How many days back from today Stream has loaded this session: Back to one of them needs them all. */
+  streamDays: number
   /** The day the store last knew as today: a date that stands on it moves to the next one. */
   knownToday: string
   /** Date string (YYYY-MM-DD) to scroll into view after render, or null. */
@@ -115,7 +119,10 @@ function onToday(
  */
 function coercePersistedJournal(
   persisted: unknown,
-): Pick<JournalStore, 'currentDateBySpace' | 'modeBySpace' | 'knownToday'> {
+): Pick<
+  JournalStore,
+  'currentDateBySpace' | 'modeBySpace' | 'modeBeforeAgendaBySpace' | 'knownToday'
+> {
   const blob = (persisted != null && typeof persisted === 'object' ? persisted : {}) as Record<
     string,
     unknown
@@ -123,9 +130,17 @@ function coercePersistedJournal(
   return {
     currentDateBySpace: coerceDateBySpace(blob['currentDateBySpace']),
     modeBySpace: coerceModeBySpace(blob['modeBySpace']),
+    modeBeforeAgendaBySpace: coerceModeBySpace(blob['modeBeforeAgendaBySpace']),
     // '' stands on no date: a blob from before the field keeps its dates.
     knownToday: typeof blob['knownToday'] === 'string' ? blob['knownToday'] : '',
   }
+}
+
+function beforeAgenda(state: JournalStore, key: string): Record<string, JournalMode> {
+  const mode = state.modeBySpace[key]
+  return mode === undefined || mode === 'agenda'
+    ? state.modeBeforeAgendaBySpace
+    : { ...state.modeBeforeAgendaBySpace, [key]: mode }
 }
 
 /**
@@ -151,6 +166,9 @@ const journalSlice = createPerSpaceSlice<JournalStore, { date: Date; mode: Journ
   setSlice: (state, key, value) => ({
     currentDateBySpace: { ...state.currentDateBySpace, [key]: dateToISO(value.date) },
     modeBySpace: { ...state.modeBySpace, [key]: value.mode },
+    ...(value.mode === 'agenda' && {
+      modeBeforeAgendaBySpace: beforeAgenda(state, key),
+    }),
   }),
   fallback: () => ({ date: new Date(), mode: 'daily' }),
   seedOnSwitch: true,
@@ -167,6 +185,8 @@ export const useJournalStore = create<JournalStore>()(
       currentDate: new Date(),
       currentDateBySpace: {},
       modeBySpace: {},
+      modeBeforeAgendaBySpace: {},
+      streamDays: 0,
       knownToday: dateToISO(new Date()),
       scrollToDate: null,
       scrollToPanel: null,
@@ -212,6 +232,7 @@ export const useJournalStore = create<JournalStore>()(
       partialize: (state) => ({
         currentDateBySpace: state.currentDateBySpace,
         modeBySpace: state.modeBySpace,
+        modeBeforeAgendaBySpace: state.modeBeforeAgendaBySpace,
         knownToday: state.knownToday,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and

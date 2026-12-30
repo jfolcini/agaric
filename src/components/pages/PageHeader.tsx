@@ -47,6 +47,7 @@ import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { cleanPath } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
@@ -508,7 +509,9 @@ export function PageHeader({
 
   const typeTitle = useCallback(
     (text: string) => {
-      const beingSaved = typedTitle?.refused ? typedTitle.savedTitle : typedTitle?.text.trim()
+      const beingSaved = typedTitle?.refused
+        ? typedTitle.savedTitle
+        : typedTitle && cleanPath(typedTitle.text)
       const typed: TitleDraft = {
         pageId,
         spaceId: useSpaceStore.getState().currentSpaceId,
@@ -535,7 +538,7 @@ export function PageHeader({
   const saveTitle = useCallback(
     async (by: 'entered' | 'left'): Promise<void> => {
       const save = async (typed: TitleDraft): Promise<void> => {
-        const newTitle = typed.text.trim()
+        const newTitle = cleanPath(typed.text)
         let kept: TitleDraft | null = null
         try {
           if (!newTitle || newTitle === typed.savedTitle) return

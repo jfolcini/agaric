@@ -36,6 +36,7 @@ import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListScroller } from '@/hooks/useListScroller'
+import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import {
@@ -196,7 +197,11 @@ export function AgendaResults({
   // reference with identical contents does NOT trigger a refetch.
   const allBlockIds = useMemo(() => blocks.map((b) => b.id), [blocks])
 
-  const { focusedIndex, handleKeyDown: navHandleKeyDown } = useListKeyboardNavigation({
+  const {
+    focusedIndex,
+    setFocusedIndex,
+    handleKeyDown: navHandleKeyDown,
+  } = useListKeyboardNavigation({
     itemCount: flatItems.length,
     resetKey: JSON.stringify([currentSpaceId, filters, sortBy, groupBy]),
     homeEnd: true,
@@ -205,6 +210,22 @@ export function AgendaResults({
       const block = flatItems[idx]
       if (block) handleItemClick(block)
     },
+  })
+
+  // An occurrence repeats its task's id.
+  const rowKeys = useMemo(
+    () => [
+      ...flatItems.slice(0, flatItems.length - projectedEntries.length).map((b) => b.id),
+      ...projectedEntries.map((e) => `${e.block.id} ${e.projected_date}`),
+    ],
+    [flatItems, projectedEntries],
+  )
+  useReturnToRow('agenda', rowKeys, (index) => {
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`)
+    if (!row) return false
+    setFocusedIndex(index)
+    row.focus({ preventScroll: true })
+    return true
   })
 
   const GROUP_I18N: Map<SpecialLabel, string> = useMemo(
@@ -458,6 +479,10 @@ export function AgendaResults({
         className="agenda-results space-y-2"
         ref={listRef}
         onKeyDown={(e) => {
+          // Enter or Space on a row: the row has opened itself.
+          if (e.defaultPrevented && e.target instanceof HTMLElement) {
+            rememberOpenedRow('agenda', rowKeys[Number(e.target.dataset['rowIndex'])])
+          }
           if (navHandleKeyDown(e)) e.preventDefault()
         }}
       >

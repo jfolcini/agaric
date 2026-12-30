@@ -18,8 +18,8 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LOADING_FRAMES } from '@/hooks/useScrollRestore'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
+import { LOADING_FRAMES } from '@/lib/while-loading'
 
 let scrollSpy: ReturnType<typeof vi.spyOn>
 const seededElements: HTMLElement[] = []

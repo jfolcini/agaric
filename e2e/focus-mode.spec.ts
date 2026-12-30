@@ -178,7 +178,7 @@ test.describe('Focus mode @editor @pages', () => {
     await expect(page.getByTestId('command-palette')).toHaveCount(0)
     await expect(exitButton(page)).toBeVisible()
 
-    // A block, then its selection, then the zoom, then Focus mode.
+    // A block, then its selection, then the zoom, then the block it leaves selected, then Focus mode.
     await focusBlockById(page, child)
     await page.keyboard.press('Escape')
     await expect(editor(page)).toHaveCount(0)
@@ -190,6 +190,10 @@ test.describe('Focus mode @editor @pages', () => {
     await expect(exitButton(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(zoomTrail(page)).toHaveCount(0)
+    await expect(row(page, parent)).toBeFocused()
+    await expect(exitButton(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(row(page, parent)).not.toBeFocused()
     await expect(exitButton(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expectOff(page)

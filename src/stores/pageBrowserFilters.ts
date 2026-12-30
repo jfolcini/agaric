@@ -26,8 +26,15 @@ interface PageBrowserFiltersState {
   removeFilter: (spaceKey: string, index: number) => void
   /** Clear every chip for the space (no-op when already empty). */
   clearFilters: (spaceKey: string) => void
-  /** Narrow the list to the paths matching `pattern`: every other chip but the journal one goes. */
+  /**
+   * The chips of a folder opened from a page's path, shown in place of the space's own and not
+   * kept: while they show, every action here is on them.
+   */
+  folder: { spaceKey: string; chipId: number; filters: PageFilterWithKey[] } | null
+  /** Narrow the list to the paths matching `pattern`, beside the journal chip, until `leaveFolder`. */
   showFolder: (spaceKey: string, pattern: string) => void
+  /** Show the space's own chips again. */
+  leaveFolder: () => void
 }
 
 export const EXCLUDE_JOURNAL_PAGES_FILTER = {
@@ -96,7 +103,22 @@ function coercePersistedPageBrowserFilters(
 }
 
 function filtersForKey(state: PageBrowserFiltersState, spaceKey: string): PageFilterWithKey[] {
+  if (state.folder?.spaceKey === spaceKey) return state.folder.filters
   return state.filtersBySpace[spaceKey] ?? (DEFAULT_PAGE_FILTERS as PageFilterWithKey[])
+}
+
+/** What to set for the space's chips to be `filters`: the folder's while one shows, unless its own chip went. */
+function withFilters(
+  state: PageBrowserFiltersState,
+  spaceKey: string,
+  filters: PageFilterWithKey[],
+): Partial<PageBrowserFiltersState> {
+  const { folder } = state
+  if (folder?.spaceKey !== spaceKey) {
+    return { filtersBySpace: { ...state.filtersBySpace, [spaceKey]: filters } }
+  }
+  const shown = filters.some((filter) => filter._addId === folder.chipId)
+  return { folder: shown ? { ...folder, filters } : null }
 }
 
 /** Per-space chips; a null space maps to `__legacy__`, an absent slice to the stable default. */
@@ -111,6 +133,7 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
   persist(
     (set) => ({
       filtersBySpace: {},
+      folder: null,
       nextAddId: 0,
       addFilter: (spaceKey, filter) =>
         set((state) => {
@@ -123,44 +146,40 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
           const nextAddId = state.nextAddId + 1
           return {
             nextAddId,
-            filtersBySpace: {
-              ...state.filtersBySpace,
-              [spaceKey]: [...current, { ...filter, _addId: nextAddId }],
-            },
+            ...withFilters(state, spaceKey, [...current, { ...filter, _addId: nextAddId }]),
           }
         }),
       removeFilter: (spaceKey, index) =>
         set((state) => {
           const current = filtersForKey(state, spaceKey)
-          return {
-            filtersBySpace: {
-              ...state.filtersBySpace,
-              [spaceKey]: current.filter((_, i) => i !== index),
-            },
-          }
+          return withFilters(
+            state,
+            spaceKey,
+            current.filter((_, i) => i !== index),
+          )
         }),
       clearFilters: (spaceKey) =>
         set((state) => {
           const current = filtersForKey(state, spaceKey)
           if (current.length === 0) return state
-          return {
-            filtersBySpace: { ...state.filtersBySpace, [spaceKey]: [] },
-          }
+          return withFilters(state, spaceKey, [])
         }),
       showFolder: (spaceKey, pattern) =>
         set((state) => {
           const nextAddId = state.nextAddId + 1
           return {
             nextAddId,
-            filtersBySpace: {
-              ...state.filtersBySpace,
-              [spaceKey]: [
+            folder: {
+              spaceKey,
+              chipId: nextAddId,
+              filters: [
                 ...filtersForKey(state, spaceKey).filter(isExcludeJournalPagesFilter),
                 { type: 'PathGlob', pattern, exclude: false, _addId: nextAddId },
               ],
             },
           }
         }),
+      leaveFolder: () => set((state) => (state.folder === null ? state : { folder: null })),
     }),
     {
       name: 'agaric:page-browser-filters',
@@ -184,6 +203,7 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
 
 /** Drop the space's journal chip, so a journal page revealed in the Pages view shows. */
 export function removeExcludeJournalPagesFilter(spaceId: string | null): void {
+  usePageBrowserFiltersStore.getState().leaveFolder()
   const state = usePageBrowserFiltersStore.getState()
   const index = selectPageFiltersForSpace(state, spaceId).findIndex(isExcludeJournalPagesFilter)
   if (index !== -1) state.removeFilter(spaceId ?? LEGACY_SPACE_KEY, index)
