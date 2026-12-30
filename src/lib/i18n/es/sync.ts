@@ -144,7 +144,7 @@ export const sync: Record<string, string> = {
   'device.syncFailedForList': 'La sincronización ha fallado con: {{devices}}',
   'device.renameFailed': 'No se ha podido renombrar',
   'device.lastSyncedAt': 'Última: {{time}}',
-  'device.lastSyncFailed': 'La última sincronización falló',
+  'device.lastSyncFailed': 'La última sincronización ha fallado',
   'device.unpairedByPeerBadge': 'Emparejamiento perdido',
   'device.unpairedByPeerDescription':
     'El otro dispositivo se ha desemparejado de este. Vuelve a emparejarlos para reanudar la sincronización.',

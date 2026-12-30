@@ -96,7 +96,7 @@ Any other folder, a single space's export among them, imports into the active sp
 ### Re-importing
 
 A file whose title names an existing page with content updates that page in place, as an *Edit as Markdown* save would: lines pair with blocks by id or text, new lines add blocks, and missing ones go to the Trash.
-The import lists those pages and asks first, except about a page with only empty lines, such as a day you opened and left; a page's history can revert its update.
+The import lists those pages and asks first, except about a page with only empty lines and no properties, tags or aliases of its own, such as a day you opened and left; a page's history can revert its update.
 An update too large to undo in one step fails that file.
 Re-importing the same file, or an export of the space, changes nothing.
 Two files of one import with the same title make two pages (`Title (2)`), with a warning.

@@ -3337,6 +3337,33 @@ describe('PairingDialog', () => {
       expect(mockedInvoke).not.toHaveBeenCalledWith('start_pairing')
     })
 
+    it('Retry after a failed unpair pairs nothing, though four words are typed', async () => {
+      const user = userEvent.setup()
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'list_peer_refs') return mockPeers
+        if (cmd === 'delete_peer_ref') throw new Error('peer not found')
+        return undefined
+      })
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await selectJoinerRole(user)
+      await user.type(
+        await screen.findByLabelText('Passphrase word 1'),
+        'alpha bravo charlie delta',
+      )
+      await user.click(screen.getAllByRole('button', { name: /^Unpair/ })[0] as HTMLElement)
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Unpair' }),
+      )
+      const error = await screen.findByRole('alert')
+      expect(error).toHaveTextContent('Failed to unpair device')
+
+      mockedInvoke.mockClear()
+      await user.click(within(error).getByRole('button', { name: 'Retry' }))
+
+      await waitFor(() => expect(mockedInvoke).toHaveBeenCalledWith('list_peer_refs'))
+      expect(mockedInvoke).not.toHaveBeenCalledWith('confirm_pairing', expect.anything())
+    })
+
     it.each([
       ['a phone', 'Mozilla/5.0 (Linux; Android 15) Mobile', 'Scan QR code'],
       ['a desktop', 'Mozilla/5.0 (X11; Linux x86_64)', 'Type passphrase'],

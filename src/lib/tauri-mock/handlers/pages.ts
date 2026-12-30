@@ -97,6 +97,24 @@ import {
 } from '@/lib/tauri-mock/seed'
 
 /**
+ * Whether a merge into page `id` could drop something: a live block that holds
+ * anything, or a property, tag or alias of the page's own. Mirrors
+ * `TitlePage::has_content`.
+ */
+function mergeWouldDrop(id: string): boolean {
+  const page = blocks.get(id)
+  return (
+    [...blocks.values()].some(
+      (b) => b['parent_id'] === id && b['deleted_at'] == null && holdsSomething(b),
+    ) ||
+    ['todo_state', 'priority', 'due_date', 'scheduled_date'].some((key) => page?.[key] != null) ||
+    (properties.get(id)?.size ?? 0) > 0 ||
+    (blockTags.get(id)?.size ?? 0) > 0 ||
+    (pageAliases.get(id)?.length ?? 0) > 0
+  )
+}
+
+/**
  * The metadata-rich row for every live page in `spaceId`. Its
  * `lastModifiedAt` is page-wide, `pages_cache.last_edited_ms`, and it carries
  * the title key and the open stamp the sorts read.
@@ -2386,10 +2404,7 @@ export const pagesHandlers = {
       const title = importTitle(filename)
       // A spaced name under `Tag/` imports under its dashed title.
       const page = findPageTitled(importTagPageNaming(title, spaceId)?.title ?? title, spaceId)
-      const holdsContent = [...blocks.values()].some(
-        (b) => b['parent_id'] === page?.id && b['deleted_at'] == null && holdsSomething(b),
-      )
-      if (page && holdsContent && !listed.has(page.id)) {
+      if (page?.hasBlocks && mergeWouldDrop(page.id) && !listed.has(page.id)) {
         listed.set(page.id, (blocks.get(page.id)?.['content'] as string | null) ?? '')
       }
     }

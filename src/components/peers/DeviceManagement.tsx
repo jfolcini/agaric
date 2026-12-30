@@ -278,7 +278,9 @@ export function DeviceManagement(): React.ReactElement {
           )}
 
           {loadFailed && (
-            <ListErrorState error={t('device.loadFailed')} onRetry={() => void loadData()} />
+            <div className="mb-3">
+              <ListErrorState error={t('device.loadFailed')} onRetry={() => void loadData()} />
+            </div>
           )}
 
           {error && (

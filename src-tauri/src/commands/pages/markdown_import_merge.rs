@@ -81,8 +81,9 @@ struct TitlePage {
     id: String,
     title: String,
     has_blocks: bool,
-    /// Whether a block of it holds something: not the one empty line a page
-    /// opened and left starts with.
+    /// Whether it holds more than its title and the one empty line a page opened
+    /// and left starts with: a block with something in it, or a property, tag or
+    /// alias of its own, which a merge would drop too.
     has_content: bool,
 }
 
@@ -109,10 +110,13 @@ async fn title_pages(
                       OR EXISTS (SELECT 1 FROM blocks c
                                  WHERE c.parent_id = b.id AND c.deleted_at IS NULL)
                       OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
-                      OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
-                      OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)
+                      OR COALESCE(p.todo_state, p.priority, p.due_date, p.scheduled_date) IS NOT NULL
+                      OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id IN (b.id, p.id))
+                      OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id IN (b.id, p.id))
+                      OR EXISTS (SELECT 1 FROM page_aliases pa WHERE pa.page_id = p.id)
                   ) AS "has_content!: bool"
            FROM blocks b
+           JOIN blocks p ON p.id = b.parent_id
            WHERE b.parent_id IN (SELECT value FROM json_each(?1)) AND b.deleted_at IS NULL
            GROUP BY b.parent_id"#,
         ids_json,
@@ -320,7 +324,8 @@ pub struct ImportMerge {
 /// The pages of `space_id` that importing `filenames`, each a Markdown file
 /// sent with no vault, merges into, as the import dialog lists them: the page
 /// each file's title names that holds content, once each, in the order the
-/// files name them. One with only empty blocks loses nothing to a merge.
+/// files name them. A page with nothing but empty blocks loses
+/// nothing to a merge.
 ///
 /// # Errors
 ///

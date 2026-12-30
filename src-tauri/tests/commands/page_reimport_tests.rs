@@ -413,11 +413,16 @@ async fn list_import_merges_lists_the_pages_with_content_the_files_name() {
     dup_page(&pool, &mat, "Empty").await;
     let opened = dup_page(&pool, &mat, "Opened").await;
     dup_child(&pool, &mat, &opened, " ").await;
+    // An empty line, and an alias the merge would drop.
+    let named = dup_page(&pool, &mat, "Named").await;
+    dup_child(&pool, &mat, &named, "").await;
     let roadmap = dup_page(&pool, &mat, "Roadmap").await;
     dup_child(&pool, &mat, &roadmap, "body").await;
-    set_page_aliases_inner(&pool, DEV, &mat, roadmap.as_str(), vec!["Later".into()])
-        .await
-        .unwrap();
+    for (page, alias) in [(&named, "Nickname"), (&roadmap, "Later")] {
+        set_page_aliases_inner(&pool, DEV, &mat, page.as_str(), vec![alias.into()])
+            .await
+            .unwrap();
+    }
     settle(&mat).await;
     let files = [
         "dir/Sub.md",
@@ -425,6 +430,7 @@ async fn list_import_merges_lists_the_pages_with_content_the_files_name() {
         "plan.md",
         "Empty.md",
         "Opened.md",
+        "Named.md",
         "Later.md",
         "New.md",
     ];
@@ -437,7 +443,14 @@ async fn list_import_merges_lists_the_pages_with_content_the_files_name() {
         .iter()
         .map(|m| (m.page_id.as_str(), m.title.as_str()))
         .collect();
-    assert_eq!(listed, [(sub.as_str(), "dir/Sub"), (plan.as_str(), "Plan")]);
+    assert_eq!(
+        listed,
+        [
+            (sub.as_str(), "dir/Sub"),
+            (plan.as_str(), "Plan"),
+            (named.as_str(), "Named")
+        ]
+    );
     mat.shutdown();
 }
 

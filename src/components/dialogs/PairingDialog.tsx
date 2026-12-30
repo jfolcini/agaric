@@ -138,6 +138,8 @@ export function PairingDialog({
   const [loading, setLoading] = useState(false)
   const [pairLoading, setPairLoading] = useState(false)
   const [error, setError] = useState<UiCopy | null>(null)
+  /** The error a failed pairing left, which Retry pairs again for. */
+  const [pairFailure, setPairFailure] = useState<UiCopy | null>(null)
   const [unpairPeerId, setUnpairPeerId] = useState<string | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [entryMode, setEntryMode] = useState<'manual' | 'scan'>('manual')
@@ -605,7 +607,9 @@ export function PairingDialog({
       announce(t('announce.pairingWaiting'))
     },
     onError: (err) => {
-      setError(t('pairing.pairFailed', { message: formatErrorForDisplay(err) }))
+      const failure = t('pairing.pairFailed', { message: formatErrorForDisplay(err) })
+      setPairFailure(failure)
+      setError(failure)
     },
   })
 
@@ -619,13 +623,13 @@ export function PairingDialog({
     setPairLoading(false)
   }, [words, executePair])
 
-  // Retry does again what failed: the pairing of the joiner's four words, or
-  // else its role's own start.
+  // Retry sends the joiner's four words again where pairing them failed, and
+  // else starts its role over.
   const handleRetry = useCallback(() => {
     if (role === 'host') void initHost()
-    else if (words.every((word) => word !== '')) void handlePair()
+    else if (error === pairFailure && words.every((word) => word !== '')) void handlePair()
     else void initJoiner()
-  }, [role, words, initHost, initJoiner, handlePair])
+  }, [role, error, pairFailure, words, initHost, initJoiner, handlePair])
 
   // A keyboard's space auto-advance, and Enter-to-submit (uses DOM queries for focus)
   const handleWordKeyDown = useCallback(

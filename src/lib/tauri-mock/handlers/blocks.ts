@@ -346,7 +346,7 @@ function compareSortKeys(x: SortKey, y: SortKey): number {
 
 /**
  * Whether a block holds anything: the Trash lists one that does not only when
- * asked to, and an import asks about no page of such blocks. Mirrors the
+ * asked to, and an import asks about no page of only such blocks. Mirrors the
  * condition `pagination::list_trash`, `count_trash_inner` and
  * `list_import_merges_inner` share.
  */

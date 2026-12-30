@@ -247,8 +247,8 @@ export function PeerListItem({
                  the card twice as tall as its own content. */
                 <p
                   className={cn(
-                    'text-xs truncate',
-                    syncFailed ? 'text-destructive' : 'text-muted-foreground',
+                    'text-xs',
+                    syncFailed ? 'text-destructive' : 'truncate text-muted-foreground',
                   )}
                 >
                   {syncFailed && `${t('device.lastSyncFailed')} · `}
