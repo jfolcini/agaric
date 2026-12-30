@@ -214,7 +214,7 @@ function escapeText(s: string, before: string, after: string): string {
   return out
 }
 
-/** Emphasis marks innermost first, the order their delimiters close in; they open in reverse. */
+/** Emphasis marks innermost first: how marks over the same text nest. */
 export const MARK_ORDER = ['highlight', 'strike', 'italic', 'bold', 'underline'] as const
 type EmphasisMark = (typeof MARK_ORDER)[number]
 
@@ -238,35 +238,60 @@ interface Delimiter {
 
 /**
  * The mark delimiters that move from one active mark state to another: closes
- * first, innermost to outermost, then opens, outermost to innermost.
+ * first, innermost to outermost, then opens, outermost to innermost. Both sets
+ * list their marks outermost first (`nestedMarks`).
  *
- * The parser greedily matches `**` before `*`, so we emit close delimiters
- * for inner marks first (italic before bold) and open delimiters for outer
- * marks first (bold before italic). This produces `***` at boundaries where
- * both marks change, which the parser interprets as `**` + `*` (toggle bold,
- * then toggle italic) — matching the intended semantics.
+ * The parser takes `**` before `*` and toggles each mark on its own, so a `***`
+ * reads as both marks whichever of the two was written first.
  */
 function markTransition(from: ReadonlySet<string>, to: ReadonlySet<string>): Delimiter[] {
-  const closes = MARK_ORDER.filter((mark) => {
-    const was = markEntry(from, mark)
-    return was !== null && was !== markEntry(to, mark)
-  }).map((mark) => ({ mark, open: false, text: CLOSE_DELIMITER[mark] }))
-  const opens = MARK_ORDER.toReversed().flatMap((mark) => {
-    const entry = markEntry(to, mark)
-    if (entry === null || entry === markEntry(from, mark)) return []
-    return [{ mark, open: true, text: OPEN_DELIMITER[mark] + colorEmojiOf(entry) }]
-  })
+  const closes = [...from]
+    .toReversed()
+    .filter((entry) => !to.has(entry))
+    .map((entry) => markOf(entry))
+    .map((mark) => ({ mark, open: false, text: CLOSE_DELIMITER[mark] }))
+  const opens = [...to]
+    .filter((entry) => !from.has(entry))
+    .map((entry) => ({
+      mark: markOf(entry),
+      open: true,
+      text: OPEN_DELIMITER[markOf(entry)] + colorEmojiOf(entry),
+    }))
   return [...closes, ...opens]
+}
+
+/**
+ * Each node's emphasis, outermost first: what is open before it, then the marks that open at it,
+ * the one that ends last first, so a shorter mark nests in it for a reader that, unlike the
+ * parser, cannot read crossed delimiters. Empty for a node that is not delimited text.
+ */
+function nestedMarks(nodes: readonly InlineNode[]): Array<ReadonlySet<string>> {
+  const sets = nodes.map((node) =>
+    isDelimitedText(node) ? markSetFromMarks(node.marks ?? []) : new Set<string>(),
+  )
+  const endFrom = (start: number, entry: string) => {
+    let end = start
+    while (sets[end]?.has(entry)) end++
+    return end
+  }
+  const rank = (entry: string) => MARK_ORDER.indexOf(markOf(entry))
+  let open: string[] = []
+  return sets.map((set, i) => {
+    const kept = open.filter((entry) => set.has(entry))
+    const opening = [...set]
+      .filter((entry) => !kept.includes(entry))
+      .toSorted((a, b) => endFrom(i, b) - endFrom(i, a) || rank(b) - rank(a))
+    open = [...kept, ...opening]
+    return new Set(open)
+  })
 }
 
 /** A coloured highlight's entry in a mark set names its colour: `highlight:red`. */
 const COLOR_SEPARATOR = ':'
 
-/** `mark`'s entry in `set`: the mark itself, a coloured highlight's entry, or null. */
-function markEntry(set: ReadonlySet<string>, mark: EmphasisMark): string | null {
-  if (set.has(mark)) return mark
-  for (const entry of set) if (entry.startsWith(mark + COLOR_SEPARATOR)) return entry
-  return null
+/** The mark an entry of a mark set is of. */
+function markOf(entry: string): EmphasisMark {
+  return entry.split(COLOR_SEPARATOR)[0] as EmphasisMark
 }
 
 /** The colour emoji a coloured highlight's opener carries after its `==`, else ''. */
@@ -521,20 +546,18 @@ function sanitizeInlineMathLatex(latex: string): string {
 }
 
 /**
- * Serialize a delimited TextNode (not code), coalescing its marks with the
+ * Serialize a delimited TextNode (not code), coalescing its marks `desired` with the
  * currently active mark set. Mutates `activeMarks` to reflect the new active
  * set after this node is emitted. `before` and `after` are the chars emitted
  * just outside the node (`escapeText`).
  */
 function serializeInlineText(
   child: TextNode,
+  desired: ReadonlySet<string>,
   activeMarks: Set<string>,
   before: string,
   after: string,
 ): string {
-  // Compute desired bold/italic/strike/highlight mark set for this node
-  const desired = markSetFromMarks(child.marks ?? [])
-
   // Emit delimiters for any mark changes, update state, then emit text
   const transition = emitMarkTransition(activeMarks, desired)
   activeMarks.clear()
@@ -553,11 +576,17 @@ function isDelimitedText(node: InlineNode | undefined): node is TextNode {
  * delimiter, else the next atom or text, else `after`, the char past the run
  * of nodes.
  */
-function charAfterText(nodes: readonly InlineNode[], i: number, after: string): string {
-  const marks = markSetFromMarks((nodes[i] as TextNode).marks ?? [])
-  for (const next of nodes.slice(i + 1)) {
+function charAfterText(
+  nodes: readonly InlineNode[],
+  sets: ReadonlyArray<ReadonlySet<string>>,
+  i: number,
+  after: string,
+): string {
+  const marks = sets[i] as ReadonlySet<string>
+  for (let j = i + 1; j < nodes.length; j++) {
+    const next = nodes[j] as InlineNode
     if (isDelimitedText(next)) {
-      const delimiters = emitMarkTransition(marks, markSetFromMarks(next.marks ?? []))
+      const delimiters = emitMarkTransition(marks, sets[j] as ReadonlySet<string>)
       return delimiters === '' ? codePointAt(next.text, 0) : (delimiters[0] as string)
     }
     const token = serializeInlineChild(next, new Set())
@@ -583,6 +612,7 @@ interface Cell {
  */
 function delimiterCells(nodes: readonly InlineNode[], before: string, after: string): Cell[] {
   const cells: Cell[] = [{ ch: before }]
+  const sets = nestedMarks(nodes)
   let active: ReadonlySet<string> = new Set()
   let last = -1
   const move = (to: ReadonlySet<string>, opening: number) => {
@@ -598,7 +628,7 @@ function delimiterCells(nodes: readonly InlineNode[], before: string, after: str
   for (const [i, node] of nodes.entries()) {
     const token = isDelimitedText(node) ? node.text : serializeInlineChild(node, new Set())
     if (token === '') continue
-    move(isDelimitedText(node) ? markSetFromMarks(node.marks ?? []) : new Set(), i)
+    move(sets[i] as ReadonlySet<string>, i)
     cells.push({ ch: codePointAt(token, 0) }, { ch: codePointBefore(token, token.length) })
     if (isDelimitedText(node)) last = i
   }
@@ -630,7 +660,13 @@ function firstUnreadable(
     const { canOpen, canClose } = runFlank(flankClass(prev), flankClass((cells[end] as Cell).ch))
     for (const { delimiter, node } of cells.slice(k, end)) {
       const { mark, open } = delimiter as Delimiter
-      if (!(open ? canOpen : canClose)) return { index: node as number, mark, open }
+      if (open ? canOpen : canClose) continue
+      if (open) return { index: node as number, mark, open }
+      // Of the marks that close here the innermost moves, so the others still nest around it.
+      let first = k
+      while ((cells[first - 1] as Cell).delimiter?.open === false) first--
+      const inner = cells[first] as Cell
+      return { index: inner.node as number, mark: (inner.delimiter as Delimiter).mark, open }
     }
     k = end - 1
   }
@@ -861,6 +897,7 @@ function serializeInlineNodes(
   after = '',
 ): string {
   let result = ''
+  const sets = nestedMarks(nodes)
   const activeMarks = new Set<string>()
   let prevTail: SeamTail = 'text'
 
@@ -868,9 +905,10 @@ function serializeInlineNodes(
     const piece = isDelimitedText(child)
       ? serializeInlineText(
           child,
+          sets[i] as ReadonlySet<string>,
           activeMarks,
           result === '' ? before : codePointBefore(result, result.length),
-          charAfterText(nodes, i, after),
+          charAfterText(nodes, sets, i, after),
         )
       : serializeInlineChild(child, activeMarks, onUnknownNode)
     // Cross-node seam guards (the image discriminator, `$` seams):
