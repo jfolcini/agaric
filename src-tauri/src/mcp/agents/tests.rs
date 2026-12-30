@@ -626,6 +626,36 @@ async fn revoked_agent_is_refused_on_its_next_call_5667() {
     );
 }
 
+/// The refusal of an edit made from an older text gives the agent the text
+/// the block holds now; the activity feed's line stops before it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refusal_that_gives_a_blocks_text_keeps_it_out_of_the_activity_feed() {
+    let v = Vault::new().await;
+    let agent = v.agent("Editor", McpAgentMode::ReadWrite, None).await;
+    let block = v.block_under(&v.pages[A], "the user's words").await;
+    let args = json!({
+        "block_id": block,
+        "content": "the agent's",
+        "base": "an older text",
+        "space_id": v.spaces[A],
+    });
+
+    let error = v
+        .call(&agent, "update_block_content", args)
+        .await
+        .expect_err("the block holds another text");
+
+    assert!(
+        error.message.ends_with("It now holds:\nthe user's words"),
+        "{error:?}"
+    );
+    let last = v.ring.lock().unwrap().entries().back().cloned().unwrap();
+    assert!(
+        matches!(&last.result, ActivityResult::Err(line) if line.ends_with("It now holds:")),
+        "{last:?}"
+    );
+}
+
 async fn last_used(pool: &SqlitePool, id: &str) -> Option<i64> {
     sqlx::query_scalar("SELECT last_used_ms FROM mcp_agents WHERE id = ?")
         .bind(id)
