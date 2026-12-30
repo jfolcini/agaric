@@ -21,6 +21,7 @@ export const sidebar: Record<string, string> = {
   'sidebar.collapseSidebar': 'Seitenleiste einklappen',
   'sidebar.expandSidebar': 'Seitenleiste ausklappen',
   'sidebar.toggleSidebar': 'Seitenleiste ein-/ausblenden',
+  'sidebar.resize': 'Breite der Seitenleiste ändern',
   'sidebar.openMenu': 'Navigationsmenü öffnen',
   'nav.back': 'Zurück',
   'nav.forward': 'Vorwärts',

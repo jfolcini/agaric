@@ -38,6 +38,8 @@ export const sidebar: Record<string, string> = {
   // Translators: screen-reader label and tooltip of the controls that show or hide the Sidebar,
   // including its thin draggable edge.
   'sidebar.toggleSidebar': 'Toggle sidebar',
+  // Translators: name of the sidebar's edge for screen readers; the arrow keys move it.
+  'sidebar.resize': 'Resize sidebar',
 
   // Translators: screen-reader label of the ☰ button in the phone header that opens the
   // navigation drawer.

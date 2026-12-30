@@ -285,7 +285,7 @@ describe('SidebarProvider interactions', () => {
       </SidebarProvider>,
     )
 
-    const rail = document.querySelector('[data-slot="sidebar-rail"]') as HTMLButtonElement
+    const rail = document.querySelector('[data-slot="sidebar-rail"]') as HTMLElement
     const sidebar = document.querySelector('[data-slot="sidebar"]') as HTMLElement
     const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement
     expect(sidebar).toHaveAttribute('data-state', 'collapsed')
@@ -296,12 +296,9 @@ describe('SidebarProvider interactions', () => {
     }
     fireEvent.pointerUp(document, { clientX: 180 })
 
-    // `useSidebarState` deliberately clamps widths below 120px. The durable
-    // result must still be an open sidebar that continues past that minimum,
-    // rather than a drag that tears down at its first small delta.
     expect(sidebar).toHaveAttribute('data-state', 'expanded')
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(180px, 50vw)')
-    expect(localStorage.getItem('sidebar_width')).toBe('180')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(228px, 50vw)')
+    expect(localStorage.getItem('sidebar_width')).toBe('228')
   })
 })
 

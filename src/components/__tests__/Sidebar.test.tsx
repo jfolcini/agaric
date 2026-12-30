@@ -29,7 +29,6 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { t } from '@/lib/i18n'
 
 /**
  * Render a Sidebar with typical navigation content, mirroring how App.tsx
@@ -166,9 +165,8 @@ describe('Sidebar', () => {
   it('sidebar has appropriate ARIA attributes', () => {
     renderSidebar()
 
-    // SidebarRail has aria-label for accessibility
-    const rail = document.querySelector('[data-sidebar="rail"]')
-    expect(rail).toHaveAttribute('aria-label', t('sidebar.toggleSidebar'))
+    const rail = screen.getByRole('separator', { name: 'Resize sidebar' })
+    expect(rail).toHaveAttribute('aria-valuenow', '224')
 
     // SidebarTrigger has accessible name via sr-only text
     const triggers = screen.getAllByRole('button', { name: /toggle sidebar/i })
@@ -177,6 +175,27 @@ describe('Sidebar', () => {
     // Sidebar wrapper carries the data-slot for layout identification
     const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]')
     expect(wrapper).toBeInTheDocument()
+  })
+
+  it('its edge moves with the arrow keys, folds past the narrowest width, and Enter unfolds it', () => {
+    renderSidebar()
+    const rail = screen.getByRole('separator', { name: 'Resize sidebar' })
+    const sidebar = document.querySelector('[data-slot="sidebar"]')
+
+    fireEvent.keyDown(rail, { key: 'ArrowRight' })
+    expect(rail).toHaveAttribute('aria-valuenow', '240')
+    for (let n = 0; n < 4; n++) fireEvent.keyDown(rail, { key: 'ArrowLeft' })
+    expect(rail).toHaveAttribute('aria-valuenow', '180')
+    expect(sidebar).toHaveAttribute('data-state', 'expanded')
+
+    fireEvent.keyDown(rail, { key: 'ArrowLeft' })
+    expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+    fireEvent.keyDown(rail, { key: 'Enter' })
+    expect(sidebar).toHaveAttribute('data-state', 'expanded')
+    fireEvent.keyDown(rail, { key: 'Enter' })
+    fireEvent.keyDown(rail, { key: 'ArrowRight' })
+    expect(sidebar).toHaveAttribute('data-state', 'expanded')
+    expect(rail).toHaveAttribute('aria-valuenow', '180')
   })
 
   it('renders navigation items in semantic list structure', () => {
