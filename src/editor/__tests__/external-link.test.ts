@@ -15,7 +15,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { TextSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { ExternalLink, isValidHttpUrl } from '@/editor/extensions/external-link'
+import { ExternalLink, isOneAddress, isValidHttpUrl } from '@/editor/extensions/external-link'
 import { serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 
@@ -88,6 +88,20 @@ describe('isValidHttpUrl', () => {
   it('handles leading/trailing whitespace (trims before validation)', () => {
     expect(isValidHttpUrl('  https://example.com  ')).toBe(true)
   })
+})
+
+describe('isOneAddress', () => {
+  it('takes an address, spaces around it or not', () => {
+    expect(isOneAddress(' https://example.com/a\n')).toBe(true)
+    expect(isOneAddress('words')).toBe(false)
+  })
+
+  it.each(['https://example.com/a\nhttps://example.com/b', 'https://example.com/a look at this'])(
+    'rejects an address with more after it: %j',
+    (text) => {
+      expect(isOneAddress(text)).toBe(false)
+    },
+  )
 })
 
 // -- Paste behavior -----------------------------------------------------------

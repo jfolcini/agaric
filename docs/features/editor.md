@@ -96,6 +96,7 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **Add a link**: select text and press `Ctrl+K` (or the bubble's link button), then enter the URL.
 - **Paste a URL** to make it a link: over selected text the text becomes its label, otherwise the URL is its own label.
+  Two URLs, or a URL with words after it, paste as the text they are, each URL a link.
   A URL you type becomes a link too, without the punctuation after it, once the caret leaves it.
   Correct a link that reads as its own address and it opens the corrected one.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
@@ -329,6 +330,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
+  A drop needs no click first: the line under the pointer shows a ring and takes the file.
+  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
@@ -482,6 +485,9 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
   Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
+  A line break at the end of a copied line is left out.
+- **A middle click on Linux** pastes the text selected last, in any program, where you click in the line you are writing in, or anywhere in page mode.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
   With blocks selected they go below the selection.

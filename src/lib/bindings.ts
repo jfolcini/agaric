@@ -774,6 +774,10 @@ export const commands = {
 	 * the new words on the menu.
 	 */
 	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
+	/** The files copied in another program, or those last dragged over the window when `dragged`. */
+	readOutsideFiles: (dragged: boolean, options?: InvokeOptions) => typedError<OutsideFile[], AppError>(__TAURI_INVOKE("read_outside_files", { dragged }, options)),
+	/** The text selected last in any program, which a middle click pastes. */
+	readPrimarySelection: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("read_primary_selection", undefined, options)),
 	/**
 	 * Whether this is a Wayland session, which shows a system-wide shortcut's keys only to the app in
 	 * front: the shortcut plugin knows X11 alone on Linux.
@@ -3501,6 +3505,14 @@ export type OutgoingLinkRow = {
 	 */
 	target_page_id: string | null,
 	target_page_title: string | null,
+};
+
+/**  A file copied or dragged in another program. */
+export type OutsideFile = {
+	name: string,
+	size_bytes: number,
+	/**  In base64; null for a file too large to attach, a folder, and what cannot be read. */
+	bytes: string | null,
 };
 
 /**

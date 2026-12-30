@@ -51,6 +51,14 @@ export function isValidHttpUrl(text: string): boolean {
   }
 }
 
+/**
+ * Whether pasted `text` is an HTTP(S) URL and no more: `new URL` drops line
+ * breaks and encodes spaces, so it takes several for one.
+ */
+export function isOneAddress(text: string): boolean {
+  return !/\s/.test(text.trim()) && isValidHttpUrl(text)
+}
+
 const pastePluginKey = new PluginKey('externalLinkPaste')
 
 /** The address of a run of text without spaces; not the one of a `[text](url` being typed. */
@@ -288,7 +296,7 @@ export const ExternalLink = Link.extend({
             if (!clipboardText) return false
 
             const url = clipboardText.trim()
-            if (!isValidHttpUrl(url)) return false
+            if (!isOneAddress(url)) return false
 
             // Insert the URL as a text node with the link mark applied.
             const mark = linkType.create({ href: url })

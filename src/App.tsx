@@ -25,7 +25,7 @@ import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
 import { QuickCaptureDialog } from '@/components/dialogs/QuickCaptureDialog'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
-import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
+import { uncoverCursor, usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
 import { AppSidebar, syncDotClass } from '@/components/layout/AppSidebar'
@@ -150,7 +150,8 @@ function preloadPalette(): void {
  * A phone shows toasts at the bottom, in thumb reach and clear of the header
  * and the search field under it: 0.5rem above the bottom bar, or 1rem above
  * the formatting toolbar while that is pinned on the soft keyboard (the
- * screen's foot is then the keyboard's top).
+ * screen's foot is then the keyboard's top), as on a tablet too. One that
+ * comes up over the line being written scrolls that line out from under it.
  *
  * While a bottom sheet is open the toasts move to the top, over the header the
  * sheet's scrim already covers: at the bottom they would lie on the sheet's own
@@ -176,6 +177,10 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
       // `mobileOffset` applies up to sonner's own 600 px breakpoint, `offset`
       // above it: both, so the placement follows `usePhoneLayout` alone.
       {...(phoneLayout ? { offset: mobile, mobileOffset: mobile } : {})}
+      {...(!phoneLayout && toolbarPinned
+        ? { offset: { bottom: 'calc(5rem + var(--safe-area-bottom))' } }
+        : {})}
+      onShown={uncoverCursor}
       theme={isDark ? 'dark' : 'light'}
       richColors
       closeButton

@@ -7,6 +7,8 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { getActiveEditor } from '@/editor/active-editor'
+
 let pinned = 0
 const listeners = new Set<() => void>()
 
@@ -44,13 +46,31 @@ function editedChipsHeight(): number {
   return block?.querySelector('.block-metadata-row')?.getBoundingClientRect().height ?? 0
 }
 
+/** The top edge of the message shown at the window's foot, where it comes to rest; `below` without one. */
+function messageTop(below: number): number {
+  const toaster = document.querySelector('[data-sonner-toaster][data-y-position="bottom"]')
+  const message = toaster?.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]')
+  return toaster && message ? toaster.getBoundingClientRect().bottom - message.offsetHeight : below
+}
+
 /**
- * How far up from the window's foot the cursor must stay for the toolbar pinned on touch to
- * cover neither it nor its block's chips; 0 without a toolbar. ProseMirror scrolls the cursor
- * into the window, under the bar, unless its scroll margins add this.
+ * How far up from the window's foot the cursor must stay for the toolbar pinned on touch, and a
+ * message above it, to cover neither it nor its block's chips; 0 without a toolbar. ProseMirror
+ * scrolls the cursor into the window, under the bar, unless its scroll margins add this.
  */
 export function pinnedToolbarCover(): number {
   const bar = document.querySelector('.formatting-toolbar[data-pinned]')
   if (!bar) return 0
-  return Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) + editedChipsHeight()
+  const top = messageTop(bar.getBoundingClientRect().top)
+  return Math.max(0, window.innerHeight - top) + editedChipsHeight()
+}
+
+/** Scroll the cursor out from under what `pinnedToolbarCover` counts; one scrolled away stays there. */
+export function uncoverCursor(): void {
+  const cover = pinnedToolbarCover()
+  const view = getActiveEditor()?.view
+  if (view?.hasFocus() !== true) return
+  const { top, bottom } = view.coordsAtPos(view.state.selection.head)
+  if (top >= window.innerHeight || bottom <= window.innerHeight - cover) return
+  view.dispatch(view.state.tr.scrollIntoView())
 }
