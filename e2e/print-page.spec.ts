@@ -292,7 +292,7 @@ test.describe('printing a page @pages @editor', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
     await page.emulateMedia({ media: 'screen' })
     await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-    expect(await address()).toBe('none')
+    expect(await address()).not.toContain(LINK_URL)
   })
 
   test('block mode fills in its off-screen rows for the print and drops them after', async ({

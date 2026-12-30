@@ -2174,7 +2174,7 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     expect(range(ed)).toEqual([1, 6])
   })
 
-  it('holds the word under the second press where the first was not on this document’s text', () => {
+  it('selects the word the caret is on where the first press was not on this document’s text', () => {
     // The first press was on the block's static render, which the editor then replaced.
     const ed = createEditor(BOLD)
     layOutLine(ed)
@@ -2189,7 +2189,7 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     ed.commands.setTextSelection(9)
     release()
     layOutLine(ed)
-    expect(press(ed, 8, 2)).toBe(false)
+    expect(press(ed, 3, 2)).toBe(true)
     expect(range(ed)).toEqual([7, 11])
     release()
 
@@ -2200,7 +2200,17 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     ed.commands.setContent(parse('other **words** here') as unknown as Record<string, unknown>)
     ed.commands.setTextSelection(10)
     release()
-    expect(press(ed, 3, 2)).toBe(false)
-    expect(range(ed)).toEqual([1, 6])
+    expect(press(ed, 3, 2)).toBe(true)
+    expect(range(ed)).toEqual([7, 12])
+    release()
+
+    // The first press was on the right half of the word's last letter.
+    ed.commands.setTextSelection(12)
+    ed.view.posAtCoords = () => null
+    press(ed, 3, 1)
+    release()
+    layOutLine(ed)
+    expect(press(ed, 3, 2)).toBe(true)
+    expect(range(ed)).toEqual([7, 12])
   })
 })

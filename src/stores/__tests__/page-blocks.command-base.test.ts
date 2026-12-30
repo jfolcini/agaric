@@ -64,7 +64,10 @@ describe('applyContentEdit', () => {
   /** The roving editor on `active`, which it took holding `TEXT`, showing `typed`. */
   function editorOn(active: string | null, typed: string) {
     const rovingEditor = {
-      editor: { getJSON: () => parse(rovingEditor.live) },
+      editor: {
+        getJSON: () => parse(rovingEditor.live),
+        state: { doc: { descendants: () => {} }, selection: { anchor: 0, head: 0 } },
+      },
       activeBlockId: active,
       storedMarkdown: active === BLOCK ? TEXT : 'other',
       live: typed,

@@ -141,7 +141,7 @@ async function box(loc: Locator): Promise<DOMRectLike> {
 /** On Search, capture a line through Quick Capture; returns the toast that answers it. */
 async function toastOnSearch(page: Page): Promise<Locator> {
   await navigateMobile(page, 'Search')
-  // Left with its keyboard down, so closing the capture does not bring that back.
+  // The capture would give the search field its focus back, and the bar makes way for a field.
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
   await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Toast placement' })
   const dialog = page.getByTestId('quick-capture-dialog')

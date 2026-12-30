@@ -12,6 +12,8 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
+import { Schema } from '@tiptap/pm/model'
+import { EditorState } from '@tiptap/pm/state'
 import type { TFunction } from 'i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -30,6 +32,7 @@ import { settlePendingSaves } from '@/stores/unmount-flush'
 const mockedInvoke = vi.mocked(invoke)
 const t = ((key: string) => key) as unknown as TFunction
 const { BLOCK_GS_1, PAGE_GETTING_STARTED } = SEED_IDS
+const SCHEMA = new Schema({ nodes: { doc: { content: 'text*' }, text: {} } })
 
 /** An editor holding `doc` for `blockId` whose caret split yields `split`. */
 function makeEditor(blockId: string, doc: string, split: { before: string; after: string }) {
@@ -39,7 +42,11 @@ function makeEditor(blockId: string, doc: string, split: { before: string; after
   let baseline = doc
   const focus = vi.fn()
   const handle = {
-    editor: { commands: { focus }, view: { focus: vi.fn() } },
+    editor: {
+      commands: { focus },
+      view: { focus: vi.fn() },
+      state: EditorState.create({ schema: SCHEMA }),
+    },
     mount: vi.fn((id: string, markdown: string) => {
       active = id
       text = markdown

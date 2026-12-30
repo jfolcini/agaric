@@ -175,7 +175,7 @@ export function QuickCaptureDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content data-testid="quick-capture-dialog">
+      <Content data-testid="quick-capture-dialog" data-editor-portal="">
         <Header>
           <Title>{t('quickCapture.dialogTitle')}</Title>
           <Description>

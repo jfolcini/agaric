@@ -79,6 +79,7 @@ import { useRecoveryStatus } from '@/hooks/useRecoveryStatus'
 import { useReminderText } from '@/hooks/useReminderText'
 import { journalPlaceKey, useScrollRestore } from '@/hooks/useScrollRestore'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
+import { useSpellCheckLanguage } from '@/hooks/useSpellCheckLanguage'
 import { useSyncEvents } from '@/hooks/useSyncEvents'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
@@ -461,6 +462,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // Mark misspelt words in the shown language too, where the web view has to be told.
+  useSpellCheckLanguage()
   // While the app is not on screen, Android announces the due tasks.
   useAndroidReminders()
   // The tray icon, while closing the window keeps the app running.
