@@ -1207,6 +1207,31 @@ describe('the task keys', () => {
     expect(tasks.blocks.get(A)).toBeUndefined()
   })
 
+  it('Ctrl+Shift+J copies each block selected once, those under it with it, and none after Ctrl+A', () => {
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 1, 'under'],
+        [C, 0, 'two'],
+      ],
+      tasks,
+    )
+    const chord = () => pressIn(editor, 'j', { ctrlKey: true, shiftKey: true })
+    act(() => caret(editor, 1, 0))
+    expect(chord()).toBe(true)
+    act(() => {
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 1), to: posIn(editor, 2, 1) })
+    })
+    expect(chord()).toBe(true)
+    act(() => {
+      editor.commands.selectAll()
+    })
+    chord()
+
+    expect(tasks.duplicate.mock.calls).toEqual([[[B]], [[A, C]]])
+  })
+
   it('Ctrl+Shift+D opens the date picker to link a date, Ctrl+Shift+P and Ctrl+Shift+Y the caret’s block’s drawer and history', () => {
     const tasks = new FakeTasks()
     const { editor } = mount(

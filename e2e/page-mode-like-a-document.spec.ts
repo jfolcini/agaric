@@ -66,6 +66,45 @@ async function facts(page: Page, pageId: string) {
   return Object.fromEntries(blocks.map((b) => [b.content, b.todo_state ?? b.priority]))
 }
 
+/** Set block `blockId`'s property `key` to the text `value`. */
+const setText = (page: Page, blockId: string | undefined, key: string, value: string) =>
+  ipc(page, 'set_property', {
+    blockId,
+    key,
+    value: {
+      value_text: value,
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+
+/** All that each of the page's blocks holds besides its id, in document order. */
+async function held(page: Page, pageId: string) {
+  const rows = await backendBlocks(page, pageId)
+  return Promise.all(
+    rows.map(async ({ id, depth }) => {
+      const block = await ipc<Record<string, unknown>>(page, 'get_block', { blockId: id })
+      const properties = await ipc<Array<{ key: string; value_text: string | null }>>(
+        page,
+        'get_properties',
+        { blockId: id },
+      )
+      return [
+        depth,
+        block['content'],
+        block['todo_state'],
+        block['priority'],
+        block['due_date'],
+        properties
+          .filter(({ key }) => ['shop', 'listStyle', 'phone'].includes(key))
+          .map(({ key, value_text }) => `${key}: ${value_text}`),
+      ]
+    }),
+  )
+}
+
 test.describe('page mode’s keys around a divider, a table and an equation @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -310,6 +349,53 @@ test.describe('page mode takes a selection of several lines as a whole @editor @
       .poll(() => backendTexts(page, pageId))
       .toEqual(['aaa', 'bbb', 'under', 'aaa', 'bbb', 'under', 'ccc', 'ddd'])
   })
+
+  for (const [lines, to, copies] of [
+    ['one line', undefined, ['buy milk', 'whole']],
+    ['several lines', { index: 2, offset: 2 }, ['buy milk', 'whole', 'call home']],
+  ] as const) {
+    test(`a copy of ${lines} has the task state, priority, date, list and properties, and one Ctrl+Z takes it back`, async ({
+      page,
+    }) => {
+      const rows = [
+        [0, 'buy milk'],
+        [1, 'whole'],
+        [0, 'call home'],
+        [0, 'end'],
+      ] as const
+      const { pageId, ids } = await seedPage(page, 'Copy it all', rows)
+      const [milk, whole, home] = ids
+      await ipc(page, 'set_todo_state', { blockId: milk, state: 'DOING' })
+      await ipc(page, 'set_priority', { blockId: milk, level: '2' })
+      await ipc(page, 'set_due_date', { blockId: milk, date: '2026-05-04' })
+      await setText(page, milk, 'shop', 'corner')
+      await setText(page, whole, 'listStyle', 'bullet')
+      await setText(page, home, 'phone', '555')
+      const before = await held(page, pageId)
+      await openInPageMode(page, 'Copy it all', 4)
+      await caret(page, 0, 1, to)
+      await page.keyboard.press('Control+Shift+j')
+
+      await expect
+        .poll(() => backendTexts(page, pageId))
+        .toEqual([
+          'buy milk',
+          'whole',
+          ...(to ? ['call home'] : []),
+          ...copies,
+          ...(to ? [] : ['call home']),
+          'end',
+        ])
+      const after = await held(page, pageId)
+      const added = after.slice(copies.length, 2 * copies.length)
+      expect(added).toEqual(before.slice(0, copies.length))
+      // The copy's own controls show, too.
+      await expect(page.locator(`${PAGE_EDITOR} [data-testid="task-marker"]`)).toHaveCount(2)
+
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => held(page, pageId)).toEqual(before)
+    })
+  }
 
   test('with the whole page selected, Ctrl+Enter and the duplicate chord leave the page as it is', async ({
     page,

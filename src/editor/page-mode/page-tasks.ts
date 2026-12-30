@@ -103,7 +103,7 @@ import {
   type PageBlockStoreLike,
 } from '@/stores/inline-property-commit'
 
-/** What page mode does to a block's task, priority, dates and properties: block mode's commands. */
+/** What page mode does to a block through block mode's commands. */
 export interface PageTaskActions {
   /** Cycle block `id`'s task state, as block mode's key does. */
   cycle: (id: string) => void | Promise<void>
@@ -117,6 +117,8 @@ export interface PageTaskActions {
   setTodo: (ids: string[], state: string | null) => void
   /** Set one priority on every block of `ids`, as block mode's batch toolbar does. */
   setPriorities: (ids: string[], level: '1' | '2' | '3') => void
+  /** Copy the blocks `ids`, with the blocks under them and all they hold, after the last. */
+  duplicate: (ids: string[]) => void
   /** Open block mode's date picker on block `id`'s due or scheduled date. */
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
   /** Open block mode's date picker to link a date's page at the caret. */

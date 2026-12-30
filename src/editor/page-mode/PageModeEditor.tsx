@@ -614,6 +614,7 @@ function PageModeDocument({
     cyclePriority: () => {},
     setPriority: () => {},
     setPriorities: () => {},
+    duplicate: () => {},
     openDatePicker: () => {},
     openDateLinkPicker: () => {},
     openPropertyDrawer: () => {},
@@ -715,6 +716,7 @@ function PageModeDocument({
         setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
         setPriorities: (ids: string[], level: '1' | '2' | '3') =>
           actions.current.setPriorities(ids, level),
+        duplicate: (ids: string[]) => actions.current.duplicate(ids),
         openDatePicker: (id: string, mode: 'due' | 'schedule') =>
           actions.current.openDatePicker(id, mode),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
@@ -1158,6 +1160,21 @@ function PageModeDocument({
         void afterSaveAll(ids, async (saved) => {
           await setPriorityOnBlocks(pageStore, pageId, saved, () => level)
         }),
+      duplicate: (ids) => {
+        // As in `pasteOnBlockPath`.
+        readAgain()
+        void afterSaveAll(ids, async (saved) => {
+          const { duplicateBlock, pasteBlocks } = pageStore.getState()
+          const [id, ...more] = saved as [string, ...string[]]
+          if (more.length === 0) await duplicateBlock(id)
+          else {
+            const text = unwrap(await commands.getBlocksSource(saved, true))
+            await pasteBlocks(more.at(-1) as string, { kind: 'blocks', text, cut: [] })
+          }
+          save.writes += 1
+          await bringIn(pageStore.getState().blocks, undefined, {})
+        })
+      },
       openDatePicker,
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.

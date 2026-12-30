@@ -286,6 +286,7 @@ describe('the block menu', () => {
         setTodo: vi.fn(),
         cyclePriority: vi.fn(),
         cyclePriorities: vi.fn(),
+        duplicate: vi.fn(),
         openDatePicker: vi.fn(),
         openPropertyDrawer: vi.fn(),
         openHistory: vi.fn(),
