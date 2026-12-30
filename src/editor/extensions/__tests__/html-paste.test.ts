@@ -1323,6 +1323,36 @@ describe('html paste — every path lands the pasted text', () => {
       ])
     })
 
+    it('reads the signs of a query as Agaric copied them', async () => {
+      editor = await buildMarkedEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, '{{query \\_\\_init\\_\\_ state:TODO}} ')).toBe(true)
+
+      expect(editor.getText()).toBe('Hello {{query __init__ state:TODO}} world')
+    })
+
+    it('keeps an address with such signs whole', async () => {
+      editor = await buildMarkedEditor(EMPTY_PARAGRAPH)
+
+      expect(paste(editor, 'see https://a.b/__c__/d*e in a*b')).toBe(true)
+
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: 'see ' },
+        {
+          type: 'text',
+          text: 'https://a.b/__c__/d*e',
+          marks: [
+            {
+              type: 'link',
+              attrs: expect.objectContaining({ href: 'https://a.b/__c__/d*e' }),
+            },
+          ],
+        },
+        { type: 'text', text: ' in a*b' },
+      ])
+    })
+
     it('reads the Markdown around a name, and code as it is', async () => {
       editor = await buildMarkedEditor(EMPTY_PARAGRAPH)
 

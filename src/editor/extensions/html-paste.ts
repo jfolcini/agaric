@@ -368,9 +368,12 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
   }
 }
 
-/** A code span and inline math, whose backslashes are their own, then each sign `asNamed` keeps. */
+/**
+ * A code span and inline math, whose backslashes are their own, an address, a query as Agaric copies
+ * it, then each sign `asNamed` keeps.
+ */
 const NAMED_SIGNS_RE =
-  /(`+)(?!`).*?(?<!`)\1(?!`)|\$(?![\s\d$])[^$]*\$|\\|(?<![\p{L}\p{N}_])__[\p{L}\p{N}_]+__(?![\p{L}\p{N}_])|(?<=[\p{L}\p{N}])\*(?=[\p{L}\p{N}])/gu
+  /https?:\/\/\S+|\{\{query .*?\}\}|(`+)(?!`).*?(?<!`)\1(?!`)|\$(?![\s\d$])[^$]*\$|\\|(?<![\p{L}\p{N}_])__[\p{L}\p{N}_]+__(?![\p{L}\p{N}_])|(?<=[\p{L}\p{N}])\*(?=[\p{L}\p{N}])/gu
 
 /**
  * `line` of another program with the signs of a path, a pattern or a name (`C:\.ssh`, `__init__`,
