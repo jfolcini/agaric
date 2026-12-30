@@ -1817,6 +1817,36 @@ const TAG_SORT_PREFERENCE: PreferenceDefinition<TagSort> = {
 }
 
 /**
+ * `agaric:pdf:pages` — the page each PDF was left at, by attachment id, the last read last
+ * (`src/lib/pdf-last-page.ts`, which bounds it).
+ */
+const PDF_PAGES_PREFERENCE: PreferenceDefinition<ReadonlyArray<readonly [string, number]>> = {
+  key: 'agaric:pdf:pages',
+  scope: 'device',
+  version: 1,
+  defaultValue: [],
+  parse: (raw) => {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (entry): entry is [string, number] =>
+        Array.isArray(entry) && typeof entry[0] === 'string' && Number.isInteger(entry[1]),
+    )
+  },
+  serialize: jsonSerialize,
+}
+
+/** `agaric:pdf:darkPages` — whether the PDF reader shows its pages light on dark in a dark theme. */
+const PDF_DARK_PAGES_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'agaric:pdf:darkPages',
+  scope: 'device',
+  version: 1,
+  defaultValue: false,
+  parse: (raw) => raw === 'true',
+  serialize: String,
+}
+
+/**
  * Text typed in a window and not sent yet. It outlives the window and the app,
  * until it is sent or the window is left with *Cancel*.
  */
@@ -1892,6 +1922,8 @@ export const PREFERENCES = {
   pageSourceDraft: PAGE_SOURCE_DRAFT_PREFERENCE,
   editMode: EDIT_MODE_PREFERENCE,
   startupView: STARTUP_VIEW_PREFERENCE,
+  pdfPages: PDF_PAGES_PREFERENCE,
+  pdfDarkPages: PDF_DARK_PAGES_PREFERENCE,
   agendaGroupBy: AGENDA_GROUP_BY_PREFERENCE,
   agendaSortBy: AGENDA_SORT_BY_PREFERENCE,
   agendaOldDefaultDropped: AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE,

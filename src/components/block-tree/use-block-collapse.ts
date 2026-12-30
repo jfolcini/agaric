@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { useIsPrinting } from '@/hooks/useIsPrinting'
 import { FOLD_HEADINGS_EVENT, type FoldHeadingsRequest } from '@/lib/overlay-events'
 import { hasPreference, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import {
@@ -73,6 +74,9 @@ export function saveCollapsedIds(
 
 /** Shared empty transient overlay, so "nothing revealed" stays reference-stable. */
 const NO_REVEAL: ReadonlySet<string> = new Set<string>()
+
+/** Paper cannot be unfolded: a print has every block. */
+const UNFOLDED_FOR_PRINT = new Set<string>()
 
 export function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   if (a === b) return true
@@ -202,12 +206,14 @@ export function useBlockCollapse(
   // What the UI (and `visibleBlocks`) actually sees. Falls back to the
   // persisted set's own reference while nothing is revealed, so the common
   // case adds no identity churn for memoized consumers.
+  const printing = useIsPrinting()
   const collapsedIds = useMemo(() => {
+    if (printing) return UNFOLDED_FOR_PRINT
     if (revealedIds.size === 0) return persistedCollapsedIds
     const next = new Set(persistedCollapsedIds)
     for (const id of revealedIds) next.delete(id)
     return next
-  }, [persistedCollapsedIds, revealedIds])
+  }, [persistedCollapsedIds, revealedIds, printing])
 
   // Latest collapsed ids for event-time membership reads, so toggleCollapse
   // can check prior membership without depending on `collapsedIds` (which

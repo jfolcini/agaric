@@ -349,6 +349,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer; a very small image, or one that is a link, has no button.
 - **The full-screen viewer** shows the image alone, as large as the window takes, on black, with its caption above the foot.
   The mouse wheel or two fingers zoom into what they are on, `+`, `-` and `0` zoom about the middle, and a drag or the arrow keys move a zoomed image.
+  On touch, a double tap zooms in where it lands and back out, there and on a diagram, and a stroke to the side turns to the block's next or previous attached image.
+  *Download* saves an attached image, and a drawing in dark lines on a clear ground gets a white one.
   `Escape`, the X or a click beside the image closes it.
 - **A picture or file link moved or copied into another block** stays when the block it was first attached to is deleted for good: the block that still shows it takes the file over.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
@@ -363,9 +365,11 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
-  `Space` and the up and down arrows scroll it from the moment it opens.
+  It opens at the page where you left it on this device, and `Space` and the up and down arrows scroll it at once.
+  *Highlight* marks what is selected already, or else what you select next.
   The buttons under the pages, `Ctrl+=`, `Ctrl+-` and `Ctrl+0`, `Ctrl` and the mouse wheel, or two fingers make the pages larger, smaller and as wide as the reader again.
-  `Ctrl+F`, or the magnifier, finds words in the PDF.
+  `Ctrl+F`, or the magnifier, finds words in the PDF, and *Download* saves it, also when the reader cannot show it.
+  In a dark theme, *Dark pages* turns every PDF's pages dark on this device; marks change colour with them.
   *Save* is available as soon as there is a highlight or a comment has text.
   `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
   A link to it copied into another block still names the original.
