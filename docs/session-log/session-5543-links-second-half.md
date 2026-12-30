@@ -11,7 +11,8 @@ The other entries under *Links, references, embeds* of #8046. The tables' half o
 
 ## Traps
 
-- A highlight that starts in a chip with no text before it has no text position there: it starts at the block's start.
+- A React event in an embed drawn in page mode comes up beside the editor's element, not through it: TipTap's portals are its siblings.
+- The build rewrites `:dir()` into a list of languages, so it never matches text whose direction comes from `dir="auto"`.
 
 ## Tests
 
