@@ -269,6 +269,7 @@ export function RowMenu({
   movesDue,
   moveTo,
   onPickDate,
+  more,
   children,
 }: {
   pageId: string
@@ -281,6 +282,8 @@ export function RowMenu({
   movesDue: boolean
   moveTo: (date: string) => Promise<void>
   onPickDate: () => void
+  /** What the list the row is in offers for it, after what a task's row has. */
+  more?: readonly TargetMenuItem[] | undefined
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -314,7 +317,12 @@ export function RowMenu({
     })
   }
   return (
-    <NewTabTarget pageId={pageId} title={pageTitle} blockId={blockId} items={items}>
+    <NewTabTarget
+      pageId={pageId}
+      title={pageTitle}
+      blockId={blockId}
+      items={more ? [...items, ...more] : items}
+    >
       {children}
     </NewTabTarget>
   )

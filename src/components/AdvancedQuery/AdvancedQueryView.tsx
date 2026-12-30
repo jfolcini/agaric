@@ -431,6 +431,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                   loading={loadingMore}
                   onLoadMore={handleLoadMore}
                   className="mx-3 my-2"
+                  loadedCount={shownCount}
+                  totalCount={totalCount}
                 />
               </div>
             )}

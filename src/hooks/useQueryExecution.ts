@@ -44,6 +44,8 @@ interface UseQueryExecutionResult {
   loading: boolean
   error: string | null
   hasMore: boolean
+  /** How many blocks match in all; undefined where the query engine did not count them. */
+  total: number | undefined
   loadingMore: boolean
   pageTitles: Map<string, string>
   /** Whether a heading can sort the results: not those of older query text the engine cannot run. */
@@ -61,6 +63,8 @@ export interface QueryFetchResult {
   hasMore: boolean
   /** Whether the query engine ran it, which is what sorts. */
   sortable?: boolean
+  /** How many blocks match in all, which the engine counts with the first page. */
+  total?: number | null
 }
 
 /** #5415 — with no active space nothing is dispatched; every helper resolves to this. */
@@ -257,6 +261,7 @@ export async function fetchRichInlineQuery(
     nextCursor: response.nextCursor,
     hasMore: response.hasMore,
     sortable: true,
+    total: response.totalCount,
   }
 }
 
@@ -368,6 +373,7 @@ interface QueryPage {
   nextCursor: string | null
   hasMore: boolean
   sortable: boolean
+  total?: number | null | undefined
   titles: Map<string, string>
 }
 
@@ -432,6 +438,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
             nextCursor: result.nextCursor,
             hasMore: result.hasMore,
             sortable: result.sortable === true,
+            total: result.total,
             titles,
           }
         } catch (e) {
@@ -501,6 +508,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     loading: isLoading,
     error,
     hasMore: hasNextPage,
+    total: data?.pages[0]?.total ?? undefined,
     loadingMore: isFetchingNextPage,
     pageTitles,
     // Until the answer says otherwise, so its filters stay in reach while it loads, and when it fails.

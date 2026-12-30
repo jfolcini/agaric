@@ -288,6 +288,7 @@ export function QueryResult({
     loading,
     error,
     hasMore,
+    total,
     loadingMore,
     pageTitles,
     sortable,
@@ -510,6 +511,8 @@ export function QueryResult({
               loading={loadingMore}
               onLoadMore={handleLoadMore}
               className="mx-3 my-2"
+              loadedCount={results.length}
+              totalCount={total}
             />
           )}
         </div>

@@ -14,6 +14,7 @@ A dedicated builder for queries too complex for the search box.
   *Then by* splits each group by a second key, and *Sort groups by* orders the groups, on both levels, by their number of blocks or by a summary, either way: pages by their number of open tasks, most first.
   A group with no value for the summary comes last. A group shows the first ten groups inside it and says how many more there are. A board has neither.
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.
+  Under a list with more to load stands how many are shown of how many.
   A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.
   A task's priority and dates stand after its text and change there, as in [the Agenda](journal-and-agenda.md#task-rows).
   Tab goes from a row to its checkbox, its priority and its dates; the arrow keys move between rows and Enter opens one.
@@ -22,7 +23,7 @@ A dedicated builder for queries too complex for the search box.
   A group shows its first ten results in the query's order; *Show all 22* under them lists the rest there.
 - **Table**: *View › Table* gives each property a column, as in a [query block's table](tags-and-links.md#inline-query-blocks): a heading sorts the whole result, and its menu filters it, moves the column or hides it; a cell edits its block, and the button after the last heading picks the columns.
   The heading's sort is the controls bar's.
-  A filter stands as a chip above the results in every layout, where its × takes it away.
+  A filter stands as a chip above the results in every layout: a press on it changes it, its × takes it away.
   A table shows no groups.
 - **Board**: with the results grouped by state or by a select property that holds one value, *View › Board* lays them out as columns, wider than the list column: one per task state or per option, in the options' order, then the blocks with no value, then (when there are any) the ones whose value is not an option.
   The columns are as tall as the tallest, and at least half the window.

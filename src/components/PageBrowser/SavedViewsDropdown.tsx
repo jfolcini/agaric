@@ -101,7 +101,7 @@ export function SavedViewsDropdown<V extends NamedView>({
         fill={activeView ? 'currentColor' : 'none'}
         aria-hidden="true"
       />
-      <span className="truncate max-w-[8rem]">
+      <span className="truncate max-w-48">
         {activeView ? activeView.name : t('pageBrowser.savedViews.trigger')}
       </span>
     </Button>

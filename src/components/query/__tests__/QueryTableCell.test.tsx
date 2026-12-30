@@ -9,7 +9,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
@@ -24,11 +24,19 @@ import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 
 const QUERY = 'type:property key:project table:true'
+const OWNER: PropertyDefinition = {
+  key: 'owner',
+  value_type: 'ref',
+  options: null,
+  created_at: '2026-01-01T00:00:00Z',
+  builtin: false,
+}
 const WRITES = new Set(['set_property', 'delete_property', 'set_todo_state'])
 
 /** The write commands the test has sent so far, in order. */
@@ -212,6 +220,42 @@ describe('a query table cell against the mock backend', () => {
       t('queryResult.cell.updated', { column: 'Owner' }),
       expect.objectContaining({ action: expect.anything() }),
     )
+  })
+
+  it('follows the page a cell holds on a Ctrl+click and a middle click, and opens no editor', async () => {
+    const user = userEvent.setup()
+    const openInBackgroundTab = vi.spyOn(useTabsStore.getState(), 'openInBackgroundTab')
+    useTabsStore.setState({ openInBackgroundTab })
+    onTestFinished(() => openInBackgroundTab.mockRestore())
+    stubInvoke(mockedInvoke, {
+      list_property_defs: () => ({
+        items: [OWNER],
+        next_cursor: null,
+        has_more: false,
+        total_count: 1,
+      }),
+      batch_resolve: () => [{ id: 'P2', title: 'Ann', block_type: 'page', deleted: false }],
+    })
+    render(
+      <QueryResultTable
+        results={[makeBlock({ id: 'B1', content: 'Plan' })]}
+        columns={[
+          { key: 'content', label: 'Title' },
+          { key: 'prop:owner', label: 'Owner', propKey: 'owner' },
+        ]}
+        pageTitles={new Map()}
+        sort={[]}
+        customProps={new Map([['B1', new Map([['owner', 'P2']])]])}
+        propertyRows={{ B1: [makePropertyRow({ key: 'owner', value_ref: 'P2' })] }}
+      />,
+    )
+    const cell = await editCell('Owner', 'Ann')
+    await user.keyboard('{Control>}')
+    await user.click(cell)
+    await user.keyboard('{/Control}')
+    await user.pointer({ keys: '[MouseMiddle]', target: cell })
+    expect(openInBackgroundTab.mock.calls.map(([id]) => id)).toEqual(['P2', 'P2'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('draws a yes/no value as a checkbox that one press writes, with no editor', async () => {

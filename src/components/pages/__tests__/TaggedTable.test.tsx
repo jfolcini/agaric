@@ -525,6 +525,58 @@ describe('a tag with fields', () => {
     expect(await storedTable()).toBeNull()
   })
 
+  it('says so when no row matches its filters, above the row that makes a page', async () => {
+    await createBook('Dune', '1h')
+    await dispatch('set_property', {
+      blockId: book,
+      key: 'tag_table',
+      value: {
+        value_text: JSON.stringify({
+          filters: [{ column: 'effort', op: 'any', values: ['2h'] }],
+        }),
+      },
+    })
+    show()
+    expect(await screen.findByText(t('taggedItems.noneMatch'))).toBeInTheDocument()
+    expect(await findField()).toBeInTheDocument()
+  })
+
+  it('takes the tag off a page from its row, and Undo puts it back', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune')
+    await createBook('Emma')
+    show()
+    const openMenu = async (title: string) => {
+      const button = await screen.findByRole('button', { name: title })
+      await user.pointer({ keys: '[MouseRight]', target: button })
+    }
+    await openMenu('Dune')
+    await user.click(
+      await screen.findByRole('menuitem', { name: t('taggedItems.removeTag', { name: 'book' }) }),
+    )
+    await waitFor(() => expect(titles()).toEqual(['Emma']))
+
+    const [message, options] = vi.mocked(toast).mock.calls.at(-1) as unknown as [
+      string,
+      { action: { onClick: () => void } },
+    ]
+    expect(message).toBe(t('taggedItems.tagRemoved', { name: 'book', title: 'Dune' }))
+    options.action.onClick()
+    await waitFor(() => expect(titles()).toHaveLength(2))
+  })
+
+  it('moves a page to the Trash from its row, once that is confirmed', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune')
+    await createBook('Emma')
+    show()
+    const button = await screen.findByRole('button', { name: 'Dune' })
+    await user.pointer({ keys: '[MouseRight]', target: button })
+    await user.click(await screen.findByRole('menuitem', { name: t('action.delete') }))
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
+    await waitFor(() => expect(titles()).toEqual(['Emma']))
+  })
+
   it('keeps its sort on the tag, and asks for it when it is opened again', async () => {
     const user = userEvent.setup()
     await createBook('Dune', '1h')
