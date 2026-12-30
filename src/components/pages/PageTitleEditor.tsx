@@ -62,7 +62,7 @@ export function PageTitleEditor({
   // Plain-text title or currently editing: render the contentEditable div
   if (!needsRich || editing || invalid) {
     return (
-      <h1 className={HEADING_CLASS}>
+      <h1 dir="auto" className={HEADING_CLASS}>
         <PageTitleMenu titleRef={titleRef}>
           <div
             ref={titleRef as React.RefObject<HTMLDivElement>}
@@ -99,7 +99,7 @@ export function PageTitleEditor({
   // Rich display mode: render parsed title with pill chips
   return (
     <div className="relative group flex flex-auto min-w-0 items-center">
-      <h1 className={HEADING_CLASS}>
+      <h1 dir="auto" className={HEADING_CLASS}>
         <div
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- rich display surface hosting parsed pill chips; <input>/<textarea> cannot render that markup
           role="textbox"

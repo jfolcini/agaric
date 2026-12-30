@@ -69,7 +69,7 @@ export function RecentPagesGroup({
                 )
               }
             />
-            <span className="flex-1 truncate">{title}</span>
+            <span className="flex-1 truncate bidi-plaintext">{title}</span>
             {/* Inline bookmark-toggle button. Stops
                 propagation so the row's onSelect does not
                 also fire and navigate the user away. On touch it sits

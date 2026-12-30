@@ -310,7 +310,7 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
         </div>
       ) : data.status === 'page' ? (
         <>
-          <p className="truncate text-sm font-medium">{data.title}</p>
+          <p className="truncate text-sm font-medium bidi-plaintext">{data.title}</p>
           {data.blocks.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t(data.hasMore ? 'refPeek.pageNoPreview' : 'refPeek.pageEmpty')}

@@ -9,6 +9,8 @@
  * - the line is shortened on purpose: it shows a namespaced page's leaf, and
  *   `text` holds the full title.
  * A line that shows its full text, uncut, carries no title.
+ *
+ * Its text is the user's, so it is set in its own direction (`dir="auto"`).
  */
 
 import { useState } from 'react'
@@ -51,6 +53,7 @@ function TruncatedText({
   return (
     <span
       data-slot="truncated-text"
+      dir="auto"
       className={cn('min-w-0 truncate', className)}
       // oxlint-disable-next-line react/forbid-dom-props -- the sanctioned home: the full text of a line that is cut or shortened
       title={cut || shortened ? full : undefined}
