@@ -14,6 +14,7 @@ import path from 'node:path'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   attachFile,
+  clearConsoleErrors,
   expect,
   ipc,
   mirrorFile,
@@ -124,6 +125,7 @@ test.describe('A refused mirror folder @settings @markdown', { tag: '@real-only'
         'That folder holds files. Choose an empty folder, or one this device already mirrors to.',
       )
       await expect(refused).toBeVisible()
+      clearConsoleErrors(page)
       expect(readFileSync(path.join(full, 'mine.md'), 'utf8')).toBe('- mine\n')
 
       await stubFolderPick(page, empty)

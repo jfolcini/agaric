@@ -197,6 +197,7 @@ describe('Open a folder of notes', () => {
   ])('leaves the folder unmirrored, saying nothing more, on %s', async (_, button) => {
     const user = userEvent.setup()
     const dialog = await openFolder(user)
+    expect(dialog).toHaveTextContent('Its notes are in the new space “Vault”.')
     if (button === null) await user.keyboard('{Escape}')
     else await user.click(button(dialog))
 

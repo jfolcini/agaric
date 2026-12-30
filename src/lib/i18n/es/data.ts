@@ -180,7 +180,7 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'No se abrió la carpeta: {{reason}}',
   'data.mirrorAdoptTitle': '¿Conservar «{{name}}» tal como está?',
   'data.mirrorAdoptDescription':
-    'Agaric no toca tus archivos hasta que cambies una nota aquí. Entonces reescribe las líneas cambiadas de esa nota.',
+    'Sus notas están en el espacio nuevo «{{name}}». Agaric no toca tus archivos hasta que cambies una nota aquí. Entonces reescribe las líneas cambiadas de esa nota.',
   'data.mirrorAdoptPages': 'Si renombras o borras una página aquí, lo mismo pasa con su archivo.',
   'data.mirrorAdoptPagesInfoLabel': 'Más sobre páginas renombradas y borradas',
   'data.mirrorAdoptPagesInfo':

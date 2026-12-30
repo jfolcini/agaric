@@ -73,17 +73,19 @@ export function AdoptFolderDialog({
               content={t('data.mirrorAdoptPagesInfo')}
             />
           </p>
-          <SectionHeading level={3} size="sub">
-            {t('data.mirrorAdoptChangesHeading', { count: changes.length })}
-          </SectionHeading>
           {changes.length === 0 ? (
-            <p className="text-muted-foreground">{t('data.mirrorAdoptNoChanges')}</p>
+            <p>{t('data.mirrorAdoptNoChanges')}</p>
           ) : (
-            <ul className="space-y-3" data-testid="mirror-adopt-changes">
-              {changes.map((change) => (
-                <FileChanges key={change.path} change={change} />
-              ))}
-            </ul>
+            <>
+              <SectionHeading level={3} size="sub">
+                {t('data.mirrorAdoptChangesHeading', { count: changes.length })}
+              </SectionHeading>
+              <ul className="space-y-3" data-testid="mirror-adopt-changes">
+                {changes.map((change) => (
+                  <FileChanges key={change.path} change={change} />
+                ))}
+              </ul>
+            </>
           )}
           {leftAlone.length > 0 && (
             <>

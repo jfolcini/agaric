@@ -180,7 +180,7 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'Der Ordner wurde nicht geöffnet: {{reason}}',
   'data.mirrorAdoptTitle': '„{{name}}“ so lassen, wie er ist?',
   'data.mirrorAdoptDescription':
-    'Agaric lässt deine Dateien in Ruhe, bis du hier eine Notiz änderst. Dann schreibt es die geänderten Zeilen dieser Notiz neu.',
+    'Seine Notizen sind im neuen Bereich „{{name}}“. Agaric lässt deine Dateien in Ruhe, bis du hier eine Notiz änderst. Dann schreibt es die geänderten Zeilen dieser Notiz neu.',
   'data.mirrorAdoptPages':
     'Wenn du hier eine Seite umbenennst oder löschst, geschieht mit ihrer Datei dasselbe.',
   'data.mirrorAdoptPagesInfoLabel': 'Mehr über umbenannte und gelöschte Seiten',

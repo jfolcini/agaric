@@ -181,7 +181,7 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': "Le dossier n'a pas été ouvert : {{reason}}",
   'data.mirrorAdoptTitle': 'Garder « {{name}} » tel quel ?',
   'data.mirrorAdoptDescription':
-    'Agaric laisse vos fichiers tels quels jusqu’à ce que vous modifiiez une note ici. Il réécrit alors les lignes modifiées de cette note.',
+    'Ses notes sont dans le nouvel espace « {{name}} ». Agaric laisse vos fichiers tels quels jusqu’à ce que vous modifiiez une note ici. Il réécrit alors les lignes modifiées de cette note.',
   'data.mirrorAdoptPages': 'Renommer ou supprimer une page ici fait de même avec son fichier.',
   'data.mirrorAdoptPagesInfoLabel': 'En savoir plus sur les pages renommées et supprimées',
   'data.mirrorAdoptPagesInfo':
