@@ -52,6 +52,7 @@ import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
 import { type BlockTypeToken, detectBlockType } from '@/lib/block-type-convert'
 import { pageLinkIdAt } from '@/lib/link-chip'
+import type { PriorityStep } from '@/lib/priority-levels'
 import { CALLOUT_COMMANDS, SLASH_COMMANDS, TURN_INTO_COMMANDS } from '@/lib/slash-commands'
 import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
@@ -61,7 +62,7 @@ export interface PageBlockMenuActions {
   cycle: (id: string) => void
   /** Set one task state, none to clear it, on every block of `ids`, once they are saved. */
   setTodo: (ids: string[], state: string | null) => void
-  cyclePriority: (id: string) => void
+  cyclePriority: (id: string, next?: PriorityStep) => void
   /** Step every block of `ids` to its next priority, once they are saved. */
   cyclePriorities: (ids: string[]) => void
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
@@ -322,7 +323,7 @@ function menuActions(
     },
     onBatchSetTodo: (state) =>
       actions.current.setTodo(shownOf(view.state, menu.selectedIds), state),
-    onTogglePriority: (id) => actions.current.cyclePriority(id),
+    onTogglePriority: (id, next) => actions.current.cyclePriority(id, next),
     onBatchCyclePriority: (ids) => actions.current.cyclePriorities(shownOf(view.state, ids)),
     onOpenDatePicker: (id, mode) => actions.current.openDatePicker(id, mode),
     onShowProperties: (id) => actions.current.openPropertyDrawer(id),

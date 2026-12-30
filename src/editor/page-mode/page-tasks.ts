@@ -89,6 +89,7 @@ import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { isPrintFilling, PRINT_FILL } from '@/lib/print-fill'
+import type { PriorityStep } from '@/lib/priority-levels'
 import { scrollParentY } from '@/lib/scroll-parent'
 import {
   isClosedTaskState,
@@ -109,8 +110,8 @@ export interface PageTaskActions {
   cycle: (id: string) => void | Promise<void>
   /** Set block `id`'s task state once it is saved, as its checkbox and Enter in a task do. */
   setTask: (id: string, state: TodoState | null) => void | Promise<void>
-  /** Cycle block `id`'s priority, as block mode's badge does. */
-  cyclePriority: (id: string) => void | Promise<void>
+  /** Step block `id`'s priority, as block mode's badge and menu do. */
+  cyclePriority: (id: string, next?: PriorityStep) => void | Promise<void>
   /** Set block `id`'s priority, as block mode's priority keys do. */
   setPriority: (id: string, level: '1' | '2' | '3') => void
   /** Set one task state, or none, on every block of `ids`, as block mode's batch toolbar does. */

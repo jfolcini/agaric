@@ -154,18 +154,14 @@ test('an option added and one renamed on a page leave the words typed before the
   }
 })
 
-test('a tag deleted, a page restored and a template unmarked leave a quick capture before them alone @pages', async ({
-  page,
-}) => {
-  const { pageId } = await seedPage(page, 'Old pier', [[0, 'Rotten']])
-  await ipc(page, 'delete_block', { blockId: pageId })
-  await settleBackend(page)
-  const captureStays = async () => {
-    await outlastUndoGroup()
-    await undoNothing(page)
-    expect(await trash(page)).not.toContain(NOTE)
-  }
+/** The next Ctrl+Z after a change of its own finds nothing to undo, and the capture before it stays. */
+async function captureStays(page: Page): Promise<void> {
+  await outlastUndoGroup()
+  await undoNothing(page)
+  expect(await trash(page)).not.toContain(NOTE)
+}
 
+test('a tag deleted leaves a quick capture before it alone @pages', async ({ page }) => {
   await navigateToView(page, 'Tags')
   await expect(page.getByTestId('tag-item-idea')).toBeVisible()
   await capture(page)
@@ -175,8 +171,10 @@ test('a tag deleted, a page restored and a template unmarked leave a quick captu
     .getByRole('button', { name: /Delete|Trash/ })
     .click()
   await expect(page.getByTestId('tag-item-idea')).toHaveCount(0)
-  await captureStays()
+  await captureStays(page)
+})
 
+test('a template unmarked leaves a quick capture before it alone @pages', async ({ page }) => {
   await navigateToView(page, 'Templates')
   const template = page.getByRole('main').getByText('Meeting Notes Template')
   await expect(template).toBeVisible()
@@ -186,8 +184,13 @@ test('a tag deleted, a page restored and a template unmarked leave a quick captu
     .click()
   await activeAlertDialog(page).getByRole('button').last().click()
   await expect(template).toHaveCount(0)
-  await captureStays()
+  await captureStays(page)
+})
 
+test('a page restored leaves a quick capture before it alone @pages', async ({ page }) => {
+  const { pageId } = await seedPage(page, 'Old pier', [[0, 'Rotten']])
+  await ipc(page, 'delete_block', { blockId: pageId })
+  await settleBackend(page)
   await navigateToView(page, 'Trash')
   await expect(page.getByText('Old pier').first()).toBeVisible()
   await capture(page)
@@ -197,7 +200,7 @@ test('a tag deleted, a page restored and a template unmarked leave a quick captu
     .last()
     .click()
   await expect.poll(() => trash(page)).not.toContain('Old pier')
-  await captureStays()
+  await captureStays(page)
 })
 
 test('a view saved on the Pages list leaves a page deleted before it in the Trash @pages', async ({

@@ -134,18 +134,19 @@ test.describe('The bar for picked rows @editor @pages', () => {
     )
   })
 
-  /** The end of what `within` scrolls in: a long list draws its last rows as it gets there. */
-  const scrollToEnd = (within: Locator) =>
+  /** The end of what `within` scrolls in, where `last` is: a long list reads and draws its last rows as it gets there. */
+  const scrollToEnd = (within: Locator, last: Locator) =>
     expect
-      .poll(() =>
-        within.evaluate((el) => {
+      .poll(async () => {
+        const left = await within.evaluate((el) => {
           const box = el.closest('[data-slot="scroll-area-viewport"]') ?? el
-          const left = box.scrollHeight - box.clientHeight - box.scrollTop
+          const rest = box.scrollHeight - box.clientHeight - box.scrollTop
           box.scrollTo(0, box.scrollHeight)
-          return Math.round(left)
-        }),
-      )
-      .toBe(0)
+          return Math.round(rest)
+        })
+        return { left, last: await last.count() }
+      })
+      .toEqual({ left: 0, last: 1 })
 
   /** What the bar takes of the foot of the views. */
   const room = (page: Page) =>
@@ -155,14 +156,15 @@ test.describe('The bar for picked rows @editor @pages', () => {
   async function expectLeavesInPlace(page: Page, within: Locator, texts: string[], bar: Locator) {
     const rows = texts.map((text) => within.getByText(text, { exact: true }))
     const [first] = rows as [Locator]
+    const last = rows.at(-1) as Locator
     const pressAll = async () => {
       for (const row of rows)
         await row.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
     }
-    await scrollToEnd(within)
+    await scrollToEnd(within, last)
     await pressAll()
     await expect(bar).toBeVisible()
-    await scrollToEnd(within)
+    await scrollToEnd(within, last)
     const before = await boxOf(first)
     await pressAll()
     await expect(bar).toHaveCount(0)
@@ -196,11 +198,11 @@ test.describe('The bar for picked rows @editor @pages', () => {
     await seedBulkPages(page, 60)
     await navigateToView(page, 'Pages')
     const list = page.getByRole('grid')
-    await scrollToEnd(list)
     const last = list.getByText('Projects', { exact: true })
+    await scrollToEnd(list, last)
     await last.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
     await expect(selectionBar(page)).toBeVisible()
-    await scrollToEnd(list)
+    await scrollToEnd(list, last)
     await last.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
     await expect(selectionBar(page)).toHaveCount(0)
     expect(await room(page)).not.toBe('')

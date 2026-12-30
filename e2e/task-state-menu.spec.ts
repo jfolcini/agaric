@@ -125,7 +125,7 @@ test('a right-click on a list row’s checkbox opens the state menu alone @journ
   await stateMenu(page).getByRole('button', { name: 'DOING' }).click()
 
   await expect(row.getByTestId('task-checkbox-doing')).toBeVisible()
-  expect(await stateOf(page, id)).toBe('DOING')
+  await expect.poll(() => stateOf(page, id)).toBe('DOING')
 })
 
 for (const [form, width] of [

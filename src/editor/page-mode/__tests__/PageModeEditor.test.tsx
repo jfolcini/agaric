@@ -3578,13 +3578,13 @@ describe('PageModeEditor properties (#5743)', () => {
       )
     })
 
-    // The completion appends the next occurrence under the page (`build_recurrence_sibling_in_tx`).
+    // The completion makes the next occurrence right after the task (`build_recurrence_sibling_in_tx`).
     await waitFor(() => {
       expect(editor.state.doc.childCount).toBe(3)
     })
-    const next = blockIdOf(editor.state.doc.child(2))
+    const next = blockIdOf(editor.state.doc.child(1))
     expect([...ids, pageId]).not.toContain(next)
-    expect(docTexts(editor)).toEqual(['water plants', 'plain', 'water plants'])
+    expect(docTexts(editor)).toEqual(['water plants', 'water plants', 'plain'])
     await waitFor(() => {
       expect(
         container
@@ -5266,6 +5266,25 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     await waitFor(async () => {
       expect(await axe(screen.getByTestId('suggestion-popup'))).toHaveNoViolations()
     })
+  })
+
+  it('/date puts the link to the day where the caret is', async () => {
+    const { pageId, ids } = seedPage(['alpha beta'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    typeIn(editor, 0, 6, '/date')
+    await pick(/^DATE /)
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+    fireEvent.change(field, { target: { value: '2026-12-24' } })
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Enter' })
+    })
+    await inBlock(container, ids[0] as string, '[data-testid="block-link-chip"]')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(backendText(ids[0] as string)).toMatch(/^alpha \[\[[0-9A-Z]{26}\]\]beta$/)
   })
 
   it('Enter picks from the open menu, not a split; Escape closes it and writes nothing', async () => {

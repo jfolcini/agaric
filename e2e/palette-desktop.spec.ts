@@ -206,13 +206,17 @@ test.describe('palette commands @search @pages @journal', () => {
     ['Open Journal view', 'Journal'],
   ]
 
-  test('each Open command shows its view', async ({ page }) => {
-    for (const [label, view] of OPEN_VIEW) {
-      await runPaletteCommand(page, label)
-      await expectViewLoaded(page, view)
-      if (view === 'Status') await expect(page.getByTestId('settings-panel-status')).toBeVisible()
-    }
-  })
+  for (const views of [OPEN_VIEW.slice(0, 5), OPEN_VIEW.slice(5)]) {
+    test(`each Open command shows its view: ${views.map(([, view]) => view).join(', ')}`, async ({
+      page,
+    }) => {
+      for (const [label, view] of views) {
+        await runPaletteCommand(page, label)
+        await expectViewLoaded(page, view)
+        if (view === 'Status') await expect(page.getByTestId('settings-panel-status')).toBeVisible()
+      }
+    })
+  }
 
   test('Go back and Go forward step through the history', async ({ page }) => {
     const forward = page.locator('header').first().getByRole('button', { name: 'Forward' })

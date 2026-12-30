@@ -7,6 +7,7 @@ import {
   navigateToView,
   openSettingsTab,
   pairOnePeer,
+  pauseClock,
   syncButton,
   test,
 } from './helpers'
@@ -32,11 +33,6 @@ import {
  * past sonner's zero-delay mount before toasts are counted, so a toast an event
  * raised would be on screen.
  */
-
-/** Pause the clock, so only `runFor` moves it. */
-async function pauseClock(page: Page): Promise<void> {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
-}
 
 /** Fire the zero-delay timer sonner mounts a toast on, then find none. */
 async function expectNoToast(page: Page): Promise<void> {

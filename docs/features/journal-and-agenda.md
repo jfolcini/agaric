@@ -109,6 +109,7 @@ A toast names the task and its new date, and offers *Undo*. When a drop changes 
 ## Tasks panel (Day view)
 
 The Day view's *Tasks* panel lists the day's open tasks.
+A day that opens shows its notes first, then what stands under them, and *Completed* once the tasks are there.
 It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
 Open tasks on template pages and on the journal template are not listed, here or in Week, Month and the Agenda, whether they have a date, repeat or neither.
 
@@ -132,13 +133,16 @@ In a narrower view both panels are under the notes, and scroll with them.
 
 A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's lists, and changes there without opening its page.
 
-- `Ctrl+Enter` or `Ctrl+L` on the row the keyboard is on, or on its checkbox, gives the task its next state, as in the text. When the task leaves the list, the next row has the keyboard.
+- `Ctrl+Enter` or `Ctrl+L` on the row the keyboard is on, or on its checkbox, gives the task its next state, as in the text. When the task leaves the list, the next row has the keyboard; on any other row, the keyboard stays where it is.
+- A row whose checkbox or priority you just pressed stays in its place, changed, until about two seconds after your last press, and the rows around it stay too; then each goes where it belongs.
+  So a second press lands on the row you see, and pressing the same checkbox again takes the tick back. The same holds in Month, a query's results and a board.
 - A link in the text opens its page, and `Ctrl+click` opens it in a background tab, as in a page.
-- A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
+- A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, then 1 again), and one on a date opens its editor.
+  With a mouse, a press just beside the checkbox counts as one on it.
 - A finished or cancelled task is struck through and muted, as on its page.
 - The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](query.md) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
 - Under a heading that names the page, a row does not name it again.
-- A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
+- A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *No priority*, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; `Ctrl+Z` takes the change back too.
 - *Move to today*, at the right of the *Overdue* heading in *Tasks*, the Agenda (grouped by date) and the Week view, gives the tasks listed there today's date in place of the one that has passed, due or scheduled.
@@ -217,6 +221,7 @@ In the Week view a task leaves out the day it is listed under, from today on.
 The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
 On a phone the keyboard stays away until you tap the field, so the whole month shows.
+The second press of a double click or double tap picks nothing in the editor that has just opened, and a press on another row's date, checkbox or priority closes it.
 A block's dates, a date property, a date in a query's table, the date of a filter, of *New meeting* and of the Pages selection's *Set property* open the same editor.
 
 The field takes `today`, `tom`, `fri`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15`, `2026-04-15` and `15.4.2026` (with dots the day comes first; `15.4.` is the next one), and says which day it read, *Thu, Dec 24, 2026 · Enter*, as the calendar turns to it; Enter applies it, Escape cancels.
@@ -226,7 +231,7 @@ An open task with no date shows a calendar button instead, when you point at its
 ## Repeating tasks
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
-Marking it DONE creates its next occurrence as a new task, with a copy of the lines under it whose steps are open again and whose dates moved along; the finished one stays in the *Completed* panel and the History view.
+Marking it DONE creates its next occurrence as a new task right after it, with a copy of the lines under it whose steps are open again and whose dates moved along; the finished one stays in the *Completed* panel and the History view.
 A step left open under the finished task stays in the Agenda, beside its fresh copy.
 Marking it CANCELLED asks whether to end the series or skip this occurrence.
 A repeating task with neither a due nor a scheduled date makes no next occurrence, and a toast says so.

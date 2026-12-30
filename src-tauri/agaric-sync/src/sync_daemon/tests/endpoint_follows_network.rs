@@ -17,11 +17,11 @@ use super::*;
 use crate::foreground::LifecycleHooks;
 use crate::sync_daemon::lan_interface::{BindDecision, Level};
 use crate::sync_daemon::session_supervisor::BindPolicy;
-use crate::sync_scheduler::LocalEndpointAdvert;
+use crate::sync_scheduler::{LocalEndpointAdvert, MIN_BACKOFF};
 use crate::transport::SyncService;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const OLD_NETWORK: Ipv4Addr = Ipv4Addr::new(127, 77, 1, 2);
 const NEW_NETWORK: Ipv4Addr = Ipv4Addr::new(127, 77, 2, 2);
@@ -45,6 +45,7 @@ fn bind_on(ip: Ipv4Addr) -> BindDecision {
 struct MovableBind {
     decision: Mutex<BindDecision>,
     endpoints: Mutex<Vec<Arc<SyncService>>>,
+    bound_at: Mutex<Vec<Instant>>,
 }
 
 impl MovableBind {
@@ -52,6 +53,7 @@ impl MovableBind {
         Arc::new(Self {
             decision: Mutex::new(decision),
             endpoints: Mutex::new(Vec::new()),
+            bound_at: Mutex::new(Vec::new()),
         })
     }
 
@@ -76,6 +78,7 @@ impl BindPolicy for MovableBind {
     }
 
     fn bound(&self, service: &Arc<SyncService>) {
+        self.bound_at.lock().unwrap().push(Instant::now());
         self.endpoints.lock().unwrap().push(Arc::clone(service));
     }
 }
@@ -455,23 +458,17 @@ async fn endpoints_that_stop_at_once_are_bound_again_at_a_pace_6526() {
         }
     });
     wait_for(
-        || !bind.endpoints().is_empty(),
-        BRANCH_DISPATCH_DEADLINE,
-        "the daemon binds",
-    )
-    .await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(
-        bind.endpoints().len(),
-        1,
-        "a stopped endpoint is not bound again within the pause"
-    );
-    wait_for(
         || bind.endpoints().len() > 1,
         BRANCH_DISPATCH_DEADLINE,
         "the daemon binds again after the pause",
     )
     .await;
+    let bound_at = bind.bound_at.lock().unwrap().clone();
+    let pause = bound_at[1] - bound_at[0];
+    assert!(
+        pause >= MIN_BACKOFF,
+        "a stopped endpoint is bound again after {pause:?}, not {MIN_BACKOFF:?}"
+    );
 
     stopping_each_endpoint.abort();
     stop(&[&daemon]).await;

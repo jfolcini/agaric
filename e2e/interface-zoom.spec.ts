@@ -125,6 +125,8 @@ test('at the largest zoom the default window scrolls no view sideways @settings'
   const win = conf.app.windows[0]
   if (!win) throw new Error('tauri.conf.json declares no window')
 
+  // The drawer slides in and out once for every view.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await waitForBoot(page)
   await openAppearance(page)
   await zoomSelect(page).click()

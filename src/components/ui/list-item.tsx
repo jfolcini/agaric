@@ -65,6 +65,16 @@ const listHeaderVariants = cva(
   'list-row flex items-center gap-2 bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground',
 )
 
+/**
+ * Whether a click is on the row itself, not on a button in it nor in a sheet one opened,
+ * which reaches the row through React's tree. The buttons let their clicks through: an open
+ * popover closes once the click outside it has reached the document.
+ */
+function isRowClick(e: React.MouseEvent): boolean {
+  const target = e.target as Element
+  return e.currentTarget.contains(target) && target.closest('button') === null
+}
+
 type ListItemProps = React.ComponentProps<'li'> &
   VariantProps<typeof listRowVariants> & { asChild?: boolean }
 
@@ -89,6 +99,7 @@ const ListItem = ({
 ListItem.displayName = 'ListItem'
 
 export {
+  isRowClick,
   ListItem,
   listCardVariants,
   listHeaderVariants,

@@ -183,18 +183,16 @@ async fn seed_partitioned_fixture(pool: &SqlitePool, n_pages: usize, n_blocks: u
 //
 // Stress / edge-case coverage for the partitioned search IPC:
 //
-// 1. Concurrent IPC — `tokio::join!`-style fan-out + tail-latency bound.
+// 1. Concurrent IPC — `tokio::join!`-style fan-out on one connection.
 // 2. Pathological queries — 100KB long-query short-circuit, 12-field
 //    populated filter struct.
-// 3. Empty / giant space — zero-row partitioned scan; 10k-block fixture
-//    wall-time bound.
+// 3. Empty / giant space — zero-row partitioned scan; the statements a
+//    search runs do not grow with its matches.
 // 4. Boolean + toggle combinations — case_sensitive + OR, whole_word +
 //    AND, regex alternation, invalid-regex validation error mapping.
 //
 // All tests use the existing `test_pool()` + `TempDir` pattern (per
-// `src-tauri/tests/AGENTS.md`); wall-clock bounds are anchored to
-// measured-local baselines × 3 headroom (see project memory note
-// "Measure, don't imagine"). No sleep-loop polling.
+// `src-tauri/tests/AGENTS.md`). No sleep-loop polling.
 
 /// Seed a "giant" partitioned fixture: 1 root page + `n_blocks`
 /// content blocks all matching the FTS keyword `partitioned`. The shape
@@ -215,7 +213,7 @@ async fn seed_giant_fixture(pool: &SqlitePool, n_blocks: u32) {
         Some(0),
     )
     .await;
-    // Single transaction so the 10k inserts don't fan out into per-row
+    // Single transaction so the inserts don't fan out into per-row
     // fsyncs. Mirrors the bulk-insert pattern in
     // `search_fts_partition_max_search_results_ceiling`.
     let mut tx = pool.begin().await.unwrap();
@@ -856,13 +854,10 @@ async fn partitioned_max_search_results_ceiling_propagates_to_has_more() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_partitioned_searches_do_not_deadlock_or_starve() {
-    // Fan five identical partitioned-search queries against the same pool
-    // and assert (a) all complete within a generous 5s timeout and (b)
-    // each returns Ok. The `test_pool()` helper uses `init_pool` which
-    // exposes max_connections(5); five concurrent readers saturate the
-    // pool to the cap and force the sqlx connection-acquire path to
-    // serialise — which is what we want to validate is deadlock-free.
-    let (pool, _dir) = test_pool().await;
+    // Fan five identical partitioned-search queries against a pool of one
+    // connection: a search that held it while it asked for another would wait
+    // for itself.
+    let (pool, _dir) = single_slot_pool().await;
     seed_partitioned_fixture(&pool, 5, 5).await;
 
     let pool0 = pool.clone();
@@ -917,14 +912,8 @@ async fn concurrent_partitioned_searches_do_not_deadlock_or_starve() {
     // the inline future past clippy's 16KB warning threshold. The box is
     // otherwise indistinguishable from inline composition (single
     // once-per-test allocation, no behavioural change).
-    let joined = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        Box::pin(async move { tokio::join!(fut0, fut1, fut2, fut3, fut4) }),
-    )
-    .await
-    .expect("five concurrent partitioned searches must not deadlock within 5s");
-
-    let (r0, r1, r2, r3, r4) = joined;
+    let (r0, r1, r2, r3, r4) =
+        Box::pin(async move { tokio::join!(fut0, fut1, fut2, fut3, fut4) }).await;
     assert!(
         r0.is_ok(),
         "concurrent partitioned search 0 must succeed: {r0:?}"
@@ -952,117 +941,6 @@ async fn concurrent_partitioned_searches_do_not_deadlock_or_starve() {
     assert!(
         !r0.pages.items.is_empty() || !r0.blocks.items.is_empty(),
         "concurrent partitioned search 0 returned a fully-empty response — partition regression?"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn concurrent_pool_starvation_bound_500ms() {
-    // Queue five readers against the test pool to exercise the
-    // connection-acquire queue. The production read pool is
-    // `max_connections(4)` so five readers force one to wait on a
-    // connection; the test pool (`init_pool`) is `max_connections(5)`
-    // so saturation is less aggressive but the contention is still
-    // measurable. We measure tail latency (the slowest of the five)
-    // and assert it stays under the bound.
-    //
-    // Measured locally (debug build, warm SQLite cache, 4-thread tokio
-    // runtime, 10-row fixture from `seed_partitioned_fixture(5, 5)`)
-    // across three back-to-back runs: tail = 4.5 / 7.6 / 4.2 ms.
-    // Worst observed = 7.6ms → 3x headroom = ~23ms. The 500ms ceiling
-    // Is the plan-prescribed value (checklist names the test
-    // `..._bound_500ms`); it's a wide envelope deliberately chosen to
-    // tolerate CI runner variance. The assertion is the *order of
-    // magnitude* check — the per-task array is preserved in the panic
-    // message so a regression that drifts toward the bound is
-    // diagnosable.
-    let (pool, _dir) = test_pool().await;
-    seed_partitioned_fixture(&pool, 5, 5).await;
-
-    let start = std::time::Instant::now();
-    let p0 = pool.clone();
-    let p1 = pool.clone();
-    let p2 = pool.clone();
-    let p3 = pool.clone();
-    let p4 = pool.clone();
-    let h0 = tokio::spawn(async move {
-        let t = std::time::Instant::now();
-        let _ = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &p0,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            None,
-        )
-        .await;
-        t.elapsed()
-    });
-    let h1 = tokio::spawn(async move {
-        let t = std::time::Instant::now();
-        let _ = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &p1,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            None,
-        )
-        .await;
-        t.elapsed()
-    });
-    let h2 = tokio::spawn(async move {
-        let t = std::time::Instant::now();
-        let _ = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &p2,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            None,
-        )
-        .await;
-        t.elapsed()
-    });
-    let h3 = tokio::spawn(async move {
-        let t = std::time::Instant::now();
-        let _ = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &p3,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            None,
-        )
-        .await;
-        t.elapsed()
-    });
-    let h4 = tokio::spawn(async move {
-        let t = std::time::Instant::now();
-        let _ = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &p4,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            None,
-        )
-        .await;
-        t.elapsed()
-    });
-    let elapsed = [
-        h0.await.unwrap(),
-        h1.await.unwrap(),
-        h2.await.unwrap(),
-        h3.await.unwrap(),
-        h4.await.unwrap(),
-    ];
-    let total = start.elapsed();
-    let tail = elapsed.iter().copied().max().unwrap();
-    assert!(
-        tail < std::time::Duration::from_millis(500),
-        "tail latency of five concurrent partitioned searches must stay under 500ms \
-         (saw tail={tail:?}; total={total:?}; per-task={elapsed:?}). \
-         Locally measured 4-8ms; 500ms = plan-prescribed envelope for CI runner variance."
     );
 }
 
@@ -1266,85 +1144,75 @@ async fn partitioned_empty_space_returns_empty_partitions() {
     assert!(resp.blocks.next_cursor.is_none());
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn partitioned_giant_space_completes_within_1s() {
-    // 10k-block fixture. PRIMARY assertion is CORRECTNESS (the
-    // partitioned scan returns the right capped result set). A loose
-    // wall-clock ceiling is retained ONLY as a coarse N+1-regression
-    // tripwire — NOT as a tight SLO. See issue #333: the old 300ms bound
-    // flaked under concurrent CI load even though the query is ~17× faster.
-    //
-    // Measured distribution (issue #333, debug build, warm SQLite cache,
-    // 4-thread tokio runtime, 10k content-block fixture, FTS5 trigram
-    // index warmed by the no-op query below), 18 back-to-back idle runs
-    // via `cargo nextest run --no-capture`:
-    //
-    //   55.4 55.5 56.1 56.1 56.4 56.4 56.6 56.8 56.8 57.0 58.1 58.4
-    //   59.4 59.9 61.1 61.3 63.7 ms  (min 55.4, p50 ≈ 56.8, max 63.7)
-    //
-    // The query is firmly in the ~55-64ms band — three orders of
-    // Magnitude under the 1000ms in the test name (checklist).
-    // It is NOT near-budget, so per "measure, don't imagine" we keep the
-    // perf budget here (case (a)) rather than moving it to a bench: there
-    // is no real perf concern to track, only a regression to guard.
-    //
-    // The ceiling is set to **750ms** ≈ 12× the worst observed idle
-    // (63.7ms). That absorbs the heavy scheduling jitter a loaded CI box
-    // adds to a debug-build wall-clock measurement (the flake) while
-    // still tripping on an actual N+1 pattern, which would issue a query
-    // per matched row (10k rows) and blow well past one second. If a
-    // future runner drifts past 750ms, RE-MEASURE the distribution (don't
-    // just bump the number) and record it here.
-    let (pool, _dir) = test_pool().await;
-    seed_giant_fixture(&pool, 10_000).await;
+/// The queries sqlx logs, on whichever thread it runs them.
+#[derive(Clone, Default)]
+struct Queries(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
 
-    // Warm the FTS5 cache + planner with a no-op query so the
-    // measurement below times steady-state search, not cold-cache
-    // first-query overhead (which on debug builds is a 10x cliff).
-    let _ = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-        &pool,
-        "partitioned".to_string(),
-        10,
-        10,
-        all_spaces_filter(),
-        None,
-    )
-    .await;
+impl tracing::field::Visit for &Queries {
+    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        // A new connection runs pragmas, and how many are opened varies.
+        if field.name() == "summary" && !value.starts_with("PRAGMA") {
+            self.0.lock().unwrap().push(value.to_owned());
+        }
+    }
+    fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+}
 
-    let start = std::time::Instant::now();
-    let resp = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-        &pool,
-        "partitioned".to_string(),
-        10,
-        10,
-        all_spaces_filter(),
-        None,
-    )
-    .await
-    .expect("giant-space partitioned search must succeed");
-    let elapsed = start.elapsed();
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Queries {
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if event.metadata().target() == "sqlx::query" {
+            event.record(&mut &*self);
+        }
+    }
+}
 
-    // Coarse N+1 tripwire only — NOT a tight SLO. 750ms ≈ 12× worst idle
-    // (63.7ms measured, see header). Load-tolerant by design.
-    assert!(
-        elapsed < std::time::Duration::from_millis(750),
-        "giant-space partitioned search must complete under 750ms \
-         (saw {elapsed:?}). Measured idle ~55-64ms (#333); 750ms is a \
-         coarse N+1-regression tripwire with generous CI-load headroom, \
-         not an SLO. A regression past 750ms is almost certainly an N+1 \
-         pattern (a per-row query over the 10k-block fixture). If a loaded \
-         runner legitimately drifts past this, RE-MEASURE before bumping."
-    );
-    // Sanity — the partitioned IPC must return at least the cap from
-    // the unrestricted partition (10k matching rows, cap = 10).
+/// A search runs the same queries however many blocks match: a query per
+/// row, matched or returned, would freeze a large vault.
+///
+/// The log is the process's, so under `cargo test`, which runs other tests in
+/// this process meanwhile, it means nothing.
+#[tokio::test]
+async fn partitioned_search_runs_no_statement_per_match() {
+    use tracing_subscriber::layer::SubscriberExt as _;
+    let log = Queries::default();
+    tracing::subscriber::set_global_default(tracing_subscriber::registry().with(log.clone()))
+        .expect("no other global subscriber in this process");
+
+    let mut queries = Vec::new();
+    for matches in [2, 300] {
+        let (pool, _dir) = test_pool().await;
+        seed_giant_fixture(&pool, matches).await;
+        log.0.lock().unwrap().clear();
+        let resp = agaric_lib::commands::queries::search_blocks_partitioned_inner(
+            &pool,
+            "partitioned".to_string(),
+            10,
+            10,
+            all_spaces_filter(),
+            None,
+        )
+        .await
+        .expect("partitioned search must succeed");
+        // Closing joins the threads that log.
+        pool.close().await;
+        let mut ran = std::mem::take(&mut *log.0.lock().unwrap());
+        ran.sort_unstable();
+        queries.push(ran);
+        assert_eq!(
+            resp.blocks.items.len(),
+            10.min(matches as usize + 1),
+            "the page and its blocks match, up to the cap"
+        );
+        assert_eq!(resp.blocks.has_more, matches > 10);
+    }
+    assert!(!queries[0].is_empty(), "sqlx logged no query");
     assert_eq!(
-        resp.blocks.items.len(),
-        10,
-        "giant-space partitioned search must fill the blocks cap"
-    );
-    assert!(
-        resp.blocks.has_more,
-        "giant-space partitioned search must flag has_more on the blocks partition"
+        queries[0], queries[1],
+        "2 matches and 300 take the same queries"
     );
 }
 
@@ -1898,48 +1766,40 @@ async fn partitioned_regex_page_filter_returns_pages_when_content_dominates() {
 #[tokio::test(flavor = "current_thread")]
 async fn cancellation_drops_in_flight_query() {
     // Acceptance: dropping the client promise → in-flight Rust future
-    // returns `AppError::Cancelled` within one row-batch boundary
-    // (≤ 50 ms typical, ≤ 200 ms worst case).
+    // returns `AppError::Cancelled` without running its queries.
     let (pool, _dir) = single_slot_pool().await;
     seed_heavy_partitioned_fixture(&pool, 150).await;
 
     let guard = agaric_store::cancellation::CancellationGuard::new();
     let token = guard.token();
-
-    // Fire the cancel signal *before* the inner call so the
-    // `tokio::select!` immediately resolves the cancel arm. This
-    // tests the load-bearing invariant: a fired token makes the
-    // inner call observe `AppError::Cancelled` instead of returning
-    // rows. The race-with-live-cancel path is covered by the spawn
-    // assertion below.
     guard.cancel();
 
-    let start = std::time::Instant::now();
-    let result = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-        &pool,
-        "partitioned".to_string(),
-        50,
-        50,
-        all_spaces_filter(),
-        Some(token),
-    )
-    .await;
-    let elapsed = start.elapsed();
-
-    assert!(
-        matches!(result, Err(agaric_core::error::AppError::Cancelled)),
-        "pre-cancelled token must surface AppError::Cancelled, got {result:?}"
+    // With the only slot held, a search cancelled before it starts can answer
+    // only by not asking for it.
+    let holder_conn = pool.acquire().await.unwrap();
+    let mut search = std::pin::pin!(
+        agaric_lib::commands::queries::search_blocks_partitioned_inner(
+            &pool,
+            "partitioned".to_string(),
+            50,
+            50,
+            all_spaces_filter(),
+            Some(token),
+        )
     );
+    let polled = std::future::poll_fn(|cx| std::task::Poll::Ready(search.as_mut().poll(cx))).await;
     assert!(
-        elapsed < std::time::Duration::from_millis(200),
-        "cancellation must propagate within 200ms worst-case, elapsed {elapsed:?}"
+        matches!(
+            polled,
+            std::task::Poll::Ready(Err(agaric_core::error::AppError::Cancelled))
+        ),
+        "pre-cancelled token must surface AppError::Cancelled at once, got {polled:?}"
     );
 
     // Second leg: two searches parked in flight on the held read-pool slot,
     // past their up-front `is_cancelled()` checks; cancelling the first must
     // surface through `execute_fts_fetch`'s `select!` arm and leave the second's
     // rows intact.
-    let holder_conn = pool.acquire().await.unwrap();
     let guard_a = agaric_store::cancellation::CancellationGuard::new();
     let guard_b = agaric_store::cancellation::CancellationGuard::new();
     let mut search_a = std::pin::pin!(
@@ -2116,9 +1976,8 @@ async fn rapid_fire_burst_pattern_does_not_starve_pool() {
     // The last guard is still alive — its query must complete.
     let last_idx = handles.len() - 1;
     let (last_handle, _) = handles.pop().expect("we spawned 5 handles");
-    let last_res = tokio::time::timeout(std::time::Duration::from_secs(3), last_handle)
+    let last_res = last_handle
         .await
-        .expect("last search must finish within 3s")
         .expect("last search task must join cleanly");
     assert!(
         last_res.is_ok(),
@@ -2137,9 +1996,8 @@ async fn rapid_fire_burst_pattern_does_not_starve_pool() {
     let mut completed = 0_usize;
     let mut cancelled = 0_usize;
     for (handle, idx) in handles {
-        let res = tokio::time::timeout(std::time::Duration::from_secs(3), handle)
+        let res = handle
             .await
-            .unwrap_or_else(|_| panic!("keystroke {idx} timed out"))
             .unwrap_or_else(|e| panic!("keystroke {idx} task panicked: {e:?}"));
         match res {
             Ok(_) => completed += 1,

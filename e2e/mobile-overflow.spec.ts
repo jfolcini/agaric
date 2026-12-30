@@ -34,6 +34,7 @@ import {
   activePopover,
   activeRoleDialog,
   activeSheet,
+  answerPairing,
   expect,
   expectNoHorizontalOverflow,
   expectViewLoaded,
@@ -321,7 +322,7 @@ for (const profile of PROFILES) {
       const pairBtn = page.locator('.device-pair-btn')
       await expect(pairBtn).toBeVisible()
 
-      // Drive the joiner path; the mock answers two seconds after *Pair*.
+      // Drive the joiner path; the other device answers once *Pair* is pressed.
       await pairBtn.click()
       const sheet = activeSheet(page)
       await sheet.getByRole('button', { name: /have a code from the other device/i }).click()
@@ -330,9 +331,11 @@ for (const profile of PROFILES) {
       const inputs = sheet.locator('input')
       for (const [i, word] of words.entries()) await inputs.nth(i).fill(word)
       await sheet.getByRole('button', { name: /^pair$/i }).click()
+      await expect(sheet.getByTestId('pairing-waiting-state')).toBeVisible()
+      await answerPairing(page)
 
       const row = page.locator('[data-testid="settings-panel-sync"] .device-peer-item')
-      await expect(row).toHaveCount(1, { timeout: 20000 })
+      await expect(row).toHaveCount(1)
 
       // The action cluster must not be wider than the space it is given.
       const actions = await page
@@ -602,7 +605,8 @@ test.describe('phone at 360 × 780 @mobile @journal @settings @editor', () => {
     const cell = page
       .getByRole('grid', { name: 'Monthly calendar' })
       .locator(`[role="gridcell"][data-date="${today}"]`)
-    await expect(cell).toBeVisible()
+    // The count comes with the month's items, after the day's number.
+    await expect(cell.locator('span').filter({ hasText: /^\d+$/ }).nth(1)).toBeVisible()
     const { marker, box, count } = await cell.evaluate((el) => {
       const first = el.querySelector('span')
       const total = [...el.querySelectorAll('span')].find(

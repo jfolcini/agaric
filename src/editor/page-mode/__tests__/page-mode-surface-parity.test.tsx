@@ -127,6 +127,7 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   setTodo: 'onBatchSetTodo',
   dueDate: 'onOpenDatePicker',
   cyclePriority: 'onTogglePriority',
+  clearPriority: 'onTogglePriority',
   insertEmoji: 'onInsertEmoji',
   turnInto: 'onTurnInto',
   moveArrange: null,

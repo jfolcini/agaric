@@ -559,8 +559,8 @@ jobs:
         # force-push (`before` not an ancestor or not fetched) and an
         # unresolvable diff count as "changed".
         #
-        # PROVENANCE_DEPS_CHANGED, read only by the provenance step, looks at
-        # npm's manifests alone, whose lockfile is all that check reads.
+        # The provenance and npm-audit steps read PROVENANCE_DEPS_CHANGED, which
+        # looks at npm's manifests alone: their verdict comes from that lockfile.
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
@@ -592,6 +592,7 @@ jobs:
             && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_SHA" 2>/dev/null; then
             no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$deps" && changed=false
             no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$npm_deps" && provenance_changed=false
+            no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" '(^|/)\.nsprc$' && nsprc_changed=false
           fi
           echo "Dependency manifests changed: $changed (provenance check: $provenance_changed)"
           {
@@ -858,9 +859,9 @@ jobs:
         # `npm audit signatures` above is a different, provenance
         # check and does not cover advisories.
         if: needs.detect-changes.outputs.frontend == 'true' || env.NSPRC_CHANGED == 'true'
-        # Advisory-only when no dependency manifest changed (see "Classify
+        # Advisory-only when no npm manifest or waiver changed (see "Classify
         # dependency changes"): the step still runs and shows its findings.
-        continue-on-error: ${{ env.DEPS_CHANGED != 'true' }}
+        continue-on-error: ${{ env.PROVENANCE_DEPS_CHANGED != 'true' && env.NSPRC_CHANGED != 'true' }}
         run: prek run --all-files --hook-stage pre-push npm-audit
 
       - name: Run knip (dead-code / unused-dependency analysis)
@@ -1700,10 +1701,9 @@ jobs:
         # each crate extraction (#2621, #4631, #4502) read as a phantom
         # coverage drop: the moved code left the report, not the tests.
         #
-        # Dependencies at opt-level 2, in this job only: under coverage most
-        # of a test's time is dependency code, which the dev profile compiles
-        # at -O0. Local and other CI builds keep the dev profile, so only this
-        # job's cache pays the slower cold build on a miss. The report
+        # Every dependency at opt-level 2, in this job only: under coverage most
+        # of a test's time is dependency code, and the dev profile optimises
+        # only the crates src-tauri/Cargo.toml names. The report
         # below only reads the profiles, so it needs no flag.
         run: |
           cargo llvm-cov nextest --workspace --profile ci --no-fail-fast \

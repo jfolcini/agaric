@@ -93,6 +93,19 @@ export async function templateCaretBlock(
   }
 }
 
+/**
+ * Put the caret in `blockId` of page `pageId`, unless a block of the page has it: the day may be on
+ * screen, and written on, before its first block is known.
+ */
+function startWriting(pageId: string, blockId: string | undefined): void {
+  const { focusedBlockId, setFocused } = useBlockStore.getState()
+  const written = getPageStore(pageId)
+    ?.getState()
+    .blocksById.has(focusedBlockId ?? '')
+  // `setFocused`, not a raw setState partial: it clears the selection as well.
+  if (blockId && !written) setFocused(blockId)
+}
+
 /** The pages map of a space this journal has created no page in. */
 const NO_CREATED_PAGES = new Map<string, string>()
 
@@ -221,14 +234,7 @@ export function useJournalBlockCreation({
               pageId as string,
             ),
           }))
-          if (caretId) {
-            // Route through setFocused (not a raw setState
-            // partial) so the focus/selection mutual-exclusivity
-            // invariant holds: setFocused atomically clears
-            // selectedBlockIds/selectionAnchorId/selectionFocusId along
-            // with setting focus.
-            useBlockStore.getState().setFocused(caretId)
-          }
+          startWriting(pageId, caretId)
         } else {
           // The day's BlockTree is still creating its first block: that block
           // is the one asked for, so a second is not added under the caret.
@@ -249,7 +255,7 @@ export function useJournalBlockCreation({
             spaceId,
           })
           await getPageStore(pageId)?.getState().load()
-          // setFocused, see comment above.
+          // setFocused, see `startWriting`.
           useBlockStore.getState().setFocused(block.id)
         }
         return true

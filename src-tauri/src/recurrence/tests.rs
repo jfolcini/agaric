@@ -337,11 +337,12 @@ fn projection_remaining_in_range_emits_unchanged() {
 // ==================================================================
 
 use crate::commands::{
-    create_block_inner, get_block_inner, get_properties_inner, set_due_date_inner,
-    set_property_inner, set_todo_state_inner,
+    create_block_inner, delete_block_inner, get_block_inner, get_properties_inner,
+    set_due_date_inner, set_property_inner, set_todo_state_inner,
 };
 use crate::db::init_pool;
 use crate::materializer::Materializer;
+use agaric_core::ulid::BlockId;
 use agaric_store::pagination::BlockRow;
 use std::path::PathBuf;
 use tempfile::TempDir;
@@ -882,147 +883,60 @@ async fn handle_recurrence_sets_repeat_origin_on_sibling() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn handle_recurrence_sibling_position_does_not_collide() {
-    // Regression: the new recurrence sibling's position must NOT
-    // collide with an existing sibling that already occupies
-    // `original.position + 1`. The sibling is appended past MAX(position)
-    // among living siblings so each sibling holds a unique slot.
+async fn next_occurrence_goes_right_after_the_completed_task_8035() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
+    let create = |kind: &str, content: &str, parent: Option<BlockId>| {
+        create_block_inner(&pool, DEV, &mat, kind.into(), content.into(), parent, None)
+    };
 
-    // Create a parent page so the siblings have a shared parent.
-    let parent = create_block_inner(&pool, DEV, &mat, "page".into(), "parent".into(), None, None)
+    let parent = create("page", "parent", None).await.unwrap();
+    let under = || Some(parent.id.clone());
+    let trashed = create("content", "trashed", under()).await.unwrap();
+    create("content", "before", under()).await.unwrap();
+    let task = create("content", "task", under()).await.unwrap();
+    create("content", "after", under()).await.unwrap();
+    delete_block_inner(&pool, DEV, &mat, trashed.id.clone())
         .await
         .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // The recurring task — placed at position 1 under the parent.
-    // (positions are 1-based per `crud.rs::create_block_inner`.)
-    let recurring = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "recurring task".into(),
-        Some(parent.id.clone()),
-        Some(1),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Sibling A occupies position 2 — the slot the buggy code would re-use.
-    let sibling_a = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "neighbor A".into(),
-        Some(parent.id.clone()),
-        Some(2),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Sibling B occupies position 3 (the highest live MAX we expect to see).
-    let sibling_b = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "neighbor B".into(),
-        Some(parent.id.clone()),
-        Some(3),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Wire up the recurring task and trigger the recurrence flow.
-    set_todo_state_inner(
-        &pool,
-        DEV,
-        &mat,
-        recurring.id.as_str().into(),
-        Some("TODO".into()),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
     set_due_date_inner(
         &pool,
         DEV,
         &mat,
-        recurring.id.as_str().into(),
+        task.id.as_str().into(),
         Some("2025-06-15".into()),
     )
     .await
     .unwrap();
-    mat.flush_background().await.unwrap();
-    set_repeat_property(&pool, &mat, recurring.id.as_str(), "daily").await;
-    mat.flush_background().await.unwrap();
+    set_repeat_property(&pool, &mat, task.id.as_str(), "daily").await;
 
     set_todo_state_inner(
         &pool,
         DEV,
         &mat,
-        recurring.id.as_str().into(),
+        task.id.as_str().into(),
         Some("DONE".into()),
     )
     .await
     .unwrap();
-    mat.flush_background().await.unwrap();
 
-    // Find the new recurrence sibling (TODO under the same parent, distinct
-    // from the two pre-existing neighbors).
-    let rows: Vec<BlockRow> = sqlx::query_as!(
-        BlockRow,
-        r#"SELECT id as "id!: agaric_core::ulid::BlockId", block_type, content, parent_id as "parent_id: agaric_core::ulid::BlockId", position, deleted_at,  todo_state, priority,
-                  due_date, scheduled_date, page_id as "page_id: agaric_core::ulid::BlockId"
-           FROM blocks
-           WHERE parent_id = ?
-             AND id NOT IN (?, ?, ?)
-             AND todo_state = 'TODO'
-             AND deleted_at IS NULL"#,
-        parent.id,
-        recurring.id,
-        sibling_a.id,
-        sibling_b.id,
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT content, todo_state FROM blocks \
+         WHERE parent_id = ? AND deleted_at IS NULL ORDER BY position, id",
     )
+    .bind(&parent.id)
     .fetch_all(&pool)
     .await
     .unwrap();
+    let row = |content: &str, state: Option<&str>| (content.into(), state.map(Into::into));
     assert_eq!(
-        rows.len(),
-        1,
-        "exactly one recurrence sibling should be created"
-    );
-    let new_sibling = &rows[0];
-
-    // The naive `original.position + 1` would yield 2, colliding with
-    // sibling A. Assert the new sibling's position is strictly greater
-    // than every live sibling currently occupying a non-sentinel slot.
-    let new_pos = new_sibling.position.expect("sibling has a position");
-    assert!(
-        new_pos > 3,
-        "new recurrence sibling position {new_pos} must be > MAX(existing siblings) (3); got collision"
-    );
-
-    // Sanity: every living sibling under the parent has a distinct position.
-    let positions: Vec<i64> =
-        sqlx::query_scalar("SELECT position FROM blocks WHERE parent_id = ? AND deleted_at IS NULL AND position IS NOT NULL")
-            .bind(&parent.id)
-            .fetch_all(&pool)
-            .await
-            .unwrap();
-    let mut deduped = positions.clone();
-    deduped.sort_unstable();
-    deduped.dedup();
-    assert_eq!(
-        positions.len(),
-        deduped.len(),
-        "all living siblings must have distinct positions; got {positions:?}"
+        rows,
+        [
+            row("before", None),
+            row("task", Some("DONE")),
+            row("task", Some("TODO")),
+            row("after", None),
+        ]
     );
 
     mat.shutdown();

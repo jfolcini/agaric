@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -11,6 +11,7 @@ import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import { type BoardColumn, boardColumns } from '@/components/AdvancedQuery/board-columns'
 import { QueryBoard } from '@/components/AdvancedQuery/QueryBoard'
+import { releaseRows } from '@/hooks/pressed-rows'
 import type {
   ActiveBlockRow,
   AdvancedQueryRequest,
@@ -708,17 +709,31 @@ describe('QueryBoard', () => {
 
     const stateRow = (id: string, value: string | null) => row(id, { todo_state: value })
 
-    it('a click on the checkbox moves the card to its state’s column; Undo brings it back', async () => {
+    it('a ticked card stays ticked in its column, then moves to its state’s; Undo brings it back', async () => {
       const values = serveBoard(STATE_COLUMNS, { T1: 'TODO', T2: 'TODO' }, { cardRow: stateRow })
       const user = userEvent.setup()
       renderColumns(STATE_COLUMNS)
 
       await waitFor(() => expect(ids('TODO')).toEqual(['T1', 'T2']))
-      await user.click(checkboxes('TODO')[0] as HTMLElement)
+      const reads = () =>
+        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'run_advanced_query').length
+      const before = reads()
+      checkboxes('TODO')[0]?.focus()
+      await user.keyboard(' ')
 
+      await waitFor(() => expect(reads()).toBe(before + STATE_COLUMNS.length))
+      expect(values).toEqual({ T1: 'DONE', T2: 'TODO' })
+      expect([ids('TODO'), ids('DONE')]).toEqual([['T1', 'T2'], []])
+      expect(
+        within(checkboxes('TODO')[0] as HTMLElement).getByTestId('task-checkbox-done'),
+      ).toBeVisible()
+      // Dimmed, it would take no second press.
+      expect(column('TODO').querySelector('[aria-busy="true"]')).toBeNull()
+      expect(checkboxes('TODO')[0]).toHaveFocus()
+
+      act(() => releaseRows())
       await waitFor(() => expect(ids('DONE')).toEqual(['T1']))
       expect(ids('TODO')).toEqual(['T2'])
-      expect(values).toEqual({ T1: 'DONE', T2: 'TODO' })
       expect(column('TODO')).toHaveFocus()
 
       const [message, options] = vi.mocked(toast).mock.calls[0] as [

@@ -1,6 +1,14 @@
 import { devices } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  holdAnswer,
+  navigateToView,
+  renderedFrame,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * "Add block" pressed while the roving editor sits on a fresh empty block, by a
@@ -12,8 +20,8 @@ import { expect, navigateToView, test, waitForBoot } from './helpers'
  * tap needs that: its blur is not held until the release the way a mouse
  * press's is (`useEditorBlur`).
  * The mock answers synchronously, so the desktop test injects the backend's IPC
- * latency test-side and drives the click as mousedown / mouseup with a
- * human-sized gap.
+ * latency test-side and drives the click as mousedown / mouseup with a drawn
+ * frame between them.
  */
 
 const IPC_LATENCY_MS = 120
@@ -70,8 +78,8 @@ test('adds a block when the button is clicked while an empty block is being edit
   expect(box.y + box.height).toBeLessThan(1024)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
-  // A real click's press: the blur it causes reshapes the rows before the release.
-  await page.waitForTimeout(80)
+  // A real click's press: a blur it causes reshapes the rows before the release.
+  await renderedFrame(page)
   await page.mouse.up()
 
   // The click created a block, which took the editor; the abandoned empty
@@ -136,4 +144,28 @@ test.describe('on touch @editor @journal @mobile', () => {
     await navigateToView(page, 'Journal')
     await expect(committed).toBeVisible()
   })
+})
+
+// The day is on screen as soon as its page is written, before the press hears of it.
+test('a line being written keeps the caret when the press on Add your first block hears of the day after it @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await holdAnswer(page, 'create_page_in_space')
+  await page.getByRole('button', { name: 'Add your first block' }).click()
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  await page.keyboard.type('first')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('second')
+
+  await answerHeld(page)
+  // At a typist's pace: the answer is worked through between two letters.
+  await page.keyboard.type(' line of the day', { delay: 50 })
+  await page.keyboard.press('Escape')
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(page.getByTestId('sortable-block')).toHaveText(['first', 'second line of the day'])
 })

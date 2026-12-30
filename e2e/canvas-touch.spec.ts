@@ -7,6 +7,7 @@ import {
   expect,
   expect44,
   fingerTap,
+  holdStill,
   ipc,
   navigateMobile,
   openPage,
@@ -110,8 +111,7 @@ interface Point {
 async function fingerDrag(page: Page, from: Point, to: Point, holdMs = 0): Promise<void> {
   await withTouch(page, async (touch) => {
     await touch.start(from.x, from.y)
-    // The hold is the gesture: its timer needs it to pass in real time.
-    if (holdMs > 0) await page.waitForTimeout(holdMs)
+    if (holdMs > 0) await holdStill(page, holdMs)
     const steps = 8
     for (let i = 1; i <= steps; i++) {
       await touch.move(

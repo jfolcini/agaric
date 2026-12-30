@@ -1,7 +1,10 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  childIds,
   deleteBlockViaContextMenu,
   expect,
   focusBlock,
+  focusBlockById,
   navigateToView,
   openPage,
   reopenPage,
@@ -202,8 +205,10 @@ test.describe('Ctrl+1 / Alt+1 vs Ctrl+Alt+1 / Ctrl+Alt+2 routing (#2679) @editor
   }) => {
     await openPage(page, 'Getting Started')
     const levels = [3, 4, 5, 6] as const
+    // By id: the empty block the Enter of `saveBlock` opens is between them until it is left.
+    const ids = await childIds(page, SEED_IDS.PAGE_GETTING_STARTED)
     for (const [index, level] of levels.entries()) {
-      await focusBlock(page, index)
+      await focusBlockById(page, ids[index] as string)
       await page.keyboard.down('Control')
       await page.keyboard.down('Alt')
       await page.keyboard.press(String(level))
@@ -287,6 +292,8 @@ test.describe('Trash list-view keyboard selection @editor @pages', () => {
     // Navigate to Trash.
     await navigateToView(page, 'Trash')
     await expect(page.locator('[data-testid="trash-item"]').nth(1)).toBeVisible()
+    // Until the view has the focus, Space presses the sidebar's Trash button.
+    await expect(page.locator('#main-content')).toBeFocused()
   }
 
   test('Space selects the focused row; Escape clears the selection', async ({ page }) => {

@@ -5,6 +5,7 @@ import {
   navigateToView,
   openSettingsTab,
   pairOnePeer,
+  pauseClock,
   syncButton,
   syncChannelCount,
   syncTooltipLines,
@@ -38,7 +39,9 @@ test('the last synced time counts up in the sidebar and in Settings @sync @journ
     .filter({ has: page.getByRole('term').filter({ hasText: /^Last synced$/ }) })
     .getByRole('definition')
   await expect(cardLastSynced).toHaveText('--')
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
+  // The jump to the pause starts the scheduled sync, whose channel is not the press's.
+  await expect(syncButton(page)).toHaveAttribute('aria-disabled', 'false')
 
   await keepSyncChannels(page)
   await syncButton(page).click()

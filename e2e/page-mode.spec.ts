@@ -623,9 +623,7 @@ test.describe('page mode keeps the page whole (#5691) @editor @pages', () => {
     await expect(page.locator(`${EDITOR} [data-testid="block-ref-chip"]`)).toHaveText('beta')
   })
 
-  test('blocks starting with a literal marker keep it, and a task its state, when a cut is undone or pasted', async ({
-    page,
-  }) => {
+  const seedLiteralMarkers = async (page: Page) => {
     const { pageId, ids } = await seedRows(page, 'Literal markers', [
       [0, 'alpha'],
       [0, '[x] means unknown'],
@@ -649,17 +647,30 @@ test.describe('page mode keeps the page whole (#5691) @editor @pages', () => {
       await openInPageMode(page, 'Literal markers', 5)
     }
     const before = await stored()
-    const [alpha, literal, line, task, omega] = before
     await openInPageMode(page, 'Literal markers', 5)
+    return { before, stored, states, reopen }
+  }
+
+  test('blocks starting with a literal marker keep it, and a task its state, when a cut is undone', async ({
+    page,
+  }) => {
+    const { before, stored, states, reopen } = await seedLiteralMarkers(page)
 
     await selectBlocks(page, 1, 4)
     await page.keyboard.press('Control+x')
-    await expect.poll(stored).toEqual([alpha, omega])
+    await expect.poll(stored).toEqual([before[0], before[4]])
     await page.keyboard.press('Control+z')
     await expect.poll(stored).toEqual(before)
     await reopen()
     expect(await stored()).toEqual(before)
     expect(await states()).toEqual([null, null, null, 'DOING', null])
+  })
+
+  test('blocks starting with a literal marker keep it, and a task its state, when a cut is pasted', async ({
+    page,
+  }) => {
+    const { before, stored, states, reopen } = await seedLiteralMarkers(page)
+    const [alpha, literal, line, task, omega] = before
 
     await selectBlocks(page, 1, 4)
     await page.keyboard.press('Control+x')
@@ -1199,29 +1210,29 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       // Every block a task, TODO and DONE in turn, with a priority and a due date, a due and a
       // scheduled date, a priority, or neither; every eighth from the first and the fourth with a
       // property too.
-      await page.evaluate(async (blockIds) => {
-        const call = (cmd: string, args: Record<string, unknown>) =>
-          (window as unknown as MockWindow).__TAURI_INTERNALS__.invoke(cmd, args)
-        for (const [i, id] of blockIds.entries()) {
-          await call('set_todo_state', { blockId: id, state: i % 2 === 0 ? 'TODO' : 'DONE' })
-          if (i % 4 !== 1 && i % 4 !== 3) await call('set_priority', { blockId: id, level: '1' })
-          if (i % 4 < 2) await call('set_due_date', { blockId: id, date: '2026-10-20' })
-          if (i % 4 === 1) await call('set_scheduled_date', { blockId: id, date: '2026-10-21' })
-          if (i % 8 === 0 || i % 8 === 3) {
-            await call('set_property', {
-              blockId: id,
-              key: 'assignee',
-              value: {
-                value_text: 'Ana',
-                value_num: null,
-                value_date: null,
-                value_ref: null,
-                value_bool: null,
-              },
-            })
-          }
-        }
-      }, ids)
+      const blockIds = (wanted: (i: number) => boolean) => ids.filter((_, i) => wanted(i))
+      for (const [key, value, wanted] of [
+        ['todo_state', 'TODO', (i: number) => i % 2 === 0],
+        ['todo_state', 'DONE', (i: number) => i % 2 === 1],
+        ['priority', '1', (i: number) => i % 2 === 0],
+        ['due_date', '2026-10-20', (i: number) => i % 4 < 2],
+        ['scheduled_date', '2026-10-21', (i: number) => i % 4 === 1],
+      ] as const) {
+        await ipc(page, 'set_property_batch', { blockIds: blockIds(wanted), key, value })
+      }
+      for (const blockId of blockIds((i) => i % 8 === 0 || i % 8 === 3)) {
+        await ipc(page, 'set_property', {
+          blockId,
+          key: 'assignee',
+          value: {
+            value_text: 'Ana',
+            value_num: null,
+            value_date: null,
+            value_ref: null,
+            value_bool: null,
+          },
+        })
+      }
       await openInPageMode(page, 'Long tasks', count)
       const block = (i: number) => page.locator(`${EDITOR} [data-page-block-id="${ids[i]}"]`)
       const marker = (i: number) => block(i).locator('[data-testid="task-marker"]')

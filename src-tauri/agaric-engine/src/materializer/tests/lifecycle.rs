@@ -1,5 +1,14 @@
 use super::*;
 
+/// What `future` answers when polled once, `None` when it has to wait.
+fn at_once<F: Future>(future: F) -> Option<F::Output> {
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    match std::pin::pin!(future).poll(&mut cx) {
+        std::task::Poll::Ready(output) => Some(output),
+        std::task::Poll::Pending => None,
+    }
+}
+
 #[tokio::test]
 async fn new_creates_materializer_with_functional_queues() {
     let (pool, _dir) = test_pool().await;
@@ -136,12 +145,8 @@ async fn wait_for_pending_block_count_refreshes_with_no_refreshes_returns_immedi
     // No post-optimize refresh has been triggered — counter is zero.
     // The helper must take the fast path (single Acquire load) and
     // return without ever attaching to the notify.
-    tokio::time::timeout(
-        Duration::from_millis(500),
-        mat.wait_for_pending_block_count_refreshes(),
-    )
-    .await
-    .expect("helper must return immediately when no refreshes are pending");
+    at_once(mat.wait_for_pending_block_count_refreshes())
+        .expect("helper must return immediately when no refreshes are pending");
 }
 
 #[tokio::test]
@@ -265,12 +270,7 @@ async fn wait_for_pending_block_count_refreshes_returns_after_tasks_already_fini
     // counter on the first load and return without waiting. A broken
     // implementation that only relied on `Notify` would wedge here
     // because `notify_waiters()` only wakes currently-attached waiters.
-    tokio::time::timeout(
-        Duration::from_millis(500),
-        mat.wait_for_pending_block_count_refreshes(),
-    )
-    .await
-    .expect(
+    at_once(mat.wait_for_pending_block_count_refreshes()).expect(
         "helper must return promptly when tasks finished before the waiter attached \
          (fast-path on the pre-notified counter load)",
     );
@@ -313,12 +313,8 @@ async fn wait_for_pending_block_count_refreshes_handles_overlapping_spawns() {
 
     // Second call is a no-op fast path — verifies the notify has not
     // been "consumed" in a way that permanently breaks the primitive.
-    tokio::time::timeout(
-        Duration::from_millis(500),
-        mat.wait_for_pending_block_count_refreshes(),
-    )
-    .await
-    .expect("second wait after drain must return on the fast path");
+    at_once(mat.wait_for_pending_block_count_refreshes())
+        .expect("second wait after drain must return on the fast path");
 
     let cached = mat
         .metrics()

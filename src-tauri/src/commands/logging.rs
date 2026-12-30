@@ -177,40 +177,52 @@ mod tests {
         );
     }
 
-    /// A 1 MB payload in the `data` field must complete the IPC
-    /// quickly with the field truncated. No tracing infrastructure is
-    /// asserted on (that requires a custom subscriber); we assert the
-    /// IPC wall-clock and the truncation helpers' contract instead.
-    #[tokio::test]
-    async fn log_frontend_truncates_megabyte_data_field_quickly() {
-        let huge_data = "z".repeat(1_024 * 1_024);
-        let start = std::time::Instant::now();
-        let result = log_frontend(
-            "error".to_string(),
-            "M39Test".to_string(),
-            "huge payload".to_string(),
-            None,
-            None,
-            Some(huge_data.clone()),
-        )
-        .await;
-        let elapsed = start.elapsed();
-        assert!(result.is_ok(), "log_frontend must accept large fields");
-        assert!(
-            elapsed < std::time::Duration::from_millis(200),
-            "log_frontend with 1 MB data must complete quickly with truncation in place, took {elapsed:?}"
-        );
+    #[derive(Clone, Default)]
+    struct LogBuf(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for LogBuf {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
 
-        // Independently verify truncation produces the expected shape.
-        let truncated = truncate_log_field(huge_data);
-        assert!(
-            truncated.contains("…[truncated"),
-            "1 MB data must be truncated with the marker"
+    /// Every field is cut before it reaches the log, so no payload of the
+    /// frontend's stalls the write or bloats the file.
+    #[tokio::test]
+    async fn log_frontend_cuts_every_field_before_it_is_logged() {
+        let logged = LogBuf::default();
+        let writer = logged.clone();
+        let _guard = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_writer(move || writer.clone())
+                .finish(),
+        );
+        let huge = || "z".repeat(1_024 * 1_024);
+        log_frontend(
+            "error".to_string(),
+            huge(),
+            huge(),
+            Some(huge()),
+            Some(huge()),
+            Some(huge()),
+        )
+        .await
+        .expect("log_frontend must accept large fields");
+
+        let logged = String::from_utf8(logged.0.lock().unwrap().clone()).unwrap();
+        assert_eq!(
+            logged.matches("…[truncated").count(),
+            6,
+            "module, which the span names too, message, stack, context and data are each cut"
         );
         assert!(
-            truncated.len() < MAX_FRONTEND_LOG_FIELD_BYTES + 64,
-            "post-truncate length {} must stay near the cap",
-            truncated.len()
+            logged.len() < 7 * MAX_FRONTEND_LOG_FIELD_BYTES,
+            "logged {} bytes",
+            logged.len()
         );
     }
 

@@ -11,6 +11,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { axeViolations, expect, ipc, test, waitForBoot } from './helpers'
+import { openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -37,20 +38,6 @@ async function seed(
     ids.push(row.id)
   }
   return { pageId, ids }
-}
-
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
-  await expect
-    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, EDITOR))
-    .toBe(false)
-  await page.keyboard.press('Control+k')
-  await page.locator('[cmdk-input]').first().fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-  await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
 }
 
 /** The live blocks' contents, in order, as the backend holds them. */
@@ -126,8 +113,8 @@ async function turnInto(page: Page, name: string): Promise<void> {
 }
 
 async function reopen(page: Page): Promise<void> {
-  await openViaPalette(page, 'Getting Started')
-  await openViaPalette(page, TITLE)
+  await openPageByTitle(page, 'Getting Started')
+  await openPageByTitle(page, TITLE)
   await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(5)
 }
 
@@ -136,14 +123,14 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
     await waitForBoot(page)
   })
 
-  test('the formatting toolbar bolds, makes headings, lists, a task and a table that stay, with no axe violations', async ({
+  test('the formatting toolbar bolds, makes headings and lists that stay, with no axe violations', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const seeded = await seed(page, ['alpha', 'beta', 'gamma', 'delta', 'table'])
     const { pageId } = seeded
     const ids = seeded.ids as [string, string, string, string, string]
-    await openViaPalette(page, TITLE)
+    await openPageByTitle(page, TITLE)
     await page
       .getByRole('radiogroup', { name: 'Editing mode' })
       .getByRole('radio', { name: 'Page' })
@@ -178,6 +165,39 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
     await turnInto(page, 'Bullet list')
     await expect.poll(async () => (await contents(page, pageId))[2]).toBe('gamma')
     await expect.poll(() => listStyles(page, [ids[2]])).toEqual(['bullet'])
+
+    await reopen(page)
+    expect(await contents(page, pageId)).toEqual([
+      '**alpha**',
+      '## beta',
+      'gamma',
+      'delta',
+      'table',
+    ])
+    expect(await listStyles(page, ids)).toEqual([null, null, 'bullet', 'bullet', null])
+    await expect(page.locator(`${EDITOR} [data-page-block-id="${ids[1]}"] h2`)).toHaveText('beta')
+  })
+
+  test('the formatting toolbar makes a bullet a number, a task and a table that stay', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const seeded = await seed(page, ['**alpha**', '## beta', 'gamma', 'delta', 'table'])
+    const { pageId } = seeded
+    const ids = seeded.ids as [string, string, string, string, string]
+    for (const blockId of [ids[2], ids[3]]) {
+      await ipc(page, 'set_property', {
+        blockId,
+        key: 'listStyle',
+        value: { value_text: 'bullet' },
+      })
+    }
+    await openPageByTitle(page, TITLE)
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(5)
 
     // A numbered block.
     await select(page, 3)
@@ -221,7 +241,7 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
       key: 'listStyle',
       value: { value_text: 'bullet' },
     })
-    await openViaPalette(page, TITLE)
+    await openPageByTitle(page, TITLE)
     await page
       .getByRole('radiogroup', { name: 'Editing mode' })
       .getByRole('radio', { name: 'Page' })

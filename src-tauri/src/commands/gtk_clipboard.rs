@@ -167,6 +167,30 @@ mod gtk_side {
                 [PathBuf::from("/home/ann/oak leaf.png")]
             );
         }
+
+        #[tokio::test]
+        async fn a_file_dragged_over_the_window_is_read_once_dropped() {
+            use crate::commands::gtk_clipboard::{OutsideFile, read_outside_files};
+
+            let dir = tempfile::TempDir::new().unwrap();
+            let path = dir.path().join("oak.txt");
+            std::fs::write(&path, b"hello").unwrap();
+            *lock() = vec![path];
+            let app = tauri::test::mock_app();
+
+            let files = read_outside_files(app.handle().clone(), true)
+                .await
+                .unwrap();
+
+            assert_eq!(
+                files,
+                [OutsideFile {
+                    name: "oak.txt".into(),
+                    size_bytes: 5,
+                    bytes: Some("aGVsbG8=".into()),
+                }]
+            );
+        }
     }
 }
 
@@ -192,6 +216,17 @@ mod gtk_side {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_of_the_largest_size_to_attach_is_read() {
+        let largest = tempfile::NamedTempFile::new().unwrap();
+        largest
+            .as_file()
+            .set_len(MAX_ATTACHMENT_SIZE.unsigned_abs())
+            .unwrap();
+        let (size_bytes, bytes) = read_file(largest.path()).unwrap();
+        assert_eq!((size_bytes, bytes.is_some()), (MAX_ATTACHMENT_SIZE, true));
+    }
 
     #[test]
     fn a_file_is_read_whole_and_one_that_cannot_be_attached_has_no_bytes() {

@@ -112,7 +112,7 @@ afterEach(async () => {
   })
 })
 
-/** Waits for the loaded settings to be applied, not just requested: a change made before then saves the defaults. */
+/** Waits for the loaded settings to be applied, not just requested: the switch takes no press before then. */
 async function renderLoaded() {
   const result = render(<NotificationsTab />)
   await waitFor(() => {
@@ -198,6 +198,28 @@ describe('NotificationsTab', () => {
     })
     expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('18:30')
     expect(screen.getByTestId('notifications-send-test-button')).toBeEnabled()
+  })
+
+  it('a press before the stored settings have loaded changes nothing; one after keeps the stored time', async () => {
+    stored = { enabled: false, time: '18:30' }
+    let answer: (() => void) | undefined
+    mockGetSettings.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(ok({ enabled: false, time: '18:30' }))
+        }),
+    )
+    const user = userEvent.setup()
+    render(<NotificationsTab />)
+    const toggle = screen.getByTestId('notifications-enabled-switch')
+
+    await user.click(toggle)
+    expect(stored).toEqual({ enabled: false, time: '18:30' })
+
+    await act(async () => answer?.())
+    await user.click(toggle)
+    expect(stored).toEqual({ enabled: true, time: '18:30' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
   })
 
   it('a whole HH:MM time persists; an incomplete value does not', async () => {

@@ -184,6 +184,7 @@ import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import type { PriorityStep } from '@/lib/priority-levels'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -715,7 +716,7 @@ function PageModeDocument({
         },
         cycle: (id: string) => actions.current.cycle(id),
         setTask: (id: string, state: TodoState | null) => actions.current.setTask(id, state),
-        cyclePriority: (id: string) => actions.current.cyclePriority(id),
+        cyclePriority: (id: string, next?: PriorityStep) => actions.current.cyclePriority(id, next),
         setPriority: (id: string, level: '1' | '2' | '3') => actions.current.setPriority(id, level),
         setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
         setPriorities: (ids: string[], level: '1' | '2' | '3') =>
@@ -827,7 +828,9 @@ function PageModeDocument({
   const shown = useEffectEvent(() => onShown?.())
   const cycleTask = useEffectEvent((id: string) => handleToggleTodo(id))
   const setTask = useEffectEvent((id: string, state: TodoState | null) => handleSetTodo(id, state))
-  const cyclePriority = useEffectEvent((id: string) => handleTogglePriority(id))
+  const cyclePriority = useEffectEvent((id: string, next?: PriorityStep) =>
+    handleTogglePriority(id, next),
+  )
   const openDatePicker = useEffectEvent((id: string, mode: 'due' | 'schedule') =>
     openDatePickerFor(id, mode),
   )
@@ -1141,7 +1144,7 @@ function PageModeDocument({
         void afterSaveAll(ids, async (saved) => {
           await setTodoStateOnBlocks(pageStore, pageId, saved, state, t, clearLists)
         }),
-      cyclePriority: (id) => afterSave(id, () => cyclePriority(id)),
+      cyclePriority: (id, next) => afterSave(id, () => cyclePriority(id, next)),
       // A refusal puts back the priorities it showed itself.
       cyclePriorities: (ids) =>
         void afterSaveAll(ids, async (saved) => {

@@ -1,4 +1,4 @@
-import { devices, type Page } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
 import { finishSyncSession } from './domain'
 import {
@@ -9,8 +9,9 @@ import {
   navigateToView,
   openSettingsTab,
   pairOnePeer,
-  syncButton,
+  pauseClock,
   streamSyncProgress,
+  syncButton,
   syncChannelCount,
   syncTooltipLines,
   test,
@@ -56,8 +57,33 @@ function holdNextStartSync(page: Page): Promise<void> {
   })
 }
 
-function releaseStartSync(page: Page): Promise<void> {
-  return page.evaluate(() => (window as unknown as MockWindow).__releaseStartSync?.())
+/** Let the held `start_sync` go, once the press has got as far as asking for it. */
+async function releaseStartSync(page: Page): Promise<void> {
+  const release = () =>
+    page.evaluate(() => {
+      const w = window as unknown as MockWindow
+      w.__releaseStartSync?.()
+      return w.__releaseStartSync !== undefined
+    })
+  await expect.poll(release).toBe(true)
+}
+
+/** Stop the clock just after a scheduled sync, so that the next is a whole minute away. */
+async function pauseBetweenSyncs(page: Page): Promise<void> {
+  const ended = () => expect(syncButton(page)).toHaveAttribute('aria-disabled', 'false')
+  await pauseClock(page)
+  await ended()
+  await page.clock.fastForward('01:00')
+  await ended()
+}
+
+/** Run the stopped clock, which Sonner draws by, until `toast` is up. */
+async function expectRaised(page: Page, toast: Locator): Promise<void> {
+  const shown = async () => {
+    await page.clock.runFor(100)
+    return toast.isVisible()
+  }
+  await expect.poll(shown).toBe(true)
 }
 
 /** Answer every `start_sync` as the backend does while it is already syncing with the peer. */
@@ -93,7 +119,7 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseBetweenSyncs(page)
 
   await expect(button).toHaveAccessibleName('Sync')
   await expect(state).toHaveAttribute('data-sync-state', 'idle')
@@ -160,7 +186,7 @@ test('a pressed Sync says "Sync complete" only once its session finished @sync',
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseBetweenSyncs(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   await keepSyncChannels(page)
@@ -174,8 +200,7 @@ test('a pressed Sync says "Sync complete" only once its session finished @sync',
   await expect(toasts.getByText('Sync complete', { exact: true })).toHaveCount(0)
   await expect(button).toHaveAttribute('aria-disabled', 'true')
   await page.clock.fastForward('01:00')
-  await page.clock.runFor(100)
-  await expect(toasts.getByText('Sync with Paired Device failed', { exact: true })).toBeVisible()
+  await expectRaised(page, toasts.getByText('Sync with Paired Device failed', { exact: true }))
   await expect(button).toHaveAttribute('aria-disabled', 'false')
   await expect(toasts.getByText('Sync complete', { exact: true })).toHaveCount(0)
 
@@ -184,8 +209,7 @@ test('a pressed Sync says "Sync complete" only once its session finished @sync',
   await button.click()
   await expect.poll(() => syncChannelCount(page)).toBeGreaterThan(channelsBefore)
   await finishSyncSession(page)
-  await page.clock.runFor(100)
-  await expect(toasts.getByText('Sync complete', { exact: true })).toBeVisible()
+  await expectRaised(page, toasts.getByText('Sync complete', { exact: true }))
   await expect(button).toHaveAttribute('aria-disabled', 'false')
 })
 
@@ -203,7 +227,7 @@ test('a failure answers the press it ended; a background one shows on the button
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseBetweenSyncs(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   await keepSyncChannels(page)
@@ -223,9 +247,8 @@ test('a failure answers the press it ended; a background one shows on the button
     ops_received: 0,
     ops_sent: 0,
   })
-  await page.clock.runFor(100)
+  await expectRaised(page, toasts.getByText('Sync failed: Connection refused', { exact: true }))
   await expect(toasts).toHaveCount(1)
-  await expect(toasts.getByText('Sync failed: Connection refused', { exact: true })).toBeVisible()
   await expect(button).toHaveAttribute('aria-disabled', 'false')
 
   // The toast closes on its own; then a scheduled session fails.
@@ -255,16 +278,13 @@ test('a press on a device already syncing says so, and not that it failed @sync'
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseBetweenSyncs(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   await answerStartSyncInProgress(page)
 
   await button.click()
-  await page.clock.runFor(100)
-  await expect(
-    toasts.getByText('Already syncing with Paired Device', { exact: true }),
-  ).toBeVisible()
+  await expectRaised(page, toasts.getByText('Already syncing with Paired Device', { exact: true }))
   await expect(button).toHaveAttribute('aria-disabled', 'false')
   await expect(toasts.getByText('Sync complete', { exact: true })).toHaveCount(0)
 
@@ -289,7 +309,7 @@ test('a press on a device that is not on this network says so by name, and stops
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseBetweenSyncs(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   const notFound = toasts.getByText('Paired Device was not found on this network', { exact: true })
@@ -300,8 +320,7 @@ test('a press on a device that is not on this network says so by name, and stops
   await expect(button).toHaveAttribute('aria-disabled', 'true')
   const update = { kind: 'sync', remote_device_id: peerId, ops_sent: 0, ops_received: 0 }
   await streamSyncProgress(page, { ...update, state: 'not_found' })
-  await page.clock.runFor(100)
-  await expect(notFound).toBeVisible()
+  await expectRaised(page, notFound)
   await expect(button).toHaveAttribute('aria-disabled', 'false')
   await expect(page.getByTestId('sync-panel-waiting')).toHaveText('Waiting for Paired Device')
   // The toast has gone before the next press, which must raise its own.
@@ -317,8 +336,7 @@ test('a press on a device that is not on this network says so by name, and stops
     code: 'peer_away',
   })
   await streamSyncProgress(page, { ...update, state: 'not_found' })
-  await page.clock.runFor(100)
-  await expect(notFound).toBeVisible()
+  await expectRaised(page, notFound)
   await expect(button).toHaveAttribute('aria-disabled', 'false')
   await page.clock.runFor(10_000)
   await expect(toasts).toHaveCount(0)
@@ -330,8 +348,7 @@ test('a press on a device that is not on this network says so by name, and stops
     .click()
   await expect.poll(() => syncChannelCount(page)).toBe(3)
   await streamSyncProgress(page, { ...update, state: 'not_found' })
-  await page.clock.runFor(100)
-  await expect(notFound).toBeVisible()
+  await expectRaised(page, notFound)
 
   // Past the press's own timeout, nothing has called it a failure.
   await page.clock.fastForward('01:00')
@@ -359,8 +376,7 @@ test.describe('a phone shows the sync dot on its drawer button (#6870) @sync @mo
     await expect(dot).toHaveCount(0)
 
     await pairOnePeer(page)
-    // The next scheduled sync, a minute after the last, loads the peer into
-    // the store the dot reads.
+    // The next sync the app starts by itself loads the peer into the store the dot reads.
     await page.clock.fastForward('01:05')
     await expect(dot).toHaveAttribute('data-sync-state', 'idle')
     await expect(dot).toContainClass('bg-sync-idle')

@@ -78,11 +78,13 @@ async function expectInPageMode(
 
 /** The page's block ids once page mode shows `count` blocks and the backend holds the same. */
 async function settledIds(page: Page, pageId: string, count: number): Promise<string[]> {
-  await expect.poll(() => storedIds(page, pageId)).toHaveLength(count)
-  await expect
-    .poll(async () => (await shownBlocks(page)).map((b) => b.id))
-    .toEqual(await storedIds(page, pageId))
-  return storedIds(page, pageId)
+  let ids: string[] = []
+  await expect(async () => {
+    ids = await storedIds(page, pageId)
+    expect(ids).toHaveLength(count)
+    expect((await shownBlocks(page)).map((b) => b.id)).toEqual(ids)
+  }).toPass({ intervals: [100] })
+  return ids
 }
 
 async function listStyle(page: Page, blockId: string): Promise<string | null> {
@@ -723,7 +725,7 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
     { where: 'the middle of a line, below it', at: 3, order: ['other', 'task', 'child', 'last'] },
     { where: 'the start of a line, above it', at: 0, order: ['task', 'child', 'other', 'last'] },
   ] as const) {
-    test(`within a page in page mode, to ${where}; a copy as new blocks`, async ({ page }) => {
+    const open = async (page: Page) => {
       const title = `Moved to ${where}`
       const { pageId, ids } = await seedPage(page, title, [
         [0, 'a **task**'],
@@ -740,8 +742,12 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
       } as const
       const before = [block.task, block.child, block.other, block.last]
       await openInPageMode(page, title, 4)
-
       await caret(page, 0, 0, { index: 1, offset: 'end' })
+      return { pageId, block, before }
+    }
+
+    test(`within a page in page mode, a cut to ${where}`, async ({ page }) => {
+      const { pageId, block, before } = await open(page)
       await page.keyboard.press('Control+x')
       await expectInPageMode(page, pageId, [block.other, block.last])
       await caret(page, 0, at)
@@ -753,8 +759,10 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
       await expectInPageMode(page, pageId, [block.other, block.last])
       await page.keyboard.press('Control+z')
       await expectInPageMode(page, pageId, before)
+    })
 
-      await caret(page, 0, 0, { index: 1, offset: 'end' })
+    test(`within a page in page mode, a copy to ${where}, as new blocks`, async ({ page }) => {
+      const { pageId, block, before } = await open(page)
       await page.keyboard.press('Control+c')
       await caret(page, 2, at)
       await page.keyboard.press('Control+v')
@@ -765,7 +773,7 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
       ] as [string, number, string][]
       const beside = at === 0 ? [...copy, block.other] : [block.other, ...copy]
       await expectInPageMode(page, pageId, [block.task, block.child, ...beside, block.last])
-      expect([first, second, sixth]).toEqual([task, child, last])
+      expect([first, second, sixth]).toEqual([block.task[0], block.child[0], block.last[0]])
 
       await page.keyboard.press('Control+z')
       await expectInPageMode(page, pageId, before)

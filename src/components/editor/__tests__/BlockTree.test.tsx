@@ -451,7 +451,7 @@ import { announce } from '@/lib/announcer'
 import type { BlockRow } from '@/lib/bindings'
 import { processCheckboxSyntax } from '@/lib/block-utils'
 import { guessMimeType } from '@/lib/file-utils'
-import { setListStyle } from '@/lib/list-style'
+import { onListStyleShown, setListStyle } from '@/lib/list-style'
 import { dropDraft, markUnsaved } from '@/lib/unsaved-edits'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -4168,6 +4168,43 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     })
     expect(vi.mocked(setListStyle)).toHaveBeenCalledWith('b1', 'ordered')
   })
+
+  it.each([
+    ['is written', false],
+    ['is refused', true],
+  ])(
+    'Turn into numbered-list shows the number before its edit, which %s, answers',
+    async (_, refused) => {
+      pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: '# hello' })], loading: false })
+      useBlockStore.setState({ focusedBlockId: 'b2' })
+      mockActiveBlockId = 'b2'
+      const seen: unknown[] = []
+      const stopViewing = onListStyleShown((blockId, style) => {
+        seen.push([blockId, style])
+        return (written) => seen.push(written)
+      })
+      onTestFinished(stopViewing)
+
+      renderBlockTree()
+      await waitFor(() => {
+        expect(capturedBlockActions?.onTurnInto).toBeDefined()
+      })
+      let shownAtEdit: unknown[] = []
+      stubBlockTree({
+        edit_block: (args) => {
+          shownAtEdit = [...seen]
+          if (refused) throw new Error('refused')
+          return echoEditBlock(args)
+        },
+      })
+      await act(async () => {
+        await capturedBlockActions?.onTurnInto?.('b1', 'numbered-list')
+      })
+
+      expect(shownAtEdit).toEqual([['b1', 'ordered']])
+      expect(seen).toEqual([['b1', 'ordered'], !refused])
+    },
+  )
 
   it('Turn into → Callout → Warning writes a warning callout', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
