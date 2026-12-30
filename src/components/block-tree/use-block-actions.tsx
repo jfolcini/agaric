@@ -56,7 +56,7 @@ export interface BlockActions {
   onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onShowHistory?: ((blockId: string) => void) | undefined
-  onShowProperties?: ((blockId: string) => void) | undefined
+  onShowProperties?: ((blockId: string, key?: string) => void) | undefined
   /** Open the emoji picker, the block open for typing at `at`, else at its end; where the cursor is in one already open. */
   onInsertEmoji?: ((blockId: string, at?: TextPoint) => void) | undefined
   /** Open the due or scheduled date picker for this block, from its date chip. */

@@ -220,7 +220,7 @@ export const properties: Record<string, string> = {
     'Diese Abfrage verwendet einen Filter, für den der Editor kein Steuerelement hat. Sie kann nur als Text im Block selbst bearbeitet werden.',
   'property.drawerTitle': 'Blockeigenschaften',
   'property.drawerDescription':
-    'Eigenschaften dieses Blocks anzeigen, bearbeiten und hinzufügen (Status, Priorität, Datumsangaben, eigene Felder).',
+    'Eigenschaften dieses Blocks anzeigen, bearbeiten und hinzufügen (Datumsangaben, eigene Felder).',
   'property.loading': 'Wird geladen...',
   'property.noProperties': 'Keine Eigenschaften gesetzt',
   'property.loadFailed': 'Eigenschaften konnten nicht geladen werden',

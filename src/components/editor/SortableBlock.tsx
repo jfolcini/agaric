@@ -293,7 +293,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
   onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
-  onShowProperties?: ((blockId: string) => void) | undefined
+  onShowProperties?: ((blockId: string, key?: string) => void) | undefined
   onNavigate?: ((id: string) => void) | undefined
   onToggleAttachments: () => void
   onEditProp: (prop: { key: string; value: string }) => void

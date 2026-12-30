@@ -49,9 +49,14 @@ export function dayFromToday(days: number): string {
   return formatDate(addDays(new Date(), days))
 }
 
-/** The first day of the next week, as YYYY-MM-DD: *Next week* wherever a day is picked or typed. */
+/** The first day of the next week, by the week-start setting. */
+export function nextWeekStart(): Date {
+  return addWeeks(startOfWeek(new Date(), getWeekOptions()), 1)
+}
+
+/** That day as YYYY-MM-DD: *Next week* wherever a day is picked. */
 export function nextWeekDay(): string {
-  return formatDate(addWeeks(startOfWeek(new Date(), getWeekOptions()), 1))
+  return formatDate(nextWeekStart())
 }
 
 /**

@@ -724,7 +724,8 @@ function PageModeDocument({
         openDatePicker: (id: string, mode: 'due' | 'schedule') =>
           actions.current.openDatePicker(id, mode),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
-        openPropertyDrawer: (id: string) => actions.current.openPropertyDrawer(id),
+        openPropertyDrawer: (id: string, key?: string) =>
+          actions.current.openPropertyDrawer(id, key),
         openHistory: (id: string) => actions.current.openHistory(id),
         propertiesEdited: () => actions.current.propertiesEdited(),
         attachmentsChanged: () => actions.current.attachmentsChanged(),
@@ -1159,9 +1160,10 @@ function PageModeDocument({
       openDatePicker,
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.
-      openPropertyDrawer: (id) =>
+      openPropertyDrawer: (id, key) =>
         void afterSave(id, () => {
           setDrawerBlockId(id)
+          setDrawerKey(key)
           return Promise.resolve()
         }),
       openHistory: (id) =>

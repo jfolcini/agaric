@@ -103,6 +103,33 @@ export async function reloadIfRepeating(
   }
 }
 
+type RepeatUnit = 'd' | 'w' | 'm' | 'y'
+const EVERY_ONE = { d: 'daily', w: 'weekly', m: 'monthly', y: 'yearly' } as const
+
+/**
+ * The rule a typed text means: "every 2 weeks" in English, a label
+ * {@link formatRepeatLabel} writes in the app's language, or a rule in capitals.
+ * Any other text comes back as it is, for the backend to refuse.
+ */
+export function readRepeatRule(typed: string, t: TFunction): string {
+  const text = typed.trim().toLowerCase().replaceAll(/\s+/g, ' ')
+  const [, count, unit] = /^every (?:(\d+) )?(day|week|month|year)s?$/.exec(text) ?? []
+  if (unit !== undefined) {
+    const letter = unit.charAt(0) as RepeatUnit
+    return count === undefined || Number(count) === 1 ? EVERY_ONE[letter] : `+${count}${letter}`
+  }
+  const every = Object.values(EVERY_ONE)
+  const shown = /\d+/.exec(text)?.[0]
+  const counted = shown === undefined ? [] : Object.keys(EVERY_ONE).map((u) => `${shown}${u}`)
+  for (const mode of ['', '.+', '++']) {
+    const rule = [...every, ...counted].find(
+      (r) => formatRepeatLabel(`${mode}${r}`, t).toLowerCase() === text,
+    )
+    if (rule !== undefined) return `${mode}${rule}`
+  }
+  return /^(?:\.\+|\+\+|\+)?(?:daily|weekly|monthly|yearly|\d+[dwmy])$/.test(text) ? text : typed
+}
+
 /**
  * Format a repeat property value into a human-readable label.
  *
@@ -130,6 +157,7 @@ export function formatRepeatLabel(value: string, t: TFunction): string {
   const match = interval.match(/^(\d+)([dwmy])$/)
   if (match) {
     const n = Number.parseInt(match[1] as string, 10)
+    if (n === 1) return `${baseLabels[EVERY_ONE[match[2] as RepeatUnit]]}${modeSuffix}`
     const unitKey =
       match[2] === 'd'
         ? 'repeat.everyDays'

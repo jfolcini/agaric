@@ -221,7 +221,7 @@ export const properties: Record<string, string> = {
     'Cette requête utilise un filtre que le générateur ne sait pas gérer. Elle ne peut être modifiée que sous forme de texte, dans le bloc lui-même.',
   'property.drawerTitle': 'Propriétés du bloc',
   'property.drawerDescription':
-    'Afficher, modifier et ajouter des propriétés pour ce bloc (état, priorité, dates, champs personnalisés).',
+    'Afficher, modifier et ajouter des propriétés pour ce bloc (dates, champs personnalisés).',
   'property.loading': 'Chargement...',
   'property.noProperties': 'Aucune propriété définie',
   'property.loadFailed': 'Échec du chargement des propriétés',

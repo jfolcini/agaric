@@ -86,11 +86,11 @@ export interface BlockMetadataRowProps {
   onEditProp: (prop: { key: string; value: string }) => void
   onEditKey: (keyInfo: { oldKey: string; value: string }) => void
   /**
-   * Opens this block's property drawer from the `+N` pill. It takes the row's
-   * own id: the pill keeps focus where it was, so the focus-keyed command bus
+   * Opens this block's property drawer from the `+N` pill, or on a key's field from
+   * the repeat chip. It takes the row's own id: the pill keeps focus where it was, so the focus-keyed command bus
    * would open the drawer for whichever block is being edited, or for none.
    */
-  onShowProperties?: ((blockId: string) => void) | undefined
+  onShowProperties?: ((blockId: string, key?: string) => void) | undefined
   /** Follows a ref property's chip to its target. */
   onNavigate?: ((id: string) => void) | undefined
   /** How many blocks reference this one (#6746); none shows no chip. */
@@ -219,18 +219,51 @@ function chipTrigger(
   return { onMouseDown: (e) => e.preventDefault(), onClick: open }
 }
 
-/** The repeat-rule indicator chip (rendered only when a `repeat` property is set). */
-function RepeatIndicator({ repeatValue }: { repeatValue: string }): React.ReactElement {
+/**
+ * The repeat-rule chip (rendered only when a `repeat` property is set): a button
+ * to where the rule is changed, or plain text where nothing opens.
+ */
+function RepeatIndicator({
+  repeatValue,
+  blockId,
+  readOnly,
+  onShowProperties,
+}: { repeatValue: string } & Pick<
+  BlockMetadataRowProps,
+  'blockId' | 'readOnly' | 'onShowProperties'
+>): React.ReactElement {
   const { t } = useTranslation()
   const label = formatRepeatLabel(repeatValue, t)
+  const name = t('block.repeats', { value: label })
+  const className = cn(metaChipVariants({ tone: 'neutral' }), 'repeat-indicator')
+  const icon = <Repeat className="size-[calc(var(--agaric-font-size,1rem)*0.75)] flex-shrink-0" />
+  if (readOnly || !onShowProperties) {
+    return (
+      <span className={className}>
+        {icon}
+        <span className="sr-only">{name}</span>
+        <span aria-hidden="true">{label}</span>
+      </span>
+    )
+  }
   return (
-    <output
-      className={cn(metaChipVariants({ tone: 'neutral' }), 'repeat-indicator')}
-      aria-label={t('block.repeats', { value: label })}
+    <button
+      type="button"
+      className={cn(
+        className,
+        'touch-hit-area cursor-pointer hover:bg-accent hover:text-foreground transition-colors focus-ring-visible active:scale-95',
+      )}
+      aria-label={name}
+      // Keep editor focus on click (see collapse-toggle note).
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onShowProperties(blockId, 'repeat')
+      }}
     >
-      <Repeat className="size-[calc(var(--agaric-font-size,1rem)*0.75)] flex-shrink-0" />
+      {icon}
       {label}
-    </output>
+    </button>
   )
 }
 
@@ -258,7 +291,7 @@ function InlineProperties({
   readOnly: boolean
   onEditProp: (prop: { key: string; value: string }) => void
   onEditKey: (keyInfo: { oldKey: string; value: string }) => void
-  onShowProperties?: ((blockId: string) => void) | undefined
+  onShowProperties?: ((blockId: string, key?: string) => void) | undefined
   onNavigate?: ((id: string) => void) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -564,7 +597,14 @@ export const BlockMetadataRow = React.memo(
           />
         )}
 
-        {repeatValue !== undefined && <RepeatIndicator repeatValue={repeatValue} />}
+        {repeatValue !== undefined && (
+          <RepeatIndicator
+            repeatValue={repeatValue}
+            blockId={blockId}
+            readOnly={readOnly}
+            onShowProperties={onShowProperties}
+          />
+        )}
 
         {pdfSource && <PdfSourceChip attachmentId={pdfSource.attachmentId} page={pdfSource.page} />}
 

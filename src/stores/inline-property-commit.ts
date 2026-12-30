@@ -20,6 +20,7 @@
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { getTodayString } from '@/lib/date-utils'
 import { i18n, type UiCopy } from '@/lib/i18n'
 import {
   buildInlinePropertySetParams,
@@ -34,10 +35,16 @@ import { notifyTagAdded } from '@/lib/name-change-bus'
 import { dashedTagName, type TagToken } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
-import { invalidRepeatRuleMessage, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import {
+  invalidRepeatRuleMessage,
+  readRepeatRule,
+  reloadIfRepeating,
+  setTodoState,
+} from '@/lib/repeat-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
+import { readDateField } from '@/lib/typed-day'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -110,6 +117,20 @@ export function readFlushSeq(blockId: string): number | undefined {
   return flushSeqByBlock.get(blockId)
 }
 
+/** A typed value as its property takes it: a repeat in words is its rule. */
+const typedValue = (key: string, value: string): string =>
+  key === 'repeat' ? readRepeatRule(value, i18n.t) : value
+
+/** The day the words of a refused date line name, today when they name none; `null` for no date. */
+const dateMeant = (def: PropertyDefinition | null, value: string): string | null =>
+  def?.value_type === 'date' ? (readDateField(value) ?? getTodayString()) : null
+
+/** What the toast says of the lines left as text; a `date` shows how one is written. */
+const keptAsTextMessage = (lines: string, date: string | null): UiCopy =>
+  date === null
+    ? i18n.t('blockTree.propertyKeptAsText', { lines })
+    : i18n.t('blockTree.dateKeptAsText', { lines, date })
+
 /**
  * Write the parsed property lines through the typed property API, then save
  * `content` with only the succeeded lines stripped. A line whose value does not
@@ -139,6 +160,7 @@ export async function commitInlineProperties(opts: {
   // The repeat-rule help for a malformed `repeat::` rule, preferred over the
   // generic toast because it says what to fix in the line left on screen.
   let repeatReason: UiCopy | null = null
+  let date: string | null = null
   let defs: Promise<PropertyDefinition[]> | undefined
   const resolveKey = async (typed: string) =>
     spaceId === null
@@ -147,9 +169,10 @@ export async function commitInlineProperties(opts: {
   for (const prop of inlineProps) {
     try {
       const { key, def } = await resolveKey(prop.key)
-      const params = buildInlinePropertySetParams(blockId, key, prop.value, def)
+      const params = buildInlinePropertySetParams(blockId, key, typedValue(key, prop.value), def)
       if (params === null) {
         keptAsText.push(`${prop.key}:: ${prop.value}`)
+        date ??= dateMeant(def, prop.value)
         continue
       }
       // A task state goes through `setTodoState`, which says when a repeat needs a date.
@@ -181,9 +204,7 @@ export async function commitInlineProperties(opts: {
     }
   }
   if (keptAsText.length > 0) {
-    notify.error(
-      repeatReason ?? i18n.t('blockTree.propertyKeptAsText', { lines: keptAsText.join(', ') }),
-    )
+    notify.error(repeatReason ?? keptAsTextMessage(keptAsText.join(', '), date))
   }
   if (Object.keys(columns).length > 0) {
     pageStore?.setState((s) => ({

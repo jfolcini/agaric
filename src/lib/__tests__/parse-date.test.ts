@@ -310,8 +310,7 @@ describe('edge cases', () => {
   })
 
   describe('last/this <weekday>, this week, end of week, next month/year, years', () => {
-    // "Today" is Fri 2026-04-10 unless a test moves it. Weeks are Monday to Sunday: parseDate is a pure
-    // string parser with no access to the week-start setting.
+    // "Today" is Fri 2026-04-10 unless a test moves it.
     beforeEach(() => {
       vi.setSystemTime(new Date(2026, 3, 10))
     })
@@ -327,6 +326,34 @@ describe('edge cases', () => {
       expect(parseDate('this friday')).toBe('2026-04-10')
       expect(parseDate('this saturday')).toBe('2026-04-11')
       expect(parseDate('this monday')).toBe('2026-04-13')
+    })
+
+    it('next <weekday> is that day of the next week, by the week-start setting', () => {
+      // The last week of this Friday is over on Sunday the 12th.
+      expect(parseDate('next friday')).toBe('2026-04-17')
+      expect(parseDate('next monday')).toBe('2026-04-13')
+      expect(parseDate('next sunday')).toBe('2026-04-19')
+      vi.setSystemTime(new Date(2026, 3, 9))
+      expect(parseDate('next friday')).toBe('2026-04-17')
+      localStorage.setItem('week-start-preference', '0')
+      expect(parseDate('next sunday')).toBe('2026-04-12')
+      localStorage.removeItem('week-start-preference')
+    })
+
+    it.each([
+      ['next fri', '2026-04-17'],
+      ['this tues', '2026-04-14'],
+      ['last thurs', '2026-04-09'],
+      ['in a week', '2026-04-17'],
+      ['in a year', '2027-04-10'],
+      ['Dec 1st', '2026-12-01'],
+      ['1st dec', '2026-12-01'],
+      ['Sept 3rd, 2027', '2027-09-03'],
+      ['next fr', null],
+      ['next word', null],
+      ['a week', null],
+    ])('reads %j as %j', (text, day) => {
+      expect(parseDate(text)).toBe(day)
     })
 
     it('this week is today', () => {

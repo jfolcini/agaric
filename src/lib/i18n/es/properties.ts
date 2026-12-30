@@ -217,7 +217,7 @@ export const properties: Record<string, string> = {
     'Esta consulta usa un filtro que el generador no puede representar. Solo se puede editar como texto, en el propio bloque.',
   'property.drawerTitle': 'Propiedades del bloque',
   'property.drawerDescription':
-    'Consulta, edita y añade propiedades a este bloque (estado, prioridad, fechas, campos personalizados).',
+    'Consulta, edita y añade propiedades a este bloque (fechas, campos personalizados).',
   'property.loading': 'Cargando...',
   'property.noProperties': 'No hay propiedades',
   'property.loadFailed': 'No se han podido cargar las propiedades',

@@ -7727,11 +7727,11 @@ describe('auto-create first block on empty page', () => {
 
     renderBlockTree()
 
-    // Positive signal: the empty-state section renders once the load
+    // Positive signal: the empty state renders once the load
     // effect has settled (load() short-circuits when rootParentId is
     // null, leaving `loading: false` and `blocks: []`).
     await waitFor(() => {
-      expect(document.querySelector('section')).toBeInTheDocument()
+      expect(screen.getByText(t('blockTree.noBlocks'))).toBeInTheDocument()
     })
 
     expect(mockedInvoke).not.toHaveBeenCalledWith(

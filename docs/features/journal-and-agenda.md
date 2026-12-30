@@ -230,13 +230,15 @@ A block's dates, a date property, a date in a query's table, the date of a filte
 
 *Next week* is the first day of the next week, by the *Week starts on* setting, here, in the row's menu and typed.
 
-The field takes `today`, `tom`, `fri`, `next week`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15`, `2026-04-15` and `15.4.2026` (with dots the day comes first; `15.4.` is the next one), and says which day it read, *Thu, Dec 24, 2026 · Enter*, as the calendar turns to it; Enter applies it, Escape cancels.
-A weekday or a day of the month is the next one, today included.
+The field takes `today`, `tom`, `fri`, `next week`, `next fri`, `3d`, `3 days`, `a week`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15`, `Apr 15th`, `2026-04-15` and `15.4.2026` (with dots the day comes first; `15.4.` is the next one), and says which day it read, *Thu, Dec 24, 2026 · Enter*, as the calendar turns to it; Enter applies it, Escape cancels.
+A weekday or a day of the month is the next one, today included; *next* before a weekday is that day of the next week, so on a Wednesday `fri` is in two days and `next fri` in nine.
+Where the editor offers *Clear*, `no date` or `none` clears the date.
 An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
 ## Repeating tasks
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
+The chip on the task says the rule, *every 2 weeks*, and a click on it opens the block's properties on it.
 Marking it DONE creates its next occurrence as a new task right after it, with a copy of the lines under it whose steps are open again and whose dates moved along; the finished one stays in the *Completed* panel and the History view.
 A step left open under the finished task stays in the Agenda, beside its fresh copy.
 Marking it CANCELLED asks whether to end the series or skip this occurrence.

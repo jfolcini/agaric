@@ -556,29 +556,37 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByTestId('repeat-icon')).toBeInTheDocument()
   })
 
-  it('renders the repeat indicator as a non-interactive status span', () => {
-    const { container } = renderMetadata(
-      makeMetaProps({
-        properties: [{ key: 'repeat', value: 'weekly' }],
-      }),
-    )
+  it('opens the properties on the rule from the repeat chip', async () => {
+    const user = userEvent.setup()
+    const onShowProperties = vi.fn()
+    const props = makeMetaProps({ properties: [{ key: 'repeat', value: 'weekly' }] })
+    renderMetadata({ ...props, onShowProperties })
+    await user.click(screen.getByRole('button', { name: 'Repeats weekly' }))
+    expect(onShowProperties).toHaveBeenCalledExactlyOnceWith(props.blockId, 'repeat')
+  })
 
-    // It must NOT be a <button> (no click target, screen readers should not
-    // announce "button"). It is rendered as an <output>, a status.
-    const indicator = container.querySelector('.repeat-indicator') as HTMLElement
-    expect(indicator).toBeInTheDocument()
-    expect(indicator.tagName).toBe('OUTPUT')
-    expect(indicator).toHaveRole('status')
-    expect(indicator.getAttribute('aria-label')).toContain('weekly')
+  it.each([
+    ['in an embed', { readOnly: true, onShowProperties: vi.fn() }],
+    ['where no properties open', {}],
+  ])('is the repeat rule as text %s, and no status that is announced', (_, overrides) => {
+    const { container } = renderMetadata({
+      ...makeMetaProps({ properties: [{ key: 'repeat', value: 'weekly' }] }),
+      ...overrides,
+    })
+    const chip = container.querySelector('.repeat-indicator')
+    expect(chip?.querySelector('.sr-only')).toHaveTextContent('Repeats weekly')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   // A screen reader reads the rule the chip shows, never its raw syntax.
   it.each(['+1w', '.+3d', '++monthly'])(
     'names the repeat chip by the rule it shows (%s)',
     (rule) => {
-      const { container } = renderMetadata(
-        makeMetaProps({ properties: [{ key: 'repeat', value: rule }] }),
-      )
+      const { container } = renderMetadata({
+        ...makeMetaProps({ properties: [{ key: 'repeat', value: rule }] }),
+        onShowProperties: vi.fn(),
+      })
       const indicator = container.querySelector('.repeat-indicator') as HTMLElement
       expect(indicator.textContent).not.toBe(rule)
       expect(indicator.getAttribute('aria-label')).toBe(

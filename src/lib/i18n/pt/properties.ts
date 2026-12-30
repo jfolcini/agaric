@@ -218,7 +218,7 @@ export const properties: Record<string, string> = {
     'Esta consulta usa um filtro que não tem controle no construtor. Ela só pode ser editada como texto, no próprio bloco.',
   'property.drawerTitle': 'Propriedades do bloco',
   'property.drawerDescription':
-    'Veja, edite e adicione propriedades a este bloco (estado, prioridade, datas, campos personalizados).',
+    'Veja, edite e adicione propriedades a este bloco (datas, campos personalizados).',
   'property.loading': 'Carregando...',
   'property.noProperties': 'Nenhuma propriedade definida',
   'property.loadFailed': 'Não foi possível carregar as propriedades',

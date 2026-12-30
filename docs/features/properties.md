@@ -93,7 +93,7 @@ Five properties drive recurrence on a task:
 
 | Key | Meaning |
 | --- | --- |
-| `repeat` | The rule: an interval such as `+1w`, `+3d`, `daily`, `weekly`, `monthly` or `yearly`. A leading `+` (the default) shifts from the task's date, `.+` from the day you complete it, and `++` steps from the task's date until it lands after today, so missed occurrences don't pile up. |
+| `repeat` | The rule: an interval such as `+1w`, `+3d`, `daily`, `weekly`, `monthly` or `yearly`. A leading `+` (the default) shifts from the task's date, `.+` from the day you complete it, and `++` steps from the task's date until it lands after today, so missed occurrences don't pile up. Typed in words, *every 2 weeks* or what the chip says in the app's language, it is saved as the rule it means. |
 | `repeat-until` | The last day an occurrence can fall on. |
 | `repeat-count` | How many times the task repeats after the first occurrence. |
 | `repeat-seq` | With a `repeat-count`, how many repeats have happened so far. Set by the app. |
@@ -193,7 +193,7 @@ Inline lines follow the same rules as imported files:
   The "Blocked by" indicator on a task, and the warning on completing one, read `blocked_by` as a ref, so they show only where `blocked_by` is declared a ref.
 - If the key already has a value on the block, the line replaces it.
 - The line is removed as you leave the block, and the rest of the text is saved at once.
-  If its property is refused (a value that doesn't fit the type, a bad option or rule), the line comes back as literal text, and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
+  If its property is refused (a value that doesn't fit the type, a bad option or rule), the line comes back as literal text, and a single "Kept as text: …" toast names each such line (for a date, with how to write it; for a bad `repeat` rule, the toast says what is wrong with it).
 - A key with no value stays text.
 - The keys the app manages are never parsed inline, in any spelling; those lines stay literal.
   The list is `space`, `is_space`, `template`, `attachments`, `created_at`, `completed_at`, `repeat-seq` and `repeat-origin`.

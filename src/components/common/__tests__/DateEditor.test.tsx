@@ -90,6 +90,21 @@ describe('DateEditor', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
+  it.each(['no date', 'None'])('takes %j for Clear, where Clear is offered', async (text) => {
+    const user = userEvent.setup()
+    const { rerender } = render(<DateEditor value="2026-05-12" onPick={onPick} onClear={onClear} />)
+    await user.type(field(), text)
+    expect(screen.getByText('No date · Enter')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onClear).toHaveBeenCalledTimes(1)
+
+    rerender(<DateEditor value="2026-05-12" onPick={onPick} />)
+    await user.keyboard('{Enter}')
+    expect(parseError()).toBeInTheDocument()
+    expect(onClear).toHaveBeenCalledTimes(1)
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
   it('is ready for a word, says the day it reads and hands it over on Enter', async () => {
     const user = userEvent.setup()
     render(<DateEditor value="2026-05-12" onPick={onPick} />)

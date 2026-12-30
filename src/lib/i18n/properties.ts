@@ -373,7 +373,7 @@ export const properties: Record<string, string> = {
   // when properties fail to load.
   'property.drawerTitle': 'Block properties',
   'property.drawerDescription':
-    'View, edit and add properties for this block (state, priority, dates, custom fields).',
+    'View, edit and add properties for this block (dates, custom fields).',
   'property.loading': 'Loading...',
   'property.noProperties': 'No properties set',
   'property.loadFailed': 'Failed to load properties',

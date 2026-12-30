@@ -40,7 +40,7 @@ export interface DateEditorProps {
   /** The date it edits (YYYY-MM-DD), selected and in view in the calendar. */
   value: string | null
   onPick: (date: string) => void
-  /** Offers *Clear*. */
+  /** Offers *Clear*, and takes `no date` or `none` for it. */
   onClear?: (() => void) | undefined
 }
 
@@ -53,8 +53,11 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
   const [paused, setPaused] = useState<string>()
   const { schedule: judgeAfterPause } = useDebouncedCallback(setPaused)
   const typed = readDateField(text)
+  const clears =
+    onClear !== undefined &&
+    ['no date', 'none', t('agenda.noDate').toLowerCase()].includes(text.trim().toLowerCase())
   const typedDay = parseISODate(typed ?? '')
-  const unreadable = typed === null && text.trim() !== '' && paused === text
+  const unreadable = typed === null && !clears && text.trim() !== '' && paused === text
   const ownDay = parseISODate(value ?? '')
   const [month, setMonth] = useState(() => ownDay ?? new Date())
   // A phone's keyboard would cover the last weeks of the month, so there the
@@ -91,7 +94,8 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return
           e.preventDefault()
-          if (typed === null) setPaused(text)
+          if (clears) onClear()
+          else if (typed === null) setPaused(text)
           else onPick(typed)
         }}
         aria-label={t('dateChip.inputLabel')}
@@ -102,9 +106,11 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
       />
       {/* As high without a word in it, so nothing moves while a date is typed. */}
       <div className="mt-1.5 h-4 text-xs coarse:h-5 coarse:text-sm">
-        {typedDay && (
+        {(typedDay || clears) && (
           <p className="truncate text-muted-foreground">
-            {t('datePicker.typed', { date: formatDateDisplay(typedDay) })}
+            {t('datePicker.typed', {
+              date: typedDay ? formatDateDisplay(typedDay) : t('agenda.noDate'),
+            })}
           </p>
         )}
         {unreadable && (
