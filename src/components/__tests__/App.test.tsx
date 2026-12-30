@@ -1657,13 +1657,16 @@ describe('App', () => {
     const variant = () => screen.getByTestId('in-page-find-stub').getAttribute('data-variant')
     afterEach(() => act(() => useInPageFindStore.getState().close()))
 
-    it('is the header on a desktop, over the page in focus mode', async () => {
+    it('is in the scroller on a desktop, in focus mode too', async () => {
       render(<App />, { wrapper: FocusModeProvider })
       await screen.findByRole('combobox', { name: /Switch space/ })
       act(() => useInPageFindStore.getState().open$())
-      expect(variant()).toBe('header')
+      expect(variant()).toBe('pane')
+      expect(document.getElementById('main-content')).toContainElement(
+        screen.getByTestId('in-page-find-stub'),
+      )
       act(() => void window.dispatchEvent(new Event(TOGGLE_FOCUS_MODE_EVENT)))
-      expect(variant()).toBe('overlay')
+      expect(variant()).toBe('pane')
     })
 
     it('is over the page on a phone', async () => {
