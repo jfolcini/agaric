@@ -283,17 +283,17 @@ test('Alt+F10 goes to the bar in page mode too, and Esc back to the text @editor
   await expect(text).toBeFocused()
 })
 
-test('the ring of a link in a line of History is whole @pages', async ({ page }) => {
+test('the ring of a tag in a line of History is whole @pages', async ({ page }) => {
   const [first] = await seedSearchBlocks(page, [{ content: 'Before' }])
   await ipc(page, 'edit_block', {
     blockId: first,
-    toText: `Ask [[${SEED_IDS.PAGE_PROJECTS}]] first`,
+    toText: `Ask #[${SEED_IDS.TAG_WORK}] first`,
   })
   await navigateToView(page, 'History')
-  const link = page.locator('.history-item-preview .block-link-chip').first()
+  const tag = page.locator('.history-item-preview .tag-ref-chip').first()
   await page.keyboard.press('Shift')
-  await link.focus()
-  // The line clips what stands out of it, so the 3 px ring starts 3 px inside the link.
-  await expect(link).toHaveCSS('outline', /3px solid/)
-  await expect(link).toHaveCSS('outline-offset', '-3px')
+  await tag.focus()
+  // The line clips what stands out of it, so the 3 px ring starts 3 px inside the tag.
+  await expect(tag).toHaveCSS('outline', /3px solid/)
+  await expect(tag).toHaveCSS('outline-offset', '-3px')
 })
