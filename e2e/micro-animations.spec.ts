@@ -60,10 +60,10 @@ function started(el: Locator): Promise<string[]> {
   )
 }
 
-async function openDeleteRow(page: Page): Promise<Locator> {
+async function openTrashRow(page: Page): Promise<Locator> {
   await openPage(page, 'Getting Started')
   await page.getByRole('button', { name: 'Page actions', exact: true }).click()
-  const row = activeMenu(page).getByRole('menuitem', { name: /^Delete/ })
+  const row = activeMenu(page).getByRole('menuitem', { name: 'Move to Trash' })
   await expect(row).toBeVisible()
   await afterFrame(page)
   return row
@@ -86,10 +86,10 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     await expect.poll(() => started(view)).toEqual(['view-appear', 'view-appear'])
   })
 
-  test("the bin's lid lifts while Delete is pointed at, and rests again after @pages", async ({
+  test("the bin's lid lifts while Move to Trash is pointed at, and rests again after @pages", async ({
     page,
   }) => {
-    const row = await openDeleteRow(page)
+    const row = await openTrashRow(page)
     const lid = row.locator('svg path[d="M3 6h18"]')
     await expect.poll(() => turn(lid), 'at rest').toBe(0)
     await row.hover()
@@ -101,7 +101,7 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
   test("a sidebar row's icon moves at half the pace of the same icon elsewhere @pages", async ({
     page,
   }) => {
-    const row = await openDeleteRow(page)
+    const row = await openTrashRow(page)
     const lidTime = (el: Locator) =>
       el
         .locator('svg path[d="M3 6h18"]')
@@ -119,8 +119,8 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     )
   })
 
-  test("the bin's lid lifts when the keyboard reaches Delete @pages", async ({ page }) => {
-    const row = await openDeleteRow(page)
+  test("the bin's lid lifts when the keyboard reaches Move to Trash @pages", async ({ page }) => {
+    const row = await openTrashRow(page)
     const lid = row.locator('svg path[d="M3 6h18"]')
     await page.keyboard.press('End')
     await expect(row).toBeFocused()
