@@ -33,7 +33,7 @@ const EDGE_SPEED = 0.9
 /** How long it takes to get up to speed: a drag that only starts near the edge moves nothing. */
 export const EDGE_RAMP_MS = 400
 
-/** How fast, and which way, the view moves on under a drag held at `p` near `viewport`'s edge. */
+/** How fast, and which way, the view moves on under a drag held near `viewport`'s edge. */
 export function edgeSpeed(
   viewport: HTMLElement,
   { clientX, clientY }: { clientX: number; clientY: number },

@@ -1,4 +1,4 @@
-# Session 5552 — The canvas keeps its place, and a drag its card
+# Session 5554 — The canvas keeps its place, and a drag its card
 
 The canvas half of #8051, the lesser findings of the 1.1.2 UX review on graph and canvas. Copy and paste of cards and the guide lines are large and stay open there.
 
