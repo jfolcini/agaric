@@ -22,6 +22,7 @@ import { __resetImportRunnerForTests } from '@/components/settings/useImportRunn
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -111,6 +112,7 @@ beforeEach(() => {
       return withOps(def)
     },
     list_import_merges: (args) => listImportMerges(args),
+    list_all_pages_in_space: () => [],
     list_all_tags_in_space: () => [],
     batch_resolve: () => [],
     pick_mirror_folder: () => pickMirrorFolder(),
@@ -188,6 +190,40 @@ describe.each([
     ])
     expect(Object.fromEntries(pages)).toEqual({ SPACE: ['Inbox', 'Projects/Plan'] })
     expect(inputClick).not.toHaveBeenCalled()
+  })
+
+  it('on desktop asks for the folder again on Retry, also once the card is gone', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(card)
+    mockImportMarkdown.mockRejectedValueOnce({ kind: 'validation', message: 'the disk is full' })
+    await user.click(screen.getByTestId(buttonId))
+    await waitFor(() => expect(notified.retry).toHaveBeenCalledOnce())
+    unmount()
+
+    const [, retry] = notified.retry.mock.calls[0] as [string, () => void]
+    await act(async () => retry())
+
+    await waitFor(() => expect(pickMirrorFolder).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(pages.get('SPACE')).toEqual(['Projects/Plan', 'Inbox', 'Projects/Plan']),
+    )
+  })
+
+  it('on a phone opens its own folder input on Retry', async () => {
+    render(card)
+    const input = screen.getByTestId(inputId) as HTMLInputElement
+    const inputClick = vi.spyOn(input, 'click')
+    mockImportMarkdown.mockRejectedValueOnce({ kind: 'validation', message: 'the disk is full' })
+    Object.defineProperty(input, 'files', { value: [file('- a', 'a.md'), file('- b', 'b.md')] })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await waitFor(() => expect(notified.retry).toHaveBeenCalledOnce())
+
+    const [, retry] = notified.retry.mock.calls[0] as [string, () => void]
+    retry()
+
+    expect(inputClick).toHaveBeenCalledOnce()
   })
 
   it('on desktop does nothing when the pick is cancelled', async () => {
@@ -312,7 +348,7 @@ describe('ImportSection vault restore', () => {
     await user.click(within(dialog).getByRole('button', { name: t('data.importVaultConfirm') }))
 
     const result = await screen.findByTestId('import-result')
-    expect(result).toHaveTextContent(t('data.importResultFilesTitle', { count: 2 }))
+    expect(result).toHaveTextContent(t('data.importResultPages', { count: 2 }))
     expect(spaces.map(({ id, name }) => [id, name])).toEqual([
       ['SPACE', 'Personal'],
       ['WORK', 'Work'],
@@ -466,5 +502,57 @@ describe('ImportSection vault restore', () => {
 
     expect(await screen.findByTestId('import-result-cancelled')).toBeInTheDocument()
     expect(pages.size).toBe(0)
+  })
+})
+
+describe('ImportSection result', () => {
+  it('says a folder of .zip files holds nothing to import, and how to open one', async () => {
+    render(card)
+
+    await pick([file('PK', 'Export-1.zip'), file('PK', 'Export-2.zip')])
+
+    const result = await screen.findByTestId('import-result')
+    expect(within(result).getByTestId('import-result-error')).toHaveTextContent(
+      t('data.importNoContent'),
+    )
+    expect(within(result).getByTestId('import-result-details')).toHaveAttribute('open')
+    expect(
+      within(result)
+        .getAllByTestId('import-warning-item')
+        .map((li) => li.textContent),
+    ).toEqual([t('data.importZipSkipped', { count: 2 })])
+    expect(screen.queryByTestId('import-view-button')).toBeNull()
+    expect(await axe(result)).toHaveNoViolations()
+  })
+
+  it('counts pages, names the file of each warning, and opens Pages after several files', async () => {
+    const user = userEvent.setup()
+    mockImportMarkdown.mockImplementation((_content: string, path: string) =>
+      Promise.resolve({
+        page_title: path,
+        page_id: path,
+        blocks_created: 2,
+        properties_set: 1,
+        collapsed: [],
+        warnings: [`odd line in ${path.length}`],
+        anchors: [],
+        deferred: [],
+        merged: null,
+      }),
+    )
+    render(card)
+
+    await pick([file('- a', 'a.md'), file('- b', 'sub/b.md')])
+
+    const result = await screen.findByTestId('import-result')
+    expect(result).toHaveTextContent('Imported 2 pages, 4 blocks, 2 properties')
+    expect(
+      within(result)
+        .getAllByTestId('import-warning-item')
+        .map((li) => li.textContent),
+    ).toEqual(['a.md: odd line in 4', 'sub/b.md: odd line in 8'])
+    useNavigationStore.setState({ currentView: 'settings' })
+    await user.click(screen.getByTestId('import-view-button'))
+    expect(useNavigationStore.getState().currentView).toBe('pages')
   })
 })

@@ -45,6 +45,8 @@ export const canvas: Record<string, string> = {
   'canvas.noConnections': 'Sin conexiones',
   'canvas.openInOutline': 'Abrir en la vista Bloques',
   'canvas.editInOutline': 'Editar en la vista Bloques',
+  'canvas.selectMore': 'Seleccionar más',
+  'canvas.selectMoreHint': 'Toca tarjetas para añadirlas. Toca el lienzo vacío para terminar.',
   'canvas.deleteHint':
     'Mueve las tarjetas seleccionadas a la Papelera, con los bloques anidados en ellas',
   'canvas.nested_one': '+{{count}} anidado',
