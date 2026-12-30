@@ -224,9 +224,14 @@ export async function blurEditors(page: Page) {
  */
 export async function outlastUndoGroup(page: Page): Promise<void> {
   await settleBackend(page)
-  const landed = Date.now()
+  await passUndoGroupWindow()
+}
+
+/** The window alone, for a test that holds an answer back. */
+export async function passUndoGroupWindow(): Promise<void> {
+  const from = Date.now()
   await expect
-    .poll(() => Date.now() - landed, { intervals: [100] })
+    .poll(() => Date.now() - from, { intervals: [100] })
     .toBeGreaterThan(UNDO_GROUP_WINDOW_MS)
 }
 
