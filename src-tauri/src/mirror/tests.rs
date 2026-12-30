@@ -297,13 +297,7 @@ async fn a_missing_marker_pauses_the_mirror_until_it_is_back() {
 
     fx.tick().await;
     assert!(!fx.root.join("TestSpace").exists(), "no folder is created");
-    let paused = fx.status().await.paused;
-    assert!(
-        paused.as_ref().is_some_and(
-            |why| why.contains("no .agaric-mirror marker") && why.contains("put the file back")
-        ),
-        "the status says why, and the way out: {paused:?}"
-    );
+    assert_eq!(fx.status().await.paused, Some(Pause::MarkerMissing));
 
     store::write_marker(&fx.root, DEV).unwrap();
     fx.tick().await;
@@ -321,13 +315,7 @@ async fn a_missing_folder_pauses_the_mirror_and_is_never_created() {
 
     assert!(!fx.root.exists(), "the folder is not created again");
     let status = fx.status().await;
-    assert!(
-        status
-            .paused
-            .as_ref()
-            .is_some_and(|why| why.contains("missing")),
-        "{status:?}"
-    );
+    assert_eq!(status.paused, Some(Pause::FolderMissing));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -803,12 +791,7 @@ async fn a_marker_naming_another_device_pauses_the_mirror() {
     assert_eq!(fx.read(ALPHA), written, "nothing is written");
     assert_eq!(fx.read(BETA), None, "nor created");
     let status = fx.status().await;
-    assert!(
-        status.paused.as_ref().is_some_and(
-            |why| why.contains("another device") && why.contains("choose an empty folder")
-        ),
-        "{status:?}"
-    );
+    assert_eq!(status.paused, Some(Pause::OtherDevice));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1248,7 +1231,7 @@ impl Fx {
     }
 
     async fn paused_as_older(&self) -> bool {
-        self.status().await.paused.as_deref() == Some(BEHIND)
+        self.status().await.paused == Some(Pause::Behind)
     }
 
     /// Alpha and Beta written to the folder, then the vault restored from a
@@ -1656,7 +1639,7 @@ async fn a_restore_from_a_snapshot_pauses_the_mirror_and_costs_the_folder_no_fil
 
     fx.ticks().await;
     newer.assert_kept(&fx, "paused, the mirror removes and writes nothing");
-    assert_eq!(fx.status().await.paused.as_deref(), Some(RESTORED_PAUSE));
+    assert_eq!(fx.status().await.paused, Some(Pause::Restored));
 
     // The folder chosen again.
     set_mirror_folder_inner(&fx.pool, DEV, &fx.state, Some(path_string(&fx.root)), true)

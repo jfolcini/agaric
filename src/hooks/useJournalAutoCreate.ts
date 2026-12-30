@@ -5,6 +5,7 @@ import { commands } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { isPageCovered } from '@/stores/back-handlers'
 
 interface UseJournalAutoCreateOptions {
   loading: boolean
@@ -123,7 +124,7 @@ export function useJournalAutoCreate({
       if (spaceId == null) return
       const dateStr = formatDate(currentDate)
       if (createdPages.has(dateStr)) return
-      if (isEditableTarget(e.target)) return
+      if (isEditableTarget(e.target) || isPageCovered()) return
       // Enter on a focused control is its activation; claiming it swallows the click.
       // On a block row it edits that block.
       if (

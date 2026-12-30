@@ -28,6 +28,7 @@ import { t } from '@/lib/i18n'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
@@ -103,10 +104,10 @@ export async function pasteFromClipboard(anchorId: string): Promise<void> {
 
 export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCopy['copy']): void {
   useEffect(() => {
-    /** The selection, if this tree's page holds its last block and `event` is not a field's. */
+    /** The selection, if this tree's page holds its last block and `event` is not a field's or a window's. */
     const ownSelection = (event: Event): string[] | null => {
       const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
-      if (focusedBlockId !== null || isEditableTarget(event.target)) return null
+      if (focusedBlockId !== null || isEditableTarget(event.target) || isPageCovered()) return null
       return storeOwnsBlock(pageStore, selectedBlockIds.at(-1) ?? null) ? selectedBlockIds : null
     }
     const anchorOf = (selected: readonly string[]): string =>

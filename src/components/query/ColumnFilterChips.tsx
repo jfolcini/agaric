@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { dateWordLabel, OP_LABELS } from '@/components/query/ColumnFilterForm'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { FilterPill } from '@/components/ui/filter-pill'
@@ -13,12 +14,14 @@ import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
-function valuesText({ op, values }: ColumnFilter, t: TFunction): string {
+function valuesText({ column, op, values }: ColumnFilter, t: TFunction): string {
   if (op === 'within') return values.map((word) => t(dateWordLabel(word))).join()
   const shown = values.map((value) =>
-    (op === 'on' || op === 'before' || op === 'after' || op === 'during') && isIsoDate(value)
-      ? formatCompactDate(value)
-      : value,
+    column === 'priority'
+      ? priorityLabel(value)
+      : (op === 'on' || op === 'before' || op === 'after' || op === 'during') && isIsoDate(value)
+        ? formatCompactDate(value)
+        : value,
   )
   if (op === 'between' || op === 'during') {
     return t('queryResult.filter.range', { from: shown[0], to: shown[1] })

@@ -62,7 +62,7 @@
 
 import { ChevronRight, Home, MoreHorizontal } from 'lucide-react'
 import type * as React from 'react'
-import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { menuRowVariants } from '@/components/ui/menu-row'
@@ -251,84 +251,11 @@ interface OverflowPopoverProps {
 
 function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.ReactElement {
   const [open, setOpen] = useState(false)
-  // Perf 18: avoid an inline arrow per item in `.map()` (defeats memoization
-  // of the popover content on every re-render). We use event delegation:
-  // a single stable `onClick` lives on the list container, reads the
-  // `data-breadcrumb-overflow-item` attribute already on each button, looks
-  // up the matching item, and dispatches its `onSelect`.
-  // Mirrored from a layout effect with no dep array — refreshed on every
-  // commit, before any passive effect or user event can read it.
-  const itemsRef = useRef(items)
-  useLayoutEffect(() => {
-    itemsRef.current = items
-  })
   const listRef = useRef<HTMLDivElement | null>(null)
-  const handleListClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement | null
-    const button = target?.closest<HTMLElement>('[data-breadcrumb-overflow-item]')
-    if (!button) return
-    const key = button.dataset['breadcrumbOverflowItem']
-    if (!key) return
-    const item = itemsRef.current.find((it) => (it.testId ?? it.id) === key)
-    item?.onSelect?.()
-    setOpen(false)
+  const handleOpenAutoFocus = useCallback((event: Event) => {
+    event.preventDefault()
+    listRef.current?.querySelector('button')?.focus()
   }, [])
-  const getMenuItems = useCallback((): HTMLButtonElement[] => {
-    const list = listRef.current
-    if (!list) return []
-    return Array.from(
-      list.querySelectorAll<HTMLButtonElement>('button[data-breadcrumb-overflow-item]'),
-    )
-  }, [])
-  // APG menu pattern: focus moves to the first menuitem when the menu
-  // opens (Radix would otherwise focus the first tabbable inside the content).
-  const handleOpenAutoFocus = useCallback(
-    (event: Event) => {
-      event.preventDefault()
-      getMenuItems()[0]?.focus()
-    },
-    [getMenuItems],
-  )
-  // APG menu pattern: ArrowDown / ArrowUp rove focus across the
-  // menuitems (wrapping); Home / End jump to the first / last. The toolbar's
-  // ArrowLeft/ArrowRight handler can't reach these — the popover content is
-  // portaled and it only queries `data-breadcrumb-crumb` anyway.
-  const handleListKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const buttons = getMenuItems()
-      if (buttons.length === 0) return
-      const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      let next: number
-      switch (event.key) {
-        case 'ArrowDown': {
-          next = current < 0 ? 0 : (current + 1) % buttons.length
-          break
-        }
-        case 'ArrowUp': {
-          next = current < 0 ? buttons.length - 1 : (current - 1 + buttons.length) % buttons.length
-          break
-        }
-        case 'Home': {
-          next = 0
-          break
-        }
-        case 'End': {
-          next = buttons.length - 1
-          break
-        }
-        default: {
-          return
-        }
-      }
-      event.preventDefault()
-      // React portals bubble events through the REACT tree, not the DOM tree
-      // — without this, Home/End would also reach the toolbar's roving-focus
-      // handler and yank focus back out to a toolbar crumb.
-      event.stopPropagation()
-      buttons[next]?.focus()
-    },
-    [getMenuItems],
-  )
   return (
     <div className="flex shrink-0 items-center" data-slot="breadcrumb-overflow">
       <Popover open={open} onOpenChange={setOpen}>
@@ -359,8 +286,6 @@ function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.Reac
             role="menu"
             aria-label={ariaLabel}
             tabIndex={-1}
-            onClick={handleListClick}
-            onKeyDown={handleListKeyDown}
           >
             {items.map((item) => (
               <button
@@ -368,8 +293,11 @@ function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.Reac
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
-                data-breadcrumb-overflow-item={item.testId ?? item.id}
                 className={cn(menuRowVariants(), 'text-xs text-muted-foreground')}
+                onClick={() => {
+                  item.onSelect?.()
+                  setOpen(false)
+                }}
               >
                 <TruncatedText>{item.label}</TruncatedText>
               </button>
