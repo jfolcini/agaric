@@ -286,7 +286,7 @@ export const editor: Record<string, string> = {
   'suggestion.create': 'Créer',
   'suggestion.footer.navigate': '↑↓ naviguer',
   'suggestion.footer.select': '↵ ou ⇥ sélectionner',
-  'suggestion.footer.close': 'Esc pour fermer',
+  'suggestion.footer.close': 'Échap pour fermer',
   'link.opensInNewTab': '(s’ouvre dans un nouvel onglet)',
   'linkPreview.notFoundTag': '(introuvable)',
   'link.issueState.issueOpen': 'Ticket ouvert',

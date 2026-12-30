@@ -78,6 +78,7 @@ import { useTranslation } from 'react-i18next'
 
 import { moveToPickedPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
+import { writeAtJoin } from '@/components/block-tree/paste-into-block'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import {
   collectUncachedLinkIds,
@@ -88,7 +89,7 @@ import { useBlockNavigateToLink } from '@/components/block-tree/use-block-naviga
 import {
   cyclePriorityOnBlocks,
   setBlockPriority,
-  setPriorityOnBlocks,
+  setColumnOnBlocks,
   useBlockProperties,
 } from '@/components/block-tree/use-block-properties'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
@@ -122,6 +123,7 @@ import {
 import {
   type BlockPathPaste,
   caretAtJoin,
+  type Landed,
   landOnBlockPath,
   mapPaste,
   pasteAsText,
@@ -158,6 +160,7 @@ import {
 } from '@/editor/page-mode/remote-patch'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
+import { keepTypedDuringPaste, typeInto } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
@@ -602,10 +605,12 @@ function PageModeDocument({
       command: (item: PickerItem) => void
       /** `/attach`'s file: attached, as block mode's `/attach` attaches it, never put in the text. */
       attachPicked: (id: string, files: File[]) => void
-      /** The block menu's Turn into: a slash command, run on the block once it is saved. */
-      turnInto: (id: string, item: PickerItem) => void
+      /** The block menu's and the toolbar's Turn into: a slash command, run on the blocks once saved. */
+      turnInto: (ids: string[], item: PickerItem) => void
       /** The block menu's priority cycle on a selection, once its blocks are saved. */
       cyclePriorities: (ids: string[]) => void
+      /** The toolbar's date buttons on a selection: the picker, once its blocks are saved. */
+      openDatesPicker: (ids: string[], mode: 'due' | 'schedule') => void
       /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
       openMoveToPage: (ids: string[]) => void
       moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
@@ -620,7 +625,9 @@ function PageModeDocument({
     cyclePriority: () => {},
     setPriority: () => {},
     setPriorities: () => {},
+    duplicate: () => {},
     openDatePicker: () => {},
+    openDatesPicker: () => {},
     openDateLinkPicker: () => {},
     openPropertyDrawer: () => {},
     propertiesEdited: () => {},
@@ -721,6 +728,7 @@ function PageModeDocument({
         setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
         setPriorities: (ids: string[], level: '1' | '2' | '3') =>
           actions.current.setPriorities(ids, level),
+        duplicate: (ids: string[]) => actions.current.duplicate(ids),
         openDatePicker: (id: string, mode: 'due' | 'schedule') =>
           actions.current.openDatePicker(id, mode),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
@@ -796,6 +804,7 @@ function PageModeDocument({
     openDatePickerFor,
     handleDatePick,
     datePickerValue,
+    datePickerForSeveral,
     clearPickerDate,
   } = datePicker
   const slash = usePageSlashCommands({
@@ -831,15 +840,15 @@ function PageModeDocument({
   const cyclePriority = useEffectEvent((id: string, next?: PriorityStep) =>
     handleTogglePriority(id, next),
   )
-  const openDatePicker = useEffectEvent((id: string, mode: 'due' | 'schedule') =>
-    openDatePickerFor(id, mode),
+  const openDatePicker = useEffectEvent((ids: string | string[], mode: 'due' | 'schedule') =>
+    openDatePickerFor(ids, mode),
   )
   const openDateLinkPicker = useEffectEvent(() => {
     setDatePickerMode('date')
     setDatePickerOpen(true)
   })
   const createPage = useEffectEvent((title: string) => resolve.onCreatePage(title))
-  const runCommand = useEffectEvent((id: string, item: PickerItem) => slash.run(id, item))
+  const runCommand = useEffectEvent((ids: string[], item: PickerItem) => slash.run(ids, item))
 
   // The on-screen keyboard opening shrinks the window over the line being edited
   // (block mode: `useScrollIntoViewOnFocus`).
@@ -1126,11 +1135,12 @@ function PageModeDocument({
     }
     // Pastes on their way through `paste_blocks`, each kept on the range it was pasted over.
     const onBlockPath = new Set<BlockPathPaste>()
-    const runAfterSave = (id: string, item: PickerItem): void => {
-      void afterSave(id, async () => {
+    const runAfterSave = (ids: string[], item: PickerItem): void => {
+      void afterSaveAll(ids, async (saved) => {
         running = true
         try {
-          await runCommand(id, item)
+          // One undo entry for what it writes to several.
+          await holdUndoWhile(pageId, () => runCommand(saved, item))
         } finally {
           running = false
         }
@@ -1154,9 +1164,29 @@ function PageModeDocument({
         void afterSave(id, () => setBlockPriority(pageStore, pageId, id, level)),
       setPriorities: (ids, level) =>
         void afterSaveAll(ids, async (saved) => {
-          await setPriorityOnBlocks(pageStore, pageId, saved, () => level)
+          await setColumnOnBlocks(pageStore, pageId, saved, 'priority', () => level)
         }),
+      duplicate: (ids) => {
+        // As in `pasteOnBlockPath`.
+        readAgain()
+        void afterSaveAll(ids, async (saved) => {
+          const { duplicateBlock, pasteBlocks } = pageStore.getState()
+          const [id, ...more] = saved as [string, ...string[]]
+          if (more.length === 0) await duplicateBlock(id)
+          else {
+            const text = unwrap(await commands.getBlocksSource(saved, true))
+            await pasteBlocks(more.at(-1) as string, { kind: 'blocks', text, cut: [] })
+          }
+          save.writes += 1
+          await bringIn(pageStore.getState().blocks, undefined, {})
+        })
+      },
       openDatePicker,
+      openDatesPicker: (ids, mode) =>
+        void afterSaveAll(ids, (saved) => {
+          openDatePicker(saved, mode)
+          return Promise.resolve()
+        }),
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.
       openPropertyDrawer: (id) =>
@@ -1264,10 +1294,10 @@ function PageModeDocument({
         const id = cursorBlock()
         if (id === null) return
         if (runsAtOnce(item.id)) {
-          void runCommand(id, item)
+          void runCommand([id], item)
           return
         }
-        runAfterSave(id, item)
+        runAfterSave([id], item)
       },
       turnInto: runAfterSave,
       openMoveToPage: setMovingIds,
@@ -1294,19 +1324,30 @@ function PageModeDocument({
         // First what another device wrote: this paste's undo is not to take it back.
         readAgain()
         let ran = false
+        let landed: Landed | null = null
+        const kept = keepTypedDuringPaste(editor.view)
         void afterSave(paste.blockId, async () => {
           ran = true
-          const landed = await landOnBlockPath(editor.view, paste, pageStore.getState().pasteBlocks)
+          landed = await landOnBlockPath(editor.view, paste, pageStore.getState().pasteBlocks)
           if (landed === null || editor.isDestroyed) return
           // A write: the rows `pasteBlocks` set before its reload, queued for `bringIn`, are stale.
           save.writes += 1
           // The store holds the page as the paste left it (`pasteBlocks` reads it again).
           await bringIn(pageStore.getState().blocks, undefined, { over: paste.over })
-          if (!editor.isDestroyed) caretAtJoin(editor.view, paste, landed)
-        }).then(() => {
+          if (!editor.isDestroyed) caretAtJoin(editor.view, paste, landed, kept())
+        }).then(async () => {
           onBlockPath.delete(paste)
+          const typed = kept()
+          if (editor.isDestroyed) {
+            // The page was closed before the save ahead of the paste had answered.
+            const { pasteBlocks } = pageStore.getState()
+            if (!ran) landed = { ids: await pasteBlocks(paste.blockId, paste.input), after: '' }
+            writeAtJoin(pageStore, landed?.ids.at(-1) ?? paste.blockId, landed?.after ?? '', typed)
+            return
+          }
           // The block was gone, or its save failed: the text goes in here, not lost.
           if (!ran) pasteAsText(editor.view, paste)
+          typeInto(editor.view, typed)
         })
       },
     }
@@ -1581,6 +1622,7 @@ function PageModeDocument({
           <BlockDatePicker
             mode={datePickerMode}
             value={datePickerValue}
+            clearable={datePickerForSeveral}
             onSelect={(day) => {
               if (day === undefined) return
               // Closes now: the pick waits its turn behind the saves, and

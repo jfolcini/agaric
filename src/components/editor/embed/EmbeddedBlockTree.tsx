@@ -46,7 +46,7 @@ import { BlockMetadataRow } from '@/components/editor/BlockInlineControls'
 import { useEmbedRenderer } from '@/components/editor/embed/embed-renderer'
 import { useEmbedRowEditor } from '@/components/editor/embed/embed-row-editor-context'
 import { ListMarker } from '@/components/editor/ListMarker'
-import { ListMarkerProvider } from '@/components/editor/ListMarkerContext'
+import { ListMarkerProvider, type ListMarkerValue } from '@/components/editor/ListMarkerContext'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { isRowClick } from '@/components/ui/list-item'
@@ -150,37 +150,44 @@ function EmbeddedRowList({
   // Inside the SOURCE page's provider: the tick writes through the store of
   // the page that owns the block, which mirrors it to every view of that page.
   const { handleSetTodo } = useBlockProperties()
+  // For the row being edited, which draws its marker in the editor.
+  const markers = useMemo<ListMarkerValue>(
+    () => ({ styleOf: (id) => listStyles.get(id) ?? 'none', ordinalOf: (id) => ordinals.get(id) }),
+    [listStyles, ordinals],
+  )
 
   return (
-    <ul className="embed-tree list-none m-0 p-0" data-testid="embed-tree">
-      {rows.map((row) => {
-        const aria = siblingAria.get(row.id)
-        return (
-          <li
-            key={row.id}
-            data-embed-block-id={row.id}
-            // Host-relative: the container sits one level below the host row,
-            // and the re-based depth counts from there.
-            aria-level={baseAriaLevel + 1 + row.depth}
-            aria-setsize={aria?.setsize}
-            aria-posinset={aria?.posinset}
-            className="list-none m-0 p-0"
-            style={{ paddingLeft: `calc(var(--indent-width) * ${row.depth})` }}
-          >
-            <EmbeddedRow
-              row={row}
-              baseAriaLevel={baseAriaLevel + 1 + row.depth}
-              onNavigate={onNavigate}
-              unlocked={unlocked}
-              properties={blockProperties[row.id]}
-              listStyle={listStyles.get(row.id) ?? 'none'}
-              listOrdinal={ordinals.get(row.id)}
-              onSetTodo={handleSetTodo}
-            />
-          </li>
-        )
-      })}
-    </ul>
+    <ListMarkerProvider value={markers}>
+      <ul className="embed-tree list-none m-0 p-0" data-testid="embed-tree">
+        {rows.map((row) => {
+          const aria = siblingAria.get(row.id)
+          return (
+            <li
+              key={row.id}
+              data-embed-block-id={row.id}
+              // Host-relative: the container sits one level below the host row,
+              // and the re-based depth counts from there.
+              aria-level={baseAriaLevel + 1 + row.depth}
+              aria-setsize={aria?.setsize}
+              aria-posinset={aria?.posinset}
+              className="list-none m-0 p-0"
+              style={{ paddingLeft: `calc(var(--indent-width) * ${row.depth})` }}
+            >
+              <EmbeddedRow
+                row={row}
+                baseAriaLevel={baseAriaLevel + 1 + row.depth}
+                onNavigate={onNavigate}
+                unlocked={unlocked}
+                properties={blockProperties[row.id]}
+                listStyle={listStyles.get(row.id) ?? 'none'}
+                listOrdinal={ordinals.get(row.id)}
+                onSetTodo={handleSetTodo}
+              />
+            </li>
+          )
+        })}
+      </ul>
+    </ListMarkerProvider>
   )
 }
 
@@ -232,11 +239,6 @@ function EmbeddedRow({
   const focusedBlockId = useBlockStore((s) => s.focusedBlockId)
   const setFocused = useBlockStore((s) => s.setFocused)
   const isFocused = focusedBlockId === row.id
-  // The editor reads its marker from here; the host page does not know this row's.
-  const listMarker = useMemo(
-    () => ({ styleOf: () => listStyle, ordinalOf: () => listOrdinal }),
-    [listStyle, listOrdinal],
-  )
   // No `!renderNested` term: the nested-embed branch returns below, so every
   // read of `editable` already runs with `renderNested === false`.
   const editable = unlocked && renderRow != null
@@ -270,26 +272,24 @@ function EmbeddedRow({
   if (editable && isFocused) {
     return (
       <div className={ROW_CLASS}>
-        <ListMarkerProvider value={listMarker}>
-          <EmbeddedRowBody
-            row={row}
-            properties={properties}
-            listStyle={listStyle}
-            listOrdinal={listOrdinal}
-            onSetTodo={onSetTodo}
-            editing
-          >
-            {renderRow({
-              blockId: row.id,
-              content,
-              onNavigate,
-              resolveBlockTitle: resolvers?.resolveBlockTitle,
-              resolveTagName: resolvers?.resolveTagName,
-              resolveBlockStatus: resolvers?.resolveBlockStatus,
-              resolveTagStatus: resolvers?.resolveTagStatus,
-            })}
-          </EmbeddedRowBody>
-        </ListMarkerProvider>
+        <EmbeddedRowBody
+          row={row}
+          properties={properties}
+          listStyle={listStyle}
+          listOrdinal={listOrdinal}
+          onSetTodo={onSetTodo}
+          editing
+        >
+          {renderRow({
+            blockId: row.id,
+            content,
+            onNavigate,
+            resolveBlockTitle: resolvers?.resolveBlockTitle,
+            resolveTagName: resolvers?.resolveTagName,
+            resolveBlockStatus: resolvers?.resolveBlockStatus,
+            resolveTagStatus: resolvers?.resolveTagStatus,
+          })}
+        </EmbeddedRowBody>
       </div>
     )
   }

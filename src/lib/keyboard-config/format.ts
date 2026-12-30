@@ -1,3 +1,7 @@
+import type { TFunction } from 'i18next'
+
+import { t as translate } from '@/lib/i18n'
+import { localKeys } from '@/lib/keyboard-config/key-names'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMac } from '@/lib/platform'
 
@@ -17,12 +21,17 @@ const MAC_MODIFIER_GLYPHS: Record<string, string> = {
   Shift: '⇧',
 }
 
-/** One alternative (`Ctrl + Shift + Arrow Up`) as this platform writes it. */
-export function formatChord(chord: string): string {
+/** One alternative (`Ctrl + Shift + Arrow Up`) as this platform and the app's language write it. */
+export function formatChord(chord: string, t: TFunction = translate): string {
   const mac = isMac()
   return chord
     .split(' + ')
-    .map((token) => ARROW_GLYPHS[token] ?? (mac ? MAC_MODIFIER_GLYPHS[token] : undefined) ?? token)
+    .map(
+      (token) =>
+        ARROW_GLYPHS[token] ??
+        (mac ? MAC_MODIFIER_GLYPHS[token] : undefined) ??
+        localKeys(token, t),
+    )
     .join(mac ? '' : '+')
 }
 

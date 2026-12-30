@@ -1191,6 +1191,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
         makePageHeading({ id: 'P2', content: 'Project/API' }),
         // No path reads back as this title, so recording it would retitle nothing.
         makePageHeading({ id: 'P3', content: 'Q1 / Q2' }),
+        makePageHeading({ id: 'P4', content: 'Links/https://example.com' }),
       ],
       export_page_markdown: () => '- body\n',
     })
@@ -1211,7 +1212,10 @@ describe('the space file and the title line (#6277 decision 8)', () => {
         // The flag, written only on a key that holds several values.
         { key: 'authors', value_type: 'text', options: null, multiple: true },
       ],
-      titles: { 'a_b.md': 'a:b' },
+      titles: {
+        'a_b.md': 'a:b',
+        'Links/https___example.com.md': 'Links/https://example.com',
+      },
     })
   })
 

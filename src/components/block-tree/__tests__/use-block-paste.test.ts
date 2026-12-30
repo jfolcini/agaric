@@ -10,6 +10,7 @@ import type { StoreApi } from 'zustand'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
+import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
 import { copyInFlight } from '@/lib/copy-in-flight'
@@ -120,6 +121,16 @@ beforeEach(() => {
 })
 
 describe('useBlockPaste', () => {
+  it('leaves cut and paste to a window over the page', () => {
+    const { pageStore } = setup(['B'])
+    const requests = stubSource()
+    openWindowOverPage()
+    expect(fireEvent.keyDown(document, { key: 'x', ctrlKey: true })).toBe(true)
+    expect(pasteEvent({ 'text/plain': 'words' }).defaultPrevented).toBe(false)
+    expect(requests).toEqual([])
+    expect(pageStore.__pasteBlocks).not.toHaveBeenCalled()
+  })
+
   it('Ctrl+X removes the selection roots and clears the selection only once the write resolves', async () => {
     const requests = stubSource()
     let finishWrite: () => void = () => {}
