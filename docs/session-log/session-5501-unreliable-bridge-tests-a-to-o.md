@@ -19,6 +19,7 @@ The rest were the tests:
 - `block-ref-picker`, `inner-links`, `editor-lifecycle`: visibility and counts read once.
 - `keys-in-blocks`: *Exit zoom* named two things while the zoom opened, and the later writes joined the undo group of the look inside when the run was quick.
 - `mirror-inbound`: it waited for one more pass of the mirror after the line was read in, but an idle mirror makes none, so it failed when the pass had ended first. It asks for the state itself, and `mirrorPassAfter` is gone.
+- `closing-gives-the-caret-back`, `canvas-open-at-card`, `insert-emoji`, `enter-merge-latency`: keys sent within a frame of the click that opens a line, before it had the caret. Each waits for the caret. `canvas-edit` sends them that early on purpose: the app keeps those once its editor is loaded.
 - `back-to-your-place`, *Week*: it counted the Saturday's tasks, among them the seed's own for tomorrow and yesterday, so it failed every Friday and Sunday. `agenda-advanced`, `features-coverage`, `agenda-every-task`: a month of four weeks, February 2027, has 28 cells, and its last day has no tomorrow in the grid. Found by running the share with the clock of the browser and of the bridge moved (libfaketime for the bridge, a `Date` of its own for the page) to 28 February and other days.
 
 Traps: tests that stop `page.clock` time out under `E2E_LATE_ANSWERS`, since the delay is a timer of the page. `undo_group_plan_seeks_the_attachment_ops_index_4335` holds a copy of the undo group's SQL.
