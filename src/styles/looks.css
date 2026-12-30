@@ -4,7 +4,7 @@
  * comes later and wins. A colour neither block names is Light's or Dark's own. */
 :root:where([data-look='spore']) {
   --font-note: var(--font-literata);
-  --marker-drop: calc(var(--agaric-font-size, 1rem) * 0.09);
+  --marker-drop: var(--literata-marker-drop);
   /* Not `none`, which would void the ring it shares a `box-shadow` with. */
   --elevation-resting: 0 0 #0000;
   --graph-node: oklch(0.6 0.04 65);
@@ -296,7 +296,7 @@
 }
 :root:where([data-note-font='literata']) {
   --font-note: var(--font-literata);
-  --marker-drop: calc(var(--agaric-font-size, 1rem) * 0.09);
+  --marker-drop: var(--literata-marker-drop);
 }
 :root:where([data-note-font='hyperlegible']) {
   --font-note: var(--font-hyperlegible);

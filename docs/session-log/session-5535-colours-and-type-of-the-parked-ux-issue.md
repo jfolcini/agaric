@@ -22,3 +22,4 @@ The first pull request of #8058: only what lives in the tokens and the styleshee
 ## Checks
 
 `theme-contrast.test.ts` gained the hovered and open row on their ground in every theme, with and without more contrast, the `link` button on page, card and dialog, and two dark tag colours; each is red on the old values. `gutter-alignment` is red without the drop, `motion-speed` without the toast's rule, `high-contrast-chip-focus` without the line.
+- The WebKit test of the gutter (`e2e-tauri/page-mode-reveal.e2e.ts`) holds the marks to the middle of the line too, and was red in CI. It picks Inter now, as its Playwright twins do.
