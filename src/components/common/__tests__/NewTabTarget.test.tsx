@@ -338,7 +338,7 @@ describe('NewTabTarget', () => {
         <NewTabTarget
           pageId="TARGET"
           title="Target page"
-          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          items={[{ label: 'Delete', tone: 'destructive', onSelect: onItem }]}
           newTabFirst
           menuTitle="Page actions"
         >
@@ -348,7 +348,27 @@ describe('NewTabTarget', () => {
       fireEvent.contextMenu(screen.getByRole('button', { name: 'Target page' }))
       const sheet = await screen.findByRole('dialog', { name: 'Page actions' })
       const rows = within(sheet).getAllByRole('button')
-      expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Tomorrow'])
+      expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Delete'])
+      // What the menu is about stands above its rows; the one that deletes is red.
+      const [name] = within(sheet).getAllByText('Target page')
+      expect(name).toBeVisible()
+      expect(rows.map((row) => row.classList.contains('text-destructive'))).toEqual([false, true])
+    })
+
+    it('has them alone on what is no page', async () => {
+      render(
+        <NewTabTarget
+          pageId={null}
+          title="Money"
+          items={[{ label: 'Rename', onSelect: onItem }]}
+          menuTitle="Folder actions"
+        >
+          <button type="button">Money</button>
+        </NewTabTarget>,
+      )
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Money' }))
+      const items = await screen.findAllByRole('menuitem')
+      expect(items.map((item) => item.textContent)).toEqual(['Rename'])
     })
 
     describe('held by a finger', () => {

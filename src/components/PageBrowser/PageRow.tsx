@@ -33,8 +33,8 @@ import {
   virtualRowStyle,
 } from '@/components/PageBrowser/folder-parts'
 import type { PageRowMenuPage } from '@/components/PageBrowser/usePageRowMenu'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { IconButton } from '@/components/ui/icon-button'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -323,6 +323,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
   // bookmark and delete.
   const phoneLayout = usePhoneLayout()
   const touchSelect = isTouch && phoneLayout
+  const starLabel = starred ? t('pageBrowser.removeBookmark') : t('pageBrowser.addBookmark')
   const items = menuItems({ id: pageId, title: rawTitle ?? '', starred, holdsPages: isFolder })
   if (touchSelect && !multiSelected) {
     items.unshift({
@@ -478,10 +479,11 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
           role="gridcell"
           className={cn('flex shrink-0 items-center gap-1', touchSelect && 'hidden')}
         >
-          <Button
+          <IconButton
             variant="ghost"
             size="icon-xs"
-            aria-label={starred ? t('pageBrowser.removeBookmark') : t('pageBrowser.addBookmark')}
+            tooltip={starLabel}
+            ariaLabel={starLabel}
             className={cn(
               'star-toggle shrink-0 touch-target hover-reveal focus-visible:-outline-offset-3 text-muted-foreground hover:text-star data-[starred=true]:opacity-100 data-[starred=true]:text-star',
               'not-coarse:before:-inset-x-1 not-coarse:before:-inset-y-2.5',
@@ -491,7 +493,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
             onClick={() => onToggleStar(pageId)}
           >
             <Bookmark fill={starred ? 'currentColor' : 'none'} />
-          </Button>
+          </IconButton>
         </div>
       </div>
     </NewTabTarget>

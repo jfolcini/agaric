@@ -95,7 +95,6 @@ export const history: Record<string, string> = {
   'trash.permanentlyDeleteDescription': 'Das lässt sich nicht wiederherstellen.',
   'trash.deleteForGood': 'Endgültig löschen',
   'trash.selectAllButton': 'Alle auswählen',
-  'trash.deselectAllButton': 'Alle abwählen',
   'trash.restoreAllButton': 'Alle wiederherstellen',
   'trash.restoreSelectedButton': 'Ausgewählte wiederherstellen',
   'trash.restoreThresholdTooltip':

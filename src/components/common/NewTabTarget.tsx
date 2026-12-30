@@ -32,12 +32,15 @@ import { setPageDragData } from '@/lib/page-drag'
 
 export interface TargetMenuItem {
   label: string
+  /** `destructive` for the one that deletes. */
+  tone?: 'default' | 'destructive'
   /** Runs once the menu has closed and given the focus back, so it can open something that takes it. */
   onSelect: () => void
 }
 
 export interface NewTabTargetProps {
-  pageId: string
+  /** `null` for what is no page: its menu offers `items` alone. */
+  pageId: string | null
   title: string
   /** Dragging the element carries the page (`page-drag.ts`). */
   dragsPage?: boolean
@@ -45,7 +48,7 @@ export interface NewTabTargetProps {
   items?: readonly TargetMenuItem[]
   /** Puts "Open in new tab" above `items` instead. */
   newTabFirst?: boolean
-  /** The heading of the menu's bottom sheet on a phone. */
+  /** Names the menu's bottom sheet on a phone, whose first line is then `title`. */
   menuTitle?: string
   /** One element that takes a ref and event props. */
   children: React.ReactElement
@@ -125,20 +128,22 @@ export function NewTabTarget({
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
   const [pick, runPicked] = usePickedItem()
-  const openPage = open && (() => open(pageId, title))
-  const newTab = openPage ? [{ label: t('tabs.openInNewTab'), onSelect: openPage }] : NO_ITEMS
+  const openPage = open && pageId !== null ? () => open(pageId, title) : undefined
+  const newTab: readonly TargetMenuItem[] = openPage
+    ? [{ label: t('tabs.openInNewTab'), onSelect: openPage }]
+    : NO_ITEMS
   const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
   const isTouch = useIsTouch()
   const menuOnRelease = useMenuOnRelease()
   const target = isTouch && own ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
-      <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
+      <SheetTarget rows={rows} openPage={openPage} name={title} menuTitle={menuTitle}>
         {target}
       </SheetTarget>
     )
   }
-  if (openPage === undefined) return children
+  if (rows.length === 0) return children
   // A long-press opened the menu, so the release is no tap, and an enclosing
   // block must not open its own menu as well.
   const claimRelease = (e: React.TouchEvent) => {
@@ -148,18 +153,19 @@ export function NewTabTarget({
     <ContextMenu>
       <ContextMenuTrigger
         asChild
-        {...delegatedMiddleClickProps(() => openPage)}
+        {...(openPage && delegatedMiddleClickProps(() => openPage))}
         onTouchEnd={claimRelease}
-        {...(dragsPage && {
-          draggable: true,
-          onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
-        })}
+        {...(dragsPage &&
+          pageId !== null && {
+            draggable: true,
+            onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
+          })}
       >
         {target}
       </ContextMenuTrigger>
       <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
         {rows.map((row) => (
-          <ContextMenuItem key={row.label} onSelect={() => pick(row)}>
+          <ContextMenuItem key={row.label} tone={row.tone} onSelect={() => pick(row)}>
             {row.label}
           </ContextMenuItem>
         ))}
@@ -172,12 +178,14 @@ export function NewTabTarget({
 function SheetTarget({
   rows,
   openPage,
-  heading,
+  name,
+  menuTitle,
   children,
 }: {
   rows: readonly TargetMenuItem[]
   openPage: (() => void) | undefined
-  heading: string | undefined
+  name: string
+  menuTitle: string | undefined
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -201,16 +209,21 @@ function SheetTarget({
       <MenuSheet
         open={open}
         onOpenChange={setOpen}
-        title={heading ?? t('contextMenu.blockActions')}
+        title={menuTitle ?? t('contextMenu.blockActions')}
         onKeyDown={stopKeys}
         onCloseAutoFocus={(e) => {
           keepFocusThatMovedOn(e)
           runPicked()
         }}
       >
+        {/* The held row is dimmed, and may show its title cut. */}
+        {menuTitle !== undefined && (
+          <p className="px-2 py-1.5 text-sm font-medium wrap-anywhere">{name}</p>
+        )}
         {rows.map((row) => (
           <PopoverMenuItem
             key={row.label}
+            tone={row.tone}
             onClick={() => {
               pick(row)
               setOpen(false)

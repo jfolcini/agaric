@@ -667,9 +667,6 @@ export function TrashView(): React.ReactElement {
           <Button variant="outline" size="sm" onClick={selectAll} loading={selectingAll}>
             {t('trash.selectAllButton')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={clearSelection}>
-            {t('trash.deselectAllButton')}
-          </Button>
           {/* surface the BATCH_RESTORE_CONFIRM_THRESHOLD boundary so
               users know a confirmation kicks in for selections > 5. */}
           <Tooltip>
@@ -705,7 +702,7 @@ export function TrashView(): React.ReactElement {
           </Button>
           {/*  sub-fix 6: surface Shift+Click range-select hint inside the toolbar. */}
           <span
-            className="ml-auto hidden text-xs text-muted-foreground sm:inline"
+            className="hidden text-xs text-muted-foreground sm:inline"
             data-testid="trash-batch-hint"
           >
             {t('trash.batchHint')}

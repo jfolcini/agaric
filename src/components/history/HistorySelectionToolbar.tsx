@@ -2,13 +2,12 @@
  * HistorySelectionToolbar --- batch selection toolbar for history view.
  *
  * Appears when one or more history entries are selected.
- * Shows selection count, revert button, clear selection button,
- * and keyboard hint.
+ * Shows selection count, revert button and keyboard hint.
  *
  * Extracted from HistoryView for testability.
  */
 
-import { RotateCcw, X } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import type { RefObject } from 'react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -61,19 +60,10 @@ export function HistorySelectionToolbar({
         <RotateCcw />
         {reverting ? t('history.revertingButton') : t('history.revertSelectedButton')}
       </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onClearSelection}
-        disabled={reverting || selectedCount === 0}
-      >
-        <X />
-        {t('history.clearSelectionButton')}
-      </Button>
       {olderNotLoaded && (
         <span className="text-xs text-muted-foreground">{t('history.olderNotSelected')}</span>
       )}
-      <span className="text-xs text-muted-foreground ml-auto hidden sm:inline">
+      <span className="hidden text-xs text-muted-foreground sm:inline">
         {t('history.keyboardHint')}
       </span>
     </BatchActionToolbar>

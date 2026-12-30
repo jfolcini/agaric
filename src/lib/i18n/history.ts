@@ -164,7 +164,6 @@ export const history: Record<string, string> = {
   // Translators: Trash selection toolbar (shown while rows are ticked): tick every row, untick
   // every row.
   'trash.selectAllButton': 'Select all',
-  'trash.deselectAllButton': 'Deselect all',
 
   // Translators: Confirm button of the dialog that restores every item in the Trash.
   'trash.restoreAllButton': 'Restore all',

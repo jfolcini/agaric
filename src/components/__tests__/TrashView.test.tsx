@@ -1214,7 +1214,7 @@ describe('TrashView', () => {
     expect(within(toolbar).getByText('2 selected')).toBeInTheDocument()
   })
 
-  it('selection toolbar has Select all, Deselect all, Restore selected, Delete selected for good buttons', async () => {
+  it('selection toolbar has Select all, Clear selection, Restore selected, Delete selected for good buttons', async () => {
     const user = userEvent.setup()
     mockListAndResolve([makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })])
 
@@ -1225,7 +1225,7 @@ describe('TrashView', () => {
     await user.click(checkbox)
 
     expect(screen.getByRole('button', { name: /^Select all$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Deselect all$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Clear selection$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Restore selected$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Delete selected for good$/i })).toBeInTheDocument()
   })
@@ -1385,7 +1385,7 @@ describe('TrashView', () => {
     })
   })
 
-  it('Deselect all clears selection and hides toolbar', async () => {
+  it('Clear selection clears selection and hides toolbar', async () => {
     const user = userEvent.setup()
     mockListAndResolve([makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })])
 
@@ -1397,8 +1397,8 @@ describe('TrashView', () => {
 
     expect(screen.getByRole('toolbar')).toBeInTheDocument()
 
-    const deselectBtn = screen.getByRole('button', { name: /Deselect all/i })
-    await user.click(deselectBtn)
+    const clearBtn = screen.getByRole('button', { name: /Clear selection/i })
+    await user.click(clearBtn)
 
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
     expect(checkbox).not.toBeChecked()

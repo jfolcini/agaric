@@ -304,4 +304,102 @@ describe('usePageRowMenu', () => {
       expect(useTabsStore.getState().tabs[0]?.label).toBe('Work/Plans')
     })
   })
+
+  describe('of a folder', () => {
+    function FolderMenu({ path }: { path: string }): React.ReactElement {
+      const { folderMenuItems, dialogs } = usePageRowMenu(actions)
+      return (
+        <>
+          <ul>
+            {folderMenuItems(path).map((item) => (
+              <li key={item.label}>
+                <button type="button" onClick={item.onSelect}>
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {dialogs}
+        </>
+      )
+    }
+
+    const pages = [
+      heading('P1', 'Money/2025'),
+      heading('P2', 'Money/2026/Taxes'),
+      heading('P3', 'Moneybox'),
+      heading('P4', 'Finance/2025'),
+    ]
+
+    const renameTo = async (name: string) => {
+      const user = userEvent.setup()
+      const { baseElement } = render(<FolderMenu path="Money" />)
+      await user.click(screen.getByRole('button', { name: 'Rename' }))
+      const field = await screen.findByRole('textbox', { name: 'Folder name' })
+      expect(field).toHaveValue('Money')
+      expect(await axe(baseElement, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+      await user.clear(field)
+      await user.type(field, `${name}{Enter}`)
+      return user
+    }
+
+    it('makes a page in it, and leaves the names of tags’ pages to the tags', async () => {
+      const user = userEvent.setup()
+      const { unmount } = render(<FolderMenu path="Money" />)
+      expect(labels()).toEqual(['Create page under Money', 'Rename'])
+      await user.click(screen.getByRole('button', { name: 'Create page under Money' }))
+      expect(actions.onCreateUnder.mock.calls).toEqual([['Money']])
+      unmount()
+      render(<FolderMenu path="Tag" />)
+      expect(labels()).toEqual(['Create page under Tag'])
+    })
+
+    it('renames the pages in it, and *Undo* takes that back', async () => {
+      const opRef = { device_id: 'D', seq: 7 }
+      stubInvoke(mockedInvoke, {
+        list_all_pages_in_space: () => pages,
+        edit_blocks_batch: () => ({ skipped: [], op_refs: [opRef] }),
+        // What the pages shown are read again with.
+        batch_resolve: () => [],
+        list_all_tags_in_space: () => [],
+        list_spaces: () => [],
+      })
+      await renameTo('Budget')
+
+      await waitFor(() => expect(messagesOf(toast.success)).toEqual(['2 pages renamed']))
+      expect(callsOf('edit_blocks_batch')).toEqual([
+        {
+          edits: [
+            { blockId: 'P2', expected: 'Money/2026/Taxes', toText: 'Budget/2026/Taxes' },
+            { blockId: 'P1', expected: 'Money/2025', toText: 'Budget/2025' },
+          ],
+        },
+      ])
+      expect(
+        useUndoStore
+          .getState()
+          .pages.get('P1')
+          ?.undoStack.map((e) => e.refs),
+      ).toEqual([[opRef]])
+      expect(vi.mocked(toast.success).mock.lastCall?.[1]?.action).toMatchObject({ label: 'Undo' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('renames nothing when one of the new titles is taken, and says so in the dialog', async () => {
+      stubInvoke(mockedInvoke, { list_all_pages_in_space: () => pages })
+      await renameTo('Finance')
+      expect(await screen.findByRole('alert')).toHaveTextContent(t('nestedRename.pagesTaken'))
+      expect(callsOf('edit_blocks_batch')).toEqual([])
+    })
+
+    it('offers to try again when the write failed', async () => {
+      stubInvoke(mockedInvoke, {
+        list_all_pages_in_space: () => pages,
+        edit_blocks_batch: () => Promise.reject(new Error('locked')),
+      })
+      await renameTo('Budget')
+      await waitFor(() => expect(messagesOf(toast.error)).toEqual([t('nestedRename.pagesFailed')]))
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
 })

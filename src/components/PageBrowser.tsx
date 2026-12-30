@@ -397,7 +397,11 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [handleMultiSelectRowClick, toggleSelection],
   )
 
-  const { menuItems, dialogs: rowMenuDialogs } = usePageRowMenu({
+  const {
+    menuItems,
+    folderMenuItems,
+    dialogs: rowMenuDialogs,
+  } = usePageRowMenu({
     onToggleStar: toggleStar,
     onCreateUnder: createUnder,
     onDeleteRequest: setDeleteTarget,
@@ -796,6 +800,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
                     onPageSelect={onPageSelect}
                     onCreateUnder={createUnder}
                     menuItems={menuItems}
+                    folderMenuItems={folderMenuItems}
                     selectedIds={multiSelected}
                     onToggleMultiSelect={toggleMultiSelect}
                     viewport={viewport}

@@ -117,7 +117,7 @@ describe('HistorySelectionToolbar', () => {
     expect(onClearSelection).toHaveBeenCalledTimes(1)
   })
 
-  it('disables buttons when reverting', () => {
+  it('disables Revert when reverting', () => {
     render(
       <HistorySelectionToolbar
         listRef={NO_LIST}
@@ -129,7 +129,6 @@ describe('HistorySelectionToolbar', () => {
     )
 
     expect(screen.getByRole('button', { name: /Reverting/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Clear selection/ })).toBeDisabled()
   })
 
   it('shows "Reverting..." text when reverting', () => {

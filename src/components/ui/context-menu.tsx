@@ -1,3 +1,4 @@
+import type { VariantProps } from 'class-variance-authority'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import type * as React from 'react'
 
@@ -28,11 +29,14 @@ const ContextMenuContent = ({
 /** The shared menu row (`menuRowVariants`). */
 const ContextMenuItem = ({
   className,
+  tone,
   ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Item>) => (
+}: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
+  tone?: VariantProps<typeof menuRowVariants>['tone']
+}) => (
   <ContextMenuPrimitive.Item
     data-slot="context-menu-item"
-    className={cn(menuRowVariants(), className)}
+    className={cn(menuRowVariants({ tone }), className)}
     {...props}
   />
 )

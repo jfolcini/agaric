@@ -154,11 +154,11 @@ test.describe('emptying the selection from the batch toolbar returns focus to th
     await waitForBoot(page)
   })
 
-  test('Trash: Deselect all', async ({ page }) => {
+  test('Trash: Clear selection', async ({ page }) => {
     await openTrash(page, 3)
     await trashGrid(page).focus()
     await page.keyboard.press('Space')
-    await batchToolbar(page).getByRole('button', { name: 'Deselect all' }).focus()
+    await batchToolbar(page).getByRole('button', { name: 'Clear selection' }).focus()
     await page.keyboard.press('Enter')
     await expect(batchToolbar(page)).toHaveCount(0)
 

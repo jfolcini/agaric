@@ -51,7 +51,7 @@ export function TagRow({
       items={[
         { label: t('tagList.colorTagLabel'), onSelect: () => setShown('colors') },
         { label: t('tagList.renameTagLabel'), onSelect: onRename },
-        { label: t('tagList.deleteTagLabel'), onSelect: onDelete },
+        { label: t('tagList.deleteTagLabel'), tone: 'destructive', onSelect: onDelete },
       ]}
       newTabFirst
       menuTitle={t('tagList.tagActions', { name: tagName })}
@@ -62,7 +62,7 @@ export function TagRow({
         <button
           type="button"
           // Its `::after` is the row, all of which opens the tag but the ⋮ after it.
-          className="min-w-0 cursor-pointer rounded-sm border-none bg-transparent p-0 focus-ring-visible after:absolute after:inset-0"
+          className="inline-flex min-w-0 cursor-pointer items-center rounded-sm border-none bg-transparent p-0 focus-ring-visible after:absolute after:inset-0"
           onClick={onOpen}
           data-testid={`tag-item-${tagName}`}
           // The name sits inside the badge's TruncatedText, past what the lint can see.

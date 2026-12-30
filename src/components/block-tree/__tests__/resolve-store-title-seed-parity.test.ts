@@ -647,6 +647,11 @@ const DECLARED_WRITERS: Record<
     kind: 'seed',
     note: 'populatePageResolveCache + searchTags fill + searchBlockRefs (matrix rows), plus onCreatePage / onCreateTag echoes',
   },
+  'src/components/filters/forms/TagSearchList.tsx': {
+    writes: 1,
+    kind: 'echo',
+    note: 'tag just created from what was typed',
+  },
   'src/components/layout/BookmarksSection.tsx': {
     writes: 1,
     kind: 'seed',

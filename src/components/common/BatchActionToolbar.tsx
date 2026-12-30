@@ -1,8 +1,8 @@
 /**
  * BatchActionToolbar — shared wrapper for batch-action toolbars.
  *
- * A `SelectionBar` with a selection count badge. Context-specific action
- * buttons are passed as children.
+ * A `SelectionBar` with a selection count badge, the caller's action buttons and, last, the ✕
+ * that ends the selection, as the bar for blocks has.
  *
  * Used by Pages, Trash and History.
  *
@@ -13,12 +13,14 @@
  * via `hidden sm:inline` so we don't show a desktop-only affordance.
  */
 
+import { X } from 'lucide-react'
 import type React from 'react'
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SelectionBar } from '@/components/common/SelectionBar'
 import { Badge } from '@/components/ui/badge'
+import { IconButton } from '@/components/ui/icon-button'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 
 // ---------------------------------------------------------------------------
@@ -29,7 +31,7 @@ export interface BatchActionToolbarProps {
   selectedCount: number
   /** The list whose selection this acts on; focus returns to it (see below). */
   listRef: RefObject<HTMLElement | null>
-  /** Ends the selection: Android's Back does so before it leaves the view. */
+  /** Ends the selection: the ✕, and Android's Back before it leaves the view. */
   onClear: () => void
   children: React.ReactNode
   className?: string
@@ -93,12 +95,22 @@ export function BatchActionToolbar({
       {!suppressRangeSelectHint && (
         <span
           id="batch-range-select-hint"
-          className="ml-auto hidden text-xs text-muted-foreground sm:inline"
+          className="hidden text-xs text-muted-foreground sm:inline"
           data-testid="batch-range-select-hint"
         >
           {t('list.rangeSelectHint')}
         </span>
       )}
+      <IconButton
+        variant="ghost"
+        size="icon-xs"
+        className="ml-auto"
+        tooltip={t('history.clearSelectionButton')}
+        ariaLabel={t('history.clearSelectionButton')}
+        onClick={onClear}
+      >
+        <X />
+      </IconButton>
     </SelectionBar>
   )
 }

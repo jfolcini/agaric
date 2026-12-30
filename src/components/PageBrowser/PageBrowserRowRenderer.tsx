@@ -43,6 +43,7 @@ export interface PageBrowserRowRendererProps {
   onCreateUnder: (path: string) => void
   /** What a page row's menu offers beside *Open in new tab*. */
   menuItems: (page: PageRowMenuPage) => TargetMenuItem[]
+  folderMenuItems: (path: string) => TargetMenuItem[]
   /**
    * #81 / batch multi-select. `selectedIds` carries the ids of
    * every page currently in the selection; `onToggleMultiSelect` flips
@@ -142,6 +143,7 @@ function PureFolderRow({
   folderCounts,
   onToggleFolder,
   onCreateUnder,
+  folderMenuItems,
 }: PureFolderRowProps): React.ReactElement {
   const { path, expanded } = row.folder
   return (
@@ -160,6 +162,7 @@ function PureFolderRow({
       filterText={filterText.trim()}
       onToggleFolder={onToggleFolder}
       onCreateUnder={onCreateUnder}
+      menuItems={folderMenuItems}
     />
   )
 }
