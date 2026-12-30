@@ -5,13 +5,17 @@ The editor is a block-based outliner.
 In block mode the block you are editing is the only one in edit mode; the rest show as rendered text until you click into them.
 [Page mode](#page-mode) edits the whole page as one document.
 
-A click or tap on a block starts editing it with the caret where it landed, and a double-click selects the word under it.
+A click or tap on a block starts editing it with the caret under the pointer, also a little above or below the letters, and a double-click selects the word under it, in a heading or a formatted word too.
+Opening a block moves nothing: its lines break where they did, its links keep their arrow, and its pictures and files stay below it.
+The line you write on keeps some room from the toolbar and from the bottom edge.
+Switching to another window saves the block and leaves it open, with the caret where it was.
 From the keyboard, `Enter` or `F2` edits the block under the selection cursor, with the caret at its end; with nothing selected, `Ctrl+↓` / `Ctrl+↑` put that cursor on the first / last block.
 
 ## Surfaces around the focused block
 
 The block being edited sits in a box that holds its whole row: a task's checkbox, the text and the chips under it.
 Page mode draws no box per block.
+While a block's menu is open, the block is tinted.
 A page's first block shows *Start writing, or type / for commands* while it is empty.
 A click on the empty part of a page or a journal day below its blocks starts a new one, or goes to the last one when that is empty.
 
@@ -53,6 +57,8 @@ Type, paste, or use the toolbar:
 | Table | `/table` |
 
 Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Misspelt words are underlined.
+On Linux they are checked in the languages of your session and in the one Agaric is shown in, each once its Hunspell dictionary is installed.
 Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
@@ -86,7 +92,8 @@ The syntax is drawn for you to read and is never in the text, the clipboard or t
 Underline and a bare URL show none.
 Nothing shows during a range selection, so the selected text holds still, or while the editor does not have focus.
 
-- **A page, tag or block-ref chip** shows its `[[ ]]`, `#` or `(( ))` beside it while the caret touches it; the chip stays one unit, which Backspace and Delete take whole.
+- **A page, tag or block-ref chip** is outlined when the arrow keys select it, and the next letter replaces it.
+  It shows its `[[ ]]`, `#` or `(( ))` beside it while the caret touches it; the chip stays one unit, which Backspace and Delete take whole.
 - **A quote, callout, code block, math and footnote reference** show their syntax the same way, to read only: a quote line's `>`, a callout's `> [!NOTE]`, a code block's fences and language, math's `$` or `$$`.
 - **A marker is one unit.**
   Backspace right after it, or Delete right before it, removes that formatting (or lowers the heading a level) in one undo step, and the arrows cross it in one press: left of a closing marker you type formatted, right of it plain.
@@ -138,12 +145,13 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
 | Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
-| Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
+| Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. The caret goes on in the block after them, or the one before. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
 
+Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
 `Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
 Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date…*.
 
@@ -194,6 +202,7 @@ Page kebab → *Edit as Markdown*, or the *Edit as Markdown* link in page mode's
 A task writes its priority, dates and repeat rule as Obsidian Tasks signifiers at the end of its line (`- [ ] text ⏫ 🔁 every week 📅 2026-10-05`), as the export does.
 Every line shows its Markdown exactly as typed, with no formatting applied.
 The title and attachments are not in it.
+It opens at the block you were at, the one with the caret or else the one at the top of the view, and closing it goes back to the block; *Save* and *Cancel* stay at the bottom of the view, and on touch in the toolbar.
 
 - **Each line keeps its block**: moving a block's lines (cut and paste, or drag) moves the block, deleting them deletes it, and joining two blocks keeps the first.
   A copy pasted, and lines pasted from elsewhere, are new blocks.
@@ -215,7 +224,7 @@ The title and attachments are not in it.
   A value holding a line break is shown as a quoted string (`note:: "two\nlines"`).
 - **Page properties, aliases and tags** are the front matter at the top (`---`, `aliases: [a, b]`, `tags: [a, b]`, `key: value`, `---`), the form Obsidian and the export use; Logseq's `key:: value` lines above the first block are read too.
   Save writes what changed, so a key you delete is deleted; keys the property table hides are not shown and are kept.
-- **A refused save names the line** (`line N: …`) and selects it.
+- **A refused save names the line** (`line N: …`) and selects it; the reason stays in view at the foot of the window, above the toolbar on a phone.
 - **Syntax from other tools** (Logseq highlights, LaTeX delimiters, Obsidian embeds) in a block you change is converted as import converts it; blocks you leave alone keep their text.
 - **Links**: `[[Page]]` and `#tag` resolve in the page's space by title ignoring case, then by alias, else the save creates them.
   `[[Page|label]]` links `Page`, shows `label`, and follows a rename.
@@ -228,7 +237,7 @@ The title and attachments are not in it.
 - **Page** (`Ctrl+E`) switches to page mode, saving a changed buffer first as Save does; if that save asks or fails, the buffer stays open.
   On a page over page mode's block limit, *Page* is disabled and says why.
 - **Edit, Preview and Changes** above the buffer switch what shows: *Preview* renders the buffer as the page would show it, and *Changes* is its line diff against the page as loaded.
-  *Save* counts the changes and is off while there are none.
+  *Save* counts the changes, on a phone's toolbar without the number, and is off while there are none.
 - **A save leaves a report** with *Undo*, which reverts the whole save while it is still the page's latest change.
   A save that deleted blocks, created pages or tags (listed, so a typo in a `[[Name]]` shows), or saved something differently than written keeps its report until you dismiss it.
 - **If the page changed elsewhere** (another device, an agent, another tab) since you opened the buffer, Save lists what changed there instead of saving.
@@ -370,7 +379,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
   It is not offered in page mode.
-  *New meeting* in the command palette opens the same dialog, dated today, and links the meeting from that day's journal.
+  *New meeting* in the command palette opens the same dialog, dated today, links the meeting from that day's journal, and opens the meeting's page with the caret in its first empty line; the toast's Undo leaves the page too.
   The dialog opens on the template the last meeting in the space was made from on this device.
   A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
 - **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments.

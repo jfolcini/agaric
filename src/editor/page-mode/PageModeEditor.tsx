@@ -59,12 +59,12 @@ import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Selection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
+import type { EditorView } from '@tiptap/pm/view'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { FileCode } from 'lucide-react'
 import type React from 'react'
 import {
   use,
-  lazy,
   Suspense,
   useEffect,
   useEffectEvent,
@@ -98,16 +98,17 @@ import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubble
 import { processFileAttachments } from '@/components/editor/EditableBlock'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
+import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
+import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { isBesideText } from '@/editor/page-mode/page-gutter'
 import { endsClosed, SURFACE, writeAtEnd } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
@@ -178,6 +179,7 @@ import { editBlock } from '@/lib/edit-block'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
 import { createBlock } from '@/lib/ipc-helpers'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -194,14 +196,15 @@ import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
-const BlockDatePicker = lazy(() =>
+const BlockDatePicker = lazyPart(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
 )
-const BlockHistorySheet = lazy(() =>
+const BlockHistorySheet = lazyPart(() =>
   import('@/components/editor/BlockHistorySheet').then((m) => ({ default: m.BlockHistorySheet })),
 )
-const BlockPropertyDrawer = lazy(() =>
+const BlockPropertyDrawer = lazyPart(() =>
   import('@/components/editor/BlockPropertyDrawer').then((m) => ({
     default: m.BlockPropertyDrawer,
   })),
@@ -753,21 +756,11 @@ function PageModeDocument({
         'data-anchor-scope': '',
         class: 'page-mode-editor',
       },
-      // The cursor scrolls into view above the toolbar pinned on touch, not under it.
-      scrollThreshold: {
-        top: 0,
-        right: 0,
-        left: 0,
-        get bottom() {
-          return pinnedToolbarCover()
-        },
-      },
-      scrollMargin: {
-        top: 5,
-        right: 5,
-        left: 5,
-        get bottom() {
-          return 5 + pinnedToolbarCover()
+      ...CARET_PROPS,
+      handleDOMEvents: {
+        // The press itself put the caret there, or on the line it started under a last table.
+        click(view: EditorView, event: MouseEvent) {
+          if (!isBesideText(view, event)) CARET_PROPS.handleDOMEvents.click(view, event)
         },
       },
     },
@@ -1463,6 +1456,11 @@ function PageModeDocument({
     if (!cursorInto(editor, selectedBlockId)) notify.error(t('error.blockNotFound'))
     useNavigationStore.getState().clearSelection()
   }, [editor, selectedBlockId])
+
+  const revealBlockId = useInPageFindStore((s) => s.revealBlockId)
+  useEffect(() => {
+    if (editor !== null && revealBlockId !== null) unfoldOver(editor.view, revealBlockId)
+  }, [editor, revealBlockId])
 
   useImperativeHandle(
     ref,

@@ -32,15 +32,26 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
-import type { AddMeetingInput, BlockRow, MeetingFileInput, MeetingResult } from '@/lib/bindings'
+import type {
+  AddMeetingInput,
+  BlockRow,
+  MeetingFileInput,
+  MeetingResult,
+  WithOps,
+} from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
+import { buildFlatTree } from '@/lib/tree-utils'
+import { writesSettled } from '@/lib/unanswered-writes'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 const NO_TEMPLATE = 'none'
 const JOURNAL_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -59,9 +70,36 @@ async function defaultMeetingDate(blockId: string | undefined): Promise<string> 
   return JOURNAL_DAY.test(title) ? title : format(new Date(), 'yyyy-MM-dd')
 }
 
+/** Take the meeting back and close its page, once what was typed there is saved: a save after it finds no line. */
+async function undoMeeting(created: WithOps<MeetingResult>, pages: string[]): Promise<void> {
+  await flushActiveDraft()
+  await writesSettled()
+  if (await takeBack(pages, created.op_refs)) {
+    useTabsStore.getState().removePages([created.page_id])
+  }
+}
+
 async function fileInput(file: File | null): Promise<MeetingFileInput | null> {
   if (file === null) return null
   return { filename: file.name, bytes: await blobToBase64(file) }
+}
+
+/** The new page's title and its first empty line; null when it cannot be read, the meeting being made all the same. */
+async function openedMeeting(
+  { page_id, recording_block_id }: MeetingResult,
+  spaceId: string,
+): Promise<{ title: string; freeLine: string } | null> {
+  try {
+    const [page, { blocks }] = await Promise.all([
+      commands.getBlock(page_id).then(unwrap),
+      commands.loadPageSubtree(page_id, requireActiveScope(spaceId)).then(unwrap),
+    ])
+    const free = buildFlatTree(blocks, page_id).find((block) => !block.content?.trim())
+    return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
+  } catch (err) {
+    logger.warn('MeetingDialog', 'could not read the new meeting', { page_id }, err)
+    return null
+  }
 }
 
 export interface MeetingDialogProps {
@@ -71,6 +109,8 @@ export interface MeetingDialogProps {
   onClose: () => void
   /** Called once the meeting exists, and again after its Undo, so the link's page reloads. */
   onCreated: (created: MeetingResult) => void
+  /** Opens the meeting's page, `blockId` taking the caret; without it the user stays. */
+  onOpenPage?: (pageId: string, title: string, blockId: string) => void
 }
 
 export function MeetingDialog({
@@ -78,6 +118,7 @@ export function MeetingDialog({
   linkBlockId,
   onClose,
   onCreated,
+  onOpenPage,
 }: MeetingDialogProps): React.ReactElement {
   const { t } = useTranslation()
   const { Root, Content, Header, Title, Description, Footer, isMobile } = useDialogOrSheet('dialog')
@@ -138,6 +179,7 @@ export function MeetingDialog({
       }
       const created = unwrap(await commands.addMeeting(input))
       onCreated(created)
+      const page = onOpenPage && (await openedMeeting(created, spaceId))
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
       const linkPage = await meetingLinkPage(created)
       const pages = linkPage === null ? [] : [linkPage]
@@ -145,9 +187,10 @@ export function MeetingDialog({
       offerUndo(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
         created.op_refs,
-        () => void takeBack(pages, created.op_refs).then(() => onCreated(created)),
+        () => void undoMeeting(created, pages).then(() => onCreated(created)),
         { kind: 'success' },
       )
+      if (page) onOpenPage(created.page_id, page.title, page.freeLine)
       onClose()
     } catch (err) {
       reportIpcErrorWithReason('MeetingDialog', 'meeting.createFailed', err, t, { linkBlockId })

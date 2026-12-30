@@ -20,6 +20,9 @@
   }
 }
 
+/* A window with room for a field and little else: a phone on its side with the keyboard up. */
+@custom-variant short (@media (max-height: 299px));
+
 /* A touch device no hardware keyboard has shown itself on (`useHasHardwareKeyboard`
  * writes `<html data-keyboard>`): no keys to move focus with, so no focus ring. */
 @custom-variant bare-touch (&:where([data-touch]:not([data-keyboard]) *));

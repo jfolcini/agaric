@@ -1,6 +1,6 @@
 import { Pencil, Search } from 'lucide-react'
 import type React from 'react'
-import { Fragment, lazy, Suspense, useCallback, useId, useMemo, useState } from 'react'
+import { Fragment, Suspense, useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -24,6 +24,7 @@ import type { SortKey } from '@/lib/bindings'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { withoutKeys } from '@/lib/column-sort'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import {
   queryMatches,
   readQueryColumns,
@@ -46,8 +47,8 @@ import { chipPageId } from '@/lib/search-query/compile-filter'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
-// Lazy: the builder loads when "edit query" is first used, not with every query block.
-const QueryBuilderModal = lazy(() =>
+// Lazy: the builder is no part of what a query block loads.
+const QueryBuilderModal = lazyPart(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({ default: m.QueryBuilderModal })),
 )
 

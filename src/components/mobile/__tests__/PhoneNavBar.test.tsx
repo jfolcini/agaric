@@ -125,6 +125,14 @@ describe('PhoneNavBar', () => {
     expect(useJournalStore.getState().mode).toBe('daily')
   })
 
+  it('Journal leaves the agenda for the week it was opened from', async () => {
+    useJournalStore.getState().setMode('weekly')
+    useJournalStore.getState().setMode('agenda')
+    render(<PhoneNavBar setQuickCaptureOpen={vi.fn()} />)
+    await userEvent.setup().click(cell('Journal'))
+    expect(useJournalStore.getState().mode).toBe('weekly')
+  })
+
   it('Journal from another view comes back to the week it was on', async () => {
     useJournalStore.getState().setMode('weekly')
     useNavigationStore.setState({ currentView: 'trash' })

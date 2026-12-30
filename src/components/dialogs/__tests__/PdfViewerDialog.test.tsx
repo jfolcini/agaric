@@ -130,8 +130,14 @@ class MockEventBus {
 
 let lastViewer: MockPDFViewer | null = null
 let lastEventBus: MockEventBus | null = null
+/** What the viewer does with a document: lays its pages out, unless a test has it wait or fail. */
+let layOutPages: (viewer: MockPDFViewer) => void
 class MockPDFViewer {
-  setDocument = vi.fn()
+  setDocument = vi.fn((doc: unknown) => {
+    if (doc !== null) layOutPages(this)
+  })
+  pagesCount = 5
+  pagesPromise: Promise<void> = Promise.resolve()
   currentPageNumber = 1
   currentScaleValue = ''
   updateScale = vi.fn()
@@ -184,6 +190,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   lastViewer = null
   lastEventBus = null
+  layOutPages = (viewer) => viewer.eventBus.dispatch('pagesinit', {})
   mockGetDocument.mockReturnValue({
     promise: Promise.resolve(mockPdfDoc),
     destroy: vi.fn(),
@@ -282,6 +289,28 @@ describe('PdfViewerDialog', () => {
     // The prebuilt viewer container is present (not a bare <canvas>).
     expect(screen.getByTestId('pdf-viewer-container')).toBeInTheDocument()
     expect(lastViewer?.setDocument).toHaveBeenCalledWith(mockPdfDoc)
+  })
+
+  it('shows the page count only once the viewer has laid the pages out', async () => {
+    layOutPages = () => {}
+    render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:t" filename="test.pdf" />)
+    await waitFor(() => expect(lastViewer?.setDocument).toHaveBeenCalledWith(mockPdfDoc))
+    await act(async () => {})
+    expect(screen.getByTestId('pdf-loading')).toBeInTheDocument()
+    expect(screen.queryByTestId('pdf-page-indicator')).not.toBeInTheDocument()
+
+    act(() => lastEventBus?.dispatch('pagesinit', {}))
+    expect(screen.getByTestId('pdf-page-indicator')).toHaveTextContent('Page 1 / 5')
+    expect(screen.queryByTestId('pdf-loading')).not.toBeInTheDocument()
+  })
+
+  it('says so when the pages cannot be laid out', async () => {
+    layOutPages = (viewer) => {
+      viewer.pagesPromise = Promise.reject(new Error('no first page'))
+    }
+    render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:t" filename="test.pdf" />)
+    expect(await screen.findByTestId('pdf-error')).toBeInTheDocument()
+    expect(screen.queryByTestId('pdf-loading')).not.toBeInTheDocument()
   })
 
   it('takes the document off the viewer when it closes, which ends its listeners', async () => {
@@ -1092,7 +1121,7 @@ describe('PdfViewerDialog', () => {
   })
 
   describe('initialPage', () => {
-    /** Load the PDF opened on `initialPage`, then lay its pages out as pdf.js does. */
+    /** Load the PDF opened on `initialPage`. */
     async function openOn(initialPage: number): Promise<void> {
       render(
         <PdfViewerDialog
@@ -1105,9 +1134,6 @@ describe('PdfViewerDialog', () => {
       )
       await waitFor(() => {
         expect(screen.getByText('Page 1 / 5')).toBeInTheDocument()
-      })
-      act(() => {
-        lastEventBus?.dispatch('pagesinit', {})
       })
     }
 
@@ -1123,6 +1149,22 @@ describe('PdfViewerDialog', () => {
   })
 
   // ─── Accessibility ───────────────────────────────────────────────────────
+  it('turns the page at a key pressed the moment the page count shows', async () => {
+    const pressed = new Promise<void>((resolve) => {
+      const drawn = new MutationObserver(() => {
+        if (screen.queryByTestId('pdf-page-indicator') === null) return
+        drawn.disconnect()
+        fireEvent.keyDown(screen.getByTestId('pdf-viewer-container'), { key: 'ArrowRight' })
+        resolve()
+      })
+      drawn.observe(document.body, { childList: true, subtree: true })
+    })
+    render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:x" filename="a.pdf" />)
+    await pressed
+    expect(lastViewer?.currentPageNumber).toBe(2)
+    expect(await screen.findByText('Page 2 / 5')).toBeInTheDocument()
+  })
+
   describe('its keys', () => {
     /** Presses `init`, and whether the app, which listens on `window`, heard it too. */
     function appHears(init: KeyboardEventInit): boolean {
@@ -1136,8 +1178,6 @@ describe('PdfViewerDialog', () => {
     beforeEach(async () => {
       render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:x" filename="a.pdf" />)
       await screen.findByTestId('pdf-nav')
-      // The bar shows a moment before the effect that listens for the keys has run.
-      await act(async () => {})
     })
 
     it('go to the pages from the start', () => {

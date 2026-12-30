@@ -146,7 +146,7 @@
          engine reading the older rule to make block-ref chips sit at a
          different height from every sibling chip, and the declaration was
          buying nothing to offset that. */
-  max-width: 20rem;
+  max-width: min(20rem, 100%);
 }
 /* The `…` marker for a clipped title.
    It CANNOT live on `.block-ref-chip` itself: that rule is `inline-flex`, and
@@ -180,6 +180,8 @@
    transient, so it has to sit below focus in weight, not just in thickness. */
 .ref-chip-anchor {
   outline: 1px solid color-mix(in oklab, var(--ring) 55%, transparent);
+  /* Drawn inside the chip: the row clips what lies outside its text. */
+  outline-offset: -1px;
 }
 @media (prefers-contrast: more) {
   /* Opaque and doubled so the hairline does not vanish for the users who asked
@@ -187,6 +189,7 @@
      opacity here is byte-for-byte what #5076 removed. */
   .ref-chip-anchor {
     outline: 2px solid currentColor;
+    outline-offset: -2px;
   }
 }
 
@@ -237,6 +240,12 @@
   }
 }
 
+/* A chip the arrow keys or a click selected: the next letter replaces it. */
+.ProseMirror :is(.block-link-chip, .block-ref-chip, .tag-ref-chip).ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 /* External URL links — both in TipTap editor (a.external-link) and StaticBlock; a page link's look */
 .external-link,
 .anchor-link {
@@ -247,6 +256,40 @@
 .anchor-link:hover,
 .anchor-link:active {
   @apply decoration-link;
+}
+
+/* The editor draws the icons the static render does (`marks/text.tsx`), in the same places: the
+   arrow of a link that leaves the app, unless the state of its issue is drawn, and an attachment's
+   clip. A link is one `<a>` there, however many marks are in it. */
+@media not print {
+  .ProseMirror a.external-link:not([href^='#'], :has(.issue-state-link)) {
+    position: relative;
+    padding-inline-end: calc(0.8em + 0.125rem);
+    --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline-end: 0;
+      bottom: 0.125em;
+      width: 0.8em;
+      height: 0.8em;
+      pointer-events: none;
+      opacity: 0.6;
+      background-color: currentColor;
+      mask: var(--link-icon) center / contain no-repeat;
+      @media (forced-colors: active) {
+        background-color: LinkText;
+      }
+    }
+    &[href^='attachment:'] {
+      padding-inline: calc(0.8em + 0.125rem) 0;
+      --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551'/%3E%3C/svg%3E");
+      &::after {
+        inset-inline: 0 auto;
+        bottom: 0.19em;
+      }
+    }
+  }
 }
 
 /* ── Issue and pull-request state beside an external link ──────────── */

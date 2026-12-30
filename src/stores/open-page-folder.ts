@@ -1,6 +1,6 @@
 /**
  * Open a folder of a page's path: the page with that title, or Pages at the
- * folder when no page has it.
+ * folder, until Pages is left, when no page has it.
  */
 
 import type { PageHeading } from '@/lib/bindings'
@@ -27,9 +27,15 @@ export async function openPageFolder(path: string): Promise<void> {
     useTabsStore.getState().navigateToPage(page.id, path)
     return
   }
-  usePageBrowserFiltersStore.getState().showFolder(currentSpaceId, descendantGlob(path))
+  const { showFolder, leaveFolder } = usePageBrowserFiltersStore.getState()
+  showFolder(currentSpaceId, descendantGlob(path))
   const { setPendingPageBrowserFilter, setView } = useNavigationStore.getState()
   // The search text of the last visit would narrow the folder too.
   setPendingPageBrowserFilter('')
   setView('pages')
+  const stop = useNavigationStore.subscribe(({ currentView }) => {
+    if (currentView === 'pages') return
+    stop()
+    leaveFolder()
+  })
 }

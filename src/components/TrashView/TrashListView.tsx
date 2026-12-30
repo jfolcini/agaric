@@ -33,7 +33,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { TrashRowItem } from '@/components/TrashView/TrashRowItem'
 import { Button } from '@/components/ui/button'
 import { listCardVariants } from '@/components/ui/list-item'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ViewListScrollArea } from '@/components/ui/scroll-area'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow } from '@/lib/bindings'
 import { TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
@@ -185,14 +185,14 @@ export function TrashListView({
           />
         ) : (
           <>
-            <ScrollArea
+            <ViewListScrollArea
               className={listCardVariants()}
               viewportRef={(node: HTMLDivElement | null) => {
                 scrollParentRef.current = node
                 if (typeof ref === 'function') ref(node)
                 else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node
               }}
-              viewportClassName="trash-view-scroll max-h-[max(12rem,calc(100dvh-296px))]"
+              viewportClassName="trash-view-scroll"
               viewportProps={{
                 className: 'trash-view-list',
                 role: 'grid',
@@ -243,7 +243,7 @@ export function TrashListView({
                   )
                 })}
               </div>
-            </ScrollArea>
+            </ViewListScrollArea>
             {/* Rendered here, not in the orchestrator, so the no-match empty
                 state above owns the only other copy of this control. */}
             <LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />

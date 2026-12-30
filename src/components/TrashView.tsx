@@ -538,7 +538,7 @@ export function TrashView(): React.ReactElement {
 
   return (
     <section
-      className="trash-view mx-auto w-full max-w-list space-y-4"
+      className="trash-view mx-auto flex w-full max-w-list flex-1 flex-col space-y-4"
       aria-label={t('trash.regionLabel')}
     >
       {/* `FeaturePageHeader` carries the `<h1>` landmark and, on desktop,

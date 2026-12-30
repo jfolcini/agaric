@@ -31,7 +31,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import type { TFunction } from 'i18next'
 import type React from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
 import type { MoveToPageRequest } from '@/components/block-tree/MoveToPageDialog'
@@ -47,16 +47,18 @@ import type {
   SlashCommandContext,
 } from '@/components/block-tree/use-block-slash-commands/types'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
+import { heldIn, holdSelection } from '@/editor/held-selection'
 import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { insertDivider } from '@/editor/page-mode/page-divider'
 import { blockDocJson } from '@/editor/page-mode/page-document'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { ALL_SLASH_COMMANDS } from '@/lib/slash-commands'
 import type { PageBlockState } from '@/stores/page-blocks'
 
-const BlockTablePicker = lazy(() =>
+const BlockTablePicker = lazyPart(() =>
   import('@/components/block-tree/BlockTablePicker').then((m) => ({
     default: m.BlockTablePicker,
   })),
@@ -118,7 +120,10 @@ function blockAt(editor: Editor, id: string): { pos: number; node: PMNode } | nu
   return null
 }
 
-/** Block `id`'s text in the document: read, and replaced with the caret at its end. */
+/**
+ * Block `id`'s text in the document: read, and replaced with what was selected in it still
+ * selected, or the caret at its end when the selection was elsewhere.
+ */
 export function blockText(
   editor: Editor,
   id: string,
@@ -132,9 +137,17 @@ export function blockText(
       const at = blockAt(editor, id)
       if (at === null) return
       const content = Fragment.fromJSON(editor.schema, parse(markdown).content)
-      const tr = editor.state.tr.replaceWith(at.pos + 1, at.pos + at.node.nodeSize - 1, content)
-      const end = at.pos + (tr.doc.nodeAt(at.pos)?.nodeSize ?? 2) - 1
-      tr.setSelection(TextSelection.near(tr.doc.resolve(end), -1))
+      const start = at.pos + 1
+      const { anchor, head } = editor.state.selection
+      const held = holdSelection(at.node, { anchor: anchor - start, head: head - start })
+      const tr = editor.state.tr.replaceWith(start, at.pos + at.node.nodeSize - 1, content)
+      const written = tr.doc.nodeAt(at.pos)
+      const kept = held && written && heldIn(written, held)
+      tr.setSelection(
+        kept
+          ? TextSelection.create(tr.doc, start + kept.from, start + kept.to)
+          : TextSelection.near(tr.doc.resolve(start + (written?.content.size ?? 0)), -1),
+      )
       editor.view.dispatch(tr.scrollIntoView())
     },
   }

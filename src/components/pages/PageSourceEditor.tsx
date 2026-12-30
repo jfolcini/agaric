@@ -40,6 +40,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { ScrollPlace } from '@/editor/page-mode/page-mode-switch'
 import type { SourceLines } from '@/editor/source-buffer'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -54,6 +55,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
+import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 import { latestUndoEntry } from '@/stores/undo'
 
@@ -174,6 +176,8 @@ function PageModeLink({
 
 export interface PageSourceEditorProps {
   pageId: string
+  /** The block to open at, and how far down the view it stood; null opens at the start. */
+  openAt?: ScrollPlace | null
   onClose: () => void
   /** Page mode in place of the buffer, from its link. */
   onSwitchToPage: () => void
@@ -181,8 +185,28 @@ export interface PageSourceEditorProps {
   pageModeBlocked?: string | null | undefined
 }
 
+/**
+ * In view wherever the page is scrolled to, as Save is, since a key saves from anywhere in the
+ * text: above Save in its row, or on the bar pinned on touch, less the view's padding.
+ */
+function SaveError({ text, overBar }: { text: UiCopy; overBar: boolean }): React.ReactElement {
+  return (
+    <p
+      role="alert"
+      className={cn(
+        'text-sm text-destructive',
+        overBar &&
+          'sticky bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))] z-10 bg-background py-2',
+      )}
+    >
+      {text}
+    </p>
+  )
+}
+
 export function PageSourceEditor({
   pageId,
+  openAt = null,
   onClose,
   onSwitchToPage,
   pageModeBlocked,
@@ -484,6 +508,9 @@ export function PageSourceEditor({
 
   if (opened === null) return loading
 
+  // On touch, Save and Cancel are on the buffer's toolbar pinned above the keyboard (X9).
+  const actionsHere = !isTouch || mode !== 'edit'
+
   return (
     <div className="flex flex-col gap-2">
       {legacyDraft !== null && (
@@ -542,10 +569,10 @@ export function PageSourceEditor({
                 ref={bufferRef}
                 pageId={pageId}
                 initial={opened.initial}
+                openAt={openAt}
                 pageIds={opened.page.lineIds}
                 readOnly={saving}
                 hidden={mode !== 'edit'}
-                saveLabel={saveLabel}
                 nothingToSave={unchanged}
                 label={t('pageSource.editorLabel')}
                 describedBy={opened.draftRestored ? `${draftNoteId} ${hintId}` : hintId}
@@ -572,24 +599,27 @@ export function PageSourceEditor({
           <PageSourceChanges diff={diff} />
         </TabsContent>
       </Tabs>
-      {saveError !== null && (
-        <p role="alert" className="text-sm text-destructive">
-          {saveError}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <PageModeLink blocked={pageModeBlocked} disabled={saving} onClick={handleSwitchToPage} />
-        {/* On touch, Save and Cancel are on the buffer's toolbar pinned above the keyboard (X9). */}
-        {(!isTouch || mode !== 'edit') && (
-          <>
-            <Button variant="outline" onClick={handleCancel} disabled={saving}>
-              {t('action.cancel')}
-            </Button>
-            <Button onClick={handleSave} loading={saving} disabled={unchanged}>
-              {saveLabel}
-            </Button>
-          </>
-        )}
+      <div
+        className={
+          actionsHere
+            ? 'sticky -bottom-(--pane-gutter) z-10 -mx-1 flex flex-col gap-2 bg-background px-1 py-2'
+            : 'contents'
+        }
+      >
+        {saveError !== null && <SaveError text={saveError} overBar={!actionsHere} />}
+        <div className="flex justify-end gap-2">
+          <PageModeLink blocked={pageModeBlocked} disabled={saving} onClick={handleSwitchToPage} />
+          {actionsHere && (
+            <>
+              <Button variant="outline" onClick={handleCancel} disabled={saving}>
+                {t('action.cancel')}
+              </Button>
+              <Button onClick={handleSave} loading={saving} disabled={unchanged}>
+                {saveLabel}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       <ConfirmDialog
         open={confirmingDeleteAll}

@@ -61,7 +61,7 @@
  *     this rule already opens with an `@apply` list, so folding those three
  *     declarations into `@apply truncate` is the idiomatic tidy-up in this
  *     file's own house style — it satisfies all three of those assertions.
- *   - `max-width` is accepted as a literal length, as a design token
+ *   - `max-width` is accepted as a literal length, alone or in `min(…)`, as a design token
  *     (`var(--chip-max-width)`), or as an `@apply`ed `max-w-*` utility.
  *
  * What it does NOT accept is the bound going away.
@@ -181,7 +181,7 @@ describe('.block-ref-chip bounded width (#4228)', () => {
 
   it('sets an explicit max-width on the chip so it cannot grow past a fixed bound', () => {
     // `truncate` does NOT carry a width bound, so this arm never accepts it.
-    const literalOrToken = /max-width:\s*(?:[\d.]+(?:rem|px|em|ch|%)|var\(\s*--[\w-]+)/
+    const literalOrToken = /max-width:\s*(?:(?:min\(\s*)?[\d.]+(?:rem|px|em|ch|%)|var\(\s*--[\w-]+)/
     expect(
       literalOrToken.test(chipRule) || chipApplied.some((u) => u.startsWith('max-w-')),
       `.block-ref-chip must set a max-width — a literal length, a \`var(--token)\`, or an \`@apply\`ed \`max-w-*\` utility. Rule text:\n${chipRule}`,

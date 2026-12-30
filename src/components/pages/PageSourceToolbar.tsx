@@ -96,7 +96,6 @@ export interface PageSourceToolbarProps {
   editor: Editor
   pageId: string
   saving: boolean
-  saveLabel: string
   nothingToSave: boolean
   onSave: () => void
   onCancel: () => void
@@ -141,7 +140,6 @@ export function PageSourceToolbar({
   editor,
   pageId,
   saving,
-  saveLabel,
   nothingToSave,
   onSave,
   onCancel,
@@ -201,9 +199,9 @@ export function PageSourceToolbar({
       structureButtons: swap(createStructureButtons(editor)),
       taskButtons: swap(createTaskButtons()),
       dateButtons: swap(createDateButtons()),
-      historyButtons: swap([...createHistoryButtons(editor), CANCEL_BUTTON]),
+      historyButtons: swap([...createHistoryButtons(editor, isTouch), CANCEL_BUTTON]),
     }
-  }, [editor])
+  }, [editor, isTouch])
   const configByKey = useMemo(() => buildConfigByKey(groups), [groups])
   const items = useMemo(() => sourceItems(groups, isTouch), [groups, isTouch])
 
@@ -308,7 +306,7 @@ export function PageSourceToolbar({
       case SAVE: {
         return (
           <Button size="sm" disabled={saving || nothingToSave} {...toolbarPressHandlers(onSave)}>
-            {saveLabel}
+            {t(SAVE)}
           </Button>
         )
       }

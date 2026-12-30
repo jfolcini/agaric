@@ -1,5 +1,7 @@
 import { type ComponentType, lazy } from 'react'
 
+import { logger } from '@/lib/logger'
+
 /**
  * `lazy()` plus a `preload()` that fetches the chunk before the component first renders.
  *
@@ -24,4 +26,27 @@ export function lazyWithPreload<T extends ComponentType<any>>(load: () => Promis
     return resolved as unknown as Promise<typeof module>
   }
   return Object.assign(lazy(factory), { preload })
+}
+
+let startLoadingParts: () => void
+let partsLoaded = new Promise<void>((resolve) => {
+  startLoadingParts = resolve
+})
+
+/**
+ * `lazyWithPreload` for a part inside a view, such as a date field's calendar: its chunk loads
+ * after `loadLazyParts`, one part after another, so its first use looks like every later one.
+ */
+export function lazyPart<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  const part = lazyWithPreload(load)
+  partsLoaded = partsLoaded.then(part.preload).then(
+    () => {},
+    (err: unknown) => logger.warn('lazyPart', 'preload failed', undefined, err),
+  )
+  return part
+}
+
+/** Load every `lazyPart`, those a chunk still to come declares included. */
+export function loadLazyParts(): void {
+  startLoadingParts()
 }

@@ -77,8 +77,9 @@ import { usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { useRecoveryStatus } from '@/hooks/useRecoveryStatus'
 import { useReminderText } from '@/hooks/useReminderText'
-import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { journalPlaceKey, useScrollRestore } from '@/hooks/useScrollRestore'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
+import { useSpellCheckLanguage } from '@/hooks/useSpellCheckLanguage'
 import { useSyncEvents } from '@/hooks/useSyncEvents'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
@@ -461,6 +462,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // Mark misspelt words in the shown language too, where the web view has to be told.
+  useSpellCheckLanguage()
   // While the app is not on screen, Android announces the due tasks.
   useAndroidReminders()
   // The tray icon, while closing the window keeps the app running.
@@ -706,13 +709,13 @@ function App() {
   // ── Scroll position restoration ──────────────────────────────────
   // Pass the viewport ELEMENT (state) so the hook attaches as
   // soon as the boot-gated viewport mounts, not on the first navigation.
-  // The Agenda is a journal mode with a list of its own, so a place of its own in it.
-  const inAgenda = useJournalStore((s) => s.mode === 'agenda') && currentView === 'journal'
+  // Each journal mode has a place of its own, and in Day, Week and Month each period.
+  const journalKey = useJournalStore((s) => journalPlaceKey(s.mode, s.currentDate))
   const landsOnBlock = useNavigationStore((s) => s.selectedBlockId !== null)
   const landsInJournal = useJournalStore((s) => (s.scrollToDate ?? s.scrollToPanel) !== null)
   useScrollRestore(
     mainContentEl,
-    inAgenda ? 'agenda' : viewKey,
+    currentView === 'journal' ? journalKey : viewKey,
     landsOnBlock || (currentView === 'journal' && landsInJournal),
   )
 
@@ -976,6 +979,7 @@ function App() {
           open={newMeetingOpen}
           onClose={() => setNewMeetingOpen(false)}
           onCreated={(created) => void reloadMeetingLink(created)}
+          onOpenPage={handlePageSelect}
         />
       </LazyOverlay>
       {/* #754 — sonner defaults `theme` to 'light', so without the prop

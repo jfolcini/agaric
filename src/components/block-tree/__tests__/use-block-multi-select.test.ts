@@ -107,6 +107,8 @@ const REREAD: TypedInvokeHandlers = {
 beforeEach(() => {
   vi.clearAllMocks()
   stubMultiSelectInvoke()
+  useSpaceStore.setState(useSpaceStore.getInitialState(), true)
+  useResolveStore.setState(useResolveStore.getInitialState(), true)
   pageStore = createPageBlockStore('PAGE_1')
   pageStore.setState({
     blocks: [

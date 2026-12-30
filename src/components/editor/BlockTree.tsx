@@ -26,7 +26,6 @@ import {
 } from '@dnd-kit/core'
 import type React from 'react'
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -120,6 +119,7 @@ import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { listStyleForBlockType, listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -146,10 +146,10 @@ import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker loads on first use, not boot.
-const BlockDatePicker = lazy(() =>
+const BlockDatePicker = lazyPart(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
 )
-const BlockTablePicker = lazy(() =>
+const BlockTablePicker = lazyPart(() =>
   import('@/components/block-tree/BlockTablePicker').then((m) => ({
     default: m.BlockTablePicker,
   })),
@@ -1158,9 +1158,25 @@ export function BlockTree({
     async (ids: string[], pick: PagePick, leaveLink: boolean) => {
       const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
       const move = { pageStore, ids, carried, pick, leaveLink, onCreatePage }
-      if (await moveToPickedPage(move)) clearSelected()
+      const edited = useBlockStore.getState().focusedBlockId
+      const shown = zoomedVisible.map(({ id }) => id)
+      if (!(await moveToPickedPage(move))) return
+      clearSelected()
+      // Once its block has gone, the caret goes on in the block after it, or else before it.
+      const { blocksById: left } = pageStore.getState()
+      const now = useBlockStore.getState().focusedBlockId
+      if (edited === null || left.has(edited) || (now !== null && now !== edited)) return
+      const at = shown.indexOf(edited)
+      const after = shown.slice(at + 1).find((id) => left.has(id))
+      const next = after ?? shown.slice(0, at).findLast((id) => left.has(id)) ?? null
+      rovingEditorRef.current?.unmount()
+      setFocused(next)
+      if (next === null) return
+      rovingEditorRef.current?.mount(next, left.get(next)?.content ?? '', {
+        cursorPlacement: after === undefined ? 'end' : 'start',
+      })
     },
-    [onCreatePage, pageStore, foldedSiblings, clearSelected],
+    [onCreatePage, pageStore, foldedSiblings, clearSelected, zoomedVisible, setFocused],
   )
   const cycleSelectionPriority = useCallback(
     (ids: string[]) =>

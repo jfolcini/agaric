@@ -41,7 +41,7 @@ const TITLE_CLASS = cn(
 )
 
 /** The view's one heading. The text box sits in it, since a role on it would hide its own. */
-const HEADING_CLASS = 'flex-1 min-w-48'
+const HEADING_CLASS = 'flex-auto min-w-0'
 
 export function PageTitleEditor({
   title,
@@ -97,7 +97,7 @@ export function PageTitleEditor({
 
   // Rich display mode: render parsed title with pill chips
   return (
-    <div className="relative group flex flex-1 items-center">
+    <div className="relative group flex flex-auto min-w-0 items-center">
       <h1 className={HEADING_CLASS}>
         <div
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- rich display surface hosting parsed pill chips; <input>/<textarea> cannot render that markup

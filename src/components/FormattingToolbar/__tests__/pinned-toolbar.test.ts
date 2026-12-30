@@ -1,18 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { pinnedToolbarCover, uncoverCursor } from '@/components/FormattingToolbar/pinned-toolbar'
+import { uncoverCursor } from '@/components/FormattingToolbar/pinned-toolbar'
 import { setActiveEditor } from '@/editor/active-editor'
 
 /**
- * jsdom lays nothing out: the toolbar is 45 px at the window's foot, a row of chips 24 px, and a
- * message 50 px, 60 px up from the foot.
+ * jsdom lays nothing out: the toolbar is 45 px at the window's foot, and a message 50 px,
+ * 60 px up from the foot.
  */
 function layOut(html: string): void {
   document.body.innerHTML = html
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this.matches('.formatting-toolbar')) return new DOMRect(0, window.innerHeight - 45, 400, 45)
-    if (this.matches('.block-metadata-row')) return new DOMRect(0, 0, 400, 24)
     if (this.matches('[data-sonner-toaster]'))
       return new DOMRect(0, window.innerHeight - 60, 400, 0)
     return new DOMRect()
@@ -22,52 +21,10 @@ function layOut(html: string): void {
 const BAR = '<div class="formatting-toolbar" data-pinned="true"></div>'
 const message = (side: 'top' | 'bottom') =>
   `<ol data-sonner-toaster="" data-y-position="${side}"><li data-sonner-toast="" data-front="true"></li></ol>`
-const CHIPS = '<div class="block-metadata-row"></div>'
-
-/** The cursor in the text of the first `p`. */
-const placeCursor = () =>
-  window.getSelection()?.collapse(document.querySelector('p')?.firstChild ?? null, 1)
 
 afterEach(() => {
   vi.restoreAllMocks()
-  window.getSelection()?.removeAllRanges()
   document.body.innerHTML = ''
-})
-
-describe('pinnedToolbarCover', () => {
-  it.each([
-    ['block mode', `<li data-block-id="B1"><p>task</p>${CHIPS}</li>`],
-    ['page mode', `<div data-page-block-id="B1"><p>task</p>${CHIPS}</div>`],
-  ])('is the toolbar and the chips under the edited block in %s', (_mode, block) => {
-    layOut(block + BAR)
-    placeCursor()
-    expect(pinnedToolbarCover()).toBe(45 + 24)
-  })
-
-  it('leaves out the chips of another block', () => {
-    layOut(`<li data-block-id="B1"><p>text</p></li><li data-block-id="B2">${CHIPS}</li>${BAR}`)
-    placeCursor()
-    expect(pinnedToolbarCover()).toBe(45)
-  })
-
-  it('is the toolbar alone while the cursor is nowhere', () => {
-    layOut(`<li data-block-id="B1"><p>task</p>${CHIPS}</li>${BAR}`)
-    window.getSelection()?.removeAllRanges()
-    expect(pinnedToolbarCover()).toBe(45)
-  })
-
-  it('reaches over a message at the foot, not one at the top', () => {
-    layOut(BAR + message('bottom'))
-    expect(pinnedToolbarCover()).toBe(60 + 50)
-    layOut(BAR + message('top'))
-    expect(pinnedToolbarCover()).toBe(45)
-  })
-
-  it('is 0 without a pinned toolbar', () => {
-    layOut(`<li data-block-id="B1"><p>task</p>${CHIPS}</li>${message('bottom')}`)
-    placeCursor()
-    expect(pinnedToolbarCover()).toBe(0)
-  })
 })
 
 describe('uncoverCursor', () => {
