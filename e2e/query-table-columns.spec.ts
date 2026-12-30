@@ -15,6 +15,7 @@ import {
   carryOver,
   centerOf,
   chooseSelectOption,
+  dndClickGuardLifted,
   expect,
   expectNoHorizontalOverflow,
   focusBlock,
@@ -288,6 +289,7 @@ test('a heading dragged in a query block moves its column, and not the block @se
   await carryOver(from, headers.nth(1), (x, y) => page.mouse.move(x, y), 8)
   await expect(page.getByTestId('column-drop-line')).toBeVisible()
   await page.mouse.up()
+  await dndClickGuardLifted(page)
   await expect(headers).toHaveText(['Content', 'Project', 'Context', 'Page'])
 
   await reopenPage(page, 'Projects table')
