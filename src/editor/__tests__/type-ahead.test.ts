@@ -72,6 +72,34 @@ describe('startTypeAhead', () => {
     expect(editor.getText({ blockSeparator: '|' })).toBe('mi|e')
   })
 
+  /** What an on-screen keyboard does: a key without a name, and then the letters. */
+  function touchType(value: string): void {
+    press('Unidentified')
+    fireEvent.input(field, { target: { value } })
+  }
+
+  it('gives what an on-screen keyboard typed after the name, and leaves the name', async () => {
+    typeAhead.drop()
+    field.value = 'Trip'
+    typeAhead = startTypeAhead()
+    for (const value of ['TripP', 'TripPa', 'TripPak', 'TripPa', 'TripPack']) touchType(value)
+    press('Enter')
+    touchType('TripPackeat')
+    typeAhead.handOver()
+    await focusEditor()
+    expect(editor.getText({ blockSeparator: '|' })).toBe('Pack|eat')
+  })
+
+  it('takes a change of the name itself for no text of the page', async () => {
+    typeAhead.drop()
+    field.value = 'Trip'
+    typeAhead = startTypeAhead()
+    touchType('Trap')
+    typeAhead.handOver()
+    await focusEditor()
+    expect(editor.getText()).toBe('')
+  })
+
   it('ends when the user goes on to another field, not when the view takes the focus', async () => {
     const view = document.createElement('main')
     view.tabIndex = -1

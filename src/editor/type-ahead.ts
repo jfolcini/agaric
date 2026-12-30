@@ -36,13 +36,17 @@ function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made. A soft
- * keyboard names no key, so what it types stays where the focus is.
+ * Keeps what is typed from now on, for the editor of a page that is still being made. An on-screen
+ * keyboard, which goes away with the field it types in, names no key: its letters are read off the
+ * end of that field.
  */
 export function startTypeAhead(): TypeAhead {
   let text = ''
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
+  const inField = (): string => (startedIn instanceof HTMLInputElement ? startedIn.value : '')
+  /** The text, and what the field held, as of the last key that was named. */
+  let named = { text, field: inField() }
   // The view itself, which takes the focus as it opens, is no tab stop.
   const focusWentOn = (): boolean => {
     const active = document.activeElement as HTMLElement
@@ -59,9 +63,14 @@ export function startTypeAhead(): TypeAhead {
     else if (e.key === 'Enter' && text !== '') text += '\n'
     else if (e.key === 'Backspace' && text !== '') text = text.slice(0, -1)
     else return
+    named = { text, field: inField() }
     e.preventDefault()
     // Neither the app's own, nor a second one of these, which would type it again.
     e.stopImmediatePropagation()
+  }
+  const onInput = (e: Event): void => {
+    if (e.target === startedIn && inField().startsWith(named.field))
+      text = named.text + inField().slice(named.field.length)
   }
   const onFocusIn = (e: FocusEvent): void => {
     const { editor } = e.target as TiptapEditorHTMLElement
@@ -78,11 +87,13 @@ export function startTypeAhead(): TypeAhead {
     text = ''
     clearTimeout(giveUp)
     window.removeEventListener('keydown', onKeyDown, true)
+    window.removeEventListener('input', onInput, true)
     window.removeEventListener('pointerdown', drop, true)
     window.removeEventListener('focusin', onFocusIn)
   }
 
   window.addEventListener('keydown', onKeyDown, true)
+  window.addEventListener('input', onInput, true)
   window.addEventListener('pointerdown', drop, true)
   return {
     handOver: () => {
