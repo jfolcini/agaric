@@ -941,15 +941,32 @@ export interface LastPlace {
   top: number
 }
 
+function isPlaceIn(value: unknown, idKey: 'blockId' | 'id'): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const { top, [idKey]: id } = value as Record<string, unknown>
+  return typeof top === 'number' && (typeof id === 'string' || (idKey === 'blockId' && id === null))
+}
+
+function isLastPlace(value: unknown): value is LastPlace {
+  if (typeof value !== 'object' || value === null) return false
+  const { viewKey, place, top } = value as Record<string, unknown>
+  return (
+    typeof viewKey === 'string' &&
+    typeof top === 'number' &&
+    (place === null ||
+      (isPlaceIn(place, 'blockId') &&
+        (place['day'] === undefined || isPlaceIn(place['day'], 'id'))))
+  )
+}
+
 const LAST_PLACE_PREFERENCE: PreferenceDefinition<LastPlace | null> = {
   key: 'agaric:lastPlace',
   scope: 'device',
   version: 1,
   defaultValue: null,
   parse: (raw) => {
-    const last = JSON.parse(raw) as LastPlace
-    if (typeof last.viewKey !== 'string' || typeof last.top !== 'number')
-      throw new Error('no place')
+    const last: unknown = JSON.parse(raw)
+    if (!isLastPlace(last)) throw new Error('no place')
     return last
   },
   serialize: jsonSerialize<LastPlace | null>,

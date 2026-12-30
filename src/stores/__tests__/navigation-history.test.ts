@@ -296,6 +296,27 @@ describe('navigation history', () => {
     expect(topPageId()).toBe('P1')
   })
 
+  it('walks through all the pages of the last tab closed, and forward again', async () => {
+    const pages = ['P1', 'P2', 'P3']
+    for (const page of pages) {
+      useTabsStore.getState().navigateToPage(page, page)
+      await settle()
+    }
+    useTabsStore.getState().closeTab(0)
+    await settle()
+
+    for (const page of pages.toReversed()) {
+      navigateBack()
+      await settle()
+      expect(topPageId()).toBe(page)
+    }
+    for (const page of ['P2', 'P3']) {
+      navigateForward()
+      await settle()
+      expect(topPageId()).toBe(page)
+    }
+  })
+
   it('reopens a page whose tab was closed without losing the Forward half', async () => {
     useTabsStore.getState().openInNewTab('P1', 'One')
     await settle()
