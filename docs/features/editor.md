@@ -31,7 +31,8 @@ When you select text inside a block, a formatting bubble appears above the selec
 It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
 *Highlight colour* offers the theme's default and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
-On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks and colours.
+On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
+A button that does nothing at the selection is greyed out, as every mark but *Code* is in inline code.
 With *Tab indents blocks* off, Tab moves into the bubble, `←` / `→` move between its buttons, and `Enter` or `Space` presses one.
 
 ## Markdown surface
@@ -51,19 +52,21 @@ Type, paste, or use the toolbar:
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
 | Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
-| Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
+| Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
 | Footnote | `/footnote`, or `[^label]` where you want the number and a block starting `[^label]:` and a space for the note |
 | Table | `/table` |
 
-Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+A sign typed over selected words in one block formats them instead of replacing them: `*` or `_` once for italic, twice for bold, three times for both, `` ` ``, `~` and `=` for code, strikethrough and highlight, and `[[` to look the words up as a page.
+`Ctrl+Z` gives the words back as they were, still selected.
 Misspelt words are underlined.
 On Linux they are checked in the languages of your session and in the one Agaric is shown in, each once its Hunspell dictionary is installed.
 Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
-  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the nearest of the five styles, any other type as a note, and the type is kept as typed.
+  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the look of the nearest of the five styles under their own name (`[!faq]` is an orange *Faq*), any other type in that of a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
@@ -504,7 +507,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
 - **Undo keeps to this visit.**
   On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
-  The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  The message names what was undone, as in *Undid delete: “Second idea”* or *Undid date change: “Call Ana”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
   A message that offered *Undo* for a change goes as soon as the change is undone.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
