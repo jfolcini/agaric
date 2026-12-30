@@ -54,6 +54,8 @@ export interface ActivityEntry {
   sessionId: string
   opRef?: { device_id: string; seq: number } | undefined
   additionalOpRefs?: Array<{ device_id: string; seq: number }> | undefined
+  /** The page the call read or wrote; the feed looks its title up. */
+  pageId?: string | undefined
 }
 
 export const MCP_ACTIVITY_EVENT = 'mcp:activity'
@@ -87,6 +89,7 @@ function fromRingEntry(entry: {
   sessionId: string
   opRef?: { device_id: string; seq: number } | null
   additionalOpRefs?: Array<{ device_id: string; seq: number }>
+  pageId?: string | null
 }): ActivityEntry {
   return {
     toolName: entry.toolName,
@@ -98,6 +101,7 @@ function fromRingEntry(entry: {
     sessionId: entry.sessionId,
     opRef: entry.opRef ?? undefined,
     additionalOpRefs: entry.additionalOpRefs,
+    pageId: entry.pageId ?? undefined,
   }
 }
 

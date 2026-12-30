@@ -57,13 +57,10 @@ describe('SubmitSection', () => {
     expect(screen.getByTestId('bug-report-download-zip')).toBeInTheDocument()
   })
 
-  it('flips the primary button label between openIssue and openGitHubIssue', () => {
-    const { unmount } = renderSection({ includeLogs: false })
+  it('renders no Cancel without onCancel', () => {
+    renderSection({ onCancel: undefined })
+    expect(screen.queryByRole('button', { name: t('bugReport.cancel') })).toBeNull()
     expect(screen.getByRole('button', { name: t('bugReport.openIssue') })).toBeInTheDocument()
-    unmount()
-
-    renderSection({ includeLogs: true })
-    expect(screen.getByRole('button', { name: t('bugReport.openGitHubIssue') })).toBeInTheDocument()
   })
 
   it('invokes onCancel when Cancel is clicked', async () => {

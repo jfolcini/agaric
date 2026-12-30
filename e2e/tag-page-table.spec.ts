@@ -730,6 +730,26 @@ test.describe('with a finger @pages', () => {
     await expect(pageTitle(page)).toHaveText('Dune')
   })
 
+  test('a tap in the corner of a yes or no cell ticks its box, not the one beside it', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const book = await createTag(page, 'book', [
+      { key: 'owned', type: 'boolean' },
+      { key: 'lent', type: 'boolean' },
+    ])
+    await tag(page, await createPage(page, 'Dune'), book)
+    const table = await openTag(page, 'book')
+    const row = table.getByRole('row').filter({ hasText: 'Dune' })
+    const cell = row.locator('td').nth(2)
+    await cell.scrollIntoViewIfNeeded()
+    const box = await cell.boundingBox()
+    if (box === null) throw new Error('the cell has no box')
+    await page.touchscreen.tap(box.x + 3, box.y + 3)
+    await expect(row.getByRole('checkbox', { name: 'Lent' })).toBeChecked()
+    await expect(row.getByRole('checkbox', { name: 'Owned' })).not.toBeChecked()
+  })
+
   test('the titles stay in view while the values scroll, and cover none at the end', async ({
     page,
   }) => {

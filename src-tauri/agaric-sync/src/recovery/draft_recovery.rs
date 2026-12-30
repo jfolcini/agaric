@@ -3,7 +3,7 @@ use std::collections::HashSet;
 
 use agaric_core::error::AppError;
 use agaric_engine::apply::kernel::apply_op_projected;
-use agaric_engine::draft::DraftWrite;
+use agaric_engine::draft::{DraftWrite, delete_draft};
 use agaric_store::cache::raise_pages_last_edited_ms;
 
 // ---------------------------------------------------------------------------
@@ -26,9 +26,10 @@ fn check_block_id_shape(block_id: &str) -> Result<(), AppError> {
 }
 
 /// Process a single draft: returns `Ok(true)` if the draft was recovered
-/// (synthetic op created), `Ok(false)` if it was already flushed, and `Err`
+/// (synthetic op created), `Ok(false)` if there was nothing to write, and `Err`
 /// for content over [`agaric_engine::block_ops::MAX_CONTENT_LENGTH`] — the reason is
-/// at that check.
+/// at that check. The row is deleted unless it waits for its block
+/// ([`agaric_engine::draft::write_draft_in_tx`]) or the result is `Err`.
 ///
 /// When recovering, both the op_log append and the `blocks.content` update
 /// are wrapped in a single IMMEDIATE transaction — mirroring the production
@@ -45,7 +46,7 @@ pub(super) async fn recover_single_draft(
 ) -> Result<bool, AppError> {
     // If the block has been soft-deleted or doesn't exist in
     // the blocks table, the draft is orphan noise — skip the synthetic op
-    // and report "already flushed" so the caller deletes the draft row.
+    // and delete the draft row.
     //
     // Uses the pre-computed set from the batch query in recover_at_boot
     // instead of a per-draft SELECT COUNT(*) — avoids the N+1 problem.
@@ -56,6 +57,7 @@ pub(super) async fn recover_single_draft(
     // wired session 671) ran — worth a breadcrumb.
     if !existing_block_ids.contains(draft.block_id.as_str()) {
         tracing::warn!(block_id = %draft.block_id, "skipping draft for missing/deleted block");
+        delete_draft(pool, draft.block_id.as_str()).await?;
         return Ok(false);
     }
 
@@ -75,6 +77,7 @@ pub(super) async fn recover_single_draft(
 
     if !parent_valid {
         tracing::info!(block_id = %draft.block_id, "skipping draft: parent block is deleted or missing");
+        delete_draft(pool, draft.block_id.as_str()).await?;
         return Ok(false);
     }
 
@@ -97,12 +100,11 @@ pub(super) async fn recover_single_draft(
         )
         .await?;
         match written {
-            DraftWrite::Superseded => Ok(false),
+            DraftWrite::Superseded | DraftWrite::Waits => Ok(false),
             // Never append an over-cap op. `edit_block_inner` and the flush
             // paths reject this content, so recovery must not smuggle it into the
             // op log and on to peers. This LOSES that text, deliberately. The
-            // `block_drafts` row stays, but nothing reads one back. `Err`, not
-            // `Ok(false)`, because the caller deletes the row on either `Ok`.
+            // `block_drafts` row stays, but nothing reads one back.
             DraftWrite::Oversized(len) => Err(agaric_engine::draft::oversized_draft(len)),
             DraftWrite::Written { record } => {
                 apply_op_projected(&mut tx, &record, state, false).await?;

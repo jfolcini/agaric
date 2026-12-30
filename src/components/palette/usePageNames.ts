@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 
 import { type AliasRow, matchPages, type PageRow } from '@/components/block-tree/page-matcher'
+import { MAX_PAGE_GROUPS } from '@/components/palette/constants'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
+import { holdsWithoutMarks } from '@/lib/word-starts'
 import { useSpaceStore } from '@/stores/space'
 
 export interface PageNames {
@@ -41,8 +43,10 @@ export function usePageNames(): (query: string) => Promise<PageNames> {
         requestSeqRef,
       })
       // A short text also matches letters far apart in a title; a match in a block is better.
+      const named = rows.filter((page) => matchesSearchFolded(page.title, query))
+      const bare = pagesListRef.current.filter((page) => holdsWithoutMarks(page.title, query))
       return {
-        pages: rows.filter((page) => matchesSearchFolded(page.title, query)),
+        pages: [...named, ...bare.slice(0, MAX_PAGE_GROUPS)],
         aliases: aliasRows,
       }
     } catch (err) {

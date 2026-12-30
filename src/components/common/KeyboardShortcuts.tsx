@@ -172,8 +172,9 @@ export function KeyboardShortcuts({
   const shortcutGroups = useMemo(() => buildShortcutGroups(), [open])
 
   // Filter visible shortcuts by description, key text, or category.
+  const filtering = filter.trim() !== ''
   const filteredGroups = useMemo(() => {
-    if (!filter.trim()) return shortcutGroups
+    if (!filtering) return shortcutGroups
     return shortcutGroups
       .map((group) => ({
         category: group.category,
@@ -182,7 +183,7 @@ export function KeyboardShortcuts({
         ),
       }))
       .filter((group) => group.shortcuts.length > 0)
-  }, [shortcutGroups, filter, t])
+  }, [shortcutGroups, filtering, filter, t])
 
   const setOpen = useCallback(
     (value: boolean) => {
@@ -280,60 +281,78 @@ export function KeyboardShortcuts({
           {keyboardHints && (
             <>
               {/* "Essential" group: the triggers a new
-              user needs first, surfaced above the full catalog-driven list. */}
-              <table className="w-full table-fixed text-sm" data-testid="essential-table">
-                {/* `<col>` widths (not `th` widths) because `table-layout: fixed`
-                sizes columns from the FIRST row of the table — this table's
-                first row is the colSpan=2 section title, which spans both
-                columns and so carries no per-column width info. A `<col>`
-                element's width is read independent of row order (CSS 2.1
-                17.5.2.1 rule 1, ahead of any cell-derived width), so it's
-                the only way to keep the column proportions on a table whose
-                header-with-widths row isn't literally row one. Half the
-                width from `sm` up keeps a chord like `Ctrl + Shift + Arrow
-                Right` on one line. */}
-                <colgroup>
-                  <col className="w-1/3 sm:w-1/2" />
-                  <col className="w-2/3 sm:w-1/2" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th
-                      colSpan={2}
-                      className="pb-1 text-left text-xs font-medium text-muted-foreground"
-                      data-testid="essential-section-title"
-                    >
-                      {t('keyboard.category.essential')}
-                    </th>
-                  </tr>
-                  <tr className="border-b">
-                    <th className="pb-2 text-left font-semibold text-foreground">
-                      {t('keyboard.shortcutHeader')}
-                    </th>
-                    <th className="pb-2 text-left font-semibold text-foreground">
-                      {t('keyboard.actionHeader')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ESSENTIAL_ENTRIES.map((entry) => (
-                    <tr key={entry.description} className="border-b last:border-0">
-                      <td className="py-3 pr-4">
-                        <span className="inline-flex flex-wrap items-center gap-1">
-                          <ShortcutKeys keys={essentialKeys(entry)} size="md" />
-                        </span>
-                      </td>
-                      <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
+              user needs first, surfaced above the full catalog-driven list. A filter hides it: its
+              shortcuts are in the groups below too. */}
+              {!filtering && (
+                <table className="w-full table-fixed text-sm" data-testid="essential-table">
+                  {/* `<col>` widths (not `th` widths) because `table-layout: fixed`
+                  sizes columns from the FIRST row of the table — this table's
+                  first row is the colSpan=2 section title, which spans both
+                  columns and so carries no per-column width info. A `<col>`
+                  element's width is read independent of row order (CSS 2.1
+                  17.5.2.1 rule 1, ahead of any cell-derived width), so it's
+                  the only way to keep the column proportions on a table whose
+                  header-with-widths row isn't literally row one. Half the
+                  width from `sm` up keeps a chord like `Ctrl + Shift + Arrow
+                  Right` on one line. */}
+                  <colgroup>
+                    <col className="w-1/3 sm:w-1/2" />
+                    <col className="w-2/3 sm:w-1/2" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th
+                        colSpan={2}
+                        className="pb-1 text-left text-xs font-medium text-muted-foreground"
+                        data-testid="essential-section-title"
+                      >
+                        {t('keyboard.category.essential')}
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <table className="w-full table-fixed text-sm mt-6" data-testid="shortcuts-list-table">
-                {/* Same columns as `essential-table`, whose header row it shares. */}
+                    <tr className="border-b">
+                      <th className="pb-2 text-left font-semibold text-foreground">
+                        {t('keyboard.shortcutHeader')}
+                      </th>
+                      <th className="pb-2 text-left font-semibold text-foreground">
+                        {t('keyboard.actionHeader')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ESSENTIAL_ENTRIES.map((entry) => (
+                      <tr key={entry.description} className="border-b last:border-0">
+                        <td className="py-3 pr-4">
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <ShortcutKeys keys={essentialKeys(entry)} size="md" />
+                          </span>
+                        </td>
+                        <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <table
+                className={cn('w-full table-fixed text-sm', !filtering && 'mt-6')}
+                data-testid="shortcuts-list-table"
+              >
+                {/* Same columns as `essential-table`, whose header row it shares while both show. */}
                 <colgroup>
                   <col className="w-1/3 sm:w-1/2" />
                   <col className="w-2/3 sm:w-1/2" />
                 </colgroup>
+                {filtering && (
+                  <thead>
+                    <tr className="border-b">
+                      <th className="pb-2 text-left font-semibold text-foreground">
+                        {t('keyboard.shortcutHeader')}
+                      </th>
+                      <th className="pb-2 text-left font-semibold text-foreground">
+                        {t('keyboard.actionHeader')}
+                      </th>
+                    </tr>
+                  </thead>
+                )}
                 <tbody>
                   {filteredGroups.length === 0 && (
                     <tr>

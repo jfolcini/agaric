@@ -54,32 +54,37 @@ interface MockEditorOptions {
 
 /**
  * Minimal TipTap Editor stand-in for the selection-tracking effect: exposes
- * `state.selection`, `state.doc.nodeAt`, and `on`/`off` for
- * `selectionUpdate`. `fireSelectionUpdate` invokes the registered handlers
- * the way a real editor does after a transaction.
+ * `state.selection`, `state.doc.nodeAt`, and `on`/`off`. `fireSelectionUpdate`
+ * and `fireFocus` invoke the registered handlers the way a real editor does
+ * after a transaction and once it has the focus.
  */
 function makeMockEditor(opts: MockEditorOptions = {}) {
   const { pos = 0, nodeSize = 20 } = opts
-  const listeners = new Set<() => void>()
-  const view = { hasFocus: () => opts.focused ?? false, focus: vi.fn() }
+  const listeners = { selectionUpdate: new Set<() => void>(), focus: new Set<() => void>() }
+  const view = {
+    hasFocus: () => opts.focused ?? false,
+    focus: vi.fn(),
+    dom: document.createElement('div'),
+  }
   const editor = {
     view,
+    isFocused: opts.focused ?? false,
     state: {
       selection: opts.selection ?? { from: 1000, to: 1000 },
       doc: { nodeAt: (p: number) => (p === pos ? { nodeSize } : null) },
     },
-    on: (event: string, fn: () => void) => {
-      if (event === 'selectionUpdate') listeners.add(fn)
-    },
-    off: (event: string, fn: () => void) => {
-      if (event === 'selectionUpdate') listeners.delete(fn)
-    },
+    on: (event: keyof typeof listeners, fn: () => void) => listeners[event].add(fn),
+    off: (event: keyof typeof listeners, fn: () => void) => listeners[event].delete(fn),
   }
   const fireSelectionUpdate = (selection: { from: number; to: number }) => {
     editor.state.selection = selection
-    for (const fn of listeners) fn()
+    for (const fn of listeners.selectionUpdate) fn()
   }
-  return { editor, listeners, fireSelectionUpdate, pos }
+  const fireFocus = () => {
+    editor.isFocused = true
+    for (const fn of listeners.focus) fn()
+  }
+  return { editor, listeners, fireSelectionUpdate, fireFocus, pos }
 }
 
 /** Build a minimal NodeViewProps stand-in carrying a code-block node. */
@@ -209,6 +214,7 @@ describe('MermaidCodeBlockView (#1438)', () => {
             pos: 0,
             nodeSize: 20,
             selection: { from: 5, to: 5 },
+            focused: true,
           })}
         />,
       )
@@ -228,6 +234,7 @@ describe('MermaidCodeBlockView (#1438)', () => {
         pos: 0,
         nodeSize: 20,
         selection: { from: 1000, to: 1000 },
+        focused: true,
       })
       render(<MermaidCodeBlockView {...props} />)
 
@@ -245,7 +252,17 @@ describe('MermaidCodeBlockView (#1438)', () => {
       expect(screen.getByTestId('mermaid-rendered')).toHaveAttribute('hidden')
     })
 
-    it('unregisters its selectionUpdate listener on unmount', () => {
+    it('keeps the diagram in a page just opened, whose selection starts in it, until the editor has the focus', () => {
+      mockedRender.mockResolvedValue({ svg: '<svg></svg>', diagramType: 'flowchart' })
+      const props = makeProps('mermaid', 'graph TD; A-->B;', { selection: { from: 1, to: 1 } })
+      render(<MermaidCodeBlockView {...props} />)
+      expect(screen.getByTestId('mermaid-rendered')).not.toHaveAttribute('hidden')
+
+      act(() => props.__mock.fireFocus())
+      expect(screen.getByTestId('mermaid-rendered')).toHaveAttribute('hidden')
+    })
+
+    it('unregisters its listeners on unmount', () => {
       mockedRender.mockResolvedValue({
         svg: '<svg></svg>',
         diagramType: 'flowchart',
@@ -254,9 +271,10 @@ describe('MermaidCodeBlockView (#1438)', () => {
 
       const props = makeProps('mermaid', 'graph TD; A-->B;')
       const { unmount } = render(<MermaidCodeBlockView {...props} />)
-      expect(props.__mock.listeners.size).toBe(1)
+      const { selectionUpdate, focus } = props.__mock.listeners
+      expect([selectionUpdate.size, focus.size]).toEqual([1, 1])
       unmount()
-      expect(props.__mock.listeners.size).toBe(0)
+      expect([selectionUpdate.size, focus.size]).toEqual([0, 0])
     })
   })
 

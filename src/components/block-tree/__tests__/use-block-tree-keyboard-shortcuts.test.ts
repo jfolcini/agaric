@@ -1343,8 +1343,8 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       fireEvent.keyDown(document, { key: '.', altKey: true })
 
       expect(opts.zoomIn).toHaveBeenCalledWith('BLOCK_1')
-      // Flushes before navigating, like the other zoom paths; `zoomIn` places the caret.
-      expect(opts.handleFlush).toHaveBeenCalled()
+      // `zoomIn` flushes when it zooms; a flush without a zoom would leave the block an empty editor.
+      expect(opts.handleFlush).not.toHaveBeenCalled()
     })
 
     it('#922 — zooms into a LEAF (childless) block too — the gate is gone', () => {
@@ -1356,7 +1356,6 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       fireEvent.keyDown(document, { key: '.', altKey: true })
 
       expect(opts.zoomIn).toHaveBeenCalledWith('BLOCK_1')
-      expect(opts.handleFlush).toHaveBeenCalled()
     })
 
     it('does not zoom in when no block is focused', () => {

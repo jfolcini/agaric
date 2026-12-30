@@ -46,11 +46,19 @@ path="\${@: -1}"
 jq -ce --arg p "$path" '.[$p]' "$ROUTES_FILE" || { echo "gh: no route for $path" >&2; exit 1; }
 `
 
+// A stand-in `git`: `diff` prints the recorded name-status list, or fails, like a clone that lacks
+// the commit, when there is none.
+const FAKE_GIT = `#!/usr/bin/env bash
+[ "$1" = fetch ] && exit 0
+[ -n "\${GIT_DIFF:-}" ] || { echo "fatal: bad object" >&2; exit 128; }
+printf '%s\\n' "$GIT_DIFF"
+`
+
 /**
  * Runs the script on a copy of the green recording that `change` may edit; `routes` is the copy.
- * `puts` is every write it asked for.
+ * `puts` is every write it asked for; `gitDiff` is what `git diff --name-status` prints.
  */
-function run(change, args = ['6820']) {
+function run(change, args = ['6820'], gitDiff = '') {
   const routes = structuredClone(GREEN)
   change?.(routes)
   const dir = mkdtempSync(join(tmpdir(), 'merge-ready-'))
@@ -59,6 +67,8 @@ function run(change, args = ['6820']) {
     writeFileSync(join(dir, 'puts'), '')
     writeFileSync(join(dir, 'gh'), FAKE_GH)
     chmodSync(join(dir, 'gh'), 0o755)
+    writeFileSync(join(dir, 'git'), FAKE_GIT)
+    chmodSync(join(dir, 'git'), 0o755)
     const r = spawnSync('bash', [SCRIPT, ...args], {
       encoding: 'utf8',
       env: {
@@ -66,6 +76,7 @@ function run(change, args = ['6820']) {
         PATH: `${dir}:${process.env['PATH']}`,
         ROUTES_FILE: join(dir, 'routes.json'),
         PUTS_FILE: join(dir, 'puts'),
+        GIT_DIFF: gitDiff,
       },
     })
     const puts = readFileSync(join(dir, 'puts'), 'utf8').split('\n').filter(Boolean)
@@ -97,6 +108,12 @@ const setCheck = (routes, name, patch) => {
   assert.ok(found, `fixture has no check run named ${name}`)
   Object.assign(found, patch)
 }
+
+const setCheckById = (routes, id, patch) =>
+  Object.assign(
+    routes[ROUTE.checks].check_runs.find((c) => c.id === id),
+    patch,
+  )
 
 void test('green: every check passes and the exit code is 0', () => {
   const r = run()
@@ -331,17 +348,46 @@ void test('mergeable: dirty, unknown and draft fail; behind passes', () => {
   assert.equal(behind.status, 0, behind.out)
 })
 
-void test('main moved: 300 files, the compare API cap, fails closed', () => {
+void test('a hold: the runs a draft skipped or cancelled give way to the newer ones', () => {
+  const older = (name, conclusion) => (routes) => {
+    const newest = routes[ROUTE.checks].check_runs.find((c) => c.name === name)
+    newest.id = 2
+    routes[ROUTE.checks].check_runs.unshift({ ...newest, id: 1, conclusion })
+  }
+  for (const [name, conclusion] of [
+    ['e2e-tauri-gate', 'skipped'],
+    ['validate / validate-all', 'failure'],
+  ]) {
+    const released = run(older(name, conclusion))
+    assert.equal(released.status, 0, released.out)
+  }
+
+  const held = run((routes) => {
+    older('e2e-tauri-gate', 'success')(routes)
+    setCheckById(routes, 2, { conclusion: 'skipped' })
+  })
+  assertFailsOnly(held, 'e2e-tauri-gate', 'skipped')
+})
+
+void test('main moved: at 300 files, the compare API cap, git lists them, or it fails closed', () => {
   const filler = (n) =>
     Array.from({ length: n }, (_, i) => ({
       filename: `elsewhere/file-${i}.txt`,
       status: 'modified',
       previous_filename: null,
     }))
-  const capped = run((routes) => {
+  const cap = (routes) => {
     routes[ROUTE.mainFiles].files = filler(300)
-  })
-  assertFailsOnly(capped, 'main moved', '300 or more files')
+  }
+  assertFailsOnly(run(cap), 'main moved', 'git could not list them')
+
+  const prFile = GREEN[ROUTE.files].find((f) => !f.filename.endsWith('.md')).filename
+  const apart = run(cap, ['6820'], 'M\telsewhere/a.txt\nR100\telsewhere/b.txt\telsewhere/c.txt')
+  assert.equal(apart.status, 0, apart.out)
+  assert.ok(line(apart.out, 'main moved').includes('none of the 2 file(s)'), apart.out)
+  for (const diff of [`M\t${prFile}`, `R090\t${prFile}\telsewhere/moved.ts`]) {
+    assertFailsOnly(run(cap, ['6820'], diff), 'main moved', '1 PR file(s) changed on main')
+  }
 
   const below = run((routes) => {
     routes[ROUTE.mainFiles].files = filler(299)

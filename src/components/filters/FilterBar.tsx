@@ -20,7 +20,8 @@ export interface FilterBarProps {
   /** Whether any chip is active; without one the chips and Clear all are left out. */
   hasChips: boolean
   chips: React.ReactNode
-  addFilter: React.ReactNode
+  /** Absent where it stands outside the bar. */
+  addFilter?: React.ReactNode
   /** Removes every chip. The bar draws the button. */
   onClearAll?: (() => void) | undefined
   /** The view's own controls, pushed to the end of the row. */

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use agaric_core::error::AppError;
-use agaric_engine::draft::{delete_draft, get_all_drafts};
+use agaric_engine::draft::get_all_drafts;
 use agaric_engine::materializer::Materializer;
 use agaric_store::db::MAX_SQL_PARAMS;
 
@@ -56,13 +56,9 @@ pub fn reset_recovery_guard() {
 /// Log and record a draft-recovery error. Extracted so the defensive error
 /// paths (which require injecting DB failures into individual draft rows) are
 /// isolated in one place without hiding the surrounding logic.
-fn log_draft_error(draft_errors: &mut Vec<String>, block_id: &str, e: &AppError, context: &str) {
-    tracing::error!(block_id, context, error = %e, "draft recovery failed");
-    if context == "deleting" {
-        draft_errors.push(format!("{block_id} (delete): {e}"));
-    } else {
-        draft_errors.push(format!("{block_id}: {e}"));
-    }
+fn log_draft_error(draft_errors: &mut Vec<String>, block_id: &str, e: &AppError) {
+    tracing::error!(block_id, error = %e, "draft recovery failed");
+    draft_errors.push(format!("{block_id}: {e}"));
 }
 
 // ---------------------------------------------------------------------------
@@ -75,9 +71,8 @@ fn log_draft_error(draft_errors: &mut Vec<String>, block_id: &str, e: &AppError,
 ///
 /// # Coverage note
 ///
-/// The per-draft error handling paths (draft recovery failure, draft
-/// deletion failure) require database-level failures to trigger and are
-/// not exercised in unit tests. These are intentionally defensive and
+/// The per-draft error handling paths require database-level failures to
+/// trigger and are not exercised in unit tests. These are intentionally defensive and
 /// account for a few of the remaining uncovered lines in coverage reports.
 #[tracing::instrument(skip_all, err)]
 pub async fn recover_at_boot(
@@ -360,8 +355,12 @@ pub(super) struct SyncInboxOutcome {
     pub(super) quarantine_pending: u64,
 }
 
-/// Walk `block_drafts` and recover every unflushed draft, deleting only the
-/// rows whose recovery succeeded.
+/// Walk `block_drafts` and recover every unflushed draft. `recover_single_draft`
+/// deletes the rows it is done with.
+///
+/// On `Err` the row stays: before its commit `recover_single_draft` wrote
+/// nothing (a transient lock, a failed read), and the row is the only copy of
+/// the user's unflushed text, so a later boot retries it.
 async fn recover_drafts(
     pool: &SqlitePool,
     device_id: &str,
@@ -375,33 +374,11 @@ async fn recover_drafts(
     let existing_block_ids = live_draft_block_ids(pool, &drafts).await?;
 
     for draft in &drafts {
-        let recovered =
-            match recover_single_draft(pool, device_id, materializer, draft, &existing_block_ids)
-                .await
-            {
-                Ok(true) => {
-                    drafts_recovered.push(draft.block_id.to_string());
-                    true
-                }
-                Ok(false) => {
-                    drafts_already_flushed += 1;
-                    true
-                }
-                Err(e) => {
-                    log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e, "recovering");
-                    false
-                }
-            };
-
-        // A draft written back or superseded is deleted in the transaction
-        // that decided it. This delete is for the rows skipped before it (a
-        // missing block, a deleted parent).
-        //
-        // On `Err` the row stays: before its commit `recover_single_draft`
-        // wrote nothing (a transient lock, a failed read), and the row is the
-        // only copy of the user's unflushed text, so a later boot retries it.
-        if recovered && let Err(e) = delete_draft(pool, draft.block_id.as_str()).await {
-            log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e, "deleting");
+        match recover_single_draft(pool, device_id, materializer, draft, &existing_block_ids).await
+        {
+            Ok(true) => drafts_recovered.push(draft.block_id.to_string()),
+            Ok(false) => drafts_already_flushed += 1,
+            Err(e) => log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e),
         }
     }
 

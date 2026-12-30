@@ -59,6 +59,7 @@ export const search: Record<string, string> = {
   'searchSheet.recentSearchesClear': 'Effacer',
   'searchSheet.recentSearchRunLabel': 'Rechercher à nouveau “{{term}}”',
   'search.parentPage': 'dans\u00A0: {{title}}',
+  'search.queryBlock': 'Requête',
   'search.failed': 'Échec de la recherche',
   'search.loadResultsFailed': 'Échec du chargement des résultats de recherche',
   'search.noParentPage': 'Ce bloc n’a pas de page parente',
