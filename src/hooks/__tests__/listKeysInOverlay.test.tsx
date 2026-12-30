@@ -137,6 +137,7 @@ function PagesHarness({ onClearSelection }: HarnessProps) {
   usePageBrowserKeyboard({
     navHandleKeyDown: handleKeyDown,
     listRef,
+    toggleCursorPage: () => false,
     selectAllPages: () => {},
     clearMultiSelection: onClearSelection,
     multiSelectedSize: 1,
