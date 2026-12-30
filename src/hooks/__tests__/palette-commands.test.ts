@@ -30,6 +30,7 @@ import {
   type NewPageRequest,
   OPEN_NEW_PAGE_DIALOG_EVENT,
   OPEN_QUICK_CAPTURE_EVENT,
+  PAGE_ACTION_EVENT,
   SHOW_SHORTCUTS_EVENT,
   SYNC_NOW_EVENT,
   TOGGLE_PAGE_MODE_EVENT,
@@ -422,4 +423,72 @@ it('Quit Agaric closes the palette and ends the app, and is offered on a compute
   expect(onClose).toHaveBeenCalledOnce()
   expect(quitApp).toHaveBeenCalledExactlyOnceWith()
   expect(quit?.requires).toBe('desktop')
+})
+
+describe('the page menu’s rows as commands', () => {
+  const asked = vi.fn()
+  const listener = (e: Event) => asked((e as CustomEvent<unknown>).detail)
+  const ids = () =>
+    allPaletteCommands()
+      .map((command) => command.id)
+      .filter((id) => id.startsWith('page-'))
+
+  beforeEach(() => {
+    asked.mockClear()
+    window.addEventListener(PAGE_ACTION_EVENT, listener)
+    useSpaceStore.setState({
+      currentSpaceId: 'HOME',
+      availableSpaces: [
+        { id: 'HOME', name: 'Home', accent_color: null },
+        { id: 'WORK', name: 'Work', accent_color: null },
+      ],
+    })
+    useNavigationStore.setState({ currentView: 'journal' })
+    useTabsStore.getState().openInNewTab('PAGE_A', 'Alpha')
+  })
+  afterEach(() => {
+    window.removeEventListener(PAGE_ACTION_EVENT, listener)
+    useNavigationStore.setState({ currentView: 'journal' })
+  })
+
+  it('are there while a page is on screen, each move naming another space', () => {
+    useNavigationStore.setState({ currentView: 'journal' })
+    expect(ids()).toEqual([])
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    expect(ids()).toEqual([
+      'page-rename',
+      'page-add-alias',
+      'page-add-tag',
+      'page-properties',
+      'page-set-icon',
+      'page-outline',
+      'page-history',
+      'page-copy-app-link',
+      'page-save-markdown',
+      'page-print',
+      'page-move-WORK',
+      'page-delete',
+    ])
+    expect(getPaletteCommand('page-move-WORK')?.labelName?.()).toBe('Work')
+  })
+
+  it('stand after going to a space, whose name both hold', () => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    const named = allPaletteCommands().filter((command) => command.labelName?.() === 'Work')
+    expect(named.map(({ id }) => id)).toEqual(['switch-space-WORK', 'page-move-WORK'])
+  })
+
+  it('offer no move of a space’s own page', () => {
+    useTabsStore.getState().openInNewTab('WORK', 'Work')
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    expect(ids().filter((id) => id.startsWith('page-move'))).toEqual([])
+  })
+
+  it('ask the page once the palette is closed', () => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    const onClose = vi.fn()
+    getPaletteCommand('page-move-WORK')?.run({ onClose, onEscalate: vi.fn() })
+    expect(asked.mock.calls).toEqual([[{ action: 'move', spaceId: 'WORK' }]])
+    expect(onClose).toHaveBeenCalledBefore(asked)
+  })
 })

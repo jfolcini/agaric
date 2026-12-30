@@ -67,6 +67,7 @@ function setup(pageStore: PageStore, focusedBlockId: string | null = null, isEmp
     view: { focus: vi.fn(), state: { selection: { empty: true } } },
   }
   const editor = { editor: tiptap, unmount: vi.fn(), mount: vi.fn() }
+  const editorLoaded = vi.fn(() => Promise.resolve())
   const clearSelected = vi.fn()
   const setFocused = vi.fn((id: string | null) => useBlockStore.setState({ focusedBlockId: id }))
   useBlockStore.setState({ focusedBlockId })
@@ -75,11 +76,12 @@ function setup(pageStore: PageStore, focusedBlockId: string | null = null, isEmp
       pageStore,
       visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
       rovingEditorRef: { current: editor as unknown as RovingEditorHandle },
+      editorLoaded,
       setFocused,
       clearSelected,
     }),
   )
-  return { ...result.current, clearSelected, editor, setFocused }
+  return { ...result.current, clearSelected, editor, editorLoaded, setFocused }
 }
 
 beforeEach(() => {
@@ -297,6 +299,103 @@ describe('the keys on a highlight', () => {
     expect(drop).toHaveBeenCalledTimes(1)
     expect(removeHighlight).toHaveBeenCalledTimes(1)
     drop.mockRestore()
+  })
+
+  it.each([
+    ['Delete', {}, 0, undefined],
+    ['x', { ctrlKey: true }, 1, undefined],
+    ['a', {}, 0, 'a'],
+  ])('%s before the editor has loaded removes it once it has', async (key, held, copies, typed) => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    const { editor, editorLoaded } = setup(day)
+    highlight(day)
+    const { editor: tiptap } = editor
+    let loaded: () => void = () => {}
+    editorLoaded.mockReturnValue(
+      new Promise((resolve) => {
+        loaded = resolve
+      }),
+    )
+    Object.assign(editor, { editor: null })
+    expect(press(key, held)).toBe(true)
+    // What is highlighted next would be removed from the text as it was before.
+    expect(press('Delete')).toBe(true)
+    expect(removeHighlight).not.toHaveBeenCalled()
+
+    Object.assign(editor, { editor: tiptap })
+    loaded()
+    await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+    expect(vi.mocked(removeHighlight).mock.calls.map((call) => call[3])).toEqual([typed])
+    expect(copyHighlight).toHaveBeenCalledTimes(copies)
+  })
+
+  it('before the editor has loaded a day that is only touched does not answer', async () => {
+    const days = [dayOf('DAY_0', 'A'), dayOf('DAY_1', 'B')]
+    const loads = days.map((day) => {
+      const { editor, editorLoaded } = setup(day)
+      Object.assign(editor, { editor: null })
+      return editorLoaded
+    })
+    getSelection()?.selectAllChildren(document.body)
+    vi.mocked(highlightedBlocks).mockReturnValue(
+      days.map((day, i) => ({
+        block: day.getState().blocks[0],
+        touched: i === 0,
+      })) as unknown as ReturnType<typeof highlightedBlocks>,
+    )
+    expect(press('Delete')).toBe(true)
+    expect(loads.map((load) => load.mock.calls.length)).toEqual([0, 1])
+    await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+  })
+
+  it('a paste before the editor has loaded holds others back only until it has', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    const { editor, pasteOver } = setup(day)
+    highlight(day)
+    const { editor: tiptap } = editor
+    Object.assign(editor, { editor: null })
+    // The paste that lands sends an event of its own, which would wait for itself.
+    const held: unknown[] = []
+    vi.mocked(removeHighlight).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve))
+      held.push(copyInFlight())
+      return true
+    })
+    const pasted = pasteOver(document.body)?.(new DataTransfer())
+    expect(copyInFlight()).not.toBeNull()
+    Object.assign(editor, { editor: tiptap })
+    await pasted
+    expect(held).toEqual([null])
+  })
+
+  it('a page left before the editor has loaded gives the letters back to the app', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    const { editor } = setup(day)
+    highlight(day)
+    Object.assign(editor, { editor: null })
+    expect(press('a')).toBe(true)
+    await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+    vi.mocked(highlightedBlocks).mockReturnValue([])
+    expect(press('b')).toBe(false)
+    expect(removeHighlight).not.toHaveBeenCalled()
+  })
+
+  it('Ctrl+C before the editor has loaded leaves the words there if the page is left', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    const { editor, editorLoaded } = setup(day)
+    highlight(day)
+    Object.assign(editor, { editor: null })
+    const words = vi.spyOn(getSelection() as Selection, 'toString').mockReturnValue('two words')
+    const setData = vi.fn()
+    const copy = Object.assign(new Event('copy', { cancelable: true }), {
+      clipboardData: { setData },
+    })
+    document.dispatchEvent(copy)
+    expect(copy.defaultPrevented).toBe(true)
+    expect(setData.mock.calls).toEqual([['text/plain', 'two words']])
+    expect(editorLoaded).toHaveBeenCalledTimes(1)
+    expect(copyHighlight).not.toHaveBeenCalled()
+    words.mockRestore()
   })
 
   it('Ctrl+X removes it once, after the copy, though a key is pressed meanwhile', async () => {

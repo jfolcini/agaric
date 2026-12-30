@@ -39,7 +39,9 @@ describe('PopoverMenuItem', () => {
     render(<PopoverMenuItem tone="destructive">Delete</PopoverMenuItem>)
     const row = screen.getByRole('button', { name: 'Delete' })
     expect(row).toHaveClass('text-destructive', 'hover:text-destructive', 'hover:bg-destructive/10')
-    expect(row).not.toHaveClass('hover:bg-accent')
+    // A right-click menu marks its current row with an attribute.
+    expect(row).toHaveClass('data-highlighted:text-destructive')
+    expect(row).not.toHaveClass('hover:bg-accent', 'data-highlighted:text-accent-foreground')
   })
 
   it('applies disabled styling when disabled=true', () => {

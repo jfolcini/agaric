@@ -8,7 +8,6 @@ export const announce: Record<string, string> = {
   'announce.newPageCreated': 'Nueva página creada',
   'announce.navigatedTo': 'Has ido a {{view}}',
   'announce.ranLastCommand': 'Último comando ejecutado de nuevo',
-  'announce.overlaysClosed': 'Superposiciones cerradas',
   'announce.editingBlock': 'Editando bloque: {{preview}}',
   'announce.emptyBlock': 'bloque vacío',
   'announce.blockDeleted': 'Bloque eliminado',

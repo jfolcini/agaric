@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  blurEditors,
   expect,
   expectViewLoaded,
   ipc,
@@ -91,6 +92,28 @@ test.describe('palette commands @search @settings @journal', () => {
     await expect(bookmark).toHaveCount(0)
   })
 
+  test('>rename types in the title, and >delete page asks first, with the focus in its dialog', async ({
+    page,
+  }) => {
+    const id = await newPage(page, 'Draft')
+    await openPage(page, 'Draft')
+    // In a block Ctrl+K makes a link.
+    await blurEditors(page)
+    await runCommand(page, '>rename', 'Rename page')
+    await expect(pageTitle(page)).toBeFocused()
+    await page.keyboard.type(' two')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(async () => (await ipc(page, 'get_block', { blockId: id })) as { content: string })
+      .toMatchObject({ content: 'Draft two' })
+
+    await blurEditors(page)
+    await runCommand(page, '>delete page', 'Move to Trash')
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+  })
+
   test('settings, without >, runs the command above a page with the word in it, below a page of that name', async ({
     page,
   }) => {
@@ -99,7 +122,7 @@ test.describe('palette commands @search @settings @journal', () => {
     await expectViewLoaded(page, 'Settings')
 
     await newPage(page, 'Settings')
-    await runCommand(page, 'settings', 'Settings in title')
+    await runCommand(page, 'settings', 'Settings')
     await expect(pageTitle(page)).toHaveText('Settings')
   })
 

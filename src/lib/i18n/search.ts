@@ -107,6 +107,9 @@ export const search: Record<string, string> = {
   // Translators: Search result: the page the block is on; {{title}} = page title.
   'search.parentPage': 'in: {{title}}',
 
+  // Translators: Search result: stands for a block that is a query, in place of its code.
+  'search.queryBlock': 'Query',
+
   // Translators: Error toasts: a search request failed (Command palette, suggestions); opening a
   // Search result failed to load its page; the clicked result is not on any page.
   'search.failed': 'Failed to search',

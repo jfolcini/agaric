@@ -101,6 +101,8 @@ test('a task on the page of a coming day is that day’s in every list, and has 
 
   await navigateToView(page, 'Journal')
   await page.getByRole('tab', { name: 'Monthly view' }).click()
+  // The last day of a month can be the last of its grid.
+  if (dayIso(1).endsWith('-01')) await page.getByRole('button', { name: 'Next month' }).click()
   const cell = page.locator(`[data-date="${dayIso(1)}"]`).first()
   // The seed's one for tomorrow, and this.
   await expect(cell).toHaveAccessibleName(/2 agenda items/)

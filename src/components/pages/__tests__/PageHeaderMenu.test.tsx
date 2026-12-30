@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import type { PageHeaderMenuProps } from '@/components/pages/PageHeaderMenu'
@@ -238,6 +238,70 @@ describe('PageHeaderMenu interaction', () => {
     await user.keyboard('{Enter}')
 
     expect(onShowInGraph).toHaveBeenCalledOnce()
+  })
+
+  const SPACES = {
+    kebabOpen: true,
+    onMoveToSpace: vi.fn(),
+    moveTargets: [
+      { id: 'sp-1', name: 'Space One' },
+      { id: 'sp-2', name: 'Space Two' },
+    ],
+  }
+
+  it('Right opens a row that has more under it and goes in, the arrows walk it, Left comes back', async () => {
+    const user = userEvent.setup()
+    renderMenu(SPACES)
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Add alias' })).toHaveFocus())
+    const moveTo = screen.getByRole('menuitem', { name: t('space.moveTo') })
+    act(() => moveTo.focus())
+    await user.keyboard('{ArrowRight}')
+    expect(moveTo).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Space One' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Space Two' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toHaveFocus()
+    await user.keyboard('{ArrowUp}{ArrowLeft}')
+    expect(moveTo).toHaveFocus()
+    expect(moveTo).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('menuitem', { name: 'Space One' })).toBeNull()
+  })
+
+  it('has its rows closed again the next time it opens', async () => {
+    const user = userEvent.setup()
+    const menu = (kebabOpen: boolean) => (
+      <TooltipProvider>
+        <PageHeaderMenu {...defaultProps} {...SPACES} kebabOpen={kebabOpen} />
+      </TooltipProvider>
+    )
+    const { rerender } = render(menu(true))
+    await user.click(screen.getByRole('menuitem', { name: t('space.moveTo') }))
+    expect(screen.getByRole('menuitem', { name: 'Space One' })).toBeInTheDocument()
+    rerender(menu(false))
+    rerender(menu(true))
+    expect(screen.getByRole('menuitem', { name: t('space.moveTo') })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('on a phone turns into the spaces, under a row that goes back', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    onTestFinished(() => {
+      window.innerWidth = width
+    })
+    const user = userEvent.setup()
+    renderMenu(SPACES)
+    await user.click(screen.getByRole('menuitem', { name: t('space.moveTo') }))
+    const rows = () => screen.getAllByRole('menuitem').map((row) => row.textContent)
+    expect(rows()).toEqual([t('pageHeader.exportBack'), 'Space One', 'Space Two'])
+    await user.click(screen.getByRole('menuitem', { name: t('pageHeader.exportBack') }))
+    expect(rows()).toContain(t('pageHeader.menuAddAlias'))
+    await user.click(screen.getByRole('menuitem', { name: t('space.moveTo') }))
+    await user.click(screen.getByRole('menuitem', { name: 'Space Two' }))
+    expect(SPACES.onMoveToSpace).toHaveBeenCalledWith('sp-2')
   })
 
   it('goes to the next row that starts with the letter pressed', async () => {
@@ -643,7 +707,7 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
 
     // Expand the sub-menu and pick a target.
     await user.click(within(topMenu).getByText(/^move to space/i))
-    const subMenu = screen.getByRole('menu', { name: /^move to space/i })
+    const subMenu = screen.getByRole('group', { name: /^move to space/i })
     // A long space name is cut to the menu's width, as TruncatedText.
     expect(within(subMenu).getByText('Space One')).toHaveAttribute('data-slot', 'truncated-text')
     await user.click(within(subMenu).getByText('Space One'))

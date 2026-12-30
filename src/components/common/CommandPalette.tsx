@@ -551,10 +551,22 @@ export function PaletteBody({
     [aliases, older, linkQuery],
   )
 
+  const recentPageRefs = useRecentPagesStore((s) => selectRecentPagesForSpace(s, currentSpaceId))
+  // The recents go without the page on screen: Enter would open what is already there.
+  const onScreen = pageOnScreen()?.pageId
+
   // Merge → group → blended FTS+fuzzy ranking → cap.
   const groups = useMemo(
-    () => mergeAndRankGroups(rankedPages, blocks, liveQuery, blockPageTitles, rankedAliases),
-    [rankedPages, blocks, liveQuery, blockPageTitles, rankedAliases],
+    () =>
+      mergeAndRankGroups(
+        rankedPages,
+        blocks,
+        liveQuery,
+        blockPageTitles,
+        rankedAliases,
+        new Set(recentPageRefs.map((page) => page.pageId).filter((id) => id !== onScreen)),
+      ),
+    [rankedPages, blocks, liveQuery, blockPageTitles, rankedAliases, recentPageRefs, onScreen],
   )
 
   // Recent pages — empty-state list when no query, sourced from the reactive
@@ -565,9 +577,6 @@ export function PaletteBody({
   // The one bookmark list, shared with the page header, the Pages browser and
   // the sidebar's Bookmarks section.
   const { starredIds: bookmarkedIds, toggle: toggleBookmark } = useStarredPages()
-  const recentPageRefs = useRecentPagesStore((s) => selectRecentPagesForSpace(s, currentSpaceId))
-  // Without the page on screen: Enter would open what is already there.
-  const onScreen = pageOnScreen()?.pageId
   const recents: RecentPage[] = recentPageRefs
     .map(toRecentPage)
     .filter((page) => page.id !== onScreen)
@@ -829,10 +838,12 @@ export function PaletteBody({
   function handleListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter') {
       newTabRef.current = e.metaKey || e.ctrlKey
-      // The rows on screen are another text's; `takeAnswer` runs the row this one gets.
+      // The rows on screen are another text's; `takeAnswer` runs the row this one gets. Not so
+      // the tags, which are only those that hold the text: the lit one is what is asked for.
       // oxlint-disable-next-line typescript/no-deprecated -- WebKit marks the Enter that confirms an input method's word by keyCode 229 alone
       const composing = e.nativeEvent.isComposing || e.keyCode === 229
-      if (answerPending && !chosenRef.current && !composing) {
+      const litTag = mode === 'tags' && rowOf(choice) !== undefined
+      if (answerPending && !chosenRef.current && !litTag && !composing) {
         e.preventDefault()
         enterWaitsRef.current = true
       }
@@ -844,9 +855,9 @@ export function PaletteBody({
       chosenRef.current = true
     }
     if (e.key === 'Backspace') {
-      // Backspace on an empty input in commands mode returns to search mode
+      // Backspace on an empty input leads back to search mode
       // (mirrors VSCode's Cmd+P ↔ Cmd+Shift+P toggle).
-      if (mode === 'commands' && query.length === 0) {
+      if (mode !== 'search' && query.length === 0) {
         e.preventDefault()
         setMode('search')
       }
@@ -1069,6 +1080,7 @@ export function PaletteBody({
   const renderGroups = (shown: typeof groups) => (
     <SearchModeGroups
       groups={shown}
+      query={liveQuery}
       linkMode={linkMode}
       onNavigatePage={(pageId, pageTitle) =>
         handleNavigateToPage(pageId, pageTitle, consumeOpenIn())
@@ -1167,7 +1179,7 @@ export function PaletteBody({
         // Above the list, not in it: a listbox may hold only options, and
         // not a <CommandEmpty>, which hides once the rows below it show.
         <output
-          className="block px-3 py-3 text-sm text-muted-foreground"
+          className="block px-3 py-3 text-sm text-muted-foreground wrap-anywhere"
           data-testid="palette-no-results"
         >
           {t('palette.noResults', { query: answer.query })}
@@ -1190,7 +1202,7 @@ export function PaletteBody({
         {mode === 'commands' ? (
           <CommandsModeBody onEscalate={escalate} onClose={onClose} t={t} />
         ) : mode === 'tags' ? (
-          <TagsModeBody onEscalate={escalate} onAnswer={setTagsAnsweredFor} t={t} />
+          <TagsModeBody allTags={tags} onEscalate={escalate} onAnswer={setTagsAnsweredFor} t={t} />
         ) : mode === 'help' ? (
           <HelpModeBody onClose={onClose} t={t} />
         ) : (
@@ -1219,7 +1231,7 @@ export function PaletteBody({
             {matchingRows}
             {showNoLinkMatch && (
               <div
-                className="px-3 py-3 text-sm text-muted-foreground"
+                className="px-3 py-3 text-sm text-muted-foreground wrap-anywhere"
                 data-testid="palette-no-link-match"
               >
                 {t('palette.noPageMatch', { query: linkQuery })}
@@ -1240,8 +1252,10 @@ export function PaletteBody({
                   data-testid="palette-create-page"
                   className="gap-2"
                 >
-                  <FilePlus2 aria-hidden className="size-4" />
-                  {t('pageBrowser.createPageNamed', { name: trimmedQuery })}
+                  <FilePlus2 aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0 truncate">
+                    {t('pageBrowser.createPageNamed', { name: trimmedQuery })}
+                  </span>
                 </CommandItem>
               </CommandGroup>
             )}

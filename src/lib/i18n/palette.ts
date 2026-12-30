@@ -17,10 +17,8 @@ export const palette: Record<string, string> = {
   'palette.inputLabel': 'Search pages and blocks',
   'palette.resultsLabel': 'Palette results',
 
-  // Translators: Command palette: group heading for recently opened pages, and a very short chip on
-  // a page result whose title matched.
+  // Translators: Command palette: group heading for recently opened pages.
   'palette.recentTitle': 'Recent',
-  'palette.titleMatchTag': 'in title',
 
   // Translators: Command palette: info strip after typing [[ (picking a page inserts a link; Enter
   // is the key); no page matches ({{query}} = typed text); an error after Enter, when the block
@@ -96,16 +94,20 @@ export const palette: Record<string, string> = {
   'palette.cmdSearchEverywhere': 'Search across all pages…',
   // Translators: Command palette: opens one section of Settings; {{name}} = the section's name.
   'palette.cmdSettingsSection': 'Settings › {{name}}',
+  // Translators: Command palette: acts on the open page; {{name}} = the space it moves to.
+  'palette.cmdRenamePage': 'Rename page',
+  'palette.cmdMovePage': 'Move to space “{{name}}”',
   // Translators: Command palette: opens the space called {{name}}.
   'palette.cmdSwitchSpace': 'Switch to space “{{name}}”',
   // Translators: Command palette: opens the import buttons in Settings › Data.
   'palette.cmdImport': 'Import…',
   // Translators: everyday words that find a command, separated by spaces and never shown. Give the
-  // words people type in your language, not a translation: for the theme command, the Trash, the
-  // edit history, the Journal's month, copying a page as Markdown and the keyboard shortcuts.
+  // words people type in your language, not a translation: for the theme command, the Trash, moving
+  // a page to the Trash, the edit history, the Journal's month, copying a page as Markdown and the keyboard shortcuts.
   'palette.keywords.theme': 'dark light mode color colors colour colours',
   'palette.keywords.focusMode': 'zen distraction free fullscreen writing',
   'palette.keywords.trash': 'bin deleted restore',
+  'palette.keywords.deletePage': 'delete page remove bin',
   'palette.keywords.history': 'versions changes',
   'palette.keywords.month': 'calendar',
   'palette.keywords.copyMarkdown': 'export',
