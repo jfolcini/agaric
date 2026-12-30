@@ -39,7 +39,7 @@
  *   join drops only the joined block's, Tab keeps the order and Shift+Tab the
  *   ids, a copy or a paste from outside only adds new ones, a cut and paste
  *   keeps every id, and an undo gives no block holding text an id not seen
- *   before;
+ *   before, but for the second of one a peer had brought back;
  * - no peer's change is undone: an edit of a block untouched since its last
  *   save shows at once and is never written back over until the block is
  *   edited here; a block a peer created stays; a block a peer deleted stays
@@ -421,6 +421,40 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // A peer moves a block cut here and so brings it back; the undo of the cut brings a second.
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'pasteOutside', block: 0, at: 0, html: false },
+        peer: null,
+        failures: null,
+        late: true,
+      },
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: { kind: 'move', block: 0, parent: 671088633, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 2, to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'move', block: 208083957, parent: 0, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
   // A peer's text comes in between a paste and its undo: it stays in its block.
   [
     [[B1, 0, 'peer ']],
@@ -1036,13 +1070,25 @@ function pressKeys(
   else press(ed, 'Tab', { shiftKey: action.kind === 'shiftTab' })
 }
 
-/** Where `action` may have put ids: `before` the step, `after` it, `seen` in every earlier state. */
+/** The ids in `before` that a step here had taken away; `gone` follows this step to `after`. */
+function returnedByPeers(gone: Set<string>, before: string[], after: string[]): string[] {
+  const returned = before.filter((id) => gone.has(id))
+  for (const id of before) if (!after.includes(id)) gone.add(id)
+  for (const id of after) if (!before.includes(id)) gone.delete(id)
+  return returned
+}
+
+/**
+ * Where `action` may have put ids: `before` the step, `after` it, `seen` in every earlier state,
+ * `returned` by a peer after a step here took their blocks away.
+ */
 function expectIdsKept(
   action: Action,
   acted: Acted | null,
   before: string[],
   after: string[],
   seen: ReadonlySet<string>,
+  returned: readonly string[],
   textBefore: string[],
   emptyAfter: ReadonlyMap<string, boolean>,
 ): void {
@@ -1050,8 +1096,10 @@ function expectIdsKept(
   const fresh = after.filter((id) => !seen.has(id))
   if (action.kind === 'undo') {
     // A peer's text patched in outside history can move a split point, and
-    // with it an empty half's id; a block holding text never gets a new one.
-    expect(fresh.filter((id) => emptyAfter.get(id) !== true)).toEqual([])
+    // with it an empty half's id; a block holding text never gets a new one, but for one
+    // the undo brings back beside itself: a peer had brought it back already.
+    const twice = returned.filter((id) => after.includes(id)).length
+    expect(fresh.filter((id) => emptyAfter.get(id) !== true).slice(twice)).toEqual([])
     return
   }
   const { index, offset, target } = acted as Acted
@@ -1575,6 +1623,8 @@ describe('page mode against the mock backend', () => {
           editor = ed
           const save = createSaveState(page.pageId, page.rows(), ed.state.doc)
           const seen = new Set(idsOf(ed.state.doc))
+          // The ids of the blocks a step here took away and none since brought back.
+          const gone = new Set<string>()
           // Whether an earlier step's save left writes held back, for a clean save to write.
           let held = false
           const nextPeerId = idMinter('01PEER')
@@ -1599,7 +1649,8 @@ describe('page mode against the mock backend', () => {
             ed.state.doc.forEach((node) =>
               emptyAfter.set(blockIdOf(node) as string, markdownOf(node) === ''),
             )
-            expectIdsKept(action, acted, before, after, seen, textBefore, emptyAfter)
+            const returned = returnedByPeers(gone, before, after)
+            expectIdsKept(action, acted, before, after, seen, returned, textBefore, emptyAfter)
             for (const id of after) seen.add(id)
             // A `#name` typing went on after became a tag as typed (`at-tag-picker.ts`): let it land.
             // Its promises settle before the next macrotask; a timer would sleep the worker as well.
