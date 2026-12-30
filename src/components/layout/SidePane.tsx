@@ -8,13 +8,17 @@
 
 import { X } from 'lucide-react'
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
+import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { PageReader } from '@/components/pages/PageReader'
+import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { TruncatedText } from '@/components/ui/truncated-text'
+import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useSidePane } from '@/hooks/useSidePane'
 import { useResolveStore } from '@/stores/resolve'
@@ -41,6 +45,17 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
   const pageId = pane?.pageId ?? null
   const title = useResolveStore((s) => (pageId === null ? '' : s.resolveTitle(pageId)))
   const [share, setShare] = useState(DEFAULT_SHARE)
+  const scroller = useRef<HTMLDivElement>(null)
+  const openPage = useOpenPageOnClick()
+
+  // The menu it was opened from is gone, and with it what had the focus.
+  useEffect(() => {
+    if (pageId === null) return undefined
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pageId])
 
   if (pane === undefined || pageId === null || phoneLayout) return null
 
@@ -64,7 +79,21 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
     >
       <ResizeHandle share={share} onResize={(next) => setShare(clampShare(next))} />
       <header className="flex min-h-12 shrink-0 items-center gap-2 border-b px-4">
-        <h2 className="min-w-0 flex-1 truncate font-medium">{title}</h2>
+        <h2 className="flex min-w-0 flex-1">
+          <NewTabTarget pageId={pageId} title={title}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 min-w-0 px-2 text-base font-medium"
+              onClick={(e) => {
+                openPage(e, pageId, title)
+                if (!e.ctrlKey && !e.metaKey) close()
+              }}
+            >
+              <TruncatedText>{title}</TruncatedText>
+            </Button>
+          </NewTabTarget>
+        </h2>
         <IconButton
           variant="ghost"
           size="icon-sm"
@@ -77,6 +106,7 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
       </header>
       <ScrollArea
         className="flex-1"
+        viewportRef={scroller}
         viewportClassName="p-(--pane-gutter)"
         // A page of plain text holds nothing focusable, and the keyboard must still scroll it.
         viewportProps={{ tabIndex: 0 }}
