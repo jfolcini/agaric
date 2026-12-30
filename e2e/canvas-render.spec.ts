@@ -359,6 +359,7 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     const view = await box(viewport(page))
     await page.mouse.dblclick(view.x + 120, view.y + 120)
     await expect(cards(page)).toHaveCount(2)
+    await expect(cards(page).locator('.ProseMirror')).toBeFocused()
     await page.keyboard.type('New card')
     await expect(cards(page).filter({ hasText: 'New card' })).toBeVisible()
     expect(await world.evaluate((el) => el.style.transform)).toBe(camera)
