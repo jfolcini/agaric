@@ -536,6 +536,40 @@ describe('useScrollRestore', () => {
   })
 })
 
+describe('the place the app was hidden at', () => {
+  const hide = () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    vi.restoreAllMocks()
+  }
+
+  it('opens its view there at the next start, once, and no other view', () => {
+    localStorage.removeItem('agaric:lastPlace')
+    const before = createScrollContainer()
+    const first = renderHook(() => useScrollRestore(before, 'page'))
+    before.scrollTop = 420
+    hide()
+    first.unmount()
+
+    const again = createScrollContainer()
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(again, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    expect(again.scrollTop).toBe(420)
+    rerender({ viewKey: 'pages' })
+    expect(again.scrollTop).toBe(0)
+
+    const other = createScrollContainer()
+    const elsewhere = renderHook(({ viewKey }) => useScrollRestore(other, viewKey), {
+      initialProps: { viewKey: 'search' },
+    })
+    expect(other.scrollTop).toBe(0)
+    elsewhere.rerender({ viewKey: 'page' })
+    expect(other.scrollTop).toBe(0)
+    other.remove()
+  })
+})
+
 describe('journalPlaceKey', () => {
   it('is one for a whole week, another for the week after, and one for the Agenda', () => {
     const key = (day: number) => journalPlaceKey('weekly', new Date(2026, 2, day))
