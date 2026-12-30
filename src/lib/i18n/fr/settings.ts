@@ -154,6 +154,8 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.editButton': 'Modifier le raccourci',
   'settings.quickCapture.saveFailed':
     'Impossible d’enregistrer le raccourci. Il est peut-être en conflit avec une autre application.',
+  'settings.quickCapture.keyRefused':
+    'Cette touche ne fonctionne que dans Agaric. Utilisez une lettre, un chiffre ou une touche F.',
   'quickCapture.dialogTitle': 'Capture rapide',
   'quickCapture.landsInJournal': 'Ira dans le journal du jour.',
   'quickCapture.landsInSpaceJournal': 'Ira dans le journal du jour de {{space}}.',

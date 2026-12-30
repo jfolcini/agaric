@@ -40,6 +40,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ShortcutKeys } from '@/components/common/ShortcutKeys'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
@@ -63,6 +64,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
   const [shortcut, setShortcut] = useState<string>(() => loadQuickCaptureShortcut())
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const [refused, setRefused] = useState(false)
   const [pending, setPending] = useState(false)
   const { data: onWayland } = useQuery(
     {
@@ -75,6 +77,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
 
   const handleEdit = useCallback(() => {
     setDraft(shortcut)
+    setRefused(false)
     setEditing(true)
   }, [shortcut])
 
@@ -170,13 +173,17 @@ export function QuickCaptureRow(): React.ReactElement | null {
                 id="quick-capture-shortcut"
                 type="text"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value)
+                  setRefused(false)
+                }}
                 onKeyDown={(e) => {
                   const pressed = pressedAccelerator(e.nativeEvent)
                   if (pressed !== null) {
                     e.preventDefault()
                     // Nor does the app act on what is being set.
                     e.stopPropagation()
+                    setRefused(pressed === '')
                     if (pressed !== '') setDraft(pressed)
                   } else if (e.key === 'Enter') {
                     e.preventDefault()
@@ -191,7 +198,10 @@ export function QuickCaptureRow(): React.ReactElement | null {
                 autoFocus
                 disabled={pending}
                 className="w-40"
-                aria-describedby={settingDescriptionId('quick-capture-shortcut')}
+                aria-invalid={refused || undefined}
+                aria-describedby={
+                  refused ? 'quick-capture-refused' : settingDescriptionId('quick-capture-shortcut')
+                }
                 data-testid="quick-capture-shortcut-input"
               />
               <Button
@@ -212,6 +222,11 @@ export function QuickCaptureRow(): React.ReactElement | null {
                 {t('keyboard.settings.cancelButton')}
               </Button>
             </div>
+            {refused && (
+              <FieldError id="quick-capture-refused">
+                {t('settings.quickCapture.keyRefused')}
+              </FieldError>
+            )}
             <p className="text-xs text-muted-foreground">
               {t('keyboard.settings.formatHint', { keys: defaultQuickCaptureShortcut() })}
             </p>

@@ -149,6 +149,8 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.editButton': 'Editar atajo',
   'settings.quickCapture.saveFailed':
     'No se ha podido registrar el atajo. Puede que entre en conflicto con otra aplicación.',
+  'settings.quickCapture.keyRefused':
+    'Esa tecla solo funciona dentro de Agaric. Usa una letra, un número o una tecla F.',
   'quickCapture.dialogTitle': 'Captura rápida',
   'quickCapture.landsInJournal': 'Irá al diario de hoy.',
   'quickCapture.landsInSpaceJournal': 'Irá al diario de hoy en {{space}}.',

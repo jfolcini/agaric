@@ -250,6 +250,10 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.editButton': 'Edit shortcut',
   'settings.quickCapture.saveFailed':
     "Couldn't register shortcut. It may conflict with another app.",
+  // Translators: under the field, when the pressed key is one the system cannot hand over from
+  // other apps, such as a symbol or an accented letter.
+  'settings.quickCapture.keyRefused':
+    'That key works only inside Agaric. Use a letter, a digit or an F-key.',
 
   // Translators: Quick capture window (small dialog that adds one line to today's journal):
   // title; the line under it, which says where the text goes (with two or more spaces it names the

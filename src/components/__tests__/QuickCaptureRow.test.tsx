@@ -235,6 +235,12 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     // Kept from the app either way.
     expect(fireEvent.keyDown(input, { ...press, ctrlKey: true })).toBe(false)
     expect(input).toHaveValue(chord ?? before)
+    const why = screen.queryByText(/^That key works only inside Agaric/)
+    if (chord === null) expect(input).toHaveAccessibleDescription(why?.textContent ?? 'none')
+    else expect(why).toBeNull()
+
+    fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
+    expect(screen.queryByText(/^That key works only inside Agaric/)).toBeNull()
   })
 
   it('surfaces notify.error when the chord fails to register (IPC error path)', async () => {

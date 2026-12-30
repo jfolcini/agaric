@@ -153,6 +153,8 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.editButton': 'Tastenkürzel bearbeiten',
   'settings.quickCapture.saveFailed':
     'Das Tastenkürzel konnte nicht registriert werden. Es kollidiert möglicherweise mit einer anderen App.',
+  'settings.quickCapture.keyRefused':
+    'Diese Taste funktioniert nur in Agaric. Nimm einen Buchstaben, eine Ziffer oder eine F-Taste.',
   'quickCapture.dialogTitle': 'Schnellerfassung',
   'quickCapture.landsInJournal': 'Landet im heutigen Journal.',
   'quickCapture.landsInSpaceJournal': 'Landet im heutigen Journal im Bereich {{space}}.',
