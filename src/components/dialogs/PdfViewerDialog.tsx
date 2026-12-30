@@ -29,9 +29,11 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Highlighter,
   MessageSquarePlus,
   Minus,
+  Moon,
   MoveHorizontal,
   Plus,
   Save,
@@ -48,6 +50,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useTranslation } from 'react-i18next'
 import type { StoreApi } from 'zustand'
 
+import { downloadAttachment } from '@/components/attachments/recording-section'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { PdfFindBar } from '@/components/dialogs/PdfFindBar'
 import { Button } from '@/components/ui/button'
@@ -59,9 +62,8 @@ import { unwrap } from '@/lib/app-error'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
 import { editBlock } from '@/lib/edit-block'
-import { formatErrorForDisplay } from '@/lib/error-display'
 import { blobToBase64 } from '@/lib/file-utils'
-import { i18n, type UiCopy } from '@/lib/i18n'
+import type { UiCopy } from '@/lib/i18n'
 import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -71,6 +73,9 @@ import {
   type PdfAnnotation,
   repointAnnotationBlocks,
 } from '@/lib/pdf-highlights'
+import { lastPdfPage, rememberPdfPage } from '@/lib/pdf-last-page'
+import { PREFERENCES, usePreference } from '@/lib/preferences'
+import { cn } from '@/lib/utils'
 import { getPageStore, type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -122,11 +127,13 @@ const HIGHLIGHT_COLORS =
 
 type EditorTool = 'highlight' | 'comment' | null
 
-/** Derive an annotated-copy filename: `report.pdf` → `report (annotated).pdf`. */
+/** The annotated copy's filename: `report.pdf` → `report (annotated).pdf`, which then keeps its name. */
 function annotatedFilename(filename: string): string {
   const dot = filename.lastIndexOf('.')
-  if (dot <= 0) return `${filename} (annotated)`
-  return `${filename.slice(0, dot)} (annotated)${filename.slice(dot)}`
+  const end = dot <= 0 ? filename.length : dot
+  const name = filename.slice(0, end)
+  if (name.endsWith(' (annotated)')) return filename
+  return `${name} (annotated)${filename.slice(end)}`
 }
 
 /**
@@ -208,7 +215,10 @@ export interface PdfViewerDialogProps {
   blockId?: string | undefined
   /** ULID of the attachment being viewed — deleted after a successful save. */
   attachmentId?: string | undefined
-  /** The page to open on, from 1; past the last page opens on the last. */
+  /**
+   * The page to open on, from 1; past the last page opens on the last. Without it, the page the
+   * file was left at on this device.
+   */
   initialPage?: number | undefined
   /**
    * Called after a new annotated attachment is created, and the old one
@@ -226,7 +236,7 @@ export function PdfViewerDialog({
   filename,
   blockId,
   attachmentId,
-  initialPage = 1,
+  initialPage,
   onSaved,
 }: PdfViewerDialogProps): React.ReactElement {
   const { t } = useTranslation()
@@ -234,7 +244,7 @@ export function PdfViewerDialog({
   const [numPages, setNumPages] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<UiCopy | null>(null)
+  const [failed, setFailed] = useState(false)
   // Which annotation tool is active (null = view/select only).
   const [activeTool, setActiveTool] = useState<EditorTool>(null)
   // True once at least one annotation has been added (drives Save enablement).
@@ -246,6 +256,8 @@ export function PdfViewerDialog({
   // Closing with unsaved marks asks first.
   const [askingToSave, setAskingToSave] = useState(false)
   const [finding, setFinding] = useState(false)
+  // Shown in the dark theme alone, by CSS: there is nothing to turn dark in a light one.
+  const [darkPages, setDarkPages] = usePreference(PREFERENCES.pdfDarkPages)
 
   // Annotation persistence is only possible when we know the owning block.
   const canAnnotate = !!blockId && !!attachmentId
@@ -311,7 +323,7 @@ export function PdfViewerDialog({
 
     async function loadPdf() {
       setLoading(true)
-      setError(null)
+      setFailed(false)
       setCurrentPage(1)
       setNumPages(0)
       setActiveTool(null)
@@ -323,9 +335,7 @@ export function PdfViewerDialog({
         const refs = await awaitContainer()
         if (cancelled) return
         if (!refs) {
-          setError(i18n.t('pdfViewer.initFailed'))
-          setLoading(false)
-          return
+          throw new Error('the reader has no place to draw in')
         }
         const [container, viewerEl] = refs
 
@@ -366,12 +376,13 @@ export function PdfViewerDialog({
         // renders zero pages. Set it on `pagesinit` (fired once the page
         // structure is laid out) so pages actually paint to fit the dialog
         // width. Without this the viewer mounts but stays blank.
+        const startPage = initialPage ?? lastPdfPage(attachmentId)
         eventBus.on('pagesinit', () => {
           if (cancelled) return
           try {
             viewer.currentScaleValue = 'page-width'
-            if (initialPage > 1) {
-              viewer.currentPageNumber = Math.min(initialPage, pdfDocRef.current?.numPages ?? 1)
+            if (startPage > 1) {
+              viewer.currentPageNumber = Math.min(startPage, pdfDocRef.current?.numPages ?? 1)
             }
           } catch (err) {
             logger.warn('PdfViewerDialog', 'set scale on pagesinit failed', undefined, err)
@@ -382,7 +393,9 @@ export function PdfViewerDialog({
         })
         // Keep the page indicator in sync with scroll position.
         eventBus.on('pagechanging', (evt: { pageNumber: number }) => {
-          if (!cancelled) setCurrentPage(evt.pageNumber)
+          if (cancelled) return
+          setCurrentPage(evt.pageNumber)
+          if (attachmentId) rememberPdfPage(attachmentId, evt.pageNumber)
         })
         // Editor state, under `details`: `isEmpty` flips false once an annotation exists.
         eventBus.on('editingstateschanged', (evt: { details: { isEmpty: boolean } }) => {
@@ -392,8 +405,11 @@ export function PdfViewerDialog({
         // mode after placing a comment) — mirror it into our toolbar state.
         eventBus.on('annotationeditormodechanged', (evt: { mode: number }) => {
           if (cancelled) return
-          if (evt.mode === EDITOR_MODE.HIGHLIGHT) setActiveTool('highlight')
-          else if (evt.mode === EDITOR_MODE.FREETEXT) setActiveTool('comment')
+          if (evt.mode === EDITOR_MODE.HIGHLIGHT) {
+            setActiveTool('highlight')
+            // pdf.js marks only what is selected with the tool on: this marks what was before.
+            eventBus.dispatch('editingaction', { source: viewer, name: 'highlightSelection' })
+          } else if (evt.mode === EDITOR_MODE.FREETEXT) setActiveTool('comment')
           else setActiveTool(null)
         })
 
@@ -412,9 +428,8 @@ export function PdfViewerDialog({
         await viewer.pagesPromise
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error ? formatErrorForDisplay(err) : i18n.t('pdfViewer.loadFailed'),
-          )
+          logger.warn('PdfViewerDialog', 'the PDF cannot be shown', { attachmentId }, err)
+          setFailed(true)
           setLoading(false)
         }
       }
@@ -427,7 +442,7 @@ export function PdfViewerDialog({
       cancelled = true
       teardown()
     }
-  }, [open, fileUrl, initialPage, teardown])
+  }, [open, fileUrl, initialPage, attachmentId, teardown])
 
   /** Jump the viewer to a page (1-based). */
   const goToPage = useCallback(
@@ -459,6 +474,12 @@ export function PdfViewerDialog({
     setFinding(false)
     containerRef.current?.focus()
   }, [])
+
+  const download = () => {
+    if (!attachmentId) return
+    const file = { id: attachmentId, filename, mime_type: 'application/pdf' }
+    void downloadAttachment(file, 'PdfViewerDialog')
+  }
 
   /** Toggle an annotation editor tool on/off. */
   const toggleTool = useCallback(
@@ -515,8 +536,9 @@ export function PdfViewerDialog({
           )
           .then(unwrap),
       )
-      const failed = t('pdfViewer.annotationBlocksFailed')
-      await addAnnotationBlocks(pageStore, blockId, row.id, annotations, failed)
+      rememberPdfPage(row.id, viewerRef.current?.currentPageNumber ?? 1)
+      const blocksFailed = t('pdfViewer.annotationBlocksFailed')
+      await addAnnotationBlocks(pageStore, blockId, row.id, annotations, blocksFailed)
       // The original goes only once no link in the block and no annotation block
       // names it. A failed read, edit or delete leaves two copies on the
       // block and every link still opens one — never data loss — so we still
@@ -676,7 +698,7 @@ export function PdfViewerDialog({
         </Header>
 
         {/* Annotation toolbar — only when the dialog can persist a copy. */}
-        {canAnnotate && !loading && !error && numPages > 0 && (
+        {canAnnotate && !loading && !failed && numPages > 0 && (
           <div
             className="flex flex-wrap items-center justify-center gap-2 pb-2"
             data-testid="pdf-annotation-toolbar"
@@ -739,15 +761,6 @@ export function PdfViewerDialog({
             </div>
           )}
 
-          {error && (
-            <div
-              className="absolute inset-0 flex items-center justify-center p-8"
-              data-testid="pdf-error"
-            >
-              <span className="text-destructive text-sm">{t('pdfViewer.error', { error })}</span>
-            </div>
-          )}
-
           {/*
             The container must stay mounted (not gated on numPages) so the
             viewer has a real element at construction time. While loading or
@@ -759,7 +772,7 @@ export function PdfViewerDialog({
             // `absolute inset-0` is the layout the pdf.js viewer CSS expects of
             // its container (it positions page divs absolutely within).
             // `overscroll-y-none`: pulling at the top of page 1 is reading, not the sheet's.
-            className="peer absolute inset-0 overflow-auto overscroll-y-none"
+            className="peer absolute inset-0 overflow-auto overscroll-y-none dark:[scrollbar-color:var(--muted-foreground)_transparent]"
             data-testid="pdf-viewer-container"
             role="document"
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll container needs the focus for the keys to scroll it
@@ -772,7 +785,7 @@ export function PdfViewerDialog({
           >
             <div
               ref={viewerElRef}
-              className="pdfViewer"
+              className={cn('pdfViewer', darkPages && 'pdf-dark-pages')}
               onInput={(event) => {
                 const comment = (event.target as Element).closest('.freeTextEditor')
                 setTypedComment(!!comment?.textContent.trim())
@@ -780,11 +793,28 @@ export function PdfViewerDialog({
               onBlur={() => setTypedComment(false)}
             />
           </div>
+          {/* After the see-through container, which would take the button's clicks. */}
+          {failed && (
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center"
+              data-testid="pdf-error"
+            >
+              <span className="text-sm" role="alert">
+                {t('pdfViewer.cannotShow')}
+              </span>
+              {attachmentId && (
+                <Button variant="outline" size="sm" onClick={download}>
+                  <Download aria-hidden="true" />
+                  {t('action.download')}
+                </Button>
+              )}
+            </div>
+          )}
           {/* The pages' focus ring, over them: their own would be painted under each page. */}
           <div className="pointer-events-none absolute inset-0 hidden rounded-md border-3 border-ring peer-focus-visible:block bare-touch:hidden" />
         </div>
 
-        {!loading && !error && numPages > 0 && (
+        {!loading && !failed && numPages > 0 && (
           <div
             className="flex flex-wrap items-center justify-center gap-4 pt-2"
             data-testid="pdf-nav"
@@ -851,6 +881,28 @@ export function PdfViewerDialog({
                 shortcut={getShortcutKeys('findInPage')}
               >
                 <Search />
+              </IconButton>
+              {attachmentId && (
+                <IconButton
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={download}
+                  ariaLabel={t('attachment.downloadFile', { filename })}
+                  tooltip={t('action.download')}
+                >
+                  <Download />
+                </IconButton>
+              )}
+              <IconButton
+                variant="outline"
+                size="icon-sm"
+                className="hidden dark:inline-flex"
+                onClick={() => setDarkPages(!darkPages)}
+                aria-pressed={darkPages}
+                ariaLabel={t('pdfViewer.darkPages')}
+                tooltip={t('pdfViewer.darkPages')}
+              >
+                <Moon />
               </IconButton>
             </div>
           </div>

@@ -8,13 +8,13 @@
  * When the surrounding block contains more than one image,
  * on-screen Prev/Next buttons and a counter appear, and ArrowLeft/ArrowRight
  * cycle through the set. Navigation clamps at the ends (no wrap); the Prev/Next
- * button is disabled at the corresponding boundary. A single image shows no
- * navigation chrome.
+ * button is disabled at the corresponding boundary. A finger's sideways stroke
+ * does the same. A single image shows no navigation chrome.
  *
- * Optionally calls `onOpenExternal` to open the current image in an external app.
+ * Optionally calls `onDownload` to save the current image.
  */
 
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useZoomPan } from '@/hooks/useZoomPan'
+import { isDarkInkOnClear } from '@/lib/dark-ink'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 
@@ -50,8 +51,8 @@ export interface ImageLightboxProps {
   onIndexChange: (index: number) => void
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Optional callback to open the current image externally (e.g. in the OS viewer). */
-  onOpenExternal?: (() => void) | undefined
+  /** Saves the current image; without it there is no Download button. */
+  onDownload?: (() => void) | undefined
 }
 
 export function ImageLightbox({
@@ -60,7 +61,7 @@ export function ImageLightbox({
   onIndexChange,
   open,
   onOpenChange,
-  onOpenExternal,
+  onDownload,
 }: ImageLightboxProps): React.ReactElement | null {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
@@ -88,9 +89,12 @@ export function ImageLightbox({
   // in-dialog fallback instead of leaving the user on a broken-image glyph over
   // a black overlay. Reset whenever the displayed image / open state changes.
   const [imgError, setImgError] = useState(false)
+  // Black lines on a clear ground do not show on black.
+  const [needsLight, setNeedsLight] = useState(false)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- a new image or a fresh open gets a fresh load attempt; see #4407
     setImgError(false)
+    setNeedsLight(false)
   }, [current?.src, open])
 
   // Zoom/pan: zoom 1 is the fitted image. Arrows navigate the set
@@ -104,7 +108,12 @@ export function ImageLightbox({
     },
     [hasMultiple, goPrev, goNext],
   )
-  const zoomPan = useZoomPan({ active: open, resetKey: current?.src, onUnzoomedArrow })
+  const zoomPan = useZoomPan({
+    active: open,
+    resetKey: current?.src,
+    onUnzoomedArrow,
+    onUnzoomedSwipe: (to) => (to === 'left' ? goNext() : goPrev()),
+  })
   const { zoom, zoomed, dragging, setNode, setGestureNode, style, gestureHandlers } = zoomPan
   // A press on the ground, until it moves. A drag that ends there is no click on it, and its
   // captured pointer makes the ground the click's target wherever the press was.
@@ -146,19 +155,19 @@ export function ImageLightbox({
           >
             <p className="text-sm font-medium">{current.alt}</p>
             <p className="text-sm text-white/70">{t('lightbox.loadError')}</p>
-            {onOpenExternal && (
+            {onDownload && (
               <Button
                 variant="outline"
                 size="sm"
                 className="mt-2"
                 onClick={(e) => {
                   e.stopPropagation()
-                  onOpenExternal()
+                  onDownload()
                 }}
-                data-testid="lightbox-error-open-external"
+                data-testid="lightbox-error-download"
               >
-                <ExternalLink aria-hidden="true" />
-                {t('lightbox.openExternal')}
+                <Download aria-hidden="true" />
+                {t('action.download')}
               </Button>
             )}
           </div>
@@ -192,9 +201,11 @@ export function ImageLightbox({
               // As large as it is drawn, so the pan stops at the picture's own edges.
               className={cn(
                 'max-h-dvh max-w-[100vw] object-contain',
+                needsLight && 'bg-white',
                 !reducedMotion && !dragging && 'transition-transform',
               )}
               style={style}
+              onLoad={(e) => setNeedsLight(isDarkInkOnClear(e.currentTarget))}
               onError={() => setImgError(true)}
               draggable={false}
               data-testid="lightbox-image"
@@ -274,19 +285,19 @@ export function ImageLightbox({
           </>
         )}
 
-        {!imgError && onOpenExternal && (
+        {!imgError && onDownload && (
           <Button
             variant="outline"
             size="sm"
             className={cn('absolute right-4 bottom-4', ON_PICTURE)}
             onClick={(e) => {
               e.stopPropagation()
-              onOpenExternal()
+              onDownload()
             }}
-            data-testid="lightbox-open-external"
+            data-testid="lightbox-download"
           >
-            <ExternalLink aria-hidden="true" />
-            {t('lightbox.openExternal')}
+            <Download aria-hidden="true" />
+            {t('action.download')}
           </Button>
         )}
       </DialogContent>

@@ -329,7 +329,7 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
   // A tablet's width: the sidebar `openPage` goes through is there, and the pointer is coarse.
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
 
-  test('prev, next and Open externally each keep a 44 px tap area', async ({ page }) => {
+  test('prev, next and Download each keep a 44 px tap area', async ({ page }) => {
     await waitForBoot(page)
     await attachFile(page, BLOCK_GS_1, 'photo-a.png', 'image/png', PNG_512)
     await attachFile(page, BLOCK_GS_1, 'photo-b.png', 'image/png', PNG_512)
@@ -343,7 +343,7 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
 
     // A disabled arrow takes no taps, so each is probed while it is live.
     await expect44(page.getByTestId('lightbox-next'), 'next')
-    await expect44(page.getByTestId('lightbox-open-external'), 'open externally')
+    await expect44(page.getByTestId('lightbox-download'), 'download')
     await page.getByTestId('lightbox-next').tap()
     await expect(page.getByTestId('lightbox-counter')).toHaveText('2 of 2')
     await expect44(page.getByTestId('lightbox-prev'), 'previous')
@@ -461,7 +461,7 @@ test.describe('ImageLightbox fills the window @attachments', () => {
         prev: page.getByTestId('lightbox-prev'),
         next: page.getByTestId('lightbox-next'),
         caption: page.getByTestId('lightbox-caption'),
-        external: page.getByTestId('lightbox-open-external'),
+        download: page.getByTestId('lightbox-download'),
         counter: page.getByTestId('lightbox-counter'),
       }),
     ).toEqual([])
@@ -504,7 +504,7 @@ test.describe('ImageLightbox on a phone @attachments @mobile', () => {
         prev: page.getByTestId('lightbox-prev'),
         next: page.getByTestId('lightbox-next'),
         caption,
-        external: page.getByTestId('lightbox-open-external'),
+        download: page.getByTestId('lightbox-download'),
         counter: page.getByTestId('lightbox-counter'),
         close: page.getByRole('dialog').getByRole('button', { name: 'Close' }),
       }),
