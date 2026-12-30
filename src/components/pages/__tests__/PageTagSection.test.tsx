@@ -9,6 +9,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageTagSection } from '@/components/pages/PageTagSection'
 import type { TagEntry } from '@/hooks/useBlockTags'
 import { t } from '@/lib/i18n'
+import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -20,6 +21,7 @@ vi.mock('lucide-react', () => ({
     <svg data-testid="inherited-icon" {...props} />
   ),
   Info: (props: Record<string, unknown>) => <svg {...props} />,
+  LayoutTemplate: () => <svg />,
 }))
 
 // Stub the heavy <EmojiPickerDialog> (virtualized grid) with a minimal shell
@@ -96,6 +98,18 @@ describe('a tag set on the page', () => {
 })
 
 describe('PageTagSection rendering', () => {
+  it.each([
+    ['page', 'templates.pageIndicator'],
+    ['journal', 'templates.journalIndicator'],
+  ] as const)('says a %s template is one, and opens Templates', (template, label) => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    const { rerender } = render(<PageTagSection {...defaultProps} appliedTags={[]} />)
+    expect(screen.queryByRole('button', { name: t(label) })).not.toBeInTheDocument()
+    rerender(<PageTagSection {...defaultProps} appliedTags={[]} template={template} />)
+    fireEvent.click(screen.getByRole('button', { name: t(label) }))
+    expect(useNavigationStore.getState().currentView).toBe('templates')
+  })
+
   // A tag is one chip everywhere: the tag tone, in the tag's colour.
   it('draws an applied tag as the tag chip, in its colour where it has one', () => {
     useResolveStore.setState({ tagColors: { TAG_1: '#1e3a8a' } })
@@ -312,32 +326,37 @@ describe('PageTagSection interaction', () => {
   it.each([
     ['Add tag, where the page’s properties keep the row', [TAG_1], 1, 'Add tag'],
     ['Add tag, where an inherited tag keeps the row', [TAG_1, TAG_INHERITED], 0, 'Add tag'],
+    ['Add tag, where being a template keeps the row', [TAG_1], 0, 'Add tag', 'page' as const],
     ['the page actions, where the row goes with it', [TAG_1], 0, 'Page actions'],
-  ])('hands the focus of the last chip to %s', async (_where, applied, propertyCount, name) => {
-    const user = userEvent.setup()
-    const actions = createRef<HTMLButtonElement>()
-    function Tags() {
-      const [tags, setTags] = useState(applied)
-      return (
-        <>
-          <button type="button" ref={actions}>
-            Page actions
-          </button>
-          <PageTagSection
-            {...defaultProps}
-            appliedTags={tags}
-            onRemoveTag={(id) => setTags((all) => all.filter((tag) => tag.id !== id))}
-            propertyCount={propertyCount}
-            returnFocusRef={actions}
-          />
-        </>
-      )
-    }
-    render(<Tags />)
-    screen.getByRole('button', { name: 'Remove tag urgent' }).focus()
-    await user.keyboard('{Delete}')
-    expect(screen.getByRole('button', { name })).toHaveFocus()
-  })
+  ])(
+    'hands the focus of the last chip to %s',
+    async (_w, applied, propertyCount, name, template?: 'page') => {
+      const user = userEvent.setup()
+      const actions = createRef<HTMLButtonElement>()
+      function Tags() {
+        const [tags, setTags] = useState(applied)
+        return (
+          <>
+            <button type="button" ref={actions}>
+              Page actions
+            </button>
+            <PageTagSection
+              {...defaultProps}
+              appliedTags={tags}
+              onRemoveTag={(id) => setTags((all) => all.filter((tag) => tag.id !== id))}
+              propertyCount={propertyCount}
+              template={template ?? null}
+              returnFocusRef={actions}
+            />
+          </>
+        )
+      }
+      render(<Tags />)
+      screen.getByRole('button', { name: 'Remove tag urgent' }).focus()
+      await user.keyboard('{Delete}')
+      expect(screen.getByRole('button', { name })).toHaveFocus()
+    },
+  )
 
   it('calls onRemoveTag when remove button clicked', async () => {
     const onRemoveTag = vi.fn()

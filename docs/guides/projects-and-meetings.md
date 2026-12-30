@@ -7,7 +7,7 @@ At the end each project has a page that starts with the same headings and lists 
 First a template, so that every project starts alike:
 
 1. Open *Pages*, then *Templates*. On a phone, *Templates* is under *More Pages options* (⋮).
-2. Type "Project" in *New template name...* and press *Create template*. Then click *Project* in the list to open it.
+2. Type "Project" in *New template name...* and press *Create template*. It opens.
 3. Write these lines: `## Goal`, then `{{cursor}}` on a line of its own, `## Next steps`, `## Notes`.
 
 Then a project:

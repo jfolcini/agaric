@@ -67,6 +67,7 @@ vi.mock('@/components/editor/BlockTree', () => ({
 interface CapturedPageHeaderProps {
   pageId: string
   title: string
+  isTagPage?: boolean
   onEditSource?: () => void
   kebabRef?: Ref<HTMLButtonElement>
   editMode?: 'blocks' | 'page'
@@ -1161,6 +1162,8 @@ describe('PageEditor tag page (#4725, #6755)', () => {
     render(<PageEditor pageId="TAG_1" title="urgent" />)
 
     expect(await screen.findByTestId('tagged-items')).toHaveAttribute('data-tag-id', 'TAG_1')
+    // Its menu offers no template.
+    expect(capturedPageHeaderProps?.isTagPage).toBe(true)
   })
 
   it("mounts the tag's notes, then what it is on, then its fields", async () => {
