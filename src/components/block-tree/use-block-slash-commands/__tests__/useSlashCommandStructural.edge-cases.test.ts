@@ -155,8 +155,8 @@ describe('T3 — /code and /quote from a non-default block state', () => {
     // First block is now a code block carrying the original text.
     expect(editor.state.doc.child(0).type.name).toBe('codeBlock')
     expect(firstParaText()).toBe('const x = 1')
-    // toggleCodeBlockSafely re-anchors the caret to doc-end (inside the block).
-    expect(editor.state.selection.empty).toBe(true)
+    const { from, to } = editor.state.selection
+    expect([from, to]).toEqual([1, 12])
   })
 
   it('/quote toggles a heading block (non-default state) into a blockquote', async () => {

@@ -33,6 +33,9 @@ describe('useScrollIntoViewOnFocus', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
     expect(scrollIntoView.mock.contexts[0]).toBe(el)
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    // The room its caret keeps from the edges.
+    expect(el.style.scrollMarginBottom).toBe('48px')
+    expect(el.style.scrollMarginTop).toBe('calc(48px - var(--recents-h, 0px))')
   })
 
   it("scrolls the editor's caret into view when the window resizes, as the keyboard opens", async () => {

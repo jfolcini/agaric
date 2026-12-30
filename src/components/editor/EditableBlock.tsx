@@ -10,6 +10,7 @@ import type { TFunction } from 'i18next'
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BlockAttachments } from '@/components/editor/BlockAttachments'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { StaticBlock } from '@/components/editor/StaticBlock'
@@ -585,52 +586,59 @@ function EditableBlockInner({
   // practice the swap is instantaneous, exactly as before.
   const EditorSurface = useContext(EditorSurfaceContext)
 
-  if (!isFocused || rovingEditor.editor == null || EditorSurface == null) {
-    return (
-      <StaticBlock
-        blockId={blockId}
-        textId={textId}
-        content={content}
-        onFocus={handleFocus}
-        onNavigate={onNavigate}
-        resolveBlockTitle={resolveBlockTitle}
-        resolveTagName={resolveTagName}
-        resolveBlockStatus={resolveBlockStatus}
-        resolveTagStatus={resolveTagStatus}
-        onSelect={onSelect}
-        onMouseDown={keepEditorUntilClick}
-        isDragOver={isDragOver}
-        onDragOver={handleStaticDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleStaticDrop}
-        onRemoveBrokenLink={removeBrokenLink}
-      />
-    )
-  }
+  const editing = isFocused && rovingEditor.editor != null && EditorSurface != null
 
   return (
-    <section
-      ref={wrapperRef}
-      id={`editor-${blockId}`}
-      className={cn('block-editor rounded-md', isDragOver && FILE_DROP_RING)}
-      data-testid="block-editor"
-      data-block-id={blockId}
-      onBlur={blurSection}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={(e) => void handleFileDrop(e)}
-      onPaste={(e) => void handlePaste(e)}
-    >
-      {/* oxlint-disable-next-line react/static-components -- EditorSurface is a component reference READ from context (published once by useLazyRovingEditor via useState, see editor-surface-context.ts), not created here; the Compiler's heuristic can't see that a useContext() result used as a JSX tag is a stable module-scope component, not an inline definition (#4409) */}
-      <EditorSurface
-        editor={rovingEditor.editor}
+    <>
+      {editing ? (
+        <section
+          ref={wrapperRef}
+          id={`editor-${blockId}`}
+          className={cn('block-editor rounded-md', isDragOver && FILE_DROP_RING)}
+          data-testid="block-editor"
+          data-block-id={blockId}
+          onBlur={blurSection}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={(e) => void handleFileDrop(e)}
+          onPaste={(e) => void handlePaste(e)}
+        >
+          {/* oxlint-disable-next-line react/static-components -- EditorSurface is a component reference READ from context (published once by useLazyRovingEditor via useState, see editor-surface-context.ts), not created here; the Compiler's heuristic can't see that a useContext() result used as a JSX tag is a stable module-scope component, not an inline definition (#4409) */}
+          <EditorSurface
+            editor={rovingEditor.editor}
+            blockId={blockId}
+            textId={textId}
+            currentPriority={currentPriority ?? null}
+            isDragOver={isDragOver}
+            onToolbarBlur={handleToolbarBlur}
+          />
+        </section>
+      ) : (
+        <StaticBlock
+          blockId={blockId}
+          textId={textId}
+          content={content}
+          onFocus={handleFocus}
+          onNavigate={onNavigate}
+          resolveBlockTitle={resolveBlockTitle}
+          resolveTagName={resolveTagName}
+          resolveBlockStatus={resolveBlockStatus}
+          resolveTagStatus={resolveTagStatus}
+          onSelect={onSelect}
+          onMouseDown={keepEditorUntilClick}
+          isDragOver={isDragOver}
+          onDragOver={handleStaticDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleStaticDrop}
+          onRemoveBrokenLink={removeBrokenLink}
+        />
+      )}
+      <BlockAttachments
         blockId={blockId}
-        textId={textId}
-        currentPriority={currentPriority ?? null}
-        isDragOver={isDragOver}
-        onToolbarBlur={handleToolbarBlur}
+        content={content}
+        rovingEditor={isFocused ? rovingEditor : null}
       />
-    </section>
+    </>
   )
 }
 

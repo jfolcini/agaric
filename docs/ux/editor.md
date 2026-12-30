@@ -4,6 +4,8 @@
   All other blocks render via `StaticBlock` → `RichContentRenderer`.
   Focus changes unmount the editor from the previous block (after persisting markdown) and mount it in the new one.
   App-level code gets the live editor from `src/editor/active-editor.ts`, never from a module-level slot filled at mount.
+- **At rest and edited, a block looks the same.**
+  What `StaticBlock` draws and the editor does not (an icon, a picture, a line break) moves the text under the pointer when the block opens: draw it in both (`chips.css` for the editor's link icons), or beside both, as `BlockAttachments` is in `EditableBlock`.
 - **Typed text stays through an async lookup.**
   A picker that awaits IPC leaves the typed text in the block and replaces it with the token once the lookup answers (`resolveAndInsertPickerToken`), so a block left meanwhile saves what was typed.
 - **`flushSync` on blur-to-save.**
