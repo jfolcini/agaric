@@ -1,6 +1,6 @@
 /**
  * Space accent-colour helper — shared by `SpaceAccentBadge` (collapsed
- * sidebar identity) and `SpaceSwitcher` (expanded sidebar trigger dot).
+ * sidebar identity) and `SpaceDot` (the dot before a space's name).
  *
  * Extracted from `SpaceAccentBadge` so the trigger-dot
  * fallback semantics live in one place. The token shape is

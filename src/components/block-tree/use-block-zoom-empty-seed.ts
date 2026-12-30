@@ -44,7 +44,7 @@ import type { FlatBlock } from '@/lib/tree-utils'
 import { getDragDescendants } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
-import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { type PageBlockState, trackPageFlush, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
@@ -189,7 +189,7 @@ export function useBlockZoomEmptySeed({
           return { blocks }
         })
         madeRef.current.set(result.id, { refs: result.op_refs, before: lastChange(pageStore) })
-        const dropIfEmpty = async () => {
+        const dropEmpty = async () => {
           for (const blockId of [result.id, zoomedBlockId]) {
             await deleteBlockIfLeakedEmpty({
               blockId,
@@ -203,15 +203,20 @@ export function useBlockZoomEmptySeed({
             })
           }
         }
+        const dropIfEmpty = () => {
+          const dropped = dropEmpty()
+          // The page opened again meanwhile reads again after it.
+          if (current.rootParentId !== null) trackPageFlush(current.rootParentId, dropped)
+        }
         const currentContext = currentContextRef.current
         if (
           currentContext?.zoomedBlockId === zoomedBlockId &&
           currentContext.pageStore === pageStore
         ) {
-          seedsRef.current.set(zoomedBlockId, () => void dropIfEmpty())
+          seedsRef.current.set(zoomedBlockId, dropIfEmpty)
           if (!pressedElsewhereRef.current) useBlockStore.setState({ focusedBlockId: result.id })
         } else {
-          void dropIfEmpty()
+          dropIfEmpty()
         }
       })
       .catch((err: unknown) => {

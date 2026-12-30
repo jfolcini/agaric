@@ -36,6 +36,10 @@ const checkbox: Marker = (pageStore) => (focusedBlockId) => {
   const type = useCheckboxSyntax({ focusedBlockId, pageStore, t })
   return () => type('TODO')
 }
+const checkedBox: Marker = (pageStore) => (focusedBlockId) => {
+  const type = useCheckboxSyntax({ focusedBlockId, pageStore, t })
+  return () => type('DONE')
+}
 const listMarker: Marker = (pageStore) => (focusedBlockId) => {
   const type = useListStyleSyntax({ focusedBlockId, pageStore, t })
   return () => type('bullet')
@@ -121,4 +125,22 @@ it('a checkbox typed over a list marker still being written leaves a task and no
   await waitFor(() => expect(storedStyle(ONE)).toBeUndefined())
   await waitFor(() => expect(page.getState().blocksById.get(ONE)?.todo_state).toBe('TODO'))
   expect(storedState(ONE)).toBe('TODO')
+})
+
+it('two checkboxes typed in a listed block that is still being moved leave a done task and no list', async () => {
+  const { page, held } = await openPage('move_block')
+  await act(async () => {
+    await page.getState().createBelow(SEED_IDS.BLOCK_GS_1, '', ONE)
+  })
+  typeIn([ONE], listMarker(page))
+  await waitFor(() => expect(storedStyle(ONE)).toBe('bullet'))
+
+  void page.getState().indent(ONE)
+  await waitFor(() => expect(held).toHaveLength(1))
+  typeIn([ONE], checkbox(page))
+  typeIn([ONE], checkedBox(page))
+  await act(async () => held[0]?.())
+
+  await waitFor(() => expect(storedState(ONE)).toBe('DONE'))
+  await waitFor(() => expect(storedStyle(ONE)).toBeUndefined())
 })

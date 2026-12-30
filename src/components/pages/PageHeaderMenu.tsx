@@ -19,6 +19,7 @@ import {
   Search,
   Settings2,
   Shapes,
+  Share2,
   Smile,
   Tag,
   Trash2,
@@ -28,6 +29,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SpaceDot } from '@/components/common/SpaceDot'
 import { shortcutHint } from '@/components/editor/block-context-menu/hints'
 import { EditModeItem } from '@/components/pages/EditModeItem'
 import type { EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
@@ -45,14 +47,12 @@ import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import type { SpaceRow } from '@/lib/bindings'
 import type { EditMode } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 
 /** A space shown in the "Move to space" sub-menu. */
-export interface MoveTargetSpace {
-  id: string
-  name: string
-}
+export type MoveTargetSpace = Pick<SpaceRow, 'id' | 'name' | 'accent_color'>
 
 const SHORTCUT_HINT_CLASS = 'ml-auto shrink-0'
 
@@ -100,6 +100,8 @@ export interface PageHeaderMenuProps {
   onPrint?: (() => void) | undefined
   /** Copies the page's `agaric://` link. */
   onCopyAppLink: () => void
+  /** Shares the page's text with another app; the row is hidden without it. */
+  onShare?: (() => void) | undefined
   /** Opens source mode; the row is hidden without it. */
   onEditSource?: (() => void) | undefined
   /** Switches the page's editing mode; the row, which names the other mode, is hidden without it. */
@@ -136,7 +138,7 @@ const moveId = (space: MoveTargetSpace): string => `moveTo:${space.id}`
 
 interface ExportRowsProps extends Pick<
   PageHeaderMenuProps,
-  'onCopyAppLink' | 'onExport' | 'onSaveMarkdownFile' | 'onPrint'
+  'onShare' | 'onCopyAppLink' | 'onExport' | 'onSaveMarkdownFile' | 'onPrint'
 > {
   id: string
   /** Indented under the Export row on a desktop; alone in the sheet on a phone. */
@@ -151,6 +153,7 @@ function ExportRows({
   indent,
   keyboardHints,
   itemProps,
+  onShare,
   onCopyAppLink,
   onExport,
   onSaveMarkdownFile,
@@ -161,6 +164,12 @@ function ExportRows({
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; <fieldset> would bring form semantics into it
     <div id={id} role="group" aria-label={t('pageHeader.exportMenu')}>
+      {onShare != null && (
+        <button type="button" className={row} onClick={onShare} {...itemProps('share')}>
+          <Share2 />
+          {t('pageHeader.share')}
+        </button>
+      )}
       <button type="button" className={row} onClick={onCopyAppLink} {...itemProps('copyAppLink')}>
         <Link />
         {t('pageHeader.copyAppLink')}
@@ -265,6 +274,7 @@ function MoveRows({
           onClick={() => onPick(space)}
           {...itemProps(moveId(space))}
         >
+          <SpaceDot space={space} />
           <TruncatedText>{space.name}</TruncatedText>
         </button>
       ))}
@@ -462,6 +472,7 @@ export function PageHeaderMenu({
   onExport,
   onSaveMarkdownFile,
   onPrint,
+  onShare,
   onCopyAppLink,
   onEditSource,
   editMode,
@@ -616,6 +627,7 @@ export function PageHeaderMenu({
       indent={phoneLayout ? 0 : 1}
       keyboardHints={keyboardHints}
       itemProps={menuItemProps}
+      onShare={onShare}
       onCopyAppLink={onCopyAppLink}
       onExport={onExport}
       onSaveMarkdownFile={onSaveMarkdownFile}

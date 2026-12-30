@@ -103,6 +103,10 @@ test.describe('Replace across pages from Search @search @pages @editor', () => {
     // The search ran again: the unticked block is the one still to replace.
     await expect(rows).toHaveCount(1)
 
+    // The second run's message reads the same.
+    await toast.getByRole('button', { name: 'Close toast' }).click()
+    await expect(toast).toHaveCount(0)
+
     // The pages show the new text after leaving the Search view.
     await openPage(page, 'Replace Alpha')
     await expect(page.getByText('first zorbex', { exact: true })).toBeVisible()

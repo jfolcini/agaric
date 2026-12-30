@@ -33,6 +33,7 @@ export function UnpairConfirmDialog({
       titleKey="device.unpairConfirmTitle"
       descriptionKey="device.unpairConfirmDescription"
       confirmKey="device.unpairButton"
+      variant="destructive"
       values={{
         deviceName: peerDisplayNameOrId(
           peers.find((p) => p.peer_id === peerId),

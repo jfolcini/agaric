@@ -1690,7 +1690,7 @@ describe('files pasted or dropped', () => {
     let taken = false
     act(() => {
       // Every editor drop prop reads the drop; a DataTransfer answers '' for a type it lacks.
-      const dataTransfer = { files, getData: () => '' }
+      const dataTransfer = { files, types: [], getData: () => '' }
       const event = { target, dataTransfer, clientX: 1, clientY: 1 } as unknown as DragEvent
       taken =
         editor.view.someProp('handleDrop', (f) =>

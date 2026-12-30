@@ -336,7 +336,9 @@ export function SelectionBubbleMenu({
           if (menuEl.current) menuEl.current.tabIndex = -1
         },
       }}
-      shouldShow={({ state: editorState }) => {
+      shouldShow={({ state: editorState, view }) => {
+        // It lies on the line above or below, where the words dragged may go.
+        if (view.dragging !== null) return false
         // Never float the bubble on touch over a LIVE selection;
         // dragging a selection collides with the OS's native selection
         // handles. Mobile mark-formatting goes through FormattingToolbar's

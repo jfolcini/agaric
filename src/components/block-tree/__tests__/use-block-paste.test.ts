@@ -13,11 +13,13 @@ import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
 import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { copyInFlight } from '@/lib/copy-in-flight'
 import { t } from '@/lib/i18n'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
+import { useUndoStore } from '@/stores/undo'
 
 const mockWriteText = vi.fn<(text: string) => Promise<void>>()
 const mockReadText = vi.fn<() => Promise<string>>()
@@ -28,6 +30,11 @@ vi.mock('@/lib/clipboard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/clipboard')>()),
   writeCopy: ({ documentText }: { documentText: string }) => mockWriteText(documentText),
   readText: () => mockReadText(),
+}))
+
+vi.mock('@/hooks/useUndoShortcuts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/useUndoShortcuts')>()),
+  performPageUndo: vi.fn(),
 }))
 
 type PageStore = StoreApi<PageBlockState>
@@ -54,7 +61,7 @@ function makePageStore(rows: { id: string; depth?: number; parent_id?: string }[
 }
 
 /** The keys of the tree over `pageStore`, its cut the tree's own. */
-function mountKeys(pageStore: PageStore, clearSelected: () => void) {
+function mountKeys(pageStore: PageStore, clearSelected: () => void, rootId: string | null = null) {
   renderHook(() => {
     const { copy, pasteOver } = useBlockCopy({
       pageStore,
@@ -64,12 +71,12 @@ function mountKeys(pageStore: PageStore, clearSelected: () => void) {
       setFocused: vi.fn(),
       clearSelected,
     })
-    useBlockPaste(pageStore, copy, pasteOver)
+    useBlockPaste(pageStore, rootId, copy, pasteOver)
   })
 }
 
 /** The hook mounted over blocks A (with child A1) and B, `selected` selected. */
-function setup(selected: string[]) {
+function setup(selected: string[], rootId: string | null = null) {
   const pageStore = makePageStore([
     { id: 'A' },
     { id: 'A1', depth: 1, parent_id: 'A' },
@@ -78,17 +85,21 @@ function setup(selected: string[]) {
   mountedStores.push(pageStore)
   const clearSelected = vi.fn()
   useBlockStore.setState({ selectedBlockIds: selected })
-  mountKeys(pageStore, clearSelected)
+  mountKeys(pageStore, clearSelected, rootId)
   return { pageStore, clearSelected }
 }
 
 const SOURCE = '- alpha\n  - alpha-child\n- beta\n'
 
 /** The web view's own paste, on a page with no editor focused. */
-function pasteEvent(data: Record<string, string>, target: Element = document.body): Event {
+function pasteEvent(
+  data: Record<string, string>,
+  target: Element = document.body,
+  files: File[] = [],
+): Event {
   const event = new Event('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'clipboardData', {
-    value: { getData: (type: string) => data[type] ?? '' },
+    value: { getData: (type: string) => data[type] ?? '', files },
   })
   target.dispatchEvent(event)
   return event
@@ -125,6 +136,7 @@ describe('useBlockPaste', () => {
   it('pastes over a highlight with the clipboard read when no paste event comes, but not under a window', async () => {
     class Transfer {
       data: Record<string, string> = {}
+      items = new Set<File>()
       setData(type: string, value: string) {
         this.data[type] = value
       }
@@ -132,7 +144,7 @@ describe('useBlockPaste', () => {
     vi.stubGlobal('DataTransfer', Transfer)
     const over = vi.fn((_: DataTransfer) => Promise.resolve())
     const pageStore = makePageStore([{ id: 'A' }])
-    const { unmount } = renderHook(() => useBlockPaste(pageStore, vi.fn(), () => over))
+    const { unmount } = renderHook(() => useBlockPaste(pageStore, null, vi.fn(), () => over))
     mockReadText.mockResolvedValue('words')
     fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
     await waitFor(() => expect(over).toHaveBeenCalledTimes(1))
@@ -147,9 +159,12 @@ describe('useBlockPaste', () => {
 
     expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(true)
     expect(over).toHaveBeenCalledTimes(2)
+    const picture = new File(['x'], 'image.png', { type: 'image/png' })
+    expect(pasteEvent({}, document.body, [picture]).defaultPrevented).toBe(true)
+    expect(over.mock.calls[2]?.[0]).toMatchObject({ items: new Set([picture]) })
     openWindowOverPage()
     expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(false)
-    expect(over).toHaveBeenCalledTimes(2)
+    expect(over).toHaveBeenCalledTimes(3)
     unmount()
     vi.unstubAllGlobals()
   })
@@ -412,12 +427,167 @@ describe('useBlockPaste', () => {
     pageStore.setState({ blocksById: new Map([['A', makeBlock({ id: 'A', content: '' })]]) })
     await pasteFromClipboard('A')
 
-    const input = { kind: 'text', text: 'a _b_\n' }
+    const input = { kind: 'text', text: 'a *b*\n' }
     expect(pageStore.__pasteBlocks.mock.calls).toEqual([
-      ['A', input, undefined],
-      ['A', input, { before: '', after: '' }],
+      ['A', input, undefined, expect.any(Function)],
+      ['A', input, { before: '', after: '' }, expect.any(Function)],
     ])
     expect(mockReadText).not.toHaveBeenCalled()
+  })
+
+  it('offers to undo what it pasted, while nothing was written since', async () => {
+    const { pageStore } = setup(['A'])
+    pageStore.setState({ rootParentId: 'PAGE_1' })
+    const refs = [{ device_id: 'D', seq: 7 }]
+    pageStore.__pasteBlocks.mockImplementation(async (_anchor, _input, _splice, onPasted) => {
+      useUndoStore.getState().onNewAction('PAGE_1', refs)
+      onPasted(null)
+      return ['N1']
+    })
+
+    pasteEvent({ 'text/plain': 'x' })
+
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        t('block.pastedBlocks', { count: 1 }),
+        expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
+      ),
+    )
+    const undo = vi.mocked(toast).mock.lastCall?.[1]?.action as unknown as {
+      onClick: () => void
+    }
+    undo.onClick()
+    expect(performPageUndo).toHaveBeenCalledExactlyOnceWith('PAGE_1')
+    useUndoStore.getState().onNewAction('PAGE_1', [{ device_id: 'D', seq: 8 }])
+    undo.onClick()
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('block.pasteUndoStale'))
+    expect(performPageUndo).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['page', null, 'B'],
+    ['block zoomed into', 'A', 'A1'],
+  ])(
+    'with nothing selected, pastes below the last block of the one %s',
+    async (_, rootId, last) => {
+      const { pageStore } = setup([], rootId)
+
+      expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(true)
+
+      await waitFor(() => expect(pageStore.__pasteBlocks.mock.calls[0]?.[0]).toBe(last))
+    },
+  )
+
+  it('with nothing selected and a menu open, pastes nowhere', () => {
+    setup([])
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    document.body.append(menu)
+
+    expect(pasteEvent({ 'text/plain': 'x' }, menu).defaultPrevented).toBe(false)
+    menu.remove()
+  })
+
+  it('with nothing selected and two days shown, pastes nowhere', () => {
+    setup([])
+    setup([])
+
+    expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(false)
+  })
+
+  describe('pictures', () => {
+    /** The blocks files were attached to, each with a file's name. */
+    function stubAttach() {
+      const attached: unknown[] = []
+      stubInvoke(mockedInvoke, {
+        add_attachment_with_bytes: (args) => {
+          const { blockId, filename } = args as { blockId: string; filename: string }
+          attached.push([blockId, filename])
+          return {
+            id: `ATT_${filename}`,
+            block_id: blockId,
+            filename,
+            mime_type: 'image/png',
+            size_bytes: 1,
+            fs_path: '',
+            created_at: 0,
+            op_refs: [],
+          }
+        },
+      })
+      return attached
+    }
+
+    it('a page holds in itself go to the last block pasted', async () => {
+      const { pageStore } = setup(['A'])
+      pageStore.setState({ rootParentId: 'PAGE_1' })
+      const attached = stubAttach()
+      pageStore.__pasteBlocks.mockImplementation(async (_anchor, _input, _splice, onPasted) => {
+        useUndoStore.getState().onNewAction('PAGE_1', [{ device_id: 'D', seq: 7 }])
+        onPasted(null)
+        return ['N1', 'N2']
+      })
+      const picture = `<img alt="x" src="data:image/png;base64,${'AAAA'.repeat(60)}">`
+
+      pasteEvent({ 'text/html': `<p>one ${picture}</p><p>two</p>`, 'text/plain': 'one two' })
+
+      await waitFor(() => expect(attached).toEqual([['N2', 'image.png']]))
+      expect(pageStore.__pasteBlocks.mock.calls[0]?.[1]).toEqual({
+        kind: 'text',
+        text: 'one\n\ntwo\n',
+      })
+      // The attachment is the newest step, which its Undo would take back instead.
+      await waitFor(() => expect(useBlockStore.getState().selectedBlockIds).toEqual(['N1', 'N2']))
+      expect(vi.mocked(toast)).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [
+        'a file, with what describes it',
+        {
+          'text/html': `<img alt="logo" src="data:image/png;base64,${'AAAA'.repeat(60)}">`,
+          'text/plain': 'logo',
+        },
+        [new File(['x'], 'image.png', { type: 'image/png' })],
+      ],
+      [
+        'one in HTML, with what describes it',
+        {
+          'text/html': `<img alt="logo" src="data:image/png;base64,${'AAAA'.repeat(60)}">`,
+          'text/plain': 'logo',
+        },
+        [],
+      ],
+    ])('alone get a block of their own: %s', async (_, data, files) => {
+      const { pageStore } = setup([])
+      const attached = stubAttach()
+      const createBelow = vi.fn().mockResolvedValue('NEW')
+      pageStore.setState({ createBelow })
+
+      expect(pasteEvent(data, document.body, files).defaultPrevented).toBe(true)
+
+      await waitFor(() => expect(attached).toEqual([['NEW', 'image.png']]))
+      expect(createBelow).toHaveBeenCalledExactlyOnceWith('B')
+      await waitFor(() => expect(useBlockStore.getState().selectedBlockIds).toEqual(['NEW']))
+    })
+
+    it('the menu reads from the clipboard are attached', async () => {
+      setup(['A'])
+      const attached = stubAttach()
+      mountedStores[0]?.setState({ createBelow: vi.fn().mockResolvedValue('NEW') })
+      mockClipboardRead.mockResolvedValue([
+        new ClipboardItem({
+          'image/png': new Blob(['x'], { type: 'image/png' }),
+          'text/html': new Blob(['<img alt="logo" src="https://a.b/c.png">'], {
+            type: 'text/html',
+          }),
+        }),
+      ])
+
+      await pasteFromClipboard('A')
+
+      expect(attached).toEqual([['NEW', 'image.png']])
+    })
   })
 
   it('leaves both keys to the editor while a block is being edited', () => {
@@ -497,6 +667,7 @@ describe('useBlockPaste', () => {
           'D2',
           { kind: 'text', text: '- pasted' },
           undefined,
+          expect.any(Function),
         ),
       )
       expect(day2.__pasteBlocks).toHaveBeenCalledTimes(1)

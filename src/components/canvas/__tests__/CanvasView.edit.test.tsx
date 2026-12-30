@@ -578,6 +578,23 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     expect(storedBlocks(pageId)).toEqual(['Alphafirst\nsecond\nthird', 'Beta'])
   })
 
+  it('pasted code is its lines in the card, and the pictures of a pasted page are attached to it', async () => {
+    const { alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.selectAll())
+    const attached: File[] = []
+    editor.view.dom.addEventListener('paste', ({ clipboardData }) => {
+      attached.push(...(clipboardData?.files ?? []))
+    })
+
+    paste(editor, 'if a:\n  b\n\n  c')
+    expect(editor.getText({ blockSeparator: '|' })).toBe('if a:\n  b\n\n  c')
+
+    const picture = `<img src="data:image/png;base64,${'AAAA'.repeat(60)}">`
+    paste(editor, 'one\ntwo', `<ul><li>one</li><li>two</li></ul>${picture}`)
+    await waitFor(() => expect(attached).toHaveLength(1))
+  })
+
   it('pasted Markdown blocks are lines of the card’s text without the signs of a block, their marks read', async () => {
     const { pageId, alpha } = await openBoard()
     const editor = await editWithKey(alpha)

@@ -52,7 +52,7 @@ describe('GestureCoachMark', () => {
 
     expect(queryCard()).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      'Swipe a lineSwipe right to indent, short-swipe left to outdent, or swipe further left to reveal delete.',
+      'Swipe a lineSwipe right to move a line in, left to move it out. Keep going left to delete.',
       'Hold a lineHold a line, then drag to move it, or let go to open its menu.',
     ])
   })

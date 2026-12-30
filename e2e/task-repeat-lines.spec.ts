@@ -77,7 +77,7 @@ test('the next occurrence has the steps, open and moved, and one undo takes them
   await openPage(page, 'Projects')
   const rows = page.getByTestId('sortable-block').filter({ hasText: 'greenhouse' })
   await expect(rows).toHaveText(lines)
-  await outlastUndoGroup()
+  await outlastUndoGroup(page)
   await blockRow(page, task).getByTestId('task-marker').click()
   await expect(rows).toHaveText([...lines, ...lines])
 
