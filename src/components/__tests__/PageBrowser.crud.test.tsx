@@ -301,6 +301,7 @@ describe('PageBrowser', () => {
             reversed_op: opRef as OpRef,
             reversed_op_type: 'delete_block',
             block_id: 'P1',
+            property_key: null,
             new_op_ref: { device_id: 'dev', seq: 8 },
             new_op_type: 'restore_block',
             is_redo: false,

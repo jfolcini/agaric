@@ -194,8 +194,8 @@ async fn a_settle_runs_the_tasks_a_full_queue_shed_and_a_flush_does_not() {
 }
 
 /// A background task queued behind a writer waits for it. The writer here
-/// holds the lock for several times the consumer's whole in-memory retry
-/// schedule at this pool's 50 ms busy timeout, after which the task used to
+/// holds the lock for twice the consumer's whole in-memory retry schedule
+/// (600 ms at this pool's 50 ms busy timeout), after which the task used to
 /// be counted failed and sent to the retry queue.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_background_task_waits_out_a_busy_writer() {
@@ -215,7 +215,7 @@ async fn a_background_task_waits_out_a_busy_writer() {
         block_id: StdArc::from(FIRST),
     })
     .unwrap();
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    tokio::time::sleep(Duration::from_millis(1200)).await;
     drop(writer);
 
     mat.flush_background().await.unwrap();

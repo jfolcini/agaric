@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import { expect } from './fixtures'
+import { pauseClock } from './gestures'
 import { navigateToDataSettings } from './navigation'
 
 /** Call a mock backend command directly, the way the frontend's IPC does; resolves to its result. */
@@ -432,6 +433,24 @@ export function syncButton(page: Page): Locator {
     .locator('[data-sidebar="footer"]')
     .getByRole('button')
     .filter({ has: page.getByTestId('sync-state') })
+}
+
+/** Stop the clock just after a scheduled sync, so that the next is a whole minute away. */
+export async function pauseBetweenSyncs(page: Page): Promise<void> {
+  const ended = () => expect(syncButton(page)).toHaveAttribute('aria-disabled', 'false')
+  await pauseClock(page)
+  await ended()
+  await page.clock.fastForward('01:00')
+  await ended()
+}
+
+/** Run the stopped clock, which Sonner draws by, until `toast` is up. */
+export async function expectRaised(page: Page, toast: Locator): Promise<void> {
+  const shown = async () => {
+    await page.clock.runFor(100)
+    return toast.isVisible()
+  }
+  await expect.poll(shown).toBe(true)
 }
 
 /** The Sync row's tooltip lines (state, then last synced), opened from the keyboard. */

@@ -569,6 +569,25 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => expect(steps()).toEqual([2, 1]))
   })
 
+  // #8050 J6-22.
+  it('the toast after a removal brings the value back into the open drawer', async () => {
+    const user = userEvent.setup()
+    seedBlocks()
+    vi.mocked(invoke).mockImplementation(async (cmd, args) => dispatch(cmd, args))
+    useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
+    const blockId = SEED_IDS.BLOCK_GS_1
+    await dispatch('set_property', { blockId, key: 'context', value: { value_text: '@home' } })
+    renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: /^Delete property/ }))
+    await waitFor(() => expect(properties.get(blockId)?.has('context')).toBe(false))
+    await waitFor(() => expect(screen.queryByDisplayValue('@home')).not.toBeInTheDocument())
+    const undo = vi.mocked(toast).mock.lastCall?.[1]?.action as unknown as { onClick: () => void }
+    act(() => undo.onClick())
+
+    expect(await screen.findByDisplayValue('@home')).toBeInTheDocument()
+  })
+
   // ── Repeat-syntax help popover ────────────────────────────────
 
   it('renders the repeat-syntax help popover trigger on the repeat property row', async () => {
@@ -663,7 +682,7 @@ describe('BlockPropertyDrawer', () => {
     expect(svg).toBeInTheDocument()
   })
 
-  it('renders custom properties by their name, in font-mono', async () => {
+  it('renders custom properties by their name, in the font of a built-in one', async () => {
     const props = [makeProp('my_custom', { value_text: 'hello' })]
     setupMock(props, [makeDef('my_custom')])
 
@@ -676,7 +695,7 @@ describe('BlockPropertyDrawer', () => {
     const badge = screen
       .getByText('My Custom')
       .closest('[data-slot="property-label"]') as HTMLElement
-    expect(badge).toHaveClass('font-mono')
+    expect(badge).not.toHaveClass('font-mono')
 
     // No icon for custom properties
     const svg = badge.querySelector('svg')
@@ -1042,10 +1061,8 @@ describe('BlockPropertyDrawer', () => {
 
   it('shows error toast when adding a property from definition fails', async () => {
     const user = userEvent.setup()
-    // A number def persists immediately on add (buildInitParams gives a
-    // valid `value_num: 0`), so this exercises the add-time failure path.
-    // (text/select defs no longer persist on add — see the draft-row tests.)
-    const defs = [makeDef('new_prop', 'number')]
+    // A yes or no is written on being added, so this exercises the add-time failure path.
+    const defs = [makeDef('new_prop', 'boolean')]
     // No existing properties, but one definition available
     setupMock([], defs, { set_property: () => Promise.reject(new Error('add property failure')) })
 
@@ -1629,7 +1646,9 @@ describe('BlockPropertyDrawer', () => {
       expect(spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).get('mileage')).toMatchObject({
         value_type: 'number',
       })
-      await user.clear(field)
+      // #8050 J6-14: no 0 nobody typed.
+      expect(field).toHaveValue('')
+      expect(properties.get(blockId)?.has('mileage')).toBe(false)
       await user.type(field, '42{Enter}')
       await waitFor(() => expect(properties.get(blockId)?.get('mileage')?.['value_num']).toBe(42))
     })
@@ -2075,23 +2094,6 @@ describe('PropertyField', () => {
     expect(badge).toHaveClass('flex', 'items-center', 'gap-1')
     expect(badge).not.toHaveClass('font-mono')
     expect(badge.querySelector('svg')).toBeInTheDocument()
-  })
-
-  it('shows font-mono styling when no icon is provided', () => {
-    render(
-      <PropertyField
-        label="custom_key"
-        value="val"
-        ariaLabel="custom_key value"
-        onSave={vi.fn()}
-      />,
-    )
-
-    const badge = screen
-      .getByText('custom_key')
-      .closest('[data-slot="property-label"]') as HTMLElement
-    expect(badge).toHaveClass('font-mono')
-    expect(badge.querySelector('svg')).not.toBeInTheDocument()
   })
 
   it('has no a11y violations', async () => {

@@ -7,6 +7,7 @@
 import { DEFAULT_SHORTCUTS, type ShortcutBinding } from '@/lib/keyboard-config/catalog'
 import { normalizeBinding } from '@/lib/keyboard-config/parse'
 import { logger } from '@/lib/logger'
+import { isMac } from '@/lib/platform'
 
 const STORAGE_KEY = 'agaric-keyboard-shortcuts'
 
@@ -155,11 +156,14 @@ export function getCustomOverrides(): Record<string, string> {
   }
 }
 
+function defaultKeys({ keys, macKeys }: ShortcutBinding): string {
+  return isMac() ? (macKeys ?? keys) : keys
+}
+
+/** The keys of a shortcut as they are set now, or `''` when it has none. */
 export function getShortcutKeys(id: string): string {
-  const overrides = getCustomOverrides()
-  if (overrides[id]) return overrides[id]
   const def = DEFAULT_SHORTCUTS.find((s) => s.id === id)
-  return def?.keys ?? ''
+  return getCustomOverrides()[id] ?? (def ? defaultKeys(def) : '')
 }
 
 /**
@@ -224,7 +228,7 @@ export function getCurrentShortcuts(): (ShortcutBinding & { isCustom: boolean })
   const overrides = getCustomOverrides()
   return DEFAULT_SHORTCUTS.map((s) => ({
     ...s,
-    keys: overrides[s.id] ?? s.keys,
+    keys: overrides[s.id] ?? defaultKeys(s),
     isCustom: s.id in overrides,
   }))
 }
@@ -237,7 +241,7 @@ export function setCustomShortcut(id: string, keys: string): void {
   // saved binding is always something the matcher honours.
   const normalized = normalizeBinding(keys)
   const def = DEFAULT_SHORTCUTS.find((s) => s.id === id)
-  if (def && normalizeBinding(def.keys) === normalized) {
+  if (def && normalizeBinding(defaultKeys(def)) === normalized) {
     delete overrides[id]
   } else {
     overrides[id] = normalized
@@ -275,9 +279,9 @@ export function resetAllShortcuts(): void {
   }
 }
 
-/** The chords of a binding: none for an action that has no key. */
+/** The chords of a binding: none for an action that has no key. The matcher takes `⌃` for `⌘`. */
 function chordsOf({ keys }: ShortcutBinding): string[] {
-  return keys === '' ? [] : keys.split(' / ')
+  return keys === '' ? [] : keys.replaceAll('Control + ', 'Ctrl + ').split(' / ')
 }
 
 /**

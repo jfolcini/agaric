@@ -7,6 +7,7 @@ import {
   navigateToView,
   openSettingsTab,
   pairOnePeer,
+  pauseBetweenSyncs,
   pauseClock,
   syncButton,
   test,
@@ -45,7 +46,8 @@ test.describe('background sync events (#2683, #6870) @sync', () => {
     await page.clock.install()
     await page.goto('/')
     await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
-    await pauseClock(page)
+    // Paused in the middle of a scheduled sync, its answer (no devices) would take the state back.
+    await pauseBetweenSyncs(page)
   })
 
   test('a sync that changed blocks moves "last synced" and raises no toast', async ({ page }) => {

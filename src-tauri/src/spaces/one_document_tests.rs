@@ -247,47 +247,74 @@ async fn assert_the_garden_is_back(devices: &[&Device], space: &BlockId, title: 
 /// listed with its name, colour and property, and the page is in it, whichever
 /// device syncs first. It stays so over a restart and the daily job that
 /// carries purges out.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_space_deleted_while_another_device_put_a_page_in_it_comes_back_7901() {
-    for (for_good, moved_in, deleter_pulls_first) in [
-        (false, false, false),
-        (false, false, true),
-        (false, true, false),
-        (false, true, true),
-        (true, false, false),
-        (true, false, true),
-        (true, true, false),
-        (true, true, true),
-    ] {
-        let case = format!(
-            "for good: {for_good}, moved in: {moved_in}, deleter first: {deleter_pulls_first}"
-        );
-        let (mut a, mut b, space) = a_garden_on_two_devices().await;
-        let elsewhere = b.page("Seeds", SPACE_WORK_ULID).await;
-        met(&a, &b).await;
+async fn the_space_comes_back(for_good: bool, moved_in: bool, deleter_pulls_first: bool) {
+    let case =
+        format!("for good: {for_good}, moved in: {moved_in}, deleter first: {deleter_pulls_first}");
+    let (mut a, mut b, space) = a_garden_on_two_devices().await;
+    let elsewhere = b.page("Seeds", SPACE_WORK_ULID).await;
+    met(&a, &b).await;
 
-        let (page, title) = if moved_in {
-            b.move_page(&elsewhere, space.as_str()).await;
-            (elsewhere, "Seeds")
-        } else {
-            (b.page("Beds", space.as_str()).await, "Beds")
-        };
-        a.delete_space(&space, for_good).await;
-        if deleter_pulls_first {
-            a.pull(&b).await;
-        }
-        b.pull(&a).await;
-        settle(&a, &b).await;
-
-        assert_the_garden_is_back(&[&a, &b], &space, title, &case).await;
-        assert_eq!(a.space_of(&page).as_deref(), Some(space.as_str()));
-        let held = b.registry().loro_vv(&DocKey::vault());
-        b.tell(&a, held).await;
-        restart(&mut a, true).await;
-        restart(&mut b, true).await;
-        settle(&a, &b).await;
-        assert_the_garden_is_back(&[&a, &b], &space, title, &case).await;
+    let (page, title) = if moved_in {
+        b.move_page(&elsewhere, space.as_str()).await;
+        (elsewhere, "Seeds")
+    } else {
+        (b.page("Beds", space.as_str()).await, "Beds")
+    };
+    a.delete_space(&space, for_good).await;
+    if deleter_pulls_first {
+        a.pull(&b).await;
     }
+    b.pull(&a).await;
+    settle(&a, &b).await;
+
+    assert_the_garden_is_back(&[&a, &b], &space, title, &case).await;
+    assert_eq!(a.space_of(&page).as_deref(), Some(space.as_str()));
+    let held = b.registry().loro_vv(&DocKey::vault());
+    b.tell(&a, held).await;
+    restart(&mut a, true).await;
+    restart(&mut b, true).await;
+    settle(&a, &b).await;
+    assert_the_garden_is_back(&[&a, &b], &space, title, &case).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_trashed_space_comes_back_with_a_page_made_there_writer_pulls_first_7901() {
+    the_space_comes_back(false, false, false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_trashed_space_comes_back_with_a_page_made_there_deleter_pulls_first_7901() {
+    the_space_comes_back(false, false, true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_trashed_space_comes_back_with_a_page_moved_there_writer_pulls_first_7901() {
+    the_space_comes_back(false, true, false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_trashed_space_comes_back_with_a_page_moved_there_deleter_pulls_first_7901() {
+    the_space_comes_back(false, true, true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purged_space_comes_back_with_a_page_made_there_writer_pulls_first_7901() {
+    the_space_comes_back(true, false, false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purged_space_comes_back_with_a_page_made_there_deleter_pulls_first_7901() {
+    the_space_comes_back(true, false, true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purged_space_comes_back_with_a_page_moved_there_writer_pulls_first_7901() {
+    the_space_comes_back(true, true, false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purged_space_comes_back_with_a_page_moved_there_deleter_pulls_first_7901() {
+    the_space_comes_back(true, true, true).await;
 }
 
 /// Nobody wrote in the space A deleted: it stays deleted on both devices, in

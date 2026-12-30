@@ -8,7 +8,7 @@
 
 import { Paperclip, Pencil, Trash2 } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -37,13 +37,66 @@ interface AttachmentListProps {
   blockId: string
 }
 
+/**
+ * The field a file is renamed in. It saves as it goes away, whatever closes it: the paperclip
+ * closes the whole list without taking the focus first.
+ */
+function RenameField({
+  name,
+  onSave,
+  onClose,
+}: {
+  name: string
+  onSave: (name: string) => void
+  onClose: () => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const [opened] = useState(name)
+  const [value, setValue] = useState(name)
+  const givenUp = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const saveTyped = useEffectEvent((typed: string) => {
+    if (!givenUp.current && typed !== '' && typed !== opened) onSave(typed)
+  })
+  const typedRef = useRef(name)
+
+  useEffect(() => {
+    // The field shows only once *Rename* is pressed, and all but the ending is there to type over.
+    const input = inputRef.current
+    const dot = opened.lastIndexOf('.')
+    input?.focus()
+    input?.setSelectionRange(0, dot > 0 ? dot : opened.length)
+    return () => saveTyped(typedRef.current.trim())
+  }, [opened])
+
+  return (
+    <Input
+      ref={inputRef}
+      size="sm"
+      aria-label={t('attachments.rename', { name })}
+      className="flex-1"
+      value={value}
+      onChange={(e) => {
+        typedRef.current = e.target.value
+        setValue(e.target.value)
+      }}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
+        if (e.key !== 'Enter' && e.key !== 'Escape') return
+        givenUp.current = e.key === 'Escape'
+        onClose()
+      }}
+      onBlur={onClose}
+    />
+  )
+}
+
 export function AttachmentList({ blockId }: AttachmentListProps): React.ReactElement {
   const { t } = useTranslation()
   const { attachments, loading, handleDeleteAttachment, handleRenameAttachment } =
     useBlockAttachments(blockId)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [editValue, setEditValue] = useState('')
   // Tracks the pendingDeleteId reset setTimeout so we can cancel it on unmount
   // And avoid calling setState on an unmounted component (#).
   const pendingDeleteClearRef = useRef<number | null>(null)
@@ -122,36 +175,10 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                 >
                   <MimeIcon mimeType={attachment.mime_type} />
                   {editingId === attachment.id ? (
-                    <Input
-                      size="sm"
-                      // Focus + select on mount via callback ref instead of the
-                      // `autoFocus` attribute (oxlint jsx-a11y/no-autofocus): the
-                      // input only mounts when the user opts into rename, so
-                      // focusing it is expected, and selecting lets them overtype.
-                      // Guard on activeElement so re-renders while the user is
-                      // typing don't re-select and clobber their input.
-                      ref={(el) => {
-                        if (el && document.activeElement !== el) {
-                          el.focus()
-                          el.select()
-                        }
-                      }}
-                      aria-label={t('attachments.rename', { name: attachment.filename })}
-                      className="flex-1"
-                      value={editValue}
-                      onChange={(e) => setEditValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          const trimmed = editValue.trim()
-                          if (trimmed && trimmed !== attachment.filename) {
-                            void handleRenameAttachment(attachment.id, trimmed)
-                          }
-                          setEditingId(null)
-                        } else if (e.key === 'Escape') {
-                          setEditingId(null)
-                        }
-                      }}
-                      onBlur={() => setEditingId(null)}
+                    <RenameField
+                      name={attachment.filename}
+                      onSave={(name) => void handleRenameAttachment(attachment.id, name)}
+                      onClose={() => setEditingId(null)}
                     />
                   ) : (
                     <TruncatedText className="flex-1 text-sm font-medium">
@@ -170,10 +197,7 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                     ariaLabel={t('attachments.rename', { name: attachment.filename })}
                     tooltip={t('attachments.rename', { name: attachment.filename })}
                     className="text-muted-foreground hover:text-foreground hover-reveal"
-                    onClick={() => {
-                      setEditingId(attachment.id)
-                      setEditValue(attachment.filename)
-                    }}
+                    onClick={() => setEditingId(attachment.id)}
                   >
                     <Pencil />
                   </IconButton>

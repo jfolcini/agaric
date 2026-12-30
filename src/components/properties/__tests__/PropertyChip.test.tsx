@@ -322,22 +322,8 @@ describe('PropertyChip', () => {
     expect(chipInteractive).toHaveAttribute('aria-label', 'Effort: 2h')
   })
 
-  it('wrapper shows a focus ring when either inner button has focus', () => {
-    const { container } = render(<PropertyChip propKey="effort" value="2h" />)
-
-    const chip = container.querySelector('.property-chip')
-    // Wrapper carries the focus-within ring so tabbing into either sibling
-    // button lights up the whole pill — no double rings on individual buttons.
-    expect(chip?.className).toContain('focus-within:ring-[3px]')
-    expect(chip).toHaveClass('focus-within:ring-ring')
-  })
-
-  // Each inner button now also paints the standard focus-visible ring
-  // alongside `focus-visible:outline-hidden`, so keyboard users see a clear
-  // indicator on whichever zone is focused. The wrapper still carries a
-  // focus-within ring; the per-button ring sits inside it (not a true
-  // double ring because the wrapper one is `focus-within`, the inner one
-  // is `focus-visible` — they target different states).
+  // The key and the value do different things, so the ring is on the one that
+  // has the focus and not around both (#8050 J6-29).
   it('inner buttons paint the standard focus-visible ring', () => {
     render(<PropertyChip propKey="effort" value="2h" onClick={() => {}} onKeyClick={() => {}} />)
 

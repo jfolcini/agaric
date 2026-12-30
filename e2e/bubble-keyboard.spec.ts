@@ -45,7 +45,7 @@ async function settle(editor: Locator): Promise<void> {
 async function selectWord(
   page: Page,
   editor: Locator,
-  edge: 'Control+Home' | 'Control+End',
+  edge: 'Control+Home' | 'End',
   word: string,
 ): Promise<void> {
   await page.keyboard.press(edge)
@@ -92,7 +92,7 @@ async function pressBold(page: Page, key: 'Enter' | ' '): Promise<void> {
 
 /** Bold "world" with Space and "hello" with Enter; each press hands focus back to `editor`. */
 async function boldBothWords(page: Page, editor: Locator, text: Locator): Promise<void> {
-  await selectWord(page, editor, 'Control+End', 'world')
+  await selectWord(page, editor, 'End', 'world')
   await pressBold(page, ' ')
   await expect(text.locator('strong')).toHaveText(['world'])
   await expect(editor).toBeFocused()

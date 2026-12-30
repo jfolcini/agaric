@@ -23,7 +23,7 @@ import {
 /**
  * A canvas under a finger. A tablet edits it: a tap selects a card, a drag moves
  * it, a drag on empty canvas pans, a hold then a drag draws a marquee, a hold on a card opens its
- * menu and a double tap its editor. A phone views it: a drag pans wherever it starts, a tap
+ * menu and a double tap its editor, or on empty canvas a new card. A phone views it: a drag pans wherever it starts, a tap
  * selects, a tap on a link follows it, and the selected card's toolbar offers only *Edit in Blocks
  * view*. Every touch is a real one, through Chromium's own input pipeline (`withTouch`). On the
  * mock: what differs here is the device, and the write a drag makes is the one
@@ -244,6 +244,23 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     await page.touchscreen.tap(second.x, second.y)
     await expect(card(page, 'Beta card')).toHaveAttribute('data-editing', '')
     await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', beta)
+  })
+
+  test('a double tap on empty canvas adds a card, which keeps the caret', async ({ page }) => {
+    await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+
+    const { x, y } = await centerOf(viewport(page), 'canvas')
+    await page.touchscreen.tap(x, y + 200)
+    await page.touchscreen.tap(x, y + 200)
+    // The mouse events a browser sends after a tap would take the focus, and a blank card with it.
+    await expect(page.getByTestId('block-editor')).toBeVisible()
+    await page.keyboard.type('Gamma card')
+    await page.keyboard.press('Escape')
+
+    await expect(cards(page)).toHaveCount(3)
+    await expect(card(page, 'Gamma card')).toBeVisible()
   })
 
   for (const [what, text] of [

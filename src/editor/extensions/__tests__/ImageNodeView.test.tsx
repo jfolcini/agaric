@@ -295,7 +295,7 @@ describe('ImageNodeView resize (#4712)', () => {
     expect(imgWidth()).toBe('300px')
   })
 
-  it('commits nothing for a press that does not move, or a cancelled drag', () => {
+  it('commits nothing for a press that does not move, a cancelled drag, or one Escape gives up', () => {
     layOutImageAt(300)
     const { handle, updateAttributes } = renderNodeView('a cat')
 
@@ -306,6 +306,11 @@ describe('ImageNodeView resize (#4712)', () => {
     fireEvent.pointerMove(handle(), { clientX: 180, pointerId: 2 })
     expect(imgWidth()).toBe('380px')
     fireEvent.pointerCancel(handle(), { pointerId: 2 })
+
+    fireEvent.pointerDown(handle(), { clientX: 100, pointerId: 3 })
+    fireEvent.pointerMove(handle(), { clientX: 180, pointerId: 3 })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    fireEvent.pointerUp(handle(), { clientX: 180, pointerId: 3 })
 
     expect(updateAttributes).not.toHaveBeenCalled()
     expect(imgWidth()).toBe('')
