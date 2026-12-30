@@ -10,6 +10,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UseBlockAttachmentsReturn {
   attachments: AttachmentRow[]
@@ -42,6 +43,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
   const handleDeleteAttachment = useCallback(
     async (attachmentId: string) => {
       if (!blockId) return
+      const recorded = holdUndo(pageStore.getState().rootParentId)
       try {
         const refs = unwrap(await commands.deleteAttachment(attachmentId))
         // An inline `attachment:<id>` image mounted later must find the file gone.
@@ -65,6 +67,8 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
           err,
         )
         notify.error(i18n.t('attachments.deleteFailed'))
+      } finally {
+        recorded()
       }
     },
     [blockId, pageStore, batchProvider, attachments],
@@ -73,6 +77,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
   const handleRenameAttachment = useCallback(
     async (attachmentId: string, newFilename: string) => {
       if (!blockId) return
+      const recorded = holdUndo(pageStore.getState().rootParentId)
       try {
         const refs = unwrap(await commands.renameAttachment(attachmentId, newFilename))
         const { rootParentId } = pageStore.getState()
@@ -92,6 +97,8 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
           err,
         )
         notify.error(i18n.t('attachments.renameFailed'))
+      } finally {
+        recorded()
       }
     },
     [blockId, pageStore, batchProvider],

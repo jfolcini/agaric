@@ -52,6 +52,8 @@ async function letListsReadAgain(page: Page): Promise<void> {
 /** In a list of four open tasks: twice on the second one's checkbox, then once on it and once on the third's. */
 async function pressAround(page: Page, rows: Locator, ids: string[]): Promise<void> {
   await expect(rows).toHaveCount(4)
+  // A day keeps its lists hidden until its notes are drawn.
+  await expect(rows.first()).toBeVisible()
   const marker = (index: number) => rows.nth(index).getByTestId('task-marker')
   // In the order drawn, which is not always the order made.
   const texts = await rows.allInnerTexts()

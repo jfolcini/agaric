@@ -311,6 +311,25 @@ describe('useBacklinkResolution', () => {
     expect(useResolveStore.getState().resolveTitle(ULID_A)).toBe('New Title')
   })
 
+  it('a target renamed while a forced pass runs keeps its new title', async () => {
+    const old = [{ id: ULID_A, title: 'Old Title', block_type: 'page', deleted: false }]
+    mockedBatchResolve.mockResolvedValueOnce(old)
+    const groups = () => [makeGroup([{ id: 'B1', content: `[[${ULID_A}]]` }])]
+    const { result, rerender } = renderHook(({ g }) => useBacklinkResolution(g), {
+      initialProps: { g: groups() },
+    })
+    await waitFor(() => expect(result.current.resolveBlockTitle(ULID_A)).toBe('Old Title'))
+
+    let answer: (rows: typeof old) => void = () => undefined
+    mockedBatchResolve.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    act(() => result.current.clearCache())
+    rerender({ g: groups() })
+    act(() => useResolveStore.getState().set(ULID_A, 'New Title', false))
+    await act(async () => answer(old))
+
+    expect(result.current.resolveBlockTitle(ULID_A)).toBe('New Title')
+  })
+
   it('clearCache keeps a broken link broken until the backend answers again', async () => {
     mockedBatchResolve.mockResolvedValueOnce([])
     const groups = [makeGroup([{ id: 'B1', content: `See [[${ULID_A}]]` }])]

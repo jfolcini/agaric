@@ -152,6 +152,8 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
     if (currentSpaceId == null) return
 
     let cancelled = false
+    const entryOf = (id: string) => useResolveStore.getState().cache.get(keyFor(currentSpaceId, id))
+    const asked = new Map(idsToResolve.map((id) => [id, entryOf(id)]))
 
     // Scope resolution to the CURRENT space; foreign-space targets
     // fall into the broken-link UX via the attempted-unresolved set below.
@@ -166,12 +168,15 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
         }
         const returnedIds = new Set(resolved.map((r) => r.id))
         // Real resolutions → shared store (per-block-type titles, see
-        // `storeTitle` above, + the real deleted flag).
-        if (resolved.length > 0) {
-          useResolveStore
-            .getState()
-            .batchSet(resolved.map((r) => ({ id: r.id, title: storeTitle(r), deleted: r.deleted })))
-        }
+        // `storeTitle` above, + the real deleted flag). Not over an entry written
+        // since the question: a rename in between is newer than this answer.
+        useResolveStore
+          .getState()
+          .batchSet(
+            resolved
+              .filter((r) => entryOf(r.id) === asked.get(r.id))
+              .map((r) => ({ id: r.id, title: storeTitle(r), deleted: r.deleted })),
+          )
         // Requested but NOT returned → backlink-local broken-link set (never the
         // shared store). A returned id is cleared from the set in case a prior
         // pass had marked it unresolved.
