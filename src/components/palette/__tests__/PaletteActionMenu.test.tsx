@@ -34,6 +34,9 @@ function setPlatform(value: string): void {
   __resetPlatformCacheForTests()
 }
 
+/** What has the focus: a key a user presses goes there. */
+const focused = (): Element => document.activeElement ?? document.body
+
 afterEach(() => {
   setPlatform(ORIGINAL_PLATFORM)
 })
@@ -156,21 +159,20 @@ describe('PaletteActionMenu', () => {
     const items = screen.getAllByRole('menuitem')
     expect(items[0]).toHaveFocus()
 
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(items[1]).toHaveFocus()
   })
 
   it('ArrowDown wraps from the last item back to the first', () => {
     renderMenu()
 
-    const menu = screen.getByRole('menu')
     const items = screen.getAllByRole('menuitem')
 
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(items.at(-1)).toHaveFocus()
 
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(items[0]).toHaveFocus()
   })
 
@@ -180,20 +182,19 @@ describe('PaletteActionMenu', () => {
     const items = screen.getAllByRole('menuitem')
     expect(items[0]).toHaveFocus()
 
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
+    fireEvent.keyDown(focused(), { key: 'ArrowUp' })
     expect(items.at(-1)).toHaveFocus()
   })
 
   it('ArrowUp moves focus to the previous item', () => {
     renderMenu()
 
-    const menu = screen.getByRole('menu')
     const items = screen.getAllByRole('menuitem')
 
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(items[1]).toHaveFocus()
 
-    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    fireEvent.keyDown(focused(), { key: 'ArrowUp' })
     expect(items[0]).toHaveFocus()
   })
 

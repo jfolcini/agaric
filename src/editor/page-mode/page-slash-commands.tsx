@@ -122,10 +122,7 @@ function blockAt(editor: Editor, id: string): { pos: number; node: PMNode } | nu
   return null
 }
 
-/**
- * Block `id`'s text in the document: read, and replaced with what was selected in it still
- * selected, or the caret at its end when the selection was elsewhere.
- */
+/** Block `id`'s text in the document: read, and replaced (`writeTexts`). */
 export function blockText(
   editor: Editor,
   id: string,
@@ -135,24 +132,43 @@ export function blockText(
       const at = blockAt(editor, id)
       return at === null ? '' : serialize(blockDocJson(at.node))
     },
-    write: (markdown) => {
-      const at = blockAt(editor, id)
-      if (at === null) return
-      const content = Fragment.fromJSON(editor.schema, parse(markdown).content)
-      const start = at.pos + 1
-      const { anchor, head } = editor.state.selection
-      const held = holdSelection(at.node, { anchor: anchor - start, head: head - start })
-      const tr = editor.state.tr.replaceWith(start, at.pos + at.node.nodeSize - 1, content)
-      const written = tr.doc.nodeAt(at.pos)
-      const kept = held && written && heldIn(written, held)
-      tr.setSelection(
-        kept
-          ? TextSelection.create(tr.doc, start + kept.from, start + kept.to)
-          : TextSelection.near(tr.doc.resolve(start + (written?.content.size ?? 0)), -1),
-      )
-      editor.view.dispatch(tr.scrollIntoView())
-    },
+    write: (markdown) => writeTexts(editor, new Map([[id, markdown]])),
   }
+}
+
+/**
+ * Replace the text of each block of `texts`, in one undo step. What was selected in one stays
+ * selected, or the caret goes to its end when the selection was elsewhere; several that were
+ * selected are selected from the first to the last.
+ */
+function writeTexts(editor: Editor, texts: ReadonlyMap<string, string>): void {
+  const { state } = editor
+  const { tr } = state
+  let kept: { from: number; to: number } | null = null
+  let from: number | null = null
+  let to = 0
+  let covered = true
+  for (const [id, markdown] of texts) {
+    const at = blockAt(editor, id)
+    if (at === null) continue
+    const start = tr.mapping.map(at.pos) + 1
+    const { anchor, head } = state.selection
+    covered &&= state.selection.from < at.pos + at.node.nodeSize && state.selection.to > at.pos
+    const held = holdSelection(at.node, { anchor: anchor - at.pos - 1, head: head - at.pos - 1 })
+    const content = Fragment.fromJSON(state.schema, parse(markdown).content)
+    tr.replaceWith(start, start + at.node.content.size, content)
+    const written = tr.doc.nodeAt(start - 1)
+    const inBlock = held && written && heldIn(written, held)
+    if (inBlock) kept = { from: start + inBlock.from, to: start + inBlock.to }
+    to = TextSelection.near(tr.doc.resolve(start + (written?.content.size ?? 0)), -1).to
+    from ??= texts.size === 1 ? to : TextSelection.near(tr.doc.resolve(start)).from
+  }
+  if (from === null) return
+  // Several are selected only if they still are: the caret can have gone elsewhere since, to write.
+  if (kept || covered || texts.size === 1) {
+    tr.setSelection(TextSelection.create(tr.doc, kept?.from ?? from, kept?.to ?? to))
+  }
+  editor.view.dispatch(tr.scrollIntoView())
 }
 
 export interface PageSlashCommandsOptions {
@@ -179,8 +195,8 @@ export interface PageSlashCommandsOptions {
 }
 
 export interface PageSlashCommands {
-  /** Run command `item` on block `id`. */
-  run: (id: string, item: PickerItem) => Promise<void>
+  /** Run command `item` on each block of `ids`, with one undo step for what it rewrites. */
+  run: (ids: string[], item: PickerItem) => Promise<void>
   /** Block mode's dialogs, while a command has one open. */
   dialogs: React.ReactNode
 }
@@ -206,45 +222,54 @@ export function usePageSlashCommands({
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [tableOpen, setTableOpen] = useState(false)
 
-  const run = async (id: string, item: PickerItem): Promise<void> => {
+  const run = async (ids: string[], item: PickerItem): Promise<void> => {
     if (editor === null) return
-    let mode: DatePickerMode = 'date'
-    const ctx: SlashCommandContext = {
-      blockId: id,
-      rootParentId: pageId,
-      // `mount` reloads block mode's editor after `edit_block`, which `blockText` replaces here.
-      rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },
-      pageStore,
-      datePickerCursorPos: datePicker.datePickerCursorPos,
-      // The picker opens on the command's block, as a chip opens it on the chip's.
-      setDatePickerMode: (next) => {
-        mode = next
-      },
-      setDatePickerOpen: (open) => {
-        if (open) datePicker.openDatePickerFor(id, mode)
-        else datePicker.setDatePickerOpen(false)
-      },
-      t,
-      // Not offered in page mode (`NOT_IN_PAGE_MODE`).
-      openTemplatePicker: () => Promise.resolve(),
-      openQueryBuilder: () => setQueryBlockId(id),
-      openEmojiPicker: () => setEmojiOpen(true),
-      openTablePicker: () => setTableOpen(true),
-      openPropertyDrawer,
-      openVoiceNoteRecorder: setVoiceBlockId,
-      // Not offered in page mode (`NOT_IN_PAGE_MODE`).
-      openMeetingDialog: () => {},
-      openMoveToPage,
-      blockText: blockText(editor, id),
-      attachFiles: (files) => attach(id, files),
-      clearListStyle: () => clearListStyle(id),
-      insertDivider: () => {
-        const tr = insertDivider(editor.state, id)
-        if (tr !== null) editor.view.dispatch(tr)
-      },
-      insertFootnote: () => editor.view.dispatch(insertFootnote(editor.state)),
-    }
-    await runSlashCommand(handlers, ctx, item)
+    const texts = new Map<string, string>()
+    // Each reads its block's text and gives the new one before it waits for anything, so nothing
+    // typed meanwhile is written over.
+    const running = ids.map((id) => {
+      const text = blockText(editor, id)
+      let mode: DatePickerMode = 'date'
+      const ctx: SlashCommandContext = {
+        blockId: id,
+        rootParentId: pageId,
+        // `mount` reloads block mode's editor after `edit_block`, which `blockText` replaces here.
+        rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },
+        pageStore,
+        datePickerCursorPos: datePicker.datePickerCursorPos,
+        // The picker opens on the command's block, as a chip opens it on the chip's.
+        setDatePickerMode: (next) => {
+          mode = next
+        },
+        setDatePickerOpen: (open) => {
+          if (open) datePicker.openDatePickerFor(id, mode)
+          else datePicker.setDatePickerOpen(false)
+        },
+        t,
+        // Not offered in page mode (`NOT_IN_PAGE_MODE`).
+        openTemplatePicker: () => Promise.resolve(),
+        openQueryBuilder: () => setQueryBlockId(id),
+        openEmojiPicker: () => setEmojiOpen(true),
+        openTablePicker: () => setTableOpen(true),
+        openPropertyDrawer,
+        openVoiceNoteRecorder: setVoiceBlockId,
+        // Not offered in page mode (`NOT_IN_PAGE_MODE`).
+        openMeetingDialog: () => {},
+        openMoveToPage,
+        blockText:
+          ids.length === 1 ? text : { ...text, write: (markdown) => texts.set(id, markdown) },
+        attachFiles: (files) => attach(id, files),
+        clearListStyle: () => clearListStyle(id),
+        insertDivider: () => {
+          const tr = insertDivider(editor.state, id)
+          if (tr !== null) editor.view.dispatch(tr)
+        },
+        insertFootnote: () => editor.view.dispatch(insertFootnote(editor.state)),
+      }
+      return runSlashCommand(handlers, ctx, item)
+    })
+    writeTexts(editor, texts)
+    await Promise.all(running)
   }
 
   const dialogs = (

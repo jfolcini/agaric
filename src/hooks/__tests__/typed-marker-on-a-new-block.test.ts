@@ -33,7 +33,7 @@ const TWO = '01SPTNEW000000000000000002'
 type Marker = (pageStore: StoreApi<PageBlockState>) => (blockId: string) => () => void
 
 const checkbox: Marker = (pageStore) => (focusedBlockId) => {
-  const type = useCheckboxSyntax({ focusedBlockId, rootParentId: PAGE, pageStore, t })
+  const type = useCheckboxSyntax({ focusedBlockId, pageStore, t })
   return () => type('TODO')
 }
 const listMarker: Marker = (pageStore) => (focusedBlockId) => {

@@ -1252,7 +1252,11 @@ export function scanCodeSpan(st: InlineState): boolean {
       }
       flushBuf(st, currentMarks(st))
       if (content.length > 0) {
-        st.nodes.push({ type: 'text', text: content, marks: [{ type: 'code' }] })
+        st.nodes.push({
+          type: 'text',
+          text: content,
+          marks: [...currentMarks(st), { type: 'code' }],
+        })
       }
       s.pos = i + closeLen
       return true
@@ -1773,8 +1777,7 @@ function revertUnclosedMarks(st: InlineState): void {
       .map((node) => (node.type === 'text' ? withoutMark(node, mark) : node))
     st.nodes.push({ type: 'text', text }, ...after)
   }
-  // Neighbours the revert left with the same marks are one run. (Two code
-  // spans never meet: the grammar needs a char between them.)
+  // Neighbours the revert left with the same marks are one run.
   const merged = st.nodes.splice(0).reduce<InlineNode[]>((out, node) => {
     const prev = out.at(-1)
     const sameRun =

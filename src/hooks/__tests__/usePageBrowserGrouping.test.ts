@@ -72,19 +72,22 @@ describe('buildMultiPageBranch', () => {
     expect(result.groupedRows.filter((r) => r.kind === 'page')).toHaveLength(2)
   })
 
-  it('puts starred non-namespaced pages ONLY in the Starred section (no duplicate)', () => {
-    const a = makePage({ id: 'P1', content: 'Alpha' })
-    const b = makePage({ id: 'P2', content: 'Bravo' })
-    const result = buildMultiPageBranch([a, b], new Set(['P1']) as ReadonlySet<string>, ALL_OPEN)
-    expect(result.hasStarred).toBe(true)
-    expect(result.hasPages).toBe(true)
-    // First header is starred with count 1, then the starred page.
-    expect(result.groupedRows[0]).toMatchObject({ kind: 'header', section: 'starred', count: 1 })
-    expect(result.groupedRows[1]).toMatchObject({ kind: 'page', page: { id: 'P1' } })
-    // The Pages header carries count 1 (only Bravo, not Alpha).
-    expect(result.groupedRows[2]).toMatchObject({ kind: 'header', section: 'pages', count: 1 })
-    expect(result.groupedRows[3]).toMatchObject({ kind: 'page', page: { id: 'P2' } })
-  })
+  it.each(['Alpha', 'https://example.com'])(
+    'puts a starred %s, in no folder, ONLY in the Starred section',
+    (title) => {
+      const a = makePage({ id: 'P1', content: title })
+      const b = makePage({ id: 'P2', content: 'Bravo' })
+      const result = buildMultiPageBranch([a, b], new Set(['P1']) as ReadonlySet<string>, ALL_OPEN)
+      expect(result.hasStarred).toBe(true)
+      expect(result.hasPages).toBe(true)
+      // First header is starred with count 1, then the starred page.
+      expect(result.groupedRows[0]).toMatchObject({ kind: 'header', section: 'starred', count: 1 })
+      expect(result.groupedRows[1]).toMatchObject({ kind: 'page', page: { id: 'P1' } })
+      // The Pages header carries count 1 (only Bravo, not Alpha).
+      expect(result.groupedRows[2]).toMatchObject({ kind: 'header', section: 'pages', count: 1 })
+      expect(result.groupedRows[3]).toMatchObject({ kind: 'page', page: { id: 'P2' } })
+    },
+  )
 
   it('starred-and-namespaced pages render TWICE — once in Bookmarks, once nested in Pages', () => {
     const a = makePage({ id: 'P1', content: 'work/foo' })
