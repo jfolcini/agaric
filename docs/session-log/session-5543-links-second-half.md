@@ -8,7 +8,6 @@ The other entries under *Links, references, embeds* of #8046. The tables' half o
 - **An embed's row in the link lists** (E10-12, advice a) shows the icon of `/embed` and the target's chip.
 - **The row an unlocked embed edits** keeps its checkbox, its bullet, its chips and the embed's text size; only the text becomes the editor's.
 - **A list whose row wears the ring draws none itself**, wherever a list has the shared cursor.
-- **A web link's preview** closes on a press, and the focus that press brings does not open it again.
 
 ## Traps
 

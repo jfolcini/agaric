@@ -375,12 +375,15 @@ describe('useLinkPreview', () => {
     expect(result.current.url).toBe('https://example.com')
 
     send(new PointerEvent('pointerdown', { bubbles: true }))
-    // The focus the press brings does not open it again, a later one does.
+    // Neither the focus the press brings nor the link drawn anew under the pointer opens it
+    // again: a move does.
     send(new FocusEvent('focusin', { bubbles: true }))
+    send(new PointerEvent('pointerup', { bubbles: true }))
+    send(new PointerEvent('pointerenter', { bubbles: true }))
     wait(200)
     expect(result.current.url).toBeNull()
-    send(new PointerEvent('pointerup', { bubbles: true }))
-    send(new FocusEvent('focusin', { bubbles: true }))
+    send(new PointerEvent('pointermove', { bubbles: true }))
+    send(new PointerEvent('pointerenter', { bubbles: true }))
     wait(150)
     expect(result.current.url).toBe('https://example.com')
   })

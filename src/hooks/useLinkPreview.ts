@@ -136,7 +136,8 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
       // Match both editor links (<a class="external-link">) and
       // static-rendered links (<span class="external-link" data-href="...">)
       const anchor = target.closest('.external-link') as HTMLElement | null
-      if (!anchor) return
+      // The caret a press puts in a link draws it anew, under a pointer that rests.
+      if (!anchor || pressedRef.current) return
       openPreview(anchor)
     },
     [openPreview],
@@ -192,6 +193,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
   // editor / suggestion / modal Escape semantics keep working.
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      pressedRef.current = false
       if (e.key !== 'Escape') return
       if (e.defaultPrevented) return
       if (activeUrlRef.current === null) return
@@ -208,12 +210,11 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
 
     container.addEventListener('pointerenter', handlePointerEnter, true)
     container.addEventListener('pointerleave', handlePointerLeave, true)
-    const release = () => {
-      pressedRef.current = false
+    const move = (e: PointerEvent) => {
+      if (e.buttons === 0) pressedRef.current = false
     }
     container.addEventListener('pointerdown', handlePointerDown, true)
-    window.addEventListener('pointerup', release, true)
-    window.addEventListener('pointercancel', release, true)
+    window.addEventListener('pointermove', move, true)
     container.addEventListener('focusin', handleFocusIn)
     container.addEventListener('focusout', handleFocusOut)
     window.addEventListener('keydown', handleKeyDown)
@@ -224,8 +225,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
       container.removeEventListener('pointerenter', handlePointerEnter, true)
       container.removeEventListener('pointerleave', handlePointerLeave, true)
       container.removeEventListener('pointerdown', handlePointerDown, true)
-      window.removeEventListener('pointerup', release, true)
-      window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('pointermove', move, true)
       container.removeEventListener('focusin', handleFocusIn)
       container.removeEventListener('focusout', handleFocusOut)
       window.removeEventListener('keydown', handleKeyDown)
