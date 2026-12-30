@@ -11,7 +11,7 @@ import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import type { JSONContent } from '@tiptap/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
 import { WrapSelection } from '@/editor/extensions/wrap-selection'
@@ -107,6 +107,29 @@ describe('a sign typed over selected words', () => {
     expect(markdown()).toBe('buy *milk* now')
   })
 
+  it.each([
+    ['*', '<p>buy milk</p>', '*buy milk*'],
+    ['**', '<p>buy milk</p>', '**buy milk**'],
+    ['[[', '<p>buy milk</p>', '\\[\\[buy milk'],
+  ])(
+    '%s after Ctrl+A formats the line, as over the same words selected',
+    (signs, html, expected) => {
+      select(html, 1, 1)
+      ed.commands.selectAll()
+      type(signs)
+      expect(markdown()).toBe(expected)
+      ed.commands.undo()
+      expect(markdown()).toBe('buy milk')
+    },
+  )
+
+  it('a dead key’s sign, not yet a letter, formats nothing', () => {
+    select('<p>buy milk now</p>', 5, 9)
+    vi.spyOn(ed.view, 'composing', 'get').mockReturnValue(true)
+    type('~')
+    expect(ed.state.doc.textContent).toBe('buy ~ now')
+  })
+
   it('two signs apart are two: the words in between were changed or left', () => {
     select('<p>buy milk now</p>', 5, 9)
     type('*')
@@ -126,5 +149,12 @@ describe('a sign that replaces the selection, as any letter does', () => {
     select(html, from, to)
     type(char)
     expect(ed.state.doc.textContent).toBe(expected)
+  })
+
+  it('Ctrl+A over two lines', () => {
+    select('<p>one</p><p>two</p>', 1, 1)
+    ed.commands.selectAll()
+    type('*')
+    expect(ed.state.doc.textContent).toBe('*')
   })
 })
