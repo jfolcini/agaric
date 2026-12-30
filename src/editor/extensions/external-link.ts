@@ -103,26 +103,44 @@ function addressIn(run: Run): Run | null {
   return { from: run.from + start, to: run.from + end, text: run.text.slice(start, end) }
 }
 
-/** Link the address the user typed, up to `limit`; one that is a link already names what it now says. */
-function linkTyped(
+interface Relink {
+  /** The link whose words were its address, which comes off. */
+  old: { from: number; to: number } | undefined
+  address: Run | null
+}
+
+/** What linking the address the user typed changes, up to `limit`; null for nothing. */
+function relinkTyped(
   state: EditorState,
   typed: Typed | null,
   limit = state.doc.content.size,
-): Transaction | null {
+): Relink | null {
   if (!typed) return null
   const { link, code } = state.schema.marks
   const pos = Math.min(typed.at, limit)
   const run = runAt(state, pos, limit)
   if (!link || !run) return null
+  const old = (typed.renames && getMarkRange(state.doc.resolve(pos), link)) || undefined
+  const found = addressIn(run)
+  const has = (from: number, to: number, type = link) => state.doc.rangeHasMark(from, to, type)
+  const isFree = ({ from, to }: Run): boolean =>
+    !(old ? has(from, Math.min(to, old.from)) || has(Math.max(from, old.to), to) : has(from, to)) &&
+    !(code && has(from, to, code)) &&
+    !inUnclosedCode(state, from)
+  const address = found && isFree(found) ? found : null
+  return old || address ? { old, address } : null
+}
+
+/** Link the address the user typed, up to `limit`; one that is a link already names what it now says. */
+function linkTyped(state: EditorState, typed: Typed | null, limit?: number): Transaction | null {
+  const relink = relinkTyped(state, typed, limit)
+  const { link } = state.schema.marks
+  if (!relink || !link) return null
   const tr = state.tr.setMeta(typedKey, null)
-  const old = typed.renames ? getMarkRange(state.doc.resolve(pos), link) : undefined
+  const { old, address } = relink
   if (old) tr.removeMark(old.from, old.to, link)
-  const address = addressIn(run)
-  if (!address) return old ? tr : null
-  const { from, to, text } = address
-  const marked = [link, code].some((type) => type && tr.doc.rangeHasMark(from, to, type))
-  if (marked || inUnclosedCode(state, from)) return old ? tr : null
-  return tr.addMark(from, to, link.create({ href: text }))
+  if (address) tr.addMark(address.from, address.to, link.create({ href: address.text }))
+  return tr
 }
 
 /** Whether the caret is in a link that reads as its own address, so an edit there is one of the address. */
@@ -161,7 +179,7 @@ function typedAddressPlugin(composing: () => boolean): Plugin<Typed | null> {
         if (tr.docChanged && !typedHere) return null
         const kept = last && { ...last, at: tr.mapping.map(last.at, -1) }
         // An address still to link comes before what is typed after it.
-        if (linkTyped(state, kept)) return kept
+        if (relinkTyped(state, kept)) return kept
         if (!edited) return null
         // In a link, where it was edited: the caret can be past the words that came with the edit.
         const renames = inOwnAddress(old)
