@@ -88,9 +88,8 @@ function katexWoff2Only(): Plugin {
 // `dist/` is gitignored, so the artefact never ships to the repo.
 const analyze = process.env['ANALYZE'] === '1'
 
-// #1458: set by `npm run build:e2e` / `preview:e2e`. Wires the pdfjs preview
-// asset middleware below so the one dev-path-dependent spec keeps working
-// against the static preview build. Never set for normal builds/releases.
+// #1458: set by `npm run build:e2e` / `preview:e2e`. Wires the two
+// preview middlewares above. Never set for normal builds/releases.
 const e2e = !!process.env['VITE_E2E']
 
 // React Compiler (#887) — full-tree auto-memoization. The tree is NOT

@@ -98,7 +98,7 @@ const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
     }
   },
   'a property': async (page) => {
-    // Its drawer slides in and out three times.
+    // Its drawer slides in three times.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const id = await seedBlock(page)
     await ipc(page, 'create_property_def', {

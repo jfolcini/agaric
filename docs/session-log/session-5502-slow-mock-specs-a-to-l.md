@@ -10,7 +10,7 @@ Seconds alone, from one machine and one build:
 | `caret-stays`: the caret keeps clear of the toolbar and of the foot | 7.4 | 4.7 | most of its 80 key presses crossed lines already in view |
 | `boot-gate`: a slow start says the notes are being made ready | 6.8 | 4.0 | six real seconds of a backend still starting |
 | `editor-reference-sheets`: the hint opens both references | 5.4 | 3.1 | four sheets slid in and out |
-| `date-editor`: a property | 4.8 | 2.3 | a drawer slid in and out three times |
+| `date-editor`: a property | 4.8 | 2.3 | a drawer slid in three times |
 
 The last two were over six seconds on a busier machine, and had the same cause as the first.
 
@@ -22,6 +22,6 @@ What each does now:
 
 Every changed test was seen red on a fault planted for it, and passed 60 of 60 with the processor busy.
 
-A cost all tests shared: `vite preview` compressed each file for a browser on the same machine. The e2e build's preview sends them whole. It halves the server's processor time, and runs of the same specs side by side were about 6 % shorter on average, which is close to the spread between runs.
+A cost all tests shared: `vite preview` compressed each file for a browser on the same machine. The e2e build's preview sends them whole. It halves the server's processor time; the time a run takes changes by less than the spread between runs.
 
 Trap: a block's caret is kept clear of the toolbar twice, by `useScrollIntoViewOnFocus` and by `CARET_PROPS`. Take one away and nothing shows, so a planted fault has to take both.
