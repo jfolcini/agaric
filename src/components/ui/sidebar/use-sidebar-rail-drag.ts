@@ -5,17 +5,17 @@ import * as React from 'react'
  *
  * Extracted from `sidebar.tsx`. Owns the entire pointer-drag dance:
  *   - Mousedown / touchdown latches start position + start width.
- *   - Pointermove past the 2-px hysteresis threshold sets `isResizing`
- *     (and, if the sidebar was collapsed, expands it so the drag can
- *     widen smoothly from 0).
- *   - Dragging below `SIDEBAR_WIDTH_ICON_PX` after reaching it collapses the sidebar.
+ *   - Pointermove past the 2-px hysteresis threshold sets `isResizing`.
+ *   - The edge dragged below `FOLD_WIDTH_PX` folds the sidebar to its icons, and
+ *     dragged back over it, by the same press or another, unfolds it.
  *   - Pointerup that never moved is treated as a click → `toggleSidebar`.
  *   - Unmount during a drag must detach the `document`-level
  *     listeners (pointerup never fires in that case), so we track the
  *     active handles in a ref and clean them up in the unmount effect.
  */
 
-const SIDEBAR_WIDTH_ICON_PX = 48 // 3rem at 16px base
+export const SIDEBAR_WIDTH_ICON_PX = 48 // 3rem at 16px base
+const FOLD_WIDTH_PX = 120
 
 export interface UseSidebarRailDragOptions {
   open: boolean
@@ -43,8 +43,7 @@ export function useSidebarRailDrag({
     startX: 0,
     startWidth: 0,
     moved: false,
-    wasCollapsed: false,
-    hasReachedIconWidth: false,
+    folded: false,
   })
   // Track the active drag's listener handles so an unmount mid-drag
   // can detach them from `document` (the pointerup handler never fires in that
@@ -91,11 +90,11 @@ export function useSidebarRailDrag({
       }
       state.dragging = true
       state.startX = e.clientX
-      state.wasCollapsed = !open
-      // When collapsed, start from 0 so dragging right opens smoothly
-      state.startWidth = open ? Math.min(sidebarWidth, window.innerWidth * 0.5) : 0
+      state.folded = !open
+      state.startWidth = open
+        ? Math.min(sidebarWidth, window.innerWidth * 0.5)
+        : SIDEBAR_WIDTH_ICON_PX
       state.moved = false
-      state.hasReachedIconWidth = open
 
       const onPointerMove = (ev: PointerEvent) => {
         if (!state.dragging) return
@@ -103,24 +102,15 @@ export function useSidebarRailDrag({
         if (Math.abs(delta) > 2 && !state.moved) {
           state.moved = true
           setIsResizing(true)
-          // When dragging from collapsed state, open the sidebar
-          if (state.wasCollapsed) {
-            setOpen(true)
-          }
         }
         if (state.moved) {
           const newWidth = state.startWidth + delta
-          if (newWidth >= SIDEBAR_WIDTH_ICON_PX) {
-            state.hasReachedIconWidth = true
+          const folded = newWidth < FOLD_WIDTH_PX
+          if (folded !== state.folded) {
+            state.folded = folded
+            setOpen(!folded)
           }
-          if (state.hasReachedIconWidth && newWidth < SIDEBAR_WIDTH_ICON_PX) {
-            // Dragged below icon width — collapse
-            teardownDrag()
-            setIsResizing(false)
-            setOpen(false)
-            return
-          }
-          setSidebarWidth(newWidth)
+          if (!folded) setSidebarWidth(newWidth)
         }
       }
 

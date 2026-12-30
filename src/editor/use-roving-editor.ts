@@ -55,6 +55,7 @@ import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
+import { DropMark } from '@/editor/extensions/drop-mark'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import {
   ExternalLink,
@@ -1067,6 +1068,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       PriorityShortcuts,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `placeholderRef` supplies the empty-state placeholder text; see #4406
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
+      DropMark,
       ...content.chips,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchSlashCommandsRef` powers the `/`-menu's query and `onSlashCommandRef` fires on selection; see #4406
       SlashCommand.configure({
