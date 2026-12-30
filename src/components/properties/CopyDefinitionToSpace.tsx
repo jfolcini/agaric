@@ -82,7 +82,11 @@ export function CopyDefinitionToSpace({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <MenuPopoverContent align="end" className="w-56">
+      <MenuPopoverContent
+        align="end"
+        className="w-56"
+        aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}
+      >
         <ul
           className="m-0 flex list-none flex-col gap-0.5 p-0"
           aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}

@@ -116,7 +116,7 @@ pub(super) fn parse_import_payload(
     // file has no vault to be relative to. The title is the note's path below
     // the picked folder, so a top-level note's folder is "".
     if vault_notes.is_some() {
-        let dir = page_title.rsplit_once('/').map_or("", |(dir, _)| dir);
+        let dir = import::title_folder(&page_title);
         for block in parse_output.blocks.iter_mut().filter(|b| !b.is_code) {
             block.content = rewrite_relative_md_links(&block.content, dir);
         }
@@ -185,11 +185,11 @@ pub(super) fn normalize_foreign_forms(
 /// nearer the vault root wins, then the one whose title sorts first, so every
 /// file of the pick reads a name alike whichever order the files import in.
 pub(super) fn vault_note_titles(paths: &[String]) -> HashMap<String, String> {
-    let depth = |title: &str| title.matches('/').count();
+    let depth = |title: &str| import::title_parts(title).len();
     let mut notes: HashMap<String, String> = HashMap::new();
     for path in paths {
         let title = folder_path_to_namespace_title(path);
-        let name = title.rsplit('/').next().unwrap_or_default();
+        let name = import::title_parts(&title).pop().unwrap_or_default();
         let name = name.to_lowercase();
         if name.is_empty() {
             continue;

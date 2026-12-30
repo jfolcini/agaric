@@ -36,9 +36,7 @@ export interface TaskDays {
 }
 
 /** A task with the one day every list has it under; `null` for *No date*. */
-export interface TaskOnDay extends PlacedTask {
-  date: string | null
-}
+export type TaskOnDay = Required<PlacedTask>
 
 /**
  * The one rule for the day a task stands under, in the Agenda, a day's *Tasks*,

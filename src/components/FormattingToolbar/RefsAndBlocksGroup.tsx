@@ -92,6 +92,7 @@ export function renderFormatButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.format')}
         data-editor-portal
         onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
@@ -176,6 +177,7 @@ export function renderTurnIntoButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.turnInto')}
         data-editor-portal
         onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
@@ -256,6 +258,7 @@ export function renderTableOpsButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.tableOps')}
         data-editor-portal
         onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
@@ -331,6 +334,7 @@ export function renderTablePickerButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.insertTable')}
         data-editor-portal
         onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}

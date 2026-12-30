@@ -507,10 +507,6 @@ impl MirrorState {
         inner.failed_copies = failed;
     }
 
-    fn set_start_error(&self, reason: Option<Pause>) {
-        self.lock().start_error = reason;
-    }
-
     /// The pages listed as diverged or failed, each written again when
     /// [`MirrorState::due_retries`] says: the guard in
     /// [`Mirror::try_write_page`] keeps a diverged file until it is what
@@ -678,21 +674,9 @@ pub fn spawn(
             tokio::time::sleep(TICK).await;
             let mirror = match &mut mirror {
                 Some(mirror) => mirror,
-                None => match Mirror::open(pool.clone(), device_id.clone(), state.clone()).await {
-                    Ok(opened) => {
-                        state.set_start_error(None);
-                        mirror.insert(opened.with_ingest(ingest.clone()))
-                    }
-                    Err(e) => {
-                        let why = Pause::NotStarted {
-                            error: e.to_string(),
-                        };
-                        if state.lock().start_error.as_ref() != Some(&why) {
-                            tracing::error!(error = %e, "the Markdown mirror could not start");
-                        }
-                        state.set_start_error(Some(why));
-                        continue;
-                    }
+                None => match Mirror::start(&pool, &device_id, &state, &ingest).await {
+                    Some(started) => mirror.insert(started),
+                    None => continue,
                 },
             };
             if let Err(e) = mirror.tick().await {
@@ -915,6 +899,30 @@ impl Mirror {
             #[cfg(test)]
             races: Races::default(),
         })
+    }
+
+    /// [`Mirror::open`] with `ingest`, or `None` when it fails: a pause, told
+    /// as it starts where the mirror is on, and its end once a later try works.
+    async fn start(
+        pool: &SqlitePool,
+        device_id: &str,
+        state: &MirrorState,
+        ingest: &Ingest,
+    ) -> Option<Self> {
+        let opened = Self::open(pool.clone(), device_id.to_owned(), state.clone()).await;
+        let pause = opened.as_ref().err().map(|e| Pause::NotStarted {
+            error: e.to_string(),
+        });
+        let was = std::mem::replace(&mut state.lock().start_error, pause.clone());
+        if pause != was {
+            if let Some(pause) = &pause {
+                tracing::error!(?pause, "the Markdown mirror could not start");
+            }
+            if pause.is_none() || matches!(store::folder(pool).await, Ok(Some(_))) {
+                (ingest.notify_paused)(pause);
+            }
+        }
+        Some(opened.ok()?.with_ingest(ingest.clone()))
     }
 
     /// The task, writing what a file is edited to outside Agaric into its

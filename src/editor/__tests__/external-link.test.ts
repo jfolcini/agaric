@@ -5,7 +5,7 @@
  * Link metadata prefetch on paste
  */
 
-import { Editor } from '@tiptap/core'
+import { Editor, Node } from '@tiptap/core'
 import Code from '@tiptap/extension-code'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -302,6 +302,32 @@ describe('ExternalLink Ctrl+K shortcut', () => {
     expect(events).toHaveLength(1)
     expect((events[0] as CustomEvent).bubbles).toBe(true)
     expect((events[0] as CustomEvent).detail).toEqual({ from: 5, to: 10 })
+  })
+})
+
+describe('Mod-k on a selected chip', () => {
+  it.each([
+    ['tag_ref', false],
+    ['block_ref', false],
+    ['block_link', true],
+  ])('%s: opens the link form is %s', (name, opens) => {
+    const chip = Node.create({
+      name,
+      group: 'inline',
+      inline: true,
+      atom: true,
+      renderHTML: () => ['i'],
+    })
+    const editor = new Editor({
+      extensions: [Document, Paragraph, Text, chip, ExternalLink],
+      content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: name }] }] },
+    })
+    const heard = vi.fn()
+    editor.view.dom.addEventListener('open-link-popover', heard)
+    editor.commands.setNodeSelection(1)
+    expect(editor.commands.keyboardShortcut('Mod-k')).toBe(true)
+    expect(heard).toHaveBeenCalledTimes(opens ? 1 : 0)
+    editor.destroy()
   })
 })
 

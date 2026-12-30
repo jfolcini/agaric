@@ -134,9 +134,8 @@ pub(super) static HUMAN_MULTIWORD_TAG_RE: std::sync::LazyLock<regex::Regex> =
 /// (the caller falls back to a default title).
 pub fn folder_path_to_namespace_title(path: &str) -> String {
     let without_ext = path.strip_suffix(".md").unwrap_or(path);
-    without_ext
-        .replace('\\', "/")
-        .split('/')
+    import::title_parts(&without_ext.replace('\\', "/"))
+        .into_iter()
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()

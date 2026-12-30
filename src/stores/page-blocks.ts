@@ -624,6 +624,22 @@ export function getPageStore(pageId: string): StoreApi<PageBlockState> | undefin
   return pageBlockSlots.get(pageId)?.store
 }
 
+/**
+ * The block being typed in and the store of its page: `focusedBlockId` of the tree of `own`, or a
+ * block of another page, open in an embed there.
+ */
+export function typedBlock(
+  focusedBlockId: string | null,
+  own: StoreApi<PageBlockState>,
+): { blockId: string; pageStore: StoreApi<PageBlockState> } | null {
+  if (focusedBlockId !== null) return { blockId: focusedBlockId, pageStore: own }
+  const embedded = useBlockStore.getState().focusedBlockId
+  for (const { store } of pageBlockSlots.values()) {
+    if (storeOwnsBlock(store, embedded)) return { blockId: embedded, pageStore: store }
+  }
+  return null
+}
+
 /** Every mounted page store, one per pageId. */
 export function forEachPageStore(
   fn: (pageId: string, store: StoreApi<PageBlockState>) => void,

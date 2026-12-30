@@ -362,6 +362,27 @@ describe('KeyboardTab', () => {
     expect(screen.getByText('Key binding cannot be empty')).toBeInTheDocument()
   })
 
+  it('an action without a key opens with no error, and still says what is wrong with one typed', async () => {
+    const user = userEvent.setup()
+    mockGetCurrentShortcuts.mockReturnValue(
+      MOCK_SHORTCUTS.map((s) => (s.id === 'indentBlock' ? Object.assign({}, s, { keys: '' }) : s)),
+    )
+    render(<KeyboardTab />)
+    await user.click(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.indentBlock') }),
+      }),
+    )
+    const input = screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))
+    expect(input).toHaveValue('')
+    expect(input).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByText(t('keyboard.settings.emptyBinding'))).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('keyboard.settings.saveButton') })).toBeDisabled()
+
+    await user.type(input, 'Ctrl')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('modifier-only binding (e.g. "Ctrl + Shift") disables Save and shows inline error', async () => {
     const user = userEvent.setup()
     render(<KeyboardTab />)

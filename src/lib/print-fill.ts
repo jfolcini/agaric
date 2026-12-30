@@ -16,7 +16,7 @@ export const PRINT_FILL = 'agaric:print-fill'
 export const PRINT_FILL_LIMIT_MS = 10_000
 
 let filling = false
-let reads = 0
+const reads = new Set<Promise<unknown>>()
 
 /** Whether a print waits now: what mounts meanwhile reads its file at once. */
 export function isPrintFilling(): boolean {
@@ -25,17 +25,15 @@ export function isPrintFilling(): boolean {
 
 /** Have a print wait for `read`, a part of the page that shows no sign it is on its way. */
 export function printWaitsFor<T>(read: Promise<T>): Promise<T> {
-  reads += 1
-  const done = () => {
-    reads -= 1
-  }
+  reads.add(read)
+  const done = () => reads.delete(read)
   read.then(done, done)
   return read
 }
 
 function isLoading(page: Element | null): boolean {
   return (
-    reads > 0 ||
+    reads.size > 0 ||
     queryClient.isFetching() > 0 ||
     // A formula's letters stay blank until its fonts are in.
     document.fonts?.status === 'loading' ||
@@ -72,6 +70,8 @@ export async function fillPageForPrint(): Promise<void> {
     )
   } catch (err) {
     logger.warn('print-fill', 'printing before the page has all it shows', undefined, err)
+    // One that never ends would hold up every later print too. A slow one is let go with it.
+    reads.clear()
   } finally {
     filling = false
   }

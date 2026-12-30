@@ -29,7 +29,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { cleanPath } from '@/lib/page-tree'
+import { cleanPath, pathParts } from '@/lib/page-tree'
 
 export const MAX_RENAME_LENGTH = 64
 
@@ -152,7 +152,8 @@ export function RenameDialog({
           // As it opens only: coming back to the field must not select what was typed since.
           if (touched) return
           // Typing replaces the name, and keeps the folder it is in.
-          target.setSelectionRange(isPath ? name.lastIndexOf('/') + 1 : 0, name.length)
+          const ownName = isPath ? (pathParts(name).at(-1) ?? '') : name
+          target.setSelectionRange(name.length - ownName.length, name.length)
         }}
         onBlur={() => setTouched(true)}
         placeholder={placeholder ?? t('rename.placeholder')}

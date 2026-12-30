@@ -57,7 +57,6 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { stripBlockMarker } from '@/lib/block-type-convert'
-import { logger } from '@/lib/logger'
 import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -219,13 +218,8 @@ export function useCardEditor(
     return registerFocusedCommandTarget(
       () => (getActiveEditor() === editor ? handle.current.activeBlockId : null),
       {
-        PASTE_BLOCKS: (blockId, detail) => {
-          const { input, targetBlockId } = detail as PasteBlocksDetail
-          // Pasted HTML is converted a turn later: the editor may be on another card by then.
-          if (targetBlockId !== null && targetBlockId !== blockId) {
-            logger.warn('CanvasView', 'Discarding paste: the editor moved since it', { blockId })
-            return
-          }
+        PASTE_BLOCKS: (_blockId, detail) => {
+          const { input } = detail as PasteBlocksDetail
           editor.commands.insertContent(asLines(input.text))
         },
       },

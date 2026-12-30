@@ -646,21 +646,17 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     expect(storedBlocks(pageId)).toEqual(['Alphaone\ntwo', 'Beta'])
   })
 
-  it('pasted HTML converted after the editor moved on lands in neither card', async () => {
+  it('pasted HTML stays in its card when the editor moves on at once', async () => {
     const { pageId, alpha, beta } = await openBoard()
     const editor = await editWithKey(alpha)
 
     paste(editor, 'one\ntwo', '<ul><li>one</li><li>two</li></ul>')
     fireEvent.doubleClick(cardOf(beta))
     await editorIn(beta)
-    // The conversion loads these before it answers.
-    await import('@/editor/inline-turndown')
-    await import('@/editor/html-to-blocks')
-    await landed()
     press(editor, { key: 'Escape' })
     await landed()
 
-    expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
+    expect(storedBlocks(pageId)).toEqual(['Alphaone\ntwo', 'Beta'])
   })
 
   it.each([

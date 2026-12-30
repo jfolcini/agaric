@@ -685,6 +685,7 @@ describe('restoring an export', () => {
   it('reads a path back as the importer titles it: no `.md`, segments trimmed, empty ones dropped', () => {
     expect(pathTitle(' a / /b .md')).toBe('a/b')
     expect(pathTitle('a_b.md')).toBe('a_b')
+    expect(pathTitle('a/https://b.c.md')).toBe('a/https://b.c')
     expect(pathTitle('Notes.MD')).toBe('Notes.MD')
   })
 

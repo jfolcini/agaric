@@ -162,6 +162,7 @@ export function renderDateMenu({
       </PopoverAnchor>
       <MenuPopoverContent
         align="start"
+        aria-label={t('toolbar.date')}
         data-editor-portal
         data-testid="toolbar-date-menu"
         onOpenAutoFocus={toolbarMenuFocus(editor)}

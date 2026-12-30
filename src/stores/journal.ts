@@ -24,8 +24,8 @@ interface JournalStore {
   modeBySpace: Record<string, JournalMode>
   /** The mode each space went to its Agenda from, where *Journal* in the sidebar returns. */
   modeBeforeAgendaBySpace: Record<string, JournalMode>
-  /** How many days back from today Stream has loaded this session: Back to one of them needs them all. */
-  streamDays: number
+  /** How many days back from today each space's Stream has loaded this session: Back to one of them needs them all. */
+  streamDaysBySpace: Record<string, number>
   /** The day the store last knew as today: a date that stands on it moves to the next one. */
   knownToday: string
   /** Date string (YYYY-MM-DD) to scroll into view after render, or null. */
@@ -196,7 +196,7 @@ export const useJournalStore = create<JournalStore>()(
       currentDateBySpace: {},
       modeBySpace: {},
       modeBeforeAgendaBySpace: {},
-      streamDays: 0,
+      streamDaysBySpace: {},
       knownToday: dateToISO(new Date()),
       scrollToDate: null,
       scrollToPanel: null,
