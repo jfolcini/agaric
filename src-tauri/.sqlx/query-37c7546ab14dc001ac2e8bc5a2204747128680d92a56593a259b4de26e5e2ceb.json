@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.parent_id AS \"id!: String\",\n                  MAX(TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''\n                      OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL\n                      OR EXISTS (SELECT 1 FROM blocks c\n                                 WHERE c.parent_id = b.id AND c.deleted_at IS NULL)\n                      OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)\n                      OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)\n                      OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)\n                  ) AS \"has_content!: bool\"\n           FROM blocks b\n           WHERE b.parent_id IN (SELECT value FROM json_each(?1)) AND b.deleted_at IS NULL\n           GROUP BY b.parent_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "name": "has_content!: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "37c7546ab14dc001ac2e8bc5a2204747128680d92a56593a259b4de26e5e2ceb"
+}

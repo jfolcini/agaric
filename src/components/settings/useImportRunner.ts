@@ -188,8 +188,11 @@ export interface BibliographyImportOutcome {
   warnings: string[]
 }
 
-/** Which importer runs; each shows its own progress. */
-export type ImportSource = 'import' | 'adopt' | 'bibliography'
+/** The buttons that import files as they are: picked ones, a folder, a vault. */
+export type FileImportSource = 'files' | 'folder' | 'obsidian'
+
+/** Which importer runs: the button that says so. */
+export type ImportSource = FileImportSource | 'evernote' | 'joplin' | 'adopt' | 'bibliography'
 
 export interface ImportRun {
   /** The importer running, or null while none does. */
@@ -405,6 +408,16 @@ export async function goToImportedPage(title: string, spaceId: string): Promise<
   }
 }
 
+/** View what an import wrote into `spaceId`: its one page, or Pages when it wrote several. */
+export function goToImported(title: string, count: number, spaceId: string): void {
+  if (count === 1) {
+    void goToImportedPage(title, spaceId)
+    return
+  }
+  useSpaceStore.getState().setCurrentSpace(spaceId)
+  useNavigationStore.getState().setView('pages')
+}
+
 function openDataSettings(): void {
   const navigation = useNavigationStore.getState()
   navigation.setPendingSettingsTab('data')
@@ -458,9 +471,7 @@ export function announceRun(
         ? undefined
         : {
             label: t('data.importViewAction'),
-            onClick: () => {
-              void goToImportedPage(navTitle, spaceId)
-            },
+            onClick: () => goToImported(navTitle, succeededFiles, spaceId),
           }
     notify.success(message, { action })
   }

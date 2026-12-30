@@ -19,7 +19,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
-import { ListViewState } from '@/components/common/ListViewState'
+import { ListErrorState, ListViewState } from '@/components/common/ListViewState'
 import { PairingDialog } from '@/components/dialogs/PairingDialog'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { UnpairConfirmDialog } from '@/components/dialogs/UnpairConfirmDialog'
@@ -78,6 +78,7 @@ export function DeviceManagement(): React.ReactElement {
   // Loading from the first frame: the mount effect starts the load only after a paint.
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<UiCopy | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [pairingOpen, setPairingOpen] = useState(false)
   const [unpairPeerId, setUnpairPeerId] = useState<string | null>(null)
   const [syncingPeerId, setSyncingPeerId] = useState<string | null>(null)
@@ -111,8 +112,8 @@ export function DeviceManagement(): React.ReactElement {
   }, [error])
 
   // Load device id + peer list in parallel via the shared
-  // useIpcCommand hook. Inline error display via `setError` (no toast —
-  // matches existing behavior).
+  // useIpcCommand hook. A failure stays on screen until a read succeeds: with no
+  // device id there is nothing else to show.
   const { execute: executeLoadData } = useIpcCommand<void, [string, PeerRef[]]>({
     call: () =>
       Promise.all([
@@ -122,6 +123,7 @@ export function DeviceManagement(): React.ReactElement {
     module: 'DeviceManagement',
     errorLogMessage: 'Failed to load device info',
     onSuccess: ([id, peerList]) => {
+      setLoadFailed(false)
       setDeviceId(id)
       // Sort a COPY (don't mutate the IPC payload) with a total-order
       // comparator: named devices first (alphabetical), then unnamed by
@@ -135,13 +137,14 @@ export function DeviceManagement(): React.ReactElement {
       useSyncStore.getState().setPeers(sorted.map(mapPeerRefToInfo))
     },
     onError: () => {
-      setError(t('device.loadFailed'))
+      setLoadFailed(true)
     },
   })
 
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
+    setLoadFailed(false)
     await executeLoadData()
     setLoading(false)
   }, [executeLoadData])
@@ -272,6 +275,10 @@ export function DeviceManagement(): React.ReactElement {
             <div aria-busy="true">
               <LoadingSkeleton count={2} height="h-10" className="device-management-loading" />
             </div>
+          )}
+
+          {loadFailed && (
+            <ListErrorState error={t('device.loadFailed')} onRetry={() => void loadData()} />
           )}
 
           {error && (
@@ -409,6 +416,7 @@ export function DeviceManagement(): React.ReactElement {
                           syncingAll={syncingAll}
                           renamingPeerId={renamingPeerId}
                           onSyncNow={() => void handleSyncNow(peer)}
+                          onPairAgain={() => setPairingOpen(true)}
                           onUnpair={(peerId) => setUnpairPeerId(peerId)}
                           onRename={(peerId) => setRenamePeerId(peerId)}
                           onAddressUpdated={() => void loadData()}

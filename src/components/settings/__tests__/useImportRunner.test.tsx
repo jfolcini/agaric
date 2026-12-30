@@ -91,7 +91,7 @@ function unit(name: string): ImportUnit {
 }
 
 /** Run `opts` as the app's one import, as every importer does. */
-const run = (opts: RunOptions) => importAlone('import', 'SPACE', () => runImport(opts))
+const run = (opts: RunOptions) => importAlone('files', 'SPACE', () => runImport(opts))
 
 beforeEach(() => {
   __resetImportRunnerForTests()
@@ -354,7 +354,7 @@ describe('useImportRunner', () => {
     const { result } = renderHook(() => useHasImported())
     expect(result.current).toBe(false)
     await act(async () => {
-      await importAlone('import', 'SPACE', async () => {})
+      await importAlone('files', 'SPACE', async () => {})
     })
     expect(result.current).toBe(true)
   })
@@ -729,7 +729,7 @@ describe('useImportRunner', () => {
 
     // Mid-flight: the streamed progress drives the block counters.
     expect(result.current.currentFileIndex).toBe(1)
-    expect(result.current.source).toBe('import')
+    expect(result.current.source).toBe('files')
     const blocks = (update: Record<string, unknown>) => {
       act(() => report(update))
       return [result.current.currentFileBlocksDone, result.current.currentFileBlocksTotal]

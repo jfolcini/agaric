@@ -37,7 +37,7 @@ import { joinListItems, RUST_F64, splitListItems } from '@/lib/property-list'
 import { compareNocase, compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { RUST_TRIM } from '@/lib/tauri-mock/coerce'
 import { withoutEvents } from '@/lib/tauri-mock/events'
-import { blocksHandlers } from '@/lib/tauri-mock/handlers/blocks'
+import { blocksHandlers, holdsSomething } from '@/lib/tauri-mock/handlers/blocks'
 import { propertiesHandlers } from '@/lib/tauri-mock/handlers/properties'
 import {
   type TypedHandlers,
@@ -2377,7 +2377,7 @@ export const pagesHandlers = {
   },
 
   // `list_import_merges_inner`: the page each file's title names
-  // that holds blocks, once each, in file order. The mock's import does not
+  // that holds content, once each, in file order. The mock's import does not
   // merge into it, which the Rust tests own.
   list_import_merges: (args) => {
     const { spaceId, filenames } = args as { spaceId: string; filenames: string[] }
@@ -2386,7 +2386,10 @@ export const pagesHandlers = {
       const title = importTitle(filename)
       // A spaced name under `Tag/` imports under its dashed title.
       const page = findPageTitled(importTagPageNaming(title, spaceId)?.title ?? title, spaceId)
-      if (page?.hasBlocks && !listed.has(page.id)) {
+      const holdsContent = [...blocks.values()].some(
+        (b) => b['parent_id'] === page?.id && b['deleted_at'] == null && holdsSomething(b),
+      )
+      if (page && holdsContent && !listed.has(page.id)) {
         listed.set(page.id, (blocks.get(page.id)?.['content'] as string | null) ?? '')
       }
     }

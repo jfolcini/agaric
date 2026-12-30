@@ -8,10 +8,10 @@ On desktop the folder and Obsidian vault buttons open the system folder dialog; 
 Imports land in the **active space**, which the card names under its buttons; to import into another space, switch first.
 The one exception is restoring an all-spaces export, below.
 
-While an import runs, the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files.
+While an import runs, the button you pressed says *Importing...* and the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files.
 It goes on when you leave Settings, or switch to another space: the pages still go to the space it started in, coming back shows where it is, and its questions and a toast with the outcome appear wherever you are.
 One import runs at a time.
-Then a summary gives the blocks created, properties set and existing pages updated, a *View* button opens the imported page, and an expandable list names each file that failed, with the reason, and each warning.
+Then a summary gives the blocks created, properties set and existing pages updated, a *View* button opens the imported page, or Pages after several, and an expandable list names each file that failed, with the reason, and each warning.
 A file that cannot be read is one of those: the rest of the folder still imports, except that a Logseq graph whose `logseq/config.edn` cannot be read imports nothing, since that file says how its journals are dated.
 A warning does not say which file it came from, except one about a file's letters or its dates' dropped times.
 
@@ -96,7 +96,7 @@ Any other folder, a single space's export among them, imports into the active sp
 ### Re-importing
 
 A file whose title names an existing page with content updates that page in place, as an *Edit as Markdown* save would: lines pair with blocks by id or text, new lines add blocks, and missing ones go to the Trash.
-The import lists those pages and asks first; a page's history can revert its update.
+The import lists those pages and asks first, except about a page with only empty lines, such as a day you opened and left; a page's history can revert its update.
 An update too large to undo in one step fails that file.
 Re-importing the same file, or an export of the space, changes nothing.
 Two files of one import with the same title make two pages (`Title (2)`), with a warning.

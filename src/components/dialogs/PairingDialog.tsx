@@ -72,6 +72,7 @@ import { pairingMutations } from '@/lib/pairing-mutations'
 // cross-language guard's value comparison while the matcher itself drifted, so
 // the guard checks for the reference too.
 import { PAIRING_PROOF_REQUIRED_MESSAGE, PEER_NOT_PAIRED_MESSAGE } from '@/lib/pairing-rejections'
+import { isMobilePlatform } from '@/lib/platform'
 import { useSyncStore } from '@/stores/sync'
 
 interface PairingDialogProps {
@@ -314,15 +315,6 @@ export function PairingDialog({
     await executeLoadPeers()
     setLoading(false)
   }, [executeLoadPeers])
-
-  // The Retry button re-runs whichever role's init failed.
-  const handleRetry = useCallback(() => {
-    if (role === 'host') {
-      void initHost()
-    } else if (role === 'joiner') {
-      void initJoiner()
-    }
-  }, [role, initHost, initJoiner])
 
   // Cleanup-side cancelPairing — fires when the dialog closes or unmounts, but
   // ONLY if something is actually armed on the backend (`backendArmedRef`,
@@ -627,6 +619,14 @@ export function PairingDialog({
     setPairLoading(false)
   }, [words, executePair])
 
+  // Retry does again what failed: the pairing of the joiner's four words, or
+  // else its role's own start.
+  const handleRetry = useCallback(() => {
+    if (role === 'host') void initHost()
+    else if (words.every((word) => word !== '')) void handlePair()
+    else void initJoiner()
+  }, [role, words, initHost, initJoiner, handlePair])
+
   // A keyboard's space auto-advance, and Enter-to-submit (uses DOM queries for focus)
   const handleWordKeyDown = useCallback(
     (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -755,7 +755,8 @@ export function PairingDialog({
     setCountdown(null)
     scannedPeerRef.current = null
     setWords(['', '', '', ''])
-    setEntryMode('manual')
+    // A phone scans in one move; the four words stay one tap away.
+    setEntryMode(isMobilePlatform() ? 'scan' : 'manual')
     setError(null)
     setJoinerPhase('entry')
     setWaitCountdown(null)

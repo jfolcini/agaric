@@ -9,7 +9,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -188,6 +188,49 @@ describe.each([
     ])
     expect(Object.fromEntries(pages)).toEqual({ SPACE: ['Inbox', 'Projects/Plan'] })
     expect(inputClick).not.toHaveBeenCalled()
+  })
+
+  it.each(['import-folder-button', 'import-obsidian-button'])(
+    'says Importing… on %s while its import runs, and on no other button',
+    async (pressed) => {
+      let finish: (() => void) | undefined
+      const answer = mockImportMarkdown.getMockImplementation()
+      mockImportMarkdown.mockImplementation(async (...args: unknown[]) => {
+        await new Promise<void>((resolve) => (finish = resolve))
+        return answer?.(...args)
+      })
+      disk = { 'Inbox.md': '- loose' }
+      render(card)
+      const button = screen.getByTestId(pressed)
+      const label = button.textContent
+
+      await userEvent.setup().click(button)
+      await waitFor(() => expect(finish).toBeDefined())
+      expect(button).toHaveTextContent(t('data.importingMessage'))
+      expect(screen.getAllByRole('button', { name: t('data.importingMessage') })).toEqual([button])
+
+      await act(async () => finish?.())
+      await waitFor(() => expect(button).toHaveTextContent(label ?? ''))
+    },
+  )
+
+  it('says Importing… on the Evernote button while its notes come in', async () => {
+    let finish: (() => void) | undefined
+    mockImportMarkdown.mockImplementation(
+      () => new Promise((_resolve, reject) => (finish = () => reject(new Error('stop')))),
+    )
+    render(card)
+    const note =
+      '<en-export><note><title>A</title><content><en-note>a</en-note></content></note></en-export>'
+
+    fireEvent.change(screen.getByTestId('import-enex-input'), {
+      target: { files: [new File([note], 'a.enex')] },
+    })
+    await waitFor(() => expect(finish).toBeDefined())
+    expect(screen.getAllByRole('button', { name: t('data.importingMessage') })).toEqual([
+      screen.getByTestId('import-enex-button'),
+    ])
+    await act(async () => finish?.())
   })
 
   it('on desktop does nothing when the pick is cancelled', async () => {

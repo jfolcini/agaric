@@ -30,7 +30,8 @@ import {
   announceRun,
   ask,
   cancelImport,
-  goToImportedPage,
+  type FileImportSource,
+  goToImported,
   importAlone,
   runImport,
   useImportRunner,
@@ -152,6 +153,8 @@ export function ImportSection(): React.ReactElement {
     currentFileBlocksTotal,
   } = useImportRunner()
   const importing = source !== null
+  // The folder adoption and the bibliography show their own progress.
+  const importingNotes = importing && source !== 'adopt' && source !== 'bibliography'
   // The result whose failure/warning list is expanded past the first N entries,
   // so the next run's starts collapsed.
   const [expandedResult, setExpandedResult] = useState<ImportRunResult | null>(null)
@@ -160,7 +163,7 @@ export function ImportSection(): React.ReactElement {
   const { bibInputRef, handleBibliographyImport } = useBibliographyImport()
 
   const importFiles = useCallback(
-    async (files: VaultEntry[]) => {
+    async (files: VaultEntry[], button: FileImportSource) => {
       if (files.length === 0) return
 
       // `import_markdown` now requires a space_id; the backend rejects empty /
@@ -172,7 +175,7 @@ export function ImportSection(): React.ReactElement {
         return
       }
 
-      const outcome = await importAlone('import', activeSpaceId, async () => {
+      const outcome = await importAlone(button, activeSpaceId, async () => {
         const vault = await vaultRestoreSpaces(files)
         if (vault !== null) return restoreVault(vault)
         const { spaceId, ...group } = await folderGroup(files, activeSpaceId)
@@ -189,9 +192,9 @@ export function ImportSection(): React.ReactElement {
   )
 
   const handleFileImport = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
+    async (e: React.ChangeEvent<HTMLInputElement>, button: FileImportSource) => {
       const input = e.target
-      await importFiles(Array.from(input.files ?? []))
+      await importFiles(Array.from(input.files ?? []), button)
       // Emptied, so the same file can be picked again.
       input.value = ''
     },
@@ -202,22 +205,25 @@ export function ImportSection(): React.ReactElement {
   // each file read from disk as the import reaches it. Hidden files are
   // listed, as a browser folder pick gives them, for an export's
   // `.agaric/space.json`.
-  const importDiskFolder = useCallback(async () => {
-    let files: VaultEntry[]
-    try {
-      const folder = unwrap(await commands.pickMirrorFolder())
-      if (folder === null) return
-      const name = folderName(folder)
-      files = unwrap(await commands.listAdoptionFolder(folder, true)).map((file) =>
-        diskEntry(folder, name, file),
-      )
-    } catch (err) {
-      logger.error('DataSettingsTab', 'folder pick failed', undefined, err)
-      notify.error(t('data.mirrorAdoptFailed', { reason: formatErrorForDisplay(err) }))
-      return
-    }
-    await importFiles(files)
-  }, [t, importFiles])
+  const importDiskFolder = useCallback(
+    async (button: FileImportSource) => {
+      let files: VaultEntry[]
+      try {
+        const folder = unwrap(await commands.pickMirrorFolder())
+        if (folder === null) return
+        const name = folderName(folder)
+        files = unwrap(await commands.listAdoptionFolder(folder, true)).map((file) =>
+          diskEntry(folder, name, file),
+        )
+      } catch (err) {
+        logger.error('DataSettingsTab', 'folder pick failed', undefined, err)
+        notify.error(t('data.mirrorAdoptFailed', { reason: formatErrorForDisplay(err) }))
+        return
+      }
+      await importFiles(files, button)
+    },
+    [t, importFiles],
+  )
 
   // Evernote `.enex` import. Frontend-only: each picked `.enex` file
   // is parsed in the browser (`parseEnex`) and each note it contains becomes a
@@ -237,7 +243,7 @@ export function ImportSection(): React.ReactElement {
       }
 
       const parseFailures: FailedFile[] = []
-      const outcome = await importAlone('import', activeSpaceId, async () => {
+      const outcome = await importAlone('evernote', activeSpaceId, async () => {
         const fileArray = Array.from(files)
         // Flatten every note across every picked file into a single unit list.
         const units: ImportUnit[] = []
@@ -299,7 +305,7 @@ export function ImportSection(): React.ReactElement {
       }
 
       const parseFailures: FailedFile[] = []
-      const outcome = await importAlone('import', activeSpaceId, async () => {
+      const outcome = await importAlone('joplin', activeSpaceId, async () => {
         const fileArray = Array.from(files)
         // Soft warnings surfaced in the result panel (e.g. skipped encrypted items).
         const preWarnings: string[] = []
@@ -386,7 +392,7 @@ export function ImportSection(): React.ReactElement {
               id={FILE_INPUT_ID}
               ref={fileInputRef}
               className="hidden"
-              onChange={(e) => void handleFileImport(e)}
+              onChange={(e) => void handleFileImport(e, 'files')}
               data-testid="import-file-input"
               aria-label={t('data.importButton')}
             />
@@ -404,7 +410,7 @@ export function ImportSection(): React.ReactElement {
               aria-describedby={importGatedDescribedBy}
             >
               <Upload />
-              {importing ? t('data.importingMessage') : t('data.importButton')}
+              {source === 'files' ? t('data.importingMessage') : t('data.importButton')}
             </Button>
           </SettingRow>
           {/* #1927 — folder/vault import affordance. Same gating + import as
@@ -419,7 +425,7 @@ export function ImportSection(): React.ReactElement {
               {...{ webkitdirectory: '', directory: '' }}
               ref={folderInputRef}
               className="hidden"
-              onChange={(e) => void handleFileImport(e)}
+              onChange={(e) => void handleFileImport(e, 'folder')}
               data-testid="import-folder-input"
               aria-label={t('data.importFolderButton')}
             />
@@ -427,14 +433,16 @@ export function ImportSection(): React.ReactElement {
               variant="outline"
               size="sm"
               onClick={() =>
-                isMobilePlatform() ? folderInputRef.current?.click() : void importDiskFolder()
+                isMobilePlatform()
+                  ? folderInputRef.current?.click()
+                  : void importDiskFolder('folder')
               }
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
               data-testid="import-folder-button"
             >
               <FolderUp />
-              {t('data.importFolderButton')}
+              {source === 'folder' ? t('data.importingMessage') : t('data.importFolderButton')}
             </Button>
           </SettingRow>
           {/* #2510 — dedicated "Import Obsidian vault" affordance. A vault is
@@ -447,7 +455,7 @@ export function ImportSection(): React.ReactElement {
               {...{ webkitdirectory: '', directory: '' }}
               ref={obsidianVaultInputRef}
               className="hidden"
-              onChange={(e) => void handleFileImport(e)}
+              onChange={(e) => void handleFileImport(e, 'obsidian')}
               data-testid="import-obsidian-input"
               aria-label={t('data.importObsidianButton')}
             />
@@ -457,14 +465,14 @@ export function ImportSection(): React.ReactElement {
               onClick={() =>
                 isMobilePlatform()
                   ? obsidianVaultInputRef.current?.click()
-                  : void importDiskFolder()
+                  : void importDiskFolder('obsidian')
               }
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
               data-testid="import-obsidian-button"
             >
               <Vault />
-              {t('data.importObsidianButton')}
+              {source === 'obsidian' ? t('data.importingMessage') : t('data.importObsidianButton')}
             </Button>
           </SettingRow>
           {/* #1282 — Evernote `.enex` import affordance. Same gating + flow
@@ -491,7 +499,7 @@ export function ImportSection(): React.ReactElement {
               data-testid="import-enex-button"
             >
               <FileUp />
-              {t('data.importEnexButton')}
+              {source === 'evernote' ? t('data.importingMessage') : t('data.importEnexButton')}
             </Button>
           </SettingRow>
           {/* #2513 (part 2) — Joplin `.jex` import affordance. Same gating +
@@ -518,7 +526,7 @@ export function ImportSection(): React.ReactElement {
               data-testid="import-jex-button"
             >
               <FileUp />
-              {t('data.importJexButton')}
+              {source === 'joplin' ? t('data.importingMessage') : t('data.importJexButton')}
             </Button>
           </SettingRow>
           {/* #1454 — bibliography import affordance. Same gating + flow as
@@ -543,13 +551,15 @@ export function ImportSection(): React.ReactElement {
               data-testid="import-bib-button"
             >
               <Library />
-              {t('data.importBibliographyButton')}
+              {source === 'bibliography'
+                ? t('data.importingMessage')
+                : t('data.importBibliographyButton')}
             </Button>
           </SettingRow>
         </div>
         {/* #1927 — Cancel is only shown while a run is in flight. It
             sets the abort flag the file loop checks between files. */}
-        {source === 'import' && (
+        {importingNotes && (
           <Button
             variant="outline"
             size="sm"
@@ -576,7 +586,7 @@ export function ImportSection(): React.ReactElement {
             {t('data.importSpaceNotReady')}
           </output>
         )}
-        {source === 'import' && currentFileIndex !== null && (
+        {importingNotes && currentFileIndex !== null && (
           <>
             <p
               className="text-xs text-muted-foreground mt-2"
@@ -719,15 +729,15 @@ export function ImportSection(): React.ReactElement {
                   </p>
                 )}
                 {/* #1927 — post-import navigation: jump to what was
-                    imported (single file → that page; multi-file → the
-                    last imported page in the target space). */}
+                    imported (one page → that page; several → Pages in
+                    the target space). */}
                 {navTitle != null && runSpaceId != null && (
                   <button
                     type="button"
                     className="underline text-status-done-foreground focus-ring-visible"
                     data-testid="import-view-button"
                     onClick={() => {
-                      void goToImportedPage(navTitle, runSpaceId)
+                      goToImported(navTitle, importedCount, runSpaceId)
                     }}
                   >
                     {t('data.importViewAction')}

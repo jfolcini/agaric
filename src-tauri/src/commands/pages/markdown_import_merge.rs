@@ -81,6 +81,9 @@ struct TitlePage {
     id: String,
     title: String,
     has_blocks: bool,
+    /// Whether a block of it holds something: not the one empty line a page
+    /// opened and left starts with.
+    has_content: bool,
 }
 
 /// The page each of `titles` names in `space_id` as a file's title (#5160
@@ -98,14 +101,26 @@ async fn title_pages(
         .map(|title| matches.folded.get(&agaric_core::tag_norm::name_key(title)))
         .collect();
     let ids_json = serde_json::to_string(&ids.iter().flatten().collect::<Vec<_>>())?;
-    let with_blocks: HashSet<String> = sqlx::query_scalar!(
-        r#"SELECT DISTINCT parent_id AS "id!: String" FROM blocks
-           WHERE parent_id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NULL"#,
+    // A block is empty by the rule `list_trash` leaves one out by.
+    let with_blocks: HashMap<String, bool> = sqlx::query!(
+        r#"SELECT b.parent_id AS "id!: String",
+                  MAX(TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
+                      OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
+                      OR EXISTS (SELECT 1 FROM blocks c
+                                 WHERE c.parent_id = b.id AND c.deleted_at IS NULL)
+                      OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
+                      OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
+                      OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)
+                  ) AS "has_content!: bool"
+           FROM blocks b
+           WHERE b.parent_id IN (SELECT value FROM json_each(?1)) AND b.deleted_at IS NULL
+           GROUP BY b.parent_id"#,
         ids_json,
     )
     .fetch_all(&mut *conn)
     .await?
     .into_iter()
+    .map(|row| (row.id, row.has_content))
     .collect();
     Ok(ids
         .into_iter()
@@ -113,7 +128,8 @@ async fn title_pages(
             id.map(|id| TitlePage {
                 id: id.clone(),
                 title: matches.titles[id].clone(),
-                has_blocks: with_blocks.contains(id),
+                has_blocks: with_blocks.contains_key(id),
+                has_content: with_blocks.get(id).copied().unwrap_or(false),
             })
         })
         .collect())
@@ -303,8 +319,8 @@ pub struct ImportMerge {
 
 /// The pages of `space_id` that importing `filenames`, each a Markdown file
 /// sent with no vault, merges into, as the import dialog lists them: the page
-/// each file's title names that holds blocks, once each, in the order the
-/// files name them.
+/// each file's title names that holds content, once each, in the order the
+/// files name them. One with only empty blocks loses nothing to a merge.
 ///
 /// # Errors
 ///
@@ -329,7 +345,7 @@ pub async fn list_import_merges_inner(
     Ok(pages
         .into_iter()
         .flatten()
-        .filter(|page| page.has_blocks && listed.insert(page.id.clone()))
+        .filter(|page| page.has_content && listed.insert(page.id.clone()))
         .map(|page| ImportMerge {
             page_id: page.id,
             title: page.title,
