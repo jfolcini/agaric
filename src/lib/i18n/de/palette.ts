@@ -13,7 +13,7 @@ export const palette: Record<string, string> = {
   'palette.resultsLabel': 'Ergebnisse der Palette',
   'palette.recentTitle': 'Zuletzt verwendet',
   'palette.titleMatchTag': 'im Titel',
-  'palette.linkModeBadge': 'Seite verlinken — Enter fügt ein',
+  'palette.linkModeBadge': 'Seite verlinken — Eingabetaste fügt ein',
   'palette.noPageMatch': 'Keine Seite namens “{{query}}”. Tippe weiter, um einzugrenzen.',
   'palette.linkNotInserted':
     'Der Link zu „{{title}}“ wurde nicht eingefügt: Der Block dafür ist nicht mehr da.',
@@ -85,7 +85,8 @@ export const palette: Record<string, string> = {
   'palette.modeHint': '> Befehle · # Tags · ? Hilfe · [[ Link',
   'palette.modeBackHint': 'Zurück zur Suche',
   'palette.tagsTitle': 'Tags',
-  'palette.tagsWelcomeEmpty': 'Tippe, um Tags zu filtern. Enter öffnet den Tag in der Suche.',
+  'palette.tagsWelcomeEmpty':
+    'Tippe, um Tags zu filtern. Die Eingabetaste öffnet den Tag in der Suche.',
   'palette.tagsNoResults': 'Keine passenden Tags.',
   'palette.tagsUnnamed': '(unbenannt)',
   'palette.helpEmpty': 'Keine Tastenkürzel entsprechen dem Filter.',

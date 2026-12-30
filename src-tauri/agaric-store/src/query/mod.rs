@@ -142,6 +142,10 @@ pub struct AdvancedQueryRequest {
     /// each level.
     #[serde(default)]
     pub in_groups: Vec<InGroup>,
+    /// Whether a [`DateBucketUnit::Week`] runs Sunday to Saturday, as the
+    /// user's week does, rather than Monday to Sunday.
+    #[serde(default)]
+    pub week_starts_sunday: bool,
 }
 
 /// One group, by what it is grouped by and its [`QueryGroup::key`].
@@ -242,10 +246,11 @@ pub enum DateField {
     /// `b.scheduled_date` (TEXT ISO `YYYY-MM-DD`).
     Scheduled,
     /// Creation time: the epoch-ms embedded in the block's ULID id, as the
-    /// `Created` sort uses.
+    /// `Created` sort uses, on the device's calendar.
     Created,
     /// Last-edited time: the LATEST `op_log.created_at` (epoch-ms) for the
-    /// block, else its creation time once compaction pruned its ops.
+    /// block, else its creation time once compaction pruned its ops, on the
+    /// device's calendar.
     LastEdited,
 }
 
@@ -255,7 +260,7 @@ pub enum DateField {
 pub enum DateBucketUnit {
     /// One bucket per calendar day, rendered `YYYY-MM-DD`.
     Day,
-    /// One bucket per week, rendered as its Monday, `YYYY-MM-DD`.
+    /// One bucket per week, rendered as its first day, `YYYY-MM-DD`.
     Week,
     /// One bucket per calendar month, rendered `YYYY-MM`.
     Month,

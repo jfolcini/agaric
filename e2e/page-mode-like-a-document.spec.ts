@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 
-import { activeSheet, expect, ipc, openPageMobile, test, waitForBoot } from './helpers'
+import { activeSheet, blurEditors, expect, ipc, openPageMobile, test, waitForBoot } from './helpers'
 import {
   backendBlocks,
   backendTexts,
@@ -64,6 +64,45 @@ async function facts(page: Page, pageId: string) {
     blocks: Array<{ content: string; todo_state: string | null; priority: string | null }>
   }>(page, 'load_page_subtree', { rootBlockId: pageId, scope: SCOPE })
   return Object.fromEntries(blocks.map((b) => [b.content, b.todo_state ?? b.priority]))
+}
+
+/** Set block `blockId`'s property `key` to the text `value`. */
+const setText = (page: Page, blockId: string | undefined, key: string, value: string) =>
+  ipc(page, 'set_property', {
+    blockId,
+    key,
+    value: {
+      value_text: value,
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+
+/** All that each of the page's blocks holds besides its id, in document order. */
+async function held(page: Page, pageId: string) {
+  const rows = await backendBlocks(page, pageId)
+  return Promise.all(
+    rows.map(async ({ id, depth }) => {
+      const block = await ipc<Record<string, unknown>>(page, 'get_block', { blockId: id })
+      const properties = await ipc<Array<{ key: string; value_text: string | null }>>(
+        page,
+        'get_properties',
+        { blockId: id },
+      )
+      return [
+        depth,
+        block['content'],
+        block['todo_state'],
+        block['priority'],
+        block['due_date'],
+        properties
+          .filter(({ key }) => ['shop', 'listStyle', 'phone'].includes(key))
+          .map(({ key, value_text }) => `${key}: ${value_text}`),
+      ]
+    }),
+  )
 }
 
 test.describe('page mode’s keys around a divider, a table and an equation @editor @pages', () => {
@@ -302,6 +341,40 @@ test.describe('page mode takes a selection of several lines as a whole @editor @
     await expect.poll(() => facts(page, pageId)).toEqual({ aaa: 'TODO', bbb: 'TODO', ccc: null })
   })
 
+  test('the date button dates every selected line, one just typed too, and one undo takes them back', async ({
+    page,
+  }) => {
+    const { pageId } = await open(page, 'Dates on several', [
+      [0, 'aaa'],
+      [0, 'ccc'],
+    ])
+    const dates = async () => {
+      const { blocks } = await ipc<{ blocks: { content: string; due_date: string | null }[] }>(
+        page,
+        'load_page_subtree',
+        { rootBlockId: pageId, scope: SCOPE },
+      )
+      return Object.fromEntries(
+        blocks.filter((b) => b.content !== 'Dates on several').map((b) => [b.content, b.due_date]),
+      )
+    }
+    await caret(page, 0, 'end')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('bbb')
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.getByRole('button', { name: 'Date', exact: true }).click()
+    await page
+      .getByTestId('toolbar-date-menu')
+      .getByRole('button', { name: 'Set due date' })
+      .click()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'))
+    await expect.poll(dates).toEqual({ aaa: today, bbb: today, ccc: null })
+    await blurEditors(page)
+    await page.keyboard.press('Control+z')
+    await expect.poll(dates).toEqual({ aaa: null, bbb: null, ccc: null })
+  })
+
   test('the duplicate chord copies the selected lines after the last of them', async ({ page }) => {
     const { pageId } = await open(page, 'Duplicate several', LINES)
     await caret(page, 0, 1, { index: 1, offset: 2 })
@@ -310,6 +383,55 @@ test.describe('page mode takes a selection of several lines as a whole @editor @
       .poll(() => backendTexts(page, pageId))
       .toEqual(['aaa', 'bbb', 'under', 'aaa', 'bbb', 'under', 'ccc', 'ddd'])
   })
+
+  for (const [lines, to, copies] of [
+    ['one line', undefined, ['buy milk', 'whole']],
+    ['several lines', { index: 2, offset: 2 }, ['buy milk', 'whole', 'call home']],
+  ] as const) {
+    test(`a copy of ${lines} has the task state, priority, date, list and properties, and one Ctrl+Z takes it back`, async ({
+      page,
+    }) => {
+      const rows = [
+        [0, 'buy milk'],
+        [1, 'whole'],
+        [0, 'call home'],
+        [0, 'end'],
+      ] as const
+      const { pageId, ids } = await seedPage(page, 'Copy it all', rows)
+      const [milk, whole, home] = ids
+      await ipc(page, 'set_todo_state', { blockId: milk, state: 'DOING' })
+      await ipc(page, 'set_priority', { blockId: milk, level: '2' })
+      await ipc(page, 'set_due_date', { blockId: milk, date: '2026-05-04' })
+      await setText(page, milk, 'shop', 'corner')
+      await setText(page, whole, 'listStyle', 'bullet')
+      await setText(page, home, 'phone', '555')
+      const before = await held(page, pageId)
+      await openInPageMode(page, 'Copy it all', 4)
+      await caret(page, 0, 1, to)
+      await page.keyboard.press('Control+Shift+j')
+
+      await expect
+        .poll(() => backendTexts(page, pageId))
+        .toEqual([
+          'buy milk',
+          'whole',
+          ...(to ? ['call home'] : []),
+          ...copies,
+          ...(to ? [] : ['call home']),
+          'end',
+        ])
+      const after = await held(page, pageId)
+      const added = after.slice(copies.length, 2 * copies.length)
+      expect(added).toEqual(before.slice(0, copies.length))
+      // The copy's own controls show, too.
+      await expect(page.locator(`${PAGE_EDITOR} [data-testid="task-marker"]`)).toHaveCount(2)
+
+      await page.keyboard.press('Control+z')
+      // `held` asks for each line by itself, which fails for one that goes meanwhile.
+      await expect.poll(() => backendTexts(page, pageId)).toEqual(rows.map(([, text]) => text))
+      expect(await held(page, pageId)).toEqual(before)
+    })
+  }
 
   test('with the whole page selected, Ctrl+Enter and the duplicate chord leave the page as it is', async ({
     page,

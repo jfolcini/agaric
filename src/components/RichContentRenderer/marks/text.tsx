@@ -69,7 +69,7 @@ function ExternalLink({
   return (
     <span
       className={cn(
-        'external-link relative cursor-pointer',
+        'external-link relative cursor-pointer focus-ring-visible',
         !goesOn && 'pe-[calc(0.8em+0.125rem)]',
       )}
       data-testid="external-link"
@@ -98,7 +98,7 @@ function renderAnchorLink(
   return (
     <span
       key={key}
-      className="anchor-link cursor-pointer"
+      className="anchor-link cursor-pointer focus-ring-visible"
       data-testid="anchor-link"
       data-href={href}
       {...linkProps((link) => scrollToAnchor(slug, link), ctx.interactive)}
@@ -118,7 +118,7 @@ function renderAttachmentLink(
   return (
     <span
       key={key}
-      className="external-link cursor-pointer"
+      className="external-link cursor-pointer focus-ring-visible"
       data-testid="attachment-link"
       data-attachment-id={attachmentId}
       {...linkProps(() => openAttachmentLink(attachmentId), ctx.interactive)}
@@ -213,7 +213,7 @@ function applyTextMarks(
     // (`.search-result-mark`); the split is intentional.
     content = (
       <mark
-        className="bg-highlight text-highlight-foreground -mx-0.5 rounded-sm px-0.5"
+        className="bg-highlight text-highlight-foreground -me-0.5 rounded-sm px-0.5"
         data-highlight-color={highlightColor ?? undefined}
       >
         {content}

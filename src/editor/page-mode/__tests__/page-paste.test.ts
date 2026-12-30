@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { pasteForms } from '@/editor/extensions/copy-forms'
+import { htmlToDocument } from '@/editor/inline-turndown'
 import {
   blockId,
   caret,
@@ -26,6 +27,9 @@ import { pastedBlocks } from '@/editor/page-mode/page-paste'
 import { leadingTask } from '@/editor/page-mode/page-tasks'
 import type { LinkMetadata } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+
+// Real, so that one test can make it fail.
+vi.mock('@/editor/inline-turndown', { spy: true })
 
 const A = blockId(1)
 const B = blockId(2)
@@ -82,24 +86,6 @@ function pasteHtml(ed: Editor, html: string, text: string): void {
     },
   })
   ed.view.dom.dispatchEvent(event)
-}
-
-/**
- * Paste into `ed` and close it before the paste's HTML is read, then wait until the same paste,
- * begun after it in a page left open, has landed: the closed page's read has finished by then.
- */
-async function pasteThenClose(ed: Editor, html: string, text: string): Promise<void> {
-  pasteHtml(ed, html, text)
-  ed.destroy()
-  editor = null
-  const other = openPage([[B, 0, '']], idMinter())
-  try {
-    caret(other, 0, 0)
-    pasteHtml(other, html, text)
-    await vi.waitFor(() => expect(other.state.doc.textContent).not.toBe(''))
-  } finally {
-    other.destroy()
-  }
 }
 
 describe('pastedBlocks', () => {
@@ -1071,61 +1057,25 @@ describe('HTML pasted in page mode', () => {
     warn.mockRestore()
   })
 
-  it('does nothing once the page closed before the list was read', async () => {
+  it('pastes a list as it is when its conversion fails, and logs it', () => {
+    const failure = new Error('the outline failed')
+    vi.mocked(htmlToDocument).mockImplementationOnce(() => {
+      throw failure
+    })
     const warn = vi.spyOn(logger, 'warn')
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
-    const { doc } = ed.state
 
-    await pasteThenClose(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
+    pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
 
-    expect(ed.state.doc).toBe(doc)
-    expect(warn).not.toHaveBeenCalled()
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- a\n- b']])
+    expect(warn).toHaveBeenCalledWith(
+      'pagePaste',
+      'HTML conversion failed; pasting it as it is',
+      undefined,
+      failure,
+    )
     warn.mockRestore()
-  })
-
-  it('gives no list style once the page closed before the list was read', async () => {
-    const { editor: ed, lists } = openWithLists([[A, 0, '']])
-    caret(ed, 0, 0)
-
-    await pasteThenClose(ed, '<ul><li>a</li></ul>', 'a')
-
-    expect(lists.styleOf(A)).toBe('none')
-  })
-
-  it('pastes a list as it is when its conversion fails, and logs it', async () => {
-    const failure = new Error('the outline failed')
-    vi.doMock('@/editor/html-to-blocks', () => ({
-      htmlBodyToOutline: () => {
-        throw failure
-      },
-      outlineToDocument: () => '',
-    }))
-    const warn = vi.spyOn(logger, 'warn')
-    try {
-      const ed = open([[A, 0, '']])
-      caret(ed, 0, 0)
-
-      pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
-
-      await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- a\n- b']]))
-      expect(warn).toHaveBeenCalledWith(
-        'pagePaste',
-        'HTML conversion failed; pasting it as it is',
-        undefined,
-        failure,
-      )
-
-      warn.mockClear()
-      const closing = open([[B, 0, '']])
-      caret(closing, 0, 0)
-      pasteHtml(closing, '<ul><li>a</li></ul>', 'a')
-      closing.destroy()
-      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1))
-    } finally {
-      warn.mockRestore()
-      vi.doUnmock('@/editor/html-to-blocks')
-    }
   })
 })
 
@@ -1262,12 +1212,13 @@ describe('where a paste in page mode lands in a line (#7964)', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedb']])
   })
 
-  it('so does one undo of a list from elsewhere, typed ahead of while it was read', async () => {
+  it('so does one undo of paragraphs from elsewhere', () => {
     const ed = open([[A, 0, 'ab']])
     caret(ed, 0, 1)
-    pasteHtml(ed, '<p>x</p><p>y</p>', 'x\n\ny')
     ed.commands.insertContent('typed')
-    await vi.waitFor(() => expect(rowsOf(ed.state.doc)).not.toHaveLength(1))
+
+    pasteHtml(ed, '<p>x</p><p>y</p>', 'x\n\ny')
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
     ed.commands.undo()
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedb']])
@@ -1443,12 +1394,12 @@ describe('HTML and copies of ours pasted in a line in page mode (#7964)', () => 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- **buy**']])
   })
 
-  it('a link pasted as HTML is a link, though a plain-text paste came before it was read', async () => {
+  it('a link pasted as HTML is a link after a plain-text paste', () => {
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
-    pasteHtml(ed, '<p>https://x.com</p>', 'its title')
     ed.view.pasteText('P ')
-    await vi.waitFor(() => expect(ed.state.doc.textContent).toBe('P https://x.com'))
+    pasteHtml(ed, '<p>https://x.com</p>', 'its title')
+    expect(ed.state.doc.textContent).toBe('P https://x.com')
     const last = ed.state.doc.child(0).firstChild?.lastChild
     expect(last?.marks.map((mark) => mark.type.name)).toEqual(['link'])
   })

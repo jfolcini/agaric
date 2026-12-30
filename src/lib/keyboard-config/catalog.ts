@@ -108,6 +108,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.atStartOfBlock',
     rebindable: false,
   },
+  {
+    id: 'mergeWithNext',
+    keys: 'Delete',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.mergeWithNext',
+    condition: 'keyboard.condition.atEndOfBlock',
+    rebindable: false,
+  },
   // No default key: `Ctrl+Shift+←/→` selects a word, as in any text field, and
   // Tab indents (below). A key set in Settings > Keyboard works in both modes.
   {
@@ -378,6 +386,36 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.goToToday',
   },
   {
+    id: 'journalDay',
+    keys: 'Alt + D',
+    category: 'keyboard.category.journal',
+    description: 'keyboard.journalDay',
+  },
+  {
+    id: 'journalWeek',
+    keys: 'Alt + W',
+    category: 'keyboard.category.journal',
+    description: 'keyboard.journalWeek',
+  },
+  {
+    id: 'journalMonth',
+    keys: 'Alt + M',
+    category: 'keyboard.category.journal',
+    description: 'keyboard.journalMonth',
+  },
+  {
+    id: 'journalStream',
+    keys: 'Alt + S',
+    category: 'keyboard.category.journal',
+    description: 'keyboard.journalStream',
+  },
+  {
+    id: 'journalAgenda',
+    keys: 'Alt + A',
+    category: 'keyboard.category.journal',
+    description: 'keyboard.journalAgenda',
+  },
+  {
     id: 'createJournalBlock',
     keys: 'Enter / n',
     category: 'keyboard.category.journal',
@@ -545,7 +583,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.outsideEditor',
   },
 
-  // List Selection (shared by Trash View & History View)
+  // List Selection (shared by Pages, Trash and History)
   {
     id: 'listToggleSelection',
     keys: 'Space',

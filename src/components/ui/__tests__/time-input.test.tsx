@@ -26,7 +26,7 @@ const field = () => screen.getByLabelText('time')
 
 afterEach(() => {
   onTime.mockReset()
-  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 it('reads what was typed once, on Enter, and shows it as a time', async () => {

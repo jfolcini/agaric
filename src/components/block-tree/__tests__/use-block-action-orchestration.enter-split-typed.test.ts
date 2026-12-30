@@ -141,6 +141,7 @@ async function splitAndLeave(
         createBelow: s.createBelow,
         createAbove: s.createAbove,
         discardDraft: vi.fn(),
+        isFoldedParent: () => false,
         t,
       }),
     }
