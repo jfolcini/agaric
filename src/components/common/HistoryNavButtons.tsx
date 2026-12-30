@@ -25,11 +25,13 @@ import { type NavHistory, selectNavHistory, useNavigationStore } from '@/stores/
 import { canStep, navigateBack, navigateForward } from '@/stores/navigation-history'
 import { useResolveStore } from '@/stores/resolve'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 function useNavHistory(): NavHistory {
   const spaceKey = useSpaceStore((s) => s.currentSpaceId ?? LEGACY_SPACE_KEY)
-  // Deleted pages are stepped over, so deleting one can leave an arrow with nowhere to go.
+  // Deleted pages and closed tabs are stepped over, so either can leave an arrow with nowhere to go.
   useResolveStore((s) => s.version)
+  useTabsStore((s) => s.tabs)
   return useNavigationStore((s) => selectNavHistory(s, spaceKey))
 }
 
