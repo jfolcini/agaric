@@ -96,7 +96,6 @@ export interface UseSearchResultsValue {
   visibleRows: SearchBlockRow[]
   focusedIndex: number
   handleListKeyDown: (e: React.KeyboardEvent | KeyboardEvent) => boolean
-  /** Put the keyboard on the first result; false when no result is shown. */
   /** Put the focus on the list, its cursor at `index`; false when no list shows. */
   focusResult: (index: number) => boolean
   expandedGroups: Record<string, boolean>

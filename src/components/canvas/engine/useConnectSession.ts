@@ -76,10 +76,10 @@ export function cardAt(store: CanvasStore, p: Point): string | null {
 
 /**
  * End `gesture`, begun on card `source`, by storing a default connector from it to card `target`
- * as one write and one undo step (`commit.ts`), and selecting it; resolves whether the write was saved. Null, with
- * the gesture cancelled and nothing sent, where `connected` adds none: no target, the source
- * itself, or a card it already runs to. The dot's drop and the card menu's *Connect to…* both
- * connect through it.
+ * as one write and one undo step (`commit.ts`), and selecting it; resolves whether the write was
+ * saved. Null, with the gesture cancelled and nothing sent, where `connected` adds none: no target,
+ * the source itself, or a card it already runs to. The dot's drop and the card menu's *Connect to…*
+ * both connect through it.
  */
 export function storeConnector(
   store: CanvasStore,

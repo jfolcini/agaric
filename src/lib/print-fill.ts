@@ -70,7 +70,7 @@ export async function fillPageForPrint(): Promise<void> {
     )
   } catch (err) {
     logger.warn('print-fill', 'printing before the page has all it shows', undefined, err)
-    // One that never ends would hold up every later print too.
+    // One that never ends would hold up every later print too. A slow one is let go with it.
     reads.clear()
   } finally {
     filling = false

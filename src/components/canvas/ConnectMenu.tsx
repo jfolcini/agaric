@@ -29,8 +29,8 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 
 /**
  * Store a default connector from card `source` to card `target` through the dot's own write
- * (`storeConnector`), which selects it, and say so once it is saved. One connector runs each way at most,
- * so a card `source` already runs to has that connector selected, as a drop on it does.
+ * (`storeConnector`), which selects it, and say so once it is saved. One connector runs each way at
+ * most, so a card `source` already runs to has that connector selected, as a drop on it does.
  */
 export function connectTo(
   store: CanvasStore,
