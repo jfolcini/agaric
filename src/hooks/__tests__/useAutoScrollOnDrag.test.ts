@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import {
+  edgeSpeedY,
   MAX_SPEED,
   SCROLL_ZONE,
   useAutoScrollOnDrag,
@@ -92,6 +93,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -112,6 +114,19 @@ describe('useAutoScrollOnDrag', () => {
     act(() => flushRAF(1))
 
     expect(container.scrollTop).toBeLessThan(initialScrollTop)
+  })
+
+  it('takes what covers the foot for its edge', () => {
+    const container = makeContainer({ top: 100, bottom: 600 })
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      scrollPaddingTop: 'auto',
+      scrollPaddingBottom: '60px',
+    } as CSSStyleDeclaration)
+    const speed = (y: number): number => edgeSpeedY(container, y)
+    expect(speed(480)).toBe(0)
+    expect(speed(515)).toBeGreaterThan(0)
+    expect([speed(540), speed(590)]).toEqual([MAX_SPEED, MAX_SPEED])
+    expect(speed(610)).toBe(0)
   })
 
   // 2. Scrolls down when pointer is near the bottom edge
