@@ -13,7 +13,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   The switcher's rows show the key where there is a keyboard (on a touch device, once a hardware keyboard has been used).
 - **Cycle the active space**: on a collapsed sidebar, click the coloured circle with the space's initial (below the logo) to switch to the next space; its tooltip names the space you are in.
 - **Manage spaces** in Settings › Spaces, also reached from *Manage spaces…* at the end of the switcher's list.
-  There you create a space (a name and an accent colour), rename it inline (Enter or leaving the field saves, Escape keeps the old name), or change its colour (emerald, blue, violet, amber, rose, slate, orange).
+  There you create a space (a name and an accent colour, first one that no other space has), rename it inline (Enter or leaving the field saves, Escape keeps the old name), or change its colour (emerald, blue, violet, amber, rose, slate, orange).
   A space's name and colour reach your other devices, *Personal* and *Work* included.
 - **Choose the space Agaric opens in**: *Space at startup* in Settings › General, either *Last used* (the default) or one space.
   It is per device, like the active space.
@@ -28,7 +28,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   One exception: after the deleted space has been purged (90 days), a device that has never synced still brings its own empty *Personal* and *Work*; delete it again.
   A space comes back when another device put a page in it before it heard of the delete ([Sync](sync.md)).
   To empty a space first, use *Move to space* on its pages (or batch-move them from the Pages view).
-- **Move a page between spaces**: page menu (⋮) › *Move to space* › pick the space.
+- **Move a page between spaces**: page menu (⋮) › *Move to space* › pick the space, which has its colour before its name.
   If the destination defines some of the page's properties differently, a dialog lists the values the move would remove and asks first; the page's history brings them back ([Properties](properties.md)).
   A move that would remove more values than one revert can restore is refused; move fewer pages at a time.
   A page whose title or alias the destination already uses does not move.

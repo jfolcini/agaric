@@ -144,7 +144,7 @@ beforeEach(() => {
     currentSpaceId: 'SPACE_TEST',
     availableSpaces: [
       { id: 'SPACE_TEST', name: 'Test', accent_color: null },
-      { id: 'SPACE_OTHER', name: 'Other', accent_color: null },
+      { id: 'SPACE_OTHER', name: 'Other', accent_color: 'accent-rose' },
       { id: 'SPACE_THIRD', name: 'Third', accent_color: null },
     ],
     isReady: true,
@@ -493,6 +493,10 @@ describe('PageBrowserBatchToolbar', () => {
     expect(within(screenPicker()).queryByRole('option', { name: 'Test' })).not.toBeInTheDocument()
     expect(within(screenPicker()).getByRole('option', { name: 'Other' })).toBeInTheDocument()
     expect(within(screenPicker()).getByRole('option', { name: 'Third' })).toBeInTheDocument()
+    const dot = within(screenPicker())
+      .getByRole('option', { name: 'Other' })
+      .querySelector<HTMLElement>('[aria-hidden]')
+    expect(dot?.style.backgroundColor).toContain('--accent-rose')
 
     await user.selectOptions(select, 'SPACE_OTHER')
     await user.click(screen.getByTestId('page-batch-space-confirm'))

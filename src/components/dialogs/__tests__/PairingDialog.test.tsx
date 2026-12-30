@@ -1021,6 +1021,22 @@ describe('PairingDialog', () => {
     })
   })
 
+  it('Backspace in an empty word goes to the word before, and takes no letter of it', async () => {
+    const user = userEvent.setup()
+    mockInvokeByCommand({ list_peer_refs: [] })
+    render(<PairingDialog open onOpenChange={vi.fn()} />)
+    await selectJoinerRole(user)
+    const first = await screen.findByLabelText('Passphrase word 1')
+    const second = screen.getByLabelText('Passphrase word 2')
+
+    await user.type(first, 'echo')
+    await user.type(second, 'x{Backspace}')
+    expect(second).toHaveFocus()
+    await user.keyboard('{Backspace}')
+    expect(first).toHaveFocus()
+    expect(first).toHaveValue('echo')
+  })
+
   it('takes the four words as a soft keyboard types them, a space after each', async () => {
     const user = userEvent.setup()
     mockInvokeByCommand({
