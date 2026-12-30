@@ -56,14 +56,17 @@ function blockTop(row: Element): number {
 
 const scroller = (): HTMLElement | null => document.getElementById('main-content')
 
-/** The first block of the page not scrolled above the scroller's top, and the journal day there; none without either. */
-export function scrollPlace(): ScrollPlace | null {
+/**
+ * The first block of the page not scrolled above the scroller's top, of those `counts` is true for,
+ * and the journal day there; none without either.
+ */
+export function scrollPlace(counts = (_id: string | null) => true): ScrollPlace | null {
   const at = scroller()?.getBoundingClientRect().top
   if (at === undefined) return null
   const shows = (el: Element): boolean => el.getBoundingClientRect().bottom > at
   const section = [...document.querySelectorAll(DAYS)].find(shows)
   const day = section && { id: section.id, top: section.getBoundingClientRect().top - at }
-  const row = drawnRows().find(shows)
+  const row = drawnRows().find((el) => shows(el) && counts(rowId(el)))
   if (row) return { blockId: rowId(row), top: blockTop(row) - at, ...(day && { day }) }
   return day ? { blockId: null, top: day.top, day } : null
 }

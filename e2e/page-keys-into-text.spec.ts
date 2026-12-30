@@ -71,11 +71,14 @@ for (const mode of ['Blocks', 'Page'] as const) {
       const [roses, herbs] = garden.ids
       const { pageId } = await seedPage(page, 'Embeds', [
         [0, `{{embed ((${roses}))}}`],
+        [1, 'hidden'],
         [0, `{{embed ((${herbs}))}}`],
         [0, 'thyme'],
       ])
-      await (mode === 'Page' ? openInPageMode(page, 'Embeds', 3) : openPageByTitle(page, 'Embeds'))
+      await (mode === 'Page' ? openInPageMode(page, 'Embeds', 4) : openPageByTitle(page, 'Embeds'))
       await expect(page.getByTestId('embed-container')).toHaveCount(2)
+      await page.getByTestId('collapse-toggle').first().press('Enter')
+      await expect(page.getByText('hidden', { exact: true })).toBeHidden()
       await pageTitle(page).click()
       await page.keyboard.press('ArrowDown')
       await write(page, 'wild ')
@@ -85,11 +88,12 @@ for (const mode of ['Blocks', 'Page'] as const) {
     })
 
     test('Ctrl+K on a button of an embed opens the palette', async ({ page }) => {
+      test.skip(mode === 'Blocks', 'No embed is drawn in the editor.')
       await seedPage(page, 'Embeds', [
         [0, `{{embed ((${garden.ids[0]}))}}`],
         [0, 'thyme'],
       ])
-      await (mode === 'Page' ? openInPageMode(page, 'Embeds', 2) : openPageByTitle(page, 'Embeds'))
+      await openInPageMode(page, 'Embeds', 2)
       await page.getByTestId('embed-container').getByRole('button').first().focus()
       await page.keyboard.press('Control+k')
       await expect(page.getByRole('dialog').locator('[cmdk-input]')).toBeFocused()

@@ -60,7 +60,8 @@ test('a date picked in a table’s cell stays in it when the table is left befor
   await page.clock.setFixedTime(NOW)
   await waitForBoot(page)
   const { pageId, ids } = await seedPage(page, 'Trips', [
-    [0, '| Trip | Day |\n| --- | --- |\n| Porto | on time |\n| Lyon | later |'],
+    // As another program writes a table.
+    [0, '|Trip|Day|\n| :---- | ----- |\n| Porto | on time |\n| Lyon | later |'],
   ])
   await openPageByTitle(page, 'Trips')
   await focusBlockById(page, ids[0] as string)
@@ -81,6 +82,6 @@ test('a date picked in a table’s cell stays in it when the table is left befor
   await expect(page.getByRole('cell').filter({ hasText: 'Porto' })).toHaveText(`Porto ${TARGET}`)
   const [text] = await backendTexts(page, pageId)
   expect(text).toMatch(
-    /^\| Trip \| Day \|\n\| --- \| --- \|\n\| Porto +\[\[\w{26}\]\] \| on time \|\n\| Lyon \| later \|$/,
+    /^\| Trip \| Day \|\n\| :--- \| --- \|\n\| Porto +\[\[\w{26}\]\] \| on time \|\n\| Lyon \| later \|$/,
   )
 })

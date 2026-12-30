@@ -5,6 +5,7 @@ import type { StoreApi } from 'zustand'
 import { useStore } from 'zustand'
 
 import { setColumnOnBlocks } from '@/components/block-tree/use-block-properties'
+import { parse, serialize } from '@/editor/markdown-serializer'
 import { aroundTableCaret } from '@/editor/table-edit'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
@@ -227,10 +228,10 @@ async function linkInStore(
   if (!block) throw new Error('The block the date was picked for is gone')
   const text = block.content ?? ''
   const link = `[[${pageId}]]`
-  // A space typed before the caret at the end of a table's cell is not stored.
-  const spaced = (words: string) => words.replace(/ +/g, ' ')
+  // Another program's table is written otherwise, and a space at the end of a cell is not stored.
+  const written = (words: string) => serialize(parse(words))
   const linked =
-    caret !== null && spaced(caret.before + caret.after) === spaced(text)
+    caret !== null && written(caret.before + caret.after) === written(text)
       ? caret.before + link + caret.after
       : `${text.trimEnd()} ${link}`
   await edit(blockId, linked, { baseText: text })

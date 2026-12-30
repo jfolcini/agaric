@@ -59,7 +59,19 @@ const WINDOWS_PATH_RE = /(?<![^\s"'(=[])(?:(?:[a-z]:|\.{1,2}|~|%\w+%)\\(?!\\)|\\
 /** A line of `key:: value`, whose value is kept as it is written. */
 const PROPERTY_LINE_RE = /^[ \t]*(?:[-*+][ \t]+)?[\w-]+::(?:[ \t]|$)/
 
-/** `line` of code as text, its addresses as links. */
+/** Code between fences, a display equation, whose backslashes are their own, or any other line. */
+const LINES_RE =
+  /^[ \t>]*(?:[-*+][ \t]+)?(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t>]*\1|$(?![\s\S]))|^[ \t]*\$\$[\s\S]*?(?:\$\$|$(?![\s\S]))|[^\r\n]+/gm
+
+/** `line` with the backslashes of a Windows path in it kept, as in `asNamed`. */
+function pathsAsNamed(line: string): string {
+  if (!WINDOWS_PATH_RE.test(line) || PROPERTY_LINE_RE.test(line)) return line
+  const named = asNamed(line)
+  // In a table's row `\|` is a sign within a cell.
+  return /^[ \t]*\|/.test(line) ? named.replaceAll('\\\\|', '\\|') : named
+}
+
+/** `line` of code as text, its addresses as links, but for one of an HTML tag. */
 function codeLine(line: string): InlineNode[] {
   const nodes: InlineNode[] = []
   let done = 0
@@ -68,9 +80,9 @@ function codeLine(line: string): InlineNode[] {
   }
   for (const { index } of line.matchAll(/\bhttps?:\/\//gi)) {
     const end = index < done ? -1 : scanBareUrl(line, index)
-    if (end === -1) continue
-    textTo(index)
     const href = line.slice(index, end)
+    if (end === -1 || /["<>]/.test(href)) continue
+    textTo(index)
     nodes.push({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] })
     done = end
   }
@@ -95,12 +107,10 @@ export function outsideText(text: string): string {
     // The block's text reads an indented `#` as text, a paste as a heading.
     return written.replace(/^([ \t]+)(?=#{1,6}(?:[ \t]|$))/gm, '$1\\')
   }
-  if (text.includes('```')) return text
-  const items = text.replace(BULLET_RE, '$1- ')
-  // Math of several lines has backslashes of its own.
-  if (items.includes('$$')) return items
-  return items.replace(/[^\r\n]+/g, (line) =>
-    WINDOWS_PATH_RE.test(line) && !PROPERTY_LINE_RE.test(line) ? asNamed(line) : line,
+  return text.replace(LINES_RE, (found) =>
+    /^[ \t>]*(?:[-*+][ \t]+)?(?:`{3}|~{3}|\$\$)/.test(found)
+      ? found
+      : pathsAsNamed(found.replace(BULLET_RE, '$1- ')),
   )
 }
 

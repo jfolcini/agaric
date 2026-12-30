@@ -116,11 +116,10 @@ function useWriteInText(
   const enter = (): boolean | null => {
     if (hasText !== true) return hasText
     const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
-    const top = scrollPlace()?.blockId ?? undefined
     // Past an embed, as the arrows go from block to block: it would fold into its source.
-    const at = loaded.findIndex(({ id }) => id === top)
-    const takesCaret = loaded.find((b, i) => i >= at && parseEmbedToken(b.content ?? '') === null)
-    const first = at === -1 ? top : (takesCaret?.id ?? top)
+    const embeds = new Set(loaded.filter((b) => parseEmbedToken(b.content ?? '')).map((b) => b.id))
+    const place = scrollPlace((id) => id === null || !embeds.has(id)) ?? scrollPlace()
+    const first = place?.blockId ?? undefined
     if (first === undefined) {
       if (loading) return null
       if (loadFailed) return false

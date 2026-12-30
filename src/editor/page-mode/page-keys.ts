@@ -695,15 +695,9 @@ function toTitle(state: EditorState, view: EditorView): boolean {
  * this end is in or comes to: past the table, which prosemirror-tables would take cells of alone.
  */
 function extendPastTable(dir: 1 | -1): Command {
-  return ({ doc, selection, tr }, dispatch, view) => {
-    const { $anchor, $head } = selection
+  return ({ doc, selection: { $anchor, $head }, tr }, dispatch, view) => {
     // Everything is selected.
     if ($head.depth === 0) return false
-    const line = dir > 0 ? lineUnderCells(doc, selection) : null
-    if (line !== null) {
-      dispatch?.(tr.setSelection(line).scrollIntoView())
-      return true
-    }
     let table = tableAround($head, $anchor)
     if (table === null && view?.endOfTextblock(dir > 0 ? 'down' : 'up')) {
       const side = dir > 0 ? $head.after() : $head.before()
@@ -720,22 +714,10 @@ function extendPastTable(dir: 1 | -1): Command {
       table = past && tableAround(past.$head, $anchor)
     }
     const { $head: $to } = past ?? Selection.near(doc.resolve(edge), -dir)
-    const over = overTable(doc, $anchor, $to)
-    if (over) dispatch?.(tr.setSelection(over).scrollIntoView())
+    const selection = overTable(doc, $anchor, $to)
+    if (selection) dispatch?.(tr.setSelection(selection).scrollIntoView())
     return true
   }
-}
-
-/**
- * The start of the line under a table whose cells are all selected from the last to the first:
- * where Shift+Up took them from (`overTable`).
- */
-function lineUnderCells(doc: PMNode, selection: Selection): Selection | null {
-  if (!(selection instanceof CellSelection)) return null
-  const { $anchorCell, $headCell } = selection
-  if (!selection.isRowSelection() || !selection.isColSelection()) return null
-  if ($headCell.pos >= $anchorCell.pos) return null
-  return Selection.findFrom(doc.resolve($anchorCell.after(-1)), 1, true)
 }
 
 /**

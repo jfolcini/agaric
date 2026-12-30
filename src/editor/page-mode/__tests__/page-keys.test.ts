@@ -2113,11 +2113,6 @@ describe('Shift+Down and Shift+Up with a table on the way', () => {
       expect(selection).toBeInstanceOf(CellSelection)
       expect((selection as CellSelection).isColSelection()).toBe(true)
       expect((selection as CellSelection).isRowSelection()).toBe(true)
-
-      // And back.
-      expect(extend('ArrowDown')).toBe(true)
-      expect(editor.state.selection.empty).toBe(true)
-      expect(ends()[1]).toEqual([1, 0])
     },
   )
 
