@@ -89,4 +89,4 @@ cd src-tauri && cargo nextest run -p agaric -E 'test(mcp::)'
 
 ## Windows
 
-`#[cfg(windows)]` arms (named pipes in `mod.rs`, `server.rs` and `bin/agaric-mcp.rs`) are not compiled on Linux and only `release.yml` builds Windows, so a broken arm surfaces at tag time. After changing one arm, change its siblings too.
+`#[cfg(windows)]` arms (named pipes in `mod.rs`, `server.rs` and `bin/agaric-mcp.rs`) are not compiled on Linux, and no pull request builds Windows: a broken arm surfaces in the weekly `desktop-boot` lane or at tag time. After changing one arm, change its siblings too.
