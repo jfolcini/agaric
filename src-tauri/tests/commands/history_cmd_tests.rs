@@ -1266,8 +1266,10 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                    WHERE b.id = ol.block_id AND b.deleted_at IS NOT NULL
                        AND b.block_type = 'content' AND TRIM(COALESCE(b.content, '')) = ''
                        AND NOT EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
-                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id AND e.created_at >= ?2
-                           AND e.op_type NOT IN ('create_block', 'delete_block'))))
+                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id
+                           AND (e.created_at < ?2 OR e.op_type NOT IN ('create_block', 'delete_block')))
+                       AND b.id NOT IN (SELECT COALESCE(json_extract(m.payload, '$.new_parent_id'),
+                           json_extract(m.payload, '$.parent_id'), '') FROM op_log m WHERE m.created_at >= ?2)))
                AND NOT EXISTS (SELECT 1 FROM op_log r
                    WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND (
                    WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0
@@ -1337,7 +1339,7 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         for seek in [
             "SEARCH ol USING INDEX idx_op_log_block_created (block_id=? AND created_at>?)",
             "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
-            "SEARCH e USING INDEX idx_op_log_block_created (block_id=? AND created_at>?)",
+            "SEARCH e USING INDEX idx_op_log_block_created (block_id=?)",
             "SEARCH r USING INDEX idx_op_log_reverses \
              (reverses_device_id=? AND reverses_seq=?)",
             "SEARCH n USING INDEX idx_op_log_reverses \
