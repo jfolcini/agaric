@@ -994,6 +994,24 @@ pub async fn delete_block_inner(
     })
 }
 
+/// [`delete_block_inner`] of a blank block the user left behind. The app tidies
+/// it away unasked, so its op is [`Actor::Housekeeping`]'s, and the positional
+/// undo passes over it and over the block's create.
+#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
+pub async fn delete_leaked_block_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    block_id: BlockId,
+) -> Result<DeleteResponse, AppError> {
+    let context = ActorContext {
+        actor: Actor::Housekeeping,
+        request_id: format!("delete-leaked-block:{}", crate::db::now_ms()),
+    };
+    let delete = delete_block_inner(pool, device_id, materializer, block_id);
+    ACTOR.scope(context, delete).await
+}
+
 /// What [`delete_block_in_tx`] hands its caller for the post-commit FTS
 /// removal and the response.
 pub(crate) struct DeleteInTx {
@@ -2557,6 +2575,23 @@ pub async fn delete_block(
     block_id: BlockId,
 ) -> Result<WithOps<DeleteResponse>, AppError> {
     capture_op_refs(delete_block_inner(
+        ctx.pool(),
+        ctx.device_id(),
+        ctx.materializer(),
+        block_id,
+    ))
+    .await
+    .map_err(sanitize_internal_error)
+}
+
+/// Tauri command: tidy away a blank block the user left behind. Delegates to
+/// [`delete_leaked_block_inner`]; answers as [`delete_block`] does.
+#[tauri::command]
+pub async fn delete_leaked_block(
+    ctx: State<'_, WriteCtx>,
+    block_id: BlockId,
+) -> Result<WithOps<DeleteResponse>, AppError> {
+    capture_op_refs(delete_leaked_block_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),

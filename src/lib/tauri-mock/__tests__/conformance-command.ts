@@ -95,6 +95,11 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['deleted_at', 'descendants_affected'],
     lists: ['affected_page_ids'],
   },
+  delete_leaked_block: {
+    idKey: 'block_id',
+    attrs: ['deleted_at', 'descendants_affected'],
+    lists: ['affected_page_ids'],
+  },
   purge_block: { idKey: 'block_id', attrs: ['purged_count'], lists: [] },
   // The undo family all answer `UndoResult`, singly or in a list, so
   // they share one shape. `UndoResult` carries two `OpRef`s and the two

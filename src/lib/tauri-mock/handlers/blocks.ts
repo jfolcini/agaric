@@ -11,7 +11,14 @@
 
 import { readPastedText } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8, isBase64UrlNoPad, utf8ToBase64Url } from '@/lib/base64url'
-import type { AppError, MovedBlocks, PasteInput, PasteSplice, WithOps } from '@/lib/bindings'
+import type {
+  AppError,
+  DeleteResponse,
+  MovedBlocks,
+  PasteInput,
+  PasteSplice,
+  WithOps,
+} from '@/lib/bindings'
 import { INLINE_PROPERTY_RESERVED_KEYS } from '@/lib/inline-property-parse'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -71,6 +78,7 @@ import {
   blocks,
   fakeId,
   keptLinkKinds,
+  opLog,
   pageAliases,
   properties,
   propertyDefs,
@@ -1972,6 +1980,16 @@ export const blocksHandlers = {
     }
   },
 
+  // `delete_leaked_block_inner`: the same delete, its op the app's own.
+  delete_leaked_block: (args): WithOps<DeleteResponse> => {
+    const blockId = (args as Record<string, unknown>)['blockId'] as string
+    const deleted = blocksHandlers.delete_block({ blockId })
+    for (const op of opLog) {
+      if (deleted.op_refs.some((ref) => ref.seq === op.seq)) op.origin = 'housekeeping'
+    }
+    return deleted
+  },
+
   // Batch soft-delete (mirror of `delete_block`'s
   // cascade). The backend version walks descendants via a recursive
   // CTE seeded from every root; here we approximate that by walking
@@ -2564,6 +2582,7 @@ export const blocksHandlers = {
   | 'paste_blocks'
   | 'edit_block'
   | 'delete_block'
+  | 'delete_leaked_block'
   | 'delete_blocks_by_ids'
   | 'restore_block'
   | 'purge_block'

@@ -2684,6 +2684,9 @@ async fn undo_group_size(
              ) \
                AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0 \
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
+               AND NOT (ol.op_type = 'create_block' AND EXISTS (SELECT 1 FROM op_log tidied \
+                   WHERE tidied.block_id = ol.block_id AND tidied.op_type = 'delete_block' \
+                   AND tidied.origin = 'housekeeping')) \
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
                    AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1 \
@@ -2841,9 +2844,12 @@ pub async fn undo_page_group_inner(
 /// - **That probe gated on `delete_attachment`**: ungated it would
 ///   admit a rename whose row a later delete removed, and that rename's
 ///   reverse is a silent zero-row update that spends a Ctrl+Z.
-/// - **The `origin` allow-list**: the boot sweep's `housekeeping`
-///   deletes are the newest ops at boot, and the first Ctrl+Z would resurrect
-///   them; an allow-list so a future non-user origin stays out until chosen.
+/// - **The `origin` allow-list**: a `housekeeping` delete (the boot sweep's, or
+///   of a blank block the user left behind) can be the newest op, and a Ctrl+Z
+///   would resurrect the block; an allow-list so a future non-user origin stays
+///   out until chosen.
+/// - **No create of a block such a delete took**: taking it back would change
+///   nothing the user sees.
 /// - **No birth ops**: the root's `create_block` and first
 ///   `set_property(space)` push no frontend undo entry, and reversing them
 ///   trashes the open page or takes back nothing. "First" counts
@@ -2897,6 +2903,9 @@ async fn enumerate_undo_group_in_tx(
              )
                AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
+               AND NOT (ol.op_type = 'create_block' AND EXISTS (SELECT 1 FROM op_log tidied
+                   WHERE tidied.block_id = ol.block_id AND tidied.op_type = 'delete_block'
+                   AND tidied.origin = 'housekeeping'))
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
                    AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1

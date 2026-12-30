@@ -567,7 +567,8 @@ export function createReducers({
         const turn = inTurn([savesOf(removedIds)])
         if (turn) await turn
         // Released before the rollback, which may load.
-        const resp = await retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
+        const del = undoable ? commands.deleteBlock : commands.deleteLeakedBlock
+        const resp = await retryOnPoolBusy(() => del(blockId).then(unwrap))
           .catch((err: unknown) => {
             // An undo that crossed this delete took the block first: nothing is left to delete, or
             // to undo. The one other such refusal is of a space, which no page holds.

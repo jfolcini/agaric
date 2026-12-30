@@ -525,6 +525,7 @@ const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
   },
   edit_block: echoEditBlock,
   delete_block: (args) => deleteResp(argBlockId(args)),
+  delete_leaked_block: (args) => deleteResp(argBlockId(args)),
   delete_blocks_by_ids: (args) => ({
     deleted_count: (args['blockIds'] as string[] | undefined)?.length ?? 0,
     affected_page_ids: [],
@@ -5755,24 +5756,26 @@ describe('BlockTree Enter creates new sibling block', () => {
 
   // Backspace on the new block before its create answers: the delete
   // waits for the create, and focus has already left the block, so the
-  // focus-leave cleanup must not send a second `delete_block` for it.
+  // focus-leave cleanup must not send a second delete for it.
   it('Backspace before the create answers deletes the new block once, without a toast', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'A', content: 'First block' })], loading: false })
     useBlockStore.setState({ focusedBlockId: 'A' })
     const createAnswer = deferred<void>()
     const deleted = new Set<string>()
+    // As the backend does: a second delete of the same block is refused.
+    const deleteOnce = (args: Record<string, unknown>) => {
+      const id = argBlockId(args)
+      if (deleted.has(id)) throw new Error(`block ${id} is already deleted`)
+      deleted.add(id)
+      return deleteResp(id)
+    }
     stubBlockTree({
       create_block: async (args) => {
         await createAnswer.promise
         return withOps(makeBlockRow({ id: argBlockId(args), content: '' }))
       },
-      // As the backend does: a second delete of the same block is refused.
-      delete_block: (args) => {
-        const id = argBlockId(args)
-        if (deleted.has(id)) throw new Error(`block ${id} is already deleted`)
-        deleted.add(id)
-        return deleteResp(id)
-      },
+      delete_block: deleteOnce,
+      delete_leaked_block: deleteOnce,
     })
 
     renderBlockTree()
@@ -5803,9 +5806,9 @@ describe('BlockTree Enter creates new sibling block', () => {
     await waitFor(() => {
       expect(deleted).toEqual(new Set([newId]))
     })
-    expect(
-      mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'delete_block').map(([, args]) => args),
-    ).toEqual([{ blockId: newId }])
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => /^delete_(leaked_)?block$/.test(cmd))).toEqual(
+      [['delete_block', { blockId: newId }]],
+    )
     expect(vi.mocked(toast.error)).not.toHaveBeenCalledWith('Failed to delete block')
   })
 
@@ -5856,9 +5859,9 @@ describe('BlockTree Enter creates new sibling block', () => {
       useBlockStore.setState({ focusedBlockId: 'A' })
     })
 
-    // Verify delete_block was called to clean up the empty block
+    // Verify delete_leaked_block was called to clean up the empty block
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: newId })
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: newId })
     })
   })
 
@@ -5918,13 +5921,13 @@ describe('BlockTree Enter creates new sibling block', () => {
     // Now change focus away from the non-empty just-created block. The
     // cleanup useEffect runs synchronously after commit; wrap the focus
     // change in act(async) so React commits + chained microtasks settle
-    // deterministically before asserting absence of delete_block.
+    // deterministically before asserting absence of delete_leaked_block.
     await act(async () => {
       useBlockStore.setState({ focusedBlockId: 'A' })
     })
 
-    // Verify delete_block was NOT called (block has content)
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', {
+    // Verify delete_leaked_block was NOT called (block has content)
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', {
       blockId: newId,
     })
   })
@@ -6034,7 +6037,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       const { probe, write } = order()
       expect(write).toBeGreaterThanOrEqual(0)
       expect(probe).toBeGreaterThan(write)
-      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'NEW' })
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'NEW' })
       expect(pageStore.getState().blocksById.get('NEW')?.content).toBe('')
     })
 
@@ -6054,7 +6057,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       })
       await act(async () => {})
 
-      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'NEW' })
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'NEW' })
       expect(pageStore.getState().blocksById.get('NEW')?.content).toBe('context:: home')
     })
   })
@@ -6079,9 +6082,9 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
 
     // The delete goes through the store's `remove` action, whose IPC is
-    // `delete_block` — the op-emitting path, not a store poke.
+    // `delete_leaked_block` — the op-emitting path, not a store poke.
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'STRANDED' })
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'STRANDED' })
     })
     await waitFor(() => {
       expect(pageStore.getState().blocksById.has('STRANDED')).toBe(false)
@@ -6162,7 +6165,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'STRANDED' })
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'STRANDED' })
     })
     // Focus stays where the user put it, and the surviving block is not
     // re-created, re-edited or re-positioned by the cleanup.
@@ -6185,7 +6188,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       useBlockStore.setState({ focusedBlockId: null })
     })
 
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'ONLY' })
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'ONLY' })
     expect(pageStore.getState().blocksById.has('ONLY')).toBe(true)
   })
 
@@ -6213,7 +6216,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       useBlockStore.setState({ focusedBlockId: 'A' })
     })
 
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'STRANDED' })
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'STRANDED' })
   })
 
   /** The block Enter made, as the store holds it. */
@@ -6250,7 +6253,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       expect.objectContaining({ blockId: madeBlock()?.id, content: '', index: 0 }),
     )
     expect(mockedInvoke).not.toHaveBeenCalledWith('split_block', expect.anything())
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', expect.anything())
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', expect.anything())
   })
 
   it('keeps a line Enter emptied when focus leaves it DURING the create round trip', async () => {
@@ -6297,7 +6300,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
     await act(async () => {})
 
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'SRC' })
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'SRC' })
     expect(pageStore.getState().blocksById.get('SRC')?.content).toBe('')
   })
 
@@ -6338,7 +6341,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
     await act(async () => {})
 
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'TARGET' })
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'TARGET' })
     expect(pageStore.getState().blocksById.has('TARGET')).toBe(true)
 
     // … so "Insert query" still has a block to write the expression into.
@@ -6375,7 +6378,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'TARGET' })
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'TARGET' })
     })
   })
 
@@ -6402,7 +6405,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     await act(async () => {})
 
     // The recording is saved onto TARGET after the dialog took focus.
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'TARGET' })
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'TARGET' })
     expect(pageStore.getState().blocksById.has('TARGET')).toBe(true)
   })
 
@@ -6429,7 +6432,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
     await act(async () => {})
 
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'TARGET' })
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'TARGET' })
     expect(pageStore.getState().blocksById.has('TARGET')).toBe(true)
   })
 
@@ -6459,7 +6462,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       await leaveForLayer()
       await closeLayer()
       await waitFor(() => {
-        expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+        expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'B' })
       })
     })
 
@@ -6468,7 +6471,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       unmount()
       await closeLayer()
       await waitFor(() => {
-        expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+        expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'B' })
       })
     })
 
@@ -6480,14 +6483,14 @@ describe('BlockTree leaked-empty-block cleanup', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('get_properties', { blockId: 'B' })
       })
       await act(async () => {})
-      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'B' })
     })
 
     it('stays on a page too long to show whole', async () => {
       await leaveForLayer(12_345)
       await closeLayer()
       expect(mockedInvoke).not.toHaveBeenCalledWith('get_properties', { blockId: 'B' })
-      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'B' })
     })
   })
 
@@ -6519,7 +6522,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_leaked_block', { blockId: 'B' })
     })
   })
 
@@ -6541,7 +6544,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
         useBlockStore.setState({ focusedBlockId: null })
       })
 
-      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'STRANDED' })
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_leaked_block', { blockId: 'STRANDED' })
     } finally {
       spy.mockRestore()
     }
