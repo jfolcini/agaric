@@ -522,5 +522,6 @@ test.describe('ImageLightbox on a phone @attachments @mobile', () => {
     expect(after.width / before.width).toBeCloseTo(2.5, 1)
     expect(after.x).toBeCloseTo(before.x, 2)
     expect(after.y).toBeCloseTo(before.y, 2)
+    await expect(page.getByTestId('lightbox-zoom-badge')).toHaveCount(0)
   })
 })

@@ -213,7 +213,8 @@ export function ImageLightbox({
           </div>
         )}
 
-        {!imgError && zoomed && (
+        {/* It names keys, and on a phone it would lie over the counter. */}
+        {!imgError && zoomed && !isTouch && (
           <span
             className="absolute top-4 left-4 rounded-md bg-black/60 px-2 py-1 text-xs text-white/80"
             data-testid="lightbox-zoom-badge"

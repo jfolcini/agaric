@@ -435,7 +435,7 @@ export function PdfViewerDialog({
       }
     }
 
-    // Body catches every failure into `setError`, so this cannot reject.
+    // Body catches every failure into `setFailed`, so this cannot reject.
     void loadPdf()
 
     return () => {

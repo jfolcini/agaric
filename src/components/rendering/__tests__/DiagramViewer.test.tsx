@@ -114,10 +114,13 @@ describe('DiagramViewer', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
+        seen: () => void
         constructor(seen: () => void) {
-          turned = seen
+          this.seen = seen
         }
-        observe() {}
+        observe() {
+          turned = this.seen
+        }
         unobserve() {}
         disconnect() {}
       },

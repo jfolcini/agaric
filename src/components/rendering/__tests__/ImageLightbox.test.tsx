@@ -217,7 +217,7 @@ describe('ImageLightbox', () => {
     expect(onDownload).toHaveBeenCalledTimes(1)
   })
 
-  // Prev/next/open-Download buttons use the canonical focus-ring-visible
+  // Prev/next/Download buttons use the canonical focus-ring-visible
   // utility, not the legacy 2px ring.
   it('#1092: nav + Download buttons use focus-ring-visible (no legacy 2px ring)', () => {
     renderLightbox({ onDownload: vi.fn() })
