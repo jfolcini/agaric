@@ -280,6 +280,28 @@ export const shortcuts: Record<string, string> = {
   'keyboard.syntax.properties': 'Block properties',
   'keyboard.syntax.underline': 'Underline',
 
+  // Translators: The keys of a keyboard as printed on one for this language, drawn in every shortcut
+  // ("Strg+Umschalt+F" in German). esc = Escape where there is little room. click = a press of the
+  // mouse button in "Ctrl+Click". In Settings › Keyboard the user types these names.
+  'keyName.ctrl': 'Ctrl',
+  'keyName.shift': 'Shift',
+  'keyName.enter': 'Enter',
+  'keyName.escape': 'Escape',
+  'keyName.esc': 'Esc',
+  'keyName.space': 'Space',
+  'keyName.backspace': 'Backspace',
+  'keyName.delete': 'Delete',
+  'keyName.insert': 'Insert',
+  'keyName.home': 'Home',
+  'keyName.end': 'End',
+  'keyName.pageUp': 'Page Up',
+  'keyName.pageDown': 'Page Down',
+  'keyName.arrowUp': 'Arrow Up',
+  'keyName.arrowDown': 'Arrow Down',
+  'keyName.arrowLeft': 'Arrow Left',
+  'keyName.arrowRight': 'Arrow Right',
+  'keyName.click': 'Click',
+
   // Translators: Settings › Keyboard tab: intro text at the top, and the pencil button on each row
   // (tooltip and screen-reader label); {{action}} = an action label from this file,
   // e.g. "Toggle bold".
@@ -311,8 +333,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.noKey': 'No key',
 
   // Translators: Inline key-combination editor: input placeholder, format hint and error messages.
-  // Key names (Ctrl, Shift, E, F1-F24, Escape, Enter, Tab, Page Up, Arrow Up…) are what the user
-  // types, so keep them in English. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
+  // Key names (Ctrl, Shift, Escape, Page Up, Arrow Up…) are what the user types: write each as its
+  // `keyName.*` text above. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
   'keyboard.settings.typeNewBinding': 'Type new key binding...',
   'keyboard.settings.formatHint': 'Format: Ctrl + Shift + E',
   'keyboard.settings.emptyBinding': 'Key binding cannot be empty',

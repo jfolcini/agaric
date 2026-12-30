@@ -44,6 +44,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { localKeys, storedKeys } from '@/lib/keyboard-config/key-names'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
@@ -73,9 +74,9 @@ export function QuickCaptureRow(): React.ReactElement | null {
   )
 
   const handleEdit = useCallback(() => {
-    setDraft(shortcut)
+    setDraft(localKeys(shortcut, t))
     setEditing(true)
-  }, [shortcut])
+  }, [shortcut, t])
 
   const handleCancel = useCallback(() => {
     setDraft('')
@@ -83,7 +84,8 @@ export function QuickCaptureRow(): React.ReactElement | null {
   }, [])
 
   const handleSave = useCallback(async () => {
-    const next = draft.trim()
+    // An accelerator has no spaces: `Ctrl+PageUp`.
+    const next = storedKeys(draft, t).replaceAll(' ', '')
     if (next.length === 0 || next === shortcut) {
       setEditing(false)
       return
