@@ -99,6 +99,7 @@ function frontendReport(dir) {
     } catch {
       continue // Truncated: a missing report, which `reports` then falls short by.
     }
+    if (report.files === undefined) throw new Error(`${join(dir, path)} has no "files"`)
     reports++
     const module = basename(dirname(path))
     for (const [file, { source, mutants: all }] of Object.entries(report.files)) {

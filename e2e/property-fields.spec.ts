@@ -405,7 +405,9 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     expect(await stored(page, 'memo')).toBe('call back')
   })
 
-  test('a chip renamed by keys keeps the focus under its new name', async ({ page }) => {
+  test('a chip renamed by keys keeps the focus under its new name, twice in a row', async ({
+    page,
+  }) => {
     await set(page, 'memo', { value_text: 'call back' })
     await open(page)
     await chipName(page, 'Memo').focus()
@@ -416,6 +418,15 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await page.keyboard.press('Enter')
     await expect(chipName(page, 'Note')).toBeFocused()
     expect(await stored(page, 'note')).toBe('call back')
+
+    // At once again, by the same keys.
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'Rename property', exact: true })).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('hint')
+    await page.keyboard.press('Enter')
+    await expect(chipName(page, 'Hint')).toBeFocused()
+    expect(await stored(page, 'hint')).toBe('call back')
   })
 
   test('page mode stays where it was scrolled to after a chip’s edit', async ({ page }) => {

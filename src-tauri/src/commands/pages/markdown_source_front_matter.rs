@@ -52,10 +52,14 @@ pub(super) struct FrontMatterEdit {
     to: FrontMatter,
     /// Each of `to`'s keys as it was typed, and its line.
     typed: HashMap<String, (String, Option<usize>)>,
+    /// The lines of a merged file no page property is read from.
+    text: Vec<String>,
 }
 
 impl FrontMatterEdit {
-    /// `parsed`'s front matter as edited from `from`.
+    /// `parsed`'s front matter as edited from `from`. A merged file's lines
+    /// that are no property are kept for [`Self::take_refused`], where any
+    /// other save is refused.
     ///
     /// # Errors
     ///
@@ -66,33 +70,82 @@ impl FrontMatterEdit {
         parsed: &import::ParseOutput,
         from: FrontMatter,
         lines: &mut PropertyLines,
+        warnings: &mut Vec<String>,
     ) -> Result<Self, AppError> {
-        if let Some((line, why)) = &parsed.frontmatter_refusal {
+        let merges = lines.keeps_refused();
+        if let Some((line, why)) = parsed.frontmatter_refusal.as_ref().filter(|_| !merges) {
             return Err(at_line(Some(*line), AppError::validation(why.clone())));
         }
+        let mut text = parsed.frontmatter_text.clone();
         let mut to = FrontMatter::of(parsed);
         let mut typed = HashMap::new();
-        for (key, value) in &mut to.properties {
-            let line = parsed.frontmatter_lines.get(key.as_str()).copied();
-            let as_typed = key.clone();
-            if !from.properties.iter().any(|(held, _)| held == key) {
-                *key = lines.canonical_key(key);
+        for (as_typed, value) in std::mem::take(&mut to.properties) {
+            let line = parsed.frontmatter_lines.get(as_typed.as_str()).copied();
+            let held = from.properties.iter().any(|(held, _)| *held == as_typed);
+            let key = if held {
+                as_typed.clone()
+            } else {
+                lines.canonical_key(&as_typed)
+            };
+            if typed.contains_key(&key) {
+                let why = format!("`{key}` is written twice");
+                if !merges {
+                    return Err(at_line(line, AppError::validation(why)));
+                }
+                keep_line(&as_typed, &value, &why, &mut text, warnings);
+                continue;
             }
             if to.lists.contains(&as_typed) {
                 lines.note_list(HeldBy::FrontMatter, key.clone(), value.clone());
             }
-            if typed.insert(key.clone(), (as_typed, line)).is_some() {
-                let why = format!("`{key}` is written twice");
-                return Err(at_line(line, AppError::validation(why)));
-            }
+            typed.insert(key.clone(), (as_typed, line));
+            to.properties.push((key, value));
         }
-        Ok(Self { from, to, typed })
+        Ok(Self {
+            from,
+            to,
+            typed,
+            text,
+        })
     }
 
-    /// The property values the buffer writes, whose ref values the save
-    /// resolves.
-    pub(super) fn values(&self) -> &[(String, String)] {
-        &self.to.properties
+    /// The property values the buffer writes and those it was edited from,
+    /// whose ref values the save resolves.
+    pub(super) fn values(&self) -> impl Iterator<Item = &(String, String)> {
+        self.to.properties.iter().chain(&self.from.properties)
+    }
+
+    /// Take out of a merged file's front matter each value its property
+    /// refuses, and return those lines and the ones that are no property as the
+    /// text of a block, or `None` when there are none ([`front_matter_block`]).
+    /// The property keeps the value the page holds ([`keep_refused`]).
+    pub(super) fn take_refused(
+        &mut self,
+        lines: &PropertyLines,
+        warnings: &mut Vec<String>,
+    ) -> Option<import::ParsedBlock> {
+        let (from, text) = (&self.from, &mut self.text);
+        self.to.properties.retain_mut(|(key, value)| {
+            let held = from.properties.iter().find(|(held, _)| held == key);
+            let held = held.map(|(_, held)| held);
+            if value.trim().is_empty() || held == Some(value) {
+                return true;
+            }
+            let by = HeldBy::FrontMatter;
+            let refused = lines.read(by, key, value).err();
+            if let Some(reason) = &refused {
+                keep_line(key, value, reason, text, warnings);
+            }
+            match held {
+                Some(held) if refused.is_some() || lines.read_alike(by, key, held, value) => {
+                    value.clone_from(held);
+                }
+                None if refused.is_some() => return false,
+                _ => {}
+            }
+            true
+        });
+        front_matter_block(text)
     }
 
     /// The property writes: each value the buffer changed that the page does
@@ -153,6 +206,20 @@ impl FrontMatterEdit {
         }
         Ok(changes)
     }
+}
+
+/// Add the front matter line of `key` to `text`, the lines kept as text, with
+/// the warning that says `why`.
+fn keep_line(
+    key: &str,
+    value: &str,
+    why: &str,
+    text: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) {
+    let line = format!("{key}: {value}");
+    warnings.push(format!("front matter `{line}` was kept as text: {why}"));
+    text.push(line);
 }
 
 /// `front`'s properties that hold a value, by key.

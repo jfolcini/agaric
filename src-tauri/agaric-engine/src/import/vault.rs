@@ -54,12 +54,37 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The parts of a page title's path, a folder each but the last. The slashes
+/// of an address (`https://…`) separate none, as in the frontend's `pathParts`.
+pub fn title_parts(title: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut from = 0;
+    for (at, _) in title.match_indices('/') {
+        let (before, after) = title.split_at(at);
+        if before.ends_with(":/") || (before.ends_with(':') && after.starts_with("//")) {
+            continue;
+        }
+        parts.push(before.split_at(from).1);
+        from = at + 1;
+    }
+    parts.push(title.split_at(from).1);
+    parts
+}
+
+/// The folder a page titled `title` is in, `""` at the top.
+pub fn title_folder(title: &str) -> &str {
+    let own_name = title_parts(title).pop().unwrap_or_default();
+    let folder = title.strip_suffix(own_name).unwrap_or_default();
+    folder.strip_suffix('/').unwrap_or_default()
+}
+
 /// The `/`-separated `path` read from the folder `dir`, both relative to the
 /// vault root: empty and `.` segments dropped and each `..` climbing one
-/// folder. `None` when a `..` would climb above the vault root.
+/// folder. `None` when a `..` would climb above the vault root. `dir` is the
+/// folder of a page title, so an address in it is one folder ([`title_parts`]).
 pub fn resolve_vault_path(dir: &str, path: &str) -> Option<String> {
     let mut segments: Vec<&str> = Vec::new();
-    for segment in dir.split('/').chain(path.split('/')) {
+    for segment in title_parts(dir).into_iter().chain(path.split('/')) {
         match segment {
             "" | "." => {}
             ".." => {

@@ -174,7 +174,7 @@ function headingAtSelection(state: EditorState): HeadingMarker[] {
  * Left to right, the markers sharing a position as the serializer writes
  * them: a heading's `#` run, closes innermost first, then opens outermost
  * first. Emphasis is written inside a link's brackets, so a link is the
- * outermost; code (-1), which no other mark can be on, is the innermost.
+ * outermost; code (-1) is the innermost.
  */
 const NESTING: readonly string[] = [...MARK_ORDER, 'link']
 const HEADING_ORDER = 0

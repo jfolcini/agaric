@@ -2,8 +2,7 @@
  * ProseMirror JSON node builders — test-only helpers.
  *
  * Originally lived in `src/editor/types.ts`; moved here so the production
- * type module stays focused on type declarations. The single production
- * consumer (`pmEndOfFirstBlock`) remains in `types.ts`.
+ * type module stays focused on type declarations.
  */
 
 import type {

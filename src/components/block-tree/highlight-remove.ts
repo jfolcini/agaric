@@ -137,8 +137,11 @@ export async function removeHighlight(
     }
     const saves = [...ends].map(([part, text]) => save(part, text))
     const onFirstPage = pages[0]?.store.getState().blocksById
-    const left = [...ends].find(([end, text]) => text !== null && onFirstPage?.has(end.block.id))
-    if (left?.[1] != null) putCaret({ id: left[0].block.id, content: left[1], pos: left[0].from })
+    const left = [...ends].find(
+      (end): end is [HighlightedPart, string] =>
+        end[1] !== null && onFirstPage?.has(end[0].block.id) === true,
+    )
+    if (left !== undefined) putCaret({ id: left[0].block.id, content: left[1], pos: left[0].from })
     else if (gone.size > 0) putCaret(gone)
     saved = !(await Promise.all(saves)).includes(false)
     const between = pages.map(({ store }) => {

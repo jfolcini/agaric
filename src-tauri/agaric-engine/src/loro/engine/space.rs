@@ -184,7 +184,8 @@ impl LoroEngine {
         Ok(!back.is_empty())
     }
 
-    /// Whether `page` is a day of the journal with no text and no file on it.
+    /// Whether `page` is titled like a day of the journal and has no text and no file on it. One
+    /// the user made reads the same as one the journal made.
     fn is_blank_day(&self, page: TreeID) -> bool {
         let text = |id: &str| {
             self.read_block_content(id)
