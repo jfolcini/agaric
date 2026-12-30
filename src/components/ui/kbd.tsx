@@ -7,6 +7,7 @@
  * (`⌘⇧↑`, the catalog's `Ctrl` being the platform's mod key); elsewhere they
  * are words joined by `+` (`Ctrl+Shift+↑`). Arrow keys are glyphs everywhere,
  * and the other keys' names are the app's language's (`key-names.ts`).
+ * An action without a key (`''`) draws nothing.
  *
  * The keycap carries its own background and foreground (`bg-background
  * text-foreground border-border`) so it stays legible on a selected
@@ -47,8 +48,15 @@ export type KbdProps = Omit<React.ComponentProps<'kbd'>, 'children' | 'ref'> &
     keys: string
   }
 
-export function Kbd({ keys, size, tone, className, ...props }: KbdProps): React.ReactElement {
+export function Kbd({
+  keys,
+  size,
+  tone,
+  className,
+  ...props
+}: KbdProps): React.ReactElement | null {
   const { t } = useTranslation()
+  if (keys === '') return null
   const alternatives = keys.split(' / ').map((chord) => formatChord(chord, t))
   if (alternatives.length === 1) {
     return (

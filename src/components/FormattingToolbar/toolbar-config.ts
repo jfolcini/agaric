@@ -293,7 +293,7 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
  * indenting is an outliner's most frequent structural action. Ranked just below
  * the TODO toggle (80), so a bar with room for only some of them keeps TODO, but
  * above it and Turn into (94) beside a Block actions button, whose menu holds
- * both: a phone 320 px wide then has room for the two, not for one of them.
+ * those: a phone 320 px wide then has room for the two, not for one of them.
  */
 export function createIndentButtons(
   onIndent: () => void,
@@ -353,15 +353,16 @@ export function createDateButtons(): ToolbarButtonConfig[] {
 
 /**
  * The Task group's own buttons: the state toggle leads it, Properties ends it, and
- * `buildToolbarItems` sets the priority cycle and the Date menu between them.
+ * `buildToolbarItems` sets the priority cycle and the Date menu between them. Beside a
+ * Block actions button the toggle ranks just above Turn into (94): one tap against a menu.
  */
-export function createTaskButtons(): ToolbarButtonConfig[] {
+export function createTaskButtons(hasBlockMenu = false): ToolbarButtonConfig[] {
   return [
     {
       icon: CheckSquare,
       label: 'toolbar.todoToggle',
       tip: 'toolbar.todoToggleTip',
-      priority: 80,
+      priority: hasBlockMenu ? 94.5 : 80,
       action: () => dispatchBlockCommand('TOGGLE_TODO_STATE'),
     },
     {

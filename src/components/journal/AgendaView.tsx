@@ -3,7 +3,7 @@
  */
 
 import type React from 'react'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { AgendaFilter } from '@/components/agenda/AgendaFilterBuilder'
 import { AgendaResults } from '@/components/agenda/AgendaResults'
@@ -80,13 +80,18 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   // ── Agenda filter, sort and group state (persisted in localStorage) ──
   const {
-    filters: agendaFilters,
+    filters: chosenFilters,
     setFilters: setAgendaFilters,
     groupBy: agendaGroupBy,
     sortBy: agendaSortBy,
     setGroupBy: setAgendaGroupBy,
     setSortBy: setAgendaSortBy,
   } = useAgendaPreferences(currentSpaceId)
+  // One whose last value was just cleared asks nothing: its chip goes when its choices close.
+  const agendaFilters = useMemo(
+    () => chosenFilters.filter((f) => f.values.length > 0),
+    [chosenFilters],
+  )
   const [filteredBlocks, setFilteredBlocks] = useState<BlockRow[]>([])
   const [agendaLoading, setAgendaLoading] = useState(false)
   // A swallowed initial-query failure (logged + empty results) would look
@@ -244,7 +249,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
               lives here so it sits above the filter/sort bar in the outlet. */}
             <FeaturePageHeader title={t('journal.agendaTab')} large />
             <AgendaFilterBuilder
-              filters={agendaFilters}
+              filters={chosenFilters}
               onFiltersChange={setAgendaFilters}
               trailing={
                 <AgendaSortGroupControls

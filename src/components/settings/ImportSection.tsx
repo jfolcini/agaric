@@ -349,8 +349,8 @@ export function ImportSection(): React.ReactElement {
     [t],
   )
 
-  // Name of the space an import lands in, for the target label below the
-  // controls: a run's own space, else the active one (without one, the not-ready
+  // Name of the space an import lands in, for the target label under the
+  // title: a run's own space, else the active one (without one, the not-ready
   // hint shows instead).
   const targetSpaceId = importing ? runSpaceId : currentSpaceId
   const targetSpaceName = availableSpaces.find((s) => s.id === targetSpaceId)?.name
@@ -369,6 +369,12 @@ export function ImportSection(): React.ReactElement {
           {t('data.importTitle')}
         </CardTitle>
         <CardDescription>{t('data.importDesc')}</CardDescription>
+        {/* Without a space the not-ready hint shows instead. */}
+        {targetSpaceName !== undefined && (
+          <CardDescription data-testid="import-target-space">
+            {t('data.importTargetSpace', { name: targetSpaceName })}
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
@@ -553,14 +559,6 @@ export function ImportSection(): React.ReactElement {
           >
             {t('data.importCancelButton')}
           </Button>
-        )}
-        {/* #1927 — surface the import target so the destination space is
-            never silent. Only meaningful once a space is active (the
-            not-ready hint covers the null case). */}
-        {targetSpaceName !== undefined && (
-          <p className="text-xs text-muted-foreground mt-2" data-testid="import-target-space">
-            {t('data.importTargetSpace', { name: targetSpaceName })}
-          </p>
         )}
         {currentSpaceId == null && (
           // Visible inline hint on the

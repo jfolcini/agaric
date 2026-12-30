@@ -120,11 +120,19 @@ describe('DayTaskList', () => {
   it('draws 50 tasks, then 50 more on demand', async () => {
     const user = userEvent.setup()
     const tasks = Array.from({ length: 100 }, (_, i) => placed(`T${i}`))
+    const onNavigateToPage = vi.fn()
     const { rerender } = render(
-      <DayTaskList label="No date" titles={TITLES} tasks={[...tasks, placed('LAST')]} />,
+      <DayTaskList
+        label="No date"
+        titles={TITLES}
+        tasks={[...tasks, placed('LAST')]}
+        onNavigateToPage={onNavigateToPage}
+      />,
     )
     expect(screen.getAllByTestId('day-task')).toHaveLength(50)
-    await user.click(screen.getByRole('button', { name: /load more/i }))
+    screen.getByRole('button', { name: /load more/i }).focus()
+    await user.keyboard('{Enter}')
+    expect(onNavigateToPage).not.toHaveBeenCalled()
     expect(screen.getAllByTestId('day-task')).toHaveLength(100)
     rerender(<DayTaskList label="No date" titles={TITLES} tasks={tasks} />)
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
