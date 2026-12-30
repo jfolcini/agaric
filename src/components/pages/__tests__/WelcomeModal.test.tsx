@@ -145,7 +145,7 @@ const exampleOutline = (today: string, touch = false): string[] => [
   touch
     ? '    Swipe right to move a line in, left to move it back.'
     : '    Tab moves a line in, Shift+Tab moves it back.',
-  '  Type / to add anything: a heading, a table, a photo.',
+  '  On a new line, type / to add anything: a heading, a table, a photo.',
   '  This is a link: [[Ideas]]. Type [[ to make your own.',
   '  Tags gather lines from everywhere: #[example].',
   touch

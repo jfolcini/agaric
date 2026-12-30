@@ -253,6 +253,66 @@ describe('positioning', () => {
     renderer.onExit()
   })
 
+  it('closes, and its plugin with it, once its line has scrolled out of view', async () => {
+    const dispatch = vi.fn()
+    const area = document.createElement('div')
+    area.dataset['slot'] = 'scroll-area-viewport'
+    area.getBoundingClientRect = () => new DOMRect(0, 50, VIEW_W, 400)
+    const dom = document.createElement('div')
+    area.append(dom)
+    let lineTop = 60
+    const editor = {
+      view: {
+        dom,
+        isDestroyed: false,
+        coordsAtPos: () => ({ left: 100, top: lineTop, bottom: lineTop + 20 }),
+        dispatch,
+      },
+      state: { tr: { setMeta: vi.fn() } },
+    }
+    const key = new PluginKey('scrolled')
+    const renderer = createSuggestionRenderer(undefined, key)
+    renderer.onStart(props(editor))
+    await layoutChange()
+    expect(popupEl()).toBeInTheDocument()
+
+    // Half of it is still there.
+    lineTop = 40
+    await layoutChange()
+    expect(popupEl()).toBeInTheDocument()
+
+    lineTop = 30
+    await layoutChange()
+    expect(popupEl()).toBeNull()
+    expect(editor.state.tr.setMeta).toHaveBeenCalledWith(key, { exit: true })
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    renderer.onExit()
+  })
+
+  it('stays while its line has yet to be scrolled into view', async () => {
+    const area = document.createElement('div')
+    area.dataset['slot'] = 'scroll-area-viewport'
+    area.getBoundingClientRect = () => new DOMRect(0, 50, VIEW_W, 400)
+    const dom = document.createElement('div')
+    area.append(dom)
+    const renderer = createSuggestionRenderer()
+    renderer.onStart(
+      props({ view: { dom, coordsAtPos: () => ({ left: 100, top: 500, bottom: 520 }) } }),
+    )
+    await layoutChange()
+    expect(popupEl()).toBeInTheDocument()
+    renderer.onExit()
+  })
+
+  it('leaves the caret where it is when pressed beside a row', () => {
+    const renderer = createSuggestionRenderer()
+    renderer.onStart(props(editorWith(() => ({ left: 100, top: 80, bottom: 100 }))))
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    popupEl().firstElementChild?.dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(true)
+    renderer.onExit()
+  })
+
   it('follows the trigger when the query wraps it onto the next line', () => {
     let lineTop = 80
     const editor = editorWith(() => ({ left: 900, top: lineTop, bottom: lineTop + 20 }))

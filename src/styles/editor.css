@@ -510,6 +510,51 @@
   color: var(--muted-foreground);
 }
 
+/* A task line in a quote or a callout, or after a block's first line: the view mode's checkbox
+ * (`TaskLineCheckbox`), to read only. A block's own state has a control beside the text. */
+.ProseMirror p[data-todo-state] {
+  position: relative;
+  padding-inline-start: calc(1em + 0.5rem);
+
+  &::before {
+    content: '';
+    position: absolute;
+    /* A box of the text's size, on the middle of the line; the sign in it is smaller. */
+    font-size: 0.75em;
+    width: calc(1em / 0.75);
+    height: calc(1em / 0.75);
+    top: calc((1lh - 1em) / 0.75 / 2);
+    inset-inline-start: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--task-checkbox, var(--muted-foreground));
+    border-radius: 4px;
+    color: var(--task-checkbox);
+    pointer-events: none;
+  }
+  &[data-todo-state='DOING'] {
+    --task-checkbox: var(--task-doing);
+    &::before {
+      content: '●';
+    }
+  }
+  &[data-todo-state='CANCELLED'] {
+    --task-checkbox: var(--task-cancelled);
+    &::before {
+      content: '✕';
+    }
+  }
+  &[data-todo-state='DONE'] {
+    --task-checkbox: var(--task-done);
+    &::before {
+      content: '✓';
+      background-color: var(--task-done);
+      color: var(--task-done-foreground);
+    }
+  }
+}
+
 /* Callout (typed blockquote) styles inside the editor.
  *
  * A callout is a blockquote carrying `data-callout-type` (set by the

@@ -1,4 +1,6 @@
 // @real-backend
+import { format, getDaysInMonth } from 'date-fns'
+
 import {
   deleteBlockViaContextMenu,
   expect,
@@ -52,13 +54,14 @@ test.describe('Journal view modes @editor @pages @journal @search', () => {
     // Click "Month" tab
     await page.getByRole('tab', { name: 'Monthly view' }).click()
 
-    // Monthly view renders a 6-week × 7-day grid of MonthlyDayCell
-    // (`role="gridcell"`) — replaced the DaySection list with a grid.
+    // The month's days, in whole weeks: four in a February that starts one, and up to six.
+    const today = new Date()
     const cells = page.locator('[role="gridcell"]')
-    await expect(cells.first()).toBeVisible()
+    await expect(cells.and(page.locator(`[data-date^="${format(today, 'yyyy-MM')}"]`))).toHaveCount(
+      getDaysInMonth(today),
+    )
     const count = await cells.count()
-    // 5 or 6 rows × 7 columns = 35 or 42 cells depending on month layout.
-    expect(count).toBeGreaterThanOrEqual(35)
+    expect(count % 7).toBe(0)
     expect(count).toBeLessThanOrEqual(42)
   })
 

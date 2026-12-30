@@ -64,10 +64,19 @@ import {
 import { matchSorter, rankings } from 'match-sorter'
 
 import type { PickerItem } from '@/editor/SuggestionList'
+import type { PropertyDefinition } from '@/lib/bindings'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { DATE_ICONS } from '@/lib/date-icons'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
+import {
+  FOLDED_RESERVED_KEYS,
+  foldPropertyKey,
+  isInlinePropertyKey,
+} from '@/lib/inline-property-parse'
 import type { RecentCommand } from '@/lib/preferences'
+import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { getPropertyKeys } from '@/lib/property-keys-cache'
+import { queryClient } from '@/lib/query-client'
 import type { TodoState } from '@/lib/task-states'
 
 /**
@@ -110,12 +119,13 @@ const TASK_SLASH_COMMAND_METADATA = {
   TODO: {
     order: 0,
     label: 'TODO — Mark as to-do',
-    aliases: ['task', 'checkbox', 'checklist'],
+    aliases: ['task', 'checkbox', 'checklist', 'later'],
     icon: Square,
   },
   DOING: {
     order: 1,
     label: 'DOING — Mark as in progress',
+    aliases: ['now'],
     icon: SquareDot,
   },
   DONE: {
@@ -136,12 +146,15 @@ const TASK_SLASH_COMMANDS: PickerItem[] = Object.entries(TASK_SLASH_COMMAND_META
     Object.assign({ id: state.toLowerCase(), category: 'slashCommand.categories.tasks' }, row),
   )
 
+/** The names of `/date` that are a day too, which its picker opens on. */
+const DATE_WORDS = ['today', 'tomorrow']
+
 export const SLASH_COMMANDS: PickerItem[] = [
   ...TASK_SLASH_COMMANDS,
   {
     id: 'date',
     label: 'DATE — Link to a date page',
-    aliases: ['today', 'tomorrow'],
+    aliases: [...DATE_WORDS, 'calendar'],
     category: 'slashCommand.categories.dates',
     icon: Calendar,
   },
@@ -182,6 +195,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'link',
     label: 'LINK — Insert page link',
+    aliases: ['page', 'mention'],
     category: 'slashCommand.categories.references',
     icon: Link2,
   },
@@ -373,7 +387,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'attach',
     label: 'ATTACH — Attach file to block',
-    aliases: ['image', 'photo', 'picture', 'pdf', 'camera', 'upload'],
+    aliases: ['image', 'photo', 'picture', 'pdf', 'camera', 'video', 'upload'],
     category: 'slashCommand.categories.references',
     icon: Paperclip,
   },
@@ -732,6 +746,7 @@ export function turnIntoTypeKey(blockType: string): string {
 export const TURN_INTO_COMMANDS: PickerItem[] = TURN_INTO_OPTIONS.map((o) => ({
   id: o.id,
   label: `TURN INTO ${o.label}`,
+  aliases: [`turn ${o.label.toLowerCase()}`, `turn ${o.blockType.replaceAll('-', ' ')}`],
   category: 'slashCommand.categories.structure',
   icon: o.icon,
 }))
@@ -742,16 +757,21 @@ const SLASH_COMMAND_FAMILIES: readonly (readonly PickerItem[])[] = [
   HEADING_COMMANDS,
   REPEAT_COMMANDS,
   REPEAT_END_COMMANDS,
-  EFFORT_COMMANDS,
-  ASSIGNEE_COMMANDS,
-  LOCATION_COMMANDS,
   CALLOUT_COMMANDS,
+]
+
+/** Found by their command's own name alone: `/home` at the end of a line is a path. */
+const VALUE_COMMANDS: readonly PickerItem[] = [
+  ...EFFORT_COMMANDS,
+  ...ASSIGNEE_COMMANDS,
+  ...LOCATION_COMMANDS,
 ]
 
 /** Every command the menu can offer: the reference drawer lists these. */
 export const ALL_SLASH_COMMANDS: readonly PickerItem[] = [
   ...SLASH_COMMANDS,
   ...SLASH_COMMAND_FAMILIES.flat(),
+  ...VALUE_COMMANDS,
   ...TURN_INTO_COMMANDS,
 ]
 
@@ -765,6 +785,10 @@ export function commandName(command: PickerItem): string {
 
 /** A name without its spaces, as it can be typed too: `/heading2`. */
 const typedName = (command: PickerItem) => commandName(command).replaceAll(' ', '')
+
+/** Whether `q`, in lower case, begins `command`'s name, typed either way. */
+const beginsName = (command: PickerItem, q: string) =>
+  [commandName(command), typedName(command)].some((name) => name.toLowerCase().startsWith(q))
 
 /** The parents that do nothing but open the menu on their own rows (`openFamily`). */
 const OPENS_FAMILY = new Set(['turn', 'effort', 'repeat'])
@@ -786,6 +810,7 @@ export function searchSlashCommands(
   const searched = [
     ...SLASH_COMMANDS,
     ...SLASH_COMMAND_FAMILIES.flat(),
+    ...VALUE_COMMANDS.filter((c) => beginsName(c, q)),
     // The option labels embed their target-type name ("TURN INTO Heading 1",
     // "TURN INTO Quote", …), so searching them for any other query would
     // duplicate the type commands in `/heading`, `/quote` or `/code`.
@@ -810,15 +835,22 @@ export function searchSlashCommands(
     // label is left out: a long one holds the letters of almost any word in order.
     return matchSorter(searched, q, { baseSort, keys: [(c) => commandName(c).replace(/ .*/, '')] })
   }
-  // A parent's own name lists its rows, so the parent would only list them again.
-  return hits.filter(
-    ({ id }) =>
-      !OPENS_FAMILY.has(id) ||
-      !hits.some((c) => c.id.startsWith(`${id}-`) && typedName(c).toLowerCase().startsWith(q)),
+  const word = DATE_WORDS.find((day) => day.startsWith(q))
+  return (
+    hits
+      // A parent's own name lists its rows, so the parent would only list them again.
+      .filter(
+        ({ id }) =>
+          !OPENS_FAMILY.has(id) || !hits.some((c) => c.id.startsWith(`${id}-`) && beginsName(c, q)),
+      )
+      .map((c) => (c.id === 'date' && word !== undefined ? Object.assign({}, c, { word }) : c))
   )
 }
 
-/** The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`. */
+/**
+ * The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`,
+ * then the ones only defined there, then `query` itself as a new one.
+ */
 export async function searchPropertyKeys(
   query: string,
   spaceId: string | null,
@@ -830,9 +862,20 @@ export async function searchPropertyKeys(
     // dedupes concurrent fetches and invalidates on
     // `block:properties-changed`.
     const keys = await getPropertyKeys(spaceId)
-    // Unicode-aware fold.
-    const filtered = query ? keys.filter((k) => matchesSearchFolded(k, query)) : keys
-    return filtered.map((k) => ({ id: k, label: k }))
+    if (query === '') return keys.map((k) => ({ id: k, label: k }))
+    // `propertyChoices` loads them: until then, no name is known to be new.
+    const defs = queryClient.getQueryData<PropertyDefinition[]>(propertyDefsQueryKey(spaceId))
+    const isOwn = (key: string) =>
+      !isInternalPropertyKey(key) && !FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))
+    const unused = (defs ?? []).map(({ key }) => key).filter((k) => isOwn(k) && !keys.includes(k))
+    const known = [...keys, ...unused]
+    const rows: PickerItem[] = known
+      .filter((k) => matchesSearchFolded(k, query))
+      .map((k) => ({ id: k, label: k }))
+    const isNew = !known.some((k) => foldPropertyKey(k) === foldPropertyKey(query))
+    if (defs !== undefined && isNew && isInlinePropertyKey(query) && isOwn(query))
+      rows.push({ id: '__create__', label: query, isCreate: true })
+    return rows
   } catch {
     return []
   }

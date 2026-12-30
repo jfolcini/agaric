@@ -59,6 +59,8 @@ export interface ColorSwatch {
   label: string
   /** The CSS colour the swatch paints. */
   color: string
+  /** Marked with a dot: the default, where another swatch may look the same. */
+  isDefault?: boolean
 }
 
 interface CustomColorProps {
@@ -160,11 +162,13 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
                     className="flex size-full items-center justify-center rounded-full ring-1 ring-foreground/10 ring-inset"
                     style={{ backgroundColor: swatch.color }}
                   >
-                    {swatch.value === value && (
+                    {swatch.value === value ? (
                       <Check
                         strokeWidth={3}
                         className="size-3 text-white drop-shadow-(--shadow-accent-stroke)"
                       />
+                    ) : (
+                      swatch.isDefault && <span className="size-1.5 rounded-full bg-foreground" />
                     )}
                   </span>
                 </ToggleGroupPrimitive.Item>

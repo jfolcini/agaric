@@ -52,7 +52,10 @@ import { atTagPickerPluginKey, hashTagPickerPluginKey } from '@/editor/extension
 import { blockLinkPickerPluginKey } from '@/editor/extensions/block-link-picker'
 import { blockRefPickerPluginKey } from '@/editor/extensions/block-ref-picker'
 import { emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
-import { propertyPickerPluginKey } from '@/editor/extensions/property-picker'
+import {
+  propertyChoicePluginKey,
+  propertyPickerPluginKey,
+} from '@/editor/extensions/property-picker'
 import { queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { openSlashPicker, slashCommandPluginKey } from '@/editor/extensions/slash-command'
 import { fenceToCode } from '@/editor/fence-to-code'
@@ -103,6 +106,7 @@ const pickerKeys = [
   blockRefPickerPluginKey,
   slashCommandPluginKey,
   propertyPickerPluginKey,
+  propertyChoicePluginKey,
   queryPickerPluginKey,
   emojiPickerPluginKey,
 ]
@@ -798,7 +802,7 @@ export const PageKeys = Extension.create<PageKeysOptions>({
   // Ahead of the base keymap and the list, table and code-block keys.
   priority: 1000,
   addKeyboardShortcuts() {
-    const picking = (_state: EditorState, view: EditorView) => pickerHasChoice(view.dom)
+    const picking = () => pickerHasChoice(this.editor)
     const run =
       (
         command: Command,

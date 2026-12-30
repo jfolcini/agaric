@@ -31,6 +31,8 @@ export const editor: Record<string, string> = {
   'editor.suggestion.emoji': 'Emoji',
   // Translators: the list of property names that typing :: opens.
   'editor.suggestion.properties': 'Properties',
+  // Translators: the list of a property's fixed values, opened after its name and :: are typed.
+  'editor.suggestion.propertyValues': 'Property values',
   // Translators: a list for embedding a query (a live list of matching blocks).
   'editor.suggestion.embedQuery': 'Embed query',
   // Translators: used when a popup list has no specific name.

@@ -55,6 +55,8 @@ export interface PageCommandPickers {
   /** Run the `/` menu's pick, or the `{{` picker's query, as block mode's dispatch does. */
   onSlashCommand: (item: PickerItem) => void
   searchPropertyKeys: (query: string) => Promise<PickerItem[]>
+  /** The fixed values of a property, offered after its `key:: `. */
+  propertyChoices: (key: string) => string[]
 }
 
 export interface PageModeExtensionOptions extends Omit<ContentExtensionOptions, 'listInputRules'> {
@@ -146,7 +148,10 @@ function commandPickers(options: PageModeExtensionOptions, commands: PageCommand
       onCommand: commands.onSlashCommand,
     }),
     // Its pick is the `key:: ` text, which becomes the property once the caret leaves the block.
-    PropertyPicker.configure({ items: commands.searchPropertyKeys }),
+    PropertyPicker.configure({
+      items: commands.searchPropertyKeys,
+      choices: commands.propertyChoices,
+    }),
     QueryPicker.configure({
       onCommand: commands.onSlashCommand,
       embedItems: (query: string) =>

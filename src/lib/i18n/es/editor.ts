@@ -15,6 +15,7 @@ export const editor: Record<string, string> = {
   'editor.suggestion.blockReferences': 'Referencias a bloques',
   'editor.suggestion.emoji': 'Emojis',
   'editor.suggestion.properties': 'Propiedades',
+  'editor.suggestion.propertyValues': 'Valores de la propiedad',
   'editor.suggestion.embedQuery': 'Insertar consulta',
   'editor.suggestion.fallback': 'Sugerencias',
   'attachments.loading': 'Cargando adjuntos…',
