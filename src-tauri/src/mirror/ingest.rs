@@ -462,17 +462,17 @@ fn free_of(text: &str, line_ids: &[Option<String>]) -> (String, Vec<Option<Strin
 }
 
 /// The text written that leaves the fewest of `text`'s lines unexplained,
-/// then the fewest that edit none of its lines ([`edits`]), then of those the
-/// one differing from it in the fewest lines, the newest of equals: the base of an editor that kept an older text open, whose save
+/// then of those the one that would lose the fewest lines, the newest of
+/// equals: the base of an editor that kept an older text open, whose save
 /// reads as undoing what Agaric wrote since against any newer one. Deleting
 /// lines from the newest text cannot make an older text the base by being
 /// shorter, which would undo the deletes and add the kept lines again; and a
 /// stale save that only deletes keeps the older base, so a block Agaric added
-/// since is kept, not read as deleted. A line only the newest text holds,
-/// edited, is as new to an older text as to the newest, and read against the
-/// older one it would turn up twice. Blank lines are left out: every text
-/// shares them, so they would make a file's line that only the newest text
-/// holds tie with an older text's.
+/// since is kept, not read as deleted. A line the file has with more words in
+/// it ([`grows_into`]) is not lost: against an older text without the line, it
+/// would turn up twice. Blank lines are left out: every text shares them, so
+/// they would make a file's line that only the newest text holds tie with an
+/// older text's.
 fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
     fn content(text: &str) -> Vec<&str> {
         text.split('\n')
@@ -484,37 +484,42 @@ fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
         let written = content(&shadow.text);
         let (kept, explained): (HashSet<usize>, HashSet<usize>) =
             equal_pairs(&written, &lines).into_iter().unzip();
-        let added = (0..lines.len())
-            .filter(|line| !explained.contains(line))
-            .filter(|&line| {
-                !(0..written.len())
-                    .any(|old| !kept.contains(&old) && edits(written[old], lines[line]))
-            })
-            .count();
-        // With the first key tied, both explain as many of the file's lines,
-        // so differing in fewer lines is being shorter.
-        (lines.len() - explained.len(), added, written.len())
+        let mut new: Vec<usize> = (0..lines.len())
+            .filter(|i| !explained.contains(i))
+            .collect();
+        let unexplained = new.len();
+        let mut lost = 0;
+        for old in (0..written.len()).filter(|i| !kept.contains(i)) {
+            match new
+                .iter()
+                .position(|&line| grows_into(written[old], lines[line]))
+            {
+                Some(at) => drop(new.remove(at)),
+                None => lost += 1,
+            }
+        }
+        (unexplained, lost)
     })
 }
 
-/// Whether `new` reads as `old` edited in one place: what they start and end
-/// with alike, list markers aside, is more than half of the shorter, and more
-/// than the two letters any two words may share.
-fn edits(old: &str, new: &str) -> bool {
-    let words = |line: &str| -> Vec<char> {
-        line.trim_start_matches(|c: char| !c.is_alphanumeric())
-            .chars()
+/// Whether `new` is `old` with words put in at one place, list bullets aside.
+/// Likeness is not enough: an editor with an older text open can add "call
+/// Bob" where Agaric added "call Ana", and one would be taken for the other.
+fn grows_into(old: &str, new: &str) -> bool {
+    fn words(line: &str) -> Vec<&str> {
+        line.trim_start_matches(|c: char| c.is_whitespace() || "-*+".contains(c))
+            .split_whitespace()
             .collect()
-    };
+    }
     let (old, new) = (words(old), words(new));
-    let shorter = old.len().min(new.len());
-    let same = |pairs: &mut dyn Iterator<Item = (&char, &char)>| {
-        pairs.take_while(|(old, new)| old == new).count()
-    };
-    let start = same(&mut old.iter().zip(&new));
-    let end = same(&mut old.iter().rev().zip(new.iter().rev()));
-    let alike = (start + end).min(shorter);
-    alike > 2 && alike * 2 > shorter
+    let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let end = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    !old.is_empty() && new.len() >= old.len() && start + end >= old.len()
 }
 
 #[cfg(test)]

@@ -426,13 +426,22 @@ async fn a_save_keeping_a_line_only_the_newest_text_holds_is_read_against_it() {
     assert_eq!(fx.contents(&page).await, ["x", "e", "y"]);
 }
 
-/// A line Agaric added after the file was first written, then edited outside:
-/// the older text explains the file as well as the newest, and is shorter.
+/// A line Agaric added after the file was first written, then given more words
+/// outside: the older text explains the file as well as the newest.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_edit_of_a_line_only_the_newest_text_holds_is_no_second_line() {
-    for (first, edited) in [
-        (&[][..], "* call Ana tomorrow\n"),
-        (&["a"][..], "a\n\ncall Anna\n"),
+async fn a_line_only_the_newest_text_holds_given_words_outside_is_no_second_line() {
+    for (first, edited, contents) in [
+        (&[][..], "* call Ana tomorrow\n", &["call Ana tomorrow"][..]),
+        (
+            &["a"][..],
+            "a\n\nthen call Ana\n",
+            &["a", "then call Ana"][..],
+        ),
+        (
+            &["a"][..],
+            "a\n\ncall aunt Ana\n",
+            &["a", "call aunt Ana"][..],
+        ),
     ] {
         let mut fx = Fx::new().await;
         let (page, _) = fx.page("Alpha", first).await;
@@ -443,28 +452,41 @@ async fn an_edit_of_a_line_only_the_newest_text_holds_is_no_second_line() {
         fx.write(edited);
         fx.settle_file().await;
 
-        let mut contents: Vec<&str> = first.to_vec();
-        contents.push(edited.trim().rsplit(['*', '\n']).next().unwrap().trim());
         assert_eq!(fx.contents(&page).await, contents);
     }
 }
 
-/// The new line is no edit of the one Agaric added since, so both are kept.
+/// An editor with the text from before Agaric's lines open adds one of its
+/// own. However alike they are, none is taken for the other.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_line_added_in_a_stale_editor_keeps_a_block_agaric_added_since() {
-    let mut fx = Fx::new().await;
-    let (page, _) = fx.page("Alpha", &["a"]).await;
-    fx.tick().await;
-    let opened = fx.read();
-    fx.append(&page, "buy bread").await;
-    fx.tick().await;
+async fn a_line_added_in_a_stale_editor_keeps_the_blocks_agaric_added_since() {
+    for (agaric, theirs) in [
+        (&["buy bread"][..], "buy milk"),
+        (&["call Ana"][..], "call Bob"),
+        (&["2026-12-30 dentist"][..], "2026-12-30 gym"),
+        (&["call Ana and Bob"][..], "call Bob"),
+        (&["one"][..], "oneself"),
+        // The longer line keeps the first one's words, but not the second's.
+        (&["call Ana", "buy bread"][..], "call Ana tomorrow"),
+    ] {
+        let mut fx = Fx::new().await;
+        let (page, _) = fx.page("Alpha", &["a"]).await;
+        fx.tick().await;
+        let opened = fx.read();
+        for line in agaric {
+            fx.append(&page, line).await;
+        }
+        fx.tick().await;
 
-    fx.write(format!("{}\n\nbuy milk\n", opened.trim_end()));
-    fx.settle_file().await;
+        fx.write(format!("{}\n\n{theirs}\n", opened.trim_end()));
+        fx.settle_file().await;
 
-    let mut contents = fx.contents(&page).await;
-    contents.sort_unstable();
-    assert_eq!(contents, ["a", "buy bread", "buy milk"]);
+        let mut contents = fx.contents(&page).await;
+        contents.sort_unstable();
+        let mut all = [&["a", theirs], agaric].concat();
+        all.sort_unstable();
+        assert_eq!(contents, all);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

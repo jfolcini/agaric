@@ -2688,8 +2688,10 @@ async fn undo_group_size(
                    WHERE b.id = ol.block_id AND b.deleted_at IS NOT NULL \
                        AND b.block_type = 'content' AND TRIM(COALESCE(b.content, '')) = '' \
                        AND NOT EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id) \
-                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id AND e.created_at >= ?2 \
-                           AND e.op_type NOT IN ('create_block', 'delete_block')))) \
+                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id \
+                           AND (e.created_at < ?2 OR e.op_type NOT IN ('create_block', 'delete_block'))) \
+                       AND b.id NOT IN (SELECT COALESCE(json_extract(m.payload, '$.new_parent_id'), \
+                           json_extract(m.payload, '$.parent_id'), '') FROM op_log m WHERE m.created_at >= ?2))) \
                AND NOT EXISTS (SELECT 1 FROM op_log r \
                    WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND ( \
                    WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0 \
@@ -2847,10 +2849,12 @@ pub async fn undo_page_group_inner(
 ///   `set_property(space)` push no frontend undo entry, and reversing them
 ///   trashes the open page or takes back nothing. "First" counts
 ///   replicated rows, as `reverse::property_ops::find_prior_property` does.
-/// - **No blank line come and gone**: one the app made to type in (a zoomed line
-///   with nothing under it) or found empty, and tidied away as the user left it.
-///   Neither its create nor its delete pushes a frontend undo entry, and undoing
-///   the delete alone would put an empty line on the page.
+/// - **No blank line come and gone**: made since `since`, deleted, and between
+///   the two never given anything, nor a line under it. The app makes one to
+///   type in (a zoomed line with nothing under it) and tidies it away as the
+///   user leaves; neither op pushes a frontend undo entry, and undoing the
+///   delete alone would put an empty line on the page. A line that ever held
+///   another stays in: the undo of that one's move needs it back first.
 /// - **No reversed op**: an op already undone or reverted has nothing left to
 ///   take back, so the newest op still standing seeds the group.
 ///   An op undone and redone stays out too: its redo is in the stream for it.
@@ -2903,8 +2907,10 @@ async fn enumerate_undo_group_in_tx(
                    WHERE b.id = ol.block_id AND b.deleted_at IS NOT NULL
                        AND b.block_type = 'content' AND TRIM(COALESCE(b.content, '')) = ''
                        AND NOT EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
-                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id AND e.created_at >= ?2
-                           AND e.op_type NOT IN ('create_block', 'delete_block'))))
+                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id
+                           AND (e.created_at < ?2 OR e.op_type NOT IN ('create_block', 'delete_block')))
+                       AND b.id NOT IN (SELECT COALESCE(json_extract(m.payload, '$.new_parent_id'),
+                           json_extract(m.payload, '$.parent_id'), '') FROM op_log m WHERE m.created_at >= ?2)))
                AND NOT EXISTS (SELECT 1 FROM op_log r
                    WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND (
                    WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0
