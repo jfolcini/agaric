@@ -123,7 +123,7 @@ test('a second press acts on what is seen there: a board @search', async ({ page
   await expect(cards('DONE')).toHaveCount(2)
 })
 
-test.describe('columns', () => {
+test.describe('columns @journal', () => {
   test.use({ viewport: { width: 1680, height: 900 } })
 
   const openWeek = async (page: Page) => {
