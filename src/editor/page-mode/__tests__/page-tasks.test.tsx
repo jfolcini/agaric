@@ -1680,13 +1680,18 @@ describe('files pasted or dropped', () => {
     return taken
   }
 
-  function drop(editor: Editor, files: File[], pos: number): boolean {
+  function drop(
+    editor: Editor,
+    files: File[],
+    pos: number,
+    target: Element = editor.view.dom,
+  ): boolean {
     const at = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos, inside: -1 })
     let taken = false
     act(() => {
       // Every editor drop prop reads the drop; a DataTransfer answers '' for a type it lacks.
       const dataTransfer = { files, getData: () => '' }
-      const event = { dataTransfer, clientX: 1, clientY: 1 } as unknown as DragEvent
+      const event = { target, dataTransfer, clientX: 1, clientY: 1 } as unknown as DragEvent
       taken =
         editor.view.someProp('handleDrop', (f) =>
           f(editor.view, event, editor.state.doc.slice(0, 0), false),
@@ -1749,10 +1754,16 @@ describe('files pasted or dropped', () => {
     expect(drop(editor, [dropped], second + 3)).toBe(true)
     expect(drop(editor, [dropped], second + 1)).toBe(true)
     expect(drop(editor, [dropped], second)).toBe(true)
+    // On what a block shows beside its text, the point is nearest to words of another.
+    const row = editor.view.dom.querySelectorAll('[data-page-block-id]')[1] as Element
+    const chip = document.createElement('i')
+    row.append(chip)
+    expect(drop(editor, [dropped], 1, chip)).toBe(true)
     expect(drop(editor, [], second + 3)).toBe(false)
     expect(dropWithout(editor)).toBe(false)
 
     expect(tasks.attach.mock.calls).toEqual([
+      [B, [dropped]],
       [B, [dropped]],
       [B, [dropped]],
       [B, [dropped]],

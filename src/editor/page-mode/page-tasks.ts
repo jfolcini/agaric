@@ -84,6 +84,7 @@ import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockPr
 import { inlineImageIds } from '@/lib/attachment-ref'
 import type { AttachmentRow, OpRef } from '@/lib/bindings'
 import { isInternalPropertyKey, processCheckboxSyntax } from '@/lib/block-utils'
+import { carriesFiles } from '@/lib/file-drag'
 import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
@@ -691,9 +692,14 @@ class PageBlockView implements NodeView {
     return mutation.type !== 'selection' && !this.contentDOM.contains(mutation.target)
   }
 
-  /** The controls' own clicks and keys are their buttons', not the editor's. */
+  /**
+   * The controls' own clicks and keys are their buttons', not the editor's. A file let go on one is
+   * the block's, but for a line open in an embed, which takes its own.
+   */
   stopEvent(event: Event): boolean {
-    const target = event.target as Node | null
+    const target = event.target as Element
+    const files = 'dataTransfer' in event && carriesFiles(event.dataTransfer as DataTransfer)
+    if (files && target.closest('.block-editor') === null) return false
     return [this.gutter, this.checkbox, this.rendered, this.metadata].some(
       (control) => control?.element?.contains(target) === true,
     )
@@ -717,6 +723,8 @@ export function caretBlockId(state: EditorState): string | null {
 
 /** The block under `event`'s pointer: ProseMirror calls the drop handler only once it has a position. */
 function blockAtPointer(view: EditorView, event: MouseEvent): string | null {
+  const block = (event.target as Element).closest<HTMLElement>('[data-page-block-id]')
+  if (block !== null) return block.dataset['pageBlockId'] as string
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY }) as { pos: number }
   const $at = view.state.doc.resolve(at.pos)
   return blockIdOf($at.depth >= 1 ? $at.node(1) : (($at.nodeAfter ?? $at.nodeBefore) as PMNode))

@@ -111,6 +111,117 @@ describe('a middle click', () => {
   })
 })
 
+describe('a middle click on a line at rest', () => {
+  /** A line that a click opens an editor in, as a block's text does. */
+  function line(inside = 'words'): HTMLElement {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="block-static cursor-text"><span>${inside}</span></div>`,
+    )
+    const at = document.body.lastElementChild as HTMLElement
+    at.addEventListener('click', (e) => {
+      const opened = document.createElement('div')
+      opened.className = 'ProseMirror'
+      opened.tabIndex = 0
+      opened.dataset['x'] = String(e.clientX)
+      at.replaceChildren(opened)
+      opened.focus()
+    })
+    return at
+  }
+  const middleClick = (on: Element) => {
+    const init = { bubbles: true, cancelable: true, button: 1, clientX: 40 }
+    for (const type of ['mousedown', 'mouseup']) on.dispatchEvent(new MouseEvent(type, init))
+  }
+
+  it('opens the line where the click is and pastes the text selected last', async () => {
+    outside.selection = 'selected'
+    const at = line()
+    middleClick(at.firstElementChild as Element)
+    await vi.waitFor(() =>
+      expect(heard).toEqual([{ type: 'paste', text: 'selected', files: [], x: undefined }]),
+    )
+    expect(at.querySelector<HTMLElement>('.ProseMirror')?.dataset['x']).toBe('40')
+  })
+
+  it('opens nothing when no text is selected', async () => {
+    const at = line()
+    middleClick(at.firstElementChild as Element)
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('read_primary_selection'))
+    await Promise.resolve()
+    expect(at.textContent).toBe('words')
+  })
+
+  it('is left to a link in the line', () => {
+    const at = line('<a href="#x">there</a>')
+    middleClick(at.querySelector('a') as Element)
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('pastes nothing once a key was pressed before the line opened', async () => {
+    outside.selection = 'selected'
+    const at = line()
+    at.addEventListener('click', (e) => e.stopImmediatePropagation(), { capture: true })
+    const clicked = vi.fn<() => void>()
+    window.addEventListener('click', clicked, { capture: true, once: true })
+    middleClick(at)
+    await vi.waitFor(() => expect(clicked).toHaveBeenCalled())
+    at.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'x' }))
+    editor.className = 'ProseMirror'
+    editor.tabIndex = 0
+    editor.focus()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(heard).toEqual([])
+  })
+})
+
+describe('Ctrl+Z in a text field', () => {
+  let command: ReturnType<typeof vi.fn>
+  const key = (on: Element, init: KeyboardEventInit) =>
+    on.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ctrlKey: true, ...init }),
+    )
+  const field = () => document.querySelector('#field') as Element
+
+  beforeEach(() => {
+    command = vi.fn()
+    Object.assign(document, { execCommand: command })
+  })
+
+  it.each([
+    ['Ctrl+Z', { key: 'z' }, 'undo'],
+    ['Ctrl+Shift+Z', { key: 'Z', shiftKey: true }, 'redo'],
+    ['Ctrl+Y', { key: 'y' }, 'redo'],
+  ])('%s is the webview’s own', (_, init, name) => {
+    expect(key(field(), init)).toBe(false)
+    expect(command.mock.calls).toEqual([[name]])
+  })
+
+  it.each([
+    ['another key', () => key(field(), { key: 'x' })],
+    ['a letter without Ctrl', () => key(field(), { key: 'z', ctrlKey: false })],
+    ['no text field', () => key(document.body, { key: 'z' })],
+    [
+      'an editor, which has an undo of its own',
+      () => {
+        editor.className = 'ProseMirror'
+        editor.contentEditable = 'true'
+        key(editor, { key: 'z' })
+      },
+    ],
+    [
+      'a field that takes the key itself',
+      () => {
+        field().addEventListener('keydown', (e) => e.preventDefault())
+        key(field(), { key: 'z' })
+      },
+    ],
+  ])('is left alone on %s', (_, pressed) => {
+    pressed()
+    expect(command).not.toHaveBeenCalled()
+  })
+})
+
 describe('a paste of files', () => {
   it.each([
     ['hidden', { 'text/uri-list': '' }],
