@@ -783,6 +783,13 @@ export const commands = {
 	 * front: the shortcut plugin knows X11 alone on Linux.
 	 */
 	getOnWayland: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_on_wayland", undefined, options)),
+	/**
+	 * Mark misspelt words in the languages of the session and in `language`, the one the app is
+	 * shown in. Linux alone needs telling: Windows, macOS and Android check by themselves, and
+	 * WebKitGTK does not until the program turns it on. It passes over a language that has no
+	 * dictionary installed.
+	 */
+	setSpellCheckLanguage: (language: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_spell_check_language", { language }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),

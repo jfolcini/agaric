@@ -148,6 +148,29 @@ test.describe('Incoming links rows @pages', () => {
   })
 })
 
+test('a refused save in Edit as Markdown says why above Save, wherever the page is @pages @markdown', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const id = await seedPage(page, 'Long source')
+  for (let i = 0; i < 40; i += 1) await seedLine(page, id, `row ${i}`)
+  await openPage(page, 'Long source')
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
+  await expect(page.getByTestId('page-source-editor')).toBeFocused()
+  await page.keyboard.type('A first line')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('due_date:: soon')
+  await page.keyboard.press('Enter')
+  const save = page.getByRole('button', { name: /^Save/ })
+  await save.click()
+
+  const reason = page.getByRole('alert').filter({ hasText: 'cannot be saved' })
+  await expect(reason).toBeInViewport({ ratio: 1 })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  expect((await boxOf(reason)).bottom).toBeLessThanOrEqual((await boxOf(save)).y)
+})
+
 test.describe('Edit as Markdown on a phone @pages @markdown @mobile', () => {
   test.use(pixel)
   const toolbar = (page: Page) => page.getByTestId('page-source-toolbar')
