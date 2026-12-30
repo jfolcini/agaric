@@ -295,6 +295,36 @@ test('a click on the empty room under the notes starts a line at 1440 px too @jo
   await expect(editor).toHaveText('')
 })
 
+test('a drag over the notes that strays beside them highlights only the notes @journal @editor', async ({
+  page,
+}) => {
+  await openDay(page, { noteCount: 3 })
+  const lines = ['Note 1', 'Note 2']
+  const [first, second] = await Promise.all(
+    lines.map((line) => box(notes(page).getByTestId('block-static').filter({ hasText: line }))),
+  )
+  if (first === undefined || second === undefined) throw new Error('no notes')
+  const highlighted = () => page.evaluate(() => String(getSelection()).split('\n').filter(Boolean))
+  const middle = ({ y, bottom }: { y: number; bottom: number }) => (y + bottom) / 2
+  // Between two letters of the line, wherever its text starts.
+  const start = first.x + 30
+
+  for (const [beside, one, two] of [
+    [(await box(tasks(page))).x + 60, /^.+1$/, lines[1]],
+    [100, /^N.*$/, undefined],
+  ] as const) {
+    await page.mouse.move(start, middle(first))
+    await page.mouse.down()
+    await page.mouse.move(beside, middle(first), { steps: 8 })
+    expect(await highlighted()).toEqual([expect.stringMatching(one)])
+    await page.mouse.move(beside, middle(second), { steps: 4 })
+    await page.mouse.up()
+    expect((await highlighted())[1]).toBe(two)
+    await page.keyboard.press('Escape')
+    await expect.poll(highlighted).toEqual([])
+  }
+})
+
 for (const [where, at] of [
   ['under', async (page: Page) => [600, (await box(page.locator('#main-content'))).bottom - 60]],
   [

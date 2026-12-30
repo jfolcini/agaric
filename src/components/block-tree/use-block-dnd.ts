@@ -499,21 +499,17 @@ export function useBlockDnD({
       const blockId = active.id as string
       const activeBlock = blocks.find((b) => b.id === blockId)
 
-      // On success restore focus on the dragged block so EditableBlock's
-      // `isFocused` effect re-fires `scrollIntoView` and the viewport tracks it.
-      // A finger's drop only scrolls to it, unless it was being edited: the focus
-      // would bring the keyboard up over what is being arranged.
-      // Only restore on success — if the move fails, leave focus cleared.
+      // A block that was being edited is edited again where it landed; any other
+      // is only scrolled to, and the selection stays: the focus would end it, and
+      // on a phone bring the keyboard up over what is being arranged.
+      // Only on success — if the move fails, leave focus cleared.
       // Terminal handler: the `.catch` below ends the chain, so callers have
       // nothing left to await or handle.
       const restoreFocusOnSuccess = (label: string, p: Promise<boolean>): void => {
         p.then((moved) => {
           if (!moved) return
-          if (event.activatorEvent.type === 'touchstart' && preDragFocusedId !== blockId) {
-            scrollBlockIntoView(blockId)
-          } else {
-            setFocused(blockId)
-          }
+          if (preDragFocusedId === blockId) setFocused(blockId)
+          else scrollBlockIntoView(blockId)
         }).catch((err: unknown) => {
           logger.warn('useBlockDnD', `${label} failed after drag — focus cleared`, { blockId }, err)
         })

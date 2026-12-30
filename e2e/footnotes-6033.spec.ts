@@ -132,7 +132,7 @@ test.describe('footnote reference touch target (#6033) @mobile @editor', () => {
       '[^a]: the note',
     ])
     await openPageMobile(page, 'Phone footnotes')
-    const reference = page.getByRole('link', { name: 'Footnote 1' })
+    const reference = page.getByRole('link', { name: 'Footnote 1', exact: true })
     await expect(reference).toBeVisible()
     // A tap 21 px left, right, above and below the centre: a 44 px box less a pixel.
     const taps = await reference.evaluate((node) => {

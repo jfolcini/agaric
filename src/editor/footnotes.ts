@@ -8,13 +8,18 @@
 import { parse } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 
-/** A page's footnotes: each referenced label's number, and the block that defines each label. */
+/** A page's footnotes: each referenced label's number and first block, and the block that defines each label. */
 export interface FootnoteNumbering {
   readonly numbers: ReadonlyMap<string, number>
+  readonly references: ReadonlyMap<string, string>
   readonly definitions: ReadonlyMap<string, string>
 }
 
-export const NO_FOOTNOTES: FootnoteNumbering = { numbers: new Map(), definitions: new Map() }
+export const NO_FOOTNOTES: FootnoteNumbering = {
+  numbers: new Map(),
+  references: new Map(),
+  definitions: new Map(),
+}
 
 /** What one block's text holds: the labels it refers to, in order, and the one it defines. */
 export interface BlockFootnotes {
@@ -60,14 +65,18 @@ export function numberFootnotes(
   blocks: Iterable<{ readonly id: string; readonly footnotes: BlockFootnotes }>,
 ): FootnoteNumbering {
   const numbers = new Map<string, number>()
+  const references = new Map<string, string>()
   const definitions = new Map<string, string>()
   for (const { id, footnotes } of blocks) {
-    for (const label of footnotes.refs)
-      if (!numbers.has(label)) numbers.set(label, numbers.size + 1)
+    for (const label of footnotes.refs) {
+      if (numbers.has(label)) continue
+      numbers.set(label, numbers.size + 1)
+      references.set(label, id)
+    }
     const { defines } = footnotes
     if (defines !== null && !definitions.has(defines)) definitions.set(defines, id)
   }
-  return { numbers, definitions }
+  return { numbers, references, definitions }
 }
 
 interface PageBlockText {

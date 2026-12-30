@@ -32,8 +32,11 @@ const TEXT = '.block-static, .block-editor'
 const CONTROL =
   'button, input, select, textarea, video, audio, iframe, [role="button"], [role="checkbox"]'
 
-/** On the root element while whole blocks are being selected: no text is (`index.css`). */
+/** On the root element while whole blocks are being selected: no text is (`layout.css`). */
 const SELECTING = 'block-drag-selecting'
+
+/** On the root element while text is being highlighted: only the notes' is (`layout.css`). */
+const HIGHLIGHTING = 'block-drag-highlighting'
 
 const idOf = (row: Element): string => row.getAttribute('data-block-id') ?? ''
 
@@ -54,6 +57,19 @@ export function rowsIn(area: ParentNode): HTMLElement[] {
   return [...area.querySelectorAll<HTMLElement>(ROW)].filter(
     (row) => owned.has(idOf(row)) && rowOf(row) === row,
   )
+}
+
+/**
+ * The rows a range from or to block `id` goes through: those of its own page, `own`, and in a
+ * journal view of several days those of every day.
+ */
+export function rowsAround(id: string | null, own: MountedIds): MountedIds {
+  const row =
+    id === null ? null : document.querySelector<HTMLElement>(`${ROW}[data-block-id="${id}"]`)
+  if (row === null) return own
+  const shown = rowsIn(scrollParentY(row) ?? document).map(idOf)
+  // The rows shown, which is what `MountedIds` stands for, across every mounted page.
+  return shown.length > own.length ? (shown as unknown as MountedIds) : own
 }
 
 /** The last of `rows` that starts above `y`, else the first. */
@@ -173,6 +189,7 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
   let start: ReturnType<typeof caretAt> = null
 
   const track = (x: number, y: number): boolean => {
+    document.documentElement.classList.add(HIGHLIGHTING)
     const over = rowAtY(rowsIn(area ?? document), y)
     if (over === undefined) return false
     const overBlocks = idOf(over) !== id
@@ -197,6 +214,7 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
     return overBlocks
   }
   const end = (within: boolean): void => {
+    document.documentElement.classList.remove(HIGHLIGHTING)
     if (!within || getSelection()?.isCollapsed !== false) return
     // Let go beside the words, the click is the block's all the same: it opens with them selected.
     takeClick((event) => {
