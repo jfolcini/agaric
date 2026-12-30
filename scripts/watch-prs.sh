@@ -1,28 +1,34 @@
 #!/usr/bin/env bash
 # Prints one line per change on the open PRs, for the Monitor an orchestrator keeps running
-# (.claude/skills/batch-issues/SKILL.md § State and coordination): a PR that merged or closed, a
-# failed check, a conflict with main, a PR that can merge, room in CI while drafts wait, a red
-# main. The first pass prints the state as it is, so a restarted watch misses nothing.
+# (.claude/skills/batch-issues/SKILL.md § Leave them alone): a PR that merged or closed, a failed
+# check, a conflict with main, a PR that can merge, room in CI while drafts wait, a red main. The
+# first pass prints the state as it is, so a restarted watch misses nothing.
+#
+# With a PR number it watches that PR alone and ends after its first line, for the session that owns
+# the PR (.claude/skills/agaric-pr/SKILL.md § Watch your PR).
 set -uo pipefail
 
 R=repos/jfolcini/agaric
+only=${1:-}
 declare -A seen open
 room=""
+[ -n "$only" ] && open[$only]=1
 say() {
   [ -n "${seen[$1]:-}" ] && return
   seen[$1]=1
   echo "$1"
+  [ -n "$only" ] && exit 0
 }
 
 while true; do
   if ! prs=$(gh api "$R/pulls?state=open&per_page=100" --jq '.[] | "\(.number) \(.draft) \(.head.sha)"' 2>/dev/null); then
-    say "GitHub could not be read at $(date -u +%H:%M)"
+    [ -n "$only" ] || say "GitHub could not be read at $(date -u +%H:%M)"
     sleep 60
     continue
   fi
   now=" " held=""
   while read -r n draft sha; do
-    [ -n "$n" ] || continue
+    [ -n "$n" ] && [ "$n" = "${only:-$n}" ] || continue
     now+="$n "
     open[$n]=1
     [ "$draft" = true ] && held+=" #$n"
@@ -42,6 +48,10 @@ while true; do
     say "$how: #$n"
     unset "open[$n]"
   done
+  if [ -n "$only" ]; then
+    sleep 60
+    continue
+  fi
   runs=$(gh api "$R/actions/workflows/ci.yml/runs?event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null)
   if [ "${runs:-9}" -ge 3 ]; then
     room="" # so that the same drafts are named again once CI has emptied
