@@ -140,9 +140,7 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   listDataTestId?: (group: G) => string | undefined
   /**
    * Override the per-group count label rendered at the
-   * end of the header. Defaults to the group's row count. Search uses this
-   * to surface page-name-only hits as "1 match (in name)" so the user
-   * understands why a content-less group is in the result set.
+   * end of the header. Defaults to the group's row count.
    */
   formatCount?: (group: G) => string
   /**

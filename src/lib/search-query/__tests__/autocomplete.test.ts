@@ -452,6 +452,9 @@ describe('withoutWordAt', () => {
     ['budget state:TO roof', 'budget  roof'],
     ['tag:#a OR state:', 'tag:#a '],
     ['NOT state:', ''],
+    // The first side of an OR.
+    ['state:TO OR tag:#a', 'tag:#a'],
+    ['roof OR state:TO OR tag:#a', 'roof  OR tag:#a'],
     ['(tag:#a OR NOT state:DO)', '(tag:#a OR NOT state:DO)'],
     ['(tag:#a OR tag:#b) state:', '(tag:#a OR tag:#b) '],
     ['FLOOR state:', 'FLOOR '],

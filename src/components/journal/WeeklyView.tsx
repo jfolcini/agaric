@@ -165,7 +165,7 @@ function WeekList({
           </RescheduleDropZone>
         )
       })}
-      <div data-slot="below-notes" className="space-y-6 empty:hidden">
+      <div data-slot="below-notes" data-find-skip className="space-y-6 empty:hidden">
         {lateElsewhere.length > 0 && (
           <FoldedTasks
             heading={t('duePanel.tabOverdue')}

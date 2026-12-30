@@ -8,7 +8,7 @@ The last ten search and find entries of #8053: N3-25, N3-26, N3-28, N3-30, V1-29
 
 **The signs of a block** (`##`, `>`, `-`, `1.`) are cut from the snippet as shown, not from the index: a search for the sign itself still finds and shows it, because the mark then stands inside it and the pattern does not match.
 
-**The Trash's field** now keeps its text while the app runs, as the fields of Search, Pages and Templates do; the link writes it before it opens the view. It asks for every word in any order, like the search that sends you there, or the link could lead to an empty list.
+**The Trash's field** opens with the words the link wrote for it, for that one visit. Kept longer, they would hide what was deleted since from someone a message sent there. It asks for every word in any order, like the search that sends you there, or the link could lead to an empty list.
 
 Shown red with `just falsify`, one per test. The words handed to find:
 

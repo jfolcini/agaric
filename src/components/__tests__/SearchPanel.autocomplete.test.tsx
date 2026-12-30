@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -162,6 +162,50 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
     await screen.findByTestId('autocomplete-item-TODO')
     fireEvent.click(screen.getByRole('button', { name: /^Remove/ }))
     await waitFor(() => expect(input.value).toBe('state:'))
+  })
+
+  it.each([
+    // In a group the half word stays, as a chip of its own.
+    ['(tag:#a OR state:) priority:1', 'state:', 'tag:#a priority:1'],
+    ['(tag:#a OR state:) priority:1', 'priority:1', 'tag:#a OR state:'],
+    ['state: OR tag:#a', 'tag:#a', 'state:'],
+  ])('in %j the × of %s takes that filter', async (typed, chip, left) => {
+    stubInvoke({ list_all_tags_in_space: () => [] })
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, typed)
+    const caret = typed.indexOf('state:') + 'state:'.length
+    input.setSelectionRange(caret, caret)
+    fireEvent.keyUp(input, { key: 'ArrowLeft' })
+    await screen.findByTestId('autocomplete-item-TODO')
+    const row = (await screen.findByText(chip)).closest('[role="group"]') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: /^Remove/ }))
+    await waitFor(() => expect(input.value).toBe(left))
+  })
+
+  it('keeps a filter typed before while the caret goes through it', async () => {
+    const searched = vi.fn(() => emptyPage)
+    stubInvoke({ search_blocks: searched })
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, 'roses state:TODO ')
+    await waitFor(() => expect(searched).toHaveBeenCalledTimes(1))
+    input.setSelectionRange(14, 14)
+    fireEvent.keyUp(input, { key: 'ArrowLeft' })
+    await screen.findByTestId('autocomplete-item-TODO')
+    expect(screen.getByText('state:TODO')).toBeInTheDocument()
+    expect(searched).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not judge a state in small letters while the list offers it', async () => {
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, 'state:todo')
+    await screen.findByTestId('autocomplete-item-TODO')
+    expect(screen.queryByText('state:todo')).not.toBeInTheDocument()
   })
 
   it('judges and searches for a word that is a whole value, with the list still open', async () => {

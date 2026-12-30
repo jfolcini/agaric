@@ -270,7 +270,7 @@ function isInsideQuote(input: string, caret: number): boolean {
  * Stops before trailing `)`s: in `(tag:#a OR tag:#ur)` they close the group. A
  * value that ends in one is quoted.
  */
-function tokenEndForCaret(input: string, caret: number): number {
+export function tokenEndForCaret(input: string, caret: number): number {
   for (const tok of tokenize(input, true)) {
     const [start, end] = tok.span
     if (caret < start || caret >= end) continue
@@ -282,20 +282,28 @@ function tokenEndForCaret(input: string, caret: number): number {
 }
 
 /**
- * `input` without the word whose value starts at `at`, an anchor's column, and without an operator
- * that waits for it; as it is with `null`.
+ * The span of the word whose value starts at `at`, an anchor's column, with the operator that waits
+ * for it; `null` where nothing is to be left out.
  */
-export function withoutWordAt(input: string, at: number | null): string {
-  if (at === null || at > input.length) return input
+export function wordAt(input: string, at: number | null): [number, number] | null {
+  if (at === null || at > input.length) return null
   let start = at
   while (start > 0 && !isWhitespace(input[start - 1]) && input[start - 1] !== '(') start--
   // An older `input` may hold no filter there yet.
-  if (!input.slice(start, at).includes(':')) return input
+  if (!input.slice(start, at).includes(':')) return null
   // A group does not read with a side missing.
-  if (input.slice(0, start).split('(').length > input.slice(0, start).split(')').length)
-    return input
+  if (input.slice(0, start).split('(').length > input.slice(0, start).split(')').length) return null
   const before = input.slice(0, start).replace(/(?<![^\s(])(?:(?:OR|NOT)\s+)+$/, '')
-  return before + input.slice(tokenEndForCaret(input, at))
+  const end = tokenEndForCaret(input, at)
+  // The first side of an `OR`: nothing is left before it to choose from.
+  const or = before.trim() === '' ? (/^\s+OR\s+/.exec(input.slice(end))?.[0].length ?? 0) : 0
+  return [before.length, end + or]
+}
+
+/** `input` without the word `wordAt` names. */
+export function withoutWordAt(input: string, at: number | null): string {
+  const word = wordAt(input, at)
+  return word === null ? input : input.slice(0, word[0]) + input.slice(word[1])
 }
 
 /**

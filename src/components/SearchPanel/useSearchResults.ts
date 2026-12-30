@@ -45,7 +45,7 @@ import {
 import { commands } from '@/lib/bindings'
 import type { BlockRow, PageResponse, SearchBlockRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { findFoldedMatch } from '@/lib/fold-for-search'
 import { markOnLanding } from '@/lib/in-page-find/mark-on-landing'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -119,7 +119,10 @@ export interface UseSearchResultsValue {
 function showWhatFound(block: BlockRow | SearchBlockRow, freeText: string): void {
   const typed = findTextOf(freeText)
   const marked = 'snippet' in block ? parseSnippet(block.snippet).find((part) => part.marked) : null
-  const words = matchesSearchFolded(block.content ?? '', typed) ? typed : marked?.text
+  const content = block.content ?? ''
+  // As the block spells them: search ignores accents, find does not.
+  const at = typed === '' ? null : findFoldedMatch(content, typed)
+  const words = at ? content.slice(at.start, at.start + at.length) : marked?.text
   if (!words) return
   useInPageFindStore.getState().setQuery(words)
   markOnLanding(block.id, words)

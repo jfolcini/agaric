@@ -432,6 +432,8 @@ describe('SearchPanel', () => {
     ['red roses', 'red roses in June', 'red roses'],
     ['"red roses"', 'red roses in June', 'red roses'],
     ['june red', 'red roses in June', 'red'],
+    // As the block spells them.
+    ['cancion', 'una red de Canción', 'Canción'],
   ])('hands the words of %s to find with the block opened', async (typed, content, words) => {
     stubInvoke({
       search_blocks: () => ({
@@ -455,13 +457,17 @@ describe('SearchPanel', () => {
   it('looks in the Trash for the words that match nothing', async () => {
     stubInvoke()
     render(<SearchPanel />)
-    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), '"red roses"')
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), '"red roses" june')
     fireEvent.click(await screen.findByRole('button', { name: 'Look in the Trash' }))
     expect(useNavigationStore.getState().currentView).toBe('trash')
-    expect(renderHook(() => useTrashFilter({ blocks: [] })).result.current).toMatchObject({
-      filterText: 'red roses',
-      debouncedFilter: 'red roses',
+    const visit = renderHook(() => useTrashFilter({ blocks: [] }))
+    expect(visit.result.current).toMatchObject({
+      filterText: 'red roses june',
+      debouncedFilter: 'red roses june',
     })
+    // For one visit: later it would hide what was deleted since.
+    visit.unmount()
+    expect(renderHook(() => useTrashFilter({ blocks: [] })).result.current.filterText).toBe('')
   })
 
   it('shows skeleton loaders while loading', () => {

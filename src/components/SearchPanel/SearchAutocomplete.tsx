@@ -32,6 +32,7 @@ import {
   type AutocompleteAnchor,
   applyAutocompleteReplacement,
   detectAutocompleteAnchor,
+  tokenEndForCaret,
 } from '@/lib/search-query/autocomplete'
 
 export interface SearchAutocompleteState {
@@ -71,6 +72,14 @@ interface SearchAutocompleteProps {
   /** React 19 — ref is passed as a plain prop, not via a ref-forwarding HOC. */
   ref?: React.Ref<SearchAutocompleteHandle>
 }
+
+/** Whether an item is the value typed, read as the filter reads it: only a state tells case apart. */
+const isWhole =
+  ({ active, query }: NonNullable<AutocompleteAnchor>) =>
+  ({ value }: { value: string }): boolean =>
+    active === 'state' || active === 'notState'
+      ? value === query
+      : value.toLowerCase() === query.toLowerCase()
 
 export function SearchAutocomplete({
   inputRef,
@@ -163,8 +172,9 @@ export function SearchAutocomplete({
 
   // Report open / aria changes up (infrequent — never per-caret). Before the paint, which would
   // show the word being completed as an error.
+  // A caret inside a word looks at one that was typed before.
   const at =
-    open && !items.some(({ value }) => value.toLowerCase() === anchor.query.toLowerCase())
+    open && caretPos === tokenEndForCaret(query, caretPos) && !items.some(isWhole(anchor))
       ? anchor.anchor
       : null
   useLayoutEffect(() => {

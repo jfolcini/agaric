@@ -7,10 +7,10 @@
  * focused on data fetching and dialog wiring.
  */
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import { useRetainedText } from '@/hooks/useRetainedText'
+import { retainText, useRetainedText } from '@/hooks/useRetainedText'
 import type { BlockRow } from '@/lib/bindings'
 import { matchesWordsFolded } from '@/lib/fold-for-search'
 
@@ -27,7 +27,9 @@ export interface UseTrashFilterReturn {
 }
 
 export function useTrashFilter({ blocks }: UseTrashFilterOptions): UseTrashFilterReturn {
+  // The words Search sends along count for one visit: kept, they would hide what was deleted since.
   const [filterText, setFilterTextState] = useRetainedText('trash')
+  useEffect(() => () => retainText('trash', ''), [])
   const [debouncedFilter, setDebouncedFilter] = useState(filterText)
   const debounced = useDebouncedCallback((value: string) => {
     setDebouncedFilter(value)

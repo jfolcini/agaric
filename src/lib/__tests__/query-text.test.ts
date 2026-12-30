@@ -549,6 +549,12 @@ describe('compileQueryText: what it cannot run, named with its column', () => {
     expect(await problems('state:TODO foo:bar')).toEqual([
       { token: 'foo:bar', column: 12, message: "unknown filter key 'foo:'" },
     ])
+    // The parentheses of a group are not part of its words.
+    expect(await problems('(foo:bar OR baz)')).toContainEqual({
+      token: 'foo:bar',
+      column: 2,
+      message: "unknown filter key 'foo:'",
+    })
   })
 
   it('an incomplete token', async () => {

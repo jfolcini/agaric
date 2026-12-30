@@ -325,7 +325,6 @@ export const search: Record<string, string> = {
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 match',
   'search.matchCountInGroupPlural': '{{count}} matches',
-  // Translators: Group count when the only match is the page's title, not its content.
 
   // Translators: Search view: tooltip and aria-label of the ? button beside the input; also the
   // title of the Search help dialog.
