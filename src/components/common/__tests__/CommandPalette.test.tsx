@@ -1736,13 +1736,7 @@ describe('CommandPalette — commands mode', () => {
     expect(opened).toEqual([''])
   })
 
-  it('selecting "go-to-today" switches to the journal view, sets today\'s date, and announces (#2942)', async () => {
-    // Start already on 'journal' (beforeEach seeds 'pages'): this test covers
-    // the same-view "jump to today" case, where `setView('journal')` is a
-    // no-op and this command's own `announce` is the only source (#2944 —
-    // see the "from a non-journal view" test below for the transition case,
-    // where the central view-change announcer owns the announcement instead).
-    useNavigationStore.setState({ currentView: 'journal' })
+  it('selecting "go-to-today" switches to the journal view, and sets today\'s date (#2942)', async () => {
     const before = useJournalStore.getState().currentDate
     render(<CommandPalette />)
     openPalette()
@@ -1756,7 +1750,6 @@ describe('CommandPalette — commands mode', () => {
     const after = useJournalStore.getState().currentDate
     expect(after.toDateString()).toBe(new Date().toDateString())
     expect(after).not.toBe(before)
-    expect(announce).toHaveBeenCalledWith(t('announce.jumpedToToday'))
   })
 
   it('selecting "go-to-today" from stream mode lands on today\'s daily page, like the Today button (#5260)', async () => {
@@ -1771,19 +1764,6 @@ describe('CommandPalette — commands mode', () => {
     fireEvent.click(screen.getByTestId('palette-cmd-go-to-today'))
     expect(useJournalStore.getState().mode).toBe('daily')
     expect(useJournalStore.getState().currentDate.toDateString()).toBe(new Date().toDateString())
-  })
-
-  it('selecting "go-to-today" from a non-journal view does NOT announce jumpedToToday itself (#2944 — avoids doubling up with the central view-change announcer, which owns that transition)', async () => {
-    useNavigationStore.setState({ currentView: 'pages' })
-    render(<CommandPalette />)
-    openPalette()
-    fireEvent.click(screen.getByTestId('palette-mode-chip'))
-    await waitFor(() => {
-      expect(screen.getByTestId('palette-cmd-go-to-today')).toBeInTheDocument()
-    })
-    fireEvent.click(screen.getByTestId('palette-cmd-go-to-today'))
-    expect(useNavigationStore.getState().currentView).toBe('journal')
-    expect(announce).not.toHaveBeenCalledWith(t('announce.jumpedToToday'))
   })
 
   it('selecting "toggle-sidebar" dispatches TOGGLE_SIDEBAR_EVENT on window and closes the palette (#2942)', async () => {

@@ -14,6 +14,8 @@
  * stop is the selected tab. Every switcher here is controlled and mounts only
  * the selected panel, so a tab that is not selected carries no
  * `aria-controls`: it would name a panel that is not in the document.
+ *
+ * The look follows `aria-selected`: a tooltip on a tab overwrites Radix's `data-state`.
  */
 
 import { cva } from 'class-variance-authority'
@@ -43,9 +45,9 @@ const tabsTriggerVariants = cva(
         // `-mb-px` lays the bar over the list's hairline. Forced colours paint a
         // transparent bar too, over the hairline, so there it gives way to a margin.
         underline:
-          '-mb-px justify-center border-b-2 border-transparent px-1 py-2 hover:text-foreground data-[state=active]:border-tab-indicator data-[state=active]:font-medium data-[state=active]:text-foreground forced-colors:data-[state=inactive]:mb-px forced-colors:data-[state=inactive]:border-b-0',
+          '-mb-px justify-center border-b-2 border-transparent px-1 py-2 hover:text-foreground aria-selected:border-tab-indicator aria-selected:font-medium aria-selected:text-foreground forced-colors:not-aria-selected:mb-px forced-colors:not-aria-selected:border-b-0',
         vertical:
-          'w-full justify-start rounded-md px-3 py-1.5 text-left data-[state=inactive]:hover:bg-accent/50 data-[state=inactive]:hover:text-accent-foreground data-[state=active]:bg-accent data-[state=active]:font-medium data-[state=active]:text-accent-foreground',
+          'w-full justify-start rounded-md px-3 py-1.5 text-left not-aria-selected:hover:bg-accent/50 not-aria-selected:hover:text-accent-foreground aria-selected:bg-accent aria-selected:font-medium aria-selected:text-accent-foreground',
       },
     },
     defaultVariants: { variant: 'underline' },
