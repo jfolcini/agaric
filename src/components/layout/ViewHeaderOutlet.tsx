@@ -88,9 +88,14 @@ interface ViewHeaderOutletSlotProps {
   readonly insideScroller?: boolean
 }
 
-/** The hairline is the header's own (each is a centred column), so it runs the column's width. */
-const COLUMN_HEADER =
-  'pl-(--pane-gutter) pr-[calc(var(--pane-end)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2'
+/**
+ * The hairline is the header's own (each is a centred column), so it runs the column's width. A
+ * page's runs with its text: inside the handles' room, and short of the gap a row ends in.
+ */
+const COLUMN_HEADER = cn(
+  'pl-(--pane-gutter) pr-[calc(var(--pane-end)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2',
+  '[&>.page-header]:border-b-0 [&>.page-header]:pb-0 [&>.page-header]:after:mt-2 [&>.page-header]:after:mr-3 [&>.page-header]:after:block [&>.page-header]:after:h-px [&>.page-header]:after:bg-border/40',
+)
 
 /**
  * The negative margins cancel the viewport's padding so the header spans the pane as it does
