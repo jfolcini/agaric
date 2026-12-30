@@ -348,7 +348,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **The full-screen viewer** shows the image alone, as large as the window takes, on black, with its caption above the foot.
   The mouse wheel or two fingers zoom into what they are on, `+`, `-` and `0` zoom about the middle, and a drag or the arrow keys move a zoomed image.
   `Escape`, the X or a click beside the image closes it.
-- **A picture or file link moved or copied into another block** stays when the block it was first attached to is deleted for good: the block that still shows it takes the file over.
+- **A picture or file link moved or copied into another block** stays when the block it was first attached to is deleted for good: the block that still shows it takes the file over. A picture moved to another block of the page is drawn there alone.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
