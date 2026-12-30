@@ -1,4 +1,4 @@
-# Session 5535 — menus say what they are for and take the keys
+# Session 5547 — menus say what they are for and take the keys
 
 Asked: the first heading of #8057, *Menus, dialogs and messages*, without what went ahead in session 5534.
 
