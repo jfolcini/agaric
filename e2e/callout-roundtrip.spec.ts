@@ -73,14 +73,14 @@ test.describe('Callout round-trip (#258) @editor @markdown', () => {
       await expect(callout).toContainText('Why fold?')
       await expect(callout).not.toContainText('Because it is long.')
       const toggle = callout.getByTestId('callout-fold-toggle')
-      await expect(toggle).toHaveAccessibleName('Expand Warning callout')
+      await expect(toggle).toHaveAccessibleName('Expand Faq callout')
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
       await toggle.click()
 
       await expect(callout).toContainText('Because it is long.')
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      await expect(toggle).toHaveAccessibleName('Collapse Warning callout')
+      await expect(toggle).toHaveAccessibleName('Collapse Faq callout')
       await expect(page.getByTestId('block-editor')).toHaveCount(0)
     })
 
@@ -99,7 +99,7 @@ test.describe('Callout round-trip (#258) @editor @markdown', () => {
       expect(content).toContain('Edited')
       await expect(calloutOf(page)).not.toContainText('Because it is long.')
       await expect(
-        calloutOf(page).getByRole('button', { name: 'Expand Warning callout' }),
+        calloutOf(page).getByRole('button', { name: 'Expand Faq callout' }),
       ).toHaveAttribute('aria-expanded', 'false')
     })
   })

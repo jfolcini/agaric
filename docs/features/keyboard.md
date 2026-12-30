@@ -50,7 +50,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it; at the end of a block whose sub-items show, add the first of them (fold it, or `Shift+Tab` after, for a block at its own level) |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
-| `Alt+F10` / `F6` | Go to the bubble over the selected text, else to the formatting bar; `Escape` goes back to the text |
+| `Alt+F10` | Go to the bubble over the selected text, else to the formatting bar; `Escape` goes back to the text |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
 | `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position, also over a shorter line on the way. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below; so do `Ctrl+←` / `Ctrl+→` (`Option` on macOS), which move by word |
 | `Page Up` / `Page Down` | Scroll a page, the caret going along |
@@ -72,6 +72,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Alt+.` | Zoom in to the focused block |
 | `Escape` | Zoom back out |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into a heading of that level, taking off its list style (in page mode, every block the selection touches) |
+| `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item (in page mode, every block the selection touches) |
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda, the journal's task lists and a page's reference sections, that of the task whose row has the keyboard |
 | `Ctrl+Shift+1` / `2` / `3` | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
@@ -123,7 +124,7 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
-| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
+| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings, lists and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
@@ -141,6 +142,7 @@ The buffer uses the block editor's bindings, your rebinds included, on the block
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
 | `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |
+| `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item |
 | `Ctrl+S` | Save |
 | `Ctrl+E` / `Ctrl+Shift+M` | Go to page mode, saving a changed buffer first |
 | `Escape` | Close an open picker; else close the buffer, asking first when it changed |
@@ -164,6 +166,7 @@ The global shortcuts follow Obsidian's.
 | `?` | Open the *Quick reference*: every shortcut with your keys, the Markdown syntax and the `agaric://` links |
 | `Escape` | Close all overlays; clear selection. In Focus mode, the last press leaves it: from a block, the first leaves the block, the second clears its selection, the third leaves Focus mode |
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical), also while typing; on macOS only outside a text, where `⌥` with a digit types a character. The digits are the top row's: on Windows `Alt` with the number pad types a character |
+| `F6` / `Shift+F6` | Next / previous part of the window: the sidebar, the page and the side pane, each back to where the focus was; on a canvas `F6` is its toolbar's |
 | `Ctrl+B` | Toggle the sidebar (outside the editor, a search or name field included); in Focus mode, leave it |
 | `F11` | Focus mode on or off, also while typing |
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |

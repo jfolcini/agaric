@@ -916,6 +916,20 @@ const SIDEBAR_WIDTH_PREFERENCE: PreferenceDefinition<number> = {
   serialize: (value) => String(value),
 }
 
+/** The side pane's share of the row it splits with the view, in percent (`SidePane.tsx`). */
+const SIDE_PANE_SHARE_PREFERENCE: PreferenceDefinition<number> = {
+  key: 'agaric:sidePaneShare',
+  scope: 'device',
+  version: 1,
+  defaultValue: 35,
+  parse: (raw) => {
+    const n = Number(raw)
+    if (!(n > 0 && n < 100)) throw new Error('not a share')
+    return n
+  },
+  serialize: String,
+}
+
 /** Where the open view was when the app was last hidden (`src/hooks/useScrollRestore.ts`). */
 export interface LastPlace {
   viewKey: string
@@ -1880,6 +1894,7 @@ export const PREFERENCES = {
   sidebarWidth: SIDEBAR_WIDTH_PREFERENCE,
   sidebarOpen: SIDEBAR_OPEN_PREFERENCE,
   lastPlace: LAST_PLACE_PREFERENCE,
+  sidePaneShare: SIDE_PANE_SHARE_PREFERENCE,
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,

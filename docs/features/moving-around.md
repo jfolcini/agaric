@@ -6,19 +6,30 @@ A tab bar above the active view holds open pages (hidden on a touch phone and wh
 Each tab persists per space — switching spaces restores that space's tabs.
 While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
 A click on a tab opens it, and a middle click closes it.
+Right-click (long-press on touch) offers *Close tab*, *Close other tabs* and *Close tabs to the right*; each tab closed so can be reopened in its place.
+The **+** after the last tab opens the palette, and what you pick there opens in a new tab, as with `Ctrl+T`.
 When the tabs are wider than the window, the strip scrolls to the tab you switch to, and keeps it in sight when the window gets narrower.
 Close one with the mouse and the next takes its width until the pointer leaves the strip, so its × is where you clicked.
+The mouse wheel over the strip scrolls it sideways.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 
-A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen: a `[[link]]` or `((ref))` in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a query's result in a list, a table or a board, a reference, an agenda or task row, a page link in a list, a page's tag under its title, a graph node.
+A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen, in a tab beside the one it came from, after those opened from it before: a `[[link]]` or `((ref))` in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a query's result in a list, a table or a board, a reference, an agenda or task row, a page link in a list, a page's tag under its title, a graph node.
 Right-click (long-press on touch) offers *Open in new tab* for the same; on a block's link it is the first row of the block menu.
 Where the app has no menu of its own, a right-click opens the system's only in a text field, on selected text and on a picture or a recording, never beside them, where it offered to reload the app.
 A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a search result, a query's result, a bookmark, a recent page, a page's tag under its title, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
 A `((ref))` or a block result opens its page on that block once its tab is brought forward.
-Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
+Dragged into the editor, a bookmark or a recent page links its page there, and a line in the text, or a ring round a block that is not being edited, shows where (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.
 On desktop, `Alt+Enter` follows the link at the cursor ([keyboard.md](keyboard.md)).
+
+## Sidebar
+
+Drag the sidebar's edge to make it wider or narrower, up to half of the window; dragged in under its narrowest it folds to its icons, and dragged out again it unfolds, all in one drag.
+A click on the edge folds and unfolds it too, as `Ctrl+B` does.
+The keyboard reaches the edge with `Tab`: `←` / `→` move it, and `Enter` folds and unfolds.
+
+`F6` moves the focus from the sidebar to the page to the side pane and round again, `Shift+F6` the other way, each back to where it was ([keyboard.md](keyboard.md#global-navigation)).
 
 ## Focus mode
 
@@ -42,6 +53,7 @@ Its text cannot be edited, but a task's checkbox there works, since it changes n
 Its title is a button: a click opens the page in the view and closes the pane, and `Ctrl+click` or a middle click opens it in a tab behind.
 Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.
 Its close button or Escape inside it closes it; dragging its left edge, or `←` / `→` on that edge, resizes it, except on a touch screen, where it keeps its width.
+That width is kept, across a restart too.
 It closes when the space is switched, and coming back does not reopen it; it closes when its page is trashed or moved to another space, and it is not kept across a restart.
 A phone layout has no side pane, and there the menu row is absent; with a mouse, `Shift+click` on a link opens its page in a tab behind instead.
 
@@ -60,6 +72,7 @@ A touch phone and Settings do not show it; on a phone the search sheet's all-pag
 
 Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone, where an open page has Back alone.
 They step through the journal days, pages and views visited in the current space.
+Right-click an arrow, or hold it, for a list of the last ten steps: a click on one goes straight there.
 Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
 A journal day's zoom is not a step; there the back gesture zooms out first.
 `Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).

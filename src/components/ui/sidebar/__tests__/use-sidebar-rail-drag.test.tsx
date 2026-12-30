@@ -95,62 +95,44 @@ describe('useSidebarRailDrag', () => {
     expect(opts.toggleSidebar).not.toHaveBeenCalled()
   })
 
-  it('incrementally drags from collapsed through the icon threshold and opens', () => {
+  it('unfolds once the edge is dragged past 120px, and follows it from there', () => {
     const opts = defaultOptions({ open: false, sidebarWidth: 200 })
     const { result } = renderHook(() => useSidebarRailDrag(opts))
-
-    act(() => {
-      result.current.onPointerDown(makeReactPointerEvent(0))
-    })
-
-    for (const delta of [3, 10, 25]) {
+    const dragTo = (x: number) =>
       act(() => {
-        document.dispatchEvent(makePointerEvent('pointermove', delta))
+        document.dispatchEvent(makePointerEvent('pointermove', x))
       })
 
-      expect(document.documentElement.style.cursor).toBe('col-resize')
-      expect(document.body.style.userSelect).toBe('none')
-      expect(opts.setOpen).not.toHaveBeenCalledWith(false)
-    }
-
-    expect(opts.setOpen).toHaveBeenCalledWith(true)
-
-    act(() => {
-      document.dispatchEvent(makePointerEvent('pointermove', 60))
-      document.dispatchEvent(makePointerEvent('pointermove', 120))
-    })
-
-    // The collapsed drag starts at zero and continues after crossing 48px.
-    expect(opts.setSidebarWidth).toHaveBeenNthCalledWith(1, 3)
-    expect(opts.setSidebarWidth).toHaveBeenNthCalledWith(2, 10)
-    expect(opts.setSidebarWidth).toHaveBeenNthCalledWith(3, 25)
-    expect(opts.setSidebarWidth).toHaveBeenNthCalledWith(4, 60)
-    expect(opts.setSidebarWidth).toHaveBeenLastCalledWith(120)
-
-    act(() => {
-      document.dispatchEvent(makePointerEvent('pointerup', 120))
-    })
-
-    expect(opts.setOpen).not.toHaveBeenCalledWith(false)
-    expect(opts.setIsResizing).toHaveBeenLastCalledWith(false)
+    act(() => result.current.onPointerDown(makeReactPointerEvent(48)))
+    dragTo(119)
+    expect(opts.setOpen).not.toHaveBeenCalled()
+    expect(opts.setSidebarWidth).not.toHaveBeenCalled()
+    dragTo(120)
+    expect(opts.setOpen).toHaveBeenCalledExactlyOnceWith(true)
+    dragTo(190)
+    expect(opts.setSidebarWidth).toHaveBeenLastCalledWith(190)
+    expect(opts.setOpen).toHaveBeenCalledOnce()
   })
 
-  it('recollapses after a collapsed drag crosses back below SIDEBAR_WIDTH_ICON_PX', () => {
-    const opts = defaultOptions({ open: false, sidebarWidth: 150 })
+  it('folds under 120px and unfolds in the same drag', () => {
+    const opts = defaultOptions({ sidebarWidth: 200 })
     const { result } = renderHook(() => useSidebarRailDrag(opts))
 
     act(() => {
-      result.current.onPointerDown(makeReactPointerEvent(0))
+      result.current.onPointerDown(makeReactPointerEvent(200))
+      document.dispatchEvent(makePointerEvent('pointermove', 119))
     })
+    expect(opts.setOpen).toHaveBeenLastCalledWith(false)
     act(() => {
       document.dispatchEvent(makePointerEvent('pointermove', 60))
-      document.dispatchEvent(makePointerEvent('pointermove', 25))
+      document.dispatchEvent(makePointerEvent('pointermove', 150))
     })
-
+    expect(vi.mocked(opts.setOpen).mock.calls).toEqual([[false], [true]])
+    act(() => {
+      document.dispatchEvent(makePointerEvent('pointerup', 150))
+    })
     expect(opts.setIsResizing).toHaveBeenLastCalledWith(false)
-    expect(opts.setOpen).toHaveBeenCalledWith(false)
-    expect(document.documentElement.style.cursor).toBe('')
-    expect(document.body.style.userSelect).toBe('')
+    expect(opts.toggleSidebar).not.toHaveBeenCalled()
   })
 
   it('pointercancel ends a drag without falling back to a click', () => {

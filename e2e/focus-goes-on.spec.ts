@@ -248,7 +248,7 @@ test('Alt+F10 goes to the formatting bar, or to the bubble over a selection, and
   await page.keyboard.type(' /')
   const commands = page.getByTestId('suggestion-list')
   await expect(commands).toBeVisible()
-  await page.keyboard.press('F6')
+  await page.keyboard.press('Alt+F10')
   await expect(editor).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(commands).toHaveCount(0)

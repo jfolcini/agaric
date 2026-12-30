@@ -91,6 +91,8 @@ async function queryTablePageName(page: Page): Promise<Locator> {
   await saveBlock(page)
   const pageName = page.locator('[data-testid="query-result"] table').getByRole('link').first()
   await expect(pageName).toBeVisible()
+  // The last of the columns that come after the rows and move the page names aside.
+  await expect(page.getByRole('columnheader', { name: 'Project' })).toBeVisible()
   return pageName
 }
 
@@ -307,6 +309,19 @@ test.describe('Background tabs on a touch tablet @pages @mobile', () => {
     await touchLongPress(page, '[data-testid="query-result"] table [role="link"]', 900)
 
     await expectOnlyOpenInNewTabMenu(page)
+  })
+
+  test('a bookmark and a tab open their menus as a hold is let go', async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Bookmark this page' }).click()
+
+    await touchLongPress(page, '[data-testid="sidebar-bookmarks"] [data-sidebar="menu-button"]')
+    await page.getByRole('menuitem', { name: 'Open in new tab' }).tap()
+
+    await touchLongPress(page, '[role="tab"][aria-selected="true"]')
+    await page.getByRole('menuitem', { name: 'Close other tabs' }).tap()
+    await expect(page.getByRole('tablist', { name: 'Editor tabs' })).toHaveCount(0)
   })
 })
 

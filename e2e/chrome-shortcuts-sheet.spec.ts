@@ -28,7 +28,7 @@ test.describe('Keyboard shortcuts sheet @settings', () => {
     const actions = sheet.getByTestId('shortcuts-list-table').locator('tr:has(kbd) td:last-child')
     const filter = sheet.getByRole('textbox', { name: 'Filter shortcuts' })
 
-    await filter.fill('sidebar')
+    await filter.fill('toggle sidebar')
     await expect(actions).toHaveText(['Toggle sidebar'])
     await expect(sheet.getByTestId('shortcuts-filter-empty')).toHaveCount(0)
 

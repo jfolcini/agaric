@@ -134,9 +134,9 @@ describe('KeyboardShortcuts', () => {
 
     // Verify conditions are rendered separately from keys: the pickers,
     // line break, bold/italic, going to the bar and finishing a canvas card's edit are
-    // `inEditor`; the tab and interface-zoom shortcuts `desktopOnly`.
+    // `inEditor`; the tab, interface-zoom and F6 shortcuts `desktopOnly`.
     expect(screen.getAllByText(t('keyboard.condition.inEditor')).length).toBe(10)
-    expect(screen.getAllByText(t('keyboard.condition.desktopOnly')).length).toBe(17)
+    expect(screen.getAllByText(t('keyboard.condition.desktopOnly')).length).toBe(19)
     expect(screen.getByText(t('keyboard.interfaceZoomIn'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.interfaceZoomOut'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.interfaceZoomReset'))).toBeInTheDocument()
@@ -314,7 +314,7 @@ describe('KeyboardShortcuts', () => {
     expect(screen.getByText(t('keyboard.condition.atEnd'))).toBeInTheDocument()
     // The same counts as "shows all shortcut entries" above.
     expect(screen.getAllByText(t('keyboard.condition.inEditor'))).toHaveLength(10)
-    expect(screen.getAllByText(t('keyboard.condition.desktopOnly'))).toHaveLength(17)
+    expect(screen.getAllByText(t('keyboard.condition.desktopOnly'))).toHaveLength(19)
   })
 
   it('shows customized shortcuts when localStorage has overrides', () => {
