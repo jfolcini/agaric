@@ -17,4 +17,4 @@ Reproduced on the mock in Chromium at the emulator's 320×640: with the older te
 
 The run of 23 December stopped earlier, in `android-e2e-safe-area.mjs`: the welcome's button had left the keyboard open, and the bottom bar is away while typing. #7740 fixed that the same day.
 
-On the emulator the first version of this fix passed to the end (run 52843789341), where `main` failed on the same joined line an hour before (run 52842783855). The reviewer found the message over the menu, which that run had missed by a second or two.
+On the emulator the first version of this fix passed to the end (run 52843789341), where `main` failed on the same joined line at the same time (run 52842783855). The reviewer found the message over the menu, which that run had missed by a second or two.
