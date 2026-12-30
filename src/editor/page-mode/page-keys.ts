@@ -388,8 +388,18 @@ function carriesMore(state: EditorState, block: PMNode, withKind = false): boole
   return linked
 }
 
-/** Its one empty paragraph's own two ends are all an empty line holds. */
-const isEmptyLine = (block: PMNode): boolean => block.content.size === 2
+/** Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. */
+function isEmptyLine(block: PMNode): boolean {
+  let empty = true
+  block.descendants((node) => {
+    empty &&= node.isText
+      ? node.text?.trim() === ''
+      : /^(paragraph|heading|blockquote|hardBreak)$/.test(node.type.name)
+    return empty
+  })
+  // An empty code block, too: its own two ends are all it holds.
+  return empty || block.content.size === 2
+}
 
 /**
  * Join the block at `index` to the empty line at `above`, so that neither loses what it carries.
@@ -404,7 +414,7 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
   // A folded line has blocks between the two, which going it would let out.
   const keeps = above !== index - 1 || carriesMore(state, line)
   if (keeps && carriesMore(state, block)) {
-    return tr.setSelection(TextSelection.create(doc, lineStart + 2))
+    return tr.setSelection(Selection.near(doc.resolve(lineStart + 2)))
   }
   const goes = !keeps && (carriesMore(state, block, true) || !carriesMore(state, line, true))
   // One under the line comes to its level, and any that joins it; the block's sub-lines follow.
@@ -470,7 +480,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
 /** The index of the block Delete at the caret would join to the caret's; null where it joins none. */
 function joinedByDelete(state: EditorState): number | null {
   const { $from, empty } = state.selection
-  if (!empty || !inOwnTextblock($from)) return null
+  if (!empty || (!inOwnTextblock($from) && !isEmptyLine($from.node(1)))) return null
   const atEnd = $from.parentOffset === $from.parent.content.size
   if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return null
   const index = $from.index(0)

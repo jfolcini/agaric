@@ -10,8 +10,10 @@
 
 **Choices.**
 
-- `Backspace` *in* an empty line still deletes that line, whatever it carries: the key is pressed on the line itself, and one `Ctrl+Z` brings it back.
+- `Backspace` *in* an empty line under a written one still deletes that line, whatever it carries: the key is pressed on the line itself, and one `Ctrl+Z` brings it back. Of two empty lines the one that carries something stays, in both modes.
+- A heading, a quote or spaces with no text count as an empty line, in both modes. A line begun as a heading and left looks as empty as a blank one, and took the date of the line under it as silently.
+- The empty line's checkbox goes only to a line of text that has none: not to a divider, code or a table, and a done task stays done.
 - A checkbox or a list style alone does not hold a line. In block mode the written line takes it over. Page mode keeps the empty line and puts the text in it, where the written line carries nothing: the look is the same, and the undo is the document's alone. Over a line with a date the empty checkbox goes.
 - `created_at` and `completed_at` do not count: a checkbox leaves them behind.
 
-**Trap.** Block mode asks the backend for properties, tags, files and links, so the answer comes after the key. A word begun meanwhile keeps the cursor where it is, or it would be cut in two.
+**Traps.** Block mode asks the backend for properties, tags, files and links, so the answer comes after the key. A word begun meanwhile keeps the cursor where it is, or it would be cut in two. `Delete` keeps what is typed after it until then, and types it where the cursor ends up; a line left meanwhile, by `Escape` say, goes all the same.

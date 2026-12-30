@@ -248,7 +248,9 @@ for (const mode of MODES) {
     for (const key of ['Backspace', 'Delete']) {
       /** Press `key` where it joins line `index` to the empty one above it. */
       const joinUp = async (page: Page, ids: string[], index: number) => {
-        await edit(page, mode, ids, key === 'Backspace' ? index : index - 1, 0)
+        await (key === 'Backspace'
+          ? edit(page, mode, ids, index, 0)
+          : edit(page, mode, ids, index - 1, 'end'))
         await page.keyboard.press(key)
       }
 
@@ -300,6 +302,33 @@ for (const mode of MODES) {
         expect(await rowOf(page, pageId, dated)).toMatchObject({ content: '', ...due })
       })
 
+      test(`${key} between a heading, a quote or spaces with no text and a dated line keeps the date`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, 'top'],
+          [0, '## '],
+          [0, 'Pay rent'],
+          [0, '> '],
+          [0, 'Call the yard'],
+          [0, '  '],
+          [0, 'Buy paint'],
+        ])
+        for (const index of [2, 4, 6])
+          await ipc(page, 'set_due_date', { blockId: ids[index], date: '2027-01-15' })
+        await show(page, mode)
+        for (const index of [6, 4, 2]) {
+          await joinUp(page, ids, index)
+          await expect.poll(async () => (await stored(page, pageId)).length).toBe(3 + index / 2)
+        }
+        await page.keyboard.press('Escape')
+        await expectStored(page, pageId, ['top', 'Pay rent', 'Call the yard', 'Buy paint'])
+        for (const index of [2, 4, 6])
+          expect(await rowOf(page, pageId, ids[index] as string)).toMatchObject({
+            due_date: '2027-01-15',
+          })
+      })
+
       test(`one Ctrl+Z after ${key} took an empty line away brings it back`, async ({ page }) => {
         const { pageId, ids } = await seedPage(page, TITLE, [
           [0, ''],
@@ -318,6 +347,52 @@ for (const mode of MODES) {
         expect(await rowOf(page, pageId, rent)).toMatchObject({ due_date: '2027-01-15' })
       })
     }
+
+    test('Delete on an empty task takes it away and leaves a divider or a done task as it is', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [
+        [0, ''],
+        [0, '---'],
+        [0, ''],
+        [0, 'paid'],
+      ])
+      const [first, , second, paid] = ids as [string, string, string, string]
+      await setTask(page, first)
+      await setTask(page, second)
+      await setTask(page, paid, 'DONE')
+      await show(page, mode)
+      for (const [index, left] of [
+        [2, 3],
+        [0, 2],
+      ] as const) {
+        await edit(page, mode, ids, index, 0)
+        await page.keyboard.press('Delete')
+        await expect.poll(async () => (await stored(page, pageId)).length).toBe(left)
+      }
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['---', 'paid {DONE}'])
+    })
+
+    test('Backspace in the lower of two empty lines keeps the one with a date', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [
+        [0, 'one'],
+        [0, ''],
+        [0, ''],
+        [0, 'two'],
+      ])
+      const dated = ids[2] as string
+      await ipc(page, 'set_due_date', { blockId: dated, date: '2027-01-15' })
+      await show(page, mode)
+      await edit(page, mode, ids, 2, 0)
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('Pay')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['one', 'Pay', 'two'])
+      expect(await rowOf(page, pageId, dated)).toMatchObject({ due_date: '2027-01-15' })
+    })
 
     test('Enter after a list with no result starts the next line and keeps the words', async ({
       page,

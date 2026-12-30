@@ -1186,20 +1186,22 @@ describe('useBlockActionOrchestration handleMergeWithNext', () => {
     },
   )
 
-  it('leaves a line that was typed in, or left, before the answer', async () => {
-    for (const meanwhile of ['typed', 'left']) {
+  it('leaves a line that a word was composed in before the answer, and takes one left away', async () => {
+    for (const [meanwhile, removed] of [
+      ['composed', []],
+      ['left', [['B']]],
+    ] as const) {
       carrying()
       const { params, press } = inEmptyB()
       vi.spyOn(commands, 'getProperties').mockImplementation(async () => {
         if (meanwhile === 'left') useBlockStore.setState({ focusedBlockId: 'Z' })
-        else
-          (params.rovingEditor as unknown as { editor: { isEmpty: boolean } }).editor.isEmpty =
-            false
+        else params.rovingEditor.getMarkdown = vi.fn(() => 'word')
         return { status: 'ok', data: [] }
       })
       await press()
-      expect(params.remove).not.toHaveBeenCalled()
+      expect(vi.mocked(params.remove).mock.calls).toEqual(removed)
       expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
+      expect(params.setFocused).not.toHaveBeenCalled()
       useBlockStore.setState({ focusedBlockId: 'B' })
     }
   })
@@ -1474,17 +1476,6 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
       },
     )
 
-    it('takes the line the caret is in away from the block menu too, the caret to the block', async () => {
-      const { params, result } = under([line('A', ''), line('B', 'Beta')], 'A')
-      ;(params.rovingEditor as { editor: unknown }).editor = { isEmpty: true }
-      useBlockStore.setState({ focusedBlockId: 'A' })
-      await act(async () => result.current.handleMergeById('B'))
-      expect(params.remove).toHaveBeenCalledExactlyOnceWith('A')
-      expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'Beta', {
-        cursorPlacement: 'start',
-      })
-    })
-
     it('puts a block the line holds in its place, over the others it holds', async () => {
       const { params, result } = under([
         line('Z', 'Zero'),
@@ -1517,8 +1508,8 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
         await act(async () => both.result.current.handleMergeWithPrev())
         await act(async () => both.result.current.handleMergeById('B'))
         expect(both.params.mergeInto).not.toHaveBeenCalled()
-        expect(both.params.handleFlush).toHaveBeenCalledOnce()
-        expect(both.params.setFocused).toHaveBeenCalledExactlyOnceWith('A')
+        expect(both.params.handleFlush).toHaveBeenCalledTimes(2)
+        expect(vi.mocked(both.params.setFocused).mock.calls).toEqual([['A'], ['A']])
         expect(both.params.rovingEditor.mount).toHaveBeenLastCalledWith('A', '', {
           cursorPlacement: 'end',
         })
