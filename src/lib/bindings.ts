@@ -884,8 +884,11 @@ export const commands = {
 	 * portable `assets/<filename>` path.
 	 */
 	readAttachmentMeta: (attachmentId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("read_attachment_meta", { attachmentId }, options)),
-	/** Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`]. */
-	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
+	/**
+	 * Tauri command: delete an attachment, answering the op it appended. Delegates to
+	 * [`delete_attachment_inner`].
+	 */
+	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<OpRef[], AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
 	/**
 	 * Tauri command: delete pictures taken out of a block's text. Delegates to
 	 * [`delete_removed_pictures_inner`].
