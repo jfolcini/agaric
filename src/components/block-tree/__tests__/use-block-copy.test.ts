@@ -216,9 +216,11 @@ describe('the keys on a highlight', () => {
     setup(day)
     highlight(day)
     const drop = vi.spyOn(getSelection() as Selection, 'removeAllRanges')
+    press('Delete')
+    expect(drop).not.toHaveBeenCalled()
     expect(press('Escape')).toBe(true)
     expect(drop).toHaveBeenCalledTimes(1)
-    expect(removeHighlight).not.toHaveBeenCalled()
+    expect(removeHighlight).toHaveBeenCalledTimes(1)
     drop.mockRestore()
   })
 
@@ -237,17 +239,34 @@ describe('the keys on a highlight', () => {
       }),
     )
     Object.assign(editor, { editor: null })
-    const drop = vi.spyOn(getSelection() as Selection, 'removeAllRanges')
     expect(press(key, held)).toBe(true)
-    // A cut keeps it until it is copied, and takes no second key meanwhile.
-    expect(drop).toHaveBeenCalledTimes(1 - copies)
+    // What is highlighted next would be removed from the text as it was before.
+    expect(press('Delete')).toBe(true)
     expect(removeHighlight).not.toHaveBeenCalled()
 
     Object.assign(editor, { editor: tiptap })
     loaded()
-    await vi.waitFor(() => expect(removeHighlight).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+    expect(removeHighlight).toHaveBeenCalledTimes(1)
     expect(copyHighlight).toHaveBeenCalledTimes(copies)
-    drop.mockRestore()
+  })
+
+  it('Ctrl+C before the editor has loaded leaves the words there if the page is left', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    const { editor, editorLoaded } = setup(day)
+    highlight(day)
+    Object.assign(editor, { editor: null })
+    const words = vi.spyOn(getSelection() as Selection, 'toString').mockReturnValue('two words')
+    const setData = vi.fn()
+    const copy = Object.assign(new Event('copy', { cancelable: true }), {
+      clipboardData: { setData },
+    })
+    document.dispatchEvent(copy)
+    expect(copy.defaultPrevented).toBe(true)
+    expect(setData.mock.calls).toEqual([['text/plain', 'two words']])
+    expect(editorLoaded).toHaveBeenCalledTimes(1)
+    expect(copyHighlight).not.toHaveBeenCalled()
+    words.mockRestore()
   })
 
   it('Ctrl+X removes it once, after the copy, though a key is pressed meanwhile', async () => {
