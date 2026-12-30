@@ -293,7 +293,7 @@ test.describe('HistoryView batch revert @pages', () => {
     await createEntry.getByRole('checkbox').click()
     await page.getByRole('button', { name: /Revert selected/i }).click()
     await page.getByRole('button', { name: 'Revert', exact: true }).click()
-    await expect(page.getByText('Failed to revert operations', { exact: true })).toBeVisible()
+    await expect(page.getByText('Failed to revert the changes', { exact: true })).toBeVisible()
     // The refusal is logged as `history.revertFailed`; the console gate should not fail the test on it.
     expect(getConsoleErrors(page).every((e) => e.includes('history.revertFailed'))).toBe(true)
     clearConsoleErrors(page)

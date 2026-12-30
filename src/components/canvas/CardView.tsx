@@ -8,10 +8,11 @@
  *
  * Its edge and its selection ring keep one width on screen whatever the zoom (`--canvas-zoom`,
  * from the controller). A colour tints its surface with the accent, less in a dark theme, so its
- * text stays readable, and draws its edge in the accent towards the text colour: both pinned in
- * every theme by `theme-contrast.test.ts`, which mirrors the shares. To a screen reader it is an
- * item of the canvas's tree, named by its first line and selected or not; its description says
- * its shape, colour and how many connectors it has.
+ * text stays readable, and draws its edge in the accent towards the text colour, or, in a dark theme
+ * where the tints look alike, wider and in the accent itself: all pinned in every theme by
+ * `theme-contrast.test.ts`, which mirrors the shares. To a screen reader it is an item of the
+ * canvas's tree, named by its first line and selected or not; its description says its shape,
+ * colour and how many connectors it has.
  *
  * A task is only shown here, not changed: its checkbox and marks are pictures, and the Blocks view
  * has the controls. *+N nested* in the corner counts the blocks under this one, and opens that view.
@@ -105,6 +106,13 @@ const NESTED_PLACE: Readonly<Record<CanvasShape | 'rectangle', string>> = {
   diamond: 'inset-x-0 bottom-1/4 mx-auto w-fit',
 }
 
+/** A card's text box. A far title in a shape has no width to spare for padding. */
+const textBox = (shape: CanvasShape | 'rectangle', titleOnly: boolean): string =>
+  cn(
+    titleOnly && shape !== 'rectangle' ? 'py-2' : 'p-2',
+    shape !== 'rectangle' && 'text-center [&_:is(ul,ol,pre)]:text-start',
+  )
+
 /** What a card's description says: its shape, colour and connector count. */
 function useDescription(
   shape: CanvasShape | undefined,
@@ -162,11 +170,14 @@ function CardText({
   editor,
   resolve,
   onNavigate,
+  centred,
 }: Pick<CardViewProps, 'id' | 'editor' | 'resolve' | 'onNavigate'> & {
   block: FlatBlock | undefined
   line: string
   titleOnly: boolean
   tinted: boolean
+  /** In an ellipse or a diamond. */
+  centred: boolean
 }): React.ReactElement {
   const content = block?.content ?? ''
   const state = block?.todo_state
@@ -178,9 +189,10 @@ function CardText({
         className={cn(
           'flex items-start',
           // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to
-          // 36 px in the world, where a short title still fits a default card.
+          // 36 px in the world, or 28 px in a shape, where a short title still fits a default card.
           titleOnly &&
-            'gap-[0.4em] text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium',
+            'gap-[0.4em] text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),var(--title-max))] leading-tight font-medium',
+          centred ? '[--title-max:1.75rem]' : '[--title-max:2.25rem]',
         )}
       >
         {state && (
@@ -218,7 +230,11 @@ function CardText({
               />
             </div>
           ) : titleOnly ? (
-            <p className="line-clamp-3 break-words" data-testid="canvas-card-title">
+            // A word stays whole, cut with an ellipsis where the card is too narrow for it.
+            <p
+              className={cn('text-ellipsis wrap-normal', centred ? 'line-clamp-2' : 'line-clamp-3')}
+              data-testid="canvas-card-title"
+            >
               {untitledOr(line)}
             </p>
           ) : (
@@ -236,7 +252,12 @@ function CardText({
         </div>
       </div>
       {block && hasTaskMarks(block) && !titleOnly && (
-        <div className="flex flex-wrap gap-1 px-(--block-inset) pb-1">
+        <div
+          className={cn(
+            'flex flex-wrap gap-1 px-(--block-inset) pb-1',
+            centred && 'justify-center',
+          )}
+        >
           <TaskRowMarks
             task={null}
             taskState={state}
@@ -297,19 +318,23 @@ function CardViewInner({
     .filter(Boolean)
     .join(', ')
   const descriptionId = `canvas-card-desc-${id}`
+  const titleOnly = far && !editor
   return (
     <>
       <div
         className={cn(
           'absolute top-0 left-0 flex flex-col text-card-foreground [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent',
+          // A selected card lies over the ones it overlaps, as its handles do.
+          'data-selected:not-data-editing:z-10',
           // The card being edited clips nothing: the editor's bubble menu shows above its text, and
           // its `scrollIntoView` would scroll a hidden box under the camera.
-          'data-editing:z-10 data-editing:overflow-visible',
+          'data-editing:z-11 data-editing:overflow-visible',
           // The tint's and the coloured edge's shares are mirrored in `theme-contrast.test.ts`.
           '[--card-surface:var(--card)] [--card-edge:var(--muted-foreground)] [--card-ring:1px]',
           'data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_20%,var(--card))] dark:data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_9%,var(--card))]',
           'data-color:[--card-edge:color-mix(in_oklab,var(--card-tint)_40%,var(--foreground))]',
-          'data-selected:[--card-edge:var(--primary)] data-selected:[--card-ring:2px]',
+          'dark:data-color:not-data-selected:[--card-edge:var(--card-tint)] dark:data-color:[--card-ring:2px]',
+          'data-selected:[--card-edge:var(--primary)] data-selected:[--card-ring:2px] dark:data-color:data-selected:[--card-ring:3px]',
           SHAPE_CLASSES[shape],
         )}
         style={{
@@ -355,7 +380,7 @@ function CardViewInner({
           Over the diamond's polygon. */}
         <div
           ref={far ? undefined : measure}
-          className={cn('relative p-2', nested > 0 && !far && 'pb-9')}
+          className={cn('relative', textBox(shape, titleOnly), nested > 0 && !far && 'pb-9')}
           style={{ width: `${INSCRIBED[shape] * 100}%` }}
           data-testid="canvas-card-text"
         >
@@ -363,8 +388,9 @@ function CardViewInner({
             id={id}
             block={block}
             line={line}
-            titleOnly={far && !editor}
+            titleOnly={titleOnly}
             tinted={card.color !== undefined}
+            centred={shape !== 'rectangle'}
             editor={editor}
             resolve={resolve}
             onNavigate={onNavigate}

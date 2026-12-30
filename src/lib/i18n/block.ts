@@ -386,14 +386,14 @@ export const block: Record<string, string> = {
   'blockTree.setRepeatLimitFailed': 'Failed to set repeat limit',
 
   // Translators: Toasts while attaching a file to a block; {{filename}} = the file's name;
-  // {{type}} = its file type, e.g. "video/mp4"; {{size}} = its size, e.g. "72.4 MB".
+  // {{size}} = its size, e.g. "72.4 MB".
   // "drag & drop" = dragging the file onto the block.
   'blockTree.filePathReadFailed': 'Could not read file path \u2014 use drag & drop instead',
   'blockTree.attachingFileMessage': 'Attaching "{{filename}}"…',
   'blockTree.attachedFileMessage': 'Attached "{{filename}}"',
   'blockTree.attachFileFailed': 'Failed to attach file',
   'blockTree.attachmentTypeNotAllowed':
-    '{{type}} cannot be attached — allowed: images, audio, text, PDF, JSON, ZIP, TAR',
+    '{{filename}} cannot be attached. Images, audio, text, PDF, JSON, ZIP and tar files can.',
   'blockTree.attachmentTooLarge': 'File is {{size}} — max is 50 MB. Compress it and try again.',
 
   // Translators: Error toasts when deleting, merging or duplicating blocks fails. "Children" =

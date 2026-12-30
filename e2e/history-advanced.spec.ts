@@ -211,7 +211,7 @@ test.describe('HistoryView — filter bar @pages', () => {
     const createBadges = page.locator(`${badges}[data-op-type="create_block"]`)
     await expect(createBadges.first()).toBeVisible()
 
-    await chooseSelectOption(page, 'Filter by operation type', 'Edit')
+    await chooseSelectOption(page, 'Filter by kind of change', 'Edit')
     await expect(createBadges).toHaveCount(0)
     await expect(page.locator(`${badges}:not([data-op-type="edit_block"])`)).toHaveCount(0)
     await expect(
@@ -325,7 +325,7 @@ test('each op type option lists only that type, and All types brings the others 
   await navigateToView(page, 'History')
 
   const badges = '[data-history-item] [data-testid="history-type-badge"]'
-  const pick = (label: string) => chooseSelectOption(page, 'Filter by operation type', label)
+  const pick = (label: string) => chooseSelectOption(page, 'Filter by kind of change', label)
   for (const [label, opType] of OP_TYPE_OPTIONS) {
     await test.step(label, async () => {
       await pick(label)

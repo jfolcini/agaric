@@ -456,6 +456,33 @@ describe('the message of a page undo or redo (#7599)', () => {
     await expectMessage('Redid delete: “Second idea”')
   })
 
+  it('calls a step by the name it was recorded with, on a block where it changed one only', async () => {
+    const styled = async (...texts: string[]) => {
+      nextStep()
+      const refs = texts.map((text) => {
+        const args = { blockId: idOf(text), key: 'canvas_color', value: { value_text: 'red' } }
+        return (dispatch('set_property', args) as { op_refs: OpRef[] }).op_refs
+      })
+      act(() =>
+        useUndoStore
+          .getState()
+          .onNewAction(PAGE, refs.flat(), undefined, { merge: false, name: 'styleCard' }),
+      )
+    }
+
+    await styled('First idea')
+    await undo()
+    await expectMessage('Undid card style: “First idea”')
+    await redo()
+    await expectMessage('Redid card style: “First idea”')
+    await undo()
+    await expectMessage('Undid card style: “First idea”')
+
+    await styled('First idea', 'Second idea')
+    await undo()
+    await expectMessage('Undid card style')
+  })
+
   it('says nothing is left only until there is something to undo', async () => {
     await undo()
     await expectMessage('Nothing left to undo from this visit.')

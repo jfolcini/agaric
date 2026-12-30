@@ -505,7 +505,36 @@ describe('CanvasView on a tablet: a hold', () => {
       within(menu() as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual([t('action.delete')])
+    ).toEqual([t('canvas.selectMore'), t('action.delete')])
+  })
+
+  it('Select more in the menu has taps add and take off cards, until none is selected', async () => {
+    await openBoard()
+    hold(card('Alpha'))
+    touchUp(card('Alpha'))
+    await waitFor(() => expect(menu()).not.toBeNull())
+    fireEvent.click(
+      within(menu() as HTMLElement).getByRole('button', { name: t('canvas.selectMore') }),
+    )
+    expect(toast).toHaveBeenCalledWith(t('canvas.selectMoreHint'), expect.anything())
+
+    tap(card('Beta'))
+    expect(selected()).toEqual(['Alpha', 'Beta'])
+    // The second tap takes it off again: it is no double tap, which would edit it.
+    tap(card('Beta'))
+    expect(selected()).toEqual(['Alpha'])
+    expect(editing()).toEqual([])
+    tap(card('Gamma'))
+    expect(selected()).toEqual(['Alpha', 'Gamma'])
+
+    // Empty, the selection ends it, whatever the next gesture is: here a hold.
+    tap(viewport(), onScreen(300, 200))
+    expect(selected()).toEqual([])
+    hold(card('Alpha'))
+    touchUp(card('Alpha'))
+    expect(selected()).toEqual(['Alpha'])
+    tap(card('Beta'))
+    expect(selected()).toEqual(['Beta'])
   })
 
   it('on a card, then a drag, moves the card and opens no menu', async () => {
@@ -632,6 +661,51 @@ describe('CanvasView on a tablet: a hold', () => {
     expect(selected()).toEqual([])
     expect(fingerHeld()).toBe(false)
     expect(menu()).toBeNull()
+  })
+})
+
+describe('CanvasView on a tablet: a double tap', () => {
+  it('on empty canvas adds a card there and edits it, and keeps the mouse events off it', async () => {
+    const { pageId } = await openBoard()
+    const at = onScreen(500, 400)
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    tap(viewport(), at)
+    expect(touchEnd(viewport())).toBe(true)
+    tap(viewport(), at)
+    now.mockRestore()
+
+    // Their `mousedown` would take the focus from the new card's editor.
+    expect(touchEnd(viewport())).toBe(false)
+    await waitFor(() => expect(editing()).toHaveLength(1))
+    // Its middle where the finger was.
+    expect(Object.values(boxes())).toContainEqual([380, 340, 240])
+    await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
+  })
+
+  it('in two places is two taps', async () => {
+    await openBoard()
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    tap(viewport(), onScreen(500, 400))
+    tap(viewport(), onScreen(560, 400))
+    now.mockRestore()
+    await landed()
+
+    expect(cardEls()).toHaveLength(3)
+  })
+
+  it('on a connector edits its label', async () => {
+    await openBoard('{}')
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    tap(viewport(), onScreen(320, 60))
+    tap(viewport(), onScreen(320, 60))
+    now.mockRestore()
+
+    expect(
+      await screen.findByRole('textbox', { name: t('canvas.connectorLabelField') }),
+    ).toBeInTheDocument()
+    // The label tapped is gone, and its `touchend` with it: the next tap keeps its click.
+    tap(card('Alpha'))
+    expect(touchEnd(card('Alpha'))).toBe(true)
   })
 })
 

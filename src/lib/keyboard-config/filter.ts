@@ -24,7 +24,12 @@ export function shortcutMatches(
     validateBindingInput(typedKeys) === 'modifierOnly'
       ? normalizeBinding(`${typedKeys} x`).slice(0, -1)
       : normalizeBinding(typedKeys)
-  const spellings = [shortcut.keys, localKeys(shortcut.keys, t)].map(withoutSpaces)
+  // As stored, as `normalizeBinding` writes them, which has `Ctrl` for a Mac's `Control`, and as shown.
+  const spellings = [
+    shortcut.keys,
+    normalizeBinding(shortcut.keys),
+    localKeys(shortcut.keys, t),
+  ].map(withoutSpaces)
   const texts = [
     t(shortcut.description),
     t(shortcut.category),

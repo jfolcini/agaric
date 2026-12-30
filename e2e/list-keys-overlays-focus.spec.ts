@@ -99,7 +99,7 @@ test.describe('keys inside an open overlay leave the list behind it alone @pages
   }) => {
     await openHistory(page)
     await expect(historyRow(page, 0)).toHaveAttribute('tabindex', '0')
-    await page.getByRole('combobox', { name: 'Filter by operation type' }).focus()
+    await page.getByRole('combobox', { name: 'Filter by kind of change' }).focus()
     await page.keyboard.press('Enter')
     await expect(selectListbox(page)).toBeVisible()
     await page.keyboard.press('ArrowDown')

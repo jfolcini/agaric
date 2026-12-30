@@ -62,7 +62,7 @@ import type {
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, openAction } from '@/stores/undo-holds'
 
 /**
  * Record a successful local write: push the undo entry (by the command's
@@ -79,11 +79,16 @@ export function notifyUndoNewAction(
   rootParentId: string | null,
   opRefs: OpRef[],
   coalesceKey?: string,
-  { undoable = true, merge = true }: { undoable?: boolean; merge?: boolean } = {},
+  {
+    undoable = true,
+    merge = true,
+    name,
+  }: { undoable?: boolean; merge?: boolean; name?: string | undefined } = {},
 ): void {
   if (rootParentId && undoable) {
     const { onNewAction } = useUndoStore.getState()
     if (!merge) onNewAction(rootParentId, opRefs, coalesceKey, { merge })
+    else if (name !== undefined) onNewAction(rootParentId, opRefs, coalesceKey, { name })
     else if (coalesceKey !== undefined) onNewAction(rootParentId, opRefs, coalesceKey)
     else onNewAction(rootParentId, opRefs)
   }
@@ -179,8 +184,19 @@ interface ReducerDeps {
   holdLoads: PageBlockState['holdLoads']
 }
 
-/** A paste that takes longer says that it is at work. */
 const PASTE_NOTICE_DELAY_MS = 300
+
+/** A paste that takes longer says that it is at work, until the function this returns is called. */
+function sayPasting(): () => void {
+  let shown: string | number | undefined
+  const slow = setTimeout(() => {
+    shown = notify.loading(i18n.t('block.pasting'))
+  }, PASTE_NOTICE_DELAY_MS)
+  return () => {
+    clearTimeout(slow)
+    if (shown !== undefined) notify.dismiss(shown)
+  }
+}
 
 export function createReducers({
   set,
@@ -636,7 +652,7 @@ export function createReducers({
       }
     },
 
-    removeMany: async (ids: readonly string[]): Promise<RemoveManyResult> => {
+    removeMany: async (ids: readonly string[], name?: string): Promise<RemoveManyResult> => {
       // As `remove`: a block's create and its last save must land before its delete.
       await Promise.all(ids.flatMap((id) => heldBlocks.get(id) ?? []))
       const { rootParentId, blocks: shown } = get()
@@ -655,7 +671,7 @@ export function createReducers({
           committed.push(...chunk)
           result.affectedPageIds.push(...resp.affected_page_ids)
           result.opRefs.push(...resp.op_refs)
-          notifyUndoNewAction(rootParentId, resp.op_refs)
+          notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { name })
         } catch (err) {
           logger.error('page-blocks', 'Failed to delete blocks', { count: chunk.length }, err)
           result.failed = ids.slice(i)
@@ -1314,17 +1330,15 @@ export function createReducers({
       const below = caretEnds ? pasteAgainBelow(input.text, anchorBlockId, blocks) : null
       // The pickers hear of created names in the space the paste was made in.
       const spaceId = useSpaceStore.getState().currentSpaceId
-      let working: string | number | undefined
-      const slow = setTimeout(() => {
-        working = notify.loading(i18n.t('block.pasting'))
-      }, PASTE_NOTICE_DELAY_MS)
+      const done = sayPasting()
       try {
         const resp = await retryOnPoolBusy(() =>
           commands
             .pasteBlocks(below ?? anchorBlockId, input, below === null ? (splice ?? null) : null)
             .then(unwrap),
         )
-        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge: false })
+        const merge = rootParentId !== null && openAction(rootParentId)?.takesPaste === true
+        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge })
         announceCreatedNames(resp.blocks, spaceId)
         // A property line the paste kept as text, named.
         if (resp.warnings.length > 0) {
@@ -1349,8 +1363,7 @@ export function createReducers({
         notify.error(i18n.t('error.pasteBlocksFailed'))
         return []
       } finally {
-        clearTimeout(slow)
-        if (working !== undefined) notify.dismiss(working)
+        done()
       }
     },
 

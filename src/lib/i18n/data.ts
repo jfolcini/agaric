@@ -53,6 +53,11 @@ export const data: Record<string, string> = {
   // embed.
   'data.importFolderSkipped_one': 'Skipped {{count}} file that is not a note, an image or a PDF.',
   'data.importFolderSkipped_other': 'Skipped {{count}} files that are not notes, images or PDFs.',
+  // Translators: warnings in the import's result; {{count}} = the .zip files in the picked folder.
+  'data.importZipSkipped_one':
+    'This folder holds a .zip file, which was not read. Unzip it, then choose the folder inside.',
+  'data.importZipSkipped_other':
+    'This folder holds {{count}} .zip files, which were not read. Unzip them, then choose the folder inside.',
   // A Logseq `{{query}}` with no query-block equivalent stays as a code block.
   'data.importLogseqQueriesKept_one':
     '{{count}} Logseq query has no equivalent here and was kept as a code block to rebuild.',
@@ -95,6 +100,8 @@ export const data: Record<string, string> = {
   // {{count}} = files imported before it stopped.
   // Cancel a long-running multi-file/vault import between files.
   'data.importCancelButton': 'Cancel',
+  // Translators: the same button after a press, while the file being read is finished.
+  'data.importStopping': 'Stopping...',
   // Partial result after the user cancels a multi-file import.
   'data.importCancelled_one': 'Import cancelled — {{count}} file imported.',
   'data.importCancelled_other': 'Import cancelled — {{count}} files imported.',
@@ -135,23 +142,19 @@ export const data: Record<string, string> = {
   'data.importedNotesMessage_one': 'Imported {{blocks}} from {{count}} note',
   'data.importedNotesMessage_other': 'Imported {{blocks}} from {{count}} notes',
 
-  // Translators: Settings › Data, import result panel, summary line; {{title}} = the imported
-  // page's title, or "N files" / "N notes" (keys below); {{count}} = blocks created.
-  // Result-panel summary line. `count` is the number of blocks created so the
-  // i18next plural selector picks the right form; `title` is the page title
-  // (single file) or the multi-file placeholder (`data.importResultFilesTitle`).
+  // Translators: Settings › Data, import result panel, summary line of one imported file;
+  // {{title}} = its page's title; {{count}} = blocks created.
   'data.importResultSummary_one': 'Imported “{{title}}”: {{count}} block',
   'data.importResultSummary_other': 'Imported “{{title}}”: {{count}} blocks',
   // Translators: appended to the summary after ", " (so lowercase); {{count}} = properties set.
   'data.importResultProperties_one': '{{count}} property',
   'data.importResultProperties_other': '{{count}} properties',
-  // Translators: inserted as {{title}} in the summary when several files were imported.
-  // Multi-file placeholder title used in place of a single page_title.
-  'data.importResultFilesTitle_one': '{{count}} file',
-  'data.importResultFilesTitle_other': '{{count}} files',
-  // Multi-note placeholder title for the Evernote `.enex` result panel.
-  'data.importResultNotesTitle_one': '{{count}} note',
-  'data.importResultNotesTitle_other': '{{count}} notes',
+  // Translators: the summary after an import of several files, its two parts joined by ", ":
+  // {{count}} = pages imported, then blocks created ("Imported 3 pages, 12 blocks").
+  'data.importResultPages_one': 'Imported {{count}} page',
+  'data.importResultPages_other': 'Imported {{count}} pages',
+  'data.importResultBlocks_one': '{{count}} block',
+  'data.importResultBlocks_other': '{{count}} blocks',
 
   // Translators: import outcome (toasts and result panel): nothing imported, nothing changed, files
   // that failed, warnings; {{count}} = files or warnings, {{name}} = a file name, {{reason}} = the
@@ -159,7 +162,7 @@ export const data: Record<string, string> = {
   // Failure / warning surfacing.
   'data.importNoContent': 'No content was imported.',
   'data.importUpToDate': 'Already up to date',
-  'data.importAllFailed_one': 'All {{count}} file failed to import.',
+  'data.importAllFailed_one': 'Failed to import {{count}} file.',
   'data.importAllFailed_other': 'All {{count}} files failed to import.',
   'data.importFailuresHeading_one': '{{count}} file failed to import',
   'data.importFailuresHeading_other': '{{count}} files failed to import',

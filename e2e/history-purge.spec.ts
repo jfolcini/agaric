@@ -27,7 +27,7 @@ import {
 const BADGES = '[data-history-item] [data-testid="history-type-badge"]'
 
 const filterHistoryTo = (page: Page, opType: string) =>
-  chooseSelectOption(page, 'Filter by operation type', opType)
+  chooseSelectOption(page, 'Filter by kind of change', opType)
 
 test.describe('History: a purge is listed in its space (#7343) @pages', () => {
   test.beforeEach(async ({ page }) => {

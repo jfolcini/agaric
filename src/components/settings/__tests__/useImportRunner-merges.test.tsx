@@ -88,6 +88,7 @@ beforeEach(() => {
   useUndoStore.setState({ pages: new Map() })
   stubInvoke(vi.mocked(invoke), {
     list_import_merges: (args) => listImportMerges(args),
+    list_all_pages_in_space: () => [],
     list_all_tags_in_space: () => [],
     batch_resolve: () => [],
   })
@@ -108,7 +109,6 @@ describe('useImportRunner merges', () => {
       running = run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md'), unit('New.md'), unit('note.md', false)],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -128,7 +128,7 @@ describe('useImportRunner merges', () => {
 
     expect(result.current.mergeQuestion).toBeNull()
     expect(mockImportMarkdown.mock.calls.map((call) => call[7])).toEqual([[], ['PLAN'], []])
-    expect(outcome).toMatchObject({ pagesUpdated: 1, totalBlocks: 0, navTitle: 'NOTE' })
+    expect(outcome).toMatchObject({ pagesUpdated: 1, totalBlocks: 0, view: 'pages' })
     expect(result.current.importResult).toMatchObject({ pagesUpdated: 1, cancelled: false })
     expect(useUndoStore.getState().pages.get('PLAN')?.undoStack[0]?.refs).toEqual(ops)
   })
@@ -142,7 +142,6 @@ describe('useImportRunner merges', () => {
       running = run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -166,13 +165,11 @@ describe('useImportRunner merges', () => {
       await run({
         activeSpaceId: 'SPACE',
         units: [unit('New.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
       await run({
         activeSpaceId: 'SPACE',
         units: [unit('folder.md', false)],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -185,7 +182,7 @@ describe('useImportRunner merges', () => {
     {
       name: 'new blocks beside a page already up to date',
       results: [{ ...imported('NEW', null), blocks_created: 2 }, imported('SAME', [])],
-      navTitle: 'SAME',
+      view: 'pages',
       upToDate: false,
       said: [
         'success',
@@ -195,7 +192,7 @@ describe('useImportRunner merges', () => {
     {
       name: 'an update beside a page already up to date',
       results: [imported('PLAN', [{ device_id: 'D', seq: 7 }]), imported('SAME', [])],
-      navTitle: 'SAME',
+      view: 'pages',
       upToDate: false,
       said: [
         'success',
@@ -205,27 +202,26 @@ describe('useImportRunner merges', () => {
     {
       name: 'nothing but a page already up to date',
       results: [imported('SAME', [])],
-      navTitle: 'SAME',
+      view: { title: 'SAME' },
       upToDate: true,
       said: ['success', t('data.importUpToDate')],
     },
     {
       name: 'an empty file',
       results: [imported('EMPTY', null)],
-      navTitle: null,
+      view: null,
       upToDate: false,
       said: ['error', t('data.importNoContent')],
     },
-  ])('says how a run ended: $name', async ({ results, navTitle, upToDate, said }) => {
+  ])('says how a run ended: $name', async ({ results, view, upToDate, said }) => {
     listImportMerges.mockReturnValue([])
     for (const result of results) mockImportMarkdown.mockResolvedValueOnce(result)
     const outcome = await run({
       activeSpaceId: 'SPACE',
       units: results.map((_, i) => unit(`${i}.md`)),
-      notes: false,
       loggerFailLabel: 'file import failed',
     })
-    expect(outcome).toMatchObject({ navTitle, upToDate })
+    expect(outcome).toMatchObject({ view, upToDate })
     announceRun(outcome, { spaceId: 'SPACE', notes: false })
     const toasts = (['success', 'error'] as const).flatMap((kind) =>
       vi.mocked(toast[kind]).mock.calls.map(([message]) => [kind, message]),
@@ -248,14 +244,13 @@ describe('useImportRunner merges', () => {
               ...plain,
               load: async () => ({
                 ...(await plain.load()),
-                vaultFiles: [{ path: 'a.png', bytes: '' }],
+                attached: ['a.png'],
               }),
             },
           ],
           finalWarnings,
         },
       ],
-      notes: false,
       loggerFailLabel: 'file import failed',
     })
     expect(outcome).not.toBeNull()
@@ -268,7 +263,6 @@ describe('useImportRunner merges', () => {
     await run({
       activeSpaceId: 'SPACE',
       units: [{ ...unit('a.org'), merges: async () => 'Weekly plan' }],
-      notes: false,
       loggerFailLabel: 'file import failed',
     })
     expect(listImportMerges).toHaveBeenCalledExactlyOnceWith({
@@ -286,7 +280,6 @@ describe('useImportRunner merges', () => {
       outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
