@@ -244,7 +244,8 @@ const TooltipContent = ({
         // vanished over the card it opened on. Children inherit the text
         // colour: dim a secondary line with `opacity-90`; a fixed token
         // (`text-muted-foreground`) or `opacity-80` falls below 4.5:1 on some themes.
-        'z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md border border-transparent bg-foreground px-3 py-1.5 text-xs text-balance text-background shadow-(--shadow-floating) fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+        // A keycap at the tip's edge stands over the arrow, which is drawn last.
+        '[&_kbd]:relative [&_kbd]:z-51 z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md border border-transparent bg-foreground px-3 py-1.5 text-xs text-balance text-background shadow-(--shadow-floating) fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
         className,
       )}
       {...props}

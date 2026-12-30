@@ -49,7 +49,7 @@ export const SWIPE_MIN_DISTANCE = 50
 // module load avoids redundant work on every render of <Calendar>.
 const NAV_BUTTON_CLASS = cn(
   buttonVariants({ variant: 'outline' }),
-  'pointer-events-auto size-7 bg-transparent p-0 opacity-50 hover:opacity-100 coarse:size-10',
+  'pointer-events-auto size-7 bg-transparent p-0 text-muted-foreground coarse:size-10',
 )
 const DAY_BUTTON_CLASS = cn(
   buttonVariants({ variant: 'ghost' }),

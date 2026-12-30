@@ -64,17 +64,13 @@ describe('PropertyChip', () => {
     expect(chip?.className).toContain('text-block-chip')
   })
 
-  // PropertyChip overrides the Badge default padding/gap with its own
-  // tighter tokens (twMerge resolves the conflict so only the override remains).
-  it('takes the Badge’s side padding, the height of the chips beside it and its own tighter gap', () => {
+  it('takes the Badge’s side padding, its gap, and the height of the chips beside it', () => {
     const { container } = render(<PropertyChip propKey="effort" value="2h" />)
 
     const chip = container.querySelector('.property-chip')
     expect(chip?.className).toMatch(/(^|\s)px-2(\s|$)/)
     expect(chip).toHaveClass('h-(--block-chip-height)', 'py-0')
-    expect(chip?.className).toContain('gap-0.5')
-    // The Badge default `gap-1` must not survive the twMerge override.
-    expect(chip?.className).not.toMatch(/(^|\s)gap-1(\s|$)/)
+    expect(chip).toHaveClass('gap-1')
   })
 
   it('does not have mt-1 (alignment handled by parent container pt-1)', () => {

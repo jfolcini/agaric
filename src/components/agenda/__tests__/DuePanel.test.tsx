@@ -1593,6 +1593,10 @@ describe('DuePanel', () => {
         )
       const TABS = [TODAY, NO_DATE]
       expect(days(screen.getByRole('tablist'))).toEqual(TABS)
+      // `scroll` keeps a bar's height free in WebKit though every tab fits.
+      expect(screen.getByRole('tablist').closest('[data-slot="scroll-area-viewport"]')).toHaveStyle(
+        { overflowX: 'auto' },
+      )
       expect(days(container)).toEqual([...TABS, ...TABS])
 
       const user = userEvent.setup()

@@ -19,7 +19,8 @@ export interface FilterBarProps {
   /** Whether any chip is active; without one the chips row and Clear all are left out. */
   hasChips: boolean
   chips: React.ReactNode
-  addFilter: React.ReactNode
+  /** Absent where it stands outside the bar. */
+  addFilter?: React.ReactNode
   /** Removes every chip. The bar draws the button. */
   onClearAll?: (() => void) | undefined
   /** The view's own controls, pushed to the end of the actions row. */
@@ -57,6 +58,22 @@ export function FilterBar({
       </div>
     )
   }
+  const clearAll = hasChips && onClearAll && (
+    <Button
+      variant="ghost"
+      size="xs"
+      onClick={onClearAll}
+      // The focus stays where it was: this button goes with the last chip, and a
+      // search field that loses the focus closes the list below it, which moves
+      // the button from under the pointer.
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <X />
+      {t('filter.clearAll')}
+    </Button>
+  )
+  // With Add filter elsewhere, Clear all alone is no reason for a second row.
+  const hasActions = addFilter !== undefined || trailing !== undefined
   return (
     <div
       className={cn('flex min-w-0 flex-col gap-1.5 coarse:gap-4', className)}
@@ -65,28 +82,18 @@ export function FilterBar({
       {hasChips && (
         <div className={ROW} data-slot="filter-bar-chips">
           {chips}
+          {!hasActions && clearAll}
         </div>
       )}
-      <div className={ROW} data-slot="filter-bar-actions">
-        {addFilter}
-        {hasChips && onClearAll && (
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={onClearAll}
-            // The focus stays where it was: this button goes with the last chip, and a
-            // search field that loses the focus closes the list below it, which moves
-            // the button from under the pointer.
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <X />
-            {t('filter.clearAll')}
-          </Button>
-        )}
-        {trailing !== undefined && (
-          <div className="ms-auto flex flex-wrap items-center gap-1.5">{trailing}</div>
-        )}
-      </div>
+      {hasActions && (
+        <div className={ROW} data-slot="filter-bar-actions">
+          {addFilter}
+          {clearAll}
+          {trailing !== undefined && (
+            <div className="ms-auto flex flex-wrap items-center gap-1.5">{trailing}</div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

@@ -831,7 +831,7 @@
    intentionally DISTINCT from the search-match semantic
    (`.search-result-mark`). */
 .ProseMirror mark {
-  @apply bg-highlight text-highlight-foreground rounded-sm px-0.5;
+  @apply bg-highlight text-highlight-foreground -mx-0.5 rounded-sm px-0.5;
 }
 
 /* A coloured highlight (#6759), editing and reading alike: the editor's and

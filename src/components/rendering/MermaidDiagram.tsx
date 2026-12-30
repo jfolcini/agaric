@@ -19,6 +19,7 @@ import {
 import { Alert } from '@/components/ui/alert'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
+import { useLook } from '@/hooks/useLook'
 import { useTheme } from '@/hooks/useTheme'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
@@ -112,11 +113,17 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   // documentElement theme classes first, so the tokens read at render time are
   // the new theme's. `isDark` also distinguishes the two sides of 'auto'.
   const { theme, isDark, look } = useTheme()
-  const [svg, setSvg] = useState<string | null>(null)
-  const [error, setError] = useState<UiCopy | null>(null)
-  const [loading, setLoading] = useState(true)
+  // More contrast changes the tokens and can leave all three as they were.
+  const { plainOnly } = useLook()
+  // What came of the last render, and of which code. A new theme keeps the drawing
+  // until the next is ready; new code does not.
+  const [drawn, setDrawn] = useState<{ code: string; svg?: string; error?: UiCopy } | null>(null)
+  const loading = drawn?.code !== code
+  const svg = loading ? undefined : drawn.svg
+  const error = loading ? undefined : drawn.error
   const uniqueId = useId()
   const renderId = `mermaid-${uniqueId.replace(/:/g, '-')}`
+  const renders = useRef(0)
   const scrollRootRef = useRef<HTMLDivElement>(null)
   const diagramRef = useRef<HTMLDivElement>(null)
   const expandedSvg = useMemo(() => (svg ? viewerSvg(svg, renderId) : ''), [svg, renderId])
@@ -133,33 +140,25 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
 
   useEffect(() => {
     let cancelled = false
-    // oxlint-disable-next-line react/set-state-in-effect -- starts an async `mermaid.render` for the current code and theme; `loading` tracks that promise, cleared by its resolve/reject handlers; see #4407
-    setLoading(true)
-    setSvg(null)
-    setError(null)
 
     // Mermaid bakes the theme in at render time, so re-apply it before each render.
     initializeMermaid(isDark)
 
+    // Mermaid takes what has the id out of the page first: the drawing on show keeps its own.
+    renders.current += 1
     mermaid
-      .render(renderId, code)
+      .render(`${renderId}-${renders.current}`, code)
       .then(({ svg: rendered }) => {
-        if (!cancelled) {
-          setSvg(rendered)
-          setLoading(false)
-        }
+        if (!cancelled) setDrawn({ code, svg: rendered })
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(formatErrorForDisplay(err))
-          setLoading(false)
-        }
+        if (!cancelled) setDrawn({ code, error: formatErrorForDisplay(err) })
       })
 
     return () => {
       cancelled = true
     }
-  }, [code, renderId, theme, isDark, look])
+  }, [code, renderId, theme, isDark, look, plainOnly])
 
   if (loading) {
     return (

@@ -357,3 +357,8 @@
   transition-duration: var(--duration-normal);
   transition-timing-function: var(--ease-out);
 }
+
+/* While `useTheme` changes the colours. */
+:root[data-theme-changing] :is(*, ::before, ::after) {
+  transition: none !important;
+}

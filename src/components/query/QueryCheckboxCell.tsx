@@ -37,10 +37,10 @@ export function QueryCheckboxCell({
   })
   return (
     // The cell is the touch target, so the box keeps its own size and place.
-    <div className="flex items-center gap-2 text-muted-foreground [&>[data-slot=checkbox-hitbox]]:min-h-0 [&>[data-slot=checkbox-hitbox]]:min-w-0">
+    <div className="flex items-center gap-2 text-muted-foreground [&>[data-slot=checkbox-hitbox]]:min-h-0">
       <Checkbox
         checked={prop.value_bool === null ? 'indeterminate' : prop.value_bool === 1}
-        className={`${QUERY_CELL_PRESS_CLASS} data-[state=indeterminate]:border-muted-foreground/40 data-[state=indeterminate]:[&_svg]:hidden`}
+        className={`static before:transform-none ${QUERY_CELL_PRESS_CLASS} data-[state=indeterminate]:border-muted-foreground/40 data-[state=indeterminate]:[&_svg]:hidden`}
         onClick={(e) => e.stopPropagation()}
         onCheckedChange={(checked) =>
           void handleSave(prop.key, checked === true ? 'true' : 'false', 'boolean')

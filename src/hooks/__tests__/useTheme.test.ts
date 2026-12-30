@@ -386,6 +386,44 @@ describe('useTheme', () => {
     })
   })
 
+  describe('cycleThemePreference goes back to the theme picked for the other side', () => {
+    const classes = () => [...document.documentElement.classList]
+
+    it('from Dracula to the picked Solarized Light, and back', () => {
+      mockDarkQuery = false
+      const { result } = renderHook(() => useTheme())
+      act(() => result.current.setTheme('solarized-light'))
+      act(() => result.current.setTheme('dracula'))
+
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['theme-solarized-light'])
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['dark', 'theme-dracula'])
+    })
+
+    it('knows a theme that was picked before picks were kept', () => {
+      mockDarkQuery = false
+      localStorage.setItem('theme-preference', 'one-dark-pro')
+      renderHook(() => useTheme())
+
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual([])
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['dark', 'theme-one-dark-pro'])
+    })
+
+    it('drops a dark theme for Dark once Dark is picked', () => {
+      mockDarkQuery = false
+      const { result } = renderHook(() => useTheme())
+      act(() => result.current.setTheme('dracula'))
+      act(() => result.current.setTheme('dark'))
+      act(() => result.current.setTheme('light'))
+
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['dark'])
+    })
+  })
+
   describe('the look (#7594)', () => {
     const shown = () => document.documentElement.getAttribute('data-look')
 
