@@ -33,6 +33,16 @@ describe('TruncatedText', () => {
     expect(el).toHaveAttribute('title', FULL)
   })
 
+  it('carries the full text as a title where a line clamp cuts the last line', () => {
+    render(<TruncatedText className="line-clamp-2">{FULL}</TruncatedText>)
+    const el = screen.getByText(FULL)
+    setWidths(el, 120, 120)
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, value: 60 })
+    Object.defineProperty(el, 'clientHeight', { configurable: true, value: 40 })
+    fireEvent.pointerEnter(el)
+    expect(el).toHaveAttribute('title', FULL)
+  })
+
   it('carries no title when the text fits', () => {
     render(<TruncatedText>{FULL}</TruncatedText>)
     const el = screen.getByText(FULL)

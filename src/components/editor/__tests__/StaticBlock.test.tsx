@@ -1137,6 +1137,16 @@ describe('StaticBlock', () => {
       expect(container.querySelector('[data-testid="attachment-section"]')).not.toBeInTheDocument()
     })
 
+    it('leaves the empty block’s hint out where it holds a picture', () => {
+      const empty = <StaticBlock blockId="B1" content="" onFocus={vi.fn()} />
+      mockBatchAttachments([])
+      const { container, rerender } = render(empty)
+      expect(container.querySelector('.block-placeholder')).not.toBeNull()
+      mockBatchAttachments([makeAttachment()])
+      rerender(<StaticBlock blockId="B1" content="" onFocus={vi.fn(() => {})} />)
+      expect(container.querySelector('.block-placeholder')).toBeNull()
+    })
+
     it('shows nothing when attachments are loading', () => {
       mockBatchAttachments([], { loading: true })
 
@@ -1173,10 +1183,11 @@ describe('StaticBlock', () => {
 
       const section = screen.getByTestId('attachment-section')
       expect(section).toHaveTextContent('a.zip')
-      expect(section.children).toHaveLength(2)
+      const pictures = section.firstElementChild
+      expect(pictures?.children).toHaveLength(1)
 
       rerender(<BlockAttachments blockId="B1" content="no picture now" rovingEditor={null} />)
-      expect(section.children).toHaveLength(3)
+      expect(pictures?.children).toHaveLength(2)
     })
 
     it('keeps the attachments it has while the batch refetches them', () => {

@@ -9,6 +9,15 @@
  *  - Event-only factories dispatch expected block events
  */
 
+import { Editor as TipTapEditor } from '@tiptap/core'
+import Bold from '@tiptap/extension-bold'
+import Code from '@tiptap/extension-code'
+import Document from '@tiptap/extension-document'
+import Highlight from '@tiptap/extension-highlight'
+import Italic from '@tiptap/extension-italic'
+import Paragraph from '@tiptap/extension-paragraph'
+import Strike from '@tiptap/extension-strike'
+import Text from '@tiptap/extension-text'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
@@ -22,7 +31,9 @@ import {
   createTaskButtons,
   LANG_SHORT,
   MARK_TOGGLE_SHORTCUT_IDS,
+  markToggleState,
 } from '@/components/FormattingToolbar/toolbar-config'
+import { Underline } from '@/editor/extensions/underline'
 
 // `dispatchBlockCommand` no longer broadcasts a legacy document
 // CustomEvent (the broadcast had zero production listeners; the focus-keyed
@@ -445,6 +456,34 @@ describe('the Task group configs', () => {
       ?.action()
     expect(spy).toHaveBeenCalledOnce()
     document.removeEventListener(event, spy)
+  })
+})
+
+// ── markToggleState ─────────────────────────────────────────────────────
+
+describe('markToggleState', () => {
+  const able = (ed: TipTapEditor) =>
+    Object.entries(markToggleState(ed)).flatMap(([key, on]) =>
+      on && key.startsWith('can') ? [key] : [],
+    )
+
+  it('in inline code only code can be toggled, in plain text every mark', () => {
+    const ed = new TipTapEditor({
+      element: document.createElement('div'),
+      // Code takes no other mark, as in the app's schema.
+      extensions: [Document, Paragraph, Text, Bold, Italic, Strike, Highlight, Underline, Code],
+      content: '<p>plain <code>some code</code></p>',
+    })
+    ed.commands.setTextSelection({ from: 1, to: 6 })
+    expect(able(ed)).toHaveLength(6)
+    ed.commands.setTextSelection({ from: 8, to: 12 })
+    expect(able(ed)).toEqual(['canCode'])
+    expect(markToggleState(ed)['code']).toBe(true)
+    ed.destroy()
+  })
+
+  it('is all off for an editor not there yet', () => {
+    expect(Object.values(markToggleState(null))).toEqual(Array(12).fill(false))
   })
 })
 

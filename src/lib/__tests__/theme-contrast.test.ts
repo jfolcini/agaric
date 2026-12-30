@@ -1414,8 +1414,8 @@ describe('every foreground token clears WCAG on its background in every theme (#
 // `CardView` tints a coloured card's surface with its accent, `color-mix(in
 // oklab, accent 20%, --card)` in a light theme and 9% in a dark one, and draws
 // its edge in the accent towards the text colour, `color-mix(in oklab, accent
-// 40%, --foreground)`. The card's text must read on every tint, and the edge
-// must show on the canvas (`--background`).
+// 40%, --foreground)`, or, in a dark theme, in the accent itself. The card's text
+// must read on every tint, and the edge must show on the canvas (`--background`).
 // ─────────────────────────────────────────────────────────────────────────
 
 const CANVAS_COLOR_CASES = [false, true].flatMap((highContrast) =>
@@ -1454,7 +1454,11 @@ describe('a canvas card in a colour keeps its text and its edge readable in ever
     '$label — $name: edge on the canvas',
     ({ theme, highContrast, name }) => {
       const accent = resolveToken(theme, highContrast, `accent-${name}`)
-      const edge = mixOklab(accent, 0.4, resolveToken(theme, highContrast, 'foreground'))
+      const edge = mixOklab(
+        accent,
+        theme.dark ? 1 : 0.4,
+        resolveToken(theme, highContrast, 'foreground'),
+      )
       const ratio = contrastRatio(edge, resolveToken(theme, highContrast, 'background'))
       expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
     },

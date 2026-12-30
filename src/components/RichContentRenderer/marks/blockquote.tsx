@@ -9,7 +9,7 @@ import {
 import { renderInlineContent } from '@/components/RichContentRenderer/marks/inline'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import type { BlockLevelNode, BlockquoteNode } from '@/editor/types'
-import { calloutStyle } from '@/lib/callout-style'
+import { calloutLabel, calloutStyle } from '@/lib/callout-style'
 import { i18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -73,8 +73,8 @@ interface CalloutBlockProps {
 }
 
 /**
- * A callout in the style its type maps to (`calloutStyle`), labelled with that
- * style's name so a custom type never shows a raw `callout.<type>` key.
+ * A callout in the style its type maps to (`calloutStyle`), labelled with
+ * its type (`calloutLabel`).
  * A `-` / `+` fold marker adds a toggle, starting closed / open,
  * that shows the title alone while closed. Open or closed is view state:
  * nothing is saved, and the editor shows the callout whole.
@@ -90,7 +90,7 @@ function CalloutBlock({
   const config = CALLOUT_CONFIG[style]
   if (!config) return <blockquote>{children}</blockquote>
   const CalloutIcon = config.icon
-  const label = i18n.t(`callout.${style}`)
+  const label = calloutLabel(calloutType)
   return (
     <blockquote
       className={cn('border-s-[3px] ps-4 py-2 rounded-e-md', config.borderClass, config.bgClass)}

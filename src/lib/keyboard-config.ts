@@ -10,9 +10,9 @@ export type { ShortcutBinding } from '@/lib/keyboard-config/catalog'
 export { DEFAULT_SHORTCUTS } from '@/lib/keyboard-config/catalog'
 export { editableKeys, shortcutText } from '@/lib/keyboard-config/format'
 export {
-  headingChordLevel,
   isEditableTarget,
   matchesShortcutBinding,
+  turnIntoChord,
 } from '@/lib/keyboard-config/match'
 export type { ParsedChord } from '@/lib/keyboard-config/parse'
 export {
