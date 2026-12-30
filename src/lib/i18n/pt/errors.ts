@@ -77,4 +77,10 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself': 'Um bloco não pode ir para uma página que está abaixo dele.',
   'errorCode.moveTooDeep': 'Os blocos ficariam aninhados fundo demais, então nada foi movido.',
   'errorCode.alreadyReversed': 'Isso já foi desfeito.',
+  'errorCode.mirrorFolderNotEmpty':
+    'Essa pasta contém arquivos. Escolha uma pasta vazia ou uma que este dispositivo já use como espelho.',
+  'errorCode.mirrorFolderOtherDevice':
+    'Essa pasta é o espelho de outro dispositivo. Cada dispositivo precisa de uma pasta própria.',
+  'errorCode.mirrorFolderHoldsData':
+    'Essa pasta contém os dados do Agaric ou está dentro deles. Escolha outra.',
 }

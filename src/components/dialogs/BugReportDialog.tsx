@@ -4,14 +4,14 @@
  * Three-section dialog: a form (title, description, include-logs +
  * redact switches), a read-only Markdown preview + list of log files,
  * and a footer with Cancel / Copy report / [t('bugReport.downloadZip')] /
- * t('bugReport.openGitHubIssue'). The download-zip button only renders
+ * t('bugReport.openIssue'). The download-zip button only renders
  * when logs are ON; the open-issue button is gated on the confirmation
  * checkbox.
  *
  * Flow (PEND-bug-report-zip-affordance):
  *   - logs ON:  user clicks t('bugReport.downloadZip') (readLogsForReport →
  *               buildReportZip → saveBlob → success toast naming the
- *               file), then clicks t('bugReport.openGitHubIssue') (openUrl). The
+ *               file), then clicks t('bugReport.openIssue') (openUrl). The
  *               dialog stays open so the user can re-download if the OS
  *               save dialog is dismissed.
  *   - logs OFF: user clicks t('bugReport.openIssue') (openUrl), dialog closes.
@@ -296,7 +296,7 @@ export function BugReportDialog({
   // PEND-bug-report-zip-affordance: t('bugReport.downloadZip') footer handler.
   // readLogsForReport → buildReportZip → saveBlob, then a toast
   // naming the saved file. The dialog stays open so the user can then
-  // click t('bugReport.openGitHubIssue') and drag the file in.
+  // click t('bugReport.openIssue') and drag the file in.
   const handleDownloadZip = useCallback(async () => {
     if (submitting) return
     if (metadata == null) return
@@ -506,10 +506,14 @@ export function BugReportDialog({
             loadingLogs={loadingLogs}
             metadataReady={metadata != null}
             bodyLength={body.length}
-            onCancel={() => {
-              clearDraft(drafts)
-              onOpenChange(false)
-            }}
+            onCancel={
+              parts.isMobile
+                ? undefined
+                : () => {
+                    clearDraft(drafts)
+                    onOpenChange(false)
+                  }
+            }
             onCopy={() => {
               void handleCopy()
             }}

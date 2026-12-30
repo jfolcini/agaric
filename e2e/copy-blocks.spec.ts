@@ -1710,12 +1710,12 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       }).toPass({ timeout: 30_000 })
       await dragTo(page, await pointAt(last, 4))
       await page.mouse.up()
-      await outlastUndoGroup()
       return seeded
     }
 
     test('one undo brings back a cut', async ({ page }) => {
       const seeded = await openHighlighted(page)
+      await outlastUndoGroup()
       await page.keyboard.press('Control+x')
       await expect.poll(async () => (await stored(page, seeded.pageId)).length).toBe(3)
       await settleBackend(page)

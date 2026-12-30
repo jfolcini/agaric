@@ -73,7 +73,7 @@ export function HistorySelectionToolbar({
       {olderNotLoaded && (
         <span className="text-xs text-muted-foreground">{t('history.olderNotSelected')}</span>
       )}
-      <span className="text-xs text-muted-foreground ml-auto hidden sm:inline">
+      <span className="text-xs text-muted-foreground ml-auto hidden sm:not-coarse:inline">
         {t('history.keyboardHint')}
       </span>
     </BatchActionToolbar>

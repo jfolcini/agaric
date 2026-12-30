@@ -37,7 +37,7 @@ import { joinListItems, RUST_F64, splitListItems } from '@/lib/property-list'
 import { compareNocase, compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { RUST_TRIM } from '@/lib/tauri-mock/coerce'
 import { withoutEvents } from '@/lib/tauri-mock/events'
-import { blocksHandlers } from '@/lib/tauri-mock/handlers/blocks'
+import { blocksHandlers, holdsSomething } from '@/lib/tauri-mock/handlers/blocks'
 import { propertiesHandlers } from '@/lib/tauri-mock/handlers/properties'
 import {
   type TypedHandlers,
@@ -95,6 +95,24 @@ import {
   pushOp,
   seedDefaultPropertyDefs,
 } from '@/lib/tauri-mock/seed'
+
+/**
+ * Whether a merge into page `id` could drop something: a live block that holds
+ * anything, or a property, tag or alias of the page's own. Mirrors
+ * `TitlePage::has_content`.
+ */
+function mergeWouldDrop(id: string): boolean {
+  const page = blocks.get(id)
+  return (
+    [...blocks.values()].some(
+      (b) => b['parent_id'] === id && b['deleted_at'] == null && holdsSomething(b),
+    ) ||
+    ['todo_state', 'priority', 'due_date', 'scheduled_date'].some((key) => page?.[key] != null) ||
+    (properties.get(id)?.size ?? 0) > 0 ||
+    (blockTags.get(id)?.size ?? 0) > 0 ||
+    (pageAliases.get(id)?.length ?? 0) > 0
+  )
+}
 
 /**
  * The metadata-rich row for every live page in `spaceId`. Its
@@ -2377,7 +2395,7 @@ export const pagesHandlers = {
   },
 
   // `list_import_merges_inner`: the page each file's title names
-  // that holds blocks, once each, in file order. The mock's import does not
+  // that holds content, once each, in file order. The mock's import does not
   // merge into it, which the Rust tests own.
   list_import_merges: (args) => {
     const { spaceId, filenames } = args as { spaceId: string; filenames: string[] }
@@ -2386,7 +2404,7 @@ export const pagesHandlers = {
       const title = importTitle(filename)
       // A spaced name under `Tag/` imports under its dashed title.
       const page = findPageTitled(importTagPageNaming(title, spaceId)?.title ?? title, spaceId)
-      if (page?.hasBlocks && !listed.has(page.id)) {
+      if (page?.hasBlocks && mergeWouldDrop(page.id) && !listed.has(page.id)) {
         listed.set(page.id, (blocks.get(page.id)?.['content'] as string | null) ?? '')
       }
     }

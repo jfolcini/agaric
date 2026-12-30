@@ -49,7 +49,7 @@ use serde::Serialize;
 use specta::Type;
 use sqlx::SqlitePool;
 
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 use agaric_sync::sync_events::SyncEvent;
 
 use crate::commands::pages::{PageFile, get_page_file_inner};
@@ -642,6 +642,7 @@ fn pause_reason(root: &Path, device_id: &str) -> Option<Pause> {
 /// [`AppError::Validation`] naming what is wrong with the folder.
 pub fn check_folder(folder: &Path, device_id: &str, app_data_dir: &Path) -> Result<(), AppError> {
     let refuse = |why: &str| Err(AppError::validation(why.to_owned()));
+    let refuse_as = |code, why: &str| Err(AppError::validation_coded(code, why));
     let unreadable = |e: std::io::Error| {
         AppError::validation(format!("cannot read the folder {}: {e}", folder.display()))
     };
@@ -656,18 +657,23 @@ pub fn check_folder(folder: &Path, device_id: &str, app_data_dir: &Path) -> Resu
         .canonicalize()
         .unwrap_or_else(|_| app_data_dir.to_path_buf());
     if canonical.starts_with(&data) || data.starts_with(&canonical) {
-        return refuse("the mirror folder cannot hold Agaric's data or be inside it");
+        return refuse_as(
+            ValidationCode::MirrorFolderHoldsData,
+            "the mirror folder cannot hold Agaric's data or be inside it",
+        );
     }
     match store::marker_device(folder).map_err(unreadable)? {
         Some(owner) if owner == device_id => Ok(()),
-        Some(_) => refuse(
+        Some(_) => refuse_as(
+            ValidationCode::MirrorFolderOtherDevice,
             "that folder is another device's mirror, and each device mirrors to a folder of its \
              own: choose an empty folder",
         ),
         None => {
             // An unreadable folder is refused, never taken for an empty one.
             if holds_visible(std::fs::read_dir(folder).map_err(unreadable)?) {
-                refuse(
+                refuse_as(
+                    ValidationCode::MirrorFolderNotEmpty,
                     "the mirror folder must be empty, or one this device already mirrors to: \
                      choose an empty folder (hidden files such as .git or .DS_Store may stay)",
                 )

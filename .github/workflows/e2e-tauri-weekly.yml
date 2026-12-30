@@ -42,6 +42,7 @@ on:
   # runs; `gate` always reports.
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   # `ci.yml`'s and `release.yml`'s `e2e-tauri` jobs.
   workflow_call: {}
 
@@ -78,6 +79,7 @@ jobs:
   # passes just those (#5853); helpers, `wdio.conf.ts` or any other lane path
   # empties it and every spec runs.
   detect:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -304,7 +306,7 @@ jobs:
   gate:
     name: e2e-tauri-gate
     needs: [detect, build, specs]
-    if: always()
+    if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

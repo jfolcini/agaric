@@ -55,6 +55,14 @@ afterEach(() => {
 })
 
 describe('SnapshotSection', () => {
+  it('is a titled card', async () => {
+    stubInvoke(mockedInvoke, { get_last_snapshot_ms: () => null })
+    render(<SnapshotSection />)
+    expect(
+      await screen.findByRole('heading', { level: 2, name: t('data.snapshotTitle') }),
+    ).toBeInTheDocument()
+  })
+
   it('says when the last snapshot was taken', async () => {
     stubInvoke(mockedInvoke, { get_last_snapshot_ms: () => TAKEN_MS })
     render(<SnapshotSection />)

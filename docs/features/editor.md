@@ -327,7 +327,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader announces each card and each change.
   A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step); a drag held at the edge moves the canvas on, and so does the wheel under it.
   A single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
-  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
+  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, which opens it there, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
   A selected card shows over the ones it overlaps.
   Each move, resize or restyle is one undo step, and the message of an undo names it.
   Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code and `$$` formulas stay as they are.
@@ -336,7 +336,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
   From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen, the connector selected; a card it already runs to is marked, and choosing it selects that connector.
-  The mouse over a connector shows a hand and a thicker line; a click selects it, and its toolbar sets its line, ends and colour, or deletes it.
+  The mouse over a connector shows a hand and a thicker line; a click, or a right-click, selects it, and its toolbar sets its line, ends and colour, or deletes it.
   *Connections* in the card's `⋯` menu lists its connectors, to and from it, and selects the one chosen, so `F6` reaches its toolbar.
   A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
   The label shows in a chip at the middle of the connector, two lines at most with all of it on hover, and hides when zoomed far out.
@@ -427,6 +427,8 @@ Plasma says only that the session is ending, from 6.9 on, and waits for nothing.
 Agaric saves and does not end itself at any of these, so a log-out that is cancelled before the system ends Agaric leaves it running.
 Nothing waits on a Linux desktop whose portal says neither (Xfce, an older Plasma, a bare window manager), after `systemctl poweroff`, or when an installer closes the running app on Windows: a change made in the last moment can be lost there, except for text the autosave above already keeps.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
+In a block another device made, a start that had to rebuild Agaric's state from its last save point shows the restored text before sync can read it: the next sync puts that device's text back in the block, and the start after it writes your words again, beside what the other device wrote meanwhile.
+If you edit that block before the sync, or put the cursor in it between the sync and that start, the restored words are not written again, and an edit made before the sync is lost with them.
 
 ### Text that could not be saved
 

@@ -22,6 +22,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Alert } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -200,7 +201,7 @@ function healthSentence(status: StatusInfo, missed: number, t: TFunction): strin
     status.foreground_queue_depth +
     status.background_queue_depth +
     (status.retry_queue_pending ?? 0)
-  return pending > 0 ? t('status.workingThrough', { count: pending }) : t('status.upToDate')
+  return pending > 0 ? t('status.workingThrough', { count: pending }) : t('status.noWorkWaiting')
 }
 
 function StatusCounters({ status }: { status: StatusInfo }): React.ReactElement {
@@ -289,6 +290,7 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
     data: status,
     loading,
     error,
+    refetch,
   } = usePollingQuery<StatusInfo>(queryFn, {
     intervalMs: 5000,
     errorMessage: t('status.loadFailed'),
@@ -312,7 +314,7 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
           />
         )}
 
-        {error && <p className="status-panel-error text-sm text-destructive">{error}</p>}
+        {error && <ListErrorState error={error} onRetry={() => void refetch({ force: true })} />}
 
         {status && (missed > 0 || !hasErrors) && (
           <output className="block font-medium" data-testid="status-sentence">

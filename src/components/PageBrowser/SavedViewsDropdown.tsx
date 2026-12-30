@@ -125,7 +125,9 @@ export function SavedViewsDropdown<V extends NamedView>({
         <h3 className="truncate text-sm font-medium">{actionsView.name}</h3>
       </div>
       {renderViewActions(actionsView, close)}
+      <Separator className="my-1" />
       <PopoverMenuItem
+        tone="destructive"
         onClick={() => {
           onDelete(actionsView)
           close()
