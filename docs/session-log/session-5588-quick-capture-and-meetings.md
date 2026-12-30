@@ -1,4 +1,4 @@
-# Session 5574 — quick capture goes back where it came from, and a meeting asks for less
+# Session 5588 — quick capture goes back where it came from, and a meeting asks for less
 
 Asked: the entries of #8048 for Quick capture and templates, second half: capture and meetings.
 
