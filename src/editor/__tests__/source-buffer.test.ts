@@ -588,6 +588,23 @@ describe('Enter', () => {
     ])
   })
 
+  it('breaks the line where the keyboard sends Shift+Enter as input alone, the id staying', () => {
+    const ed = build([['foobar', A]])
+    caret(ed, 0, 3)
+    const input = new InputEvent('beforeinput', {
+      inputType: 'insertLineBreak',
+      bubbles: true,
+      cancelable: true,
+    })
+
+    expect(ed.view.dom.dispatchEvent(input)).toBe(false)
+
+    expect(lines(ed)).toEqual([
+      ['foo', A],
+      ['bar', null],
+    ])
+  })
+
   it('with Shift breaks the line in the same block, without a blank line or the list’s marker', () => {
     const ed = build([
       ['- foo', A],
