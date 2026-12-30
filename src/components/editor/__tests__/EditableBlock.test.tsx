@@ -2611,7 +2611,11 @@ describe('EditableBlock', () => {
       expect(insertImage).toHaveBeenCalledWith({ src: 'attachment:ATT_1', alt: 'shot.png' })
     })
 
-    it('inserts an inline image node on image paste', async () => {
+    it.each([
+      ['paste.png', 'paste.png'],
+      // What the clipboard calls every picture says nothing of this one.
+      ['image.png', ''],
+    ])('inserts an inline image node on image paste, %s described as "%s"', async (name, alt) => {
       const { editor, insertImage } = makeChainEditor()
       render(
         <EditableBlock
@@ -2622,7 +2626,7 @@ describe('EditableBlock', () => {
         />,
       )
 
-      const file = makeFile('paste.png', 'image/png')
+      const file = makeFile(name, 'image/png')
       const wrapper = getBlockEditorWrapper()
 
       await act(async () => {
@@ -2631,7 +2635,7 @@ describe('EditableBlock', () => {
       // The file is encoded on a task `act` does not flush; the toast ends the upload.
       await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledTimes(1))
 
-      expect(insertImage).toHaveBeenCalledWith({ src: 'attachment:ATT_1', alt: 'paste.png' })
+      expect(insertImage).toHaveBeenCalledWith({ src: 'attachment:ATT_1', alt })
     })
 
     it.each(['paste', 'drop'] as const)(

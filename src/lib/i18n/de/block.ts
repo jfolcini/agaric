@@ -250,7 +250,7 @@ export const block: Record<string, string> = {
   'blockTree.attachedFileMessage': '"{{filename}}" angehängt',
   'blockTree.attachFileFailed': 'Datei konnte nicht angehängt werden',
   'blockTree.attachmentTypeNotAllowed':
-    '{{type}} kann nicht angehängt werden — erlaubt: Bilder, Audio, Text, PDF, JSON, ZIP, TAR',
+    '{{filename}} kann nicht angehängt werden. Bilder, Audio, Text, PDF, JSON, ZIP und tar gehen.',
   'blockTree.attachmentTooLarge':
     'Die Datei ist {{size}} groß — maximal 50 MB. Komprimiere sie und versuche es erneut.',
   'blockTree.cannotDeleteLastBlock': 'Der letzte Block einer Seite kann nicht gelöscht werden',

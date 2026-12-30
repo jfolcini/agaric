@@ -20,16 +20,26 @@ import { useRecordImageProperty } from '@/hooks/useRecordImageProperty'
 import { unwrap } from '@/lib/app-error'
 import { bytesToBlob, MARKDOWN_PREVIEW_CHAR_CAP, triggerDownload } from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
+import { escapeGivesUp } from '@/lib/drag-escape'
 import { formatBytes } from '@/lib/format'
 import { readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { blankPicture, pictureSize, rememberPictureSize } from '@/lib/picture-sizes'
+import { cn } from '@/lib/utils'
 
-/** Map an alignment value to the flex justification of the image row. */
-const ALIGNMENT_JUSTIFY: Record<ImageAlignment, string> = {
-  left: 'flex-start',
-  center: 'center',
-  right: 'flex-end',
+/** Where the images stand in their row. */
+const ALIGNMENT_ROW: Record<ImageAlignment, string> = {
+  left: 'justify-start',
+  center: 'justify-center',
+  right: 'justify-end',
+}
+
+/** Where an image narrower than its caption's field stands, and the caption with it. */
+const ALIGNMENT_TEXT: Record<ImageAlignment, string> = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
 }
 
 /**
@@ -103,6 +113,7 @@ function AttachmentImage({
   onImageCaptionChange,
   onLightboxOpen,
   onImageUrlChange,
+  fallback,
 }: {
   att: Attachment
   imageWidth: string
@@ -116,6 +127,8 @@ function AttachmentImage({
   onImageCaptionChange: (caption: string) => void
   onLightboxOpen: (attachmentId: string) => void
   onImageUrlChange: (attachmentId: string, url: string | null) => void
+  /** Stands in for an image that cannot be shown, so that its file can be downloaded. */
+  fallback: React.ReactNode
 }): React.ReactElement {
   const { t } = useTranslation()
   // Viewport gate: don't read the attachment bytes over IPC
@@ -123,6 +136,9 @@ function AttachmentImage({
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
   const isTouch = useIsTouch()
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
+  // The bytes are there and are no image this webview can draw.
+  const [undrawable, setUndrawable] = useState(false)
+  const [knownSize] = useState(() => pictureSize(att.id))
   const recordSaved = useRecordImageProperty(blockId)
 
   // Caption state. The input is *controlled* rather than uncontrolled
@@ -160,6 +176,8 @@ function AttachmentImage({
   // the whole drag so the width math is stable even though changing maxWidth
   // reflows the (centered/right-aligned) image and moves its live edges.
   const resizeBoxRef = useRef<{ left: number; width: number } | null>(null)
+  const stopEscapeRef = useRef<() => void>(undefined)
+  useEffect(() => () => stopEscapeRef.current?.(), [])
   // The handle sits at the image's grow-edge: bottom-right for left/center
   // alignment, bottom-left for right alignment (where the right edge is pinned).
   const handleOnLeft = imageAlignment === 'right'
@@ -189,6 +207,16 @@ function AttachmentImage({
     [imageAlignment],
   )
 
+  /** Ends a drag, whose width this returns; null when none is under way. */
+  const endResize = useCallback((): number | null => {
+    stopEscapeRef.current?.()
+    const live = dragWidthRef.current
+    dragWidthRef.current = null
+    resizeBoxRef.current = null
+    setDragWidth(null)
+    return live
+  }, [])
+
   const handleResizeStart = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
       e.preventDefault()
@@ -208,8 +236,10 @@ function AttachmentImage({
       if (pct == null) return
       dragWidthRef.current = pct
       setDragWidth(pct)
+      stopEscapeRef.current?.()
+      stopEscapeRef.current = escapeGivesUp(endResize)
     },
-    [widthPercentForClientX],
+    [widthPercentForClientX, endResize],
   )
 
   const handleResizeMove = useCallback(
@@ -225,10 +255,7 @@ function AttachmentImage({
 
   const handleResizeEnd = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
-      const live = dragWidthRef.current
-      dragWidthRef.current = null
-      resizeBoxRef.current = null
-      setDragWidth(null)
+      const live = endResize()
       if (live == null) return
       e.currentTarget.releasePointerCapture?.(e.pointerId)
       const snapped = snapToPreset(live)
@@ -252,7 +279,7 @@ function AttachmentImage({
           notify.error(t('imageResize.saveFailed'))
         })
     },
-    [recordSaved, blockId, imageWidth, onImageWidthChange, t],
+    [endResize, recordSaved, blockId, imageWidth, onImageWidthChange, t],
   )
 
   // When a caption exists it doubles as the image's alt text;
@@ -302,20 +329,25 @@ function AttachmentImage({
 
   // The lightbox has this URL only while this image holds its lease.
   useEffect(() => {
-    if (url === null) return
+    if (url === null || undrawable) return
     onImageUrlChange(att.id, url)
     return () => onImageUrlChange(att.id, null)
-  }, [att.id, url, onImageUrlChange])
+  }, [att.id, url, undrawable, onImageUrlChange])
 
-  if (error) {
+  if (error || undrawable) {
     return (
-      <span className="text-xs text-destructive" data-testid="attachment-image-error">
-        {t('attachment.imageLoadFailed')}
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span className="text-xs text-destructive" data-testid="attachment-image-error">
+          {t('attachment.imageLoadFailed')}
+        </span>
+        {fallback}
       </span>
     )
   }
 
-  if (!url) {
+  // Until the bytes are in, a picture seen before keeps its place with an empty one of its size.
+  const src = url ?? (knownSize && blankPicture(knownSize))
+  if (src === null) {
     return (
       <span
         // The viewport gate observes this placeholder; the byte read starts
@@ -333,13 +365,14 @@ function AttachmentImage({
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- this focusable group is the disclosure trigger for the inner ImageResizeToolbar: hover/focus reveal it and Enter/Space toggle it. It can't be a <button> because it wraps the <img> and a toolbar of nested buttons (nested interactive content is invalid), so the keyboard/pointer handlers must live on the group.
     <div
       ref={wrapperRef}
-      className="group relative inline-block"
+      className={cn('group relative inline-block', ALIGNMENT_TEXT[imageAlignment])}
       // While dragging, the live preview percent overrides the stored width.
       style={{ maxWidth: `${dragWidth ?? imageWidth}%` }}
       data-testid="image-resize-wrapper"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the focusable image wrapper that toggles its resize toolbar, a widget rather than a group of form controls, so <fieldset> does not fit
       role="group"
-      aria-label={t('attachment.toggleResizeToolbar')}
+      aria-label={altText}
+      aria-busy={url === null || undefined}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- image container needs keyboard focus to expose the inner resize toolbar
       tabIndex={0}
       // A finger enters and leaves with each tap, before its click: the arrows open the bar for it.
@@ -376,42 +409,48 @@ function AttachmentImage({
           onAlignmentChange={onImageAlignmentChange}
         />
       )}
-      {/* On touch, with no hover, the arrows open and close the toolbar. */}
-      {isTouch && (
-        <IconButton
-          variant="outline"
-          size="icon-xs"
-          tooltip={t('attachment.toggleResizeToolbar')}
-          ariaLabel={t('attachment.toggleResizeToolbar')}
-          aria-expanded={imageHovered}
-          // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
-          // whose touch area reaches it on a small one.
-          className="absolute top-1 right-1 z-[7] bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
-          onClick={() => onImageHoveredChange(!imageHovered)}
-        >
-          <MoveHorizontal />
-        </IconButton>
-      )}
-      {/* #218: faint resize-affordance hint. Discoverability
-          only — it signals the already-working resize toolbar exists. CSS-only
-          so it adds no render churn: hidden at rest, fades in on hover/focus
-          of the group. Suppressed once the toolbar is
-          actually open (`imageHovered`) to avoid two overlapping affordances.
-          `pointer-events-none` so it never intercepts the image/lightbox click. */}
-      {!isTouch && !imageHovered && (
-        <span
-          aria-hidden="true"
-          data-testid="image-resize-hint"
-          className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50"
-        >
-          <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-      )}
       {/* `relative inline-block` so the resize handle (#294 item 6) anchors to
           the image's own bottom-right corner rather than the wider wrapper. */}
-      <span className="relative inline-block">
+      <span
+        // The bytes are read once the empty picture nears the viewport.
+        ref={url === null ? viewGateRef : undefined}
+        className="relative inline-block"
+        data-testid={url === null ? 'attachment-image-loading' : undefined}
+      >
+        {/* On touch, with no hover, the arrows open and close the toolbar. */}
+        {isTouch && (
+          <IconButton
+            variant="outline"
+            size="icon-xs"
+            tooltip={t('attachment.toggleResizeToolbar')}
+            ariaLabel={t('attachment.toggleResizeToolbar')}
+            aria-expanded={imageHovered}
+            // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
+            // whose touch area reaches it on a small one.
+            className="absolute top-1 right-1 z-[7] bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
+            onClick={() => onImageHoveredChange(!imageHovered)}
+          >
+            <MoveHorizontal />
+          </IconButton>
+        )}
+        {/* #218: faint resize-affordance hint. Discoverability
+            only — it signals the already-working resize toolbar exists. CSS-only
+            so it adds no render churn: hidden at rest, fades in on hover/focus
+            of the group. Suppressed once the toolbar is
+            actually open (`imageHovered`) to avoid two overlapping affordances.
+            `pointer-events-none` so it never intercepts the image/lightbox click. */}
+        {!isTouch && !imageHovered && (
+          <span
+            aria-hidden="true"
+            data-testid="image-resize-hint"
+            className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50"
+          >
+            <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        )}
         <button
           type="button"
+          disabled={url === null}
           aria-label={t('attachment.openImageFullscreen', { filename: att.filename })}
           className="block cursor-pointer rounded-md border-0 bg-transparent p-0 hover:opacity-90 transition-opacity focus-ring-visible"
           onClick={(e) => {
@@ -420,10 +459,19 @@ function AttachmentImage({
           }}
         >
           <img
-            src={url}
+            src={src}
             alt={altText}
             loading="lazy"
             className="rounded-md"
+            onLoad={(e) => {
+              if (url === null) return
+              const { naturalWidth: width, naturalHeight: height } = e.currentTarget
+              rememberPictureSize(att.id, { width, height })
+            }}
+            onError={() => {
+              logger.warn('AttachmentRenderer', 'the image cannot be drawn', { id: att.id })
+              setUndrawable(true)
+            }}
             // Responsive cap: never taller than 400px nor 60% of the
             // viewport height, whichever is smaller; width auto-scales to preserve
             // aspect ratio.
@@ -449,7 +497,7 @@ function AttachmentImage({
           onPointerDown={handleResizeStart}
           onPointerMove={handleResizeMove}
           onPointerUp={handleResizeEnd}
-          onPointerCancel={handleResizeEnd}
+          onPointerCancel={endResize}
           onClick={(e) => e.stopPropagation()}
         />
         {/* Live width readout while dragging (#294 item 6) — opposite the handle. */}
@@ -473,7 +521,10 @@ function AttachmentImage({
         value={captionDraft}
         placeholder={t('imageCaption.placeholder')}
         aria-label={t('imageCaption.label')}
-        className="mt-1 w-full border-0 bg-transparent px-0 text-center text-xs text-muted-foreground placeholder:text-muted-foreground focus-ring-visible"
+        className={cn(
+          'mt-1 w-full border-0 bg-transparent px-0 text-xs text-muted-foreground placeholder:text-muted-foreground focus-ring-visible',
+          ALIGNMENT_TEXT[imageAlignment],
+        )}
         data-testid="image-caption-input"
         onClick={(e) => e.stopPropagation()}
         onFocus={() => {
@@ -485,12 +536,13 @@ function AttachmentImage({
         }}
         onKeyDown={(e) => {
           // Don't let Enter/Space bubble to the group's toolbar toggle; Enter
-          // commits the caption by blurring the input.
+          // commits the caption by blurring the input, and Escape gives it up:
+          // a field that was not edited goes back to the stored caption.
           e.stopPropagation()
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            ;(e.target as HTMLInputElement).blur()
-          }
+          if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return
+          e.preventDefault()
+          if (e.key === 'Escape') captionDirtyRef.current = false
+          e.currentTarget.blur()
         }}
         onBlur={handleCaptionBlur}
       />
@@ -714,16 +766,18 @@ export function AttachmentRenderer({
   onImageUrlChange,
   onPdfOpen,
 }: AttachmentRendererProps): React.ReactElement | null {
-  // A recording's card comes first, then everything else in stored order.
+  // A recording's card comes first, then the images, then the other files, each in stored order.
   const recording = useMemo(() => groupRecording(attachments), [attachments])
   const chip = (att: Attachment) => <AttachmentFileChip att={att} onPdfOpen={onPdfOpen} />
 
   if (attachments.length === 0) return null
 
+  const images = recording.rest.filter((att) => att.mime_type.startsWith('image/'))
+  const files = recording.rest.filter((att) => !att.mime_type.startsWith('image/'))
+
   return (
     <div
-      className="mt-1 flex flex-wrap gap-2 px-3 pb-1"
-      style={{ justifyContent: ALIGNMENT_JUSTIFY[imageAlignment] }}
+      className="mt-1 flex flex-col gap-2 px-3 pb-1"
       data-testid="attachment-section"
       data-alignment={imageAlignment}
     >
@@ -736,9 +790,9 @@ export function AttachmentRenderer({
           fallback={chip}
         />
       )}
-      {recording.rest.map((att) => {
-        if (att.mime_type.startsWith('image/')) {
-          return (
+      {images.length > 0 && (
+        <div className={cn('flex flex-wrap gap-2', ALIGNMENT_ROW[imageAlignment])}>
+          {images.map((att) => (
             <AttachmentImage
               key={att.id}
               att={att}
@@ -753,20 +807,27 @@ export function AttachmentRenderer({
               onImageCaptionChange={onImageCaptionChange}
               onLightboxOpen={onLightboxOpen}
               onImageUrlChange={onImageUrlChange}
+              fallback={chip(att)}
             />
-          )
-        }
-        if (att.mime_type.startsWith('audio/')) {
-          return <RecordingCard key={att.id} audio={att} fallback={chip} />
-        }
-        // Render `.md` / text attachments as an inline rich-text
-        // preview (reusing `renderRichContent`) instead of a download-only chip.
-        if (isMarkdownAttachment(att)) {
-          return <MarkdownAttachment key={att.id} att={att} onPdfOpen={onPdfOpen} />
-        }
-        // Everything else (PDF / binary) keeps the generic file chip.
-        return <AttachmentFileChip key={att.id} att={att} onPdfOpen={onPdfOpen} />
-      })}
+          ))}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {files.map((att) => {
+            if (att.mime_type.startsWith('audio/')) {
+              return <RecordingCard key={att.id} audio={att} fallback={chip} />
+            }
+            // Render `.md` / text attachments as an inline rich-text
+            // preview (reusing `renderRichContent`) instead of a download-only chip.
+            if (isMarkdownAttachment(att)) {
+              return <MarkdownAttachment key={att.id} att={att} onPdfOpen={onPdfOpen} />
+            }
+            // Everything else (PDF / binary) keeps the generic file chip.
+            return <AttachmentFileChip key={att.id} att={att} onPdfOpen={onPdfOpen} />
+          })}
+        </div>
+      )}
     </div>
   )
 }

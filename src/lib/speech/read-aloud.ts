@@ -25,6 +25,7 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
+import { followReading } from '@/lib/speech/follow-reading'
 import type { SpokenUtterance } from '@/lib/speech/spoken-text'
 
 export interface ReadAloudSnapshot {
@@ -147,7 +148,9 @@ function speakNext(reading: Reading): void {
     finish(reading, 'announce.readAloudFinished')
     return
   }
+  const previousId = snapshot.currentBlockId
   publish({ reading: true, currentBlockId: next.blockId })
+  followReading(next.blockId, previousId)
   if (native) {
     speakNative(reading, next.text).catch((err: unknown) => {
       if (active === reading) fail(reading, isAppError(err) ? err.message : String(err))

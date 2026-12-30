@@ -144,6 +144,11 @@ export const editor: Record<string, string> = {
   'meeting.summaryAsFile': 'Attach a file',
   'meeting.summaryTextLabel': 'Summary text',
   'meeting.summaryFileLabel': 'Summary file',
+  // Translators: buttons that open the system's file chooser; the "X" beside a chosen file.
+  'meeting.chooseAudio': 'Choose audio…',
+  'meeting.chooseTranscript': 'Choose transcript…',
+  'meeting.chooseSummary': 'Choose summary…',
+  'meeting.removeFile': 'Remove {{filename}}',
   'meeting.create': 'Create meeting',
   // Translators: Toast after creating a meeting; {{title}} = the new page's name, like
   // "Meeting 2026-11-18".

@@ -244,6 +244,26 @@ describe('AttachmentList', () => {
     expect(input.className).not.toContain('focus:ring-1')
   })
 
+  it('selects the name up to its ending, and saves once as the field is left', async () => {
+    const user = userEvent.setup()
+    stubAttachments({
+      rows: () => [makeAttachment('a1', 'old.name.txt')],
+      rename_attachment: () => [{ device_id: 'dev', seq: 1 }],
+    })
+    renderWithProvider(<AttachmentList blockId="block-1" />)
+    await user.click(await screen.findByRole('button', { name: /rename attachment old/i }))
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: /rename attachment old/i })
+    expect(input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)).toBe('old.name')
+
+    await user.keyboard('new')
+    await user.click(document.body)
+    await waitFor(() =>
+      expect(
+        mockedInvoke.mock.calls.filter(([command]) => command === 'rename_attachment'),
+      ).toEqual([['rename_attachment', { attachmentId: 'a1', newFilename: 'new.txt' }]]),
+    )
+  })
+
   it('rename input cancels on Escape without calling IPC', async () => {
     const user = userEvent.setup()
 

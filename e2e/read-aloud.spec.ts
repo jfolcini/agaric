@@ -132,7 +132,14 @@ test.describe('Read aloud @attachments @editor @pages @search', () => {
     await expect(row(page, gs2 as string)).toHaveAttribute('data-reading', '')
     await expect(readingToast(page)).toBeVisible()
 
+    // A window that ends where the child begins.
+    const child = await row(page, gs3 as string).boundingBox()
+    if (!child) throw new Error('the child has no box')
+    await page.setViewportSize({ width: 1280, height: Math.floor(child.y) })
+    await expect(row(page, gs3 as string)).not.toBeInViewport()
+
     await finishUtterance(page)
+    await expect(row(page, gs3 as string)).toBeInViewport({ ratio: 1 })
     await expect.poll(() => spoken(page)).toEqual([GS_2, GS_3])
     await expect(row(page, gs3 as string)).toHaveAttribute('data-reading', '')
     await expect(readingRows(page)).toHaveCount(1)
