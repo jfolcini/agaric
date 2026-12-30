@@ -146,3 +146,33 @@ it('has no a11y violations', async () => {
   await screen.findByRole('combobox', { name: /Switch space/ })
   expect(await axe(container)).toHaveNoViolations()
 })
+
+it('drops the second press of a double click that the view its first one opened gets', async () => {
+  const pressed = vi.fn()
+  render(<App />)
+  await screen.findByRole('combobox', { name: /Switch space/ })
+  const view = screen.getByTestId('view-transition-wrapper')
+  view.addEventListener('mousedown', pressed)
+  view.addEventListener('click', pressed)
+
+  // Both presses in one view are that view's.
+  for (const detail of [1, 2]) {
+    fireEvent.mouseDown(view, { detail })
+    fireEvent.click(view, { detail })
+  }
+  expect(pressed).toHaveBeenCalledTimes(4)
+
+  fireEvent.mouseDown(view, { detail: 1 })
+  fireEvent.click(view, { detail: 1 })
+  act(() => {
+    useNavigationStore.setState({ currentView: 'tags' })
+  })
+  expect(fireEvent.mouseDown(view, { detail: 2 })).toBe(false)
+  expect(fireEvent.click(view, { detail: 2 })).toBe(false)
+  expect(fireEvent.doubleClick(view, { detail: 2 })).toBe(false)
+  expect(pressed).toHaveBeenCalledTimes(6)
+
+  fireEvent.mouseDown(view, { detail: 1 })
+  fireEvent.click(view, { detail: 0 })
+  expect(pressed).toHaveBeenCalledTimes(8)
+})

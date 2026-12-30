@@ -743,6 +743,17 @@ function App() {
     view.classList.add('view-enter')
   }, [viewKey])
 
+  // The second press of a double click lands in the view its first one opened, where it would tick
+  // a task or open a line for writing.
+  const pressedView = useRef(viewKey)
+  const dropPressOnNextView = (e: React.MouseEvent) => {
+    if (e.detail === 1) pressedView.current = viewKey
+    else if (e.detail > 1 && pressedView.current !== viewKey) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
   return (
     <BootGate>
       <a
@@ -879,6 +890,9 @@ function App() {
                 ref={viewRef}
                 className="flex flex-1 min-h-0 flex-col pr-(--side-room)"
                 data-testid="view-transition-wrapper"
+                onMouseDownCapture={dropPressOnNextView}
+                onClickCapture={dropPressOnNextView}
+                onDoubleClickCapture={dropPressOnNextView}
               >
                 <ViewDispatcher
                   currentView={currentView}
