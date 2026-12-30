@@ -10,6 +10,7 @@ Three sessions shared them: this one took what lies outside the editor's writing
 - A page titled with an address is one row, not a folder named `https:`, and one file in an export and in the mirror (R58).
 - A block cut, pasted and then copied, as Markdown too, pastes as a copy (R25).
 - A read that never ends holds up one print, not each later one (R42).
+- After Escape in the welcome, the keys are the app's at once where today has lines and none had the caret; for five seconds they went nowhere (#8095's review).
 - Files pasted over a page title on Linux say nothing about a block (R22), and the spaces around a pasted address stay outside its link (R57).
 
 ## Decisions and traps
@@ -25,5 +26,8 @@ Three sessions shared them: this one took what lies outside the editor's writing
 - R52 is the maintainer's to decide: a late task dated between a past week and today is in no list of that week.
 - R58: a title is split into its folders by `pathParts` in the frontend and `title_parts` in the backend.
   A plain split on `/` anywhere between them loses an exported title on the way back in, for the import cleans the recorded title again.
+- R15 to R17 stay: the tag needs the opener itself for its middle click, the block menu hands what it remembers to the hook that calls `keepTyped` and `dropTyped`, and the second giving-back of the focus serves a layer that took it and went during the exit.
+  No spec needs that second one, but without it the code has one condition more and that case leaves the keyboard nowhere.
+- #8088's last note is wrong: a dialog with its own close handler, unmounted while open, lets its block go, for Radix calls the handler then too.
 - R27, R29, R37, R43, R47, R50 and R55 stay as they are; the pull request gives each reason.
 - Fourteen findings were fixed already, most in the pull request they were found on.
