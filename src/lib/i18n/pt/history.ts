@@ -15,6 +15,7 @@ export const history: Record<string, string> = {
   'history.opTypeAddPageAlias': 'Adicionar alias',
   'history.opTypeRemovePageAlias': 'Remover alias',
   'history.opTypeSetProperty': 'Definir propriedade',
+  'history.listStyleNone': 'Sem lista',
   'history.opTypeDeleteProperty': 'Excluir propriedade',
   'history.opTypeSetPropertyDef': 'Definição de propriedade',
   'history.opTypeRenamePropertyKey': 'Propriedade renomeada',

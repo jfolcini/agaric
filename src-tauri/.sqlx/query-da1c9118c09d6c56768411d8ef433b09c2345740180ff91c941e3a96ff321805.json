@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.page_id AS \"page_id!: String\", MAX(o.op_type = 'create_block' AND b.id = b.page_id) AS \"made!: bool\" FROM json_each(?) j JOIN op_log o ON o.device_id = j.value ->> 'device_id' AND o.seq = j.value ->> 'seq' JOIN blocks b ON b.id = o.block_id WHERE b.page_id IS NOT NULL GROUP BY b.page_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "page_id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "page_id"
+          }
+        }
+      },
+      {
+        "name": "made!: bool",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "da1c9118c09d6c56768411d8ef433b09c2345740180ff91c941e3a96ff321805"
+}

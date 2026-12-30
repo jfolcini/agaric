@@ -202,14 +202,15 @@ describe('Checkbox', () => {
     expect(cb.className).toContain('coarse:size-5')
   })
 
-  it('wraps checkbox in a 44 px coarse-pointer hitbox', () => {
+  it('takes a finger in 44 px around it, in a box as high but no wider than its own', () => {
     render(<Checkbox aria-label="Accept terms" />)
 
     const cb = screen.getByRole('checkbox', { name: 'Accept terms' })
     const hitbox = cb.closest('[data-slot="checkbox-hitbox"]') as HTMLElement
     expect(hitbox).toBeInTheDocument()
     expect(hitbox.className).toContain('coarse:min-h-(--touch-target)')
-    expect(hitbox.className).toContain('coarse:min-w-(--touch-target)')
+    expect(hitbox.className).not.toContain('min-w')
+    expect(cb).toHaveClass('touch-hit-area')
   })
 
   // -- Focus-visible ring -----------------------------------------------------

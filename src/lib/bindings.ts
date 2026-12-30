@@ -941,7 +941,7 @@ export const commands = {
 	 * comment for the skip-the-offender failure contract.
 	 */
 	flushAllDrafts: (options?: InvokeOptions) => typedError<FlushAllDraftsResult, AppError>(__TAURI_INVOKE("flush_all_drafts", undefined, options)),
-	/** Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`]. */
+	/** Tauri command: delete a draft for a block. Delegates to [`draft::discard_draft`]. */
 	deleteDraft: (blockId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_draft", { blockId }, options)),
 	/** Tauri command: list all drafts. Delegates to [`draft::get_all_drafts`]. */
 	listDrafts: (options?: InvokeOptions) => typedError<Draft[], AppError>(__TAURI_INVOKE("list_drafts", undefined, options)),
@@ -1419,6 +1419,12 @@ export type ActivityEntry = {
 	 *  Serialised as `additionalOpRefs`.
 	 */
 	additionalOpRefs?: OpRef[],
+	/**
+	 *  The page the call read or wrote, when it was one. The feed looks its
+	 *  title up by this id: the entry itself holds no title. Serialised as
+	 *  `pageId`; omitted from the wire payload when `None`.
+	 */
+	pageId?: string | null,
 };
 
 /**
@@ -2643,9 +2649,9 @@ export type FilterPrimitive =
  */
 export type FlushAllDraftsResult = {
 	/**
-	 *  Number of drafts processed and removed from `block_drafts`.
-	 *  Includes drafts that were dropped as orphans (target block missing
-	 *  or soft-deleted) — anything that consumed a draft row counts.
+	 *  Number of drafts written back or dropped: an orphan (target block
+	 *  missing or soft-deleted) and a stale draft count, and so does one
+	 *  written and kept because it waits for its block.
 	 */
 	flushed: number,
 };
@@ -6118,7 +6124,23 @@ export type ValidationCode =
  *  Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
  *  message's *Undo* can take it for done, not for a failure.
  */
-"AlreadyReversed";
+"AlreadyReversed" | 
+/**
+ *  A folder chosen for the Markdown mirror that holds files the mirror did
+ *  not write. Coded, like the two below, so Settings can say it in the
+ *  user's language.
+ */
+"MirrorFolderNotEmpty" | 
+/**
+ *  A folder chosen for the Markdown mirror, or to open in place, that is
+ *  another device's mirror.
+ */
+"MirrorFolderOtherDevice" | 
+/**
+ *  A folder chosen for the Markdown mirror, or to open in place, that
+ *  holds the app's data or is inside it.
+ */
+"MirrorFolderHoldsData";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

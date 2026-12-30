@@ -80,6 +80,16 @@ function isPlainTextOpType(opType: string): boolean {
   )
 }
 
+/** What a property op did: a list marker by its look, any other key with the value it was given. */
+function propertyChangeText(key: string, value: string | null | undefined, t: TFunction): string {
+  if (key === 'listStyle') {
+    if (value == null) return t('history.listStyleNone')
+    return t(value === 'ordered' ? 'toolbar.orderedList' : 'toolbar.bulletList')
+  }
+  const name = formatPropertyName(key, t)
+  return value == null ? name : `${name} → ${value}`
+}
+
 // ---------------------------------------------------------------------------
 // Badge colour mapping
 // ---------------------------------------------------------------------------
@@ -425,10 +435,7 @@ export function HistoryItemCore({
         <MadeAt page={page} deviceName={deviceName} />
         {/* Content preview */}
         {propPayload && (
-          <span className={PREVIEW_CLASS}>
-            {formatPropertyName(propPayload.key, t)}
-            {propValue != null && ` → ${propValue}`}
-          </span>
+          <span className={PREVIEW_CLASS}>{propertyChangeText(propPayload.key, propValue, t)}</span>
         )}
         {/* Attachment and alias rows (#4335 review item 5, #5387): the raw
             content is a filename, a filename transition or an alias, not

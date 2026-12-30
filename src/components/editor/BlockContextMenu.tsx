@@ -86,6 +86,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
 import { nextPriority } from '@/lib/priority-levels'
+import { headingLevel } from '@/lib/section-fold'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
 import { TASK_STATES } from '@/lib/task-states'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
@@ -356,12 +357,18 @@ function buildMoveGroup(ctx: MenuGroupContext): MenuItem[] {
  * Group 3: Collapse/Expand (only if hasChildren) + Zoom in. Collapse only makes
  * sense for a block with something to fold (children, or a heading's
  * section), but Zoom works on any block, including leaves, so it is NOT gated on
- * `hasChildren`. Zoom is the only path to focus a single block, so it must stay
- * reachable for leaves too. A selection has no Zoom: there is one block to zoom into.
+ * `hasChildren`, but for a heading whose section only stands beside it. A selection has no Zoom: there is one block to zoom into.
  */
 function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, dispatch, handleAction, isBulk, actions, hasChildren, isCollapsed } = ctx
+  const { t, blockId, blocks, dispatch, handleAction, isBulk, actions, hasChildren, isCollapsed } =
+    ctx
   const { onToggleCollapse, onZoomIn, onBatchToggleCollapse } = actions
+  // A childless heading folds the section beside it, and a zoom into it would show an empty page.
+  const block = blocks.find(({ id }) => id === blockId)
+  const zoomShowsNothing =
+    hasChildren &&
+    headingLevel(block?.content) !== null &&
+    !blocks.some(({ parent_id }) => parent_id === blockId)
   return [
     ...(hasChildren
       ? [
@@ -380,7 +387,7 @@ function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
           },
         ]
       : []),
-    ...(onZoomIn && !isBulk
+    ...(onZoomIn && !isBulk && !zoomShowsNothing
       ? [
           {
             id: 'zoomIn' as const,

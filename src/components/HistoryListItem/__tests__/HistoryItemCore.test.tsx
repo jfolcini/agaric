@@ -182,6 +182,15 @@ describe('HistoryItemCore', () => {
     expect(preview?.textContent).toContain('→ high')
   })
 
+  it.each([
+    ['set_property', { key: 'listStyle', value_text: 'bullet' }, 'toolbar.bulletList'],
+    ['set_property', { key: 'listStyle', value_text: 'ordered' }, 'toolbar.orderedList'],
+    ['delete_property', { key: 'listStyle' }, 'history.listStyleNone'],
+  ])('says what a list marker did, not its property: %s %o', (opType, payload, said) => {
+    renderCore(<HistoryItemCore entry={makeEntry(1, opType, payload)} />)
+    expect(document.querySelector('.history-item-preview')?.textContent).toBe(t(said))
+  })
+
   // "Set property · Space" said nothing: the space is a ref, named here.
   it('names the space a set_property op moved the block to', () => {
     useSpaceStore.setState({

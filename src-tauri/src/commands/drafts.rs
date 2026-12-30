@@ -4,7 +4,7 @@ use sqlx::SqlitePool;
 use tauri::State;
 use tracing::instrument;
 
-use crate::db::{CommandTx, ReadPool, WriteCtx, WritePool};
+use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
@@ -22,7 +22,7 @@ use super::*;
 /// - **Target block missing or soft-deleted** — drops the orphan
 ///   draft (same tx), logs a `warn`, returns `Ok(())`. Avoids leaking
 ///   orphan `edit_block` ops into the append-only log.
-/// - **Superseded, oversized or written** — [`draft::write_draft_in_tx`]
+/// - **Superseded, oversized, written or waiting** — [`draft::write_draft_in_tx`]
 ///   decides. An oversized text is an [`AppError::Validation`] and the draft
 ///   row is **kept** (the tx rolls back), never silently truncated; it comes
 ///   after the two checks above, so a draft that is also orphaned or
@@ -77,7 +77,7 @@ pub async fn flush_draft_inner(
     let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id_str).await?;
     let state = materializer.loro_state();
     match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
-        DraftWrite::Superseded => tx.commit_without_dispatch().await?,
+        DraftWrite::Superseded | DraftWrite::Waits => tx.commit_without_dispatch().await?,
         // Dropping `tx` without commit keeps the row: the user can edit it down.
         DraftWrite::Oversized(len) => return Err(draft::oversized_draft(len)),
         DraftWrite::Written { record } => {
@@ -133,9 +133,9 @@ async fn resolve_or_drop_orphan_draft_in_tx(
 /// frontend can surface a recovery toast / log line.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct FlushAllDraftsResult {
-    /// Number of drafts processed and removed from `block_drafts`.
-    /// Includes drafts that were dropped as orphans (target block missing
-    /// or soft-deleted) — anything that consumed a draft row counts.
+    /// Number of drafts written back or dropped: an orphan (target block
+    /// missing or soft-deleted) and a stale draft count, and so does one
+    /// written and kept because it waits for its block.
     pub flushed: i64,
 }
 
@@ -176,11 +176,12 @@ pub struct FlushAllDraftsResult {
 ///   body. No other draft is affected.
 /// - **Happy path** — appends one `edit_block` op (with a `prev_edit`
 ///   chained from the most-recent `edit_block`/`create_block` for that
-///   block) and deletes the draft row.
+///   block) and deletes the draft row, unless it waits for its block
+///   ([`DraftWrite::Waits`]).
 ///
-/// Returns the number of draft rows consumed — flushed, dropped as an
-/// orphan or dropped as stale. A skipped oversized row is not
-/// consumed and does not count.
+/// Returns the number of drafts written back, dropped as an orphan or
+/// dropped as stale. A skipped oversized row does not count, nor does a row
+/// that waits for its block with nothing left to write.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn flush_all_drafts_inner(
     pool: &SqlitePool,
@@ -246,6 +247,8 @@ pub async fn flush_all_drafts_inner(
         let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id).await?;
         match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
             DraftWrite::Superseded => {}
+            // Kept for the engine, and not consumed.
+            DraftWrite::Waits => continue,
             // Skip the offender so the rest of the batch still flushes. The
             // row is KEPT, unlike the orphan drop above — not to preserve the
             // text, which nothing reads back, but so a row we failed to
@@ -318,10 +321,11 @@ pub async fn flush_all_drafts(ctx: State<'_, WriteCtx>) -> Result<FlushAllDrafts
         .map_err(sanitize_internal_error)
 }
 
-/// Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`].
+/// Tauri command: delete a draft for a block. Delegates to [`draft::discard_draft`].
 #[tauri::command]
-pub async fn delete_draft(pool: State<'_, WritePool>, block_id: BlockId) -> Result<(), AppError> {
-    draft::delete_draft(&pool.0, block_id.as_str())
+pub async fn delete_draft(ctx: State<'_, WriteCtx>, block_id: BlockId) -> Result<(), AppError> {
+    let state = ctx.materializer().loro_state();
+    draft::discard_draft(ctx.pool(), state, ctx.device_id(), &block_id)
         .await
         .map_err(sanitize_internal_error)
 }

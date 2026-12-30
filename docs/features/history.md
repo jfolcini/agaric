@@ -10,7 +10,7 @@ Opened from the Trash's *Edit history* button.
 - **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and link the page it was made on, but for a change of that page's own title.
   A change synced from a paired device names it (by its truncated id until it has a name).
   An op an MCP agent wrote carries a badge with the agent's name.
-  A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
+  A property op shows the key and the value set (*Space → Work*), a page or space named by its title; a list marker reads *Bullet list*, *Ordered list* or *No list*.
   *Add tag* and *Remove tag* show the tag.
   A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
 - **Edits in a row**: edits of one block within five minutes, with no other change between them, are one row that says how many; its button lists them.

@@ -133,8 +133,7 @@ export const data: Record<string, string> = {
   'data.exportButton': 'Exportar este espaço',
   'data.exportCurrentSpaceLabel': 'Espaço atual',
   'data.exportAllSpacesLabel': 'Todos os espaços',
-  'data.exporting': 'Exportando...',
-  'data.exportSuccess': 'Exportação concluída',
+  'data.exportSuccess': 'Exportado como {{fileName}}',
   'data.exportFailed': 'Não foi possível exportar',
   'data.exportNoSpace': 'Não foi possível exportar: não há mais espaço neste dispositivo.',
   'data.exportPartial': 'Exportação concluída com alguns itens ignorados: {{detail}}',
@@ -144,10 +143,8 @@ export const data: Record<string, string> = {
   'data.exportSkippedAttachments_other': '{{count}} anexos ignorados',
   'data.exportAllSpacesDesc': 'Baixe todos os espaços em um único ZIP, com uma pasta por espaço.',
   'data.exportAllSpacesButton': 'Exportar todos os espaços',
-  'data.exportingAllSpaces': 'Exportando todos os espaços...',
-  'data.exportAllSpacesSuccess_one': '{{count}} espaço exportado',
-  'data.exportAllSpacesSuccess_other': '{{count}} espaços exportados',
   'data.savedToDownloads': '{{fileName}} salvo em Downloads',
+  'data.snapshotTitle': 'Cópia de segurança',
   'data.snapshotLabel': 'Instantâneo diário',
   'data.snapshotDesc':
     'O Agaric salva uma cópia das suas notas todo dia; restaurar uma a coloca no lugar delas.',
@@ -187,13 +184,17 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'A pasta não foi aberta: {{reason}}',
   'data.mirrorAdoptTitle': 'Manter “{{name}}” como está?',
   'data.mirrorAdoptDescription':
-    'As notas são páginas do novo espaço “{{name}}”. O Agaric não grava nenhum arquivo da pasta agora. Um bloco que você mudar no Agaric é gravado no arquivo no formato do Agaric; uma página que você renomear renomeia o arquivo na pasta dele, e só o move se mudar a parte antes da última /; uma página que você excluir envia o arquivo para a lixeira do sistema.',
+    'As notas dela estão no novo espaço “{{name}}”. O Agaric não mexe nos seus arquivos até você mudar uma nota aqui. Então ele regrava as linhas alteradas dessa nota.',
+  'data.mirrorAdoptPages': 'Renomear ou excluir uma página aqui faz o mesmo com o arquivo dela.',
+  'data.mirrorAdoptPagesInfoLabel': 'Mais sobre páginas renomeadas e excluídas',
+  'data.mirrorAdoptPagesInfo':
+    'O arquivo de uma página renomeada muda de nome na pasta dele, e só é movido se mudar a parte antes da última / do título. Os links para ela nas suas outras notas também mudam. O arquivo de uma página excluída vai para a lixeira do sistema.',
   'data.mirrorAdoptConfirm': 'Manter onde está',
   'data.mirrorAdoptDecline': 'Agora não',
   'data.mirrorAdoptChangesHeading_one':
-    '{{count}} arquivo tem linhas que o Agaric grava no próprio formato quando o bloco delas muda',
+    '{{count}} arquivo tem linhas que o Agaric gravaria de outra forma',
   'data.mirrorAdoptChangesHeading_other':
-    '{{count}} arquivos têm linhas que o Agaric grava no próprio formato quando o bloco delas muda',
+    '{{count}} arquivos têm linhas que o Agaric gravaria de outra forma',
   'data.mirrorAdoptNoChanges': 'O Agaric lê cada nota exatamente como está escrita.',
   'data.mirrorAdoptLeftAloneHeading_one':
     '{{count}} arquivo deixado como está: não é uma nota que o Agaric importou, ou não está em UTF-8',
@@ -270,6 +271,7 @@ export const data: Record<string, string> = {
   'data.mirrorMassChangeTurnOff':
     'Se você altera muitos arquivos de uma vez de propósito, como ao renomear uma nota para a qual muitas outras apontam, pode fazer o Agaric parar de perguntar.',
   'data.mirrorMassChangeShowSetting': 'Mostrar a configuração',
+  'data.mirrorMassChangeReview': 'Revisar…',
   'data.mirrorHeld':
     'Muitos arquivos de {{spaces}} mudaram ou sumiram de uma vez fora do Agaric, por isso nada é lido até que você os revise',
   'data.mirrorReadPendingTitle': 'Ler o que mudou?',

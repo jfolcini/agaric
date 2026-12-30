@@ -42,7 +42,7 @@ import { BlockListItem } from '@/components/editor/BlockListItem'
 import { Button } from '@/components/ui/button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { SectionCount } from '@/components/ui/section-count'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -545,6 +545,7 @@ export function DuePanel({
               orientation="horizontal"
               className="-mx-3 -mt-2 shrink-0"
               viewportClassName="px-3 pt-2 pb-1"
+              viewportProps={SCROLL_ONLY_WHEN_WIDER}
             >
               <TabsList
                 className="w-max min-w-full tasks-beside:grid tasks-beside:grid-cols-[repeat(3,auto)] tasks-beside:auto-rows-[2.125rem] tasks-beside:coarse:auto-rows-(--touch-target) tasks-beside:gap-x-3 tasks-beside:gap-y-0"

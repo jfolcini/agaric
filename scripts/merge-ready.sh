@@ -20,8 +20,9 @@
 #                     all success on the PR's current head sha (a missing or
 #                     still-running one fails)
 #   other checks      every other check run on that head has completed as
-#                     success, skipped or neutral (a running one fails); the
-#                     newest run of each name decides
+#                     success, skipped or neutral (a running one fails)
+#                     In both, the newest run of each name decides: a PR held as
+#                     a draft leaves a skipped or cancelled one behind.
 #   review            the newest APPROVED or CHANGES_REQUESTED review (a COMMENTED
 #                     one decides nothing) is APPROVED on that same head
 #                     sha, or every changed file is Markdown, which the
@@ -105,7 +106,7 @@ else
 fi
 
 # ── required checks on the current head sha ────────────────────────
-if ! raw=$(api "repos/$REPO/commits/$HEAD/check-runs?per_page=100") || ! runs=$(jq -s '[.[].check_runs[]?]' <<<"$raw" 2>/dev/null); then
+if ! raw=$(api "repos/$REPO/commits/$HEAD/check-runs?per_page=100") || ! runs=$(jq -s '[.[].check_runs[]?] | group_by(.name) | map(max_by(.id // 0))' <<<"$raw" 2>/dev/null); then
   for want in "${REQUIRED_CHECKS[@]}"; do
     fail "$want: check runs of $(short "$HEAD") could not be read"
   done
@@ -126,11 +127,10 @@ else
     esac
   done
   # Only `build` and `android-build` see a Tauri or Gradle mismatch, and neither
-  # is required: a PR merged with them cancelled reddened main. Only the newest run
-  # of a name counts: a concurrency group cancels the run a later one replaced.
+  # is required: a PR merged with them cancelled reddened main.
   required=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
   others=$(jq -r --argjson req "$required" '
-    [group_by(.name)[] | max_by(.id // 0)
+    [.[]
       | select(.name as $n | any($req[]; . as $r | $n == $r or ($n | endswith(" / " + $r))) | not)
       | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
       | "\(.name) \(if .status == "completed" then .conclusion else .status end)"] | join(", ")' <<<"$runs")
@@ -215,6 +215,15 @@ pr_of() { # <path>
         | if $n then "#" + $n else .sha[0:7] end] | unique | join(", ")' 2>/dev/null
 }
 
+# The files changed on main since a commit, in the compare API's shape, from git:
+# the API lists at most 300. Fails when this clone lacks the commit.
+git_main_files() { # <sha>
+  local names
+  git fetch -q origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" 2>/dev/null \
+    && names=$(git -c core.quotePath=false diff --name-status -M "$1" "origin/$BASE_REF" 2>/dev/null) \
+    && jq -Rn '[inputs | split("\t") | {filename: .[-1], previous_filename: (if length == 3 then .[1] else null end)}]' <<<"$names"
+}
+
 WAYS_OUT="if it conflicts, merge $BASE_REF into the branch and push; if it merges cleanly, test the combined tree and pass --tested-with <$BASE_REF sha>"
 
 if [ -z "$files" ]; then
@@ -242,10 +251,9 @@ else
   # A rename counts under both names, so a Markdown name that either side renames from or to
   # a code file is not left out: the merge carries the other side's edit into code. The lists
   # go in on stdin, not as arguments: a compare with large patches overflowed the argument
-  # limit, jq failed, and an empty overlap passed. The compare API lists at most 300 files,
-  # so a list that long may be cut short.
-  elif [ "$(jq 'length' <<<"$main_files")" -ge 300 ]; then
-    fail "main moved: $BASE_REF changed 300 or more files since $(short "$since"), the most the compare API lists; the overlap cannot be checked; $WAYS_OUT"
+  # limit, jq failed, and an empty overlap passed.
+  elif [ "$(jq 'length' <<<"$main_files")" -ge 300 ] && ! main_files=$(git_main_files "$since"); then
+    fail "main moved: $BASE_REF changed 300 or more files since $(short "$since"), the most the compare API lists, and git could not list them (does this clone hold that commit?); $WAYS_OUT"
   elif ! overlap=$(printf '%s\n%s\n' "$files" "$main_files" | jq -sr '
       def names: map(.filename, .previous_filename) | map(select(. != null)) | unique;
       def untested: endswith(".md") or . == "mutation-accepted.tsv";

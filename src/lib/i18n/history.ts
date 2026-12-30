@@ -24,6 +24,9 @@ export const history: Record<string, string> = {
   'history.opTypeAddPageAlias': 'Add alias',
   'history.opTypeRemovePageAlias': 'Remove alias',
   'history.opTypeSetProperty': 'Set property',
+  // Translators: a History entry's text when a list line became plain text again; a line that
+  // became a list reads "Bullet list" or "Ordered list".
+  'history.listStyleNone': 'No list',
   'history.opTypeDeleteProperty': 'Delete property',
   'history.opTypeSetPropertyDef': 'Property definition',
   'history.opTypeRenamePropertyKey': 'Property renamed',

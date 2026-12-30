@@ -71,6 +71,36 @@ test.describe('Search view layout @search', () => {
     expect(await height(header)).toBe(before)
   })
 
+  test('Add filter ends the line of the hint, and stays there with a filter in the query', async ({
+    page,
+  }) => {
+    const input = await openSearchView(page)
+    const hint = await page.locator('#search-filter-hint').boundingBox()
+    const addFilter = page.getByRole('button', { name: 'Add filter', exact: true })
+    const button = await addFilter.boundingBox()
+    const form = await page.getByRole('search').boundingBox()
+    if (!hint || !button || !form) throw new Error('no box')
+    expect(button.y + button.height / 2).toBeCloseTo(hint.y + hint.height / 2, 0)
+    expect(button.x + button.width).toBeCloseTo(form.x + form.width, 0)
+
+    await input.fill('tag:#work')
+    const bar = page.getByTestId('filter-chip-bar')
+    const clearAll = await bar.getByRole('button', { name: 'Clear all' }).boundingBox()
+    const chip = await bar.locator('[data-slot="filter-pill"]').boundingBox()
+    if (!clearAll || !chip) throw new Error('no box')
+    expect(clearAll.y + clearAll.height / 2).toBeCloseTo(chip.y + chip.height / 2, 0)
+    expect(await addFilter.boundingBox()).toEqual(button)
+  })
+
+  test('in a narrow window beside the sidebar the field gives way before the controls wrap', async ({
+    page,
+  }) => {
+    await openSearchView(page)
+    await page.setViewportSize({ width: 768, height: 700 })
+    const form = page.getByRole('search')
+    expect(await height(form)).toBe(await height(form.getByRole('combobox')))
+  })
+
   test('a drawn rule sets the search modes apart from Replace', async ({ page }) => {
     await openSearchView(page)
     const rule = page.getByRole('search').locator('[data-slot="separator"]')

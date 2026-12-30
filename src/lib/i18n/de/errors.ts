@@ -80,4 +80,10 @@ export const errors: Record<string, string> = {
     'Ein Block kann nicht auf eine Seite verschoben werden, die unter ihm liegt.',
   'errorCode.moveTooDeep': 'Die Blöcke wären zu tief verschachtelt, daher wurde nichts verschoben.',
   'errorCode.alreadyReversed': 'Das ist bereits rückgängig gemacht.',
+  'errorCode.mirrorFolderNotEmpty':
+    'Dieser Ordner enthält Dateien. Wähle einen leeren Ordner oder einen, in den dieses Gerät schon spiegelt.',
+  'errorCode.mirrorFolderOtherDevice':
+    'Dieser Ordner ist der Spiegel eines anderen Geräts. Jedes Gerät braucht einen eigenen Ordner.',
+  'errorCode.mirrorFolderHoldsData':
+    'Dieser Ordner enthält Agarics eigene Daten oder liegt darin. Wähle einen anderen.',
 }

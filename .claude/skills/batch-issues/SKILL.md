@@ -52,7 +52,7 @@ Pick a row other than the default only when the item clearly sits in it; unsure,
 
 ## 2. Build
 
-Split by domain or file boundary, each builder owning at most 6 files, never one handed "refactor X across the codebase". In a cloud session, start a builder for every item whose files no other builder owns: each has its own container, and the cap on open PRs below is what keeps CI from filling up. Elsewhere run up to 6 at once, since they share one machine's memory and disk. Each item gets its own `claude/<issue>-<slug>` branch and PR, up to 10 open at once; a cloud session's designated branch is one of them. A builder whose code depends on another open PR is cut from that PR's branch, and its reviewer gets `--base`. While builders run, plan the next item.
+Split by domain or file boundary, each builder owning at most 6 files, never one handed "refactor X across the codebase". In a cloud session, start a builder for every item whose files no other builder owns: each has its own container, and the wait for room in CI (agaric-pr § Open the PR) paces their PRs. An item that touches another builder's files goes to that builder: two PRs over the same files cost a conflict, a push and a full CI run each. Elsewhere run up to 6 at once, since they share one machine's memory and disk. Each item gets its own `claude/<issue>-<slug>` branch and PR; a cloud session's designated branch is one of them. A builder has one PR open at a time, and what it finishes meanwhile goes into its next one. A builder whose code depends on another open PR is cut from that PR's branch, and its reviewer gets `--base`. While builders run, plan the next item.
 
 ### Subagent builders
 
@@ -80,7 +80,9 @@ Subagent brief; keep the git and background lines verbatim:
 
 ## 3. Reconcile
 
-Do not wait for CI: record each PR as a task and start the next batch from the latest `origin/main`. At each batch boundary, or when the 10-PR cap blocks you, take every open PR through agaric-pr § Merge. Prefer one PR carrying a coherent set of changes over several small ones; each costs a full CI fan-out.
+Do not wait for CI: record each PR as a task and start the next batch from the latest `origin/main`. At each batch boundary take every open PR through agaric-pr § Merge. Prefer one PR carrying a coherent set of changes over several small ones; each costs a full CI fan-out.
+
+After each merge, check the open PRs for one that now conflicts (`mergeable_state` is `dirty`): GitHub sends its builder no event, and its CI runs on for nothing. Convert it to a draft, which stops that CI, and tell its builder to merge `main`, push once and mark it ready.
 
 Issue #7338 holds every non-blocking note that missed its PR's window, one checklist line each. At a batch boundary, or once a few have piled up, clear them in ONE PR off a fresh `origin/main`, titled `chore: pending review notes`, with its own session log, and tick each line with that PR's number. A note earns its place as any finding does (agaric-pr § Disposing of a finding); one whose premise is wrong is struck through with what you checked. A note that needs the maintainer's decision gets a comment there and waits; ask in the session too when one is live. The notes PR's own non-blocking notes are dropped.
 

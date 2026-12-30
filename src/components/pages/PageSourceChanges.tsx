@@ -61,7 +61,13 @@ export function changeRows({ after, hunks }: LineDiff): Row[] {
 
 const GUTTER = { same: ' ', removed: '−', added: '+' } as const
 
-export function PageSourceChanges({ diff }: { diff: LineDiff }): React.ReactElement {
+export function PageSourceChanges({
+  diff,
+  className,
+}: {
+  diff: LineDiff
+  className?: string
+}): React.ReactElement {
   const { t } = useTranslation()
   const rows = useMemo(() => changeRows(diff), [diff])
 
@@ -73,7 +79,10 @@ export function PageSourceChanges({ diff }: { diff: LineDiff }): React.ReactElem
     <section
       aria-label={t('pageSource.changes')}
       data-testid="page-source-changes"
-      className="min-h-[50vh] overflow-hidden rounded-md border border-input py-1 font-mono text-sm"
+      className={cn(
+        'overflow-hidden rounded-md border border-input py-1 font-mono text-sm',
+        className,
+      )}
     >
       {rows.map((row, i) => {
         const key = i
