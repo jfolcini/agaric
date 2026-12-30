@@ -218,7 +218,7 @@ export function setRowTaskState(task: RowTask, to: TodoState | 'next'): Promise<
       if (now.status === 'ok' && now.data.todo_state === state) return true
       return undoableWrite(
         task,
-        async () => ({ refs: await writeValue(task.id, state === null ? {} : { value: state }) }),
+        async () => ({ refs: (await setTodoState(task.id, state)).op_refs }),
         {
           done: () => taskStateMessage(drawn, state),
           failed: t('blockTree.setTaskStateFailed'),

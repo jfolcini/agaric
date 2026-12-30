@@ -28,6 +28,7 @@ import {
   untagBlock,
   writeBlockValue,
 } from '@/hooks/block-value-write'
+import { pressedRow } from '@/hooks/pressed-rows'
 import type { PlacedTask, RescheduleField, TaskDates } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import type { BlockRow, PageSubtree } from '@/lib/bindings'
@@ -189,7 +190,7 @@ describe('setRowTaskState', () => {
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
 
-  it('a repeating task the user keeps is not changed, and nothing is said', async () => {
+  it('a repeating task the user keeps is drawn as it was, and nothing is said', async () => {
     const before = task('TODO')
     dispatch('set_property', {
       blockId: BLOCK,
@@ -200,6 +201,7 @@ describe('setRowTaskState', () => {
     await answerRepeatCancel(null)
     await set
     expect(read().todo_state).toBe('TODO')
+    expect(pressedRow(BLOCK)?.todo_state).toBe('TODO')
     expect(vi.mocked(toast)).not.toHaveBeenCalled()
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
   })
@@ -824,4 +826,23 @@ it.each<[string, (row: BlockRow) => Promise<unknown>]>([
   expect(useUndoStore.getState().pages.has(PAGE)).toBe(true)
   await writing
   expect(allUndoHolds()).toEqual([])
+})
+
+it('writeBlockValue writes the value and says what it was given to say', async () => {
+  const toasts = { done: t('common.empty'), failed: t('blockTree.setPriorityFailed') }
+  await writeBlockValue(task('TODO'), { value: 'DOING' }, toasts)
+  expect(read().todo_state).toBe('DOING')
+  expect(shown().message).toBe(toasts.done)
+})
+
+it.each<[string, (row: BlockRow) => Promise<unknown>]>([
+  ['a date', (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
+  ['*Move to today*', (row) => moveToToday([row])],
+])('a priority just pressed is drawn and held until %s moves the row', async (_what, move) => {
+  const row = task('TODO')
+  await setRowTaskPriority(row, '1')
+  expect(pressedRow(BLOCK)).toEqual({ priority: '1' })
+  const moving = move(row)
+  expect(pressedRow(BLOCK)).toBeUndefined()
+  await moving
 })
