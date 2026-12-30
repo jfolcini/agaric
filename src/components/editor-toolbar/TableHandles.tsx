@@ -66,15 +66,22 @@ interface Layout {
   rtl: boolean
 }
 
+/** `box` as far as its table's scroller shows it, between `left` and `right`. */
+function shown(box: DOMRect, { left, right }: DOMRect): DOMRect {
+  const from = Math.min(Math.max(box.left, left), right)
+  return new DOMRect(from, box.top, Math.max(Math.min(box.right, right) - from, 0), box.height)
+}
+
 function measure(editor: Editor, at: TableCaret): Layout | null {
   const table = tableElement(editor, at)
   const row = table?.rows[at.row]
   const cell = row?.cells[at.col]
   if (table == null || row === undefined || cell === undefined) return null
+  const scroller = (table.parentElement ?? table).getBoundingClientRect()
   return {
-    table: table.getBoundingClientRect(),
+    table: shown(table.getBoundingClientRect(), scroller),
     row: row.getBoundingClientRect(),
-    cell: cell.getBoundingClientRect(),
+    cell: shown(cell.getBoundingClientRect(), scroller),
     rtl: getComputedStyle(table).direction === 'rtl',
   }
 }
@@ -293,6 +300,8 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
           // The operations act on the caret's cell: focus stays in the text.
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          // The text has the focus: past the menu, its Escape would close the block too.
+          onEscapeKeyDown={(e) => e.stopPropagation()}
           // A press on a handle is the handle's: it toggles this menu or opens the other.
           onInteractOutside={(e) => {
             if (e.target instanceof Element && e.target.closest('[data-table-handle]')) {
