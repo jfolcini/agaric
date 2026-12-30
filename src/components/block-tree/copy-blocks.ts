@@ -10,7 +10,7 @@ import { rememberCut } from '@/editor/pasted-input'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { writeCopy, writeText } from '@/lib/clipboard'
+import { rememberCopy, writeCopy, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -95,8 +95,6 @@ export async function copyBlocks(rootsByPage: string[][], withChildren = true): 
   // Loaded on the first copy: it parses and writes Markdown.
   const { copiedForms } = await import('@/editor/block-clipboard')
   await writeCopy(copiedForms(text))
-  // The cut before it can read the same, and this copy moves nothing.
-  rememberCut([], '')
   return text
 }
 
@@ -111,8 +109,10 @@ export async function copyBlocksAs(
   const text = await documentTextOf(rootsByPage)
   if (text.trim() === '') return false
   const { markdownOf, plainTextOf } = await import('@/editor/block-clipboard')
-  await writeText(form === 'markdown' ? markdownOf(text) : plainTextOf(text))
-  rememberCut([], '')
+  const copied = form === 'markdown' ? markdownOf(text) : plainTextOf(text)
+  await writeText(copied)
+  // It can read as the cut before it, and a paste of it moves nothing (`copiedAgain`).
+  rememberCopy({ documentText: copied, html: '', text: copied })
   return true
 }
 

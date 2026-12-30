@@ -8,7 +8,7 @@ Three sessions shared them: this one took what lies outside the editor's writing
 - The palette stops loading when its space goes away, and `#` answers with no tags in place of waiting (R2 to R4).
 - The journal's stream opens each space with the days that space has loaded, not those of the last one (R10).
 - A page titled with an address is one row, not a folder named `https:`, and one file in an export and in the mirror (R58).
-- A block cut, pasted and then copied, as Markdown too, pastes as a copy (R25).
+- A block cut and then copied as Markdown or plain text pastes as a copy (R25). #8120 did the same for a normal copy, and keeps the cut where the later copy reads otherwise.
 - A read that never ends holds up one print, not each later one (R42).
 - After Escape in the welcome over a journal week, the keys are the app's at once; for five seconds they went nowhere (#8095's review).
   #8106 did the same for a day that has lines.
