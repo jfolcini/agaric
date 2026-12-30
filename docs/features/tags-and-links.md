@@ -17,7 +17,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   As in Obsidian, a tag starts the text or follows whitespace and its name needs a non-digit, so `#42`, `a#b`, `(#tag)` and a `#` in code, a URL or a link stay text.
   `#` and a space at the start of a block still make a heading.
 - **Tag chip**: a tag is one chip wherever it shows (a block's text, the page header, the Tags list), tinted in the tag's colour where it has one.
-  Click it to open the tag's page.
+  Click it to open the tag's page; `Ctrl+click`, a middle click and `Shift+click` open it in a tab behind or the side pane, as on a [page link](#block--page-links).
 - **Tagging a page**: in the page menu's *Add tag*, `Enter` takes the tag of the name you typed, else the first match, and creates the tag when nothing matches; on the name of a tag the page has it adds nothing.
 - **Tagging several blocks**: *Tag* in the bar of selected blocks puts a tag on all of them without changing their text.
   Search and the tag's page find them; the toast's *Undo* takes the tag off again.
@@ -137,7 +137,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
   `[[#` lists the headings of the page you are on.
   It works the same in blocks, in page mode, in a canvas card and in *Edit as Markdown*.
-- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with the block menu's *Copy link*, on its own, inside a sentence, or after a `((` or `[[` you already typed.
+- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with the block menu's *Copy link* (*Copy block link* beside a page link), on its own, inside a sentence, or after a `((` or `[[` you already typed.
   A whole `((id))` typed by hand becomes the reference too.
 - **Typed anchors**: `[[Page#Heading]]` or `[[Page#^id]]` (typed, or picked after typing `[[Page#Heading`) makes a block reference to the first block of that page whose first line is that heading (case and spacing aside), or to the block of that id.
   `[[#Heading]]` names a block of the current page.
@@ -147,7 +147,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   It shows no children and no live content; to show a block's content on another page, use an **embed** (below).
 - **Peek a block reference**: hover a `((…))` chip for a moment, or focus it and press **Alt + ↓**, and a popover shows the target's full content, a *space › page* breadcrumb, its reference count, and **Open** / **Copy reference**; it stays while the pointer is in it.
   The pointer can move into it, and **Escape** closes it and returns focus to the chip.
-  A target in the Trash or in another space says so instead.
+  A target in the Trash says so instead, and one deleted for good or in another space says that; a chip to a deleted block is struck through, in the text you write too.
   On a phone, a long press on the chip opens the same content as a bottom sheet, and a tap still follows the chip; other touch devices keep the chip's tooltip.
 - **Reference count**: a block that a `((ref))` or a block embed points at shows how many blocks on other pages do, beside its chips (in page mode, on the block you are in or pointing at; on touch, always).
   Activating it zooms into the block, where its incoming links are listed.

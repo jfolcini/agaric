@@ -44,14 +44,12 @@ export const references: Record<string, string> = {
   'refPeek.copyReference': 'Copiar referencia',
   'refPeek.deleted':
     '{{title}} está en la papelera. Restáuralo desde la papelera para seguir esta referencia.',
-  'refPeek.unresolved':
-    'Este bloque no está en el espacio actual. Cambia de espacio para seguir la referencia.',
+  'refPeek.unresolved': 'Este bloque se ha eliminado definitivamente o está en otro espacio.',
   'refPeek.error': 'No se ha podido cargar este bloque ahora mismo.',
   'refPeek.pageDialogLabelUnknown': 'Vista previa de la página',
   'refPeek.pageEmpty': 'Esta página está vacía.',
   'refPeek.pageNoPreview': 'Los primeros bloques de esta página están en blanco.',
-  'refPeek.pageUnresolved':
-    'Esta página no está en el espacio actual. Cambia de espacio para seguir el enlace.',
+  'refPeek.pageUnresolved': 'Esta página se ha eliminado definitivamente o está en otro espacio.',
   'refPeek.pageError': 'No se ha podido cargar esta página ahora mismo.',
   'unlinkedRefs.linkIt': 'Enlazar',
   'unlinkedRefs.loadMore': 'Cargar más',

@@ -108,8 +108,7 @@ export const references: Record<string, string> = {
   // Translators: Reference peek messages when the target cannot be shown. {{title}} = the block's
   // title; "Trash" is the app's Trash view.
   'refPeek.deleted': '{{title}} is in the Trash. Restore it from Trash to follow this reference.',
-  'refPeek.unresolved':
-    'This block is not in the current space. Switch space to follow the reference.',
+  'refPeek.unresolved': 'This block was deleted for good or is in another space.',
   'refPeek.error': 'Could not load this block just now.',
 
   // A `[[page]]` chip peeks on Ctrl/Cmd + hover: the page's title and first blocks.
@@ -118,8 +117,7 @@ export const references: Record<string, string> = {
   'refPeek.pageDialogLabelUnknown': 'Page preview',
   'refPeek.pageEmpty': 'This page is empty.',
   'refPeek.pageNoPreview': 'The first blocks of this page are blank.',
-  'refPeek.pageUnresolved':
-    'This page is not in the current space. Switch space to follow the link.',
+  'refPeek.pageUnresolved': 'This page was deleted for good or is in another space.',
   'refPeek.pageError': 'Could not load this page just now.',
 
   // Translators: Button on each Incoming mentions row that turns the mention into a [[link]]. Short

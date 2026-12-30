@@ -661,6 +661,11 @@ describe('LinkedReferences', () => {
     expect(container).toHaveAttribute('aria-activedescendant', 'linked-ref-row-B2')
     expect(row2).toHaveAttribute('aria-current', 'true')
     expect(row1).not.toHaveAttribute('aria-current')
+
+    await user.keyboard('{Home}')
+    expect(row1).toHaveAttribute('aria-current', 'true')
+    await user.keyboard('{End}')
+    expect(row2).toHaveAttribute('aria-current', 'true')
   })
 
   it('goes on from the row whose control has the focus, counted over the open groups', async () => {

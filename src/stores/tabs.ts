@@ -199,6 +199,9 @@ function parseDateTitleToLocalDate(title: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
+/** Whether `tab` is on a page: a space with none open holds one empty tab. */
+export const holdsPage = (tab: Tab): boolean => tab.pageStack.length > 0
+
 /**
  * The active space's tabs and index for an action. Reads the flat mirror,
  * which every action and the space-switch subscriber keep current, so a
@@ -619,7 +622,7 @@ export const useTabsStore = create<TabsStore>()(
       openInNewTab: (pageId: string, title: string, blockId?: string) => {
         const state = get()
         // A space with no page open holds one empty tab, which the new one replaces.
-        const tabs = readActiveSlice(state).tabs.filter((tab) => tab.pageStack.length > 0)
+        const tabs = readActiveSlice(state).tabs.filter(holdsPage)
         recordPageOpen(pageId, title)
         const newStack: PageEntry[] = [{ pageId, title }]
         const newTab: Tab = {
@@ -639,6 +642,8 @@ export const useTabsStore = create<TabsStore>()(
       openInBackgroundTab: (pageId: string, title: string, blockId?: string) => {
         const state = get()
         const { tabs, activeTabIndex } = readActiveSlice(state)
+        // A space with no page open keeps its empty tab in front, for the next page opened
+        // here; `TabBar` does not show it.
         // No `enteredFrom`: the tab is entered later through `switchTab`,
         // which records the route it is entered from.
         const newTab: Tab = {
@@ -691,9 +696,8 @@ export const useTabsStore = create<TabsStore>()(
         const at = state.closedTabs.findLastIndex((closed) => closed.spaceKey === spaceKey)
         const closed = state.closedTabs[at]
         if (closed === undefined) return
-        const { tabs } = readActiveSlice(state)
         // Closing the last tab leaves one empty tab, which the reopened one replaces.
-        const kept = tabs.length === 1 && tabs[0]?.pageStack.length === 0 ? [] : tabs
+        const kept = readActiveSlice(state).tabs.filter(holdsPage)
         const index = Math.min(closed.index, kept.length)
         // A fresh id: the old one may be in use again (the empty tab closing the last leaves is '0').
         const tab: Tab = {
@@ -709,14 +713,16 @@ export const useTabsStore = create<TabsStore>()(
         setNavigationView('page-editor')
       },
 
-      switchTab: (tabIndex: number) => {
+      switchTab: (index: number) => {
         const state = get()
-        const { tabs, activeTabIndex } = readActiveSlice(state)
-        if (tabIndex < 0 || tabIndex >= tabs.length) return
-        const target = tabs[tabIndex]
+        const { tabs: all, activeTabIndex } = readActiveSlice(state)
+        const target = all[index]
         if (!target) return
+        // The empty tab a background tab was opened beside goes once a page is shown.
+        const tabs = holdsPage(target) ? all.filter(holdsPage) : all
+        const tabIndex = tabs.indexOf(target)
         const inEditor = useNavigationStore.getState().currentView === 'page-editor'
-        const sameTab = tabIndex === activeTabIndex
+        const sameTab = index === activeTabIndex
         if (sameTab && inEditor) return
         recordTabShown(target)
         // A switch from a non-editor view enters the stack from that route, its

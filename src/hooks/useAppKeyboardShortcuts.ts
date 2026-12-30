@@ -61,7 +61,12 @@ import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
 import { useSpaceStore } from '@/stores/space'
-import { selectActiveTabIndexForSpace, selectTabsForSpace, useTabsStore } from '@/stores/tabs'
+import {
+  holdsPage,
+  selectActiveTabIndexForSpace,
+  selectTabsForSpace,
+  useTabsStore,
+} from '@/stores/tabs'
 import { type PaletteMode, useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
@@ -224,12 +229,14 @@ function selectedTabIndex(e: KeyboardEvent, tabCount: number): number | null {
 /** `selectTab1` … `selectTab8` / `selectLastTab` (Ctrl+1 … Ctrl+9): switch to that tab. */
 function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.getState>): boolean {
   const tabs = selectTabsForSpace(state, useSpaceStore.getState().currentSpaceId)
-  const index = selectedTabIndex(e, tabs.length)
+  // The tab bar does not show an empty tab, so the count starts after it.
+  const shown = tabs.filter(holdsPage)
+  const index = selectedTabIndex(e, shown.length)
   if (index === null) return false
   e.preventDefault()
   leaveUnsavedField()
-  // An empty tab has nothing to show; switching to it would open a blank editor.
-  if ((tabs[index]?.pageStack.length ?? 0) > 0) state.switchTab(index)
+  const target = shown[index]
+  if (target) state.switchTab(tabs.indexOf(target))
   return true
 }
 

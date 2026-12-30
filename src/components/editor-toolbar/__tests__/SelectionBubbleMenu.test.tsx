@@ -835,6 +835,24 @@ describe('SelectionBubbleMenu', () => {
       expect(popoverAfter).toHaveAttribute('data-open', 'true')
     })
 
+    it.each([
+      ['block_ref', 'false'],
+      ['tag_ref', 'false'],
+      ['block_link', 'true'],
+    ])('Ctrl+K on a selected %s chip: the form is open: %s', (name, open) => {
+      const editor = makeEditor() as { state: { selection: object } }
+      editor.state.selection = { from: 1, to: 2, node: { type: { name } } }
+      render(<SelectionBubbleMenu editor={editor as never} />)
+
+      act(() => {
+        mockEditorDom.dispatchEvent(
+          new CustomEvent('open-link-popover', { detail: { from: 1, to: 2 } }),
+        )
+      })
+
+      expect(document.querySelector('[data-popover]')).toHaveAttribute('data-open', open)
+    })
+
     it('Ctrl+K event with selection range passes savedSelection to popover', () => {
       render(<SelectionBubbleMenu editor={makeEditor()} />)
 

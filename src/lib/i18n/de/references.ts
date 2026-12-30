@@ -44,14 +44,13 @@ export const references: Record<string, string> = {
   'refPeek.copyReference': 'Verweis kopieren',
   'refPeek.deleted':
     '{{title}} liegt im Papierkorb. Stelle den Block aus dem Papierkorb wieder her, um diesem Verweis zu folgen.',
-  'refPeek.unresolved':
-    'Dieser Block ist nicht im aktuellen Bereich. Wechsle den Bereich, um dem Verweis zu folgen.',
+  'refPeek.unresolved': 'Dieser Block wurde endgültig gelöscht oder ist in einem anderen Bereich.',
   'refPeek.error': 'Dieser Block konnte gerade nicht geladen werden.',
   'refPeek.pageDialogLabelUnknown': 'Seitenvorschau',
   'refPeek.pageEmpty': 'Diese Seite ist leer.',
   'refPeek.pageNoPreview': 'Die ersten Blöcke dieser Seite sind leer.',
   'refPeek.pageUnresolved':
-    'Diese Seite ist nicht im aktuellen Bereich. Wechsle den Bereich, um dem Link zu folgen.',
+    'Diese Seite wurde endgültig gelöscht oder ist in einem anderen Bereich.',
   'refPeek.pageError': 'Diese Seite konnte gerade nicht geladen werden.',
   'unlinkedRefs.linkIt': 'Verknüpfen',
   'unlinkedRefs.loadMore': 'Mehr laden',

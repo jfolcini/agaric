@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CodeLanguageSelector } from '@/components/editor-toolbar/CodeLanguageSelector'
 import { ImageBubbleMenu } from '@/components/editor-toolbar/ImageBubbleMenu'
+import { belowEditingToolbar } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { TableHandles } from '@/components/editor-toolbar/TableHandles'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
@@ -171,8 +172,13 @@ function PageLinkBubble({ editor }: { editor: Editor }): React.ReactElement {
       editor={editor}
       pluginKey="pageLinkBubble"
       shouldShow={showForLink}
-      // Above the link: hovering it opens its preview below (`LinkPreviewTooltip`).
-      options={{ placement: 'top', offset: 8 }}
+      // Above the link: hovering it opens its preview below (`LinkPreviewTooltip`). Below it
+      // only where the toolbar leaves no room.
+      options={{
+        placement: 'top',
+        offset: 8,
+        flip: () => ({ boundary: belowEditingToolbar(), padding: 8 }),
+      }}
       role="toolbar"
       aria-label={t('pageMode.linkActions')}
       className={cn(bubbleMenuClass, 'max-w-[calc(100vw-2rem)]')}

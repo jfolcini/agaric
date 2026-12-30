@@ -400,13 +400,13 @@ describe('BlockRefPeek', () => {
     expect(await within(second).findByText('4 references')).toBeInTheDocument()
   })
 
-  it('shows the space-switch line for a target outside the active space', async () => {
+  it('says a block was deleted for good or is in another space, when this space has none', async () => {
     stubBackend({ resolved: false })
     const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const peek = await hoverOpen(user, TARGET)
-    expect(within(peek).getByText(/not in the current space/)).toBeInTheDocument()
+    expect(within(peek).getByText(/is in another space/)).toBeInTheDocument()
   })
 
   it('logs and degrades when the target fetch rejects — the chip is untouched', async () => {
@@ -422,7 +422,7 @@ describe('BlockRefPeek', () => {
     // target is somewhere else, and "switch space" would send the reader
     // hunting for a block that never moved.
     expect(within(peek).getByText(/Could not load this block/)).toBeInTheDocument()
-    expect(within(peek).queryByText(/not in the current space/)).not.toBeInTheDocument()
+    expect(within(peek).queryByText(/is in another space/)).not.toBeInTheDocument()
     await waitFor(() => {
       expect(warnSpy).toHaveBeenCalledWith(
         'BlockRefPeek',
@@ -677,9 +677,7 @@ describe('BlockRefPeek', () => {
 
       const peek = await ctrlHover(user)
       expect(
-        await within(peek).findByText(
-          'This page is not in the current space. Switch space to follow the link.',
-        ),
+        await within(peek).findByText('This page was deleted for good or is in another space.'),
       ).toBeInTheDocument()
       expect(peek).toHaveAccessibleName('Page preview')
     })

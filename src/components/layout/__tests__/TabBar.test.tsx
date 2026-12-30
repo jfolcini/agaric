@@ -122,7 +122,7 @@ describe('TabBar', () => {
       })
       useTabsStore.setState({
         tabs: [
-          { id: '0', pageStack: [], label: '' },
+          { id: '0', pageStack: [{ pageId: 'P0', title: '' }], label: '' },
           { id: '1', pageStack: [{ pageId: 'P1', title: 'Page 1' }], label: 'Page 1' },
         ],
         activeTabIndex: 1,
@@ -722,6 +722,27 @@ describe('TabBar', () => {
       render(<TabBar />)
 
       expect(screen.getByRole('tablist')).toBeInTheDocument()
+    })
+
+    it('shows a tab opened in the background before any page was, and not the empty one', async () => {
+      const user = userEvent.setup()
+      useNavigationStore.setState({ currentView: 'journal' })
+      const { rerender } = render(<TabBar />)
+      act(() => {
+        useTabsStore.getState().openInBackgroundTab('P1', 'Page 1')
+        useTabsStore.getState().openInBackgroundTab('P2', 'Page 2')
+      })
+      rerender(<TabBar />)
+
+      const tabs = screen.getAllByRole('tab')
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['Page 1', 'Page 2'])
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1])
+      expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false'])
+
+      await user.click(screen.getByRole('tab', { name: 'Page 2' }))
+      expect(useNavigationStore.getState().currentView).toBe('page-editor')
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Page 2')
+      expect(screen.getAllByRole('tab')).toHaveLength(2)
     })
 
     it('single-tab autohide still applies in a non-editor view', () => {

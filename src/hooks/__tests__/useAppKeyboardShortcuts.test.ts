@@ -643,6 +643,12 @@ describe('useAppKeyboardShortcuts — tab shortcuts', () => {
     })
     fireEvent.keyDown(window, { key: '1', ctrlKey: true })
     expect(useNavigationStore.getState().currentView).toBe('journal')
+
+    // A page opened behind the journal is the first tab the bar shows.
+    useTabsStore.getState().openInBackgroundTab('P_A', 'A')
+    fireEvent.keyDown(window, { key: '1', ctrlKey: true })
+    expect(useNavigationStore.getState().currentView).toBe('page-editor')
+    expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['A'])
   })
 
   it('Ctrl+Shift+T reopens the tab Ctrl+W closed, on its page and at its place', () => {
