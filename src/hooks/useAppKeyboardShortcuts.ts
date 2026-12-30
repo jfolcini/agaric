@@ -12,7 +12,7 @@
  *   Listens at `document` (everything else listens at `window`); only
  *   fires while `currentView === 'journal'`.
  * - **global** — `focusSearch`, `createNewPage`, the palette chords, Back / Forward,
- *   Focus mode.
+ *   Focus mode, Settings.
  * Routed through `matchesShortcutBinding` so Settings rebinding
  *   works for every entry.
  * - **space** — `switchSpace1` … `switchSpace9` digit hotkeys.
@@ -41,7 +41,7 @@ import { useEffect, useEffectEvent } from 'react'
 
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
-import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
+import { changeInterfaceZoom, sayInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { retainText } from '@/hooks/useRetainedText'
 import { focusPart } from '@/hooks/window-parts'
 import { announce } from '@/lib/announcer'
@@ -399,6 +399,7 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
   else return false
   e.preventDefault()
   changeInterfaceZoom(direction)
+  sayInterfaceZoom()
   return true
 }
 
@@ -435,6 +436,15 @@ function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
   return true
 }
 
+/** `openSettings` (Ctrl+,) — while typing too. */
+function tryOpenSettings(e: KeyboardEvent): boolean {
+  if (!matchesShortcutBinding(e, 'openSettings')) return false
+  e.preventDefault()
+  leaveUnsavedField()
+  useNavigationStore.getState().setView('settings')
+  return true
+}
+
 const PALETTE_CHORDS = ['paletteOpen', 'quickSwitcher', 'commandPalette']
 
 /** The shortcuts below whose keys may do something in the WebView. */
@@ -447,6 +457,7 @@ const APP_CHORDS = [
   'navigateForward',
   'toggleFocusMode',
   'createNewPage',
+  'openSettings',
   ...TAB_SHORTCUTS.map((shortcut) => shortcut.binding),
 ]
 
@@ -510,7 +521,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
 
   // ── Global shortcuts (findInPage, focusSearch, runLastCommand, paletteOpen,
   //    quickSwitcher, commandPalette, Back / Forward, interface zoom, Focus mode,
-  //    createNewPage) ──
+  //    openSettings, createNewPage) ──
   // All go through matchesShortcutBinding so rebinding in Settings takes
   // Effect. Each shortcut's action lives in a module-level `try*`
   // helper that returns true once it consumes the event, keeping this
@@ -533,6 +544,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (tryHistoryNav(e)) return
       if (tryFocusMode(e)) return
       if (tryFocusPart(e)) return
+      if (tryOpenSettings(e)) return
       tryCreateNewPage(e)
     }
     window.addEventListener('keydown', handleGlobalShortcuts)

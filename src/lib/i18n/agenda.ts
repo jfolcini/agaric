@@ -30,8 +30,8 @@ export const agenda: Record<string, string> = {
   // Translators: Agenda tab of the Journal (the list of all your tasks, with filters): loading
   // text and empty states. "todo state" = a task keyword such as TODO or DONE set on a block.
   'agenda.loadingTasks': 'Loading tasks...',
-  'agenda.noTasks': 'No tasks yet. Type /todo in any block and it shows up here.',
-  // Translators: Shown when the filters hide every task, above a "Clear all filters" button.
+  'agenda.noTasks': 'No open tasks. Type /todo in any block and it shows up here.',
+  // Translators: Shown when the filters hide every task, above a "Show open tasks" button.
   'agenda.noMatch': 'No blocks match your filters.',
 
   // Translators: Agenda tab of the Journal: error card (title and body) when the task list
@@ -45,7 +45,7 @@ export const agenda: Record<string, string> = {
 
   // Translators: Agenda tab of the Journal: button under the "No blocks match your filters"
   // message.
-  'agenda.clearFilters': 'Clear all filters',
+  'agenda.clearFilters': 'Show open tasks',
 
   // Translators: Agenda tab of the Journal: screen-reader-only count of the tasks in the list,
   // read out when it changes; {{count}} = number of tasks (2 or more).
@@ -192,7 +192,8 @@ export const agenda: Record<string, string> = {
   // Translators: DuePanel, the Journal day's task panel: its heading; the screen-reader name of
   // its tabs; the tabs on today's page (short, each followed by its number of tasks), which also
   // head the sections of the All tab: tasks past their date, dated today, later this week,
-  // after this week, and with no date; then what a tab with no tasks shows.
+  // after this week, and with no date; then what a tab with no tasks shows,
+  // and in the Week view the place of the late and undated tasks when there are none.
   'duePanel.heading': 'Tasks',
   'duePanel.tabsLabel': 'Tasks by date',
   'duePanel.tabAll': 'All',
@@ -200,7 +201,8 @@ export const agenda: Record<string, string> = {
   'duePanel.tabThisWeek': 'This week',
   'duePanel.tabLater': 'Later',
   'duePanel.tabNoDate': 'No date',
-  'duePanel.emptyTab': 'No tasks here.',
+  'duePanel.emptyTab': 'No tasks from other pages.',
+  'duePanel.emptySide': 'No tasks here.',
   // Translators: DuePanel: the button that groups the tasks, followed by the current choice
   // (agenda.groupNone or agenda.groupPage), e.g. "Group: Page".
   'duePanel.groupButton': 'Group: {{choice}}',

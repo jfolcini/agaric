@@ -4,6 +4,7 @@
  */
 
 import { fireEvent, renderHook, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
@@ -97,6 +98,24 @@ describe('useInterfaceZoom', () => {
     fireEvent.keyDown(window, { key: '0', ctrlKey: true })
     expect(localStorage.getItem(KEY)).toBe('1')
     await waitFor(() => expect(mockSetZoom).toHaveBeenLastCalledWith(1))
+  })
+
+  it('says the level the keys left it at, in one message that resets it', () => {
+    mountShell()
+    fireEvent.keyDown(window, { key: '=', ctrlKey: true })
+    fireEvent.keyDown(window, { key: '=', ctrlKey: true })
+    expect(toast).toHaveBeenLastCalledWith('Zoom 125%', {
+      id: 'interface-zoom',
+      action: { label: 'Reset', onClick: expect.any(Function) },
+    })
+
+    const said = vi.mocked(toast).mock.lastCall?.[1]?.action as unknown as { onClick: () => void }
+    said.onClick()
+    expect(localStorage.getItem(KEY)).toBe('1')
+
+    // At 100% there is nothing to reset.
+    fireEvent.keyDown(window, { key: '0', ctrlKey: true })
+    expect(toast).toHaveBeenLastCalledWith('Zoom 100%', { id: 'interface-zoom' })
   })
 
   it('follows a rebound shortcut instead of the default', () => {
