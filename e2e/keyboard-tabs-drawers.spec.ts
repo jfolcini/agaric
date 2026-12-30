@@ -130,6 +130,17 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await expect(editor).toHaveText('hello')
     await expect(blocks).toHaveCount(count + 1)
 
+    // Left empty and pressed away from, it goes only once the press has landed.
+    await editor.press('Enter')
+    await expect(blocks).toHaveCount(count + 2)
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    const next = blocks.nth(3)
+    const id = await next.getAttribute('data-block-id')
+    await next.locator('p, span').first().click({ delay: 150 })
+    await expect(blocks).toHaveCount(count + 1)
+    await expect(page.locator(`[data-block-id="${id}"] .ProseMirror`)).toBeFocused()
+
     const title = page.locator('[aria-label="Page title"]')
     await title.click()
     await title.press('End')

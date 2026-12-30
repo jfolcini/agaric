@@ -1,4 +1,4 @@
-# Session 5548 — tabs, sidebar, Back and the side pane, second half
+# Session 5573 — tabs, sidebar, Back and the side pane, second half
 
 Asked: #8052, the second half of its first heading; the first is in session 5521.
 

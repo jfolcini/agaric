@@ -669,14 +669,18 @@ pub struct MovedToSpace {
     pub moved: i64,
 }
 
-/// Reply of [`set_todo_state`]: the block, and whether completing it made no
-/// next occurrence because its `repeat` has no due or scheduled date to shift.
+/// Reply of [`set_todo_state`]: the block, and the day of the next occurrence
+/// the write made, or whether completing it made none because its `repeat` has
+/// no due or scheduled date to shift.
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct TodoStateSet {
     #[serde(flatten)]
     pub block: BlockRow,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub repeat_needs_date: bool,
+    /// The first of the next occurrence's two dates, where the task lists have it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_date: Option<String>,
 }
 
 /// A write that completed no repeat.
@@ -685,6 +689,7 @@ impl From<BlockRow> for TodoStateSet {
         Self {
             block,
             repeat_needs_date: false,
+            next_date: None,
         }
     }
 }
