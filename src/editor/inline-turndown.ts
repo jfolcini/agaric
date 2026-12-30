@@ -28,6 +28,7 @@ import {
   type OutlineBlock,
   outlineToDocument,
 } from '@/editor/html-to-blocks'
+import { parseUsableHtmlBody } from '@/editor/pasted-input'
 import { createMarkdownTurndown } from '@/lib/markdown-turndown'
 
 /** Whether a pasted link keeps its address: that of a page, of a mailbox or a phone number. */
@@ -121,3 +122,21 @@ export const htmlToOutline = (body: ParentNode): OutlineBlock[] =>
 
 /** `body` as Document text. */
 export const htmlToDocument = (body: ParentNode): string => outlineToDocument(htmlToOutline(body))
+
+/** What HTML can hold that its plain text loses. */
+const FORMATTED =
+  'a[href], b, strong, i, em, s, del, u, mark, h1, h2, h3, h4, h5, h6, li, td, th, img, code'
+
+/**
+ * Clipboard `html` as Markdown for a field of Markdown source, with no line break after it; null
+ * where the plain text beside it is what belongs there: words with no format, and code alone, which
+ * can be Markdown copied from a code editor.
+ */
+export function markdownSource(html: string): string | null {
+  const body = parseUsableHtmlBody(html)
+  if (body === null) return null
+  const blocks = htmlToOutline(body)
+  const codeAlone = blocks.length === 1 && blocks[0]?.content.startsWith('```')
+  if (codeAlone || body.querySelector(FORMATTED) === null) return null
+  return outlineToDocument(blocks).trimEnd()
+}

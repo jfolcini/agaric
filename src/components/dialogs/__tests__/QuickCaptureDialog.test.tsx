@@ -298,6 +298,32 @@ describe('QuickCaptureDialog', () => {
     expect(names).toEqual(expect.arrayContaining(['workshop', 'A new plan']))
   })
 
+  it.each([
+    [
+      'a web page’s, as Markdown',
+      '<p>See <a href="https://a.example">b</a></p>',
+      '[b](https://a.example)',
+    ],
+    ['a copy of ours, by itself', '<p data-agaric-blocks="YQ=="><b>b</b></p>', null],
+  ])('pastes %s', async (_, html, typed) => {
+    const insert = vi.fn(() => true)
+    Object.assign(document, { execCommand: insert })
+    render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+    const data = new DataTransfer()
+    data.setData('text/html', html)
+    data.setData('text/plain', 'See b')
+
+    const taken = !fireEvent.paste(screen.getByTestId('quick-capture-textarea'), {
+      clipboardData: data,
+    })
+
+    expect(taken).toBe(typed !== null)
+    if (typed === null) return
+    await waitFor(() =>
+      expect(insert).toHaveBeenCalledExactlyOnceWith('insertText', false, `See ${typed}`),
+    )
+  })
+
   describe('after the capture settles (#5291)', () => {
     const CAPTURED = 'call Bob about the lease'
 
