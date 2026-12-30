@@ -349,8 +349,9 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
       value: text('[0,0,240,120]'),
     })
     await openPage(page, TALL)
-    await expect(cards(page)).toHaveText(/Line 30/)
-    await expect.poll(() => cardsInView(page)).toBe(1)
+    const last = cards(page).getByText('Line 30', { exact: true })
+    // Not 1: the board is scaled to fractions of a pixel.
+    await expect(last).toBeInViewport({ ratio: 0.99 })
 
     // The one fit is the opening's: a card added later moves nothing.
     const world = page.getByTestId('canvas-world')
