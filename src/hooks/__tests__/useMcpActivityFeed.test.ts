@@ -157,7 +157,7 @@ describe('useMcpActivityFeed', () => {
       ]
       mockGetMcpRecentActivity.mockResolvedValue({
         status: 'ok',
-        data: [makeEntry({ opRef, additionalOpRefs })],
+        data: [makeEntry({ opRef, additionalOpRefs, pageId: 'P1' })],
       })
       const { result } = renderHook(() => useMcpActivityFeed())
       await act(async () => {
@@ -165,6 +165,7 @@ describe('useMcpActivityFeed', () => {
       })
       expect(result.current.entries[0]?.opRef).toEqual(opRef)
       expect(result.current.entries[0]?.additionalOpRefs).toEqual(additionalOpRefs)
+      expect(result.current.entries[0]?.pageId).toBe('P1')
     })
 
     it('merges backfill with entries the live listener already accumulated', async () => {

@@ -1417,6 +1417,12 @@ export type ActivityEntry = {
 	 *  Serialised as `additionalOpRefs`.
 	 */
 	additionalOpRefs?: OpRef[],
+	/**
+	 *  The page the call read or wrote, when it was one. The feed looks its
+	 *  title up by this id: the entry itself holds no title. Serialised as
+	 *  `pageId`; omitted from the wire payload when `None`.
+	 */
+	pageId?: string | null,
 };
 
 /**
@@ -6102,7 +6108,23 @@ export type ValidationCode =
  *  Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
  *  message's *Undo* can take it for done, not for a failure.
  */
-"AlreadyReversed";
+"AlreadyReversed" | 
+/**
+ *  A folder chosen for the Markdown mirror that holds files the mirror did
+ *  not write. Coded, like the two below, so Settings can say it in the
+ *  user's language.
+ */
+"MirrorFolderNotEmpty" | 
+/**
+ *  A folder chosen for the Markdown mirror, or to open in place, that is
+ *  another device's mirror.
+ */
+"MirrorFolderOtherDevice" | 
+/**
+ *  A folder chosen for the Markdown mirror, or to open in place, that
+ *  holds the app's data or is inside it.
+ */
+"MirrorFolderHoldsData";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

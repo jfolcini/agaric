@@ -23,7 +23,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
 const notified = vi.hoisted(() =>
-  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn() }),
+  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn(), dismiss: vi.fn() }),
 )
 vi.mock('@/lib/notify', () => ({ notify: notified }))
 
@@ -367,13 +367,16 @@ describe('leaving Settings › Data while an import runs', () => {
 describe('a question that opens while the user types', () => {
   const page = { page_id: 'A', title: 'a' }
   it.each([
-    ['import-merge-dialog', () => ask('mergeQuestion', { pages: [page] })],
+    ['import-merge-dialog', 1, () => ask('mergeQuestion', { pages: [page] })],
     [
       'import-vault-dialog',
+      1,
       () => ask('vaultQuestion', { spaces: [{ name: 'Work', exists: true }] }),
     ],
     [
+      // Its ⓘ stands before them.
       'mirror-adopt-dialog',
+      2,
       () =>
         ask('adoptionQuestion', {
           folder: '/home/me/Vault',
@@ -383,7 +386,7 @@ describe('a question that opens while the user types', () => {
           preview: { changes: [], left_alone: [] },
         }),
     ],
-  ])('%s is not answered by the keys', async (testId, open) => {
+  ])('%s is not answered by the keys', async (testId, tabs, open) => {
     const user = userEvent.setup()
     render(
       <>
@@ -399,8 +402,7 @@ describe('a question that opens while the user types', () => {
     expect(dialog).toBeInTheDocument()
     expect(answered).not.toHaveBeenCalled()
 
-    // The buttons are a Tab away.
-    await user.tab()
+    for (let i = 0; i < tabs; i++) await user.tab()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(answered).toHaveBeenCalledExactlyOnceWith(false))
   })

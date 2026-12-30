@@ -220,14 +220,14 @@ A file keeps its own formatting (`*` bullets, indents, key order, CRLF line ends
 - A deleted file sends its page to the Trash after a few seconds, in case it turns up renamed.
 - One Undo reverts a change read in while its page is open, the page's history any change at any time, and one toast sums up pages created, renamed, moved or trashed.
 
-Until read, an edited file is listed under *Changed outside Agaric; not read in yet*; a file that cannot be read (empty, not UTF-8, or too large a change to undo) is listed under *Could not be written or read*.
+Until read, an edited file is listed under *Changed outside Agaric; not read in yet*, unless the mirror is paused, when it does not look; a file that cannot be read (empty, not UTF-8, or too large a change to undo) is listed under *Could not be written or read*.
 With *Read changes back* off, Agaric still writes every page and never overwrites a file changed elsewhere, but nothing outside reaches Agaric, so a folder kept in git or a synced backup can be rolled back safely.
 Turning it on, or choosing a folder that changed while the mirror was off, lists the changed files as *Edited*, *New* and *Gone* and reads them only after *Read them in*.
 
 **When many files change.**
-Many files of one space changed or deleted at once (a subfolder removed, a checkout, a replace across files) are held: nothing is read back, *Read changes back* turns off, a toast says so, and Settings › Data lists the files with a *Show the setting* button.
-Turning *Read changes back* on again lists them and asks; putting the files back turns it on by itself.
-Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before reading in many changes* to read such changes unasked.
+Many files of one space changed or deleted at once (a subfolder removed, a checkout, a replace across files) are held: nothing is read back, *Read changes back* turns off, a toast says so, and Settings › Data names the space with a *Review…* button.
+*Review…*, or turning *Read changes back* on again, lists the files and asks; putting the files back turns it on by itself.
+Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before reading in many changes*, which *Show the setting* in that question goes to, to read such changes unasked.
 
 **Safety.**
 The mirror never empties or rolls back your notes.
@@ -250,7 +250,7 @@ Each day, shortly after it starts (or after midnight in a session left open), Ag
 Attachments are not in it; they are files in the same folder.
 A day with too little free disk space, or a failed write, takes no snapshot; the log says why and Agaric runs either way.
 
-The Data tab's *Daily snapshot* row says when the last one was taken; on desktop its *Open folder* button opens the data folder (on Android the folder is private to the app).
+The *Daily snapshot* row, on the Data tab's *Backup* card, says when the last one was taken; on desktop its *Open folder* button opens the data folder (on Android the folder is private to the app).
 
 **Restoring one.**
 *Restore…* lists the snapshots and, once you confirm, restarts Agaric with the chosen snapshot in place of your notes.
