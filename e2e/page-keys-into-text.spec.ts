@@ -18,6 +18,12 @@ import {
 const TITLE = 'Garden'
 const main = (page: Page): Locator => page.locator('#main-content')
 
+/** Types `text` on the way into the page's text. That opens later: it keeps letters, no other key. */
+async function write(page: Page, text: string): Promise<void> {
+  await page.keyboard.type(text)
+  await expect(main(page).locator('.ProseMirror')).toContainText(text)
+}
+
 const storedTitle = async (page: Page, { pageId }: SeededPage): Promise<string | null> =>
   (await ipc<{ content: string | null }>(page, 'get_block', { blockId: pageId })).content
 
@@ -41,7 +47,7 @@ for (const mode of ['Blocks', 'Page'] as const) {
       await page.keyboard.press('End')
       await page.keyboard.type(' plan')
       await page.keyboard.press('Enter')
-      await page.keyboard.type('red ')
+      await write(page, 'red ')
       await page.keyboard.press('Escape')
 
       await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['red roses', 'herbs'])
@@ -51,7 +57,7 @@ for (const mode of ['Blocks', 'Page'] as const) {
     test('Down goes from the title into the text, and Up back', async ({ page }) => {
       await pageTitle(page).click()
       await page.keyboard.press('ArrowDown')
-      await page.keyboard.type('red ')
+      await write(page, 'red ')
       await page.keyboard.press('ArrowUp')
       await expect(pageTitle(page)).toBeFocused()
       await page.keyboard.type(' plan')
@@ -64,11 +70,13 @@ for (const mode of ['Blocks', 'Page'] as const) {
     test('Enter writes in the first block of a page nothing on has the focus', async ({ page }) => {
       await openPageByTitle(page, 'Quick Notes')
       await openPageByTitle(page, TITLE)
+      const text = mode === 'Page' ? '.ProseMirror' : '[data-testid="block-static"]'
+      await expect(main(page).locator(text).first()).toContainText('roses')
       // No caret comes by itself: it would bring up a phone's keyboard, and take Space.
       await expect(main(page)).toBeFocused()
 
       await page.keyboard.press('Enter')
-      await page.keyboard.type('red ')
+      await write(page, 'red ')
       await page.keyboard.press('Escape')
       await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['red roses', 'herbs'])
     })
@@ -92,7 +100,7 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     // Gone, not kept for the next one who leaves the title.
     await pageTitle(page).click()
     await page.keyboard.press('Enter')
-    await page.keyboard.type('red ')
+    await write(page, 'red ')
     await page.keyboard.press('Escape')
     await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['red roses'])
     expect(await storedTitle(page, garden)).toBe(TITLE)
@@ -117,9 +125,10 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     const garden = await seedPage(page, TITLE, [[0, 'roses']])
     await openPageByTitle(page, TITLE)
     await deleteBlockViaContextMenu(page, page.getByTestId('sortable-block'))
+    await expect(page.getByTestId('sortable-block')).toHaveCount(0)
     await pageTitle(page).click()
     await page.keyboard.press('Enter')
-    await page.keyboard.type('herbs')
+    await write(page, 'herbs')
     await page.keyboard.press('Escape')
     await expect.poll(() => backendTexts(page, garden.pageId)).toEqual(['herbs'])
   })
@@ -131,6 +140,7 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     const garden = await seedPage(page, TITLE, rows)
     await openPageByTitle(page, TITLE)
     await expect(page.getByTestId('block-static').first()).toBeVisible()
+    await expect(main(page)).toBeFocused()
     await page.keyboard.press('Space')
     await expect.poll(() => main(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
     await expect(
@@ -204,6 +214,7 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     await page.locator('.page-browser-item', { hasText: 'Shed' }).click({ button: 'middle' })
     await page.getByRole('tab', { name: TITLE }).click()
     await expect(page.getByTestId('block-static').first()).toHaveText('line 0')
+    await expect(main(page)).toBeFocused()
     await page.keyboard.press('Space')
     await expect.poll(() => main(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
   })

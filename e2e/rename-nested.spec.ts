@@ -99,6 +99,9 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await openPageInNewTab(page, 'Health/Sleep')
     await page.getByRole('tab', { name: 'Health', exact: true }).click()
     await expect(pageTitle(page)).toHaveText('Health')
+    // Enter in the title goes on in the text, once the page is open.
+    await expect(link).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Editing mode' })).toBeVisible()
 
     await rename(page, 'Wellness')
     const question = activeAlertDialog(page)
