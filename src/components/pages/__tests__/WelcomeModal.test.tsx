@@ -10,8 +10,8 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock } from '@/__tests__/fixtures'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { type CommandReturns, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { WelcomeModal } from '@/components/pages/WelcomeModal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -440,6 +440,30 @@ describe('WelcomeModal', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Start writing' }))
 
     await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe(last.id))
+  })
+
+  it('"Start writing" leaves a line alone that was written and left before today was read', async () => {
+    const { add } = installExampleIpc()
+    const today = add('page', getTodayString())
+    const line = add('content', 'Line', today.id)
+    const lines = deferred<CommandReturns['load_page_subtree']>()
+    const answer = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd, args) =>
+      cmd === 'load_page_subtree' ? await lines.promise : await answer?.(cmd, args),
+    )
+    useBlockStore.setState({ focusedBlockId: null })
+    render(<WelcomeModal />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Start writing' }))
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('load_page_subtree', expect.anything()),
+    )
+
+    useBlockStore.getState().setFocused(line.id)
+    useBlockStore.getState().setFocused(null)
+    lines.resolve({ blocks: [makeBlockRow({ ...line })], total: 1, truncated: false })
+    await act(async () => {})
+
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 
   it('leaves the focus in a sheet that opened as the welcome closed (#7665)', async () => {
