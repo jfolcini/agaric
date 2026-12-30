@@ -1187,7 +1187,8 @@ fn tool_desc_add_meeting() -> ToolDescription {
              and a recording block holding the audio, transcript and summary. Every file is \
              optional. A `template` page is copied under the page with its variables read \
              against the meeting's date and title; its block reading `<% recording %>` \
-             becomes the recording block, else the recording block opens the page. A \
+             becomes the recording block, else the recording block opens the page, or is left \
+             out when there is neither a file nor a summary. A \
              `summary_markdown` is written as blocks just above the recording block; a \
              `summary_path` is attached instead. The transcript is stored as \
              `<name>.transcript.md` and an attached summary as `<name>.summary.md`; a \
@@ -2114,7 +2115,12 @@ async fn handle_add_meeting(
         add_meeting_inner(pool, device_id, materializer, app_data_dir, req),
     )
     .await?;
-    let mut seeds = vec![meeting.recording_block_id.clone()];
+    let mut seeds = vec![
+        meeting
+            .recording_block_id
+            .clone()
+            .unwrap_or_else(|| meeting.page_id.clone()),
+    ];
     seeds.extend(meeting.link_block_id.clone());
     emit_blocks_changed_for_all(pool, emitter, &seeds).await;
     let attachments = meeting

@@ -250,11 +250,11 @@ Open it:
 
 The line under the title says where the note goes, naming the space once you have two.
 Type your note (Enter starts a new line; the field grows with it), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
-It is read as a paste is ([editor.md](editor.md#edit-as-markdown)) and goes at the end of today's page, which is created with its journal template if it does not exist yet: one line is one block, a list is a block for each item, `#tag` and `[[Page]]` are the tag and the page, made if they are new.
+It is read as a paste is ([editor.md](editor.md#edit-as-markdown)) and goes at the end of today's page, above a last line that is still blank; the page is created with its journal template if it does not exist yet: one line is one block, a list is a block for each item, `#tag` and `[[Page]]` are the tag and the page, made if they are new.
 A line that starts with a checkbox (`- [ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state; the lines the note opens with need no `-` before it.
 Nothing is saved until you capture.
-Closing it gives the caret back to the line you were writing.
-The message that it was captured offers *Undo*; `Ctrl+Z` on the same screen takes it back too.
+Closing it gives the caret back to the line you were writing; opened with the keys while Agaric's window was hidden or minimised, it leaves the window so again.
+The message that it was captured offers *Undo*, the last one's when you capture several in a row; `Ctrl+Z` on the same screen takes it back too.
 Escape, the × and a click outside keep what you typed for the next time you open it, also after the app was closed; *Cancel* throws it away, and *Undo* on its message brings it back.
 
 ## Reminders
