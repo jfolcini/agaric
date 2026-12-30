@@ -83,6 +83,16 @@ describe('useBlockCollapse', () => {
     expect(result.current.collapsedIds.has('A')).toBe(false)
   })
 
+  it('unfolds everything for a print, and folds it again after', () => {
+    const { result } = renderHook(() => useBlockCollapse(flatBlocks))
+    act(() => result.current.toggleCollapse('A'))
+    expect(result.current.visibleBlocks.map((b) => b.id)).toEqual(['A', 'E'])
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(result.current.visibleBlocks).toEqual(flatBlocks)
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(result.current.visibleBlocks.map((b) => b.id)).toEqual(['A', 'E'])
+  })
+
   // ToggleCollapse must stay referentially stable across
   // collapse/expand so memoized consumers aren't churned. It reads prior
   // membership via a ref, not the `collapsedIds` dep.

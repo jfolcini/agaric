@@ -29,7 +29,11 @@ export function Overlays(): ReactElement {
           <PopoverAnchor asChild>
             <Button variant="outline">Popover</Button>
           </PopoverAnchor>
-          <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <PopoverContent
+            align="start"
+            aria-label="Popover"
+            onOpenAutoFocus={(e) => e.preventDefault()}
+          >
             <p className="text-sm">An explanation long enough to wrap onto a second line here.</p>
           </PopoverContent>
         </Popover>

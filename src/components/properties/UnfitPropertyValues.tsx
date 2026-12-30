@@ -46,6 +46,7 @@ import { isInternalPropertyKey } from '@/lib/block-utils'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { valueTypeName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
@@ -240,11 +241,14 @@ export function UnfitPropertyValues({
                     definition.multiple === true
                       ? 'propertiesView.convertIntroList'
                       : 'propertiesView.convertIntro',
-                    { type: definition.value_type },
+                    { type: valueTypeName(definition.value_type, t) },
                   )
                 : step === 'move'
                   ? t('propertiesView.moveIntro', { key })
-                  : t('propertiesView.unfitDescription', { key, type: definition.value_type })}
+                  : t('propertiesView.unfitDescription', {
+                      key,
+                      type: valueTypeName(definition.value_type, t),
+                    })}
             </Description>
           </Header>
           {step === 'convert' ? (
@@ -396,15 +400,15 @@ function unfitReason(
   definition: PropertyDefinition,
   t: ReturnType<typeof useTranslation>['t'],
 ): string {
-  const { value_type: type } = definition
+  const type = valueTypeName(definition.value_type, t)
   if (definition.multiple === true) {
     if (form !== 'list') return t('propertiesView.unfitNotAList')
-    return type === 'select'
+    return definition.value_type === 'select'
       ? t('propertiesView.unfitItemNotAnOption')
       : t('propertiesView.unfitItem', { type })
   }
   if (form === 'list') return t('propertiesView.unfitAList')
-  return type === 'select' && form === 'text'
+  return definition.value_type === 'select' && form === 'text'
     ? t('propertiesView.unfitNotAnOption')
-    : t('propertiesView.unfitForm', { form, type })
+    : t('propertiesView.unfitForm', { form: valueTypeName(form, t), type })
 }

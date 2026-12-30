@@ -7,11 +7,12 @@
 export const graph: Record<string, string> = {
   'graph.noPages': 'Aucune page à afficher',
   'graph.noMatches': 'Aucune page ne correspond aux filtres actuels',
+  'graph.onlyJournal': 'Aucune page en dehors du journal pour l’instant',
   'graph.loadFailed': 'Échec du chargement des données du graphe',
   'graph.tagsLoadFailed': 'Échec du chargement des étiquettes pour le filtre',
   'graph.title': 'Relations entre les pages',
   'graph.keyboardHint':
-    'Appuyez sur Tab pour entrer dans le graphe, puis utilisez les touches fléchées ou tapez un nom pour passer d’un nœud à l’autre. Space ou un clic sélectionne un nœud\u00A0; Enter ou un second clic ouvre sa page\u00A0; Escape efface la sélection.',
+    'Appuyez sur Tab pour entrer dans le graphe, puis utilisez les touches fléchées ou tapez un nom pour passer d’un nœud à l’autre. Espace ou un clic sélectionne un nœud\u00A0; Entrée ou un second clic ouvre sa page\u00A0; Échap efface la sélection.',
   'graph.selected': 'Page "{{page}}" sélectionnée',
   'graph.zoomIn': 'Zoom avant',
   'graph.zoomOut': 'Zoom arrière',

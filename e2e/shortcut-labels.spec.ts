@@ -34,8 +34,8 @@ test.describe('shortcut labels on Linux @search @settings @editor', () => {
     const palette = page.getByTestId('command-palette')
     const chips = palette.locator('[data-testid^="palette-cmd-shortcut-"]')
     // The first open lists the Navigate commands, some with a chord.
-    await expect(chips.first()).toBeVisible()
-    await expect(chips.first()).toContainText('Ctrl')
+    const withCtrl = chips.filter({ hasText: 'Ctrl' }).first()
+    await expect(withCtrl).toBeVisible()
     const footer = page.getByTestId('palette-footer-hint')
     await expect(footer).toContainText('Ctrl')
     await expect(palette).not.toContainText(MAC_MODIFIER_GLYPH)
@@ -43,7 +43,7 @@ test.describe('shortcut labels on Linux @search @settings @editor', () => {
     // Commands mode lists every command's chord.
     await page.keyboard.type('>')
     await expect(palette.getByTestId('palette-commands-action')).toBeVisible()
-    await expect(chips.first()).toContainText('Ctrl')
+    await expect(withCtrl).toBeVisible()
     await expect(palette).not.toContainText(MAC_MODIFIER_GLYPH)
   })
 

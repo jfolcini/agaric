@@ -2,6 +2,7 @@
 
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionPopup,
   afterFrame,
@@ -29,6 +30,8 @@ import {
  * dividers, code, links, lists, equations and the kind of a block. Each test reads the stored
  * Markdown, then opens the page a second time and reads it again (#8020).
  */
+
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 
 type Mode = 'Blocks' | 'Page'
 const MODES = ['Blocks', 'Page'] as const
@@ -252,6 +255,46 @@ for (const mode of MODES) {
       await expectStored(page, mode, pageId, ['```\n[run](https://example.com) **it** \n```'])
     })
 
+    test('a line made code keeps its page link and its marks', async ({ page }) => {
+      const pageId = await edit(page, mode, [`see [[${QUICK_NOTES}]] and **it**`])
+      await page.keyboard.type(' /code', PACE)
+      await activeSuggestionPopup(page)
+        .getByText(/code block/i)
+        .first()
+        .click()
+      await expect(page.locator(`${editorOf(mode)} pre`)).toBeVisible()
+      await expectStored(page, mode, pageId, [`\`\`\`\nsee [[${QUICK_NOTES}]] and **it** \n\`\`\``])
+    })
+
+    test('a quote made code from its menu has no backslashes', async ({ page }) => {
+      const pageId = await edit(page, mode, ['> arr\\[0\\] and \\*x\\*'])
+      await page.keyboard.press('Escape')
+      await page.getByText('arr[0]').first().click({ button: 'right' })
+      await page.getByRole('menuitem', { name: /Turn into/ }).click()
+      await page.getByRole('menuitem', { name: 'Code block', exact: true }).click()
+      await expectStored(page, mode, pageId, ['```\narr[0] and *x*\n```'])
+    })
+
+    test('editing a line keeps the bold around its code', async ({ page }) => {
+      const pageId = await edit(page, mode, ['Run **the `npm ci` step** first'])
+      await page.keyboard.type('!', PACE)
+      await expectStored(page, mode, pageId, ['Run **the `npm ci` step** first!'])
+    })
+
+    test('Enter or a space in an address leaves no part of it at the old one', async ({ page }) => {
+      const pageId = await edit(page, mode, ['https://example.com/a/start'])
+      for (let n = 0; n < 5; n += 1) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('x', PACE)
+      await expectStored(page, mode, pageId, ['https://example.com/a/', 'xstart'])
+      if (mode === 'Page') await caret(page, 0, 'end')
+      else await focusBlock(page, 0)
+      await page.keyboard.press('End')
+      for (let n = 0; n < 2; n += 1) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('Space')
+      await expectStored(page, mode, pageId, ['https://example.com/ a/', 'xstart'])
+    })
+
     test('editing a line keeps the address of a link on code', async ({ page }) => {
       const pageId = await edit(page, mode, ['Run [`npm ci`](https://docs.npmjs.com/cli) first'])
       await page.keyboard.type('!', PACE)
@@ -452,5 +495,29 @@ for (const mode of MODES) {
         .poll(() => backendTexts(page, pageId))
         .toEqual([`Read [**the big** plan and ${address}[[${other.pageId}]][ today${address}`])
     })
+  })
+}
+
+for (const [typed, row] of [
+  ['- item', bullet('item')],
+  ['1. item', ordered('item')],
+  ['[ ] item', task('item')],
+] as const) {
+  test(`"${typed}" typed in an open embed is kept as one @editor @pages`, async ({ page }) => {
+    await waitForBoot(page)
+    const { pageId } = await seedPage(page, 'Source', [[0, 'x']])
+    await seedPage(page, 'Host', [[0, `{{embed [[${pageId}]]}}`]])
+    await openPageByTitle(page, 'Host')
+    const embed = page.getByTestId('embed-container')
+    await embed.getByRole('button', { name: 'Edit this embed in place' }).click()
+    await expect(page.locator(editorOf('Blocks'))).toBeFocused()
+    await page.keyboard.press('End')
+    await caretSettled(page)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type(typed, PACE)
+    if (row.style !== null) await expect(embed.locator('.list-marker')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => kinds(page, pageId)).toEqual([row])
+    await expect(embed.locator('.list-marker')).toHaveCount(row.style === null ? 0 : 1)
   })
 }

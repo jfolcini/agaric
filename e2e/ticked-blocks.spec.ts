@@ -433,4 +433,36 @@ test.describe('Ticked blocks on two days @editor @journal', () => {
     await expect(row(page, other)).toBeVisible()
     expect(await both()).toEqual(before)
   })
+
+  test('the block menu acts on both days as one step, and has no row for one of them', async ({
+    page,
+  }) => {
+    const other = await openWeek(page)
+    const both = async () => [await stored(page, TODAY), await stored(page, other)]
+    const before = await both()
+    await tickRow(page, other)
+    await tickRow(page, TODAY)
+
+    await page.keyboard.press('Control+Shift+l')
+    const menu = activeMenu(page)
+    await expect(menu.getByRole('menuitem', { name: 'Text' })).toBeFocused()
+    await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
+    await expect(menu.getByRole('menuitem', { name: /^Move down/ })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: /^Move to page/ })).toHaveCount(0)
+    await menu.getByRole('menuitem', { name: 'Quote' }).click()
+    const quotes = before.map((block) => ({ ...block, content: `> ${block.content}` }))
+    await expect.poll(both).toEqual(quotes)
+    await page.keyboard.press('Control+z')
+    await expect.poll(both).toEqual(before)
+    await outlastUndoGroup()
+
+    await page.keyboard.press('Shift+F10')
+    await menu.getByRole('menuitem', { name: 'Delete 2 selected' }).click()
+    await expect(row(page, TODAY)).toHaveCount(0)
+    await expect(row(page, other)).toHaveCount(0)
+    await page.keyboard.press('Control+z')
+    await expect(row(page, TODAY)).toBeVisible()
+    await expect(row(page, other)).toBeVisible()
+    expect(await both()).toEqual(before)
+  })
 })
