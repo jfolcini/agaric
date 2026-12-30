@@ -206,16 +206,19 @@ function useCaretInBlankToday(
   const asked = useJournalStore((s) => s.caretInBlankToday) && isToday
   const loading = usePageBlockStore((s) => s.loading)
   const blank = usePageBlockStore((s) => unfocusedBlankTail(s.blocks, pageId))
+  const writtenIn = useBlockStore((s) => s.focusedBlockId)
+  const hasCaret = usePageBlockStore((s) => writtenIn !== null && s.blocksById.has(writtenIn))
   useEffect(() => {
     if (!asked || loading) return
     useJournalStore.setState({ caretInBlankToday: false })
-    if (blank === null) return
+    // One in the day stays, as at the template's `{{cursor}}`.
+    if (blank === null || hasCaret) return
     startTypeAhead().handOver()
     const inPageMode = pageMode ? editorRef.current?.writeAtEnd : undefined
     // A page mode that is still opening takes the caret from the focused block.
     if (inPageMode) inPageMode()
     else useBlockStore.getState().setFocused(blank)
-  }, [asked, loading, blank, pageMode, editorRef])
+  }, [asked, loading, blank, hasCaret, pageMode, editorRef])
 }
 
 interface DayPageEditorProps {

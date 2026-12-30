@@ -37,9 +37,10 @@ function typeInto(view: EditorView, text: string): void {
 
 /**
  * Keeps what is typed from now on, after `typed`, for the editor of a page that is still being made.
- * A soft keyboard names no key, so what it types stays where the focus is.
+ * A soft keyboard names no key, so what it types stays where the focus is. `onLeft` gets the text that
+ * no editor took, and with it a press does not end this: it may be on the line that is coming.
  */
-export function startTypeAhead(typed = ''): TypeAhead {
+export function startTypeAhead(typed = '', onLeft?: (text: string) => void): TypeAhead {
   let text = typed
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
@@ -54,7 +55,9 @@ export function startTypeAhead(typed = ''): TypeAhead {
       drop()
       return
     }
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    // Windows names AltGr, which types `@` and `€`, as Ctrl and Alt.
+    const chord = e.metaKey || ((e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph'))
+    if (e.isComposing || chord) return
     if (e.key.length === 1) text += e.key
     else if (e.key === 'Enter' && text !== '') text += '\n'
     else if (e.key === 'Backspace' && text !== '') text = text.slice(0, -1)
@@ -70,11 +73,16 @@ export function startTypeAhead(typed = ''): TypeAhead {
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
       const all = text
-      drop()
+      end()
       typeInto(editor.view, all)
     })
   }
   function drop(): void {
+    const left = text
+    end()
+    if (left) onLeft?.(left)
+  }
+  function end(): void {
     text = ''
     clearTimeout(giveUp)
     window.removeEventListener('keydown', onKeyDown, true)
@@ -83,7 +91,7 @@ export function startTypeAhead(typed = ''): TypeAhead {
   }
 
   window.addEventListener('keydown', onKeyDown, true)
-  window.addEventListener('pointerdown', drop, true)
+  if (!onLeft) window.addEventListener('pointerdown', drop, true)
   return {
     handOver: () => {
       window.addEventListener('focusin', onFocusIn)

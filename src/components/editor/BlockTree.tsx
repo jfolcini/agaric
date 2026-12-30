@@ -1017,12 +1017,13 @@ export function BlockTree({
         const page = unwrap(await commands.getJournalPageByDate(day, scope))
         await moveOwnBlocks(ids, page ? { id: page.id, title: day } : { create: day }, false)
       }
-      move().catch((err: unknown) => {
+      // From the drop on, so that Ctrl+Z pressed at once waits for the move and takes it back.
+      holdUndoWhile(pageStore.getState().rootParentId, move).catch((err: unknown) => {
         logger.error('BlockTree', 'moving lines to another day failed', { ids, day }, err)
         notify.error(t('error.moveBlockFailed'))
       })
     },
-    [moveOwnBlocks, t],
+    [moveOwnBlocks, pageStore, t],
   )
 
   // ── DnD hook (needs handleFlush + collapsedVisible) ────────────────

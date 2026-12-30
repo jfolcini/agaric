@@ -442,7 +442,6 @@ const Calendar = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      e.stopPropagation()
       view.closePicker()
     }
     window.addEventListener('keydown', onKeyDown, true)

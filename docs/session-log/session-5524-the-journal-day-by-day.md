@@ -4,7 +4,7 @@ Asked: the entries of #8048 for the journal, first half. The rule over all of th
 
 ## What changed
 
-- **Typing starts an empty day.** On a day without a page the first letter is its first word, where only `n` and Enter did something and `n` was swallowed. What is typed while the page is made goes into its line (`startTypeAhead`, now with the letter that started it). *Today* puts the caret in a today left blank.
+- **Typing starts an empty day.** On a day without a page the first letter is its first word, where only `n` and Enter did something and `n` was swallowed. What is typed while the page is made goes into its line (`startTypeAhead`, now with the letter that started it), and becomes the day's last line when the user leaves before the caret is there. *Today* puts the caret in a today left blank.
 - **A blank line goes when its page is left** through the sidebar too: the tree that unmounts hears of no focus change, so it cleans up itself, under the page's flush. A double click on a task starts no line on the page the first click opened.
 - **The arrow keys go on into the next day** in the week's list and in Stream (`day-edges.ts`). A day not drawn yet is scrolled to and takes the caret once it is read, unless a key or a press came first: that one is for the line it was made in.
 - **A line dropped on another day moves there.** The grip decides: on a task the date changes, on a line that is no task the line moves, with what is selected. One Ctrl+Z brings it back.
@@ -27,6 +27,7 @@ Asked: the entries of #8048 for the journal, first half. The rule over all of th
 
 ## Checks
 
-- Every new unit test was red with the line it covers taken out. Two guards had none: one got a test, the other (a key pressed on a task inside a month cell) could never be reached and is gone.
+- Every new unit test was red with the line it covers taken out. Four guards had none: two got a test, the other two (a key pressed on a task inside a month cell, a stopped Escape in the calendar) did nothing and are gone.
+- The reviewer lost text on a new today while its page was still being read, found one Ctrl+Z too early right after a drop, and *Today* taking the caret from the template's `{{cursor}}`. Each has a test now. Early typing was then tried on the real commands with 0, 40, 80 and 150 ms added to each: staying, clicking and leaving at once all keep the text. Leaving at once can leave a blank line above it.
 - The journal, calendar, drag and shortcut specs on both lanes: 257 on the mock, 147 on the real commands. Each new or changed browser test 20 times with the processor busy.
 - The narrow bar was measured in English, German and Portuguese at 320, 360, 412, 768 and 820 px. With a mouse, a week over two months is still cut in Portuguese at 360 and 412 px, less than before.

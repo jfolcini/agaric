@@ -44,6 +44,7 @@ const todayStr = format(new Date(), 'yyyy-MM-dd')
 function makeOptions(overrides: Partial<Parameters<typeof useJournalAutoCreate>[0]> = {}) {
   return {
     loading: false,
+    failed: false,
     mode: 'daily',
     currentDate: new Date(),
     spaceId: 'SPACE_TEST',
@@ -173,6 +174,7 @@ describe('useJournalAutoCreate', () => {
       const { pageMap, loading, fetchedThisMount } = useCalendarPageDates(range)
       useJournalAutoCreate({
         loading,
+        failed: false,
         mode: 'daily',
         currentDate,
         spaceId,
@@ -596,6 +598,55 @@ describe('useJournalAutoCreate', () => {
       expect(taken).toBe(false)
     })
 
+    it('is all there when the days are read only after its first letters', async () => {
+      const opts = makeOptions({ loading: true })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      type('h', 'i')
+      rerender({ ...opts, loading: false, pageMapFetchedThisMount: true })
+      type('!')
+      await caretComes()
+      expect(editor.getText()).toBe('hi!')
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts nothing while the days cannot be read, and leaves the key', () => {
+      renderHook(() => useJournalAutoCreate(makeOptions({ loading: true, failed: true })))
+      type('x')
+      expect(probeCalls()).toHaveLength(0)
+      expect(fireEvent.keyDown(document.body, { key: 'x' })).toBe(true)
+    })
+
+    it('is written to its day when another day is opened before the caret comes', async () => {
+      const written: unknown[] = []
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          get_journal_page_by_date: () => journalPageProbe,
+          create_block: ({ parentId, content }) => {
+            written.push([parentId, content])
+            return undefined
+          },
+        }),
+      )
+      const opts = makeOptions({
+        currentDate: pastDate,
+        handleAddBlock: vi.fn(async () => {
+          journalPageProbe = makePage({ id: 'P_PAST', content: pastDateStr })
+          return true
+        }),
+      })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      type('n', 'o', 'Enter', 'w')
+      rerender({ ...opts, currentDate: new Date(2025, 5, 16) })
+      await waitFor(() =>
+        expect(written).toEqual([
+          ['P_PAST', 'no'],
+          ['P_PAST', 'w'],
+        ]),
+      )
+      await caretComes()
+      expect(editor.getText()).toBe('')
+    })
+
     it('is not taken to another day opened meanwhile', async () => {
       const opts = makeOptions({ currentDate: pastDate })
       const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
@@ -672,7 +723,7 @@ describe('useJournalAutoCreate', () => {
     renderHook(() => useJournalAutoCreate(opts))
 
     // The mount-effect skipped (not today), so handleAddBlock was never
-    // called. Pressing `n` should now route through the probe and
+    // called. A letter should now route through the probe and
     // create the page.
     expect(opts.handleAddBlock).not.toHaveBeenCalled()
 
@@ -714,7 +765,7 @@ describe('useJournalAutoCreate', () => {
     await Promise.resolve()
 
     act(() => {
-      const event = new KeyboardEvent('keydown', { key: 'n', bubbles: true })
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
       document.dispatchEvent(event)
     })
 

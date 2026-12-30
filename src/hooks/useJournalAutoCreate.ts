@@ -4,12 +4,16 @@ import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
+import { createBlock } from '@/lib/ipc-helpers'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { isOverlayOpen } from '@/stores/back-handlers'
+import { getPageStore } from '@/stores/page-blocks'
 
 interface UseJournalAutoCreateOptions {
   loading: boolean
+  /** The days' pages could not be read: the view says so, and has no line to write in. */
+  failed: boolean
   mode: string
   currentDate: Date
   /**
@@ -45,11 +49,25 @@ function typedLetter(e: KeyboardEvent): string | null {
   return matchesShortcutBinding(e, 'showShortcuts') ? null : e.key
 }
 
+const probe = (dateStr: string, spaceId: string) =>
+  commands.getJournalPageByDate(dateStr, { kind: 'active', space_id: spaceId }).then(unwrap)
+
+/** Appends `text` to the day `dateStr`, one block a line. */
+async function writeLines(dateStr: string, spaceId: string, text: string): Promise<void> {
+  const page = await probe(dateStr, spaceId)
+  if (page === null) return
+  for (const content of text.split('\n')) {
+    await createBlock({ blockType: 'content', content, parentId: page.id, spaceId })
+  }
+  await getPageStore(page.id)?.getState().load()
+}
+
 /** The journal stays mounted across a space switch, and each space has its own page for a day. */
 const claimKey = (spaceId: string | null, dateStr: string): string => `${spaceId}|${dateStr}`
 
 export function useJournalAutoCreate({
   loading,
+  failed,
   mode,
   currentDate,
   spaceId,
@@ -81,24 +99,39 @@ export function useJournalAutoCreate({
    * is its first line: the caret gets there only once the day is made and shown.
    */
   const startDay = useEffectEvent(
-    async (dateStr: string, findPage: () => Promise<unknown>, typed?: string): Promise<void> => {
+    async (
+      dateStr: string,
+      space: string,
+      findPage: () => Promise<unknown>,
+      typed?: string,
+    ): Promise<void> => {
       // Only Enter starts a day again while the last start still listens, and it has no text then.
       typeAheadRef.current?.drop()
+      const made = findPage().then(async (page) => page == null && (await createPage(dateStr)))
+      // The user left, or no line took the caret: the text is the day's last line all the same.
+      const keep = (text: string) => {
+        made
+          .catch(() => {})
+          .then(() => writeLines(dateStr, space, text))
+          .catch((err: unknown) => {
+            logger.warn('useJournalAutoCreate', 'keeping typed text failed', { dateStr }, err)
+          })
+      }
       // Text typed into a field, as in the search opened over the journal, is the field's.
-      const typeAhead = isEditableTarget(document.activeElement) ? null : startTypeAhead(typed)
+      const typeAhead = isEditableTarget(document.activeElement)
+        ? null
+        : startTypeAhead(typed, keep)
       typeAhead?.handOver()
       typeAheadRef.current = typeAhead
       try {
-        if ((await findPage()) == null && (await createPage(dateStr))) return
+        if (await made) return
       } catch (err: unknown) {
         // The day stays without a page: another press, or "Add your first block", tries again.
         logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
       }
       typeAhead?.drop()
+      if (typeAheadRef.current === typeAhead) typeAheadRef.current = null
     },
-  )
-  const probe = useEffectEvent((dateStr: string, space: string) =>
-    commands.getJournalPageByDate(dateStr, { kind: 'active', space_id: space }).then(unwrap),
   )
 
   // Auto-create *today*'s page on mount when the journal opens in daily mode.
@@ -125,11 +158,13 @@ export function useJournalAutoCreate({
     const dateStr = formatDate(currentDate)
     if (dateStr !== formatDate(new Date())) return
     if (hasCreatedPage(dateStr)) return
+    // A letter typed while the days were still read has started it.
+    if (typeAheadRef.current !== null) return
     // A map this mount fetched is the probe's answer; skip the round trip.
     const fresh = freshPageMap()
     if (fresh?.has(dateStr)) return
     let cancelled = false
-    void startDay(dateStr, async () => {
+    void startDay(dateStr, spaceId, async () => {
       if (fresh != null) return null
       const page = await probe(dateStr, spaceId)
       return page ?? (cancelled || hasCreatedPage(dateStr) || null)
@@ -142,7 +177,7 @@ export function useJournalAutoCreate({
   // Writing in an empty day: a letter starts its first line and is in it, Enter starts it blank.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (mode !== 'daily') return
+      if (mode !== 'daily' || failed) return
       // b1 — no active space → the keys are a no-op (required-active probe).
       if (spaceId == null) return
       const dateStr = formatDate(currentDate)
@@ -158,14 +193,20 @@ export function useJournalAutoCreate({
       } else if (hasMappedPage(dateStr)) return
       e.preventDefault()
       // Asked per press: the page map can be older than the day.
-      void startDay(dateStr, () => probe(dateStr, spaceId), letter ?? '')
+      void startDay(dateStr, spaceId, () => probe(dateStr, spaceId), letter ?? '')
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [mode, currentDate, spaceId, createdPages])
+  }, [mode, failed, currentDate, spaceId, createdPages])
 
   // Another day opened before the caret came: what is typed now is not for this one.
-  useEffect(() => () => typeAheadRef.current?.drop(), [mode, currentDate, spaceId])
+  useEffect(
+    () => () => {
+      typeAheadRef.current?.drop()
+      typeAheadRef.current = null
+    },
+    [mode, currentDate, spaceId],
+  )
 
   // Once a claimed date's page is deleted, the claim would leave the create
   // shortcut dead on that empty day for the rest of the session.

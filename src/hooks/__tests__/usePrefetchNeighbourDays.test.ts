@@ -67,6 +67,7 @@ describe('usePrefetchNeighbourDays', () => {
     store.setState({ loading: true, blocks: [] })
     renderHook(() => usePrefetchNeighbourDays({ dateStr: '2025-01-01', pageId: 'SHOWN' }, PAGES))
     stay()
+    act(() => store.setState({}))
     expect(readAhead()).toEqual([])
     act(() => store.setState({ loading: false }))
     expect(readAhead()).toEqual(['BEFORE', 'AFTER'])

@@ -2812,7 +2812,7 @@ describe('JournalPage', () => {
       // Follow-up: the mount-effect is restricted to today so the
       // calendar can't silently spawn empty journal pages for any day the
       // user merely navigates to. Past dates require an explicit
-      // `n`/`Enter` shortcut or the Add block button to backfill.
+      // first letter, Enter or the Add block button to backfill.
       const pastDate = subDays(new Date(), 3)
 
       useJournalStore.setState({ mode: 'daily', currentDate: pastDate })

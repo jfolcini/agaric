@@ -31,6 +31,7 @@ export function treeHasLines(pageId: string, enter: Enter): () => void {
  * line. `leave` saves what is edited, once there is a line to go to. A day not
  * drawn yet is scrolled to, which draws it, and takes the caret when its notes
  * are in, unless a key or a press came first: that one is for the line it was made in.
+ * A blank line left this way goes, as after a click elsewhere, and the days below move up by it.
  */
 export function stepToNextDay(
   editor: Element,

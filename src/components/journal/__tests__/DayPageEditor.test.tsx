@@ -249,6 +249,17 @@ describe('DayPageEditor', () => {
       expect(useJournalStore.getState().caretInBlankToday).toBe(false)
     })
 
+    it('leaves the caret where the day has it, as at the cursor of its template', async () => {
+      await showDay(1, false)
+      const [first] = dayOf(1).blocks
+      act(() => {
+        useBlockStore.getState().setFocused(first?.id ?? null)
+        useJournalStore.getState().goToToday()
+      })
+      expect(useBlockStore.getState().focusedBlockId).toBe(first?.id)
+      expect(useJournalStore.getState().caretInBlankToday).toBe(false)
+    })
+
     it('puts it at the end of the text in page mode', async () => {
       writePreference(PREFERENCES.editMode, 'page')
       await showDay(0)

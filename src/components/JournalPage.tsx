@@ -202,10 +202,11 @@ export function JournalPage({
   const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
 
   // Auto-create the displayed day's page on mount / date change in daily mode
-  // + keyboard shortcuts (Enter/n) to create a page when none exists
+  // + keyboard shortcuts (Enter, or the first letter) to create a page when none exists
   const forgetAutoCreatedPage = useJournalAutoCreate({
     // Nor is a day started whose page could not be read.
     loading: !ready,
+    failed,
     mode,
     currentDate,
     // b1 — pass the raw active space id (or null); the hook skips its

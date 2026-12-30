@@ -23,6 +23,7 @@ import { notify } from '@/lib/notify'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { undoHolds } from '@/stores/undo-holds'
 
 // ── Capture useBlockDnD params (stable return identities — BlockTree's
 // effects list them as deps, fresh fns each render would loop) ────────────
@@ -164,6 +165,22 @@ describe('BlockTree zoom × DnD drop-root wiring (#712)', () => {
     capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
     await waitFor(() => expect(said).toHaveBeenCalledWith(t('error.moveBlockFailed')))
     said.mockRestore()
+  })
+
+  it('holds Ctrl+Z from the drop on another day until the line is there', async () => {
+    renderBlockTree()
+    let answer = (_page: null): void => {}
+    mockedInvoke.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
+    expect(undoHolds('PAGE_1')).toHaveLength(1)
+    mockedInvoke.mockRejectedValue(new Error('over'))
+    answer(null)
+    await waitFor(() => expect(undoHolds('PAGE_1')).toHaveLength(0))
   })
 
   // No axe assertion here — this suite stubs SortableBlock to empty
