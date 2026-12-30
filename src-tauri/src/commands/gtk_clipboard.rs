@@ -217,6 +217,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_file_of_the_largest_size_to_attach_is_read() {
+        let largest = tempfile::NamedTempFile::new().unwrap();
+        largest
+            .as_file()
+            .set_len(MAX_ATTACHMENT_SIZE.unsigned_abs())
+            .unwrap();
+        let (size_bytes, bytes) = read_file(largest.path()).unwrap();
+        assert_eq!((size_bytes, bytes.is_some()), (MAX_ATTACHMENT_SIZE, true));
+    }
+
+    #[test]
     fn a_file_is_read_whole_and_one_that_cannot_be_attached_has_no_bytes() {
         let dir = tempfile::TempDir::new().unwrap();
         let note = dir.path().join("né te.txt");
