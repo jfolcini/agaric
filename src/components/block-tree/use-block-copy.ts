@@ -22,7 +22,7 @@ import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import { composeOverHighlight, typedBy } from '@/components/block-tree/highlight-type'
 import { pasteAtCaret } from '@/components/block-tree/paste-into-block'
 import { rowsIn } from '@/components/block-tree/use-block-drag-select'
-import { keepTypedDuringPaste, startTypeAhead, typeInto } from '@/editor/type-ahead'
+import { keepTypedDuringPaste, startTypeAhead, type TypeAhead, typeInto } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -38,6 +38,7 @@ interface BlockCopyParams {
   pageStore: StoreApi<PageBlockState>
   visibleIds: MountedIds
   rovingEditorRef: RefObject<RovingEditorHandle | null>
+  editorLoaded: () => Promise<void>
   setFocused: (id: string | null) => void
   clearSelected: () => void
 }
@@ -86,6 +87,7 @@ export function useBlockCopy({
   pageStore,
   visibleIds,
   rovingEditorRef,
+  editorLoaded,
   setFocused,
   clearSelected,
 }: BlockCopyParams): BlockCopy {
@@ -159,18 +161,30 @@ export function useBlockCopy({
       const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
       const schema = rovingEditorRef.current?.editor?.schema
       // Less a first one that is only touched, which can be the last of the day before.
-      const [first] = schema === undefined ? blocks : highlightedParts(blocks, schema)
+      const [first] =
+        schema === undefined
+          ? blocks.slice(blocks[0]?.touched ? 1 : 0)
+          : highlightedParts(blocks, schema)
       return storeOwnsBlock(pageStore, first?.block.id ?? null) ? blocks : []
     },
     [pageStore, rovingEditorRef],
+  )
+  /** `run` with the editor's schema: text can be highlighted before the editor has loaded. */
+  const withSchema = useCallback(
+    async (run: (schema: Schema) => Promise<void>) => {
+      if (!rovingEditorRef.current?.editor) await editorLoaded()
+      const schema = rovingEditorRef.current?.editor?.schema
+      if (schema !== undefined) await run(schema)
+    },
+    [rovingEditorRef, editorLoaded],
   )
   /** Remove `blocks`' highlight for `replacement`. What is typed meanwhile goes to the caret after. */
   const remove = useCallback(
     async (
       blocks: ReturnType<typeof highlightedBlocks>,
       schema: Schema,
-      replacement?: Parameters<typeof removeHighlight>[3],
-      ahead = startTypeAhead(),
+      replacement: Parameters<typeof removeHighlight>[3],
+      ahead: TypeAhead,
     ): Promise<void> => {
       const editor = rovingEditorRef.current
       let put = false
@@ -211,26 +225,48 @@ export function useBlockCopy({
     },
     [pageStore, rovingEditorRef, setFocused, putCaretBeside],
   )
+  /** `remove` once the editor has loaded, and for a cut once the highlight is copied. */
+  const removeOnceLoaded = useCallback(
+    async (
+      blocks: ReturnType<typeof highlightedBlocks>,
+      replacement?: Parameters<typeof removeHighlight>[3],
+      cut = false,
+    ): Promise<void> => {
+      // One that waits removes this highlight itself. Another would start from the text before it.
+      if (copyInFlight() !== null) return
+      const waits = cut || !rovingEditorRef.current?.editor
+      const ahead = startTypeAhead()
+      let removing = false
+      const removed = withSchema(async (schema) => {
+        if (cut) await copyHighlight(blocks, schema)
+        removing = true
+        await remove(blocks, schema, replacement, ahead)
+      }).finally(() => {
+        // The copy failed, or the page was left: the keys are the app's again.
+        if (!removing) ahead.drop()
+      })
+      // Not the paste that replaces the highlight itself.
+      const pastes = typeof replacement === 'function'
+      if (waits) void holdPastesUntil(pastes ? editorLoaded() : removed)
+      await removed
+    },
+    [rovingEditorRef, editorLoaded, withSchema, remove],
+  )
   const pasteOver = useCallback(
     (target: EventTarget | null) => {
       // A paste's own target is in the highlight, whatever has the focus.
       const blocks = isForHighlight(document.activeElement) ? highlightFrom(target) : []
-      const schema = rovingEditorRef.current?.editor?.schema
-      if (blocks.length === 0 || schema === undefined) return null
+      if (blocks.length === 0) return null
       return (clipboardData: DataTransfer) =>
-        remove(blocks, schema, () => pasteAtCaret(() => rovingEditorRef.current, clipboardData))
+        removeOnceLoaded(blocks, () => pasteAtCaret(() => rovingEditorRef.current, clipboardData))
     },
-    [rovingEditorRef, highlightFrom, remove],
+    [rovingEditorRef, highlightFrom, removeOnceLoaded],
   )
   // Text highlighted over blocks: `Ctrl+C` or the system's *Copy* takes it, `Ctrl+X`, Delete and
   // Backspace remove it, what is typed or composed replaces it, Escape drops it, and a right-click
   // on it keeps the web view's menu, as the block menu acts on whole blocks.
   useEffect(() => {
     let stopComposing: (() => void) | undefined
-    const typeOver = (blocks: ReturnType<typeof highlightedBlocks>, text: string) => {
-      const schema = rovingEditorRef.current?.editor?.schema
-      if (blocks.length > 0 && schema !== undefined) void remove(blocks, schema, text)
-    }
     const onCopy = (e: ClipboardEvent) => {
       if (e.defaultPrevented || isEditableTarget(e.target)) return
       const blocks = highlightedBlocks()
@@ -243,10 +279,12 @@ export function useBlockCopy({
         e.clipboardData?.setData('text/plain', words)
         return
       }
-      const schema = rovingEditorRef.current?.editor?.schema
-      if (schema === undefined || !storeOwnsBlock(pageStore, first.block.id)) return
+      if (!storeOwnsBlock(pageStore, first.block.id)) return
       e.preventDefault()
-      copyHighlight(blocks, schema).catch(reportCopyFailed)
+      // The words alone until the editor has loaded, and for good if the page is left first.
+      if (!rovingEditorRef.current?.editor)
+        e.clipboardData?.setData('text/plain', getSelection()?.toString() ?? '')
+      withSchema((schema) => copyHighlight(blocks, schema)).catch(reportCopyFailed)
     }
     const onKeyDown = (e: KeyboardEvent) => {
       const cut = matchesShortcutBinding(e, 'cutBlocks')
@@ -256,31 +294,15 @@ export function useBlockCopy({
       const blocks = highlightFrom(e.target)
       if (blocks.length === 0 || !isForHighlight(e.target)) return
       e.preventDefault()
-      if (typed !== null) {
-        // It is no shortcut of the app's here, as in any text.
-        e.stopImmediatePropagation()
-        typeOver(blocks, typed)
+      // A letter is no shortcut of the app's here, as in any text.
+      if (typed !== null) e.stopImmediatePropagation()
+      else if (!removes) {
+        getSelection()?.removeAllRanges()
         return
       }
-      if (!removes) getSelection()?.removeAllRanges()
-      const schema = rovingEditorRef.current?.editor?.schema
-      // A cut under way removes this highlight once it is copied.
-      if (!removes || schema === undefined || copyInFlight() !== null) return
-      if (!cut) {
-        void remove(blocks, schema)
-        return
-      }
-      const ahead = startTypeAhead()
-      const cutIt = async () => {
-        try {
-          await copyHighlight(blocks, schema)
-        } catch (err) {
-          ahead.drop()
-          throw err
-        }
-        await remove(blocks, schema, undefined, ahead)
-      }
-      holdPastesUntil(cutIt()).catch(reportCopyFailed)
+      const removed = removeOnceLoaded(blocks, typed ?? undefined, cut)
+      if (cut) removed.catch(reportCopyFailed)
+      else void removed
     }
     const onContextMenu = (e: MouseEvent) => {
       if (!(e.target instanceof Element) || e.target.closest('.block-static') === null) return
@@ -298,7 +320,10 @@ export function useBlockCopy({
       if (e.pointerType !== 'mouse') return
       if (highlightEnds().every((end, i) => end === endsBefore[i])) return
       if (highlightFrom(e.target).length < 2) return
-      stopComposing = composeOverHighlight((text) => typeOver(highlightFrom(null), text))
+      stopComposing = composeOverHighlight((text) => {
+        const blocks = highlightFrom(null)
+        if (blocks.length > 0) void removeOnceLoaded(blocks, text)
+      })
     }
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('pointerup', onPointerUp)
@@ -313,6 +338,6 @@ export function useBlockCopy({
       document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('contextmenu', onContextMenu, true)
     }
-  }, [pageStore, rovingEditorRef, highlightFrom, remove])
+  }, [pageStore, rovingEditorRef, withSchema, highlightFrom, removeOnceLoaded])
   return { copy, copyAtCaret, pasteOver }
 }

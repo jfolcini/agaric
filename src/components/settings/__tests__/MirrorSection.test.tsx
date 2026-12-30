@@ -205,18 +205,24 @@ describe('MirrorSection', () => {
     expect(screen.queryByRole('status', { name: t('common.loading') })).toBeNull()
   })
 
-  it('hides the card, and logs why, when the status cannot be read', async () => {
+  it('says the status cannot be read, logs why, and reads it on a retry', async () => {
     const refused: AppError = { kind: 'io', message: 'disk gone' }
     statusRefused = refused
-    const { container } = render(<MirrorSection />)
+    render(<MirrorSection />)
 
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('error.loadFailed'))
+    expect(screen.getByTestId('mirror-panel-title')).toHaveTextContent(t('data.mirrorTitle'))
     expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
       'MirrorSection',
-      'failed to load the mirror status; hiding the card',
+      'failed to load the mirror status',
       undefined,
       refused,
     )
+
+    statusRefused = null
+    await userEvent.setup().click(screen.getByRole('button', { name: t('action.retry') }))
+    expect(await screen.findByText(t('data.mirrorOff'))).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('shows that the mirror is off, with what it does', async () => {
@@ -270,22 +276,30 @@ describe('MirrorSection', () => {
     expect((await storedStatus()).folder).toBeNull()
   })
 
-  it('lists files changed outside Agaric, failures and the paused reason', async () => {
+  it('lists files changed outside Agaric and failures', async () => {
     folder = PICKED
     extra = {
-      paused: { kind: 'folder_missing' },
       diverged: [{ page_id: 'P1', path: 'Personal/Projects.md' }],
       failed: [{ page_id: 'P2', path: 'Personal/Meetings.md', message: 'permission denied' }],
     }
     await renderLoaded()
 
-    expect(screen.getByText(`Paused: the folder ${PICKED} is missing`)).toBeInTheDocument()
     const diverged = screen.getByRole('list', { name: t('data.mirrorDivergedHeading') })
     expect(diverged).toHaveTextContent('Personal/Projects.md')
     const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
     expect(failed).toHaveTextContent(
       t('data.mirrorFailedItem', { path: 'Personal/Meetings.md', message: 'permission denied' }),
     )
+    expect(screen.queryByText(t('data.mirrorDivergedNone'))).toBeNull()
+  })
+
+  it('a paused mirror says why, and nothing about files changed outside Agaric', async () => {
+    folder = PICKED
+    extra = { paused: { kind: 'folder_missing' } }
+    await renderLoaded()
+
+    expect(screen.getByText(`Paused: the folder ${PICKED} is missing`)).toBeInTheDocument()
+    expect(screen.queryByText(t('data.mirrorDivergedHeading'))).toBeNull()
     expect(screen.queryByText(t('data.mirrorDivergedNone'))).toBeNull()
   })
 
@@ -344,12 +358,18 @@ describe('MirrorSection', () => {
   it('a refused folder shows the reason, logs it, and keeps the mirror off', async () => {
     const refusal: AppError = {
       kind: 'validation',
-      message: 'the folder is not empty and Agaric did not create it',
+      code: 'MirrorFolderNotEmpty',
+      message: 'the mirror folder must be empty',
     }
+    let refuse = true
     stubInvoke(vi.mocked(invoke), {
       get_mirror_status: () => status(),
       pick_mirror_folder: () => picked,
-      set_mirror_folder: () => Promise.reject(refusal),
+      set_mirror_folder: () => {
+        if (refuse) return Promise.reject(refusal)
+        folder = PICKED
+        return status()
+      },
     })
     const user = userEvent.setup()
     await renderLoaded()
@@ -358,7 +378,8 @@ describe('MirrorSection', () => {
 
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-        t('data.mirrorFailed', { reason: refusal.message }),
+        t('data.mirrorFailed', { reason: t('errorCode.mirrorFolderNotEmpty') }),
+        { id: 'mirror-folder-failed' },
       )
     })
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
@@ -370,6 +391,13 @@ describe('MirrorSection', () => {
     expect(screen.getByText(t('data.mirrorOff'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('data.mirrorChooseButton') })).toBeEnabled()
     expect((await storedStatus()).folder).toBeNull()
+    expect(vi.mocked(toast.dismiss)).not.toHaveBeenCalled()
+
+    // The next folder is taken, so the refusal goes.
+    refuse = false
+    await user.click(screen.getByRole('button', { name: t('data.mirrorChooseButton') }))
+    expect(await screen.findByText(PICKED)).toBeInTheDocument()
+    expect(vi.mocked(toast.dismiss)).toHaveBeenCalledExactlyOnceWith('mirror-folder-failed')
   })
 
   it('with the mirror off, no switch shows, and the stored reading back goes with the folder chosen', async () => {
@@ -604,7 +632,7 @@ describe('MirrorSection', () => {
     expect((await storedStatus()).ask_mass_change).toBe(true)
   })
 
-  it('a hold shows a button beside its line that moves to the ask switch', async () => {
+  it('Review… beside a hold asks as the switch does, and reads the files in', async () => {
     folder = PICKED
     held = ['Personal']
     pendingFiles = ['Personal/A.md', 'Personal/B.md']
@@ -618,16 +646,32 @@ describe('MirrorSection', () => {
     await renderLoaded()
     const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
     const [holdLine, otherLine] = within(failed).getAllByRole('listitem')
-    expect(holdLine).toHaveTextContent(HOLD_REASON)
+    expect(holdLine).toHaveTextContent(t('data.mirrorHeld', { spaces: 'Personal' }))
     expect(within(otherLine as HTMLElement).queryByRole('button')).toBeNull()
 
     await user.click(
       within(holdLine as HTMLElement).getByRole('button', {
-        name: t('data.mirrorMassChangeShowSetting'),
+        name: t('data.mirrorMassChangeReview'),
       }),
     )
+    const question = await screen.findByRole('alertdialog')
+    expect(question).toHaveTextContent('Personal/B.md')
+    await user.click(
+      within(question).getByRole('button', { name: t('data.mirrorReadPendingConfirm') }),
+    )
 
-    expect(screen.getByRole('switch', { name: t('data.mirrorAskMassChangeLabel') })).toHaveFocus()
+    const readBackSwitch = screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })
+    await waitFor(() => expect(readBackSwitch).toBeChecked())
+    await waitFor(() => expect(readBackSwitch).toHaveFocus())
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith(
+      'set_mirror_read_back',
+      expect.objectContaining({
+        confirmed: [
+          expect.objectContaining({ path: 'Personal/A.md' }),
+          expect.objectContaining({ path: 'Personal/B.md' }),
+        ],
+      }),
+    )
   })
 
   it('the read-in question for a hold says why, and its button moves to the ask switch', async () => {
@@ -678,7 +722,7 @@ describe('MirrorSection', () => {
     await renderLoaded()
     expect(screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })).not.toBeChecked()
     expect(
-      screen.getByRole('button', { name: t('data.mirrorMassChangeShowSetting') }),
+      screen.getByRole('button', { name: t('data.mirrorMassChangeReview') }),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('switch', { name: t('data.mirrorAskMassChangeLabel') }))
@@ -686,7 +730,7 @@ describe('MirrorSection', () => {
     await waitFor(() => {
       expect(screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })).toBeChecked()
     })
-    expect(screen.queryByRole('button', { name: t('data.mirrorMassChangeShowSetting') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('data.mirrorMassChangeReview') })).toBeNull()
     expect((await storedStatus()).held).toEqual([])
   })
 
@@ -949,7 +993,7 @@ describe('MirrorSection', () => {
   it('reads its status again when a tick holds reading back', async () => {
     folder = PICKED
     await renderLoaded()
-    expect(screen.queryByRole('button', { name: t('data.mirrorMassChangeShowSetting') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('data.mirrorMassChangeReview') })).toBeNull()
     held = ['Personal']
     pendingFiles = ['Personal/A.md']
     extra = { failed: [{ page_id: '', path: 'Personal', message: HOLD_REASON }] }
@@ -958,7 +1002,7 @@ describe('MirrorSection', () => {
     eventListeners.get(MIRROR_HELD_EVENT)?.({ payload: ['Personal'] })
 
     expect(
-      await screen.findByRole('button', { name: t('data.mirrorMassChangeShowSetting') }),
+      await screen.findByRole('button', { name: t('data.mirrorMassChangeReview') }),
     ).toBeInTheDocument()
   })
 
@@ -987,7 +1031,7 @@ describe('MirrorSection', () => {
     await waitFor(() => {
       expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
         'MirrorSection',
-        'failed to load the mirror status; hiding the card',
+        'failed to load the mirror status',
         undefined,
         refused,
       )

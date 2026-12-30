@@ -2,6 +2,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import {
+  caretSettled,
   activeDialog,
   expect,
   ipc,
@@ -176,6 +177,8 @@ test('a canvas card takes the emoji where it was right-clicked @canvas', async (
   const cardRow = page.getByRole('button', { name: 'Insert emoji…', exact: true })
   // A card open for typing is saved and left by the right-click on another.
   await card('Other').dblclick()
+  await expect(card('Other').locator('.ProseMirror')).toBeFocused()
+  await caretSettled(page)
   await page.keyboard.press('End')
   await page.keyboard.type(' card')
 

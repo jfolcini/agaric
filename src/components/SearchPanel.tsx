@@ -797,6 +797,7 @@ export function SearchPanel(): React.ReactElement {
         onHelpClick={() => setHelpOpen(true)}
         regexMode={toggles.isRegex}
         onPhone={onPhone}
+        {...(onPhone ? {} : { addFilter: addFilterButton })}
         toggleRow={
           <>
             {onPhone ? (
@@ -877,10 +878,7 @@ export function SearchPanel(): React.ReactElement {
       />
 
       {/* chip row projected from the parsed AST. */}
-      <FilterChipRow
-        {...chipProps}
-        {...(onPhone ? { line: true } : { addFilter: addFilterButton })}
-      />
+      <FilterChipRow {...chipProps} line={onPhone} />
 
       {query === '' && recentPages.length > 0 && (
         // One list card with its own header row, its rows the results' shape.

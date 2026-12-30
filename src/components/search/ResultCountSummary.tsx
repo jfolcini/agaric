@@ -40,10 +40,7 @@ export function ResultCountSummary({
   else text = t('search.matchCountInGroupPlural', { count: matchCount })
 
   return (
-    <div
-      data-testid="search-result-count-summary"
-      className="text-xs text-muted-foreground px-3 py-1"
-    >
+    <div data-testid="search-result-count-summary" className="text-xs text-muted-foreground py-1">
       {text}
     </div>
   )

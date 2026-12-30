@@ -980,7 +980,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
         await page.keyboard.press('Escape')
       },
     ],
-    ['Home', (page: Page) => page.getByRole('button', { name: 'Exit zoom' }).click()],
+    ['Home', (page: Page) => page.locator('[data-zoom-crumb="home"]').click()],
     ['another page', (page: Page) => openPage(page, 'Getting Started')],
   ] as const) {
     test(`a look inside a line with nothing under it, left by ${way}, writes nothing`, async ({

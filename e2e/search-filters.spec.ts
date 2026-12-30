@@ -116,7 +116,8 @@ test.describe('Filter chip lifecycle @search', () => {
     await expect(bar).toContainText('tag:#work')
     // FilterPill renders a remove control labelled "Remove filter <token>".
     await bar.getByRole('button', { name: /Remove filter tag:#work/ }).click()
-    await expect(bar).not.toContainText('tag:#work')
+    // The bar goes with its last chip.
+    await expect(bar).toHaveCount(0)
     // Free text survives the removal.
     await expect(input).toHaveValue(/foo/)
   })
@@ -128,8 +129,7 @@ test.describe('Filter chip lifecycle @search', () => {
     await expect(bar).toContainText('tag:#work')
     await expect(bar).toContainText('state:TODO')
     await bar.getByRole('button', { name: 'Clear all' }).click()
-    await expect(bar).not.toContainText('tag:#work')
-    await expect(bar).not.toContainText('state:TODO')
+    await expect(bar).toHaveCount(0)
     // Clear-all preserves the just-typed free text.
     await expect(input).toHaveValue(/keepme/)
   })

@@ -135,6 +135,16 @@ describe('highlightedBlocks', () => {
   })
 
   it.each([
+    ['starts after the last letter of', 8, [true, false]],
+    ['takes the last letter of', 7, [false, false]],
+  ])('tells when it %s the first block', (_, offset, touched) => {
+    show([['one', 0]], [['two', 0]])
+    const words = (id: string) => document.querySelector(`li[data-block-id="${id}"] p`)?.firstChild
+    getSelection()?.setBaseAndExtent(words('one') as Node, offset, words('two') as Node, 3)
+    expect(highlightedBlocks().map((highlighted) => highlighted.touched)).toEqual(touched)
+  })
+
+  it.each([
     ['ends before', 0, [true, true]],
     ['goes over', 1, [false, false]],
   ])('tells when it %s a picture, in the text or attached', (_, offset, expected) => {

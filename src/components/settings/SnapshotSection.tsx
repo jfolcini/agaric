@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -98,6 +98,9 @@ export function SnapshotSection(): React.ReactElement {
 
   return (
     <Card>
+      <CardHeader>
+        <CardTitle>{t('data.snapshotTitle')}</CardTitle>
+      </CardHeader>
       <CardContent>
         <SettingRow
           label={t('data.snapshotLabel')}

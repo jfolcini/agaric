@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs'
 
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useLook } from '@/hooks/useLook'
@@ -200,6 +200,25 @@ describe('useTheme', () => {
     expect(result.current.isDark).toBe(true)
   })
 
+  it('comes back to a dark theme that was chosen before choices were kept', () => {
+    localStorage.setItem('theme-preference', 'dracula')
+    const { result } = renderHook(() => useTheme())
+    act(() => result.current.setTheme('light'))
+    act(() => cycleThemePreference())
+    expect(result.current.theme).toBe('dracula')
+  })
+
+  it('holds the transitions off for a new theme, not for a view that opens with the old one', async () => {
+    const root = document.documentElement
+    const { result } = renderHook(() => useTheme())
+    await waitFor(() => expect(root).not.toHaveAttribute('data-theme-changing'))
+    renderHook(() => useTheme())
+    expect(root).not.toHaveAttribute('data-theme-changing')
+    act(() => result.current.setTheme('dracula'))
+    expect(root).toHaveAttribute('data-theme-changing')
+    await waitFor(() => expect(root).not.toHaveAttribute('data-theme-changing'))
+  })
+
   // ── VSCode-inspired themes ─────────────────────────────────
 
   describe('setTheme', () => {
@@ -384,6 +403,44 @@ describe('useTheme', () => {
       expect(result.current.isDark).toBe(true)
       expect(document.documentElement.classList.contains('theme-solarized-light')).toBe(false)
       expect(document.documentElement.classList.contains('dark')).toBe(true)
+    })
+  })
+
+  describe('cycleThemePreference goes back to the theme picked for the other side', () => {
+    const classes = () => [...document.documentElement.classList]
+
+    it('from Dracula to the picked Solarized Light, and back', () => {
+      mockDarkQuery = false
+      const { result } = renderHook(() => useTheme())
+      act(() => result.current.setTheme('solarized-light'))
+      act(() => result.current.setTheme('dracula'))
+
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['theme-solarized-light'])
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['dark', 'theme-dracula'])
+    })
+
+    it('knows a theme that was picked before picks were kept', () => {
+      mockDarkQuery = false
+      localStorage.setItem('theme-preference', 'one-dark-pro')
+      renderHook(() => useTheme())
+
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual([])
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['dark', 'theme-one-dark-pro'])
+    })
+
+    it('drops a dark theme for Dark once Dark is picked', () => {
+      mockDarkQuery = false
+      const { result } = renderHook(() => useTheme())
+      act(() => result.current.setTheme('dracula'))
+      act(() => result.current.setTheme('dark'))
+      act(() => result.current.setTheme('light'))
+
+      act(() => cycleThemePreference())
+      expect(classes()).toEqual(['dark'])
     })
   })
 

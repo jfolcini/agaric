@@ -150,7 +150,7 @@ function CanvasSurface({
     cardEditor,
     announcer,
     setLabelling,
-    (caret) => toolbarRef.current?.openMenu(caret),
+    (caret, at) => toolbarRef.current?.openMenu(caret, at),
     viewOnly,
   )
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])

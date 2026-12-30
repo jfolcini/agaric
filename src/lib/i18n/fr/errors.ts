@@ -79,4 +79,10 @@ export const errors: Record<string, string> = {
   'errorCode.moveTooDeep':
     'Les blocs seraient imbriqués trop profondément\u00A0; rien n’a été déplacé.',
   'errorCode.alreadyReversed': 'C’est déjà annulé.',
+  'errorCode.mirrorFolderNotEmpty':
+    'Ce dossier contient des fichiers. Choisissez un dossier vide, ou un dossier que cet appareil utilise déjà comme miroir.',
+  'errorCode.mirrorFolderOtherDevice':
+    'Ce dossier est le miroir d’un autre appareil. Chaque appareil a besoin de son propre dossier.',
+  'errorCode.mirrorFolderHoldsData':
+    'Ce dossier contient les données d’Agaric ou se trouve dedans. Choisissez-en un autre.',
 }

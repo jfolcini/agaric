@@ -620,19 +620,18 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
   // native semantics there (blur, cancel suggestion, etc.).
   useEffect(() => {
     function handleCloseOverlays(e: KeyboardEvent) {
-      // Ignore auto-repeat so holding Escape doesn't dispatch
-      // the custom event / SR announcement on every keypress.
-      if (e.repeat) return
+      // Ignore auto-repeat so holding Escape doesn't dispatch the event on every
+      // keypress, and a press that has closed something already (a list in the drawer).
+      if (e.repeat || e.defaultPrevented) return
       if (!matchesShortcutBinding(e, 'closeOverlays')) return
       if (isTypingInField(e.target as HTMLElement | null)) return
       if (escapesFocusMode(e)) return
       e.preventDefault()
       window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
-      announce(t('announce.overlaysClosed'))
     }
     window.addEventListener('keydown', handleCloseOverlays)
     return () => window.removeEventListener('keydown', handleCloseOverlays)
-  }, [t])
+  }, [])
 
   // ── Tab shortcuts (openInNewTab, closeActiveTab, reopenClosedTab, nextTab,
   //    previousTab, selectTab1 … selectTab8, selectLastTab) ──

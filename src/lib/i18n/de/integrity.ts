@@ -21,7 +21,7 @@ export const integrity: Record<string, string> = {
   'integrity.artefactLine_one': '{{count}} abweichende Zeile in {{artefact}}',
   'integrity.artefactLine_other': '{{count}} abweichende Zeilen in {{artefact}}',
   'integrity.sampleKeys': 'Beispiele: {{keys}}',
-  'integrity.copyButton': 'Für einen Fehlerbericht kopieren',
+  'integrity.copyButton': 'Für Bericht kopieren',
   'integrity.copyGroupButton': 'Diese Zeilen kopieren',
   'integrity.copied': 'Integritätsbericht kopiert',
   'integrity.copyFailed': 'Der Integritätsbericht konnte nicht kopiert werden',
