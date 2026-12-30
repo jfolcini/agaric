@@ -36,7 +36,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **ConfirmDialog** | Unified confirm wrapper — async-aware, swaps to bottom Sheet on mobile. | `ConfirmDialog.tsx` |
 | **MenuPopoverContent** | Canonical popover content wrapper for menu-style popovers. Use over plain `PopoverContent` for any menu-shaped surface. | `ui/menu-popover-content.tsx` |
 | **Announcer** | Singleton `aria-live="polite"` region. See `docs/ux/accessibility.md` for the coalescing rule. | `src/lib/announcer.ts` |
-| **Toaster** | sonner; bottom-right on desktop, above the bottom bar on a phone (at the top while a bottom sheet is open). Use the `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
+| **Toaster** | sonner; bottom-right on desktop, above the bottom bar on a phone (at the top while a sheet or the drawer is open). Use the `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
 | **`data-editor-portal`** | HTML attribute every overlay anchored from inside the editor must carry, so the roving editor's blur handler doesn't fire when you click into the overlay. | Read by `useEditorBlur` |
 
 ## Top-level shell

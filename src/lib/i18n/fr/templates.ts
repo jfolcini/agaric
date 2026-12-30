@@ -7,7 +7,7 @@
 export const templates: Record<string, string> = {
   'templates.description':
     'Un modèle est une page dont vous pouvez partir pour créer une nouvelle page, ou que vous pouvez copier dans n’importe quelle autre page avec /template. Les espaces réservés ci-dessous sont remplis lors de son utilisation.',
-  'templates.empty': 'Aucun modèle pour l’instant. Marquez une page comme modèle pour la voir ici.',
+  'templates.empty': 'Aucun modèle pour l’instant. Saisissez un nom ci-dessus pour en créer un.',
   'templates.search': 'Rechercher des modèles…',
   'templates.journalIndicator': 'Modèle de journal',
   'templates.pageIndicator': 'Modèle de page',

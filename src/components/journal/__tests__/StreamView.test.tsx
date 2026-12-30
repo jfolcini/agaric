@@ -18,7 +18,7 @@
  *    protected from eviction.
  */
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -335,21 +335,22 @@ describe('StreamView', () => {
     expect(screen.queryByTestId(/^day-section-/)).not.toBeInTheDocument()
   })
 
-  it('shows a card with Retry in the place of days it could not read, and asks for no more', () => {
-    Object.assign(mockStream, { failed: true, reachedEnd: true })
-    render(<StreamView onPageCreated={vi.fn()} />)
-
-    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
-    expect(mockStream.retry).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('stream-end')).not.toBeInTheDocument()
-    expect(lastObserverCallback).toBeNull()
-  })
-
   it('shows the reached-start footer and no sentinel at the horizon', () => {
     mockStream.reachedEnd = true
     render(<StreamView onPageCreated={vi.fn()} />)
     expect(screen.getByTestId('stream-end')).toBeInTheDocument()
     expect(screen.queryByTestId('stream-sentinel')).not.toBeInTheDocument()
+  })
+
+  it('after a failed read, asks in place of the older days, and loads none by itself', () => {
+    mockStream.failed = true
+    mockStream.reachedEnd = true
+    render(<StreamView onPageCreated={vi.fn()} />)
+    expect(screen.getByTestId('day-section-2026-06-18')).toBeInTheDocument()
+    expect(screen.queryByTestId('stream-sentinel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stream-end')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(mockStream.retry).toHaveBeenCalledOnce()
   })
 
   it('has no a11y violations', async () => {

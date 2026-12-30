@@ -49,24 +49,25 @@ export const boot: Record<string, string> = {
   'welcome.exampleDue': 'Esta vence hoy. Haz clic en la fecha para cambiarla.',
   'welcome.exampleDueTouch': 'Esta vence hoy. Toca la fecha para cambiarla.',
   'welcome.exampleUnder': 'Unas líneas pueden ir debajo de otras.',
-  'welcome.exampleIndent': 'Tab mueve una línea hacia dentro, Mayús+Tab la devuelve.',
+  'welcome.exampleIndent': 'Mayús+Tab mueve esta línea hacia fuera, Tab la devuelve hacia dentro.',
   'welcome.exampleIndentTouch':
-    'Desliza a la derecha para mover una línea hacia dentro y a la izquierda para devolverla.',
+    'Desliza a la izquierda para mover esta línea hacia fuera y a la derecha para devolverla.',
   'welcome.exampleSlash':
-    'Escribe / para añadir cualquier cosa: un encabezado, una tabla, una foto.',
+    'En una línea nueva, escribe / para añadir cualquier cosa: un encabezado, una tabla, una foto.',
   'welcome.exampleLink': 'Esto es un enlace: {{ideas}}. Escribe [[ para crear el tuyo.',
   'welcome.exampleTags': 'Las etiquetas reúnen líneas de todas partes: {{tag}}.',
   'welcome.exampleUndo':
     '¿Has eliminado algo? Deshacer lo recupera, y la papelera también lo guarda.',
   'welcome.exampleUndoTouch':
     '¿Has eliminado algo? Deshacer está en el ⋯ de la barra de herramientas, y la papelera también lo guarda.',
-  'welcome.exampleDone': '¿Has terminado? Mueve esta página a la papelera desde su menú ⋮.',
+  'welcome.exampleDone':
+    '¿Has terminado? Mueve esta página e Ideas a la papelera, cada una desde su menú ⋮.',
 
   'gestures.coachmark.title': 'Dos gestos que conviene conocer',
   'gestures.coachmark.dismiss': 'Entendido',
   'gestures.swipe.title': 'Desliza una línea',
   'gestures.swipe.desc':
-    'Desliza a la derecha para aumentar la sangría, un poco a la izquierda para reducirla o más a la izquierda para mostrar Eliminar.',
+    'Desliza a la derecha para mover una línea hacia dentro y a la izquierda para moverla hacia fuera. Sigue hacia la izquierda para eliminarla.',
   'gestures.longPress.title': 'Mantén pulsada una línea',
   'gestures.longPress.desc':
     'Mantén pulsada una línea y arrástrala para moverla, o suéltala para abrir su menú.',

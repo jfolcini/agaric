@@ -18,6 +18,8 @@
   A week over two years is numeric on every phone.
   A day is "Wed 25" in this month; in another it is "Tue, Oct 13" where the row has room for it, else "Oct 13".
   *Today* never goes.
+  A window as narrow with a mouse has Back too, so its gaps give way first, then Forward (380 px), and at 360 px the date is as short as a phone's.
+  A touch tablet keeps the whole date: its gaps go to 4 px, the date loses its icon, and a week over two months is numeric up to 820 px.
   On a phone on its side the bar hides while a block is typed in.
 - **One place for a page's bookmark and ⋮** (`PageBar`, #7610).
   They stand beside the title, or in the top bar while the title is off the screen, never in both.

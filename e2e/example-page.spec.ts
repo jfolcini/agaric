@@ -27,12 +27,12 @@ const DESKTOP_LINES = [
   'Tick this box.',
   'This one is due today. Click the date to change it.',
   'Lines can sit under other lines.',
-  'Tab moves a line in, Shift+Tab moves it back.',
-  'Type / to add anything: a heading, a table, a photo.',
+  'Shift+Tab moves this line out, Tab moves it back in.',
+  'On a new line, type / to add anything: a heading, a table, a photo.',
   'This is a link: Ideas. Type [[ to make your own.',
   'Tags gather lines from everywhere: example.',
   'Deleted something? Undo brings it back, and the Trash keeps it too.',
-  'Done? Move this page to the Trash from its ⋮ menu.',
+  'Done? Move this page and Ideas to the Trash, each from its ⋮ menu.',
 ]
 
 const lines = (page: Page) => page.getByTestId('block-static')
@@ -130,7 +130,7 @@ test.describe('the example page on a phone @boot @pages @mobile', () => {
     await expect(lines(page)).toHaveCount(10)
     await expect(lines(page).nth(2)).toHaveText('This one is due today. Tap the date to change it.')
     await expect(lines(page).nth(4)).toHaveText(
-      'Swipe right to move a line in, left to move it back.',
+      'Swipe left to move this line out, right to move it back in.',
     )
     await expect(lines(page).nth(8)).toHaveText(
       "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",

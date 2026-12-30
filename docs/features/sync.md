@@ -30,7 +30,7 @@ Edits from different devices merge automatically, so there is no conflict dialog
    The *Pair device* dialog opens with a QR code and a 4-word passphrase.
    The code expires after 5 minutes: it fades, and *Retry* makes a new one.
 2. On the **second device**: same path, then *Have a code from the other device?*.
-   Choose *Scan QR code* (camera), which a phone starts with, or *Type passphrase* (4 word boxes).
+   Choose *Scan QR code* (camera), which a phone starts with, or *Type passphrase* (4 word boxes; Backspace in an empty one goes to the one before).
    With no camera (a second desktop, say), press *Copy pairing code* on the first device and paste it into the first word box on the second; it works like a scan.
    The code contains the passphrase, so carry it privately.
 3. Press *Pair*; once the other device confirms, both show *Device paired successfully* and remember each other.

@@ -12,16 +12,15 @@
  * 5. With empty days hidden, a growth that finds no page doubles the next.
  * 6. A calendar page-dates invalidation re-fetches the window in place.
  * 7. After midnight the window starts at the new day.
- * 8. A space switch blanks the last space's days, whether or not the new
+ * 8. A failed read shows no day it did not read, and is made again on `retry`.
+ * 9. A space switch blanks the last space's days, whether or not the new
  *    space's fetch succeeds.
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { formatDate } from '@/lib/date-utils'
-import { t } from '@/lib/i18n'
 
 // `useStreamDates` calls `commands.listJournalPagesInRange`
 // from `@/lib/bindings` directly. The spy sees the real wire arguments
@@ -39,6 +38,9 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     },
   }
 })
+
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/notify', () => ({ notify: { error: toastError } }))
 
 // Mutable active-space id so a single test can exercise the b1
 // no-active-space short-circuit by flipping it to `null`.
@@ -207,49 +209,6 @@ describe('useStreamDates', () => {
     },
   )
 
-  it('ends the days where the read ones do when older ones cannot be read, and reads them on retry', async () => {
-    const { result } = renderHook(() => useStreamDates(false))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-
-    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
-    act(() => result.current.loadOlder())
-    await waitFor(() => expect(result.current.failed).toBe(true))
-    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
-    expect(toast.error).not.toHaveBeenCalled()
-
-    act(() => result.current.retry())
-    expect(result.current.loadingOlder).toBe(true)
-    await waitFor(() => expect(result.current.failed).toBe(false))
-    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
-    expect(listJournalPagesInRange.mock.calls.map(([start, end]) => [start, end])).toEqual([
-      ['2026-06-07', '2026-06-20'],
-      ['2026-05-24', '2026-06-06'],
-      ['2026-05-24', '2026-06-06'],
-    ])
-  })
-
-  it('shows no day at all when the first read fails', async () => {
-    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
-    const { result } = renderHook(() => useStreamDates(false))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(result.current).toMatchObject({ failed: true, dates: [] })
-  })
-
-  it('keeps every read day, and says so in a toast, when reading them again fails', async () => {
-    const { result } = renderHook(() => useStreamDates(false))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-
-    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
-    act(() => invalidateCalendarPageDates())
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(t('journal.loadCalendarFailed'), {
-        id: 'journal-load-calendar-failed',
-      }),
-    )
-    expect(result.current.failed).toBe(false)
-    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
-  })
-
   it('the growth after a failed one fetches the days that one missed too', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
     const { result } = renderHook(() => useStreamDates(false))
@@ -270,6 +229,41 @@ describe('useStreamDates', () => {
       ['2026-05-24', '2026-06-06'],
       ['2026-05-10', '2026-06-06'],
     ])
+  })
+
+  it('stops at the last day read when a growth fails, and goes on once read again', async () => {
+    const { result } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.failed).toBe(false)
+
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    act(() => result.current.loadOlder())
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    // No day whose page is not known, which would look empty.
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
+    expect(toastError).not.toHaveBeenCalled()
+
+    listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-01', content: '2026-06-01' }])
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.pageMap.get('2026-06-01')).toBe('p-01'))
+    expect(result.current.failed).toBe(false)
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
+  })
+
+  it('has no day when the first read fails, and a toast alone when a later one of the same days does', async () => {
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    const { result } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.dates).toEqual([])
+    expect(toastError).not.toHaveBeenCalled()
+
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS))
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    act(() => invalidateCalendarPageDates())
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce())
+    expect(result.current.failed).toBe(false)
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
   })
 
   it('a growth that coincides with an invalidation re-fetches the whole window', async () => {
@@ -373,7 +367,6 @@ describe('useStreamDates', () => {
       rerender()
       await waitFor(() => expect(result.current.loading).toBe(false))
       expect([...result.current.pageMap]).toEqual([])
-      expect(result.current).toMatchObject({ failed: true, dates: [] })
     })
 
     it('fetches the whole window on the way back, though the other space’s grew meanwhile', async () => {

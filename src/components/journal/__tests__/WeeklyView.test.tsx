@@ -551,6 +551,32 @@ describe('WeeklyView — seven columns (#7591)', () => {
     expect(openedDay()).toEqual(['daily', '2025-01-17'])
   })
 
+  it('goes between the heads with the arrow keys, one tab stop for the seven, and down into a day', async () => {
+    const user = userEvent.setup()
+    openTasks.tasks = [
+      makeBlock({ id: 'T', content: 'Call', todo_state: 'TODO', due_date: '2025-01-16' }),
+    ]
+    renderColumns()
+    const heads = screen.getAllByRole('button', { name: /^Go to daily view/ })
+    const stops = () => heads.flatMap((head) => (head.tabIndex === 0 ? head.textContent : []))
+    // Today's, until one is used.
+    expect(stops()).toEqual(['Wed15'])
+    act(() => heads[2]?.focus())
+    await user.keyboard('{ArrowRight}')
+    expect(heads[3]).toHaveFocus()
+    expect(stops()).toEqual(['Thu16'])
+    await user.keyboard('{End}{ArrowRight}')
+    expect(heads[6]).toHaveFocus()
+    await user.keyboard('{Home}{ArrowLeft}')
+    expect(heads[0]).toHaveFocus()
+    // A day with no list has nothing below.
+    await user.keyboard('{ArrowDown}')
+    expect(heads[0]).toHaveFocus()
+    act(() => heads[3]?.focus())
+    await user.keyboard('{ArrowDown}')
+    expect(within(column('16')).getByTestId('day-task')).toHaveFocus()
+  })
+
   it('says which day is today', () => {
     renderColumns()
     const current = screen

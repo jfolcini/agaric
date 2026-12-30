@@ -49,7 +49,7 @@ test('a page created in Stream shows in Day mode and in the date picker @pages @
   await expect(dots.locator('span.bg-primary')).toHaveCount(1)
 })
 
-test('Stream drops the last space’s days when the next space’s fail to load, and reads those on Retry @journal @spaces', async ({
+test('Stream drops the last space’s days when the next space’s fail to load @journal @spaces', async ({
   page,
 }) => {
   await page.clock.setFixedTime(NOW)
@@ -60,10 +60,7 @@ test('Stream drops the last space’s days when the next space’s fail to load,
     await page.getByRole('tab', { name: 'Continuous stream view' }).click()
   }
   const today = page.locator('[data-testid="journal-stream"] section[id="journal-2026-10-14"]')
-  const personal = await today
-    .locator('[data-testid="sortable-block"]')
-    .first()
-    .getAttribute('data-block-id')
+  await expect(today.locator('[data-testid="sortable-block"]')).not.toHaveCount(0)
 
   await page.evaluate(() => {
     ;(
@@ -72,17 +69,15 @@ test('Stream drops the last space’s days when the next space’s fail to load,
   })
   await switchToSpace(page, 'Work')
 
-  // Whether anything was written on those days is not known, so none stands there as empty.
-  const stream = page.getByTestId('journal-stream')
-  const card = stream.getByRole('alert')
-  await expect(card).toHaveText(/^Failed to load/)
-  await expect(stream.locator('section[id^="journal-"]')).toHaveCount(0)
+  // No day whose page is not known, which would look empty.
+  const unread = page.getByTestId('list-error-state')
+  await expect(unread).toBeVisible()
+  await expect(today).toHaveCount(0)
 
-  await page.evaluate(() =>
-    (window as unknown as { __clearMockErrors: () => void }).__clearMockErrors(),
-  )
-  await card.getByRole('button', { name: 'Retry', exact: true }).click()
-  await expect(today.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
-  await expect(card).toHaveCount(0)
-  await expect(today.locator(`[data-block-id="${personal}"]`)).toHaveCount(0)
+  await page.evaluate(() => {
+    ;(window as unknown as { __clearMockErrors: () => void }).__clearMockErrors()
+  })
+  await unread.getByRole('button', { name: 'Retry' }).click()
+  await expect(today).toBeVisible()
+  await expect(unread).toHaveCount(0)
 })

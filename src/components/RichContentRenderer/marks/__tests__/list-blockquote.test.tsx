@@ -14,6 +14,7 @@ import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { renderBlock } from '@/components/RichContentRenderer/marks/block'
 import { parse } from '@/editor/markdown-serializer'
 import type { BlockLevelNode } from '@/editor/types'
+import { t } from '@/lib/i18n'
 
 const ctx: RenderContext = {}
 
@@ -73,5 +74,36 @@ describe('renderBlock — orderedList start (#6530)', () => {
   it('writes no start for a list starting at 1', () => {
     const { container } = render(<>{renderBlock(firstBlock('1. one'), 'k', ctx)}</>)
     expect(container.querySelector('ol')?.hasAttribute('start')).toBe(false)
+  })
+})
+
+describe('task lines inside a block (#8044)', () => {
+  const states = (root: ParentNode) =>
+    [...root.querySelectorAll('[data-testid^="task-checkbox"]')].map((box) =>
+      box.getAttribute('data-testid'),
+    )
+
+  it.each(['', '[!NOTE]\n> '])('a quote shows each with its box, on its own line: %j', (head) => {
+    const md = `> ${head}- [ ] open\n> - [x] done\n> - [/] doing\n> - [-] cancelled`
+    const { container } = render(<>{renderBlock(firstBlock(md), 'k', ctx)}</>)
+    const lines = [...container.querySelectorAll('p[data-todo-state]')]
+    expect(lines.map((line) => line.textContent)).toEqual([
+      `${t('block.taskState.todo')}open`,
+      `${t('block.taskState.done')}done`,
+      `${t('block.taskState.doing')}doing`,
+      `${t('block.taskState.cancelled')}cancelled`,
+    ])
+    expect(lines.flatMap(states)).toEqual([
+      'task-checkbox-todo',
+      'task-checkbox-done',
+      'task-checkbox-doing',
+      'task-checkbox-cancelled',
+    ])
+  })
+
+  it('so does a line of a plain block', () => {
+    const { container } = render(<>{renderBlock(firstBlock('- [x] done'), 'k', ctx)}</>)
+    expect(container.textContent).toBe(`${t('block.taskState.done')}done`)
+    expect(states(container)).toEqual(['task-checkbox-done'])
   })
 })

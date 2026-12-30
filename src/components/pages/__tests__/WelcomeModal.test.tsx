@@ -143,15 +143,15 @@ const exampleOutline = (today: string, touch = false): string[] => [
   `  This one is due today. ${touch ? 'Tap' : 'Click'} the date to change it. | TODO | ${today}`,
   '  Lines can sit under other lines.',
   touch
-    ? '    Swipe right to move a line in, left to move it back.'
-    : '    Tab moves a line in, Shift+Tab moves it back.',
-  '  Type / to add anything: a heading, a table, a photo.',
+    ? '    Swipe left to move this line out, right to move it back in.'
+    : '    Shift+Tab moves this line out, Tab moves it back in.',
+  '  On a new line, type / to add anything: a heading, a table, a photo.',
   '  This is a link: [[Ideas]]. Type [[ to make your own.',
   '  Tags gather lines from everywhere: #[example].',
   touch
     ? "  Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too."
     : '  Deleted something? Undo brings it back, and the Trash keeps it too.',
-  '  Done? Move this page to the Trash from its ⋮ menu.',
+  '  Done? Move this page and Ideas to the Trash, each from its ⋮ menu.',
 ]
 
 afterEach(() => {
@@ -639,7 +639,7 @@ describe('WelcomeModal', () => {
       await waitFor(() => expect(navigateToPageSpy).toHaveBeenCalledTimes(2))
       expect(vault.blocks[due]).toMatchObject({ todo_state: 'DONE', due_date: '2020-01-01' })
       expect(vault.blocks.at(-1)?.content).toBe(
-        'Done? Move this page to the Trash from its ⋮ menu.',
+        'Done? Move this page and Ideas to the Trash, each from its ⋮ menu.',
       )
     })
 

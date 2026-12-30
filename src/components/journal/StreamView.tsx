@@ -193,6 +193,8 @@ export function StreamView({
         )
       })}
 
+      {failed && <ListErrorState onRetry={retry} />}
+
       {/* Sentinel — drives the next older batch. Kept in the tree (not
           gated on `reachedEnd`) so layout stays stable; the observer
           simply stops observing once the horizon is reached. */}
@@ -210,8 +212,6 @@ export function StreamView({
           <LoadingSkeleton count={STREAM_BATCH_DAYS > 6 ? 3 : 2} height="h-8" loading />
         </div>
       )}
-
-      {failed && !loadingOlder && <ListErrorState onRetry={retry} testId="stream-error" />}
 
       {reachedEnd && !failed && (
         <p className="py-4 text-center text-xs text-muted-foreground" data-testid="stream-end">

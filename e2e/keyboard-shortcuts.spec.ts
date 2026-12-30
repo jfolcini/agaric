@@ -705,15 +705,14 @@ test.describe('Link shortcuts @editor', () => {
   })
 })
 
-// `createJournalBlock`: today's page is made on arrival, so the chord
-// matters on another day with no page yet, where it is the keyboard's way to
-// start one.
-test.describe('Journal create-block chord @journal', () => {
+// Today's page is made on arrival; on another day with no page yet, typing or
+// Enter starts it, and no key typed before its line has the caret is lost.
+test.describe('Typing on an empty journal day @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
 
-  test('n and Enter on a day with no page yet start its page, kept after leaving', async ({
+  test('letters and Enter on a day with no page yet start its page, kept after leaving', async ({
     page,
   }) => {
     const heading = page.getByRole('heading', { level: 1 })
@@ -724,19 +723,16 @@ test.describe('Journal create-block chord @journal', () => {
       await page.keyboard.press('Alt+ArrowLeft')
     }
     const days: Array<{ text: string; title: string }> = []
-    for (const [key, text] of [
-      ['n', 'Backfilled with n'],
-      ['Enter', 'Backfilled with Enter'],
-    ] as const) {
+    for (const text of ['now, planned the week', 'after Enter']) {
       const before = await heading.textContent()
       await back()
       await expect(heading).not.toHaveText(before ?? '')
       await expect(rows).toHaveCount(0)
       // Off any control, where Enter would press it instead.
       await page.locator('header').first().click()
-      await page.keyboard.press(key)
-      await expect(editor).toBeFocused()
+      if (text === 'after Enter') await page.keyboard.press('Enter')
       await page.keyboard.type(text)
+      await expect(editor).toHaveText(text)
       await page.keyboard.press('Escape')
       await expect(rows).toHaveCount(1)
       days.push({ text, title: (await heading.textContent()) ?? '' })

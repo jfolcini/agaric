@@ -298,13 +298,44 @@ test.describe(() => {
       THURSDAY,
     )
 
-    // A line that is no task goes nowhere, and is not reordered either.
-    const before = await order()
+    // It is no line of Thursday's: nothing is written there.
+    await expect(day(page, THURSDAY).getByTestId('sortable-block')).toHaveCount(0)
+    expect(await order()).toContain(line)
+  })
+
+  test('a line that is no task moves to the day it is dropped on, and one Ctrl+Z brings it back @journal @editor', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const [first, second, third, line] = (await writeWednesday(page)) as [
+      string,
+      string,
+      string,
+      string,
+    ]
+    const [under] = await seedSearchBlocks(page, [{ content: 'Under the line', parentId: line }])
+    await openWednesday(page)
+    const linesOf = (iso: string) =>
+      day(page, iso)
+        .getByTestId('sortable-block')
+        .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-block-id')))
+    const written = [first, second, third, line, under]
+    await expect.poll(() => linesOf(WEDNESDAY)).toEqual(written)
+
+    // Thursday has no page yet.
     await carry(page, await grip(page, line), heading(page, THURSDAY))
-    await expect(page.locator('[data-drop-over]')).toHaveCount(0)
+    await expect(zone(page, THURSDAY)).toHaveAttribute('data-drop-over')
     await letGo(page)
-    expect(await order()).toEqual(before)
-    expect(await datesOf(page, line)).toEqual({ due_date: null, scheduled_date: null })
+    await expect.poll(() => linesOf(THURSDAY)).toEqual([line, under])
+    expect(await linesOf(WEDNESDAY)).toEqual([first, second, third])
+    await expect(toast(page, 'Moved to ')).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => linesOf(WEDNESDAY)).toEqual(written)
+    expect(await linesOf(THURSDAY)).toEqual([])
+    await leaveAndReturn(page)
+    await expect.poll(() => linesOf(WEDNESDAY)).toEqual(written)
+    expect(await linesOf(THURSDAY)).toEqual([])
   })
 
   test('selected tasks go to another day together @journal @editor', async ({ page }) => {

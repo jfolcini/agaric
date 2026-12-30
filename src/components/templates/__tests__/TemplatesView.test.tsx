@@ -119,7 +119,7 @@ describe('TemplatesView', () => {
     render(<TemplatesView />)
 
     expect(
-      await screen.findByText('No templates yet. Mark a page as a template to see it here.'),
+      await screen.findByText('No templates yet. Name one above to make it.'),
     ).toBeInTheDocument()
   })
 

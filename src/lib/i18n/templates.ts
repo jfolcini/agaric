@@ -13,7 +13,7 @@ export const templates: Record<string, string> = {
   // "Journal template" badge on a template that is applied to new journal days.
   'templates.description':
     'A template is a page you can start a new page from, or copy into any other page with /template. The placeholders below fill in when it is used.',
-  'templates.empty': 'No templates yet. Mark a page as a template to see it here.',
+  'templates.empty': 'No templates yet. Name one above to make it.',
   'templates.search': 'Search templates…',
   'templates.journalIndicator': 'Journal template',
 

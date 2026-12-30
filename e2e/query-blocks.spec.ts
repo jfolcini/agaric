@@ -80,6 +80,22 @@ test.describe('Query block creation @editor @search', () => {
     await expect(firstBlock.getByTestId('query-result')).toContainText('result')
   })
 
+  test('/query opens on the search field, and Escape goes back to the line', async ({ page }) => {
+    await focusBlock(page)
+    await replaceEditorText(page, 'My notes')
+    await typeSlashCommand(page, 'query')
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('combobox')).toBeFocused()
+    await page.keyboard.type('wor')
+    await expect(dialog.getByRole('option')).toHaveCount(1)
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await page.keyboard.type('and more')
+    await expect(page.getByTestId('block-editor')).toContainText(/My notes\s+and more/)
+  })
+
   test('typing {{ opens the visual builder and inserts a query on save (#215)', async ({
     page,
   }) => {

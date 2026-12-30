@@ -7,8 +7,7 @@
 export const templates: Record<string, string> = {
   'templates.description':
     'Eine Vorlage ist eine Seite, mit der du eine neue Seite beginnen oder die du mit /template in jede andere Seite kopieren kannst. Die Platzhalter unten werden dabei ausgefüllt.',
-  'templates.empty':
-    'Noch keine Vorlagen. Markiere eine Seite als Vorlage, damit sie hier erscheint.',
+  'templates.empty': 'Noch keine Vorlagen. Gib oben einen Namen ein, um eine zu erstellen.',
   'templates.search': 'Vorlagen durchsuchen…',
   'templates.journalIndicator': 'Journalvorlage',
   'templates.pageIndicator': 'Seitenvorlage',

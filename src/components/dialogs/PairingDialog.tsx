@@ -645,6 +645,10 @@ export function PairingDialog({
         // `executePair` consumes its own rejection (useIpcCommand), so this
         // cannot reject.
         void handlePair()
+      } else if (e.key === 'Backspace' && e.currentTarget.value === '' && index > 0) {
+        // Prevented, or it would take the last letter of the word it goes to.
+        e.preventDefault()
+        getWordInputs()[index - 1]?.focus()
       }
     },
     [handlePair, getWordInputs],

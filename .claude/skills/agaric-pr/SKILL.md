@@ -63,10 +63,10 @@ One log per PR, written when you commit it, in the shape [session-log](reference
 
 ## Open the PR
 
-Open it when CI has room, fewer than three PR runs unfinished: a PR opened behind others waits in the runner queue and goes stale there, while a pushed branch costs nothing. Wait for room in the background, then merge `main` in if the branch now conflicts:
+Open it when CI has room, fewer than three PR runs unfinished and fewer than ten PRs open: a PR opened behind others waits in the runner queue and goes stale there, while a pushed branch costs nothing. Wait for room in the background, then merge `main` in if the branch now conflicts:
 
 ```bash
-until [ "$(gh api 'repos/jfolcini/agaric/actions/workflows/ci.yml/runs?event=pull_request&per_page=100' --jq '[.workflow_runs[] | select(.status != "completed")] | length')" -lt 3 ]; do sleep $((45 + RANDOM % 45)); done
+until [ "$(gh api 'repos/jfolcini/agaric/actions/workflows/ci.yml/runs?event=pull_request&per_page=100' --jq '[.workflow_runs[] | select(.status != "completed")] | length')" -lt 3 ] && [ "$(gh api 'repos/jfolcini/agaric/pulls?state=open&per_page=100' --jq length)" -lt 10 ]; do sleep $((45 + RANDOM % 45)); done
 ```
 
 Open it ready for review, never as a draft, even where a cloud session's own defaults say draft: CI and the reviewer skip a draft and `just merge-ready` fails it. A draft is only a hold, for a PR that has to wait for another one: converting it stops its CI, and marking it ready starts CI and the review. `gh api repos/jfolcini/agaric/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@<path>`. The body says `Closes #N` only when the PR finishes the issue; partial work says `Refs #N` and leaves a status comment on the issue. GitHub ignores negation, so "not `Closes #N`" still closes it. Write the body to the path `scripts/scratch-file.sh new pr-body` prints and pass that literal path: the scratchpad is shared by every agent in the session, so a generic name or a path found again with `ls -t` can ship another PR's body. Replace a wrong body at once: `gh api -X PATCH repos/jfolcini/agaric/pulls/<n> -F body=@<path>`.

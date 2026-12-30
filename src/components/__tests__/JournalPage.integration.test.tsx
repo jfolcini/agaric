@@ -360,6 +360,10 @@ async function createToday(
     })
   } else {
     await user.click(await within(day).findByRole('button', { name: t('agenda.day.addBlock') }))
+    // The editor is mocked, so no line takes the caret, which would end the wait for it: a key
+    // pressed elsewhere does.
+    await user.tab()
+    await user.keyboard('{Shift}')
   }
   return day
 }

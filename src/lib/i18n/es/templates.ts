@@ -7,7 +7,7 @@
 export const templates: Record<string, string> = {
   'templates.description':
     'Una plantilla es una página desde la que puedes empezar una página nueva, o que puedes copiar en cualquier otra con /template. Los marcadores de abajo se rellenan al usarla.',
-  'templates.empty': 'Aún no hay plantillas. Marca una página como plantilla para verla aquí.',
+  'templates.empty': 'Aún no hay plantillas. Escribe un nombre arriba para crear una.',
   'templates.search': 'Buscar plantillas…',
   'templates.journalIndicator': 'Plantilla del diario',
   'templates.pageIndicator': 'Plantilla de página',

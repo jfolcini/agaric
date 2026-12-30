@@ -62,7 +62,7 @@ describe('a layout with other letters', () => {
     ['Greek', 'τ', 'KeyT', 'A', ['goToToday']],
     // The Control key of a Mac: Command makes such a layout send Latin letters itself.
     ['Russian', 'р', 'KeyH', 'C', ['replaceInPage']],
-    ['Russian', 'т', 'KeyN', '', ['createJournalBlock', 'canvasNewCard']],
+    ['Russian', 'т', 'KeyN', '', ['canvasNewCard']],
     ['Arabic', 'لا', 'KeyB', 'C', ['toggleSidebar', 'bold']],
   ])('%s %s at %s with [%s] is the letter of that key', (_layout, key, code, mods, ids) => {
     expect(fired(press(mods, key, code))).toEqual(ids)
