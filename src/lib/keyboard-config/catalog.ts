@@ -573,7 +573,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.outsideEditor',
   },
 
-  // List Selection (shared by Trash View & History View)
+  // List Selection (shared by Pages, Trash and History)
   {
     id: 'listToggleSelection',
     keys: 'Space',

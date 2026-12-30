@@ -204,9 +204,9 @@ The global shortcuts follow Obsidian's.
 | `↑` / `↓` or `j` / `k` | Move down / up the list (History view) |
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
-| `Space` | Toggle selection on the focused row (multi-select lists) |
+| `Space` | Toggle selection on the focused row (Pages, Trash, History) |
 | `Enter` | Revert the selected entries, asking first (History view) |
-| `Shift+Click` | Range-select |
+| `Shift+Click` | Select from the row picked last to this one, in place of what was selected |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
 | `Shift+R` / `Shift+Delete` or `Shift+Backspace` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |
