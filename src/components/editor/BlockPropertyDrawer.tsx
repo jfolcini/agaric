@@ -510,7 +510,6 @@ function ValueField({
 }: ValueFieldProps): React.ReactElement {
   const { t } = useTranslation()
   const refTitle = useRefTitle(prop.value_ref)
-  const Icon = BUILTIN_PROPERTY_ICONS[prop.key]
   const value =
     refTitle ??
     (prop.value_list != null ? readCurrentValue(prop) : null) ??
@@ -524,8 +523,8 @@ function ValueField({
   return (
     <PropertyField
       propKey={prop.key}
-      icon={Icon}
-      label={Icon ? formatPropertyName(prop.key, t) : prop.key}
+      icon={BUILTIN_PROPERTY_ICONS[prop.key]}
+      label={formatPropertyName(prop.key, t)}
       value={value}
       {...(isDate && { inputType: 'date' })}
       number={isNumber}

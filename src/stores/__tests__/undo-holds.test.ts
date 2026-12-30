@@ -204,6 +204,7 @@ function enterInATask(page: PageStore): Promise<void> {
       handleFlush: vi.fn(),
       pageStore: page,
       discardDraft: vi.fn(),
+      isFoldedParent: () => false,
       t: translate,
     }),
   )
@@ -589,7 +590,7 @@ describe('one action over two pages', () => {
   })
 
   it('a delete’s toast undo leaves none of it on either', async () => {
-    await store().takeBack([ref(1)])
+    await store().undoRefs([ref(1)])
     expect(seqs()).toEqual([[], [[8]]])
   })
 
