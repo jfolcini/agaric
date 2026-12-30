@@ -454,7 +454,7 @@ describe('QueryResultList', () => {
     expect(rows[3]).toHaveFocus()
   })
 
-  it('keeps the cursor when a task before it leaves the list', async () => {
+  it('keeps the cursor on its row when a task before it leaves the list', async () => {
     const [a, b, c] = ['A', 'B', 'C'].map((id) => makeBlock({ id, content: `Task ${id}` }))
     const user = userEvent.setup()
     const list = (results: BlockRow[]) => (
@@ -464,7 +464,7 @@ describe('QueryResultList', () => {
     await user.tab()
     await user.keyboard('{ArrowDown}')
     rerender(list([b, c] as BlockRow[]))
-    expect(screen.getAllByRole('listitem').map((row) => row.tabIndex)).toEqual([-1, 0])
+    expect(screen.getAllByRole('listitem').map((row) => row.tabIndex)).toEqual([0, -1])
   })
 
   it.each([

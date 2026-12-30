@@ -620,8 +620,14 @@ describe('DayPageEditor', () => {
       fireEvent.click(view)
     }
 
-    it('in block mode adds a block, but not while zoomed into one', async () => {
+    it('in block mode adds a block, but not before the notes are read, nor while zoomed into one', async () => {
       const onAddBlock = renderInView()
+      clickBelow()
+      expect(onAddBlock).not.toHaveBeenCalled()
+      expect(screen.getByText('Add block').closest('.invisible')).not.toBeNull()
+
+      await loadDay()
+      expect(screen.getByText('Add block').closest('.invisible')).toBeNull()
       clickBelow()
       expect(onAddBlock).toHaveBeenCalledTimes(1)
 

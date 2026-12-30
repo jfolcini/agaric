@@ -430,8 +430,8 @@ frontend	src/hooks/block-value-write.ts	ConditionalExpression	38	1	const late = 
 frontend	src/hooks/block-value-write.ts	StringLiteral	49	1	return taskDatesMessage(first.task, { [moved ?? 'due_date']: to })
 # useStarredPages: reads more than changed, with the same answer.
 frontend	src/hooks/useStarredPages.ts	ObjectLiteral	37	1	() => queryClient.invalidateQueries({ queryKey: key }),
-# block-value-write: no caller that can be told a task state was kept reads the answer.
-frontend	src/hooks/block-value-write.ts	BooleanLiteral	42	1	if (err instanceof TaskStateKept) return false
+# block-value-write: the answer `false` reads the pressed row again, and it holds what it draws: `state` was just read.
+frontend	src/hooks/block-value-write.ts	BooleanLiteral	66	1	if (now.status === 'ok' && now.data.todo_state === state) return true
 # useDropDay: any name no date and no other event has.
 frontend	src/hooks/useDropDay.ts	StringLiteral	24	1	export const NO_DATE = 'none'
 frontend	src/hooks/useDropDay.ts	StringLiteral	20	1	const HOLD_EVENT = 'drop-hold'

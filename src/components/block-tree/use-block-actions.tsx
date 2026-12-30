@@ -25,6 +25,7 @@ import type { TextPoint } from '@/editor/click-caret'
 import type { OpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import type { OpRef } from '@/lib/bindings'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
+import type { PriorityStep } from '@/lib/priority-levels'
 import type { TodoState } from '@/lib/task-states'
 import type { SelectionMoveKind } from '@/lib/tree-utils'
 
@@ -52,7 +53,7 @@ export interface BlockActions {
   onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
   /** Set the task state, as the block's checkbox and its menu do. */
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
-  onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
+  onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onShowHistory?: ((blockId: string) => void) | undefined
   onShowProperties?: ((blockId: string) => void) | undefined

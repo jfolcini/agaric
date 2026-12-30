@@ -53,6 +53,7 @@ const dueRows = (page: Page) => page.getByTestId('due-panel-item').filter({ hasT
 const doneRows = (page: Page) => page.locator('.done-panel-item').filter({ hasText: TASK })
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.install()
   await waitForBoot(page)
 })
 
@@ -73,6 +74,13 @@ test('ticking a repeating task in the Tasks panel makes its next occurrence, and
   await openPage(page, 'Projects')
   await expect(onPage).toHaveCount(1)
   expect(await stateOf(page, id)).toBe('TODO')
+})
+
+test('a repeating task ticked and opened again in the day’s panels keeps its next occurrence @journal @pages', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0, props: { repeat: '+1w' } }])
+  const onPage = page.getByTestId('sortable-block').filter({ hasText: TASK })
 
   await openToday(page)
   await dueRows(page).getByTestId('task-marker').click()
@@ -94,56 +102,67 @@ test('ticking a repeating task in the Tasks panel makes its next occurrence, and
   await expect(onPage.getByTestId('task-checkbox-todo')).toHaveCount(2)
 })
 
-test('a row that leaves its list hands the focus to the next: Agenda, Completed, a query @journal @search', async ({
+const ferns = (todo: string) =>
+  ['Water the ferns', 'Turn the ferns', 'Mist the ferns'].map((content) => ({
+    content,
+    todo,
+    due: 0,
+    props: { context: 'fern-care' },
+  }))
+
+/** By keyboard, on the focused checkbox: the task leaves the list once its row has stood still. */
+async function tickAway(page: Page, rows: Locator, left: number): Promise<void> {
+  await page.keyboard.press('Space')
+  await settleBackend(page)
+  await page.clock.runFor(2000)
+  await expect(rows).toHaveCount(left)
+}
+
+/** From the first row on: two tasks leave, and the focus stays in the list. */
+async function tickTwo(page: Page, rows: Locator): Promise<void> {
+  await expect(rows).toHaveCount(3)
+  await rows.first().focus()
+  for (const left of [2, 1]) {
+    await page.keyboard.press('Tab')
+    await tickAway(page, rows, left)
+    await expect(rows.first()).toBeFocused()
+  }
+}
+
+test('a row that leaves the Agenda hands the focus to the next @journal', async ({ page }) => {
+  await seedSearchBlocks(page, ferns('TODO'))
+  await navigateToView(page, 'Agenda')
+  await tickTwo(page, page.getByTestId('agenda-results-item').filter({ hasText: 'the ferns' }))
+})
+
+test('a row that leaves Completed hands the focus to the next @journal', async ({ page }) => {
+  await seedSearchBlocks(page, ferns('DONE'))
+  await openToday(page)
+  await tickTwo(page, page.locator('.done-panel-item').filter({ hasText: 'the ferns' }))
+})
+
+test('a row that leaves a query hands the focus to the next @search', async ({ page }) => {
+  await seedSearchBlocks(page, [
+    { content: '{{query state:TODO prop:context=fern-care}}' },
+    ...ferns('TODO'),
+  ])
+  await openPage(page, 'Projects')
+  await tickTwo(page, page.getByTestId('query-result-item'))
+})
+
+test('a row that leaves a query’s table hands the focus to the next one’s checkbox @search', async ({
   page,
 }) => {
-  await seedSearchBlocks(
-    page,
-    ['Water the ferns', 'Turn the ferns', 'Mist the ferns'].map((content) => ({
-      content,
-      todo: 'TODO',
-      due: 0,
-      props: { context: 'fern-care' },
-    })),
-  )
-  /** By keyboard, from the first row on: two tasks leave, and the focus stays in the list. */
-  const tickTwo = async (rows: Locator) => {
-    await expect(rows).toHaveCount(3)
-    await rows.first().focus()
-    for (const left of [2, 1]) {
-      await page.keyboard.press('Tab')
-      await page.keyboard.press('Space')
-      await expect(rows).toHaveCount(left)
-      await expect(rows.first()).toBeFocused()
-    }
-    await rows.first().getByTestId('task-marker').click()
-    await expect(rows).toHaveCount(0)
-  }
-
-  await openToday(page)
-  await navigateToView(page, 'Agenda')
-  await tickTwo(page.getByTestId('agenda-results-item').filter({ hasText: 'the ferns' }))
-  await openToday(page)
-  await tickTwo(page.locator('.done-panel-item').filter({ hasText: 'the ferns' }))
-
-  await openPage(page, 'Getting Started')
-  await focusBlock(page)
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type('{{query state:TODO prop:context=fern-care}}', { delay: 20 })
-  await saveBlock(page)
-  await tickTwo(page.getByTestId('query-result-item'))
-
-  // A table's rows take no focus of their own: the next row's checkbox has it.
-  await focusBlock(page)
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type('{{query state:DONE prop:context=fern-care table:true}}', { delay: 20 })
-  await saveBlock(page)
+  await seedSearchBlocks(page, [
+    { content: '{{query state:DONE prop:context=fern-care table:true}}' },
+    ...ferns('DONE'),
+  ])
+  await openPage(page, 'Projects')
   const boxes = page.getByTestId('query-result').getByRole('row').getByTestId('task-marker')
   await expect(boxes).toHaveCount(3)
   await boxes.first().focus()
   for (const left of [2, 1]) {
-    await page.keyboard.press('Space')
-    await expect(boxes).toHaveCount(left)
+    await tickAway(page, boxes, left)
     await expect(boxes.first()).toBeFocused()
   }
 })
@@ -182,7 +201,7 @@ test('a date set in the Tasks panel’s menu comes back with Undo, and the task�
   await expect(onPage.locator('time')).toHaveText('Today')
 })
 
-test('a click on a priority in the Agenda goes to the next, and Undo takes each back @journal', async ({
+test('a click on a priority in the Agenda goes to the next and never to none, and Undo takes each back @journal', async ({
   page,
 }) => {
   const [id] = (await seedSearchBlocks(page, [
@@ -194,32 +213,39 @@ test('a click on a priority in the Agenda goes to the next, and Undo takes each 
   const row = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
 
   await row.getByTestId('priority-badge').dblclick()
-  await expect(toast(page, `“${TASK}” has no priority`)).toBeVisible()
-  await expect(row.getByTestId('priority-badge')).toHaveCount(0)
-  await undo(page, `“${TASK}” has no priority`)
+  await expect(toast(page, `“${TASK}” is priority 1`)).toBeVisible()
+  await expect(row.getByTestId('priority-badge')).toHaveText('P1')
+  await undo(page, `“${TASK}” is priority 1`)
   await expect(row.getByTestId('priority-badge')).toHaveText('P3')
   await undo(page, `“${TASK}” is priority 3`)
   await expect(row.getByTestId('priority-badge')).toHaveText('P2')
   expect(await priorityOf()).toBe('2')
 
-  // Stepped to none from the keyboard, the badge leaves the focus on its row.
-  await row.getByTestId('priority-badge').press('Enter')
-  await expect(row.getByTestId('priority-badge')).toHaveText('P3')
-  await row.getByTestId('priority-badge').press('Enter')
+  await row.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'No priority' }).click()
   await expect(row.getByTestId('priority-badge')).toHaveCount(0)
   await expect(row).toBeFocused()
+  await undo(page, `“${TASK}” has no priority`)
+  await expect(row.getByTestId('priority-badge')).toHaveText('P2')
 })
 
-test('a double-click ticks a task once, and Undo takes it back @journal', async ({ page }) => {
+test('a click ticks a task, and Undo takes it back; a double-click leaves it open @journal', async ({
+  page,
+}) => {
   const [id] = (await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])) as [string]
   await settleBackend(page)
   await navigateToView(page, 'Agenda')
   const row = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
 
-  await row.getByTestId('task-marker').dblclick()
+  await row.getByTestId('task-marker').click()
   await expect.poll(() => stateOf(page, id)).toBe('DONE')
   await expect(toast(page, `Done: “${TASK}”`)).toHaveCount(1)
   await undo(page, `Done: “${TASK}”`)
+  await expect(row.getByTestId('task-checkbox-todo')).toHaveCount(1)
+  expect(await stateOf(page, id)).toBe('TODO')
+
+  await row.getByTestId('task-marker').dblclick()
+  await expect(toast(page, `Open again: “${TASK}”`)).toBeVisible()
   await expect(row.getByTestId('task-checkbox-todo')).toHaveCount(1)
   expect(await stateOf(page, id)).toBe('TODO')
 })
@@ -234,7 +260,7 @@ test('a task on its tag’s page ticks there, and Undo takes it back @pages', as
 
   await row.getByTestId('task-marker').click()
   await expect(row.getByTestId('task-checkbox-done')).toHaveCount(1)
-  expect(await stateOf(page, id)).toBe('DONE')
+  await expect.poll(() => stateOf(page, id)).toBe('DONE')
   await undo(page, `Done: “${TASK}”`)
   await expect(row.getByTestId('task-checkbox-todo')).toHaveCount(1)
   expect(await stateOf(page, id)).toBe('TODO')
@@ -263,7 +289,7 @@ test('a task changes its priority on its tag’s page and its date in a query li
   const tagged = page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: TASK })
   await tagged.getByTestId('priority-badge').click()
   await expect(tagged.getByTestId('priority-badge')).toHaveText('P2')
-  expect((await read()).priority).toBe('2')
+  await expect.poll(async () => (await read()).priority).toBe('2')
   await undo(page, `“${TASK}” is priority 2`)
   await expect(tagged.getByTestId('priority-badge')).toHaveText('P1')
   expect((await read()).priority).toBe('1')
@@ -391,7 +417,7 @@ test('a board card’s checkbox moves it to the column of its state, and Undo br
       .getByRole('listitem')
       .filter({ hasText: TASK })
 
-  await card('TODO').getByTestId('task-marker').click()
+  await card('TODO').getByTestId('task-marker').press('Enter')
   await expect(card('DONE')).toHaveCount(1)
   await expect(card('TODO')).toHaveCount(0)
   expect(await stateOf(page, id)).toBe('DONE')
@@ -420,7 +446,7 @@ test('a query row in Page view ticks a task of the same page, and Undo takes it 
   await row.getByTestId('task-marker').click()
   await expect(row.getByTestId('task-checkbox-done')).toBeVisible()
   await expect(block.getByTestId('task-checkbox-done')).toBeVisible()
-  expect(await stateOf(page, id)).toBe('DONE')
+  await expect.poll(() => stateOf(page, id)).toBe('DONE')
 
   await undo(page, `Done: “${TASK}”`)
   await expect(row.getByTestId('task-checkbox-todo')).toBeVisible()

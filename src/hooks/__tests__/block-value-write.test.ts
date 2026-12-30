@@ -18,16 +18,17 @@ import {
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import {
-  cycleRowTaskPriority,
   moveTasks,
   moveToToday,
   recordBlockWrite,
   setRowTaskDates,
+  setRowTaskPriority,
   setRowTaskState,
   tagBlocks,
   untagBlock,
   writeBlockValue,
 } from '@/hooks/block-value-write'
+import { pressedRow } from '@/hooks/pressed-rows'
 import type { PlacedTask, RescheduleField, TaskDates } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import type { BlockRow, PageSubtree } from '@/lib/bindings'
@@ -194,7 +195,7 @@ describe('setRowTaskState', () => {
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
 
-  it('a repeating task the user keeps is not changed, and nothing is said', async () => {
+  it('a repeating task the user keeps is drawn as it was, and nothing is said', async () => {
     const before = task('TODO')
     dispatch('set_property', {
       blockId: BLOCK,
@@ -205,6 +206,7 @@ describe('setRowTaskState', () => {
     await answerRepeatCancel(null)
     await set
     expect(read().todo_state).toBe('TODO')
+    expect(pressedRow(BLOCK)?.todo_state).toBe('TODO')
     expect(vi.mocked(toast)).not.toHaveBeenCalled()
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
   })
@@ -295,7 +297,7 @@ describe('setRowTaskDates', () => {
     const saved = holdUndo(PAGE)
     await setRowTaskDates(task('TODO'), { due_date: LATER })
     saved()
-    await cycleRowTaskPriority(read())
+    await setRowTaskPriority(read(), '1')
     useUndoStore.getState().reanchorAfterRemoteOps(PAGE)
 
     const undo = vi.mocked(toast).mock.calls[0]?.[1]?.action as { onClick: () => void }
@@ -308,7 +310,7 @@ describe('setRowTaskDates', () => {
     const row = task('TODO')
     await setRowTaskDates(row, { due_date: LATER })
     const { undo } = shown()
-    await cycleRowTaskPriority(read())
+    await setRowTaskPriority(read(), '1')
     const later = latestUndoEntry(PAGE)
     expect(read().priority).toBe('1')
 
@@ -325,7 +327,7 @@ describe('setRowTaskDates', () => {
   it('says an Undo that was refused failed', async () => {
     await setRowTaskDates(task('TODO'), { due_date: LATER })
     const { undo } = shown()
-    await cycleRowTaskPriority(read())
+    await setRowTaskPriority(read(), '1')
     refuseInvoke(vi.mocked(invoke), ['undo_op'])
     undo()
     await vi.waitFor(() =>
@@ -493,16 +495,16 @@ describe('moveTasks', () => {
   })
 })
 
-describe('cycleRowTaskPriority', () => {
+describe('setRowTaskPriority', () => {
   it.each<[string | null, string | null, string]>([
     [null, '1', '“Submit report” is priority 1'],
     ['1', '2', '“Submit report” is priority 2'],
     ['3', null, '“Submit report” has no priority'],
-  ])('%s steps to %s and says so, and Undo puts it back', async (from, to, message) => {
+  ])('%s to %s says so, and Undo puts it back', async (from, to, message) => {
     const before = task('TODO')
     dispatch('set_priority', { blockId: BLOCK, level: from })
 
-    await cycleRowTaskPriority(before)
+    await setRowTaskPriority(before, to)
     expect(read().priority).toBe(to)
     const said = shown()
     expect(said.message).toBe(message)
@@ -512,16 +514,10 @@ describe('cycleRowTaskPriority', () => {
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
 
-  it('a second click before the row is drawn again steps on', async () => {
-    const before = task('TODO')
-    await Promise.all([cycleRowTaskPriority(before), cycleRowTaskPriority(before)])
-    expect(read().priority).toBe('2')
-  })
-
   it('says a refused write failed', async () => {
     const before = task('TODO')
     refuseInvoke(vi.mocked(invoke), ['set_property_batch'])
-    await cycleRowTaskPriority(before)
+    await setRowTaskPriority(before, '1')
     expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('blockTree.setPriorityFailed'))
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
@@ -594,7 +590,7 @@ describe('moveToToday', () => {
     expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
 
     // Its Undo takes it from under a later one.
-    await cycleRowTaskPriority(read())
+    await setRowTaskPriority(read(), '1')
     const later = latestUndoEntry(PAGE)
     reread.mockClear()
     undo()
@@ -810,7 +806,7 @@ it('a write and each way to take it back read the boards and inline queries agai
   vi.mocked(toast).mockClear()
   await setRowTaskDates(read(), { due_date: dayFromToday(0) })
   const { undo } = shown()
-  await cycleRowTaskPriority(read())
+  await setRowTaskPriority(read(), '1')
   rest()
   undo()
   await vi.waitFor(() => expect(reread()).toEqual([true, true, false]))
@@ -818,7 +814,7 @@ it('a write and each way to take it back read the boards and inline queries agai
 
 it.each<[string, (row: BlockRow) => Promise<unknown>]>([
   ['a state', (row) => setRowTaskState(row, 'DONE')],
-  ['a priority', cycleRowTaskPriority],
+  ['a priority', (row) => setRowTaskPriority(row, '1')],
   ['a date', (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
   ['*Move to today*', (row) => moveToToday([row])],
 ])('%s holds every undo from the click until it is a step', async (_what, write) => {
@@ -835,4 +831,23 @@ it.each<[string, (row: BlockRow) => Promise<unknown>]>([
   expect(useUndoStore.getState().pages.has(PAGE)).toBe(true)
   await writing
   expect(allUndoHolds()).toEqual([])
+})
+
+it('writeBlockValue writes the value and says what it was given to say', async () => {
+  const toasts = { done: t('common.empty'), failed: t('blockTree.setPriorityFailed') }
+  await writeBlockValue(task('TODO'), { value: 'DOING' }, toasts)
+  expect(read().todo_state).toBe('DOING')
+  expect(shown().message).toBe(toasts.done)
+})
+
+it.each<[string, (row: BlockRow) => Promise<unknown>]>([
+  ['a date', (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
+  ['*Move to today*', (row) => moveToToday([row])],
+])('a priority just pressed is drawn and held until %s moves the row', async (_what, move) => {
+  const row = task('TODO')
+  await setRowTaskPriority(row, '1')
+  expect(pressedRow(BLOCK)).toEqual({ priority: '1' })
+  const moving = move(row)
+  expect(pressedRow(BLOCK)).toBeUndefined()
+  await moving
 })

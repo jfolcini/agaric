@@ -134,7 +134,7 @@ test('a task in the table ticks there, and Undo takes it back @pages @editor', a
   const table = await openTag(page, 'book')
   await table.getByTestId('task-marker').click()
   await expect(table.getByTestId('task-checkbox-done')).toHaveCount(1)
-  expect(await stateOf()).toBe('DONE')
+  await expect.poll(stateOf).toBe('DONE')
   await undoToast(page, 'Done: “Return Dune”').click()
   await expect(table.getByTestId('task-checkbox-todo')).toHaveCount(1)
   expect(await stateOf()).toBe('TODO')

@@ -447,23 +447,24 @@ describe('useBlockMultiSelect after the selection changed', () => {
 })
 
 describe('useBlockMultiSelect click elsewhere', () => {
-  /** A view with a row and room beside it, and a menu outside of it. */
-  function view(): Record<'row' | 'empty' | 'menu', HTMLElement> {
+  /** A view with a row, a task's checkbox and room beside them, and a menu outside of it. */
+  function view(): Record<'row' | 'task' | 'empty' | 'menu', HTMLElement> {
     document.body.innerHTML = `<div id="main-content"><ul><li data-block-id="BLOCK_1"><i id="row"></i></li></ul>
-      <i id="empty"></i></div><i id="menu"></i>`
+      <ul><li><button id="task"></button></li></ul><i id="empty"></i></div><i id="menu"></i>`
     const get = (id: string) => document.getElementById(id) as HTMLElement
-    return { row: get('row'), empty: get('empty'), menu: get('menu') }
+    return { row: get('row'), task: get('task'), empty: get('empty'), menu: get('menu') }
   }
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('ends the selection, and one on a row or in a menu does not', () => {
+  it('ends the selection, and one on a row, a task’s checkbox or in a menu does not', () => {
     const at = view()
     const params = makeDefaultParams()
     renderHook(() => useBlockMultiSelect(params), { wrapper, container: at.menu })
 
     at.row.click()
+    at.task.click()
     at.menu.click()
     expect(params.clearSelected).not.toHaveBeenCalled()
     at.empty.click()

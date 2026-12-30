@@ -23,6 +23,7 @@ import { PageLink } from '@/components/pages/PageLink'
 import { Button } from '@/components/ui/button'
 import { SectionCount } from '@/components/ui/section-count'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
@@ -129,7 +130,8 @@ export function DonePanel({
     queryClient,
   )
 
-  const blocks = useMemo<BlockRow[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
+  const shown = useRowsInPlace(data, `${currentSpaceId}|${date}|${excludePageId}`)
+  const blocks = useMemo<BlockRow[]>(() => shown?.pages.flatMap((p) => p.items) ?? [], [shown])
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
@@ -210,7 +212,7 @@ export function DonePanel({
       const block = flatItems[idx]
       if (block) handleBlockClick(block)
     },
-    { homeEnd: true, pageUpDown: true, resetKey: date },
+    { homeEnd: true, pageUpDown: true, resetKey: date, rowKeys: flatItems.map((b) => b.id) },
   )
 
   // ── Virtualization ──────────────────────────────────────────────
