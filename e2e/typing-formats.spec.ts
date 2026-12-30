@@ -349,6 +349,29 @@ for (const mode of MODES) {
       await expectStored(page, mode, pageId, ['buy **milk** now'])
     })
 
+    test('Ctrl+B makes the word at the caret bold, Ctrl+\\ plain, and Ctrl+Alt+0 the line text', async ({
+      page,
+    }) => {
+      const pageId = await edit(page, mode, ['## buy *milk* now'])
+      for (let n = 0; n < 6; n += 1) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('Control+b')
+      await page.keyboard.type('l', PACE)
+      await expect.poll(() => backendTexts(page, pageId)).toEqual(['## buy ***millk*** now'])
+      await page.keyboard.press('Control+Backslash')
+      await page.keyboard.press('Control+Alt+Digit0')
+      await expectStored(page, mode, pageId, ['buy millk now'])
+    })
+
+    test('[] is a task and 1) a number', async ({ page }) => {
+      const pageId = await editEmpty(page, mode)
+      await page.keyboard.type('[] call', PACE)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('1) write', PACE)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => kinds(page, pageId)).toEqual([task('call'), ordered('write')])
+    })
+
     test('- [ ] is a task and Enter goes on with a task', async ({ page }) => {
       const pageId = await editEmpty(page, mode)
       await page.keyboard.type('- [ ] call', PACE)
