@@ -14,7 +14,7 @@
 import { format } from 'date-fns'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getMaxJournalDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
+import { MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { type JournalMode, parseISODate, useJournalStore } from '@/stores/journal'
 
 beforeEach(() => {
@@ -211,10 +211,18 @@ describe('journal store', () => {
       expect(stepped(mode, from, 1)).toBe('2025-01-15')
     })
 
-    it('stops at the ends of the journal', () => {
-      const last = getMaxJournalDate()
-      expect(stepped('monthly', last, 1)).toBe(format(last, 'yyyy-MM-dd'))
-      expect(stepped('daily', MIN_JOURNAL_DATE, -1)).toBe(format(MIN_JOURNAL_DATE, 'yyyy-MM-dd'))
+    it('stops on the first and the last day of the journal, at any hour', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(new Date(2026, 5, 10, 12))
+        expect(stepped('monthly', new Date(2027, 5, 10, 9), 1)).toBe('2027-06-10')
+        expect(stepped('daily', new Date(2027, 5, 9, 15), 1)).toBe('2027-06-10')
+        const noon = new Date(MIN_JOURNAL_DATE)
+        noon.setHours(12)
+        expect(stepped('daily', noon, -1)).toBe(format(MIN_JOURNAL_DATE, 'yyyy-MM-dd'))
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 
@@ -241,8 +249,47 @@ describe('journal store', () => {
       expect(state.caretInBlankToday).toBe(true)
     })
 
-    it.each(['weekly', 'monthly'] as const)('%s keeps the mode and scrolls to today', (mode) => {
-      useJournalStore.setState({ mode })
+    it.each([
+      ['weekly', new Date(2026, 5, 8)],
+      ['monthly', new Date(2026, 5, 30)],
+    ] as const)('%s with today in it goes on to the day', (mode, currentDate) => {
+      useJournalStore.setState({ mode, currentDate })
+      useJournalStore.getState().goToToday()
+
+      const state = useJournalStore.getState()
+      expect(state.mode).toBe('daily')
+      expect(state.currentDate).toEqual(today)
+      expect(state.caretInBlankToday).toBe(true)
+    })
+
+    // The pane is from 50 to 650 px.
+    it.each([
+      [20, 'weekly'],
+      [600, 'weekly'],
+      [50, 'daily'],
+      [500, 'daily'],
+    ])("in today's week, its name %i px down the screen, Today leaves %s", (top, mode) => {
+      const rect = (el: Element, box: Partial<DOMRect>) => {
+        el.getBoundingClientRect = () => box as DOMRect
+      }
+      document.body.innerHTML =
+        '<main data-slot="main-content"><section id="journal-2026-06-10"><h2></h2></section></main>'
+      rect(document.querySelector('main') as Element, { top: 50, bottom: 650 })
+      rect(document.querySelector('h2') as Element, { top })
+      useJournalStore.setState({ mode: 'weekly', currentDate: today })
+      useJournalStore.getState().goToToday()
+      document.body.replaceChildren()
+
+      const state = useJournalStore.getState()
+      expect(state.mode).toBe(mode)
+      expect(state.scrollToDate).toBe(mode === 'weekly' ? '2026-06-10' : null)
+    })
+
+    it.each([
+      ['weekly', new Date(2026, 5, 7)],
+      ['monthly', new Date(2026, 4, 31)],
+    ] as const)('%s elsewhere keeps the mode and scrolls to today', (mode, currentDate) => {
+      useJournalStore.setState({ mode, currentDate })
       useJournalStore.getState().goToToday()
 
       const state = useJournalStore.getState()

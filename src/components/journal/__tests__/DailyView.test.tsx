@@ -4,7 +4,7 @@
  * Validates:
  *  1. Renders a single DaySection with correct props
  *  2. Passes entry, onNavigateToPage, and onAddBlock through
- *  3. DaySection receives headingLevel="h2", hideHeading, mode="daily"
+ *  3. DaySection receives hideHeading, mode="daily"
  *  4. Has no a11y violations
  */
 
@@ -29,7 +29,6 @@ vi.mock('@/components/journal/DaySection', () => ({
       <section
         data-testid="day-section"
         data-date={entry.dateStr}
-        data-heading-level={props['headingLevel'] as string}
         data-hide-heading={String(props['hideHeading'])}
         data-mode={props['mode'] as string}
         aria-label={`Journal for ${entry.displayDate}`}
@@ -98,7 +97,6 @@ describe('DailyView', () => {
 
     render(<DailyView entry={ENTRY} onNavigateToPage={onNavigateToPage} onAddBlock={onAddBlock} />)
 
-    expect(screen.getByTestId('day-section')).toHaveAttribute('data-heading-level', 'h2')
     expect(screen.getByTestId('day-section')).toHaveAttribute('data-hide-heading', 'true')
     expect(screen.getByTestId('day-section')).toHaveAttribute('data-mode', 'daily')
     expect(screen.getByTestId('day-section')).toHaveAttribute('data-date', '2025-01-15')

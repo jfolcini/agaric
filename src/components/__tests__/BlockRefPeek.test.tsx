@@ -7,6 +7,7 @@
  * layout-dependent and happy-dom has no layout.
  */
 
+import { computePosition } from '@floating-ui/dom'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -222,6 +223,37 @@ describe('BlockRefPeek', () => {
     expect(chip).toHaveFocus()
   })
 
+  it('keeps the focus on the chip when new content lands as Escape is pressed', async () => {
+    const user = setupUser()
+    render(<Chips ids={[TARGET]} />)
+    const chip = chipFor(TARGET)
+    chip.focus()
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    const peek = await screen.findByTestId('ref-peek')
+    await waitFor(() => {
+      expect(peek).toHaveFocus()
+    })
+    await within(peek).findByRole('button', { name: 'Open' })
+
+    // The peek is placed again for its new content, and Escape comes in the same frame.
+    let place = () => {}
+    const placed = new Promise((resolve) => (place = () => resolve({ x: 60, y: 130 })))
+    vi.mocked(computePosition).mockReturnValueOnce(placed as never)
+    stubBackend({ refCount: 4 })
+    await act(async () => invalidateDomains(['structure']))
+    const again = new MutationObserver(() => {
+      again.disconnect()
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    })
+    again.observe(peek, { attributes: true, attributeFilter: ['style'] })
+    place()
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('ref-peek')).not.toBeInTheDocument()
+    })
+    expect(chip).toHaveFocus()
+  })
+
   // The app shell's `closeOverlays` handler consumes Escape and
   // broadcasts `CLOSE_ALL_OVERLAYS_EVENT` instead. Registering the stand-in
   // BEFORE the peek is what makes `defaultPrevented` swallow the raw key, so
@@ -319,7 +351,6 @@ describe('BlockRefPeek', () => {
   // bottom of the window while 40 px tall grows past the viewport when the
   // payload lands, so the placement has to run again with the full box.
   it('re-places itself once the payload lands', async () => {
-    const { computePosition } = await import('@floating-ui/dom')
     vi.mocked(computePosition).mockClear()
     const user = setupUser()
     render(<Chips ids={[TARGET]} />)
@@ -602,7 +633,6 @@ describe('BlockRefPeek', () => {
     it('stays visible, and keeps its name, when the blocks land and re-place it', async () => {
       // Every placement after the first never resolves: the payload landing
       // re-places the peek, and that gap must not hide an already-shown peek.
-      const { computePosition } = await import('@floating-ui/dom')
       vi.mocked(computePosition)
         .mockResolvedValueOnce({ x: 50, y: 120 } as never)
         .mockReturnValue(new Promise(() => {}))

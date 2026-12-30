@@ -2600,7 +2600,16 @@ export const blocksHandlers = {
       opRefs,
     )
     const under = { parent_id: pageId, page_id: pageId }
-    const slot = liveChildren(pageId).length
+    // Above a last line that nothing is on, as `blank_last_line`.
+    const lines = liveChildren(pageId)
+    const last = lines.at(-1)
+    const isBlank =
+      last !== undefined &&
+      ((last['content'] as string | null) ?? '').trim() === '' &&
+      last['todo_state'] == null &&
+      liveChildren(last['id'] as string).length === 0 &&
+      ![...attachments.values()].some((file) => file['block_id'] === last['id'])
+    const slot = lines.length - (isBlank ? 1 : 0)
     const rows = writePasted(under, planned, names.contents, false, slot, opRefs)
     return {
       page: { ...(blocks.get(pageId) as Record<string, unknown>) },

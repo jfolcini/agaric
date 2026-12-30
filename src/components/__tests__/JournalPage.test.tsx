@@ -1036,6 +1036,11 @@ describe('JournalPage', () => {
   // ── Clickable day titles ─────────────────────────────────────────────
 
   describe('clickable day titles', () => {
+    const dayButtons = () =>
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .flatMap((heading) => within(heading).queryAllByRole('button'))
+
     it('day headings in weekly view are clickable buttons', async () => {
       const user = userEvent.setup()
       mockEmptyResponses()
@@ -1045,8 +1050,7 @@ describe('JournalPage', () => {
       })
       const weekTab = screen.getByRole('tab', { name: /weekly view/i })
       await user.click(weekTab)
-      const dayButtons = screen.getAllByRole('button', { name: /go to daily view for/i })
-      expect(dayButtons).toHaveLength(7)
+      expect(dayButtons()).toHaveLength(7)
     })
 
     it('clicking a day title in weekly view navigates to daily mode', async () => {
@@ -1058,8 +1062,7 @@ describe('JournalPage', () => {
       })
       const weekTab = screen.getByRole('tab', { name: /weekly view/i })
       await user.click(weekTab)
-      const dayButtons = screen.getAllByRole('button', { name: /go to daily view for/i })
-      await user.click(dayButtons[0] as HTMLElement)
+      await user.click(dayButtons()[0] as HTMLElement)
       expect(screen.getByRole('tab', { name: /daily view/i })).toHaveAttribute(
         'aria-selected',
         'true',
@@ -1085,7 +1088,7 @@ describe('JournalPage', () => {
       await waitFor(() => {
         expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
       })
-      expect(screen.queryAllByRole('button', { name: /go to daily view for/i })).toHaveLength(0)
+      expect(dayButtons()).toHaveLength(0)
     })
   })
 

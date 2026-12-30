@@ -56,8 +56,18 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
     mockInvokeCommands({
       count_agenda_batch_by_source: () => ({}),
       list_journal_pages_in_range: () => [],
+      get_properties: () => [],
+      list_tags_for_block: () => [],
       query_by_property: () => emptyPage,
       list_template_page_ids_in_space: () => [],
+      first_child_for_blocks: (args) =>
+        Object.fromEntries(
+          (args['blockIds'] as string[]).map((id) => [
+            id,
+            makeBlockRow({ id, content: 'Written' }),
+          ]),
+        ),
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
       ...handlers,
     }),
   )
@@ -240,9 +250,6 @@ describe('JournalCalendarDropdown', () => {
     expect(screen.getByTestId('mock-calendar').className).not.toContain('opacity-70')
   })
 
-  // `highlightedDays` used to arrive as a prop computed by each caller
-  // off `currentDate`, which cannot follow the month the user pages to. The
-  // dropdown now derives them itself from the DISPLAYED month's range.
   it('derives highlighted days from the journal-page fetch and passes them as modifiers', async () => {
     seedSpace()
     stubInvoke({
@@ -257,6 +264,24 @@ describe('JournalCalendarDropdown', () => {
     await waitFor(() => {
       expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-content', '2')
     })
+  })
+
+  it('marks no day that nothing is written on', async () => {
+    seedSpace()
+    stubInvoke({
+      list_journal_pages_in_range: () => [
+        makePage({ id: 'P1', content: '2025-06-10' }),
+        makePage({ id: 'P2', content: '2025-06-20' }),
+      ],
+      first_child_for_blocks: () => ({
+        P1: makeBlockRow({ id: 'L1', content: 'Written' }),
+        P2: makeBlockRow({ id: 'L2', content: '' }),
+      }),
+    })
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
+    await waitFor(() =>
+      expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-content', '1'),
+    )
   })
 
   it('marks an open task with two dates under one day, as the lists do', async () => {

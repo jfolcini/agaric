@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use agaric_core::base64_bytes::Base64Bytes;
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::BlockId;
 use agaric_engine::block_ops::{create_block_in_space, create_block_in_tx, set_property_in_tx};
 use agaric_store::pagination::BlockRow;
@@ -88,7 +88,9 @@ pub struct AddMeetingRequest {
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct MeetingResult {
     pub page_id: BlockId,
-    pub recording_block_id: BlockId,
+    /// The block the files are on. A new meeting with a template and nothing to
+    /// put on one has none, unless the template marks it.
+    pub recording_block_id: Option<BlockId>,
     /// The block linking the page, for a new meeting.
     pub link_block_id: Option<BlockId>,
     /// The audio, then the transcript, then the summary, those given.
@@ -376,15 +378,16 @@ async fn add_meeting_in_tx(
         materializer,
         &space_id,
         req.target,
+        req.summary.is_some() || !written.is_empty(),
     ))
     .await?;
-    let mut tx = match req.summary {
-        Some(MeetingSummary::Text(text)) => {
+    let mut tx = match (req.summary, &recording) {
+        (Some(MeetingSummary::Text(text)), Some(recording)) => {
             Box::pin(write_summary_above_in_tx(
                 tx,
                 device_id,
                 materializer,
-                &recording,
+                recording,
                 &text,
             ))
             .await?
@@ -392,37 +395,41 @@ async fn add_meeting_in_tx(
         _ => tx,
     };
     let mut attachments = Vec::with_capacity(written.len());
-    for file in written {
-        let row = persist_attachment_in_tx(
-            &mut tx,
-            materializer,
-            device_id,
-            app_data_dir,
-            recording.id.clone(),
-            file.stored,
-        )
-        .await?;
-        attachments.push(row);
+    if let Some(recording) = &recording {
+        for file in written {
+            let row = persist_attachment_in_tx(
+                &mut tx,
+                materializer,
+                device_id,
+                app_data_dir,
+                recording.id.clone(),
+                file.stored,
+            )
+            .await?;
+            attachments.push(row);
+        }
     }
     crate::commands::ensure_batch_within_cap("ops", tx.pending_len())?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(MeetingResult {
         page_id,
-        recording_block_id: recording.id,
+        recording_block_id: recording.map(|block| block.id),
         link_block_id,
         attachments,
     })
 }
 
 /// The meeting page, its recording block and the linking block `target`
-/// names, creating a new meeting's.
+/// names, creating a new meeting's, `has_recording` when there is something for
+/// its recording block.
 async fn resolve_target_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
     materializer: &Materializer,
     space_id: &str,
     target: MeetingTarget,
-) -> Result<(BlockId, BlockRow, Option<BlockId>), AppError> {
+    has_recording: bool,
+) -> Result<(BlockId, Option<BlockRow>, Option<BlockId>), AppError> {
     match target {
         MeetingTarget::New {
             title,
@@ -430,7 +437,7 @@ async fn resolve_target_in_tx(
             template_id,
             link,
         } => {
-            let (page_id, recording) = Box::pin(create_meeting_page_in_tx(
+            let (page_id, copied) = Box::pin(create_meeting_page_in_tx(
                 tx,
                 device_id,
                 materializer,
@@ -438,6 +445,15 @@ async fn resolve_target_in_tx(
                 &title,
                 date,
                 template_id.as_ref(),
+            ))
+            .await?;
+            let recording = Box::pin(meeting_recording_block_in_tx(
+                tx,
+                device_id,
+                materializer,
+                &page_id,
+                copied,
+                has_recording,
             ))
             .await?;
             let link_block = Box::pin(link_meeting_in_tx(
@@ -454,7 +470,7 @@ async fn resolve_target_in_tx(
         MeetingTarget::Block(block_id) => {
             let block = require_block_in_space_in_tx(tx, &block_id, space_id).await?;
             let page_id = block.page_id.clone().unwrap_or_else(|| block.id.clone());
-            Ok((page_id, block, None))
+            Ok((page_id, Some(block), None))
         }
         MeetingTarget::Page(page_id) => {
             let page = require_block_in_space_in_tx(tx, &page_id, space_id).await?;
@@ -465,14 +481,14 @@ async fn resolve_target_in_tx(
             }
             let recording =
                 page_recording_block_in_tx(tx, device_id, materializer, &page_id).await?;
-            Ok((page_id, recording, None))
+            Ok((page_id, Some(recording), None))
         }
     }
 }
 
 /// Create the meeting page `<title> <date>` in `space_id`, tagged
 /// [`MEETING_TAG`] with `meeting_date`, with `template_id` copied under it.
-/// Returns the page and its recording block.
+/// Returns the page and the blocks copied.
 async fn create_meeting_page_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
@@ -481,7 +497,7 @@ async fn create_meeting_page_in_tx(
     title: &str,
     date: NaiveDate,
     template_id: Option<&BlockId>,
-) -> Result<(BlockId, BlockRow), AppError> {
+) -> Result<(BlockId, Vec<BlockRow>), AppError> {
     let title = match title.trim() {
         "" => DEFAULT_MEETING_TITLE,
         trimmed => trimmed,
@@ -497,10 +513,13 @@ async fn create_meeting_page_in_tx(
         .await?
         .is_some()
     {
-        return Err(AppError::validation(format!(
-            "a page named '{page_title}' already exists in the space; add the files to it \
-             instead"
-        )));
+        return Err(AppError::validation_coded(
+            ValidationCode::DuplicatePageTitle,
+            format!(
+                "a page named '{page_title}' already exists in the space; add the files to it \
+                 instead"
+            ),
+        ));
     }
     if let Some(template_id) = template_id {
         require_template_in_tx(tx, template_id, space_id).await?;
@@ -530,13 +549,29 @@ async fn create_meeting_page_in_tx(
         }
         None => Vec::new(),
     };
-    let recording = match copied.into_iter().find(|block| {
+    Ok((page, copied))
+}
+
+/// The recording block of the new meeting `page`: the one of the template's lines
+/// `copied` that marks it, else a new one at the top. A page with those lines and
+/// neither a mark nor `has_recording` gets none.
+async fn meeting_recording_block_in_tx(
+    tx: &mut CommandTx,
+    device_id: &str,
+    materializer: &Materializer,
+    page: &BlockId,
+    copied: Vec<BlockRow>,
+    has_recording: bool,
+) -> Result<Option<BlockRow>, AppError> {
+    let has_lines = !copied.is_empty();
+    let mark = copied.into_iter().find(|block| {
         block
             .content
             .as_deref()
             .is_some_and(is_recording_placeholder)
-    }) {
-        Some(placeholder) => {
+    });
+    Ok(match mark {
+        Some(placeholder) => Some(
             crate::commands::blocks::crud::edit_block_in_tx(
                 tx,
                 materializer.loro_state(),
@@ -545,11 +580,11 @@ async fn create_meeting_page_in_tx(
                 String::new(),
                 None,
             )
-            .await?
-        }
-        None => new_recording_block_in_tx(tx, device_id, materializer, &page).await?,
-    };
-    Ok((page, recording))
+            .await?,
+        ),
+        None if has_lines && !has_recording => None,
+        None => Some(new_recording_block_in_tx(tx, device_id, materializer, page).await?),
+    })
 }
 
 /// The page `page_title` in `space_id`, with `meeting_date` = `day` and the
@@ -781,6 +816,7 @@ async fn link_meeting_in_tx(
                 ),
             )
             .await?;
+            let slot = crate::commands::journal::blank_last_line(&mut ***tx, &journal.id).await?;
             let (block, op) = create_block_in_tx(
                 tx,
                 state,
@@ -788,7 +824,7 @@ async fn link_meeting_in_tx(
                 "content".into(),
                 page_link,
                 Some(journal.id.as_str().to_owned()),
-                None,
+                slot,
                 None,
             )
             .await?;
