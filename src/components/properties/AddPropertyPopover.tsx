@@ -39,7 +39,9 @@ import {
   formatPropertyName,
   matchesPropertyName,
   selectOptionsJson,
+  VALUE_TYPES,
   valueTypeLabel,
+  valueTypeName,
 } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -286,14 +288,11 @@ export function AddPropertyPopover({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="text">{t('pageProperty.textType')}</SelectItem>
-              <SelectItem value="number">{t('pageProperty.numberType')}</SelectItem>
-              <SelectItem value="date">{t('pageProperty.dateType')}</SelectItem>
-              <SelectItem value="datetime">{t('pageProperty.datetimeType')}</SelectItem>
-              <SelectItem value="select">{t('pageProperty.selectType')}</SelectItem>
-              <SelectItem value="ref">{t('pageProperty.refType')}</SelectItem>
-              <SelectItem value="boolean">{t('pageProperty.booleanType')}</SelectItem>
-              <SelectItem value="url">{t('pageProperty.urlType')}</SelectItem>
+              {VALUE_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {valueTypeName(type, t)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           {newDefType === 'select' && (

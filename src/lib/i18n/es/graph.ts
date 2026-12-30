@@ -12,7 +12,7 @@ export const graph: Record<string, string> = {
   'graph.tagsLoadFailed': 'No se han podido cargar las etiquetas del filtro',
   'graph.title': 'Relaciones entre páginas',
   'graph.keyboardHint':
-    'Usa Tab para entrar en el grafo y, después, las teclas de flecha o escribe un nombre para moverte entre nodos. Space o un clic selecciona un nodo; Enter o un segundo clic abre su página; Escape quita la selección.',
+    'Usa Tab para entrar en el grafo y, después, las teclas de flecha o escribe un nombre para moverte entre nodos. Espacio o un clic selecciona un nodo; Intro o un segundo clic abre su página; Esc quita la selección.',
   'graph.selected': 'Se ha seleccionado "{{page}}"',
   'graph.zoomIn': 'Acercar',
   'graph.zoomOut': 'Alejar',

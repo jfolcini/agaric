@@ -76,10 +76,10 @@ export function cardAt(store: CanvasStore, p: Point): string | null {
 
 /**
  * End `gesture`, begun on card `source`, by storing a default connector from it to card `target`
- * as one write and one undo step (`commit.ts`), resolving whether the write was saved. Null, with
- * the gesture cancelled and nothing sent, where `connected` adds none: no target, the source
- * itself, or a card it already runs to. The dot's drop and the card menu's *Connect to…* both
- * connect through it.
+ * as one write and one undo step (`commit.ts`), and selecting it; resolves whether the write was
+ * saved. Null, with the gesture cancelled and nothing sent, where `connected` adds none: no target,
+ * the source itself, or a card it already runs to. The dot's drop and the card menu's *Connect to…*
+ * both connect through it.
  */
 export function storeConnector(
   store: CanvasStore,
@@ -95,6 +95,7 @@ export function storeConnector(
     return null
   }
   store.place([next])
+  if (target !== null) store.selectEdge({ source, target })
   return commitGesture(store, pageId, gesture, 'canvas.connectFailed')
 }
 
@@ -157,8 +158,8 @@ export function useConnectSession(
       if (previewRef.current) previewRef.current.hidden = true
       if (commit && session.drop !== null) createConnected(session.cardId, session.drop)
       const target = commit ? session.target : null
-      void storeConnector(store, pageId, session.gesture, session.cardId, target)
-      if (target !== null) store.selectEdge({ source: session.cardId, target })
+      const saving = storeConnector(store, pageId, session.gesture, session.cardId, target)
+      if (saving === null && target !== null) store.selectEdge({ source: session.cardId, target })
     },
   }
 }

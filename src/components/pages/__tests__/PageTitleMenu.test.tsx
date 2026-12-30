@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
+import { PageTitleMenu, pasteIntoTitle } from '@/components/pages/PageTitleMenu'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { readPlainText, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
@@ -106,6 +106,23 @@ describe('PageTitleMenu', () => {
     await waitFor(() =>
       expect(execCommand).toHaveBeenCalledExactlyOnceWith('insertText', false, 'to old Rome'),
     )
+  })
+
+  // WebKit undoes a paste with the words typed before it, unless the selection was set anew.
+  it('selects the text again before it pastes over it, and pastes where nothing is selected', () => {
+    renderTitle(0, 4)
+    const cleared = vi.spyOn(Selection.prototype, 'removeAllRanges')
+    onTestFinished(() => cleared.mockRestore())
+    execCommand.mockImplementationOnce(() => expect(selectedText()).toBe('Trip'))
+    pasteIntoTitle('Rome')
+    expect(cleared).toHaveBeenCalledOnce()
+
+    getSelection()?.removeAllRanges()
+    pasteIntoTitle('Oslo')
+    const none = vi.spyOn(window, 'getSelection').mockReturnValue(null)
+    onTestFinished(() => none.mockRestore())
+    pasteIntoTitle('Bonn')
+    expect(execCommand.mock.calls.map(([, , text]) => text)).toEqual(['Rome', 'Oslo', 'Bonn'])
   })
 
   it('pastes nothing when the clipboard holds no text', async () => {
