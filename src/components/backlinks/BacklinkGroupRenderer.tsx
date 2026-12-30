@@ -27,6 +27,7 @@ import {
   CollapsibleGroupList,
   GROUP_HEADER_CLASS,
   GROUP_LIST_CLASS,
+  REFERENCE_TEXT_CLASS,
 } from '@/components/common/CollapsibleGroupList'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
@@ -203,7 +204,7 @@ function BacklinkRowInner({
         ? // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
           renderRichContent(block.content, {
             interactive: true,
-            // The row is one clamped `truncate` line.
+            // The row is one run of text, clamped to two lines.
             inline: true,
             onTagClick: (id) => onTagClickRef.current(id),
             resolveBlockTitle: (id) => resolveBlockTitleRef.current(id),
@@ -246,7 +247,7 @@ function BacklinkRowInner({
       // (pointing at this row's `id`) plus aria-current here.
       aria-current={isFocused ? true : undefined}
       className={cn(
-        'linked-reference-item flex flex-wrap items-center gap-3 border-b py-1.5 px-2 cursor-pointer hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3',
+        'linked-reference-item flex flex-wrap items-center gap-3 border-b py-1.5 px-2 cursor-pointer hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)',
         hasTaskMarks(block) && 'two-line:items-start',
         isLast === undefined ? 'last:border-b-0' : isLast && 'border-b-0',
       )}
@@ -297,7 +298,8 @@ function BacklinkRowInner({
           id={textId}
           className={cn(
             ROW_TEXT_CLASS,
-            'linked-reference-item-text text-block-sm truncate bidi-plaintext',
+            REFERENCE_TEXT_CLASS,
+            'linked-reference-item-text text-block-sm',
           )}
         >
           {richContent}

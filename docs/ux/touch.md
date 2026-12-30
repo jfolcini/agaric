@@ -9,7 +9,7 @@
   The desktop Tauri app is never touch, since WebKitGTK reports a coarse pointer for a mouse (#1236); the Android app always is; a plain browser is when its pointer is coarse and it has touch points.
   `useIsTouch` returns it, and CSS reads the same answer through `<html data-touch>` and the `coarse` variant (`coarse:` in a class, `@variant coarse` in `index.css`).
   Use it, not `@media (pointer: coarse)`.
-  The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops) and `--phone-nav-h` (what the bottom bar takes of the screen's foot; 0 where there is none).
+  The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops, except in a window the keyboard leaves under 300 px of: there it takes the whole height, the `short` variant) and `--phone-nav-h` (what the bottom bar takes of the screen's foot; 0 where there is none).
   A block's text has no fixed height: `--block-pad`, 10 px above and below it on touch, makes one line a 44 px target and leaves the same room under a line that wrapped as under a short one.
 - **The phone's top bar** (`AppHeader` in `App.tsx`, #7609) names the view, or holds the journal's controls.
   A view adds its own controls through `HeaderBar`, a portal into the bar's `HeaderBarSlot`: a journal day its bookmark and ⋮, an open page also its name while its title is off the screen.

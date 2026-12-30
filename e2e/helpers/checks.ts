@@ -416,12 +416,10 @@ export async function hits44(el: Locator): Promise<boolean[]> {
 }
 
 export async function expect44(el: Locator, name: string): Promise<void> {
-  expect(await hits44(el), `${name}: left, right, top, bottom of a 44 px box`).toEqual([
-    true,
-    true,
-    true,
-    true,
-  ])
+  // A menu that is still closing covers what it opened over.
+  await expect
+    .poll(() => hits44(el), `${name}: left, right, top, bottom of a 44 px box`)
+    .toEqual([true, true, true, true])
 }
 
 /** The id of what scrolls `list`: `main-content` when that is the page. */

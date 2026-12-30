@@ -1,17 +1,18 @@
 /**
  * PageModeSlot — where `PageEditor` or `DayPageEditor` shows page mode: the editor,
- * loaded on first use so TipTap stays off the startup path.
+ * loaded once the app is idle so TipTap stays off the startup path.
  */
 
 import type React from 'react'
-import { lazy, Suspense, use } from 'react'
+import { Suspense, use } from 'react'
 
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ShownContext } from '@/editor/page-mode/ModeSwap'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { lazyPart } from '@/lib/lazy-with-preload'
 
-const LazyPageModeEditor = lazy(() =>
+const LazyPageModeEditor = lazyPart(() =>
   import('@/editor/page-mode/PageModeEditor').then((m) => ({ default: m.PageModeEditor })),
 )
 

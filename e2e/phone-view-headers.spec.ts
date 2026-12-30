@@ -122,7 +122,14 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()
 
-    expect(await scrollMainToEnd(page)).toBeGreaterThan(0)
+    // The list scrolls, and the page around it does not.
+    expect(await scrollMainToEnd(page)).toBe(0)
+    const list = page.locator('.page-browser-list [data-slot="scroll-area-viewport"]')
+    const scrolled = await list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+      return el.scrollTop
+    })
+    expect(scrolled).toBeGreaterThan(0)
     const bar = await barBottom(page)
     // The row is as tall as its 44 px ghost ⋮; the 36 px search is centred in it.
     const more = header.getByRole('button', { name: 'More Pages options', exact: true })
