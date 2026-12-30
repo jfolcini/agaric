@@ -437,6 +437,48 @@ async fn cut_blocks_pasted_over_a_parents_whole_text_take_the_text_out() {
     assert_eq!(lines(&pool, &page).await, ["a", "", "  kid"]);
 }
 
+/// Pasted over the whole text of a block with children, a copied list takes that
+/// text's place in one edit, so the block's history shows no blank version.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_list_pasted_over_a_parents_whole_text_edits_it_once() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Page").await;
+    let anchor = dup_child(&pool, &mat, &page, "old").await;
+    dup_child(&pool, &mat, &anchor, "kid").await;
+    settle(&mat).await;
+
+    let splice = PasteSplice {
+        before: String::new(),
+        after: String::new(),
+        remaining: Some(String::new()),
+    };
+    paste_blocks_inner(
+        &pool,
+        DEV,
+        &mat,
+        anchor.clone(),
+        paste_text("- a\n- b"),
+        Some(splice),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(
+        lines(&pool, &page).await,
+        ["(bullet) a", "  kid", "(bullet) b"]
+    );
+    let edits: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM op_log WHERE op_type = 'edit_block' AND block_id = ?",
+    )
+    .bind(anchor.as_str())
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(edits, 1);
+}
+
 /// Pasted over the whole text of a block with no children, cut blocks take its
 /// place, and it is in the Trash with that text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
