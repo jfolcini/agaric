@@ -208,8 +208,9 @@ describe('SidePane — opening and closing', () => {
   })
 
   it('the divider widens and narrows the pane by arrow key, within its limits', async () => {
+    localStorage.removeItem('agaric:sidePaneShare')
     const user = userEvent.setup()
-    renderShell()
+    const { unmount } = renderShell()
     await openInPane(user, 'PANE_PAGE')
     const divider = screen.getByRole('separator', { name: 'Resize side pane' })
     expect(divider).toHaveAttribute('aria-valuenow', '35')
@@ -224,6 +225,12 @@ describe('SidePane — opening and closing', () => {
 
     await user.keyboard('{ArrowLeft>25/}')
     expect(divider).toHaveAttribute('aria-valuenow', '60')
+
+    // The next start opens it as wide.
+    unmount()
+    renderShell()
+    await openInPane(user, 'PANE_PAGE')
+    expect(screen.getByRole('complementary')).toHaveStyle({ width: '60%' })
   })
 })
 
