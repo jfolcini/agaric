@@ -155,6 +155,17 @@ describe('a paste of files', () => {
     ])
   })
 
+  it('says nothing over the title, which takes no files', async () => {
+    outside.files = [{ name: 'folder', size_bytes: 0, bytes: null }]
+    editor.className = 'page-header'
+    editor.innerHTML = '<div id="title"></div>'
+    paste(editor.firstElementChild as Element, { 'text/uri-list': '' })
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(heard).toEqual([])
+  })
+
   it('is left alone after Ctrl+Shift+V, which wants the text', () => {
     editor.dispatchEvent(
       new KeyboardEvent('keydown', { bubbles: true, key: 'V', ctrlKey: true, shiftKey: true }),

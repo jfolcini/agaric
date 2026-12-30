@@ -77,6 +77,8 @@ async function pasteSelection(target: Element): Promise<void> {
 async function pasteFilesOr(text: string, target: Element): Promise<void> {
   try {
     const files = unwrap(await commands.readOutsideFiles(false))
+    // The page's title takes no files, so it has none to refuse.
+    if (files.length > 0 && target.closest('.page-header') !== null) return
     const data = files.length === 0 ? holdingText(text) : holding(files)
     if (data.types.length > 0) sendPaste(data, target)
   } catch (err) {
