@@ -6,15 +6,17 @@ Some properties are built in (and drive features like the agenda); the rest are 
 
 ## Value types
 
+The name in brackets is the type's name in files, which this page uses too.
+
 | Type | What you get |
 | --- | --- |
 | **Text** | Free text. |
 | **Number** | Plain integer or decimal; numeric sort. |
 | **Date** | A day, stored as `YYYY-MM-DD`. Its value is a button that opens the [date editor](journal-and-agenda.md#inline-date-editing): a field for typed words (`fri`, `3d`, `Apr 15`), quick picks and the calendar. |
-| **Date & time** | A moment: a day and a time to the minute, shown and edited in your device's time zone (see *Date and time* below). |
-| **Boolean** | Toggle. |
-| **Select** | Pick one of a fixed list of options, kept on the property's definition. |
-| **Ref** | Links to a page, picked from the page picker (it lists pages, not tags); renaming the page keeps the link. |
+| **Date and time** (`datetime`) | A moment: a day and a time to the minute, shown and edited in your device's time zone (see *Date and time* below). |
+| **Yes/no** (`boolean`) | A checkbox. |
+| **Choice** (`select`) | Pick one of a fixed list of options, kept on the property's definition. |
+| **Page** (`ref`) | Links to a page, picked from the page picker (it lists pages, not tags); renaming the page keeps the link. |
 | **URL** | A link, stored as text. Any value that is an `http`, `https` or `mailto` address, whatever its type, gets an open-link button on its chip. |
 
 Properties are defined once (key, type, optional select options, and a description of what the property is for); then you can set one on any block from the **Block properties** drawer, the slash menu, or by typing `key::` inline in the editor.
@@ -43,14 +45,14 @@ Built-in dates (`due_date`, `scheduled_date`, `meeting_date`) are always days, a
 ## Properties that hold several values
 
 A definition can **hold several values**: tick *Holds several values* when you create it (in Settings › Properties or any *Add property* menu).
-Its type is the type of each item, so a select that holds several values is a multi-select and a ref that holds several values is a list of pages; Settings shows it as e.g. *select · several values*.
+Its type is the type of each item, so a select that holds several values is a multi-select and a ref that holds several values is a list of pages; Settings shows it as e.g. *choice · several values*.
 Every type but boolean can hold several values, and a built-in key never does.
 A key that holds several values takes only a list, and a key of one value takes no list.
 A key with no definition takes a single value or a list.
 The app's own keys take no list, except a tag's suggested properties ([tags-and-links.md](tags-and-links.md#tags)).
 
 - **Editing.**
-  The Block properties drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box or a number (Enter or leaving the field adds what is typed, an item the list already holds is not added twice, and Escape drops it), a date, the select's options not yet in the list, or the page picker.
+  The Block properties drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box or a number (Enter or leaving the field adds what is typed, each part of a text between commas as an item of its own; an item the list already holds is not added twice, Escape drops what is typed, and Backspace in the empty field takes the last item away), a date, the select's options not yet in the list, or the page picker.
   Removing the last item removes the property.
   The inline chip shows the items, separated by commas, a ref's by their pages' titles.
 - **Typing it.**
@@ -136,21 +138,23 @@ Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as 
 
 ## The Property Drawer
 
-The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Properties* button, the block menu's *Properties...*, the `+N` pill on a block, or a click on a boolean or list chip.
+The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Properties* button, the block menu's *Properties...*, the `+N` pill on a block, or a click on a list chip.
 `/assignee`, `/location` and their *Custom…* open it with that field ready and the caret in it, any value it holds selected.
 It is a side sheet on the focused block, a bottom sheet on a phone.
 
 - The due and scheduled dates, when set, come first, each with a date field and a clear button.
 - Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, the date editor for a date, a date and a time for a date and time, the options for a select, item chips for a list, and a field for a number or text, saved on Enter or when you leave it.
   Escape puts back what the field held, and the next one closes the drawer (Android's Back saves what is typed); clearing the field removes the property.
+  The × of a row removes the property at once, and the message's *Undo* brings it back; a page's Properties works the same way.
   A number takes a comma or a point (`1,5` is 1.5), and what is not a number is refused with a message and the old value comes back.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
   Values the app keeps for itself, such as a bookmark's place, a page's icon or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
   A property of your own that was already called `icon` is the page's icon now: its value stays and is exported, and *Edit as Markdown* shows it.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type; `↑` and `↓` choose one, and `Enter` takes the marked one: the property of the name you typed, else the first match; on the name of one that is already there it adds nothing.
+- **Add property** searches the space's properties or creates a new one with a type; `↑` and `↓` choose one, and `Enter` takes the marked one: the property of the name you typed, else the first match, else *Create*, which goes on to the type; on the name of one that is already there it adds nothing.
   The caret then goes to the value of the property you added.
-  A ref's page picker takes the same keys, down to *Create*.
+  Nothing is written until you give the value, but for a yes or no, which starts as *No*.
+  A ref's page picker takes the same keys, down to *Create*; it lists the journal's days last.
   A name the app keeps for itself, such as `bookmark`, is not offered.
   A page's Properties and a tag's *Properties for tagged blocks* have the same menu.
 
@@ -167,7 +171,9 @@ Set properties appear as chips on the block:
   A key the block already has is refused as a new name, so no value is overwritten.
 - Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today, neutral once the task is finished or cancelled) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).
 - A ref chip shows its target's current title (a rename shows at once); clicking the title opens the target.
-  A boolean chip says *Yes* or *No*; clicking it opens the Block properties drawer, where the value is a checkbox.
+  A Ctrl or middle click opens it in a new tab, as on a link.
+  A boolean chip shows a box with *Yes* or *No*; clicking the value ticks it.
+- A date reads as it does on a due date's chip (*Tomorrow*, *Dec 1*), with the whole date in its tooltip.
 
 A property change shows at once everywhere: the *Tasks* and *Completed* panels, References and the Agenda refresh themselves.
 
@@ -209,14 +215,14 @@ They sync with the space to your other devices; when two devices change the same
 A value a block already holds under a key whose type changes on another device is read again under the new type once it arrives.
 A new space starts with the built-ins plus editable `status` (select: active, paused, done, archived), `url`, `effort` (select: 15m to 1d), `assignee` and `location`; it does not copy another space's definitions.
 
-**Settings › Properties** lists the property definitions of the space picked in its *Definitions in* selector (the active space by default), each with its type and how many of that space's blocks use it (blocks in the Trash left out).
+**Settings › Properties** lists the property definitions of the space picked in its *Properties in* selector (the active space by default), each with its type and how many of that space's blocks use it (blocks in the Trash left out).
 Yours come first; *Built-in properties* unfolds the others, and is open while one of them has values that don't fit.
 A search box filters the list, and you can create a definition from there.
 The `agaric://settings/properties` deep link opens it too.
 Tapping a definition you created opens its sheet (a dialog on a wide screen, a bottom sheet on a phone): its name, its description and, for a select, its options, saved together, then *Change type…*, *Merge into another property…*, *Copy to another space…* and *Delete property*.
 A built-in definition shows a lock and opens no sheet.
 Its name is in the app's language wherever the property shows; a query and an import still take its key.
-A delete is refused while a block of that space uses the key, one in the Trash included, so a definition showing 0 uses can still be refused, and the refusal says so.
+*Delete property* on one that blocks have says how many have it and offers the merge instead; a delete is refused while a block of that space uses the key, one in the Trash included, so a definition showing 0 uses can still be refused, and the refusal says so.
 Copying keeps a definition the target already has under that key and says so.
 Each create, options edit, description, delete and copy offers Undo on its toast.
 

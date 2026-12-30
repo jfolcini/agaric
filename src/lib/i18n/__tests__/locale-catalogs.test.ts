@@ -174,6 +174,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'pageBrowser.pagesSectionLabel_other',
     'pageMode.page',
     'pageProperty.dateType',
+    'pageProperty.refType',
     'palette.cmdGroupAction',
     'pdfViewer.source',
     'pdfViewer.sourceUnknown',

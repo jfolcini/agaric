@@ -305,7 +305,9 @@ test('a nested tag also has its parents’ columns, and + adds one of its own @p
   await expect(table.getByRole('button', { name: 'Edit Rating: 5' })).toBeVisible()
 
   await table.getByRole('button', { name: 'Add property' }).click()
-  await activePopover(page).getByRole('textbox', { name: 'Search definitions' }).fill('effort')
+  await activePopover(page)
+    .getByRole('textbox', { name: 'Find or create a property' })
+    .fill('effort')
   await page.keyboard.press('Enter')
   await expect(headings).toHaveText(['Title', 'Series', 'Effort', 'Author', 'Rating', ''])
   await expect(titles(table)).toHaveText(['Dune'])
