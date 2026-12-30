@@ -858,6 +858,19 @@ fn blocks_of_an_adopted_file_are_not_taken_for_its_front_matter() {
     }
 }
 
+/// The block a front matter line was kept in is given that line of the file.
+#[test]
+fn a_kept_front_matter_line_is_the_one_its_block_opens_with() {
+    let id = |id: &str| Some(id.to_owned());
+    let text = "---\nrating: 4\naño: 1967\n---\n- One\n";
+    let render = "---\nrating: 4\n---\n\naño: 1967\n\n- One\n";
+    let render_ids = [None, None, None, None, id("A"), None, id("B"), None];
+    assert_eq!(
+        seed_line_ids(text, render, &render_ids),
+        [None, None, id("A"), None, id("B"), None]
+    );
+}
+
 /// The import takes no block from a heading that repeats the file's name, so the
 /// file holds as many blocks as the page with its kept line.
 #[tokio::test]
