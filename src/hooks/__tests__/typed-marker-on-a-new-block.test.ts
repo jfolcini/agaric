@@ -47,7 +47,14 @@ const slashTodo: Marker = (pageStore) => (blockId) => {
   const rovingEditorRef = { current: editor as unknown as RovingEditorHandle }
   useDebouncedContentCommit({ isFocused: true, blockId, rovingEditorRef, edit, whenEditsSettle })
   const { exact } = useSlashCommandProperty()
-  const ctx = { blockId, rootParentId: PAGE, pageStore, t } as unknown as SlashCommandContext
+  const rovingEditor = rovingEditorRef.current
+  const ctx = {
+    blockId,
+    rootParentId: PAGE,
+    pageStore,
+    rovingEditor,
+    t,
+  } as unknown as SlashCommandContext
   return () => void exact['todo']?.(ctx, { id: 'todo', label: 'TODO' })
 }
 
