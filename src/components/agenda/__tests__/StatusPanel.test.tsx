@@ -350,8 +350,11 @@ describe('StatusPanel', () => {
     // Metrics should not render since status is still null
     expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
 
-    stubInvoke({ get_status: () => mockStatus })
+    const getStatus = vi.fn(() => mockStatus)
+    stubInvoke({ get_status: getStatus })
     fireEvent.click(screen.getByRole('button', { name: t('action.retry') }))
+    // At once, not on the next poll.
+    expect(getStatus).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.queryByText('Failed to load status')).toBeNull())
     expect(screen.getByText(t('status.details'))).toBeInTheDocument()
   })
