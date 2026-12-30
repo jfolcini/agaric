@@ -2,6 +2,7 @@
 //! link and recording files in one transaction.
 
 use crate::prelude::*;
+use agaric_core::error::ValidationCode;
 use agaric_core::ulid::ActiveBlockId;
 use agaric_engine::materializer::LeftOutValue;
 use agaric_lib::commands::meeting_attachments::{
@@ -163,6 +164,11 @@ impl Fixture {
     }
 }
 
+/// The block a meeting's files are on.
+fn recording(meeting: &MeetingResult) -> &BlockId {
+    meeting.recording_block_id.as_ref().unwrap()
+}
+
 fn file(filename: &str, bytes: &[u8]) -> MeetingFile {
     MeetingFile {
         filename: filename.into(),
@@ -217,14 +223,11 @@ async fn a_meeting_is_a_tagged_dated_page_linked_from_the_block_5364() {
     let children = f.children(&meeting.page_id).await;
     assert_eq!(
         children,
-        vec![(
-            meeting.recording_block_id.as_str().to_owned(),
-            String::new()
-        )],
+        vec![(recording(&meeting).as_str().to_owned(), String::new())],
         "with no template the page holds the recording block alone"
     );
     assert_eq!(
-        f.files(&meeting.recording_block_id).await,
+        f.files(recording(&meeting)).await,
         vec![
             ("call.ogg".to_owned(), "audio/ogg".to_owned()),
             ("notes.transcript.md".to_owned(), "text/markdown".to_owned()),
@@ -281,8 +284,8 @@ async fn the_template_is_copied_for_the_meeting_and_places_the_recording_5364() 
         ],
         "the variables read the meeting, and the summary sits above the recording block"
     );
-    let recording = &f.children(&meeting.page_id).await[3].0;
-    assert_eq!(recording, meeting.recording_block_id.as_str());
+    let below_summary = &f.children(&meeting.page_id).await[3].0;
+    assert_eq!(below_summary, recording(&meeting).as_str());
     assert_eq!(f.content(&source).await, format!("[[{}]]", meeting.page_id));
 }
 
@@ -301,7 +304,34 @@ async fn without_a_placeholder_the_summary_and_recording_open_the_page_5364() {
     let children = f.children(&meeting.page_id).await;
     let contents: Vec<&str> = children.iter().map(|(_, c)| c.as_str()).collect();
     assert_eq!(contents, vec!["Short.", "", "Agenda"]);
-    assert_eq!(children[1].0, meeting.recording_block_id.as_str());
+    assert_eq!(children[1].0, recording(&meeting).as_str());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_template_without_a_recording_gets_no_blank_line_above_it_8048() {
+    let f = fixture().await;
+    let link = || MeetingLink::Journal(day());
+    let template = f.template("Agenda template", &["Agenda", "Actions"]).await;
+    let meeting = f
+        .add(request(new_meeting("Sync", Some(template), link())))
+        .await
+        .unwrap();
+    let children = f.children(&meeting.page_id).await;
+    let contents: Vec<&str> = children.iter().map(|(_, c)| c.as_str()).collect();
+    assert_eq!(contents, vec!["Agenda", "Actions"]);
+    assert_eq!(meeting.recording_block_id, None);
+
+    // A page needs a line to write in.
+    let nothing = f.template("Nothing yet", &[]).await;
+    let meeting = f
+        .add(request(new_meeting("Retro", Some(nothing), link())))
+        .await
+        .unwrap();
+    let children = f.children(&meeting.page_id).await;
+    assert_eq!(
+        children,
+        vec![(recording(&meeting).to_string(), String::new())]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -309,6 +339,8 @@ async fn a_meeting_linked_from_a_journal_day_ends_that_day_5364() {
     let f = fixture().await;
     let journal = f.page("2031-03-14").await;
     f.block(&journal, "Morning").await;
+    // A line nobody wrote on stays the last one.
+    f.block(&journal, "").await;
 
     let meeting = f
         .add(request(new_meeting(
@@ -327,7 +359,11 @@ async fn a_meeting_linked_from_a_journal_day_ends_that_day_5364() {
         .collect();
     assert_eq!(
         contents,
-        vec!["Morning".to_owned(), format!("[[{}]]", meeting.page_id)]
+        vec![
+            "Morning".to_owned(),
+            format!("[[{}]]", meeting.page_id),
+            String::new()
+        ]
     );
 }
 
@@ -370,7 +406,7 @@ async fn one_revert_takes_the_whole_meeting_back_5364() {
 
     assert_eq!(f.live_pages_titled("Sync 2031-03-14").await, 0);
     assert_eq!(f.content(&source).await, "Standup");
-    assert_eq!(f.files(&with_ops.inner.recording_block_id).await, vec![]);
+    assert_eq!(f.files(recording(&with_ops.inner)).await, vec![]);
 }
 
 /// The meeting is made without a value its key refuses, and the user is told.
@@ -426,7 +462,7 @@ async fn a_meeting_leaves_out_a_template_value_its_key_refuses_and_says_so_7597(
         .into_iter()
         .map(|(_, content)| content)
         .collect();
-    assert_eq!(contents, ["", "Notes", "Review"], "every block is copied");
+    assert_eq!(contents, ["Notes", "Review"], "every block is copied");
     assert_eq!(
         *left_out.lock().unwrap(),
         [LeftOutValue {
@@ -492,7 +528,11 @@ async fn a_taken_title_is_refused_5364() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
+    assert_eq!(
+        err.validation_code(),
+        Some(ValidationCode::DuplicatePageTitle),
+        "got {err:?}"
+    );
     assert_eq!(f.live_pages_titled("Sync 2031-03-14").await, 1);
 }
 
@@ -514,7 +554,7 @@ async fn a_meeting_titled_under_the_tag_path_is_refused_6755() {
 
     assert_eq!(
         err.validation_code(),
-        Some(agaric_core::error::ValidationCode::ReservedTagPageTitle),
+        Some(ValidationCode::ReservedTagPageTitle),
         "got {err:?}"
     );
     assert_eq!(f.live_pages_titled("Tag/sync 2031-03-14").await, 0);
@@ -537,12 +577,12 @@ async fn files_join_an_existing_meeting_by_block_or_by_page_5364() {
         "the page's block holding a file is its recording block"
     );
 
-    let mut by_block = request(MeetingTarget::Block(meeting.recording_block_id.clone()));
+    let mut by_block = request(MeetingTarget::Block(recording(&meeting).clone()));
     by_block.summary = Some(MeetingSummary::File(file("call.md", b"Shipped.")));
     f.add(by_block).await.unwrap();
 
     assert_eq!(
-        f.files(&meeting.recording_block_id).await,
+        f.files(recording(&meeting)).await,
         vec![
             ("call.ogg".to_owned(), "audio/ogg".to_owned()),
             ("call.summary.md".to_owned(), "text/markdown".to_owned()),
@@ -563,7 +603,7 @@ async fn a_page_with_no_file_gets_a_recording_block_at_its_top_5364() {
     let joined = f.add(req).await.unwrap();
 
     let children = f.children(&page).await;
-    assert_eq!(children[0].0, joined.recording_block_id.as_str());
+    assert_eq!(children[0].0, recording(&joined).as_str());
     assert_eq!(children.len(), 2);
 }
 

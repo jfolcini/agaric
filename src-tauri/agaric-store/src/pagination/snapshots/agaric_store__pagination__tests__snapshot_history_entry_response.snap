@@ -1,5 +1,5 @@
 ---
-source: src/pagination/tests.rs
+source: agaric-store/src/pagination/tests.rs
 expression: resp
 ---
 items:
@@ -9,6 +9,7 @@ items:
     payload: "{\"block_id\":\"SNAP_HIS\",\"block_type\":\"content\",\"content\":\"snap\"}"
     created_at: "[TIMESTAMP]"
     is_replicated: false
+    is_undo: false
     agent: ~
 next_cursor: "[CURSOR]"
 has_more: false

@@ -155,7 +155,8 @@ test.describe('the journal’s daily view in page mode (#5691) @journal @editor'
     await page.getByRole('tab', { name: 'Weekly view' }).click()
     await page
       .locator('section', { hasText: '(Today)' })
-      .getByRole('button', { name: /^Go to daily view for / })
+      .getByRole('heading', { level: 2 })
+      .getByRole('button')
       .click()
 
     await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(

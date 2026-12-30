@@ -158,6 +158,8 @@ export const commands = {
 	listBlocks: (request: ListBlocksRequest, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_blocks", { request, scope }, options)),
 	/** Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`]. */
 	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, includeEmpty: boolean, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope, includeEmpty }, options)),
+	/** Tauri command: search the Trash. Delegates to [`search_trash_inner`]. */
+	searchTrash: (query: string, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<TrashMatch>, AppError>(__TAURI_INVOKE("search_trash", { query, cursor, limit, scope }, options)),
 	/**
 	 * Tauri command: fetch a single block by ID. Delegates to
 	 * [`get_active_block_inner`].
@@ -2818,6 +2820,8 @@ export type HistoryEntry = {
 	 *  `reverse::reject_replicated_targets`). Local-authored ops are `false`.
 	 */
 	is_replicated: boolean,
+	/**  `true` for an op that an undo or a revert wrote (`op_log.is_undo`). */
+	is_undo: boolean,
 	/**
 	 *  The name of the MCP agent that wrote the op (`op_log.origin =
 	 *  'agent:<name>'`), `None` for every other origin.
@@ -3298,7 +3302,11 @@ export type MeetingFileInput = {
 /**  What [`add_meeting_inner`] wrote. */
 export type MeetingResult = {
 	page_id: BlockId,
-	recording_block_id: BlockId,
+	/**
+	 *  The block the files are on. A new meeting with a template and nothing to
+	 *  put on one has none, unless the template marks it.
+	 */
+	recording_block_id: BlockId | null,
 	/**  The block linking the page, for a new meeting. */
 	link_block_id: BlockId | null,
 	/**  The audio, then the transcript, then the summary, those given. */
@@ -4649,6 +4657,11 @@ export type ResolvedBlock = {
 	title: string | null,
 	block_type: string,
 	deleted: boolean,
+	/**
+	 *  The page the block is on, a page's own id for a page. Left out when it
+	 *  is on none.
+	 */
+	page_id?: string | null,
 };
 
 /**  What [`resolve_page_title_inner`] answers. */
@@ -5915,6 +5928,15 @@ export type TodoStateSet = {
 	repeat_needs_date?: boolean,
 	/**  The first of the next occurrence's two dates, where the task lists have it. */
 	next_date?: string | null,
+} & BlockRow;
+
+/**  A row of the Trash that [`search_trash`] found. */
+export type TrashMatch = {
+	/**
+	 *  The line that matched, where it is not the row's own text but that of a
+	 *  block deleted along with it.
+	 */
+	inside: string | null,
 } & BlockRow;
 
 /**  The menu's words, in the UI language. */

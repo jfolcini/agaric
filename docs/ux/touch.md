@@ -38,7 +38,7 @@
   Desktop = `PointerSensor`, distance threshold (start drag immediately on a few pixels of movement).
   Touch = `TouchSensor` on the whole block row, delay threshold (400 ms hold) — otherwise every scroll gesture would start a drag.
 - **A day that takes a dragged task** is a `data-drop-date` element with `DROP_DAY_CLASS` (`src/hooks/useDropDay.ts`), inside a `RescheduleDragSourceProvider`.
-  In a virtual list, `DropDayBoxes` draws the days behind the rows. `useDropHold` marks what a task opens or turns by staying on it, as the calendar button.
+  In a virtual list, `DropDayBoxes` draws the days behind the rows. `useDropHold` marks what a task opens or turns by staying on it, as the calendar button, or the arrows of Week and Month.
   The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
@@ -46,6 +46,7 @@
   In the mounted editor's text, or a field in a row, a hold is the system's, which selects a word.
 - **A row swipes only for a touch that is its own.**
   Something in a block that takes a sideways drag keeps the finger: a scroller wider than its box, or `touch-action: none` (`takesSidewaysDrag`, `src/lib/touch-press.ts`), so a new grip or slider sets `touch-none`.
+- **A sideways slide turns the month** (`useSwipeSteps`), over a calendar's days and over Month's grid. Not over Day and Week: there it is the row's.
 - **A finger pulls a sheet away** (`useSheetPull`, in `SheetContent`): a bottom sheet down, the drawer to the left, closed past a third of its size or by a flick.
   Content that is scrolled down, or takes the drag itself, keeps the finger; a reader's pages keep it at their top too (`overscroll-y-none`); no handle is drawn.
   An `onInteractOutside` that refuses a tap outside refuses the pull.

@@ -10,6 +10,7 @@ import { useId } from 'react'
 
 import { TaskCheckbox, TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { QueryResultTarget } from '@/components/query/QueryResultTarget'
+import { TruncatedText } from '@/components/ui/truncated-text'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { usePressedRow } from '@/hooks/pressed-rows'
 import type { PlacedTask } from '@/hooks/task-dates'
@@ -43,8 +44,6 @@ export interface MonthDayDetail {
   otherCounts: Record<string, number>
 }
 
-const MAX_TASKS = 2
-
 const FULL_DATE = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } as const
 
 /** A name is heard to its end, so it has no more of a long line than a cell can show. */
@@ -59,6 +58,12 @@ interface MonthlyDayCellProps {
   backlinkCount: number
   /** Absent where a cell is too narrow for words: it then has only dots. */
   detail?: MonthDayDetail | undefined
+  /** It has a page, and nothing is written on it. */
+  isBlank?: boolean | undefined
+  /** How many of its tasks have a line. */
+  taskLines?: number
+  /** Its notes and tasks are listed under the grid. */
+  isChosen?: boolean | undefined
   onNavigateToDate: (dateStr: string) => void
   /**
    * Roving tabindex: MonthlyView drives a single tab stop across the
@@ -149,9 +154,9 @@ function TaskLine({ placed, text, pageTitle, late }: MonthTask): React.ReactElem
           onSetTodo={(_id, state) => setRowTaskState(task, state)}
         />
       )}
-      <span id={textId} className={cn('truncate', late && 'text-alert-error-foreground')}>
+      <TruncatedText id={textId} className={cn(late && 'text-alert-error-foreground')}>
         {text}
-      </span>
+      </TruncatedText>
     </div>
   )
   return isTouch ? (
@@ -170,21 +175,22 @@ function TaskLine({ placed, text, pageTitle, late }: MonthTask): React.ReactElem
 function TaskLines({
   tasks,
   projected,
-}: Pick<MonthDayDetail, 'tasks' | 'projected'>): React.ReactElement {
-  const more = tasks.length + projected.length - MAX_TASKS
+  lines,
+}: Pick<MonthDayDetail, 'tasks' | 'projected'> & { lines: number }): React.ReactElement {
+  const more = tasks.length + projected.length - lines
   return (
     <>
-      {tasks.slice(0, MAX_TASKS).map((task) => (
+      {tasks.slice(0, lines).map((task) => (
         <TaskLine key={task.placed.task.id} {...task} />
       ))}
-      {projected.slice(0, Math.max(0, MAX_TASKS - tasks.length)).map(({ id, text }) => (
+      {projected.slice(0, Math.max(0, lines - tasks.length)).map(({ id, text }) => (
         <div
           key={id}
           data-testid="projected-entry"
           className="flex items-center gap-1 rounded-sm border border-dashed border-muted-foreground/30 px-[calc(0.25rem-1px)] text-xs text-muted-foreground"
         >
           <Repeat className="size-3 shrink-0" aria-hidden="true" />
-          <span className="truncate">{text}</span>
+          <TruncatedText>{text}</TruncatedText>
         </div>
       ))}
       {more > 0 && (
@@ -202,13 +208,14 @@ function TaskLines({
  */
 function dayLabel(
   entry: DayEntry,
+  hasNotes: boolean,
   words: string,
   agendaCount: number,
   backlinkCount: number,
 ): string {
   const parts = [dateFormatter(FULL_DATE).format(entry.date)]
   if (words) parts.push(clampText(words, MAX_LABEL_CHARS))
-  else if (entry.pageId) parts.push(t('journal.dayCellHasNotes'))
+  else if (hasNotes) parts.push(t('journal.dayCellHasNotes'))
   if (agendaCount > 0) parts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
   if (backlinkCount > 0) parts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
   return parts.join(', ')
@@ -228,6 +235,9 @@ export function MonthlyDayCell({
   agendaCountsBySource,
   backlinkCount,
   detail,
+  isBlank,
+  taskLines = 2,
+  isChosen,
   onNavigateToDate,
   tabIndex,
   onFocus,
@@ -236,7 +246,7 @@ export function MonthlyDayCell({
   const dayNumber = entry.date.getDate()
   const { firstBlock, tasks, projected } = detail ?? NO_LINES
   const words =
-    firstBlock && !tasks.slice(0, MAX_TASKS).some(({ placed }) => placed.task.id === firstBlock.id)
+    firstBlock && !tasks.slice(0, taskLines).some(({ placed }) => placed.task.id === firstBlock.id)
       ? firstBlock.text.trim()
       : ''
 
@@ -266,12 +276,14 @@ export function MonthlyDayCell({
     />
   )
 
+  const hasNotes = entry.pageId !== null && !isBlank
   return (
     <div
       ref={ref}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA grid cell on a CSS-grid div; a real <td> requires <table>/<tr> ancestry that would break the calendar grid layout
       role="gridcell"
-      aria-label={dayLabel(entry, words, agendaCount + projected.length, backlinkCount)}
+      aria-label={dayLabel(entry, hasNotes, words, agendaCount + projected.length, backlinkCount)}
+      aria-selected={isChosen}
       tabIndex={resolvedTabIndex}
       data-date={entry.dateStr}
       data-drop-date={entry.dateStr}
@@ -284,6 +296,7 @@ export function MonthlyDayCell({
         // The next cell would cover an outline outside this one.
         'ring-inset',
         DROP_DAY_CLASS,
+        isChosen && 'bg-accent',
         // The tint alone would let the gridlines' colour through.
         'data-drop-over:bg-background',
       )}
@@ -312,7 +325,7 @@ export function MonthlyDayCell({
           {dayNumber}
         </span>
         {detail && dots}
-        {entry.pageId && !words && (
+        {hasNotes && !words && (
           <span
             data-testid="day-has-page"
             // Square and grey, apart from the round, coloured dots of the counts. On
@@ -337,7 +350,7 @@ export function MonthlyDayCell({
           {words}
         </p>
       )}
-      {detail && <TaskLines tasks={tasks} projected={projected} />}
+      {detail && <TaskLines tasks={tasks} projected={projected} lines={taskLines} />}
     </div>
   )
 }

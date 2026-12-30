@@ -10,13 +10,14 @@
  *  - a11y compliance
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
 import { runBackChain } from '@/lib/back-chain'
+import { t } from '@/lib/i18n'
 
 const NO_LIST = { current: null }
 
@@ -41,6 +42,19 @@ describe('BatchActionToolbar', () => {
 
     expect(screen.getByRole('button', { name: 'Revert' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument()
+  })
+
+  it('ends the selection with the ✕ at its end', async () => {
+    const onClear = vi.fn()
+    render(
+      <BatchActionToolbar listRef={NO_LIST} selectedCount={1} onClear={onClear}>
+        <button type="button">Action</button>
+      </BatchActionToolbar>,
+    )
+    const last = within(screen.getByRole('toolbar')).getAllByRole('button').at(-1)
+    expect(last).toHaveAccessibleName(t('history.clearSelectionButton'))
+    await userEvent.click(last as HTMLElement)
+    expect(onClear).toHaveBeenCalledTimes(1)
   })
 
   it('ends the selection on Android’s Back, while it is shown', () => {

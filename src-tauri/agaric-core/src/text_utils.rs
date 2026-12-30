@@ -84,6 +84,23 @@ pub fn without_accent(c: char) -> Option<char> {
     }
 }
 
+/// `text` as a filter field compares it: any case, no accents, `ß` as `ss`. It
+/// is `foldForSearch` (`src/lib/fold-for-search.ts`), which filters the lists
+/// the frontend holds whole.
+#[must_use]
+pub fn fold_for_search(text: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    text.nfkd()
+        .filter(|c| !matches!(c, '\u{300}'..='\u{36F}'))
+        .collect::<String>()
+        .to_lowercase()
+        .replace('ß', "ss")
+        .replace('ς', "σ")
+}
+
 /// Strip a single layer of matching surrounding quotes (`"…"` or `'…'`)
 /// from a frontmatter scalar value — the symmetric counterpart of the
 /// exporter's `yaml_flow_item` quoting. YAML quoting is preserved on export
@@ -131,6 +148,20 @@ mod tests {
             ('\u{340}', Some('\u{340}')),
         ] {
             assert_eq!(without_accent(c), expected, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn fold_for_search_ignores_case_and_accents() {
+        for (text, expected) in [
+            ("Night TRAIN", "night train"),
+            ("Café", "cafe"),
+            ("STRAßE", "strasse"),
+            ("İstanbul", "istanbul"),
+            ("ΟΔΟΣ", "οδοσ"),
+            ("ﬁle", "file"),
+        ] {
+            assert_eq!(fold_for_search(text), expected, "{text}");
         }
     }
 

@@ -5,14 +5,14 @@
  * Combines (1) generic list navigation via the supplied
  * useListKeyboardNavigation handler (Arrow / Home / End / PageUp /
  * PageDown), (2) Space toggle, Ctrl/Cmd+A select-all, Escape clear,
- * And (3) sub-fix 3 batch toolbar shortcuts (Shift+R restore,
- * Shift+Delete / Shift+Backspace purge). Extracted from TrashView for
+ * And (3) Shift+R, which restores the selection or, with none, the row under
+ * the cursor, and Shift+Delete / Shift+Backspace, which purge a selection. Extracted from TrashView for
  *.
  */
 
 import { type RefObject, useEffect } from 'react'
 
-import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
+import { isListCursorShown, pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { chordKey } from '@/lib/keyboard-config/match'
@@ -20,7 +20,7 @@ import { chordKey } from '@/lib/keyboard-config/match'
 export interface UseTrashListShortcutsOptions {
   /** The list container, which gates Space and overlay keys (`pressesFocusedControl`). */
   listRef: RefObject<HTMLElement | null>
-  filteredBlocks: BlockRow[]
+  blocks: BlockRow[]
   focusedIndex: number
   selectedSize: number
   navHandleKeyDown: (e: KeyboardEvent) => boolean
@@ -28,12 +28,13 @@ export interface UseTrashListShortcutsOptions {
   selectAll: () => void
   clearSelection: () => void
   requestBatchRestore: () => void
+  restoreRow: (block: BlockRow) => void
   requestBatchPurge: () => void
 }
 
 export function useTrashListShortcuts({
   listRef,
-  filteredBlocks,
+  blocks,
   focusedIndex,
   selectedSize,
   navHandleKeyDown,
@@ -41,6 +42,7 @@ export function useTrashListShortcuts({
   selectAll,
   clearSelection,
   requestBatchRestore,
+  restoreRow,
   requestBatchPurge,
 }: UseTrashListShortcutsOptions): void {
   useEffect(() => {
@@ -62,7 +64,7 @@ export function useTrashListShortcuts({
 
       // Space — toggle focused item
       if (matchesShortcutBinding(e, 'listToggleSelection') && focusedIndex >= 0) {
-        const block = filteredBlocks[focusedIndex]
+        const block = blocks[focusedIndex]
         if (block) {
           e.preventDefault()
           toggleSelection(block.id)
@@ -84,26 +86,24 @@ export function useTrashListShortcuts({
         return
       }
 
-      // Sub-fix 3: batch toolbar shortcuts. Delegated to a helper so
-      // this effect stays under oxlint's eslint/complexity ceiling.
-      tryBatchShortcut(e)
+      // A helper, so this effect stays under oxlint's eslint/complexity ceiling.
+      tryRestoreOrPurge(e)
     }
 
-    // Sub-fix 3: batch toolbar shortcuts. Mirrors the keyboard-hint
-    // pattern surfaced by HistorySelectionToolbar — fires only while the
-    // batch toolbar is mounted (selectedSize > 0). Shift+R restores the
-    // selection (gated by the >5 confirm), Shift+Delete purges (always
-    // gated). Plain R / Delete are intentionally unbound to avoid
-    // hijacking single-key navigation.
-    function tryBatchShortcut(e: KeyboardEvent) {
-      if (selectedSize === 0) return
+    // Shift+R restores the selection (gated by the >5 confirm), Shift+Delete
+    // purges it (always gated). Plain R / Delete are intentionally unbound to
+    // avoid hijacking single-key navigation.
+    function tryRestoreOrPurge(e: KeyboardEvent) {
       if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
       if (chordKey(e).toLowerCase() === 'r') {
+        const row = blocks[focusedIndex]
+        if (selectedSize > 0) requestBatchRestore()
+        else if (row && isListCursorShown() && !e.repeat) restoreRow(row)
+        else return
         e.preventDefault()
-        requestBatchRestore()
         return
       }
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (selectedSize > 0 && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.preventDefault()
         requestBatchPurge()
       }
@@ -115,12 +115,13 @@ export function useTrashListShortcuts({
     listRef,
     navHandleKeyDown,
     focusedIndex,
-    filteredBlocks,
+    blocks,
     toggleSelection,
     selectAll,
     selectedSize,
     clearSelection,
     requestBatchRestore,
+    restoreRow,
     requestBatchPurge,
   ])
 }

@@ -155,8 +155,10 @@ describe('the message of a page undo or redo (#7599)', () => {
     act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
 
     expect(await undo()).toBe(true)
-    await expectMessage('Undid delete: “Getting Started”')
-    await press('Redo')
+    const message = await expectMessage('Undid delete: “Getting Started”')
+    // The delete had closed the page, so its message opens it; Ctrl+Y redoes.
+    expect(within(message).getByRole('button', { name: 'Open' })).toBeVisible()
+    expect(await redo()).toBe(true)
     // Beside the open page's own word that it is in the trash.
     await waitFor(() => {
       const titles = messages().map((el) => el.querySelector('[data-title]')?.textContent)

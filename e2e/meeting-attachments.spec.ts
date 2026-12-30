@@ -96,6 +96,7 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
     await expect(dialog.getByLabel('Date')).toHaveText(shownToday(day))
     await dialog.getByRole('combobox', { name: 'Template' }).click()
     await page.getByRole('option', { name: 'Meeting Notes Template', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Add a recording' }).click()
     await dialog.getByLabel('Audio').setInputFiles({
       name: 'call.ogg',
       mimeType: 'audio/ogg',
@@ -184,8 +185,13 @@ test.describe('New meeting from the palette links the meeting from today’s jou
 
     const meeting = await meetingPage(page, title)
     expect(meeting?.meetingDate).toBe(day)
-    // The meeting opens in place of the journal.
+    // The meeting opens in place of the journal, with the template's lines alone.
     await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
+    await expect(page.getByTestId('sortable-block')).toHaveText([
+      /Attendees/,
+      /Notes/,
+      /Action items/,
+    ])
     await page
       .locator('[data-slot="app-header"]')
       .getByRole('button', { name: 'Back', exact: true })
@@ -205,6 +211,12 @@ test.describe('New meeting from the palette links the meeting from today’s jou
     await expect(activeDialog(page).getByRole('combobox', { name: 'Template' })).toHaveText(
       'Meeting Notes Template',
     )
+    // The same meeting again is refused at its title, with the way to it.
+    await activeDialog(page).getByLabel('Title').fill('Retro')
+    await page.keyboard.press('Enter')
+    await expect(activeDialog(page).getByRole('alert')).toBeVisible()
+    await activeDialog(page).getByRole('button', { name: 'Open it' }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
   })
 })
 
@@ -239,6 +251,7 @@ test.describe('/meeting on a journal day dates the meeting that day and lays out
     const dialog = activeDialog(page)
     await expect(dialog.getByLabel('Date')).toHaveText('Mar 14, 2031')
     await dialog.getByLabel('Title').fill('Standup')
+    await dialog.getByRole('button', { name: 'Add a recording' }).click()
     await dialog.getByLabel('Audio').setInputFiles({
       name: 'call.ogg',
       mimeType: 'audio/ogg',

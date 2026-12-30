@@ -414,12 +414,14 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The bar under the clock shows how loud the microphone hears you.
   Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
-- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
+- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), and a template of the space; *Add a recording* adds its audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
+  When the space has a page of that name already, the title says so and offers to open it.
   It is not offered in page mode.
-  *New meeting* in the command palette opens the same dialog, dated today, links the meeting from that day's journal, and opens the meeting's page with the caret in its first empty line; the toast's Undo leaves the page too.
+  *New meeting* in the command palette opens the same dialog, dated today, links the meeting from that day's journal, and opens the meeting's page with the caret in its first empty line, or in its first line; the toast's Undo leaves the page too.
   The dialog opens on the template the last meeting in the space was made from on this device.
   A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
+  Without one, the recording block comes first on the page; a meeting made from a template gets it only when there is a recording or a summary.
 - **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments.
   It shows as one card: a player (seek, speed, download), the summary open and the transcript folded, each folding and downloading from its header.
   A block with several audio files pairs them by name (`rec.ogg` with `rec.transcript.md`); an audio the webview cannot play shows as its file chip, so it can still be downloaded.
@@ -517,9 +519,10 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
 - **Block shortcuts work only at the start of a block.**
   `#`, `-` or `>` and a space, or a code fence, turn the block into a heading, list, quote or code at its start; typed mid-paragraph they stay text (a `#` there opens the tag picker instead).
 - **`Ctrl+Z` undoes typing first, then the page.**
-  In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret kept in place.
+  In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret put where the text changed, else kept in place.
   A redo ends at the words you had: one `Ctrl+Z` too many costs none.
   A pick from a popup and a pasted line are undone alone, without the words typed before them; what you typed to call the popup is left for the next `Ctrl+Z`.
+  A slash command that sets a task state, a priority, a property or the kind of block (`/todo`, `/p1`, `/effort`, `/h2`) is taken back alone too, and in the block editor the typed command does not come back.
   A line you emptied and left comes back, with its text, in one press.
 - **Outside the text, `Ctrl+Z` takes back the last thing you did since this screen came up**, whichever page it was written on.
   That includes a task ticked in a list, a property changed from its chip, a side sheet, a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, a meeting, an attached file, and a picture's size or caption.
@@ -527,10 +530,11 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   With no such change it undoes the open page's last operation, or in the journal that of the day you last worked in.
   It never reaches back to what you did on an earlier screen.
   `Ctrl+Y` / `Ctrl+Shift+Z` redo, in the order you undid.
+  When nothing of what an undo or redo changed is on the screen, the page scrolls to it.
   Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
 - **Undo keeps to this visit.**
   On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
-  The message names what was undone, as in *Undid delete: “Second idea”* or *Undid date change: “Call Ana”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  The message names what was undone, as in *Undid delete: “Second idea”* or *Undid date change: “Call Ana”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*, and after the undo of a page's delete, *Open*.
   A message that offered *Undo* for a change goes as soon as the change is undone.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.

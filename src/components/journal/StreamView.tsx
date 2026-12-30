@@ -117,8 +117,8 @@ export function StreamView({
   const todayStr = useToday()
   const entries = useMemo(() => {
     const all = dates.map(makeDayEntry)
-    return hideEmptyDays ? all.filter((e) => e.pageId != null || e.dateStr === todayStr) : all
-  }, [dates, makeDayEntry, hideEmptyDays, todayStr])
+    return hideEmptyDays ? all.filter((e) => pageMap.has(e.dateStr) || e.dateStr === todayStr) : all
+  }, [dates, makeDayEntry, hideEmptyDays, pageMap, todayStr])
 
   // ── Infinite-scroll sentinel ──────────────────────────────────────
   // A zero-height marker just below the last rendered day. When it enters
@@ -172,26 +172,22 @@ export function StreamView({
 
   return (
     <div className="space-y-6" data-testid="journal-stream" aria-label={t('journal.streamView')}>
-      {entries.map((entry) => {
-        const isToday = entry.dateStr === todayStr
-        return (
-          <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
-            <DaySection
-              entry={entry}
-              headingLevel={isToday ? 'h2' : 'h3'}
-              compact
-              dayHeader={dayHeaders}
-              mode="stream"
-              onNavigateToPage={onNavigateToPage}
-              onAddBlock={handleAddBlock}
-              onPageDeleted={forgetCreatedPage}
-              lazyMount
-              mounted={mountWindow.isMounted(entry.dateStr)}
-              onVisible={mountWindow.markVisible}
-            />
-          </RescheduleDropZone>
-        )
-      })}
+      {entries.map((entry) => (
+        <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
+          <DaySection
+            entry={entry}
+            compact
+            dayHeader={dayHeaders}
+            mode="stream"
+            onNavigateToPage={onNavigateToPage}
+            onAddBlock={handleAddBlock}
+            onPageDeleted={forgetCreatedPage}
+            lazyMount
+            mounted={mountWindow.isMounted(entry.dateStr)}
+            onVisible={mountWindow.markVisible}
+          />
+        </RescheduleDropZone>
+      ))}
 
       {failed && <ListErrorState onRetry={retry} />}
 

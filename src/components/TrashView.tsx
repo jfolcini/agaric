@@ -27,6 +27,7 @@ import { TrashEmptyDialog } from '@/components/TrashView/TrashEmptyDialog'
 import { TrashListView } from '@/components/TrashView/TrashListView'
 import { TrashPurgeDialog } from '@/components/TrashView/TrashPurgeDialog'
 import { TrashRestoreAllDialog } from '@/components/TrashView/TrashRestoreAllDialog'
+import type { TrashRow } from '@/components/TrashView/TrashRowItem'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { IconButton } from '@/components/ui/icon-button'
@@ -95,32 +96,41 @@ export function TrashView(): React.ReactElement {
   const onTagClick = useTagClickHandler()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
+  const { filterText, setFilterText, debouncedFilter, clearFilter } = useTrashFilter()
+
   // The query key carries the active space, so a space switch is a fresh
   // query: a late load-more response for a superseded space lands in that
   // key's observer-less cache entry instead of being grafted onto the new
   // space's list. The client is passed EXPLICITLY as the 2nd arg so no
   // `QueryClientProvider` ancestor is required. `listTrash` takes no
   // AbortSignal, so none is forwarded.
-  const queryKey = useMemo(() => [TRASH_QUERY_ROOT, currentSpaceId], [currentSpaceId])
+  const queryKey = useMemo(
+    () => [TRASH_QUERY_ROOT, currentSpaceId, debouncedFilter],
+    [currentSpaceId, debouncedFilter],
+  )
   const { data, isFetching, isError, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery(
       {
         queryKey,
-        queryFn: async ({ pageParam }): Promise<PageResponse<BlockRow>> => {
+        queryFn: async ({ pageParam }): Promise<PageResponse<TrashRow>> => {
           // Trash is scoped to the active space (each space owns its own deletion
           // set). With no active space there is nothing to list, so resolve to an
           // empty page locally; the backend rejects a malformed `Active('')` scope.
           if (currentSpaceId == null) {
             return { items: [], next_cursor: null, has_more: false, total_count: null }
           }
-          return unwrap(
-            await commands.listTrash(
-              pageParam ?? null,
-              PAGINATION_LIMIT,
-              requireActiveScope(currentSpaceId),
-              false,
-            ),
-          )
+          const scope = requireActiveScope(currentSpaceId)
+          if (debouncedFilter !== '') {
+            return unwrap(
+              await commands.searchTrash(
+                debouncedFilter,
+                pageParam ?? null,
+                PAGINATION_LIMIT,
+                scope,
+              ),
+            )
+          }
+          return unwrap(await commands.listTrash(pageParam ?? null, PAGINATION_LIMIT, scope, false))
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
@@ -138,12 +148,18 @@ export function TrashView(): React.ReactElement {
       queryClient,
     )
 
-  const blocks = useMemo<BlockRow[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
+  const blocks = useMemo<TrashRow[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
   // The first read shows the skeleton and a Load more its busy button; a
   // refetch over the list on screen, empty or not, shows neither. Not
   // `isLoading`, which a Retry after a failed first read leaves false.
   const loading = (isFetching && data === undefined) || isFetchingNextPage
   const hasMore = hasNextPage
+  const matchCount = data?.pages[0]?.total_count ?? 0
+  // A search that finds nothing does not make the bin an empty one.
+  const searching = debouncedFilter !== ''
+  const hasItems = searching || blocks.length > 0
+  // *Empty Trash* and *Restore all* take the whole bin, not what a search shows of it.
+  const offersAll = hasItems && !searching
   const loadMore = useLoadMore({ data, fetchNextPage })
   // The batch-action callers below reload to reflect a just-applied write.
   const reload = useCallback(() => {
@@ -157,19 +173,19 @@ export function TrashView(): React.ReactElement {
   // feed's `structure` invalidation) brings what it cannot know, such as a
   // restored ancestor or purged descendants.
   const setBlocks = useCallback(
-    (updater: (prev: BlockRow[]) => BlockRow[]) => {
-      queryClient.setQueryData<InfiniteData<PageResponse<BlockRow>>>(queryKey, (old) => {
-        if (!old) return old
-        const pages = old.pages.map((page) => ({ ...page, items: updater(page.items) }))
-        return { ...old, pages }
-      })
+    (updater: (prev: TrashRow[]) => TrashRow[]) => {
+      // The whole list too while a search is on, for when it is cleared.
+      queryClient.setQueriesData<InfiniteData<PageResponse<TrashRow>>>(
+        { queryKey: [TRASH_QUERY_ROOT, currentSpaceId] },
+        (old) => {
+          if (!old) return old
+          const pages = old.pages.map((page) => ({ ...page, items: updater(page.items) }))
+          return { ...old, pages }
+        },
+      )
     },
-    [queryKey],
+    [currentSpaceId],
   )
-
-  // ── Filter state (extracted hook) ────────────────────────────────
-  const { filterText, setFilterText, debouncedFilter, filteredBlocks, clearFilter } =
-    useTrashFilter({ blocks })
 
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null)
   const askedAbout = blocks.find((block) => block.id === confirmPurgeId)
@@ -192,7 +208,7 @@ export function TrashView(): React.ReactElement {
     selectAll: selectLoaded,
     clearSelection,
     handleRowClick,
-  } = useListMultiSelect({ items: filteredBlocks, getItemId: (b: BlockRow) => b.id })
+  } = useListMultiSelect({ items: blocks, getItemId: (b: BlockRow) => b.id })
   const { selectAll, selectingAll } = useSelectAll({
     basis: `${currentSpaceId ?? ''}|${debouncedFilter}`,
     hasMore,
@@ -220,7 +236,7 @@ export function TrashView(): React.ReactElement {
     setFocusedIndex,
     handleKeyDown: navHandleKeyDown,
   } = useListKeyboardNavigation({
-    itemCount: filteredBlocks.length,
+    itemCount: blocks.length,
     // A new space or filter resets the cursor; Load more only clamps it.
     resetKey: `${currentSpaceId ?? ''}|${debouncedFilter}`,
     homeEnd: true,
@@ -344,7 +360,7 @@ export function TrashView(): React.ReactElement {
     reload()
     clearSelection()
     if (restored > 0) {
-      notify.success(t('trash.batchRestored', { count: restored }))
+      notify.success(t('trash.batchRestored', { count: selectedBlocks.length }))
     } else {
       // A confirmed bulk action that changed nothing while rows were listed.
       // The backend matches ids byte for byte after canonicalising them, so a
@@ -377,7 +393,7 @@ export function TrashView(): React.ReactElement {
   const requestBatchPurge = useCallback(() => setConfirmBatchPurge(true), [])
   useTrashListShortcuts({
     listRef,
-    filteredBlocks,
+    blocks,
     focusedIndex,
     selectedSize: selected.size,
     navHandleKeyDown,
@@ -385,6 +401,7 @@ export function TrashView(): React.ReactElement {
     selectAll,
     clearSelection,
     requestBatchRestore,
+    restoreRow: (block) => void handleRestore(block),
     requestBatchPurge,
   })
 
@@ -427,7 +444,7 @@ export function TrashView(): React.ReactElement {
     reload()
     clearSelection()
     if (purged > 0) {
-      notify.success(t('trash.batchPurged', { count: purged }))
+      notify.success(t('trash.batchPurged', { count: selectedIds.length }))
     } else {
       logger.warn('TrashView', 'batch purge changed nothing', {
         listed: selectedIds.length,
@@ -530,10 +547,10 @@ export function TrashView(): React.ReactElement {
   const handleRowClickWithFocus = useCallback(
     (blockId: string, e: React.MouseEvent) => {
       handleRowClick(blockId, e)
-      const index = filteredBlocks.findIndex((b) => b.id === blockId)
+      const index = blocks.findIndex((b) => b.id === blockId)
       if (index >= 0) setFocusedIndex(index)
     },
-    [handleRowClick, filteredBlocks, setFocusedIndex],
+    [handleRowClick, blocks, setFocusedIndex],
   )
 
   return (
@@ -544,11 +561,11 @@ export function TrashView(): React.ReactElement {
       {/* `FeaturePageHeader` carries the `<h1>` landmark and, on desktop,
           Restore all and Empty trash on its right. A phone hides the title,
           so the two move into a ⋮ menu at the end of the filter row. An empty
-          bin shows neither. */}
+          bin and a search show neither. */}
       <FeaturePageHeader
         title={t('sidebar.trash')}
         className="trash-view-header"
-        {...(blocks.length > 0 &&
+        {...(offersAll &&
           !isMobile && {
             actions: (
               <>
@@ -584,7 +601,7 @@ export function TrashView(): React.ReactElement {
       </p>
 
       {/* An empty bin says it in its empty state. */}
-      {blocks.length > 0 && (
+      {hasItems && (
         <p className="text-sm text-muted-foreground">
           {t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })}
         </p>
@@ -592,7 +609,7 @@ export function TrashView(): React.ReactElement {
 
       {/* Filter input — SearchInput already provides an inline ✕ clear button
  with proper touch-target + focus-ring + a11y per AGENTS.md. */}
-      {blocks.length > 0 && (
+      {hasItems && (
         <div className="flex items-center gap-2">
           <SearchInput
             searchIcon
@@ -604,7 +621,7 @@ export function TrashView(): React.ReactElement {
             data-testid="trash-filter-input"
             clearAriaLabelKey="trash.searchClear"
           />
-          {isMobile && (
+          {isMobile && offersAll && (
             <MenuSheet
               open={moreMenuOpen}
               onOpenChange={setMoreMenuOpen}
@@ -649,9 +666,9 @@ export function TrashView(): React.ReactElement {
       )}
 
       {/* Filtered count */}
-      {debouncedFilter && blocks.length > 0 && (
+      {searching && matchCount > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="trash-filter-count">
-          {t('trash.showingCount', { filtered: filteredBlocks.length, total: blocks.length })}
+          {t('trash.matchCount', { count: matchCount })}
         </p>
       )}
 
@@ -666,9 +683,6 @@ export function TrashView(): React.ReactElement {
         >
           <Button variant="outline" size="sm" onClick={selectAll} loading={selectingAll}>
             {t('trash.selectAllButton')}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={clearSelection}>
-            {t('trash.deselectAllButton')}
           </Button>
           {/* surface the BATCH_RESTORE_CONFIRM_THRESHOLD boundary so
               users know a confirmation kicks in for selections > 5. */}
@@ -705,7 +719,7 @@ export function TrashView(): React.ReactElement {
           </Button>
           {/*  sub-fix 6: surface Shift+Click range-select hint inside the toolbar. */}
           <span
-            className="ml-auto hidden text-xs text-muted-foreground sm:not-coarse:inline"
+            className="hidden text-xs text-muted-foreground sm:not-coarse:inline"
             data-testid="trash-batch-hint"
           >
             {t('trash.batchHint')}
@@ -716,7 +730,6 @@ export function TrashView(): React.ReactElement {
       <TrashListView
         ref={listRef}
         blocks={blocks}
-        filteredBlocks={filteredBlocks}
         loading={loading}
         // Gated on `!isFetching` so a stale cached failure doesn't
         // paint the error card while the `refetchOnMount:'always'`

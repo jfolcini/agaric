@@ -6,9 +6,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import type { TagCacheRow } from '@/lib/bindings'
@@ -138,6 +140,81 @@ describe('TagSearchList', () => {
 
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect).toHaveBeenCalledWith(WORKOUT)
+  })
+
+  describe('where a tag may be made', () => {
+    const createRow = (name: string) =>
+      screen.queryByRole('option', { name: t('pageHeader.createTag', { name }) })
+    const made = {
+      ...makeBlockRow({ id: '01TAGMADE', block_type: 'tag', content: 'deep-work' }),
+      op_refs: [],
+    }
+
+    async function type(query: string): Promise<{ onSelect: ReturnType<typeof vi.fn> }> {
+      const onSelect = vi.fn()
+      render(<TagSearchList canCreate onSelect={onSelect} />)
+      await screen.findByRole('option', { name: 'work' })
+      await userEvent.type(screen.getByRole('combobox'), query)
+      return { onSelect }
+    }
+
+    it('makes the tag named with dashes, in this space, and selects it', async () => {
+      const asked: unknown[] = []
+      stubInvoke(mockedInvoke, {
+        list_all_tags_in_space: () => [WORK],
+        create_block: (args) => {
+          asked.push(args)
+          return made
+        },
+      })
+      const { onSelect } = await type('#deep work')
+
+      expect(optionNames()).toEqual([t('pageHeader.createTag', { name: 'deep-work' })])
+      await userEvent.keyboard('{Enter}')
+
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1))
+      expect(onSelect.mock.lastCall?.[0]).toMatchObject({ tag_id: '01TAGMADE', name: 'deep-work' })
+      expect(asked).toEqual([
+        expect.objectContaining({
+          blockType: 'tag',
+          content: 'deep-work',
+          scope: { kind: 'active', space_id: 'SPACE_TEST' },
+        }),
+      ])
+    })
+
+    it('comes last, under the tags that hold the text', async () => {
+      await type('wor')
+
+      expect(optionNames()).toEqual(['work', 'workout', t('pageHeader.createTag', { name: 'wor' })])
+    })
+
+    it('is not offered for the name of a tag in another case', async () => {
+      await type('WORK')
+
+      expect(optionNames()).toEqual(['work', 'workout'])
+      expect(createRow('WORK')).not.toBeInTheDocument()
+    })
+
+    it('says so when the tag was not made, and selects nothing', async () => {
+      stubInvoke(mockedInvoke, {
+        list_all_tags_in_space: () => [WORK],
+        create_block: () => Promise.reject(new Error('disk full')),
+      })
+      const { onSelect } = await type('yoga')
+      await userEvent.keyboard('{Enter}')
+
+      await waitFor(() =>
+        expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('tags.createFailed')),
+      )
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+  })
+
+  it('offers to make no tag in a filter', async () => {
+    await search([WORK], 'yoga')
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
   })
 
   it('marks the rows the caller reports as selected', async () => {

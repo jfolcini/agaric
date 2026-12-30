@@ -1,9 +1,8 @@
 /**
  * TrashRowItem — single trashed-block row for TrashView's listbox.
  *
- * Renders the checkbox, type/descendant badges, content + relative
- * deletion timestamp + breadcrumb, and the inline restore/purge
- * action buttons. Stays pure-presentational: all state and handlers
+ * Renders the checkbox, the text, a grey line (kind, blocks deleted with it, when, from which page)
+ * and the inline restore/purge action buttons. Stays pure-presentational: all state and handlers
  * are passed in from the orchestrator. Sibling extracted from
  * TrashView.tsx to keep the orchestrator thin.
  */
@@ -13,17 +12,20 @@ import type React from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { RelativeTime } from '@/components/common/RelativeTime'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Kbd } from '@/components/ui/kbd'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { shownText } from '@/hooks/useUndoShortcuts'
-import type { BlockRow } from '@/lib/bindings'
+import type { BlockRow, TrashMatch } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
-import { formatRelativeTime } from '@/lib/format-relative-time'
+import { blockFindText } from '@/lib/in-page-find/block-text'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -33,8 +35,11 @@ const TYPE_KEYS: Record<string, string> = {
   tag: 'trash.typeTag',
 }
 
+/** A row of the list; a search says where it matched. */
+export type TrashRow = BlockRow & Partial<Pick<TrashMatch, 'inside'>>
+
 interface TrashRowItemProps {
-  block: BlockRow
+  block: TrashRow
   isSelected: boolean
   isFocused: boolean
   pageLabel: string | null
@@ -76,6 +81,8 @@ export function TrashRowItem({
   style,
 }: TrashRowItemProps): React.ReactElement {
   const { t } = useTranslation()
+  const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
   const content =
     block.block_type === 'page' && block.content ? displayPageTitle(block.content) : block.content
 
@@ -95,7 +102,7 @@ export function TrashRowItem({
       content
         ? renderRichContent(content, {
             interactive: true,
-            // The row is one clamped `truncate` line.
+            // The row clamps it to two lines.
             inline: true,
             onTagClick,
             resolveBlockTitle,
@@ -151,46 +158,69 @@ export function TrashRowItem({
       tabIndex={isFocused ? 0 : -1}
     >
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- gridcell in a CSS-grid aria grid; <td> requires table ancestry and breaks the flex layout */}
-      <div role="gridcell" className="trash-item-content flex min-w-0 items-center gap-3 flex-wrap">
+      <div role="gridcell" className="trash-item-content flex min-w-0 items-start gap-3">
         <Checkbox
           checked={isSelected}
           onCheckedChange={() => onToggleSelection(block.id)}
-          onClick={(e) => e.stopPropagation()}
-          // Keys stay on the checkbox: the row toggles itself on Enter and Space.
-          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            // With Shift the row picks the range.
+            if (e.shiftKey) e.preventDefault()
+            else e.stopPropagation()
+          }}
+          // These two press the checkbox; the row would toggle itself on them too.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+          }}
           aria-label={t('trash.selectItemLabel', {
             content: content ?? t('trash.emptyContent'),
           })}
           data-testid="trash-item-checkbox"
           tabIndex={-1}
+          className="mt-0.5"
         />
-        <Badge tone="metadata" className="trash-item-type">
-          {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
-        </Badge>
-        {descendantCount > 0 && (
-          <Badge
-            tone="metadata"
-            className="trash-item-batch-count"
-            data-testid="trash-descendant-badge"
-          >
-            {t('trash.itemsInBatch', { count: descendantCount })}
-          </Badge>
-        )}
         <div className="flex flex-col min-w-0">
-          <span className="trash-item-text text-block-sm truncate">{renderedContent}</span>
-          <span className="trash-item-date text-xs text-muted-foreground">
-            {t('trash.deletedPrefix')}{' '}
-            {block.deleted_at ? formatRelativeTime(block.deleted_at, t) : ''}
+          <span className="trash-item-text line-clamp-2 text-block-sm break-words">
+            {renderedContent}
           </span>
-          {/* Its page's name comes after the row: the line's room is there before it. */}
-          {block.page_id !== null && block.page_id !== block.id && (
+          {block.inside != null && (
             <span
-              className="trash-item-breadcrumb text-xs text-muted-foreground"
-              data-testid="trash-item-breadcrumb"
+              className="truncate text-xs text-muted-foreground"
+              data-testid="trash-item-inside"
             >
-              {pageLabel === null ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
+              {t('trash.foundInside', {
+                text: blockFindText(block.inside, useResolveStore.getState().resolveTitle),
+              })}
             </span>
           )}
+          <span className="text-xs text-muted-foreground break-words">
+            {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
+            {descendantCount > 0 && (
+              <>
+                {' · '}
+                <span data-testid="trash-descendant-badge">
+                  {t('trash.itemsInBatch', { count: descendantCount })}
+                </span>
+              </>
+            )}
+            {block.deleted_at != null && (
+              <>
+                {' · '}
+                <span className="trash-item-date">
+                  {t('trash.deletedPrefix')}{' '}
+                  <RelativeTime value={block.deleted_at} tabIndex={isFocused ? 0 : -1} />
+                </span>
+              </>
+            )}
+            {/* Its page's name comes after the row, which must not grow by it: narrow rows keep a line for it. */}
+            {block.page_id !== null && block.page_id !== block.id && (
+              <>
+                {pageLabel !== null && <span className="max-sm:hidden"> · </span>}
+                <span className="max-sm:block max-sm:truncate" data-testid="trash-item-breadcrumb">
+                  {pageLabel === null ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
+                </span>
+              </>
+            )}
+          </span>
         </div>
       </div>
       {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- gridcell focus is delegated to inner action buttons */}
@@ -211,13 +241,17 @@ export function TrashRowItem({
               aria-label={`${t('trash.restoreButton')} ${name}`}
               onClick={() => onRestore(block)}
               tabIndex={-1}
+              aria-keyshortcuts="Shift+R"
             >
               <RotateCcw />
               {t('trash.restoreButton')}
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>{t('trash.restoreTooltip')}</p>
+            {t('trash.restoreTooltip')}
+            {!(isTouch && phoneLayout) && (
+              <Kbd keys="Shift+R" className="ml-1" aria-hidden="true" />
+            )}
           </TooltipContent>
         </Tooltip>
         {/* Tooltip on the destructive Purge button so users

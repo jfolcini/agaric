@@ -356,7 +356,8 @@ pub async fn batch_resolve_inner(
              b.id,
              b.content AS title,
              b.block_type,
-             (CASE WHEN b.deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS "deleted: bool"
+             (CASE WHEN b.deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS "deleted: bool",
+             b.page_id
            FROM blocks b
            WHERE b.id IN (SELECT value FROM json_each(?1))
              AND (?2 IS NULL OR b.space_id = ?2)"#,
@@ -373,6 +374,7 @@ pub async fn batch_resolve_inner(
             title: r.title,
             block_type: r.block_type,
             deleted: r.deleted.unwrap_or(false),
+            page_id: r.page_id,
         })
         .collect())
 }
@@ -480,6 +482,48 @@ pub async fn list_trash(
 ) -> Result<PageResponse<BlockRow>, AppError> {
     let space_id = scope.space_id().as_str().to_owned();
     list_trash_inner(&pool.0, cursor, limit, space_id, include_empty)
+        .await
+        .map_err(sanitize_internal_error)
+}
+
+/// Search the Trash, space-scoped: the rows of [`list_trash_inner`] whose text
+/// holds `query`, or that of a block deleted along with them.
+///
+/// # Errors
+///
+/// - [`AppError::Validation`] — invalid `limit` (must be in `[1, 100]`)
+/// - [`AppError::Database`] — propagated from sqlx
+#[instrument(skip(pool, query), err(level = "info"))]
+pub async fn search_trash_inner(
+    pool: &SqlitePool,
+    query: String,
+    cursor: Option<String>,
+    limit: Option<i64>,
+    space_id: String,
+) -> Result<PageResponse<pagination::TrashMatch>, AppError> {
+    if let Some(l) = limit
+        && !(1..=100).contains(&l)
+    {
+        return Err(AppError::validation(format!(
+            "search_trash limit must be in [1, 100]; got {l}. \
+                 For larger result sets, use cursor pagination."
+        )));
+    }
+    let page = pagination::PageRequest::new(cursor, limit)?;
+    pagination::search_trash(pool, &page, &space_id, &query).await
+}
+
+/// Tauri command: search the Trash. Delegates to [`search_trash_inner`].
+#[tauri::command]
+pub async fn search_trash(
+    pool: State<'_, ReadPool>,
+    query: String,
+    cursor: Option<String>,
+    limit: Option<i64>,
+    scope: SpaceScope,
+) -> Result<PageResponse<pagination::TrashMatch>, AppError> {
+    let space_id = scope.space_id().as_str().to_owned();
+    search_trash_inner(&pool.0, query, cursor, limit, space_id)
         .await
         .map_err(sanitize_internal_error)
 }
@@ -638,7 +682,7 @@ pub async fn first_child_for_blocks(
         .map_err(sanitize_internal_error)
 }
 
-/// Count soft-deleted blocks scoped to a single space.
+/// Count the rows the Trash of a space lists.
 ///
 /// Used by the sidebar trash badge via `useTrashCount`. Pushing the count
 /// into SQL keeps the badge accurate regardless of trash size (the
@@ -655,10 +699,8 @@ pub async fn first_child_for_blocks(
 /// Leaves out the blocks `pagination::list_trash` leaves out: no text,
 /// children, files, properties, tags, task state, priority or dates.
 ///
-/// Returns the raw row count — descendants of a deleted root are
-/// counted individually. The badge only needs a non-zero / count
-/// summary; root-vs-descendant accounting is the trash view's job
-/// (see `trash_descendant_counts_inner`).
+/// Counts roots, as `pagination::list_trash` lists them: a page deleted with
+/// its blocks is one.
 ///
 /// # Errors
 ///
@@ -668,6 +710,9 @@ pub async fn count_trash_inner(pool: &SqlitePool, space_id: &str) -> Result<i64,
     let count: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) FROM blocks b
            WHERE b.deleted_at IS NOT NULL
+             AND (b.parent_id IS NULL
+                  OR NOT EXISTS (SELECT 1 FROM blocks p
+                                 WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at))
              AND b.space_id = ?1
              AND (TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
                   OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
@@ -873,6 +918,116 @@ mod tests {
             5,
             "the empty child of a listed block is not counted either"
         );
+    }
+
+    /// A page deleted with its blocks is one row of the Trash, and one in its
+    /// count; a block deleted before its page is a row of its own.
+    #[tokio::test]
+    async fn count_trash_counts_the_rows_the_trash_lists() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "Personal").await;
+        insert_deleted_page(&pool, "PAGE", 1_738_368_000_000).await;
+        for (id, parent, deleted_at) in [
+            ("WITH_PAGE", "PAGE", 1_738_368_000_000_i64),
+            ("UNDER_IT", "WITH_PAGE", 1_738_368_000_000),
+            ("BEFORE_PAGE", "PAGE", 1_738_360_000_000),
+        ] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at, page_id) \
+                 VALUES (?, 'content', 'milk', ?, 1, ?, 'PAGE')",
+            )
+            .bind(id)
+            .bind(parent)
+            .bind(deleted_at)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        assign_to_space(&pool, "PAGE", SPACE_A_ID).await;
+
+        let listed = list_trash_inner(&pool, None, None, SPACE_A_ID.to_owned(), false)
+            .await
+            .unwrap()
+            .items;
+        assert_eq!(
+            listed.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(),
+            ["PAGE", "BEFORE_PAGE"]
+        );
+        assert_eq!(count_trash_inner(&pool, SPACE_A_ID).await.unwrap(), 2);
+    }
+
+    /// A search of the Trash finds a row by the text of a block deleted with
+    /// it and says which line that was, past what one page of the list holds,
+    /// in any case and without accents. A row deleted before its page is found
+    /// by its own text only as itself.
+    #[tokio::test]
+    async fn search_trash_finds_what_was_deleted_with_a_row() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "Personal").await;
+        insert_space_block(&pool, SPACE_B_ID, "Work").await;
+        insert_deleted_page(&pool, "PAGE", 1_738_368_000_000).await;
+        for (id, parent, content, deleted_at, space) in [
+            (
+                "LINE",
+                Some("PAGE"),
+                "Trips",
+                1_738_368_000_000_i64,
+                SPACE_A_ID,
+            ),
+            (
+                "UNDER_IT",
+                Some("LINE"),
+                "Packing\nThe Night Tráin to Rome",
+                1_738_368_000_000,
+                SPACE_A_ID,
+            ),
+            (
+                "BEFORE_PAGE",
+                Some("PAGE"),
+                "night train tickets",
+                1_738_360_000_000,
+                SPACE_A_ID,
+            ),
+            (
+                "ELSEWHERE",
+                None,
+                "night train",
+                1_738_370_000_000,
+                SPACE_B_ID,
+            ),
+        ] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at, space_id) \
+                 VALUES (?, 'content', ?, ?, 1, ?, ?)",
+            )
+            .bind(id)
+            .bind(content)
+            .bind(parent)
+            .bind(deleted_at)
+            .bind(space)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        assign_to_space(&pool, "PAGE", SPACE_A_ID).await;
+
+        let search = |query: &str, cursor: Option<String>| {
+            search_trash_inner(&pool, query.into(), cursor, Some(1), SPACE_A_ID.into())
+        };
+        let first = search("night train", None).await.unwrap();
+        assert_eq!(first.total_count, Some(2));
+        assert_eq!(first.items.len(), 1);
+        assert_eq!(first.items[0].block.id.as_str(), "PAGE");
+        assert_eq!(
+            first.items[0].inside.as_deref(),
+            Some("The Night Tráin to Rome")
+        );
+        let second = search("night train", first.next_cursor).await.unwrap();
+        assert_eq!(second.items.len(), 1);
+        assert_eq!(second.items[0].block.id.as_str(), "BEFORE_PAGE");
+        assert_eq!(second.items[0].inside, None);
+        assert!(!second.has_more);
+        assert_eq!(search("ferry", None).await.unwrap().total_count, Some(0));
     }
 
     #[tokio::test]
