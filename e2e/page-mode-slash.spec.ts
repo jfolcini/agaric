@@ -346,12 +346,16 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
       await expect(line).toHaveText('buy milk')
       await expect.poll(stored).toEqual(['buy milk', 'next'])
 
-      // A name no type has: the list stays, and Enter closes it.
-      await page.keyboard.press('Control+Shift+L')
-      await page.keyboard.type('zzz me', { delay: 30 })
-      await expect(popup).toContainText('No results')
-      await page.keyboard.press('Enter')
-      await expect(popup).toHaveCount(0)
+      // A name no type has: the list stays, its key pressed again too, and Enter or Tab closes it.
+      for (const key of ['Enter', 'Tab', 'Shift+Tab']) {
+        await page.keyboard.press('Control+Shift+L')
+        await page.keyboard.type('zzz me', { delay: 30 })
+        await expect(popup).toContainText('No results')
+        await page.keyboard.press('Control+Shift+L')
+        await expect(popup).toContainText('No results')
+        await page.keyboard.press(key)
+        await expect(popup).toHaveCount(0)
+      }
       await page.keyboard.type(' now')
       await expect(line).toHaveText('buy milk now')
       await page.keyboard.press('Escape')

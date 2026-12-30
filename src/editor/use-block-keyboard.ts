@@ -50,10 +50,14 @@ export function isSuggestionPopupVisible(): boolean {
 /**
  * Whether an open picker has something to choose, or may yet: it hides its popup
  * until its first results, but an Enter or Tab pressed before them is still its
- * pick. One that says "No results" takes neither.
+ * pick. One that says "No results" takes neither, but for the slash menu a
+ * command opened: both close it, or its trigger would be written with the block.
  */
-export function pickerHasChoice(dom: HTMLElement): boolean {
-  return dom.getAttribute('aria-expanded') === 'true'
+export function pickerHasChoice(editor: Editor): boolean {
+  return (
+    editor.view.dom.getAttribute('aria-expanded') === 'true' ||
+    (editor.storage?.slashCommand?.isPickerOpen(editor) ?? false)
+  )
 }
 
 /**
@@ -61,29 +65,25 @@ export function pickerHasChoice(dom: HTMLElement): boolean {
  * Escape closes it, and Backspace deletes a character of the query rather than
  * merging blocks.
  */
-function isShownPopupsKey(event: KeyboardEvent, dom: HTMLElement): boolean {
+function isShownPopupsKey(event: KeyboardEvent, editor: Editor): boolean {
   return (
     (event.key === 'Enter' || event.key === 'Escape' || event.key === 'Backspace') &&
     !event.shiftKey &&
     !event.ctrlKey &&
     !event.metaKey &&
     isSuggestionPopupVisible() &&
-    (event.key !== 'Enter' || pickerHasChoice(dom))
+    (event.key !== 'Enter' || pickerHasChoice(editor))
   )
 }
 
-/** Whether a command has the slash menu open: `Enter` is its own, with nothing to pick too. */
-const isCommandsMenuOpen = (editor: Editor): boolean =>
-  editor.storage?.slashCommand?.isPickerOpen(editor) ?? false
-
-function isOpenPickersPick(event: KeyboardEvent, dom: HTMLElement): boolean {
+function isOpenPickersPick(event: KeyboardEvent, editor: Editor): boolean {
   return (
     (event.key === 'Enter' || isTabKey(event)) &&
     !event.shiftKey &&
     !event.ctrlKey &&
     !event.metaKey &&
     !event.altKey &&
-    pickerHasChoice(dom)
+    pickerHasChoice(editor)
   )
 }
 
@@ -828,9 +828,8 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       // Before the rules below read the caret.
       readDomSelection(editor.view)
 
-      if (isShownPopupsKey(event, editor.view.dom)) return
-      if (isOpenPickersPick(event, editor.view.dom)) return
-      if (event.key === 'Enter' && isCommandsMenuOpen(editor)) return
+      if (isShownPopupsKey(event, editor)) return
+      if (isOpenPickersPick(event, editor)) return
 
       // Tab now indents/dedents blocks. Two reasons to let Tab pass
       // through to the browser/ProseMirror untouched:
@@ -839,7 +838,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       //   2. The accessibility opt-out is OFF → restore Tab as the focus-
       //      navigation key for keyboard/AT users (indent stays on the
       //      keys given to it in Settings). See `isTabIndentEnabled`.
-      const picking = isSuggestionPopupVisible() && pickerHasChoice(editor.view.dom)
+      const picking = isSuggestionPopupVisible() && pickerHasChoice(editor)
       if (isTabKey(event) && (picking || isQueryHintActive() || !isTabIndentEnabled())) {
         // The view's toolbar renders outside the block: Shift+Tab still reaches
         // it first, as it did when it headed the block.
@@ -934,7 +933,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
 
       // Defer to the Suggestion plugin while its popup is open (Enter selects an
       // item, Backspace edits the query) — mirrors the keydown popup guard.
-      if (pickerHasChoice(editor.view.dom)) return
+      if (pickerHasChoice(editor)) return
       if (it === 'deleteContentBackward' && isSuggestionPopupVisible()) return
 
       // Inside a code block / table, Enter and Backspace belong to ProseMirror
@@ -946,7 +945,6 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       const atStart = isAtDocStart(editor.state)
 
       if (it === 'insertParagraph') {
-        if (isCommandsMenuOpen(editor)) return
         // Inside a list item, defer to ProseMirror's splitListItem so a
         // pasted multi-item list can gain items (mirrors the keydown Enter
         // guard). Scoped to Enter only; Backspace in a list is unchanged.

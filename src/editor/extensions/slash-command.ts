@@ -21,6 +21,7 @@ import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import { createSuggestionRenderer } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
+import { isTabKey } from '@/lib/keyboard-config/keys'
 import { commandName } from '@/lib/slash-commands'
 
 export const slashCommandPluginKey = new PluginKey('slashCommand')
@@ -44,6 +45,8 @@ const openedByCommand = new WeakMap<Editor, number>()
  * goes back, so the block text is left as it was.
  */
 export function openSlashPicker(editor: Editor, query: string): void {
+  // The key pressed again: a second trigger beside the first would take the block's text with it.
+  if (openedByCommand.has(editor)) return
   const trigger = `/${query}  `
   const { from: caretBefore, $from } = editor.state.selection
   let from = $from.start()
@@ -84,7 +87,7 @@ const plainSpaces = (text: string) => text.replaceAll('\u00A0', ' ')
 export interface SlashCommandStorage {
   /** {@link openSlashPicker} here, at once: a key pressed next narrows the list. */
   openPicker: (editor: Editor, query: string) => void
-  /** Whether that menu is open: `Enter` is its own, with nothing to pick too. */
+  /** Whether that menu is open: `Enter` and `Tab` are its own, with nothing to pick too. */
   isPickerOpen: (editor: Editor) => boolean
 }
 
@@ -178,8 +181,9 @@ export const SlashCommand = Extension.create<SlashCommandOptions, SlashCommandSt
             ...list,
             onKeyDown: (props) => {
               if (list.onKeyDown(props)) return true
-              if (props.event.key !== 'Enter' || !openedByCommand.has(editor)) return false
-              // Nothing is found to pick: the list goes, and the line is not split.
+              const closes = props.event.key === 'Enter' || isTabKey(props.event)
+              if (!closes || !openedByCommand.has(editor)) return false
+              // Nothing is found to pick: the list goes, and the line is not split or moved.
               editor.view.dispatch(editor.state.tr.setMeta(slashCommandPluginKey, { exit: true }))
               return true
             },

@@ -786,7 +786,7 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       Enter: ({ editor }) => {
         const { state, view } = editor
         const id = fromBlockId(state)
-        if (pickerHasChoice(view.dom) || id === null) return false
+        if (pickerHasChoice(editor) || id === null) return false
         const block = state.selection.$from.node(1)
         // A marker typed in the block counts: it becomes the task as the caret leaves.
         if (!isTask(id) && leadingTask(block) === null) return false

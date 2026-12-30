@@ -607,7 +607,7 @@ export const PageKeys = Extension.create<PageKeysOptions>({
   // Ahead of the base keymap and the list, table and code-block keys.
   priority: 1000,
   addKeyboardShortcuts() {
-    const picking = (_state: EditorState, view: EditorView) => pickerHasChoice(view.dom)
+    const picking = () => pickerHasChoice(this.editor)
     const run =
       (
         command: Command,
