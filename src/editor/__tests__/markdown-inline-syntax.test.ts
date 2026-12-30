@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  boldItalic,
   bold,
   bulletList,
   doc,
@@ -106,6 +107,23 @@ describe('N9 E22: `*`, `**`, `~~` and `==` obey CommonMark flanking', () => {
       linked(' c', 'https://x.com'),
     ])
     expect(inline('[a ** b](https://x.com)')).toEqual([linked('a ** b', 'https://x.com')])
+  })
+})
+
+describe('marks that open at one place nest by where they end', () => {
+  const both = (value: string) => text(value, [{ type: 'bold' }, { type: 'highlight' }])
+  it.each([
+    [[both('one'), highlight(' two')], '==**one** two=='],
+    [[both('one'), bold(' two')], '**==one== two**'],
+    [[both('one')], '**==one==**'],
+    [[boldItalic('one'), italic(' two')], '***one** two*'],
+    [[boldItalic('one'), bold(' two')], '***one* two**'],
+    [[italic('two '), boldItalic('one')], '*two **one***'],
+    [[bold('two '), boldItalic('one')], '**two *one***'],
+  ])('%j', (nodes, expected) => {
+    const d = doc(paragraph(...nodes))
+    expect(stored(d)).toBe(expected)
+    expect(serialize(parse(expected))).toBe(expected)
   })
 })
 

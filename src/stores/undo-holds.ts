@@ -35,6 +35,8 @@ interface OpenAction {
    * meanwhile joins it too.
    */
   entry?: object | undefined
+  /** A paste is part of it; any other keeps an entry of its own. */
+  takesPaste?: boolean
 }
 
 const openActions = new Map<string | null, OpenAction>()
@@ -65,6 +67,12 @@ export async function holdUndoWhile(
     for (const id of over) if (openActions.get(id) === action) openActions.delete(id)
     for (const release of recorded) release()
   }
+}
+
+/** The pastes on `pageId` from now on are part of the action under way. */
+export function takePaste(pageId: string | null): void {
+  const action = openActions.get(pageId)
+  if (action) action.takesPaste = true
 }
 
 /** The action that the writes on `pageId` belong to. */

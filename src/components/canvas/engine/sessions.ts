@@ -26,6 +26,30 @@ export const DRAG_THRESHOLD = 4
 /** How long after a finger's tap on a card a second one still opens its editor, in milliseconds. */
 export const DOUBLE_TAP = 300
 
+/** How near the viewport's edge a drag pans, in screen pixels. */
+const EDGE = 40
+/** The fastest it pans, at the edge itself, in screen pixels per millisecond. */
+const EDGE_SPEED = 0.9
+/** How long it takes to get up to speed: a drag that only starts near the edge moves nothing. */
+export const EDGE_RAMP_MS = 400
+
+/** How fast, and which way, the view moves on under a drag held near `viewport`'s edge. */
+export function edgeSpeed(
+  viewport: HTMLElement,
+  { clientX, clientY }: { clientX: number; clientY: number },
+): Point {
+  const box = viewport.getBoundingClientRect()
+  const along = (at: number, size: number): number => {
+    const past = at < size / 2 ? at - EDGE : at - (size - EDGE)
+    const outward = at < size / 2 ? Math.min(0, past) : Math.max(0, past)
+    return EDGE_SPEED * Math.max(-1, Math.min(1, outward / EDGE))
+  }
+  return {
+    x: along(clientX - box.left, viewport.clientWidth),
+    y: along(clientY - box.top, viewport.clientHeight),
+  }
+}
+
 /** The smallest card a resize leaves, in world pixels: a short word on one line. */
 export const MIN_CARD = { w: 80, h: 40 } as const
 

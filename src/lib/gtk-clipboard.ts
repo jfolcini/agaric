@@ -27,7 +27,7 @@ function holding(files: OutsideFile[]): DataTransfer {
   const data = new DataTransfer()
   for (const { name, size_bytes, bytes } of files) {
     if (bytes === null) {
-      const refused = isAttachmentAllowed(guessMimeType(name), size_bytes)
+      const refused = isAttachmentAllowed(name, guessMimeType(name), size_bytes)
       if (refused.ok) notify.error(t('blockTree.attachFileFailed'))
       else notify.error(t(refused.reason, refused.i18nContext))
       continue

@@ -276,15 +276,15 @@ test.describe('ImageLightbox (zoom/pan viewer) @attachments', () => {
 })
 
 test.describe('An image attachment’s size and caption @attachments @pages', () => {
-  test('Toggle resize toolbar opens and closes it from the keyboard, and each size and a caption stay after leaving the page', async ({
+  test('its size bar opens and closes from the keyboard, and each size and a caption stay after leaving the page', async ({
     page,
   }) => {
     await waitForBoot(page)
     await attachFile(page, BLOCK_GS_1, 'photo.png', 'image/png', PNG_120)
     await openPage(page, 'Getting Started')
-    const image = page.getByRole('group', { name: 'Toggle resize toolbar' })
+    const image = page.getByTestId('image-resize-wrapper')
     const sizes = page.getByRole('radiogroup', { name: 'Image size' })
-    await expect(image).toBeVisible({ timeout: 10_000 })
+    await expect(image).toHaveAccessibleName('photo.png', { timeout: 10_000 })
 
     await image.focus()
     await expect(sizes).toBeVisible()
@@ -316,6 +316,7 @@ test.describe('An image attachment’s size and caption @attachments @pages', ()
     await expect(image.locator('img')).toHaveAttribute('alt', 'An orange square')
 
     await reopenPage(page, 'Getting Started')
+    await expect(image).toHaveAccessibleName('An orange square')
     await expect(caption).toHaveValue('An orange square')
     await expect(image.locator('img')).toHaveAttribute('alt', 'An orange square')
   })
