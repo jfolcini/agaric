@@ -390,24 +390,40 @@ function carriesMore(state: EditorState, block: PMNode, withKind = false): boole
 
 /**
  * Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. A
- * callout shows its title.
+ * callout shows its title, so it is one only `withCallouts`.
  */
-function isEmptyLine(block: PMNode): boolean {
+function isEmptyLine(block: PMNode, withCallouts = false): boolean {
   let empty = true
   block.descendants((node) => {
     empty &&= node.isText
       ? node.text?.trim() === ''
       : /^(paragraph|heading|blockquote|hardBreak)$/.test(node.type.name) &&
-        !node.attrs['calloutType']
+        (withCallouts || !node.attrs['calloutType'])
     return empty
   })
   // An empty code block, too: its own two ends are all it holds.
   return empty || block.content.size === 2
 }
 
-/** Whether the text of `block`, which carries nothing, is to be the empty line's heading or quote. */
-const takesFrame = (state: EditorState, line: PMNode, block: PMNode): boolean =>
-  /^(heading|blockquote)$/.test(line.child(0).type.name) && !carriesMore(state, block)
+const isFramed = (line: PMNode): boolean => /^(heading|blockquote)$/.test(line.child(0).type.name)
+
+/**
+ * Whether `line` over `block` is empty and `joinEmptyLine` is to join the two: not where neither
+ * carries anything, and the text is just to be the line's heading or quote.
+ */
+function joinsEmpty(state: EditorState, line: PMNode, block: PMNode): boolean {
+  if (!isFramed(line)) return isEmptyLine(line)
+  if (isEmptyLine(line) && carriesMore(state, block, true)) return true
+  return isEmptyLine(line, true) && carriesMore(state, line, true)
+}
+
+/** `block`'s content as the text of the empty `line`, in its heading or quote if it has one. */
+function contentIn(line: PMNode, block: PMNode): Fragment {
+  const [frame, text] = [line.child(0), block.child(0)]
+  if (!isFramed(line) || text.type.name !== 'paragraph') return block.content
+  const inner = frame.isTextblock ? text.content : Fragment.from(text)
+  return block.content.replaceChild(0, frame.copy(inner))
+}
 
 /**
  * Join the block at `index` to the empty line at `above`, so that neither loses what it carries.
@@ -420,7 +436,7 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
   const block = doc.child(index)
   const lineStart = startOf(doc, above)
   // A folded line has blocks between the two, which going it would let out.
-  const keeps = above !== index - 1 || carriesMore(state, line)
+  const keeps = above !== index - 1 || carriesMore(state, line) || !isEmptyLine(line)
   if (keeps && carriesMore(state, block)) {
     return tr.setSelection(Selection.near(doc.resolve(lineStart + 2)))
   }
@@ -435,8 +451,11 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
   if (goes) return tr.delete(lineStart, lineStart + line.nodeSize)
   const caret = state.selection.from - startOf(doc, index)
   tr.delete(startOf(doc, index), startOf(doc, index + 1))
-  tr.replaceWith(lineStart + 1, lineStart + 1 + line.content.size, block.content)
-  return tr.setSelection(TextSelection.create(tr.doc, lineStart + caret))
+  const content = contentIn(line, block)
+  tr.replaceWith(lineStart + 1, lineStart + 1 + line.content.size, content)
+  // A quote's text is one deeper.
+  const inQuote = content.firstChild?.type.name === 'blockquote' && content !== block.content
+  return tr.setSelection(TextSelection.create(tr.doc, lineStart + caret + (inQuote ? 1 : 0)))
 }
 
 /**
@@ -458,7 +477,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
-  if (isEmptyLine(line) && !takesFrame(state, line, $from.node(1))) {
+  if (joinsEmpty(state, line, $from.node(1))) {
     dispatch?.(joinEmptyLine(state, above, index).scrollIntoView())
     return true
   }
@@ -507,9 +526,7 @@ export function blockDeleteJoins(state: EditorState): string | null {
   const block = state.selection.$from.node(1)
   const below = state.doc.child(next)
   const joins =
-    !isEmptyLine(block) ||
-    takesFrame(state, block, below) ||
-    (carriesMore(state, block) && !carriesMore(state, below))
+    !joinsEmpty(state, block, below) || (carriesMore(state, block) && !carriesMore(state, below))
   if (!joins || edgeOf(state.doc, next, 1)) return null
   return blockIdOf(below)
 }

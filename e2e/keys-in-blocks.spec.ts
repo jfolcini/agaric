@@ -347,6 +347,41 @@ for (const mode of MODES) {
         expect(callout).toMatch(/^> \[!warning\]\s+Late fees$/i)
       })
 
+      test(`${key} puts a plain line in an empty heading, quote or callout, which keeps what it has`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, '## '],
+          [0, 'Rent'],
+          [0, '> '],
+          [0, 'Dues'],
+          [0, '> [!warning] '],
+          [0, 'Late fees'],
+          [0, '## '],
+          [0, 'Repairs'],
+        ])
+        const due = { due_date: '2027-01-15' }
+        for (const index of [0, 2, 4])
+          await ipc(page, 'set_due_date', { blockId: ids[index], date: due.due_date })
+        await setTask(page, ids[6] as string)
+        await show(page, mode)
+        for (const index of [7, 5, 3, 1]) {
+          await joinUp(page, ids, index)
+          await expect
+            .poll(async () => (await stored(page, pageId)).length)
+            .toBe(4 + (index - 1) / 2)
+        }
+        await page.keyboard.type('+')
+        await page.keyboard.press('Escape')
+        await expect.poll(async () => (await stored(page, pageId))[0]).toBe('## +Rent')
+        const [, quote, callout, task] = await stored(page, pageId)
+        expect(quote).toBe('> Dues')
+        expect(callout).toMatch(/^> \[!warning\]\s+Late fees$/i)
+        expect(task).toBe('## Repairs {TODO}')
+        for (const index of [0, 2, 4])
+          expect(await rowOf(page, pageId, ids[index] as string)).toMatchObject(due)
+      })
+
       test(`one Ctrl+Z after ${key} took an empty line away brings it back`, async ({ page }) => {
         const { pageId, ids } = await seedPage(page, TITLE, [
           [0, ''],
@@ -366,31 +401,35 @@ for (const mode of MODES) {
       })
     }
 
-    test('Delete on an empty task takes it away and leaves a divider or a done task as it is', async ({
-      page,
-    }) => {
-      const { pageId, ids } = await seedPage(page, TITLE, [
-        [0, ''],
-        [0, '---'],
-        [0, ''],
-        [0, 'paid'],
-      ])
-      const [first, , second, paid] = ids as [string, string, string, string]
-      await setTask(page, first)
-      await setTask(page, second)
-      await setTask(page, paid, 'DONE')
-      await show(page, mode)
-      for (const [index, left] of [
-        [2, 3],
-        [0, 2],
-      ] as const) {
-        await edit(page, mode, ids, index, 0)
-        await page.keyboard.press('Delete')
-        await expect.poll(async () => (await stored(page, pageId)).length).toBe(left)
-      }
-      await page.keyboard.press('Escape')
-      await expectStored(page, pageId, ['---', 'paid {DONE}'])
-    })
+    for (const [what, blank] of [
+      ['task', ''],
+      ['heading', '## '],
+    ] as const) {
+      test(`Delete on an empty ${what} takes it away and leaves a divider or a done task as it is`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, blank],
+          [0, '---'],
+          [0, blank],
+          [0, 'paid'],
+        ])
+        const [first, , second, paid] = ids as [string, string, string, string]
+        if (what === 'task') for (const id of [first, second]) await setTask(page, id)
+        await setTask(page, paid, 'DONE')
+        await show(page, mode)
+        for (const [index, left] of [
+          [2, 3],
+          [0, 2],
+        ] as const) {
+          await edit(page, mode, ids, index, 0)
+          await page.keyboard.press('Delete')
+          await expect.poll(async () => (await stored(page, pageId)).length).toBe(left)
+        }
+        await page.keyboard.press('Escape')
+        await expectStored(page, pageId, ['---', 'paid {DONE}'])
+      })
+    }
 
     test('Backspace in the lower of two empty lines keeps the one with a date', async ({
       page,
@@ -762,6 +801,40 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await expect(editor(page)).toHaveText('Ythree')
     await page.keyboard.press('Escape')
     await expectStored(page, pageId, ['oneX', 'two', 'Ythree'])
+  })
+
+  test('Delete pressed fast over empty tasks takes each, and the word lands after', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [
+      [0, 'one'],
+      [0, ''],
+      [0, ''],
+      [0, ''],
+      [0, 'two'],
+    ])
+    for (const index of [1, 2]) await setTask(page, ids[index] as string)
+    await show(page, 'Blocks')
+    await edit(page, 'Blocks', ids, 1, 0)
+    // The backend takes a moment for each.
+    await page.evaluate(() => {
+      const tauri = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (...args: unknown[]) => Promise<unknown> }
+        }
+      ).__TAURI_INTERNALS__
+      const { invoke } = tauri
+      tauri.invoke = async (...args) => {
+        const answer = await invoke(...args)
+        if (args[0] === 'get_properties') await new Promise((done) => setTimeout(done, 60))
+        return answer
+      }
+    })
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Delete')
+    await page.keyboard.type('X')
+    await expect(editor(page)).toHaveText('Xtwo')
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await stored(page, pageId)).length).toBe(2)
   })
 
   test('a word typed after Delete in an empty line over a heading, and left, is a line of its own', async ({

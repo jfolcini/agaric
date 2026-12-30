@@ -1,4 +1,4 @@
-# Session 5547 — An empty line and the line under it keep what each carries
+# Session 5552 — An empty line and the line under it keep what each carries
 
 `Backspace` at the start of a line under an empty one took the empty line away, and `Delete` on an empty line removed it, without a look at what the two carried. The rule is now one for both keys, the block menu's *Merge into previous*, and both modes:
 
@@ -11,7 +11,7 @@
 **Choices.**
 
 - `Backspace` *in* an empty line under a written one still deletes that line, whatever it carries: the key is pressed on the line itself, and one `Ctrl+Z` brings it back. Under another empty line, one with a date or priority stays and the plain one above goes. Block mode does not ask there for a property, a tag, a file or a link: a held `Backspace` over several empty lines would wait for each answer.
-- A heading, a quote or spaces with no text count as an empty line, in both modes. A line begun as a heading and left looks as empty as a blank one, and took the date of the line under it as silently. A line that carries nothing still becomes that heading or quote: that is how one makes a heading of the next line. An empty callout shows its title, so it is no empty line.
+- A heading, a quote or spaces with no text count as an empty line, in both modes. A line begun as a heading and left looks as empty as a blank one, and took the date of the line under it as silently. A line that carries nothing still becomes that heading or quote: that is how one makes a heading of the next line. The heading keeps its own date, links and checkbox then. A task, a list item, a divider or code cannot be a heading as it is, so there the empty heading goes. An empty callout shows its title, so it is no empty line.
 - The empty line's checkbox goes only to a line of text that has none: not to a divider, code or a table, and a done task stays done.
 - A checkbox or a list style alone does not hold a line. In block mode the written line takes it over. Page mode keeps the empty line and puts the text in it, where the written line carries nothing: the look is the same, and the undo is the document's alone. Over a line with a date the empty checkbox goes.
 - `created_at` and `completed_at` do not count: a checkbox leaves them behind.

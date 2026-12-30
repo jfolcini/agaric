@@ -1032,11 +1032,17 @@ export function useBlockActionOrchestration({
         isBare(lineId, heldBy(lineId, blockId)) &&
         (openedAbove.current.has(lineId) || (await nothing(lineId)))
       const line = pageStore.getState().blocksById.get(lineId)?.content ?? ''
-      if (isSpare && !isFramed(line)) return 'goes'
+      const text = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+      // No heading or quote can take these as they are.
+      const isApart =
+        opensWithVerbatimBlock(parse(text)) ||
+        (isSpare && (taskOf(blockId) !== null || focusedListStyle(blockId) !== 'none'))
+      if (isSpare && (isApart || !isFramed(line))) return 'goes'
+      if (isApart) return 'stays'
       if (isUndated(blockId) && (await nothing(blockId))) return 'joins'
       return isSpare ? 'goes' : 'stays'
     },
-    [heldBy, isBare, isUndated, pageStore],
+    [focusedListStyle, heldBy, isBare, isUndated, pageStore, taskOf],
   )
 
   // The blocks an empty line held go under `blockId`, the first of them, which takes the
@@ -1166,8 +1172,9 @@ export function useBlockActionOrchestration({
       handleFlush()
       setFocused(next.id)
       rovingEditorRef.current.mount(next.id, next.content ?? '', { cursorPlacement: 'start' })
-      typeKept()
+      // Another Delete in them would be over a line that is still handing on its checkbox.
       await removeLineAbove(next.id, lineId, child)
+      typeKept()
       return true
     },
     [
