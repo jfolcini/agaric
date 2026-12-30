@@ -19,6 +19,7 @@
     "**/.sqlx",
     "src/lib/bindings.ts",
     "src/editor/emoji-data.generated.ts",
+    "src/editor/__tests__/clipboard-html",
     "**/coverage",
     "**/*.md",
     "**/*.toml",

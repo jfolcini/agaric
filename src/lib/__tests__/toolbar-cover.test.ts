@@ -2,17 +2,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
 
-/** jsdom lays nothing out: the toolbar is 45 px at the window's foot, a row of chips 24 px. */
+/**
+ * jsdom lays nothing out: the toolbar is 45 px at the window's foot, a row of chips 24 px, and a
+ * message 50 px, 60 px up from the foot.
+ */
 function layOut(html: string): void {
   document.body.innerHTML = html
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this.matches('.formatting-toolbar')) return new DOMRect(0, window.innerHeight - 45, 400, 45)
     if (this.matches('.block-metadata-row')) return new DOMRect(0, 0, 400, 24)
+    if (this.matches('[data-sonner-toaster]'))
+      return new DOMRect(0, window.innerHeight - 60, 400, 0)
     return new DOMRect()
   })
 }
 
 const BAR = '<div class="formatting-toolbar" data-pinned="true"></div>'
+const message = (side: 'top' | 'bottom') =>
+  `<ol data-sonner-toaster="" data-y-position="${side}"><li data-sonner-toast="" data-front="true"></li></ol>`
 const CHIPS = '<div class="block-metadata-row"></div>'
 
 /** The cursor in the text of the first `p`. */
@@ -21,6 +29,7 @@ const placeCursor = () =>
 
 afterEach(() => {
   vi.restoreAllMocks()
+  window.getSelection()?.removeAllRanges()
   document.body.innerHTML = ''
 })
 
@@ -46,8 +55,15 @@ describe('pinnedToolbarCover', () => {
     expect(pinnedToolbarCover()).toBe(45)
   })
 
+  it('reaches over a message at the foot, not one at the top', () => {
+    layOut(BAR + message('bottom'))
+    expect(pinnedToolbarCover()).toBe(60 + 50)
+    layOut(BAR + message('top'))
+    expect(pinnedToolbarCover()).toBe(45)
+  })
+
   it('is 0 without a pinned toolbar', () => {
-    layOut(`<li data-block-id="B1"><p>task</p>${CHIPS}</li>`)
+    layOut(`<li data-block-id="B1"><p>task</p>${CHIPS}</li>${message('bottom')}`)
     placeCursor()
     expect(pinnedToolbarCover()).toBe(0)
   })

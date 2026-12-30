@@ -62,7 +62,7 @@ import { type EditorState, Plugin } from '@tiptap/pm/state'
 import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { isValidHttpUrl } from '@/editor/extensions/external-link'
+import { isOneAddress } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import type { OutlineBlock } from '@/editor/html-to-blocks'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
@@ -297,23 +297,26 @@ export function spliceAround(root: PMNode, from: number, to: number): PasteSplic
 
 /**
  * The pasted text as literal lines: text nodes joined by hard breaks, with no
- * markdown read into them (trailing line breaks dropped).
+ * markdown read into them (trailing line breaks dropped), but for the lines that
+ * are an address, which are links when `link`.
  */
-function literalLines(view: EditorView, text: string): Slice {
+function literalLines(view: EditorView, text: string, link?: boolean): Slice {
   const { schema } = view.state
   const hardBreak = schema.nodes['hardBreak']
   const nodes: PMNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
   lines.forEach((line, index) => {
     if (index > 0 && hardBreak) nodes.push(hardBreak.create())
-    if (line.length > 0) nodes.push(schema.text(line))
+    const href = link && isOneAddress(line) ? line.trim() : null
+    const marks = href === null ? null : schema.marks['link']?.create({ href })
+    if (line.length > 0) nodes.push(schema.text(href ?? line, marks ? [marks] : []))
   })
   return new Slice(Fragment.from(nodes), 0, 0)
 }
 
 /** Paste `text` into the block as literal lines, replacing the selection. */
-function insertLiteralLines(view: EditorView, text: string): void {
-  view.dispatch(view.state.tr.replaceSelection(literalLines(view, text)))
+function insertLiteralLines(view: EditorView, text: string, link?: boolean): void {
+  view.dispatch(view.state.tr.replaceSelection(literalLines(view, text, link)))
 }
 
 /** Route `input` to the block-paste path, spliced at the selection. */
@@ -415,7 +418,7 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  */
 export function pasteOneLine(view: EditorView, text: string, ours: boolean): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
-  if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
+  if (line === undefined || pastedTaskParagraph(text) !== null || isOneAddress(line)) return false
   const nodes = parseLine(line)
   const { schema } = view.state
   let fragment: Fragment
@@ -434,6 +437,13 @@ export function pasteOneLine(view: EditorView, text: string, ours: boolean): boo
   view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
   return true
 }
+
+/**
+ * The text ProseMirror's own paste reads, less the line breaks after it, at which it would split the
+ * line pasted into: a line copied from a terminal ends in one. Code takes it as copied.
+ */
+export const pastedLine = (text: string, _plain: boolean, view: EditorView): string =>
+  view.state.selection.$from.parent.type.spec.code ? text : text.replace(/([^\r\n])[\r\n]+$/, '$1')
 
 /** Insert raw text at the caret (plain-text fallback). */
 function insertPlainText(view: EditorView, text: string): void {
@@ -458,6 +468,7 @@ export const HtmlPaste = Extension.create({
             plainPasteChord = isPlainPasteChord(event)
             return false
           },
+          transformPastedText: pastedLine,
           handlePaste: (view, event) => {
             const plain = plainPasteChord
             plainPasteChord = false
@@ -479,7 +490,7 @@ export const HtmlPaste = Extension.create({
             if (!plain && pastesCells($from, own, html, plainText)) return false
             const literal = plain || (inside && (own?.kind === 'blocks' || isBlockPaste(plainText)))
             if (literal && plainText.length > 0) {
-              insertLiteralLines(view, plainText)
+              insertLiteralLines(view, plainText, !plain)
               return true
             }
 

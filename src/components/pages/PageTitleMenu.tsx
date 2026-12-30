@@ -63,6 +63,12 @@ function edit(text: string): void {
   document.execCommand(text === '' ? 'delete' : 'insertText', false, text)
 }
 
+/** Type copied text over the title's selection. A title is one line; a picture copied has no text. */
+export function pasteIntoTitle(text: string): void {
+  const line = text.replace(/^[\r\n]+|[\r\n]+$/g, '').replace(/\s+/g, ' ')
+  if (line !== '') edit(line)
+}
+
 export function PageTitleMenu({
   titleRef,
   children,
@@ -93,9 +99,7 @@ export function PageTitleMenu({
     }
     try {
       if (row === 'paste') {
-        // A title is one line. With an image on the clipboard there is no text.
-        const text = (await readPlainText()).replace(/\s*\n\s*/g, ' ')
-        if (text !== '') edit(text)
+        pasteIntoTitle(await readPlainText())
         return
       }
       await writeText(titleRef.current?.textContent.slice(selected.start, selected.end) ?? '')

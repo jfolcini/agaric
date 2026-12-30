@@ -7,6 +7,9 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { getActiveEditor } from '@/editor/active-editor'
+import { pinnedToolbarCover } from '@/lib/toolbar-cover'
+
 let pinned = 0
 const listeners = new Set<() => void>()
 
@@ -34,4 +37,14 @@ export function usePinToolbar(active: boolean): void {
 
 export function usePinnedToolbarShown(): boolean {
   return useSyncExternalStore(subscribe, () => pinned > 0)
+}
+
+/** Scroll the cursor out from under what `pinnedToolbarCover` counts; one scrolled away stays there. */
+export function uncoverCursor(): void {
+  const cover = pinnedToolbarCover()
+  const view = getActiveEditor()?.view
+  if (view?.hasFocus() !== true) return
+  const { top, bottom } = view.coordsAtPos(view.state.selection.head)
+  if (top >= window.innerHeight || bottom <= window.innerHeight - cover) return
+  view.dispatch(view.state.tr.scrollIntoView())
 }

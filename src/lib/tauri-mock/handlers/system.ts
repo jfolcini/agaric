@@ -129,6 +129,11 @@ export const systemHandlers = {
   // A browser marks misspelt words by itself.
   set_spell_check_language: returnNull,
 
+  // What another program copied, selected or drags here: nothing in the mock's Chromium,
+  // whose own events give it.
+  read_outside_files: () => [],
+  read_primary_selection: () => '',
+
   // A spec stands in for a Wayland session with `localStorage['__mockWayland'] = '1'`.
   get_on_wayland: () => globalThis.localStorage?.getItem('__mockWayland') === '1',
 
@@ -264,6 +269,8 @@ export const systemHandlers = {
   | 'get_recovery_status'
   | 'get_boot_failure'
   | 'log_frontend'
+  | 'read_outside_files'
+  | 'read_primary_selection'
   | 'get_speech_status'
   | 'get_on_wayland'
   | 'set_spell_check_language'

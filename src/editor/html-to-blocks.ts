@@ -188,8 +188,9 @@ function walkPre(pre: Element, depth: number, out: OutlineBlock[]): void {
   const language = extractCodeLanguage(pre) ?? extractCodeLanguage(codeEl)
   // `textContent` preserves the source newlines (unlike the whitespace-squashing
   // inline path). Trim only a single trailing newline (common in `<pre>`).
+  // VS Code on Windows indents with no-break spaces, which most languages refuse.
   const raw = codeEl.textContent ?? ''
-  const code = raw.replace(/\n$/, '')
+  const code = raw.replace(/\n$/, '').replaceAll('\u00A0', ' ')
   if (code.length === 0) return
 
   // Grow the fence past the longest backtick run in the code so it can't close

@@ -74,6 +74,16 @@ export function isMobilePlatform(): boolean {
   return /Android|iPhone|iPad|iPod/i.test(ua)
 }
 
+/**
+ * Whether the page runs in WebKitGTK, the webview of the desktop app on Linux: WebKit, where the
+ * other webviews of a `Linux` user agent are Chromium's. Not cached, as `isMobilePlatform` is not.
+ */
+export function isWebKitGtk(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent ?? ''
+  return /Linux/.test(ua) && /AppleWebKit/.test(ua) && !/Chrom|Android/.test(ua)
+}
+
 /** Test-only reset hook — lets tests swap `navigator.platform` between runs. */
 export function __resetPlatformCacheForTests(): void {
   cachedIsMac = null

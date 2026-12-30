@@ -161,7 +161,7 @@
    pinned toolbar the toast stands on and shows the bottom bar in its place.
    The toaster keeps its place until the click has landed, or the button would
    move from under it. The doubled attribute outranks sonner's own transition. */
-[data-sonner-toaster][data-sonner-toaster][data-x-position='left'] {
+[data-sonner-toaster][data-sonner-toaster] {
   transition: bottom 0s 300ms;
 }
 
