@@ -1588,6 +1588,10 @@ describe('DataTab', () => {
     })
 
     const viewBtn = await screen.findByTestId('import-view-button')
+    // The user went to another space meanwhile.
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'ELSEWHERE' })
+    })
     await user.click(viewBtn)
 
     await waitFor(() => {
@@ -1599,6 +1603,7 @@ describe('DataTab', () => {
       // … then reuses the app's navigation action.
       expect(mockNavigateToPage).toHaveBeenCalledWith('PAGE_ULID', 'My Imported Page')
     })
+    expect(useSpaceStore.getState().currentSpaceId).toBe(DEFAULT_TEST_SPACE.id)
   })
 
   // Cancel stops the loop between files and reports how many were

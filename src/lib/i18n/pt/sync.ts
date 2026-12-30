@@ -116,6 +116,8 @@ export const sync: Record<string, string> = {
   'device.renameDeviceLabel': 'Renomear dispositivo {{name}}',
   'device.syncNowLabel': 'Sincronizar agora com o dispositivo {{name}}',
   'device.syncNowButton': 'Sincronizar agora',
+  'device.pairAgainLabel': 'Parear novamente com {{name}}',
+  'device.pairAgainButton': 'Parear novamente',
   'device.cancelSyncLabel':
     'Cancelar sincronização: interrompe todas as sincronizações em andamento neste dispositivo',
   'device.cancelSyncButton': 'Cancelar sincronização',
@@ -140,6 +142,7 @@ export const sync: Record<string, string> = {
   'device.syncFailedForList': 'Falha na sincronização com: {{devices}}',
   'device.renameFailed': 'Não foi possível renomear',
   'device.lastSyncedAt': 'Última: {{time}}',
+  'device.lastSyncFailed': 'A última sincronização falhou',
   'device.unpairedByPeerBadge': 'Pareamento perdido',
   'device.unpairedByPeerDescription':
     'O outro dispositivo desfez o pareamento com este. Pareie novamente para retomar a sincronização.',

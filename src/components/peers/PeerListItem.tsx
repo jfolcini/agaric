@@ -17,7 +17,7 @@
  * dead pairing as a healthy one.
  */
 
-import { Globe, Pencil, RefreshCw, Smartphone, Unplug, X } from 'lucide-react'
+import { Globe, Link, Pencil, RefreshCw, Smartphone, Unplug, X } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,6 +40,7 @@ import { notify } from '@/lib/notify'
 import { peerDisplayName, peerName } from '@/lib/peer-display-name'
 import { lastSyncActivityAt } from '@/lib/peer-sync-activity'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { cn } from '@/lib/utils'
 import { useSyncStore } from '@/stores/sync'
 
 export interface PeerListItemProps {
@@ -48,6 +49,8 @@ export interface PeerListItemProps {
   syncingAll: boolean
   renamingPeerId: string | null
   onSyncNow: (peerId: string) => void
+  /** Open the pairing dialog, for a device that dropped this one. */
+  onPairAgain: () => void
   onUnpair: (peerId: string) => void
   onRename: (peerId: string) => void
   onAddressUpdated: () => void
@@ -59,6 +62,7 @@ export function PeerListItem({
   syncingAll,
   renamingPeerId,
   onSyncNow,
+  onPairAgain,
   onUnpair,
   onRename,
   onAddressUpdated,
@@ -72,6 +76,8 @@ export function PeerListItem({
   // A session with this peer is running (its dial, op sync or file
   // exchange), so the row offers to cancel it.
   const sessionRunning = useSyncStore((s) => s.peerProgress[peer.peer_id] != null)
+  // The last sync failed on this device, not on another of the list.
+  const syncFailed = useSyncStore((s) => s.state === 'error' && s.errorPeerId === peer.peer_id)
   const [cancelling, setCancelling] = useState(false)
   const syncNowRef = useRef<HTMLButtonElement>(null)
 
@@ -239,7 +245,13 @@ export function PeerListItem({
                 /* `truncate` (not plain wrapping): in a narrow column the
                  relative-time string used to break over three lines and make
                  the card twice as tall as its own content. */
-                <p className="text-xs text-muted-foreground truncate">
+                <p
+                  className={cn(
+                    'text-xs',
+                    syncFailed ? 'text-destructive' : 'truncate text-muted-foreground',
+                  )}
+                >
+                  {syncFailed && `${t('device.lastSyncFailed')} · `}
                   {/*
                   #4084 — the later of `synced_at` (we pulled) and
                   `streamed_at` (they pulled from us), not `synced_at` alone. A
@@ -368,21 +380,34 @@ export function PeerListItem({
           className="device-peer-actions flex w-full flex-col gap-2
           @2xl:w-auto @2xl:shrink-0 @2xl:flex-row @2xl:items-center"
         >
-          <Button
-            ref={syncNowRef}
-            variant="outline"
-            size="sm"
-            className="device-sync-btn w-full @2xl:w-auto"
-            onClick={() => onSyncNow(peer.peer_id)}
-            loading={syncingPeerId === peer.peer_id}
-            disabled={syncingAll}
-            aria-label={t('device.syncNowLabel', {
-              name: displayName,
-            })}
-          >
-            <RefreshCw />
-            {t('device.syncNowButton')}
-          </Button>
+          {unpairedByPeerAt != null ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="device-pair-again-btn w-full @2xl:w-auto"
+              onClick={onPairAgain}
+              aria-label={t('device.pairAgainLabel', { name: displayName })}
+            >
+              <Link />
+              {t('device.pairAgainButton')}
+            </Button>
+          ) : (
+            <Button
+              ref={syncNowRef}
+              variant="outline"
+              size="sm"
+              className="device-sync-btn w-full @2xl:w-auto"
+              onClick={() => onSyncNow(peer.peer_id)}
+              loading={syncingPeerId === peer.peer_id}
+              disabled={syncingAll}
+              aria-label={t('device.syncNowLabel', {
+                name: displayName,
+              })}
+            >
+              <RefreshCw />
+              {t('device.syncNowButton')}
+            </Button>
+          )}
           {sessionRunning && (
             <Button
               variant="outline"
