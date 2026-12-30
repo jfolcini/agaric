@@ -58,6 +58,22 @@ it('a time typed after a day alone stays when that day is saved with the time it
   expect(timeField()).toHaveValue('11:15')
 })
 
+it('a part left without the other gives way to a value set elsewhere', async () => {
+  const user = userEvent.setup()
+  const props = { ariaLabel: 'standup', onCommit: vi.fn() }
+  const { rerender } = render(<DatetimeInput {...props} value={null} />)
+
+  await typeDate(user, dateField(), '2026-12-01')
+  rerender(<DatetimeInput {...props} value={at('2026-11-14', '09:30')} />)
+  expect(dateField()).toHaveTextContent(formatCompactDate('2026-11-14'))
+
+  fireEvent.change(timeField(), { target: { value: '' } })
+  fireEvent.blur(timeField())
+  rerender(<DatetimeInput {...props} value={at('2026-11-14', '11:15')} />)
+  expect(timeField()).toHaveValue('11:15')
+  expect(props.onCommit).not.toHaveBeenCalled()
+})
+
 it('a day picked stays when the time typed before it is saved', async () => {
   const user = userEvent.setup()
   const onCommit = vi.fn()

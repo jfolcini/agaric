@@ -42,6 +42,8 @@ export function DatetimeInput({
   const time = useSavedDraft(parts.time)
 
   const commit = (onDay: string, at: string): void => {
+    day.send(onDay)
+    time.send(at)
     const canonical = localPartsToDatetime(onDay, at)
     if (canonical === null) return
     if (canonical === value) {
@@ -49,8 +51,6 @@ export function DatetimeInput({
       time.drop()
       return
     }
-    day.send(onDay)
-    time.send(at)
     void onCommit(canonical)?.then((written) => {
       if (!written) return
       day.drop()
@@ -64,10 +64,9 @@ export function DatetimeInput({
         className="w-auto min-w-24 flex-1"
         value={day.value}
         ariaLabel={t('property.datetimeDateLabel', { label: ariaLabel })}
-        onPick={(picked) => {
-          day.type(picked)
+        onPick={(picked) =>
           commit(picked, time.value === '' && dayAlone ? localTimeNow() : time.value)
-        }}
+        }
       />
       <Input
         size="sm"

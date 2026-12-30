@@ -5,7 +5,7 @@ export interface SavedDraft {
   value: string
   /** Shows `text`, and keeps it when a saved value arrives: the answer to an earlier write is older. */
   type: (text: string) => void
-  /** Shows `text`, now on its way to be saved, until the next saved value arrives. */
+  /** Shows `text`, which is no longer being typed, until the next saved value arrives. */
   send: (text: string) => void
   /** Shows the saved value. */
   drop: () => void
