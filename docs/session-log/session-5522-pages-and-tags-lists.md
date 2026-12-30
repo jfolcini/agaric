@@ -18,6 +18,7 @@ Asked: the small and medium entries of #8054, one pull request per heading, the 
 - `tag-name-whitespace` no longer makes the backend refuse a name with a space from the field: the field sends dashes. The backend's own refusal has its Rust test.
 - "Create page stands right under what the search found" fails on `main`'s build. The three new browser tests and `tag-name-whitespace` passed 20 repeats each with more workers than cores.
 - CI's first run failed `date-editor`'s "nothing moves while it is typed" every time: the Agenda's filter bar is a row shorter with a mouse, so the chip stood higher and its editor opened below it. The test needs it above, and now has a lower window.
+- Its second run failed `focus-mode` on a tablet every time, and that was the app: the guard for the second press of a double click heard only presses inside the view, so a tap on a line right after one in the palette was dropped. It now hears the first press wherever it is.
 - Ran: the unit tests of the Pages, Tags, Trash, History, filter and shared components and of the hooks (4,830), the pages, tags and filter-bar specs on the mock, and the 21 pages and tags specs on the real commands (188). The full suites are left to CI.
 
 ## Review

@@ -744,11 +744,21 @@ function App() {
   }, [viewKey])
 
   // The second press of a double click lands in the view its first one opened, where it would tick
-  // a task or open a line for writing.
+  // a task or open a line for writing. The first can be on anything, a menu or the palette too.
   const pressedView = useRef(viewKey)
+  useEffect(() => {
+    const noteFirstPress = (e: MouseEvent) => {
+      if (e.detail === 1) pressedView.current = viewKey
+    }
+    window.addEventListener('mousedown', noteFirstPress, true)
+    window.addEventListener('click', noteFirstPress, true)
+    return () => {
+      window.removeEventListener('mousedown', noteFirstPress, true)
+      window.removeEventListener('click', noteFirstPress, true)
+    }
+  }, [viewKey])
   const dropPressOnNextView = (e: React.MouseEvent) => {
-    if (e.detail === 1) pressedView.current = viewKey
-    else if (e.detail > 1 && pressedView.current !== viewKey) {
+    if (e.detail > 1 && pressedView.current !== viewKey) {
       e.preventDefault()
       e.stopPropagation()
     }

@@ -175,4 +175,12 @@ it('drops the second press of a double click that the view its first one opened 
   fireEvent.mouseDown(view, { detail: 1 })
   fireEvent.click(view, { detail: 0 })
   expect(pressed).toHaveBeenCalledTimes(8)
+
+  // A first press beside the view, on a menu or in the palette, that leaves the view as it is.
+  act(() => {
+    useNavigationStore.setState({ currentView: 'graph' })
+  })
+  fireEvent.mouseDown(document.body, { detail: 1 })
+  fireEvent.mouseDown(view, { detail: 2 })
+  expect(pressed).toHaveBeenCalledTimes(9)
 })
