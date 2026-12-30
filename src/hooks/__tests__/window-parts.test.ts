@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { focusPart } from '@/hooks/window-parts'
 
@@ -16,12 +16,21 @@ const PANE =
   '<aside data-slot="side-pane"><div id="pane" data-slot="scroll-area-viewport" tabindex="0"></div></aside>'
 
 describe('focusPart', () => {
-  beforeEach(() => show(''))
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  beforeEach(() => {
+    show('')
+    vi.spyOn(Element.prototype, 'checkVisibility').mockImplementation(function (this: Element) {
+      return !this.hasAttribute('hidden')
+    })
+  })
 
   it('goes round the parts there are, and back to where each was left', () => {
     show(SIDEBAR + PAGE + PANE)
     document.getElementById('field')?.focus()
-    expect(focusPart(1)).toBe(true)
+    focusPart(1)
     expect(at()).toBe('pane')
     focusPart(1)
     expect(at()).toBe('open')
@@ -44,6 +53,37 @@ describe('focusPart', () => {
     expect(at()).toBe('main-content')
 
     show(PAGE)
-    expect(focusPart(1)).toBe(false)
+    document.getElementById('header')?.focus()
+    focusPart(1)
+    expect(at()).toBe('header')
+  })
+
+  it('passes over a part that is hidden, as the sidebar is in Focus mode', () => {
+    show(SIDEBAR.replace('<div', '<div hidden') + PAGE + PANE)
+    document.getElementById('field')?.focus()
+    focusPart(1)
+    expect(at()).toBe('pane')
+    focusPart(1)
+    expect(at()).toBe('field')
+  })
+
+  it('stays where it is while a dialog is open', () => {
+    show(`${SIDEBAR}${PAGE}<div role="dialog" data-state="open"><button id="in"></button></div>`)
+    document.getElementById('in')?.focus()
+    focusPart(1)
+    expect(at()).toBe('in')
+  })
+
+  it('puts the caret behind the text of a page title', () => {
+    const title =
+      '<h1><div id="title" role="textbox" contenteditable="true" tabindex="0">Plan</div></h1>'
+    show(SIDEBAR + PAGE.replace('<input id="field" />', title))
+    document.getElementById('title')?.focus()
+    focusPart(1)
+    document.getSelection()?.collapse(document.body, 0)
+    focusPart(1)
+    expect(at()).toBe('title')
+    const { anchorNode, anchorOffset } = document.getSelection() as Selection
+    expect([anchorNode, anchorOffset]).toEqual([document.getElementById('title'), 1])
   })
 })

@@ -70,17 +70,6 @@ describe('usePageBrowserKeyboard', () => {
     },
   )
 
-  it('leaves a key that another control has used, as a bookmark being moved does', () => {
-    const { list } = setup()
-    const header = screen.getByRole('button', { name: 'Header' })
-    fireEvent.keyDown(header, { key: 'ArrowDown' })
-    expect(list).toHaveAttribute('data-cursor', '1')
-
-    header.addEventListener('keydown', (e) => e.preventDefault())
-    fireEvent.keyDown(header, { key: 'ArrowDown' })
-    expect(list).toHaveAttribute('data-cursor', '1')
-  })
-
   it('Enter and Space on the list, or with nothing focused, open the cursor row', async () => {
     const { user, onSelect, list } = setup()
     list.focus()

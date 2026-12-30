@@ -198,6 +198,20 @@ describe('Sidebar', () => {
     expect(rail).toHaveAttribute('aria-valuenow', '180')
   })
 
+  it('its edge shows a width kept for a larger window as half of this one, and keeps it', () => {
+    localStorage.setItem('sidebar_width', '700')
+    const { innerWidth } = window
+    window.innerWidth = 1000
+    renderSidebar()
+    const rail = screen.getByRole('separator', { name: 'Resize sidebar' })
+    fireEvent.keyDown(rail, { key: 'ArrowRight' })
+    expect(localStorage.getItem('sidebar_width')).toBe('700')
+    expect(rail).toHaveAttribute('aria-valuenow', '500')
+    fireEvent.keyDown(rail, { key: 'ArrowLeft' })
+    expect(rail).toHaveAttribute('aria-valuenow', '484')
+    window.innerWidth = innerWidth
+  })
+
   it('renders navigation items in semantic list structure', () => {
     renderSidebar()
 
@@ -326,6 +340,9 @@ describe('mobile offcanvas Sheet (collapsible="icon")', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-mobile="true"]')).toBeInTheDocument()
     })
+
+    // It has one width, and no edge to move.
+    expect(screen.queryByRole('separator', { name: 'Resize sidebar' })).toBeNull()
 
     // Opening it does not bring a rail back with it.
     expect(document.querySelector('[data-mobile-rail="true"]')).not.toBeInTheDocument()

@@ -349,7 +349,11 @@ describe('TabBar', () => {
     it('closes the tab, the others, or those to its right', async () => {
       const user = userEvent.setup()
       useTabsStore.setState({ tabs: ['A', 'B', 'C', 'D'].map(page), activeTabIndex: 0 })
-      render(<TabBar />)
+      render(
+        <main id="main-content" tabIndex={-1}>
+          <TabBar />
+        </main>,
+      )
       const pick = async (tab: string, row: string) => {
         await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('tab', { name: tab }) })
         await user.click(await screen.findByRole('menuitem', { name: row }))
@@ -368,6 +372,8 @@ describe('TabBar', () => {
       ])
       await user.click(screen.getByRole('menuitem', { name: 'Close other tabs' }))
       await waitFor(() => expect(tabs()).toEqual(['C']))
+      // The strip has gone with the others.
+      await waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
     })
 
     it('scrolls sideways under the mouse wheel', () => {

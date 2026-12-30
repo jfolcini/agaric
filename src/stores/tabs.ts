@@ -653,8 +653,13 @@ export const useTabsStore = create<TabsStore>()(
           blockId,
           openerId: tabs[activeTabIndex]?.id,
         }
+        // Past those opened from it before, and those opened from them.
+        const family = new Set([newTab.openerId])
         let at = activeTabIndex + 1
-        while (tabs[at]?.openerId === newTab.openerId && at < tabs.length) at++
+        for (let next = tabs[at]; next?.openerId !== undefined; next = tabs[++at]) {
+          if (!family.has(next.openerId)) break
+          family.add(next.id)
+        }
         set(spliceTabs(state, tabs.toSpliced(at, 0, newTab), activeTabIndex))
       },
 
