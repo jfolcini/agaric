@@ -5,20 +5,7 @@
  * Extracted from `JournalPage.tsx` under.
  */
 
-import {
-  addDays,
-  addMonths,
-  addWeeks,
-  format,
-  isAfter,
-  isBefore,
-  isSameMonth,
-  isSameYear,
-  parseISO,
-  subDays,
-  subMonths,
-  subWeeks,
-} from 'date-fns'
+import { addDays, format, isSameMonth, isSameYear, parseISO } from 'date-fns'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, House } from 'lucide-react'
 import type React from 'react'
 import { Suspense, useState } from 'react'
@@ -40,14 +27,12 @@ import {
   formatDate,
   formatDateDisplay,
   formatWeekRange,
-  getMaxJournalDate,
   getWeekRange,
-  MIN_JOURNAL_DATE,
 } from '@/lib/date-utils'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { cn } from '@/lib/utils'
-import { useJournalStore } from '@/stores/journal'
+import { journalStep, useJournalStore } from '@/stores/journal'
 
 // Lazy: the calendar (react-day-picker) loads when it is first opened.
 const JournalCalendarDropdown = lazyPart(() =>
@@ -63,6 +48,14 @@ const STEP = 'coarse:max-[360px]:w-9! coarse:max-[360px]:min-w-9!'
 
 const JOURNAL_MODES = ['daily', 'weekly', 'monthly', 'stream', 'agenda'] as const
 type JournalMode = (typeof JOURNAL_MODES)[number]
+
+const MODE_SHORTCUTS: Record<JournalMode, string> = {
+  daily: 'journalDay',
+  weekly: 'journalWeek',
+  monthly: 'journalMonth',
+  stream: 'journalStream',
+  agenda: 'journalAgenda',
+}
 
 /**
  * Stable DOM id for a mode tab. Shared with the rendered view panel
@@ -81,17 +74,16 @@ export function journalPanelId(mode: string): string {
 
 export function JournalControls(): React.ReactElement {
   const { t } = useTranslation()
-  const { mode, currentDate, openMode, setCurrentDate, navigateToDate, goToToday } =
-    useJournalStore(
-      useShallow((s) => ({
-        mode: s.mode,
-        currentDate: s.currentDate,
-        openMode: s.openMode,
-        setCurrentDate: s.setCurrentDate,
-        navigateToDate: s.navigateToDate,
-        goToToday: s.goToToday,
-      })),
-    )
+  const { mode, currentDate, openMode, step, navigateToDate, goToToday } = useJournalStore(
+    useShallow((s) => ({
+      mode: s.mode,
+      currentDate: s.currentDate,
+      openMode: s.openMode,
+      step: s.step,
+      navigateToDate: s.navigateToDate,
+      goToToday: s.goToToday,
+    })),
+  )
   const today = useToday()
   const [calendarOpen, setCalendarOpen] = useState(false)
   // A dragged task opens the calendar for one drop.
@@ -103,28 +95,12 @@ export function JournalControls(): React.ReactElement {
   /** The day an arrow goes to, where a task can be dropped. */
   const dayAtStep = (days: number) =>
     mode === 'daily' ? formatDate(addDays(currentDate, days)) : undefined
-  function goPrev() {
-    if (mode === 'daily') setCurrentDate(subDays(currentDate, 1))
-    else if (mode === 'weekly') setCurrentDate(subWeeks(currentDate, 1))
-    else setCurrentDate(subMonths(currentDate, 1))
-  }
-
-  function goNext() {
-    if (mode === 'daily') setCurrentDate(addDays(currentDate, 1))
-    else if (mode === 'weekly') setCurrentDate(addWeeks(currentDate, 1))
-    else setCurrentDate(addMonths(currentDate, 1))
-  }
-
-  const canGoPrev = isAfter(currentDate, MIN_JOURNAL_DATE)
-  // getMaxJournalDate() is evaluated per render so the +12-month
-  // horizon tracks the wall clock instead of freezing at module load.
-  const canGoNext = isBefore(currentDate, getMaxJournalDate())
 
   // A held task turns the week or the month; in Day the arrows are days themselves. A drag from
   // the notes would end as its week leaves the screen.
   const turnsPage = () => mode !== 'daily' && document.querySelector('.block-held') === null
-  const holdPrev = useDropHold(() => turnsPage() && canGoPrev && goPrev())
-  const holdNext = useDropHold(() => turnsPage() && canGoNext && goNext())
+  const holdPrev = useDropHold(() => turnsPage() && step(-1))
+  const holdNext = useDropHold(() => turnsPage() && step(1))
 
   function getFullDate(): string {
     if (mode === 'daily') return formatDateDisplay(currentDate)
@@ -280,17 +256,29 @@ export function JournalControls(): React.ReactElement {
           aria-label={t('journal.viewModeLabel')}
         >
           {JOURNAL_MODES.map((m) => (
-            <TabsTrigger
-              key={m}
-              value={m}
-              className="mb-0 focus-visible:-outline-offset-3"
-              // The panel is JournalPage's, outside this tree, so the ids are ours.
-              id={journalTabId(m)}
-              aria-controls={journalPanelId(m)}
-              aria-label={modeViewLabels[m]}
-            >
-              {modeLabels[m]}
-            </TabsTrigger>
+            <Tooltip key={m}>
+              <TooltipTrigger asChild>
+                <TabsTrigger
+                  value={m}
+                  className="mb-0 focus-visible:-outline-offset-3"
+                  // The panel is JournalPage's, outside this tree, so the ids are ours.
+                  id={journalTabId(m)}
+                  aria-controls={journalPanelId(m)}
+                  aria-label={modeViewLabels[m]}
+                  aria-keyshortcuts={toAriaKeyshortcuts(getShortcutKeys(MODE_SHORTCUTS[m]))}
+                >
+                  {modeLabels[m]}
+                </TabsTrigger>
+              </TooltipTrigger>
+              <TooltipContent>
+                {modeViewLabels[m]}{' '}
+                <Kbd
+                  keys={getShortcutKeys(MODE_SHORTCUTS[m])}
+                  className="ml-1"
+                  aria-hidden="true"
+                />
+              </TooltipContent>
+            </Tooltip>
           ))}
         </TabsList>
       </Tabs>
@@ -327,8 +315,8 @@ export function JournalControls(): React.ReactElement {
                 aria-keyshortcuts={toAriaKeyshortcuts(previousShortcut)}
                 tooltip={navLabels.prev}
                 shortcut={previousShortcut}
-                onClick={goPrev}
-                disabled={!canGoPrev}
+                onClick={() => step(-1)}
+                disabled={journalStep(mode, currentDate, -1) === null}
                 className={cn(STEP, DROP_DAY_CLASS)}
                 data-drop-date={dayAtStep(-1)}
               >
@@ -372,8 +360,8 @@ export function JournalControls(): React.ReactElement {
                 aria-keyshortcuts={toAriaKeyshortcuts(nextShortcut)}
                 tooltip={navLabels.next}
                 shortcut={nextShortcut}
-                onClick={goNext}
-                disabled={!canGoNext}
+                onClick={() => step(1)}
+                disabled={journalStep(mode, currentDate, 1) === null}
                 className={cn(STEP, DROP_DAY_CLASS)}
                 data-drop-date={dayAtStep(1)}
               >

@@ -539,7 +539,7 @@ export const properties: Record<string, string> = {
   'filter.clearAll': 'Alle entfernen',
   'group.collapseGroup': 'Gruppe einklappen',
   'group.expandGroup': 'Gruppe ausklappen',
-  'list.rangeSelectHint': 'Tipp: Mit Shift+Klick mehrere Einträge am Stück auswählen',
+  'list.rangeSelectHint': 'Tipp: Mit Umschalt+Klick mehrere Einträge am Stück auswählen',
   'query.resultsListLabel': 'Abfrageergebnisse',
   'queryResult.sortBy': 'Nach {{column}} sortieren',
   'queryResult.sortByNth': 'Nach {{column}} sortieren, {{place}} von {{total}}',

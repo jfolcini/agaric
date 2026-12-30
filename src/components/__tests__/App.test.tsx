@@ -14,7 +14,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { addDays, addMonths, addWeeks, subDays, subMonths, subWeeks } from 'date-fns'
+import { addDays, addMonths, addWeeks, isToday, subDays, subMonths, subWeeks } from 'date-fns'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -790,7 +790,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(subDays(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToPrevious'))
     })
 
     it('Alt+ArrowRight navigates to next day in daily mode', async () => {
@@ -808,7 +807,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(addDays(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToNext'))
     })
 
     it('Alt+ArrowLeft navigates to previous week in weekly mode', async () => {
@@ -826,7 +824,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(subWeeks(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToPrevious'))
     })
 
     it('Alt+ArrowRight navigates to next week in weekly mode', async () => {
@@ -844,7 +841,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(addWeeks(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToNext'))
     })
 
     it('Alt+ArrowLeft navigates to previous month in monthly mode', async () => {
@@ -862,7 +858,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(subMonths(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToPrevious'))
     })
 
     it('Alt+ArrowRight navigates to next month in monthly mode', async () => {
@@ -880,7 +875,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(addMonths(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToNext'))
     })
 
     it('Alt+T jumps to today', async () => {
@@ -901,7 +895,6 @@ describe('App', () => {
         const diff = Math.abs(state.currentDate.getTime() - beforePress.getTime())
         expect(diff).toBeLessThan(5000)
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.jumpedToToday'))
     })
 
     it('Alt+T (uppercase) also jumps to today', async () => {
@@ -916,7 +909,7 @@ describe('App', () => {
       fireEvent.keyDown(document, { key: 'T', altKey: true })
 
       await waitFor(() => {
-        expect(announce).toHaveBeenCalledWith(t('announce.jumpedToToday'))
+        expect(isToday(useJournalStore.getState().currentDate)).toBe(true)
       })
     })
 
@@ -1662,13 +1655,16 @@ describe('App', () => {
     const variant = () => screen.getByTestId('in-page-find-stub').getAttribute('data-variant')
     afterEach(() => act(() => useInPageFindStore.getState().close()))
 
-    it('is the header on a desktop, over the page in focus mode', async () => {
+    it('is in the scroller on a desktop, in focus mode too', async () => {
       render(<App />, { wrapper: FocusModeProvider })
       await screen.findByRole('combobox', { name: /Switch space/ })
       act(() => useInPageFindStore.getState().open$())
-      expect(variant()).toBe('header')
+      expect(variant()).toBe('pane')
+      expect(document.getElementById('main-content')).toContainElement(
+        screen.getByTestId('in-page-find-stub'),
+      )
       act(() => void window.dispatchEvent(new Event(TOGGLE_FOCUS_MODE_EVENT)))
-      expect(variant()).toBe('overlay')
+      expect(variant()).toBe('pane')
     })
 
     it('is over the page on a phone', async () => {

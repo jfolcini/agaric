@@ -5,11 +5,19 @@
  * starts on today in `daily` mode.
  */
 
-import { isSameMonth, isWithinInterval } from 'date-fns'
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  isAfter,
+  isBefore,
+  isSameMonth,
+  isWithinInterval,
+} from 'date-fns'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import { getWeekRange } from '@/lib/date-utils'
+import { getMaxJournalDate, getWeekRange, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { safePersistStorage } from '@/lib/safe-persist-storage'
 import { createPerSpaceSlice } from '@/stores/createPerSpaceSlice'
 
@@ -25,8 +33,8 @@ interface JournalStore {
   modeBySpace: Record<string, JournalMode>
   /** The mode each space went to its Agenda from, where *Journal* in the sidebar returns. */
   modeBeforeAgendaBySpace: Record<string, JournalMode>
-  /** How many days back from today Stream has loaded this session: Back to one of them needs them all. */
-  streamDays: number
+  /** How many days back from today each space's Stream has loaded this session: Back to one of them needs them all. */
+  streamDaysBySpace: Record<string, number>
   /** The day the store last knew as today: a date that stands on it moves to the next one. */
   knownToday: string
   /** Date string (YYYY-MM-DD) to scroll into view after render, or null. */
@@ -39,6 +47,8 @@ interface JournalStore {
   /** Set the mode, and the date where one is given: Week opens on today where it holds it. */
   openMode: (mode: JournalMode, date?: Date) => void
   setCurrentDate: (date: Date) => void
+  /** Go one period back (-1) or on (1), where `journalStep` finds one. */
+  step: (delta: -1 | 1) => void
   navigateToDate: (date: Date, mode: JournalMode) => void
   /** Set currentDate and request a scroll to a specific date section. */
   goToDateAndScroll: (date: Date, scrollTarget: string) => void
@@ -98,6 +108,21 @@ function isOffScreen(day: string): boolean {
 
 /** A day's heading, with the phone's bottom bar that can lie over it. */
 const HEADING_HEIGHT = 96
+
+const ADD_PERIOD: Partial<Record<JournalMode, (date: Date, amount: number) => Date>> = {
+  daily: addDays,
+  weekly: addWeeks,
+  monthly: addMonths,
+}
+
+/**
+ * The date one period before (-1) or after (1) `date`, or `null` past the journal's ends, and in
+ * the agenda and the stream, which show no date to step from.
+ */
+export function journalStep(mode: JournalMode, date: Date, delta: -1 | 1): Date | null {
+  const inside = delta < 0 ? isAfter(date, MIN_JOURNAL_DATE) : isBefore(date, getMaxJournalDate())
+  return inside ? (ADD_PERIOD[mode]?.(date, delta) ?? null) : null
+}
 
 /** The day the week of `date` opens on: today, or `null` for its top, where its first day is too. */
 function weekOpensOn(date: Date): string | null {
@@ -212,7 +237,7 @@ export const useJournalStore = create<JournalStore>()(
       currentDateBySpace: {},
       modeBySpace: {},
       modeBeforeAgendaBySpace: {},
-      streamDays: 0,
+      streamDaysBySpace: {},
       knownToday: dateToISO(new Date()),
       scrollToDate: null,
       scrollToPanel: null,
@@ -230,6 +255,11 @@ export const useJournalStore = create<JournalStore>()(
       },
       setCurrentDate: (date) =>
         set((state) => journalSlice.applyActive(state, { date, mode: state.mode })),
+      step: (delta) => {
+        const { mode, currentDate, setCurrentDate } = get()
+        const date = journalStep(mode, currentDate, delta)
+        if (date !== null) setCurrentDate(date)
+      },
       navigateToDate: (date, mode) =>
         set((state) => journalSlice.applyActive(state, { date, mode })),
       goToDateAndScroll: (date, scrollTarget) =>

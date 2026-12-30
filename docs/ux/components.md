@@ -52,7 +52,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A virtualized list estimates the row it renders and passes no `gap`.
 - **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a tag of a page or block, a page's alias, a value of a list. Its × is a 24 px target.
   With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
-- **FilterBar** (`src/components/filters/`) — the chips of a view on their own row, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls.
+- **FilterBar** (`src/components/filters/`) — the chips of a view, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls on the same wrapping row; on touch the chips have a row of their own.
 - **AddFilterMenu** (`src/components/filters/`) — the one *Add filter*: the button and its menu, a popover or a phone's bottom sheet.
   A view passes its rows (`AddFilterItem`: an icon from `FILTER_ICONS`, a label, an example of the value); a row adds its filter at once (`onSelect`) or turns into its form (`form`) with an arrow back.
   A form is built from `filters/forms/`: `FilterForm` (fields and *Add*), `ChoiceRows` (one value, added when pressed), `ValuesForm` (several), `PropertyForm`, `PathForm`, `CreatedForm`, `TextForm`.

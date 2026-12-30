@@ -108,6 +108,19 @@ function breakCodeLines(body: ParentNode): void {
   }
 }
 
+/**
+ * JetBrains writes one line of code as a `<pre>` too: words, as VS Code's is. Its size in points
+ * tells it from a web page's, which a browser copies in pixels.
+ */
+function unwrapOneLine(body: ParentNode): void {
+  for (const pre of body.querySelectorAll('pre')) {
+    if (!pre.style.fontSize.endsWith('pt') || pre.textContent.trim().includes('\n')) continue
+    const line = pre.ownerDocument.createElement('div')
+    line.append(...pre.childNodes)
+    pre.replaceWith(line)
+  }
+}
+
 /** The emoji whose code points name the picture at `src`, as Slack names them. */
 function emojiAt(src: string): string {
   const points = /\/([\da-f]{2,5}(?:-[\da-f]{2,5})*)(?:@2x)?\.png$/.exec(src)?.[1]?.split('-') ?? []
@@ -146,6 +159,7 @@ export function normalizeClipboardHtml(body: ParentNode): void {
   placeCheckboxes(body)
   giveCodeBlocks(body)
   breakCodeLines(body)
+  unwrapOneLine(body)
   giveEmoji(body)
   unwrapOnlyCell(body)
 }

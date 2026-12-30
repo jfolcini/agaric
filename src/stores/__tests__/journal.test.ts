@@ -11,9 +11,11 @@
  * subscriber side-effect, which needs careful isolation).
  */
 
+import { format } from 'date-fns'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { parseISODate, useJournalStore } from '@/stores/journal'
+import { getMaxJournalDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
+import { type JournalMode, parseISODate, useJournalStore } from '@/stores/journal'
 
 beforeEach(() => {
   useJournalStore.setState({
@@ -184,6 +186,36 @@ describe('journal store', () => {
     expect(state.currentDate).toEqual(target)
     expect(state.mode).toBe('daily')
     expect(state.scrollToPanel).toBe('due')
+  })
+
+  describe('step', () => {
+    const stepped = (mode: JournalMode, from: Date, delta: -1 | 1) => {
+      useJournalStore.setState({ mode, currentDate: from })
+      useJournalStore.getState().step(delta)
+      return format(useJournalStore.getState().currentDate, 'yyyy-MM-dd')
+    }
+
+    it('goes one day, week or month', () => {
+      const from = new Date(2025, 0, 15)
+      expect(stepped('daily', from, -1)).toBe('2025-01-14')
+      expect(stepped('daily', from, 1)).toBe('2025-01-16')
+      expect(stepped('weekly', from, -1)).toBe('2025-01-08')
+      expect(stepped('weekly', from, 1)).toBe('2025-01-22')
+      expect(stepped('monthly', from, -1)).toBe('2024-12-15')
+      expect(stepped('monthly', from, 1)).toBe('2025-02-15')
+    })
+
+    it.each(['stream', 'agenda'] as const)('leaves the date in the %s', (mode) => {
+      const from = new Date(2025, 0, 15)
+      expect(stepped(mode, from, -1)).toBe('2025-01-15')
+      expect(stepped(mode, from, 1)).toBe('2025-01-15')
+    })
+
+    it('stops at the ends of the journal', () => {
+      const last = getMaxJournalDate()
+      expect(stepped('monthly', last, 1)).toBe(format(last, 'yyyy-MM-dd'))
+      expect(stepped('daily', MIN_JOURNAL_DATE, -1)).toBe(format(MIN_JOURNAL_DATE, 'yyyy-MM-dd'))
+    })
   })
 
   describe('goToToday', () => {

@@ -91,12 +91,17 @@ export function TagsModeBody({
   }, [filter, debounced])
 
   useEffect(() => {
-    // A null space now means "don't search" (searchBlocks rejects an
-    // empty scope). `spaceIsReady` can be true while `currentSpaceId` is still
-    // null (zero-space / list_spaces-failure state), so guard on the id too.
-    if (!spaceIsReady || currentSpaceId == null) return
+    if (!spaceIsReady) return
     const gen = tagsGen.next()
-    // oxlint-disable-next-line react/set-state-in-effect -- starts the debounced `search_blocks` tag query; `loading` tracks that in-flight IPC and is cleared by its own resolve/reject handlers; see #4407
+    const nothing = { query: debouncedQuery, rows: [] }
+    // `spaceIsReady` can be true with no space, and `searchBlocks` rejects that scope.
+    if (currentSpaceId == null) {
+      // oxlint-disable-next-line react/set-state-in-effect -- answers with no rows in place of the IPC below, whose `loading` its own handlers clear; see #4407
+      setAnswer(nothing)
+      onAnswer(debouncedQuery)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     // Trace the palette tag-lookup interaction. The invoke is
     // dispatched synchronously inside the callback so the backend command span
@@ -122,7 +127,7 @@ export function TagsModeBody({
         logger.warn('CommandPalette', 'tags search failed', { query: debouncedQuery }, err)
         // Once-per-session toast for real failures.
         surfaceTagsFailureOnce('palette:tags', () => notify.error(t('search.failed')))
-        setAnswer({ query: debouncedQuery, rows: [] })
+        setAnswer(nothing)
         onAnswer(debouncedQuery)
         setLoading(false)
       })

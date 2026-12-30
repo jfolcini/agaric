@@ -6,7 +6,13 @@ import Text from '@tiptap/extension-text'
 import { Editor } from '@tiptap/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { startTypeAhead, type TypeAhead, typeAheadOf } from '@/editor/type-ahead'
+import {
+  keepTypedDuringPaste,
+  onOneLine,
+  startTypeAhead,
+  type TypeAhead,
+  typeAheadOf,
+} from '@/editor/type-ahead'
 
 let field: HTMLInputElement
 let editor: Editor
@@ -70,6 +76,34 @@ describe('startTypeAhead', () => {
     typeAhead.handOver()
     await focusEditor()
     expect(editor.getText({ blockSeparator: '|' })).toBe('mi|e')
+  })
+
+  /** What an on-screen keyboard does: a key without a name, and then the letters. */
+  function touchType(value: string): void {
+    press('Unidentified')
+    fireEvent.input(field, { target: { value } })
+  }
+
+  it('gives what an on-screen keyboard typed after the name, and leaves the name', async () => {
+    typeAhead.drop()
+    field.value = 'Trip'
+    typeAhead = startTypeAhead()
+    for (const value of ['TripP', 'TripPa', 'TripPak', 'TripPa', 'TripPack']) touchType(value)
+    press('Enter')
+    touchType('TripPackeat')
+    typeAhead.handOver()
+    await focusEditor()
+    expect(editor.getText({ blockSeparator: '|' })).toBe('Pack|eat')
+  })
+
+  it('takes a change of the name itself for no text of the page', async () => {
+    typeAhead.drop()
+    field.value = 'Trip'
+    typeAhead = startTypeAhead()
+    touchType('Traps')
+    typeAhead.handOver()
+    await focusEditor()
+    expect(editor.getText()).toBe('')
   })
 
   it('ends when the user goes on to another field, not when the view takes the focus', async () => {
@@ -163,5 +197,62 @@ describe('typeAheadOf', () => {
     press('P', 'a')
     await focusEditor()
     expect(editor.getText()).toBe('Pa')
+  })
+})
+
+describe('keepTypedDuringPaste', () => {
+  let kept: () => string
+  beforeEach(() => {
+    typeAhead.drop()
+    editor.commands.setContent('<p>line</p>')
+    editor.commands.focus('end', { scrollIntoView: false })
+    editor.view.focus()
+    kept = keepTypedDuringPaste(editor.view)
+  })
+  afterEach(() => void kept())
+
+  it('keeps letters, Enter and Backspace, and lets go of the keys with what it kept', () => {
+    expect(press('Shift', 'A', 'b', 'Backspace', 'Enter', 'Home', 'ArrowLeft', 'c')).toEqual([
+      'Shift',
+    ])
+    fireEvent.keyDown(editor.view.dom, { key: 'Enter', shiftKey: true })
+    expect(editor.getText()).toBe('line')
+    expect(kept()).toBe('A\nc\v')
+    expect(press('d')).toEqual(['d'])
+  })
+
+  it.each([
+    ['an arrow to another line', () => press('ArrowDown')],
+    ['Escape', () => press('Escape')],
+    ['a press', () => [fireEvent.pointerDown(editor.view.dom)]],
+    ['the focus going', () => [field.focus()]],
+  ])('%s ends it, and what was typed waits for the paste', (_, act) => {
+    press('a', 'b')
+    act()
+    editor.view.focus()
+    expect(press('c')).toEqual(['c'])
+    expect(editor.getText()).toBe('line')
+    expect(kept()).toBe('ab')
+  })
+
+  it.each([
+    ['an undo', { key: 'z', ctrlKey: true }],
+    ['an accent', { key: 'Dead' }],
+    ['a composed letter', { key: 'a', isComposing: true }],
+  ])('%s puts what was typed where it was typed first', (_, init) => {
+    press('a', 'b')
+    expect(fireEvent.keyDown(editor.view.dom, init)).toBe(true)
+    expect(editor.getText()).toBe('lineab')
+    expect(press('c')).toEqual(['c'])
+    expect(kept()).toBe('')
+  })
+
+  it('is one line where no Enter is heard', () => {
+    expect(onOneLine('\na\n\vb\n')).toBe(' a b')
+  })
+
+  it('leaves the keys of a field alone', () => {
+    fireEvent.keyDown(field, { key: 'a' })
+    expect(kept()).toBe('')
   })
 })

@@ -1,8 +1,10 @@
+import type { Node as PMNode } from '@tiptap/pm/model'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 
 import { serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
-import { convertBlockContent } from '@/lib/block-type-convert'
+import { convertBlockContent, sourceAsCode } from '@/lib/block-type-convert'
 
 /**
  * Shared "toggle code block" chain used by the keyboard shortcut, toolbar
@@ -40,7 +42,22 @@ import { convertBlockContent } from '@/lib/block-type-convert'
  */
 export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: string }): void {
   if (quoteToCode(editor, attributes)) return
-  const chain = editor.chain().focus().toggleCodeBlock(attributes)
+  let chain = editor.chain().focus()
+  let allMadeCode = () => true
+  if (editor.state?.selection) {
+    chain = chain.command(({ tr, state }) => {
+      allMadeCode = spellOut(tr, state)
+      return true
+    })
+  }
+  chain = chain.toggleCodeBlock(attributes)
+  if (editor.state?.selection) {
+    // A line the toggle leaves as it is, as one with a list under it, keeps its chips and marks.
+    chain = chain.command(({ tr }) => {
+      if (!allMadeCode()) tr.setMeta('preventDispatch', true)
+      return true
+    })
+  }
   // Single-node doc: doc-end is the toggled node's end, so the workaround is
   // safe. Multi-node doc: skip it — toggleCodeBlock keeps the caret inside
   // the toggled node, and re-anchoring would move it into the last node.
@@ -55,9 +72,52 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
   chain.run()
 }
 
-/** Code and math, whose backslashes are their own, or a sign Markdown has to escape in other text. */
-const ESCAPED_RE =
-  /(`+)[\s\S]*?\1|\$\$[\s\S]*?\$\$|\$(?![\s\d])(?:\\.|[^$\\\n])+\$|\\([!-/:-@[-`{-~])/g
+/** Write what code cannot hold in the selected lines, a chip, a picture or a mark, as its Markdown: toggled, it would be dropped. Returns whether all of it was then made code. */
+function spellOut(tr: Transaction, state: EditorState): () => boolean {
+  const { codeBlock } = state.schema.nodes
+  if (!codeBlock) return () => true
+  // The toggle takes a line out of its list only where no selected line can be made code in place.
+  let lifts = true
+  const { from, to } = tr.selection
+  tr.doc.nodesBetween(from, to, (block, _pos, parent, index) => {
+    if (block.isTextblock && parent?.canReplaceWith(index, index + 1, codeBlock)) lifts = false
+  })
+  const runs: { from: number; to: number; source: string }[] = []
+  tr.doc.nodesBetween(from, to, (block, pos, parent, index) => {
+    if (!block.isTextblock) return true
+    // A line in a table cell is never made code.
+    if (block.type.spec.code || parent?.type.spec['tableRole']) return false
+    if (!lifts && !parent?.canReplaceWith(index, index + 1, codeBlock)) return false
+    let run: PMNode[] = []
+    const end = (at: number) => {
+      const source = serialize({
+        type: 'doc',
+        content: [{ type: 'paragraph', content: run.map((node) => node.toJSON()) }],
+      } as DocNode)
+      if (run.length > 0) {
+        const size = run.reduce((sum, { nodeSize }) => sum + nodeSize, 0)
+        runs.push({ from: at - size, to: at, source: sourceAsCode(source) })
+      }
+      run = []
+    }
+    block.forEach((node, offset) => {
+      if (node.isText && node.marks.length === 0) end(pos + 1 + offset)
+      else run.push(node)
+    })
+    end(pos + 1 + block.content.size)
+    return false
+  })
+  for (const run of runs.toReversed()) {
+    tr.replaceWith(run.from, run.to, tr.doc.type.schema.text(run.source))
+  }
+  const written = runs.map((run) => tr.mapping.map(run.from, -1) + 1)
+  const before = tr.steps.length
+  return () =>
+    written.every((at) => {
+      const { parent } = tr.doc.resolve(tr.mapping.slice(before).map(at))
+      return parent.type.spec.code === true
+    })
+}
 
 /** Make the quote or callout the caret is in one code block of its source: toggled inside it, only the caret's line would be. */
 function quoteToCode(editor: Editor, attributes?: { language: string }): boolean {
@@ -68,8 +128,7 @@ function quoteToCode(editor: Editor, attributes?: { language: string }): boolean
     if (quote.type.name !== 'blockquote') continue
     const from = $from.before(depth)
     const source = serialize({ type: 'doc', content: [quote.toJSON()] } as DocNode)
-    const lines = convertBlockContent(source, 'code').split('\n').slice(1, -1)
-    const text = lines.join('\n').replace(ESCAPED_RE, (all, _, sign) => sign ?? all)
+    const text = convertBlockContent(source, 'code').split('\n').slice(1, -1).join('\n')
     return editor
       .chain()
       .focus()

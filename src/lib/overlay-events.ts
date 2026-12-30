@@ -34,6 +34,11 @@ export function isPopupOpen(): boolean {
   return document.querySelector(OPEN_POPUP_SELECTOR) !== null
 }
 
+/** How many dialogs and sheets are open over the page. */
+export function openWindowCount(): number {
+  return document.querySelectorAll('[data-slot$="-overlay"][data-state="open"]').length
+}
+
 /**
  * Global "show keyboard shortcuts" DOM event.
  *

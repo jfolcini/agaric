@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makePage } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import {
   __resetCalendarPageDatesForTests,
   useCalendarPageDates,
@@ -134,6 +135,20 @@ describe('useJournalAutoCreate', () => {
       await waitFor(() => {
         expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
       })
+    })
+
+    it('leaves its key alone while a window is over the page', async () => {
+      const opts = makeOptions({ pageMapFetchedThisMount: true, hasJournalTemplate: true })
+      renderHook(() => useJournalAutoCreate(opts))
+      const press = () =>
+        act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' })))
+      const { close } = openWindowOverPage()
+      press()
+      expect(probeCalls()).toHaveLength(0)
+
+      close()
+      press()
+      await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(1))
     })
 
     it('a create from the fresh map claims the date, so the shortcut does not create again', async () => {

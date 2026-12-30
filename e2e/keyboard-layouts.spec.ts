@@ -47,11 +47,11 @@ test.describe('Shortcuts on other keyboard layouts @editor @search @pages @space
     await waitForBoot(page)
   })
 
-  for (const [layout, k, b] of [
-    ['Russian', 'л', 'и'],
-    ['Greek', 'κ', 'β'],
+  for (const [layout, k, b, j] of [
+    ['Russian', 'л', 'и', 'о'],
+    ['Greek', 'κ', 'β', 'ξ'],
   ] as const) {
-    test(`${layout}: Ctrl+B is bold in the editor, Ctrl+K the palette outside it`, async ({
+    test(`${layout}: Ctrl+B is bold in the editor, Ctrl+K the palette outside it, and Ctrl+J its next row`, async ({
       page,
     }) => {
       await openPage(page, 'Getting Started')
@@ -62,7 +62,12 @@ test.describe('Shortcuts on other keyboard layouts @editor @search @pages @space
 
       await navigateToView(page, 'Pages')
       await press(page, 'Control', k, 'KeyK')
-      await expect(page.getByTestId('command-palette-input')).toBeVisible()
+      const rows = page.getByRole('dialog').getByRole('option')
+      await expect(page.getByTestId('command-palette-input')).toBeFocused()
+      await page.keyboard.type('>')
+      await expect(rows.first()).toHaveAttribute('aria-selected', 'true')
+      await press(page, 'Control', j, 'KeyJ')
+      await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
     })
   }
 

@@ -70,6 +70,21 @@ describe('a journal day in the place', () => {
   })
 })
 
+describe('holdScroll', () => {
+  it('ends the hold before it, so that one’s end does not let the browser anchor under this one', () => {
+    const box = scroller('')
+    const ended = vi.fn()
+    const stopFirst = holdScroll(null, 100, ended)
+    const stop = holdScroll(null, 200)
+    expect(ended).toHaveBeenCalledOnce()
+
+    stopFirst()
+    expect(box.style.getPropertyValue('overflow-anchor')).toBe('none')
+    stop()
+    expect(box.style.getPropertyValue('overflow-anchor')).toBe('')
+  })
+})
+
 describe('placeOf', () => {
   it('is where a block starts, and none for one that starts out of view', () => {
     scroller(`

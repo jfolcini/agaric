@@ -74,7 +74,8 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 | --- | --- |
 | Previous day / week / month | `Alt+←` |
 | Next day / week / month | `Alt+→` |
-| Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today), or *Journal* in the sidebar or the phone's bottom bar, pressed again |
+| Jump to today | `Alt+T` from any view, or *Today* in the Journal header (muted while the Day view is on today), or *Journal* in the sidebar or the phone's bottom bar, pressed again |
+| Day, Week, Month, Stream, Agenda | Its tab in the Journal header, or `Alt+D`, `Alt+W`, `Alt+M`, `Alt+S`, `Alt+A` from any view |
 | Pick a date | Calendar icon → date picker |
 | Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
 
