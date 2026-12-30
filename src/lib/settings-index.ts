@@ -69,7 +69,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     keywordsKey: 'settings.search.startup',
     desktopOnly: true,
   },
-  { tab: 'general', labelKey: 'settings.keepRunning.label', desktopOnly: true },
+  {
+    tab: 'general',
+    labelKey: 'settings.keepRunning.label',
+    keywordsKey: 'settings.search.keepRunning',
+    desktopOnly: true,
+  },
 
   { tab: 'appearance', labelKey: 'settings.tabAppearance' },
   { tab: 'appearance', labelKey: 'settings.themeLabel', keywordsKey: 'settings.search.theme' },
@@ -162,6 +167,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     labelKey: 'notifications.reminderTimeLabel',
     keywordsKey: 'settings.search.notifications',
   },
+  {
+    tab: 'notifications',
+    labelKey: 'notifications.permissionLabel',
+    keywordsKey: 'settings.search.notifications',
+  },
 
   { tab: 'spaces', labelKey: 'settings.tabSpaces', keywordsKey: 'settings.search.spaces' },
 
@@ -244,6 +254,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { tab: 'help', labelKey: 'help.updateTitle', keywordsKey: 'settings.search.updates' },
 
   { tab: 'status', labelKey: 'settings.tabStatus', keywordsKey: 'settings.search.status' },
+  { tab: 'status', labelKey: 'integrity.title', keywordsKey: 'settings.search.status' },
 ]
 
 /** Whether this device has the entry's row; its section can still be hidden. */

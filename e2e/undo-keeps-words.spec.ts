@@ -65,7 +65,7 @@ async function open(
   }
   await openPageByTitle(page, TITLE)
   await focusBlockById(page, first)
-  await page.keyboard.press('Control+End')
+  await page.keyboard.press('End')
   return { texts, pageId, first, editor: blockEditor(page) }
 }
 

@@ -91,7 +91,7 @@ async function typed(page: Page, mode: 'block' | 'page') {
   } else {
     await openPageByTitle(page, TITLE)
     await focusBlockById(page, first)
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
   }
   await page.keyboard.type(' there')
   const texts = () => backendTexts(page, pageId)

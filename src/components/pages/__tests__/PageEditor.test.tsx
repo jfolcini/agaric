@@ -90,8 +90,15 @@ vi.mock('@/components/pages/PageHeader', () => ({
 
 // ── Mock PageSourceEditor ───────────────────────────────────
 vi.mock('@/components/pages/PageSourceEditor', () => ({
-  PageSourceEditor: (props: { pageId: string; onClose: () => void }) => (
+  PageSourceEditor: (props: {
+    pageId: string
+    onClose: () => void
+    onSwitchToPage: () => void
+  }) => (
     <div data-testid="page-source-mode" data-page-id={props.pageId}>
+      <button type="button" onClick={props.onSwitchToPage}>
+        page mode
+      </button>
       <button type="button" onClick={props.onClose}>
         close source
       </button>
@@ -278,7 +285,7 @@ import { toast } from 'sonner'
 
 import { makeBlock, makeBlockRow, makePage, withOps } from '@/__tests__/fixtures'
 import type { TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageEditor } from '@/components/pages/PageEditor'
 import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
 import { t } from '@/lib/i18n'
@@ -1958,6 +1965,35 @@ describe('PageEditor page mode (#5691)', () => {
     expect(pageModeFlush).toHaveBeenCalledTimes(1)
     expect(await screen.findByTestId('page-source-mode')).toBeInTheDocument()
   })
+
+  it.each(['Edit as Markdown', 'page mode'])(
+    '%s asked for on a page left before it was read leaves the caret on the next page',
+    async (asked) => {
+      const user = userEvent.setup()
+      let read = Promise.resolve()
+      stubInvoke({
+        load_page_subtree: async () => {
+          await read
+          return { blocks: [], truncated: false, total: 0 }
+        },
+      })
+      if (asked === 'Edit as Markdown') writePreference(PREFERENCES.editMode, 'page')
+      const { rerender } = render(<PageEditor pageId="PAGE_1" title="My Page" />)
+      await modeSwitch()
+      if (asked === 'Edit as Markdown') await screen.findByTestId('page-mode')
+      else act(() => capturedPageHeaderProps?.onEditSource?.())
+
+      const answer = deferred<void>()
+      read = answer.promise
+      if (asked === 'page mode') await user.click(screen.getByRole('button', { name: asked }))
+      else await act(async () => capturedPageHeaderProps?.onEditSource?.())
+      rerender(<PageEditor pageId="PAGE_2" title="Next" />)
+      useBlockStore.setState({ focusedBlockId: 'ON_THE_NEXT_PAGE' })
+      await act(async () => answer.resolve())
+
+      expect(useBlockStore.getState().focusedBlockId).toBe('ON_THE_NEXT_PAGE')
+    },
+  )
 
   it('offers no switch on a tag page', async () => {
     stubInvoke({

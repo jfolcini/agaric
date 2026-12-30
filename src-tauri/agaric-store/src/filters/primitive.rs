@@ -15,6 +15,8 @@
 //! stay backend-only — they are NOT serde/specta.
 
 use super::datetime_operand::LocalDay;
+use crate::db::IGNORE_CASE;
+use crate::fts::glob_spellings;
 use agaric_core::error::{AppError, ValidationCode};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -990,17 +992,33 @@ fn property_value_column(value: &PropertyValue) -> (&'static str, Bind) {
     }
 }
 
-/// The text `held` is the text `operand`, whatever the case of its ASCII
-/// letters, as `LIKE` folds them: what *is* finds, *contains* finds too. The
+/// The text `held` is the text `operand`, whatever the case of its letters,
+/// as `like_test` reads them: what *is* finds, *contains* finds too. The
 /// options of a select, `key` in the space `space`, are told apart by case.
 /// `operand` appears twice, so a bare `?` takes the value twice.
 #[must_use]
 pub fn text_is(held: &str, operand: &str, space: &str, key: &str) -> String {
     format!(
-        "({held} = {operand} COLLATE NOCASE AND ({held} = {operand} OR NOT EXISTS \
+        "({held} = {operand} COLLATE {IGNORE_CASE} AND ({held} = {operand} OR NOT EXISTS \
          (SELECT 1 FROM property_definitions d WHERE d.space_id = {space} \
          AND d.key = {key} AND d.value_type = 'select')))"
     )
+}
+
+/// How a column is tested for a text that holds `value` (`contains`) or starts
+/// with it, whatever the case of its letters: the operator, what follows its
+/// operand, and the pattern to bind. `LIKE` folds ASCII letters only, so a
+/// `value` with other letters is a `GLOB` that spells out their cases.
+pub(crate) fn like_test(value: &str, contains: bool) -> (&'static str, &'static str, String) {
+    if let Some(mut pattern) = glob_spellings(value, false) {
+        if !contains {
+            pattern.remove(0); // the `*` it begins with
+        }
+        return ("GLOB", "", pattern);
+    }
+    let escaped = agaric_core::sql_utils::escape_like(value);
+    let head = if contains { "%" } else { "" };
+    ("LIKE", " ESCAPE '\\'", format!("{head}{escaped}%"))
 }
 
 /// One item of the JSON array in `list` (a `block_properties.value_list`
@@ -1190,7 +1208,7 @@ fn compile_property_between(
 }
 
 /// Compile a substring (`Contains`) or prefix (`StartsWith`) match
-/// as `LIKE ? ESCAPE '\'`, on the scalar column or on any string item of the
+/// ([`like_test`]), on the scalar column or on any string item of the
 /// row's list. On a `Num` value the predicate is meaningless
 /// (a numeric column has no substring), so it short-circuits to `1=0` —
 /// exactly as the backlink `PropertyNum` resolver returns the empty set.
@@ -1208,18 +1226,13 @@ fn compile_property_like(
             return WhereClause::new("1=0", Vec::new());
         }
     };
-    let escaped = agaric_core::sql_utils::escape_like(&raw);
-    let pattern = if contains {
-        format!("%{escaped}%")
-    } else {
-        format!("{escaped}%")
-    };
-    let item = any_list_item("value_list", false, "LIKE ? ESCAPE '\\'");
+    let (op, escape, pattern) = like_test(&raw, contains);
+    let item = any_list_item("value_list", false, &format!("{op} ?{escape}"));
     WhereClause::new(
         format!(
             "EXISTS (SELECT 1 FROM block_properties \
              WHERE block_id = {alias}.id AND key = ? \
-               AND (({col} IS NOT NULL AND {col} LIKE ? ESCAPE '\\') OR {item}))"
+               AND (({col} IS NOT NULL AND {col} {op} ?{escape}) OR {item}))"
         ),
         vec![
             Bind::Text(key.to_string()),
@@ -1253,13 +1266,13 @@ pub(crate) fn compile_column_property(column: &str, predicate: &PropertyPredicat
             vec![Bind::Text(column_text(value))],
         )
     };
-    let like = |pattern: String| {
+    let like = |value: &PropertyValue, contains: bool| {
+        let (op, escape, pattern) = like_test(&column_text(value), contains);
         WhereClause::new(
-            format!("{column} LIKE ? ESCAPE '\\'"),
+            format!("{column} {op} ?{escape}"),
             vec![Bind::Text(pattern)],
         )
     };
-    let escaped = |value: &PropertyValue| agaric_core::sql_utils::escape_like(&column_text(value));
     match predicate {
         PropertyPredicate::Exists => WhereClause::new(format!("{column} IS NOT NULL"), Vec::new()),
         PropertyPredicate::NotExists => WhereClause::new(format!("{column} IS NULL"), Vec::new()),
@@ -1272,8 +1285,8 @@ pub(crate) fn compile_column_property(column: &str, predicate: &PropertyPredicat
         PropertyPredicate::Gt { value } => compare(">", value),
         PropertyPredicate::Lte { value } => compare("<=", value),
         PropertyPredicate::Gte { value } => compare(">=", value),
-        PropertyPredicate::Contains { value } => like(format!("%{}%", escaped(value))),
-        PropertyPredicate::StartsWith { value } => like(format!("{}%", escaped(value))),
+        PropertyPredicate::Contains { value } => like(value, true),
+        PropertyPredicate::StartsWith { value } => like(value, false),
         PropertyPredicate::Between { from, to } => WhereClause::new(
             format!("({column} >= ? AND {column} <= ?)"),
             vec![Bind::Text(column_text(from)), Bind::Text(column_text(to))],

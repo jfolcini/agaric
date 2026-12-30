@@ -192,7 +192,7 @@ describe('AddPropertyPopover', () => {
       />,
     )
 
-    const search = screen.getByRole('textbox', { name: 'Search definitions' })
+    const search = screen.getByRole('textbox', { name: 'Find or create a property' })
     expect(search.parentElement).not.toHaveClass('mt-4')
   })
 
@@ -234,10 +234,10 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
 
-    await user.type(screen.getByLabelText('Search definitions'), 'stat')
+    await user.type(screen.getByLabelText('Find or create a property'), 'stat')
 
     await waitFor(() => {
       expect(screen.getByText('Status')).toBeInTheDocument()
@@ -257,14 +257,14 @@ describe('AddPropertyPopover', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), 'stat{Enter}')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'stat{Enter}')
 
     expect(onAdd.mock.calls).toEqual([[status]])
     await waitFor(() =>
-      expect(screen.queryByLabelText('Search definitions')).not.toBeInTheDocument(),
+      expect(screen.queryByLabelText('Find or create a property')).not.toBeInTheDocument(),
     )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    expect(await screen.findByLabelText('Search definitions')).toHaveValue('')
+    expect(await screen.findByLabelText('Find or create a property')).toHaveValue('')
   })
 
   it.each([
@@ -283,9 +283,9 @@ describe('AddPropertyPopover', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), text)
+    await user.type(await screen.findByLabelText('Find or create a property'), text)
 
-    expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+    expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     expect(onAdd).not.toHaveBeenCalled()
   })
 
@@ -295,7 +295,7 @@ describe('AddPropertyPopover', () => {
     const onAdd = vi.fn()
     render(<AddPropertyPopover heldKeys={[]} definitions={defs} onAdd={onAdd} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    const search = await screen.findByLabelText('Search definitions')
+    const search = await screen.findByLabelText('Find or create a property')
     const marked = () =>
       document.getElementById(search.getAttribute('aria-activedescendant') ?? '')?.textContent
     expect(marked()).toBeUndefined()
@@ -312,7 +312,7 @@ describe('AddPropertyPopover', () => {
     const user = userEvent.setup()
     render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), '  ')
+    await user.type(await screen.findByLabelText('Find or create a property'), '  ')
 
     expect(screen.queryByText(/^Create/)).not.toBeInTheDocument()
   })
@@ -327,26 +327,52 @@ describe('AddPropertyPopover', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    const search = await screen.findByLabelText('Search definitions')
+    const search = await screen.findByLabelText('Find or create a property')
     await user.type(search, 'stat')
 
     expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false)
     await waitFor(() => expect(search).not.toBeInTheDocument())
   })
 
-  it('takes no property on the Enter that ends an input-method word', async () => {
+  // #8050 W5-22: the whole way without the mouse.
+  it('makes a new property with the keyboard', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(
-      <AddPropertyPopover heldKeys={[]} definitions={[makeDef('status', 'text')]} onAdd={onAdd} />,
-    )
+    render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={onAdd} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    const search = await screen.findByLabelText('Search definitions')
-    await user.type(search, 'stat')
-    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    await user.type(await screen.findByLabelText('Find or create a property'), 'client{Enter}')
 
-    expect(onAdd).not.toHaveBeenCalled()
+    const type = screen.getByLabelText(t('pageProperty.valueTypeLabel'))
+    await waitFor(() => expect(type).toHaveFocus())
+    await user.tab()
+    await user.tab()
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(onAdd).toHaveBeenCalledOnce())
+    expect(onAdd.mock.calls[0]?.[0]).toMatchObject({ key: 'client', value_type: 'text' })
   })
+
+  // WebKit ends the word with `keyCode` 229 and `isComposing` false (#8050 J6-37).
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    'takes no property on the Enter that ends an input-method word (%o)',
+    async (ending) => {
+      const user = userEvent.setup()
+      const onAdd = vi.fn()
+      render(
+        <AddPropertyPopover
+          heldKeys={[]}
+          definitions={[makeDef('status', 'text')]}
+          onAdd={onAdd}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Add property' }))
+      const search = await screen.findByLabelText('Find or create a property')
+      await user.type(search, 'stat')
+      fireEvent.keyDown(search, { key: 'Enter', ...ending })
+
+      expect(onAdd).not.toHaveBeenCalled()
+    },
+  )
 
   // Unicode-aware fold via `matchesSearchFolded`.
   it('search matches accented property key via diacritic fold', async () => {
@@ -367,7 +393,7 @@ describe('AddPropertyPopover', () => {
       expect(screen.getByText('Café Visits')).toBeInTheDocument()
     })
 
-    await user.type(screen.getByLabelText('Search definitions'), 'cafe')
+    await user.type(screen.getByLabelText('Find or create a property'), 'cafe')
 
     await waitFor(() => {
       expect(screen.getByText('Café Visits')).toBeInTheDocument()
@@ -392,7 +418,7 @@ describe('AddPropertyPopover', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText('Search definitions'), 'cafe-visits')
+    await user.type(screen.getByLabelText('Find or create a property'), 'cafe-visits')
 
     await waitFor(() => {
       expect(screen.getByText('Café Visits')).toBeInTheDocument()
@@ -438,7 +464,7 @@ describe('AddPropertyPopover', () => {
 
     // Regular sigma (U+03C3) where the stored key ends in the
     // word-final form (U+03C2) — same word, different sigma glyph.
-    await user.type(screen.getByLabelText('Search definitions'), TYPED_QUERY)
+    await user.type(screen.getByLabelText('Find or create a property'), TYPED_QUERY)
 
     await waitFor(() => {
       expect(screen.getByText(STORED_KEY)).toBeInTheDocument()
@@ -533,10 +559,10 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
 
-    await user.type(screen.getByLabelText('Search definitions'), 'newfield')
+    await user.type(screen.getByLabelText('Find or create a property'), 'newfield')
 
     await waitFor(() => {
       expect(screen.getByText(/Create "newfield"/)).toBeInTheDocument()
@@ -557,7 +583,7 @@ describe('AddPropertyPopover', () => {
           onOpenChange={vi.fn()}
         />,
       )
-      const search = await screen.findByLabelText('Search definitions')
+      const search = await screen.findByLabelText('Find or create a property')
 
       await user.type(search, name)
       const reserved = t('propertiesView.reservedKey', { key: name.trim() })
@@ -591,7 +617,7 @@ describe('AddPropertyPopover', () => {
     await user.clear(search)
     await user.type(search, ' Reading  time ')
     await user.click(screen.getByText(/^Create "Reading-time"/))
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('Reading-time', 'text')))
   })
@@ -666,7 +692,7 @@ describe('AddPropertyPopover', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText('Search definitions'), 'myfield')
+    await user.type(screen.getByLabelText('Find or create a property'), 'myfield')
 
     const hint = await screen.findByTestId('create-new-type-hint')
     expect(hint).toHaveTextContent('(text)')
@@ -690,10 +716,10 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
 
-    await user.type(screen.getByLabelText('Search definitions'), 'myfield')
+    await user.type(screen.getByLabelText('Find or create a property'), 'myfield')
 
     await waitFor(() => {
       expect(screen.getByText(/Create "myfield"/)).toBeInTheDocument()
@@ -721,9 +747,9 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
-    await user.type(screen.getByLabelText('Search definitions'), 'myflag')
+    await user.type(screen.getByLabelText('Find or create a property'), 'myflag')
     await user.click(screen.getByText(/Create "myflag"/))
 
     const select = (await screen.findByLabelText('Value type')) as HTMLSelectElement
@@ -773,9 +799,9 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
-    await user.type(screen.getByLabelText('Search definitions'), 'myflag')
+    await user.type(screen.getByLabelText('Find or create a property'), 'myflag')
     await user.click(screen.getByText(/Create "myflag"/))
     await waitFor(() => {
       expect(screen.getByLabelText('Value type')).toBeInTheDocument()
@@ -798,10 +824,10 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
 
-    await user.type(screen.getByLabelText('Search definitions'), 'newfield')
+    await user.type(screen.getByLabelText('Find or create a property'), 'newfield')
 
     await waitFor(() => {
       expect(screen.getByText(/Create "newfield"/)).toBeInTheDocument()
@@ -809,10 +835,10 @@ describe('AddPropertyPopover', () => {
     await user.click(screen.getByText(/Create "newfield"/))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /create property/i })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('newfield', 'text')))
   })
@@ -833,13 +859,13 @@ describe('AddPropertyPopover', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+      expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
     })
-    await user.type(screen.getByLabelText('Search definitions'), 'homepage')
+    await user.type(screen.getByLabelText('Find or create a property'), 'homepage')
     await user.click(screen.getByText(/Create "homepage"/))
 
     await user.selectOptions(await screen.findByLabelText('Value type'), 'url')
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('homepage', 'url')))
   })
@@ -858,14 +884,14 @@ describe('AddPropertyPopover', () => {
       />,
     )
 
-    await user.type(await screen.findByLabelText('Search definitions'), 'meeting')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'meeting')
     await user.click(screen.getByText(/Create "meeting"/))
 
     const typeSelect = (await screen.findByLabelText('Value type')) as HTMLSelectElement
     const option = Array.from(typeSelect.options).find((o) => o.value === 'datetime')
     expect(option?.textContent).toBe(t('pageProperty.datetimeType'))
     await user.selectOptions(typeSelect, 'datetime')
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('meeting', 'datetime')))
   })
@@ -883,11 +909,11 @@ describe('AddPropertyPopover', () => {
         onOpenChange={vi.fn()}
       />,
     )
-    await user.type(await screen.findByLabelText('Search definitions'), 'authors')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'authors')
     await user.click(await screen.findByText(/Create "authors"/))
 
     await user.click(screen.getByRole('checkbox', { name: t('properties.holdsSeveralValues') }))
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('authors', 'text', true)))
   })
@@ -904,7 +930,7 @@ describe('AddPropertyPopover', () => {
         onOpenChange={vi.fn()}
       />,
     )
-    await user.type(await screen.findByLabelText('Search definitions'), 'billable')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'billable')
     await user.click(await screen.findByText(/Create "billable"/))
     await user.click(screen.getByRole('checkbox', { name: t('properties.holdsSeveralValues') }))
 
@@ -912,7 +938,7 @@ describe('AddPropertyPopover', () => {
     expect(
       screen.queryByRole('checkbox', { name: t('properties.holdsSeveralValues') }),
     ).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(createdDef('billable', 'boolean')))
   })
@@ -931,13 +957,13 @@ describe('AddPropertyPopover', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), ' rating ')
+    await user.type(await screen.findByLabelText('Find or create a property'), ' rating ')
     await user.click(await screen.findByText(/Create "rating"/))
     await user.selectOptions(screen.getByLabelText('Value type'), 'number')
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() => expect(seen).toEqual([[makeDef('status'), createdDef('rating', 'number')]]))
-    await waitFor(() => expect(screen.queryByLabelText('Search definitions')).toBeNull())
+    await waitFor(() => expect(screen.queryByLabelText('Find or create a property')).toBeNull())
   })
 
   it('creates nothing without an active space', async () => {
@@ -945,9 +971,9 @@ describe('AddPropertyPopover', () => {
     useSpaceStore.setState({ currentSpaceId: null })
     render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), 'year')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'year')
     await user.click(await screen.findByText(/Create "year"/))
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     expect(vi.mocked(invoke)).not.toHaveBeenCalled()
   })
@@ -959,9 +985,9 @@ describe('AddPropertyPopover', () => {
     stubInvoke(vi.mocked(invoke), { create_property_def: () => Promise.reject(failure) })
     render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), 'year')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'year')
     await user.click(await screen.findByText(/Create "year"/))
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() =>
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.createDefFailed')),
@@ -983,9 +1009,9 @@ describe('AddPropertyPopover', () => {
     })
     render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={onAdd} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
-    await user.type(await screen.findByLabelText('Search definitions'), 'year')
+    await user.type(await screen.findByLabelText('Find or create a property'), 'year')
     await user.click(await screen.findByText(/Create "year"/))
-    await user.click(screen.getByRole('button', { name: /create definition/i }))
+    await user.click(screen.getByRole('button', { name: /create property/i }))
 
     await waitFor(() =>
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
@@ -994,8 +1020,8 @@ describe('AddPropertyPopover', () => {
     )
     expect(onAdd).not.toHaveBeenCalled()
     // What was typed stays, so the name or the type can be put right.
-    expect(screen.getByLabelText('Search definitions')).toHaveValue('year')
-    expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
+    expect(screen.getByLabelText('Find or create a property')).toHaveValue('year')
+    expect(screen.getByRole('button', { name: /create property/i })).toBeInTheDocument()
   })
 
   it('marks a definition that holds several values in the picker', async () => {
@@ -1011,7 +1037,9 @@ describe('AddPropertyPopover', () => {
     )
 
     expect(
-      await screen.findByText(t('properties.severalValuesType', { type: 'select' })),
+      await screen.findByText(
+        t('properties.severalValuesType', { type: t('pageProperty.selectType') }),
+      ),
     ).toBeInTheDocument()
   })
 
@@ -1100,7 +1128,7 @@ describe('AddPropertyPopover', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText('Search definitions'), 'myfield')
+    await user.type(screen.getByLabelText('Find or create a property'), 'myfield')
     const hint = await screen.findByTestId('create-new-type-hint')
 
     expect(hint.className).toContain('text-xs')

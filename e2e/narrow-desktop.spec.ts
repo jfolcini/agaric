@@ -46,7 +46,7 @@ test('Settings › Properties keeps the select options box usable @settings @edi
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'Properties')
   await page.getByRole('combobox', { name: 'Type', exact: true }).click()
-  await page.getByRole('option', { name: 'select', exact: true }).click()
+  await page.getByRole('option', { name: 'choice', exact: true }).click()
 
   const box = await page.getByRole('textbox', { name: 'Options, comma-separated' }).boundingBox()
   // 12rem, the floor the row wraps at.
