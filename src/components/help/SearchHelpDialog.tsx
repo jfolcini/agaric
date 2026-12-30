@@ -20,6 +20,7 @@ import { CaseSensitive, Regex, WholeWord } from 'lucide-react'
 import { Children } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
+import { ShortcutKeys } from '@/components/common/ShortcutKeys'
 import { DialogBody } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 import { SectionHeading } from '@/components/ui/section-heading'
@@ -291,7 +292,7 @@ function RegexSyntaxBody() {
         <Trans
           i18nKey="search.help.regex.seeAlso"
           components={{
-            keys: <Kbd keys={getShortcutKeys('findInPage')} />,
+            keys: <ShortcutKeys keys={getShortcutKeys('findInPage')} />,
             // `lnk`, not `link`: `<link>` is a void element the Trans parser self-closes.
             lnk: (
               <a

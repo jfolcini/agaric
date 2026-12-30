@@ -1,7 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
-import { compareUtf8Bytes } from '../sqlite-collation'
+import { compareUtf8Bytes, foldCase } from '../sqlite-collation'
 
 const encoder = new TextEncoder()
 
@@ -27,5 +27,30 @@ describe('compareUtf8Bytes', () => {
         expect(Math.sign(compareUtf8Bytes(a, b))).toBe(Math.sign(memcmpUtf8(a, b)))
       }),
     )
+  })
+})
+
+// The rows of `a_word_is_the_same_in_every_case_of_its_letters`
+// (`agaric-core/src/text_case.rs`).
+describe('foldCase', () => {
+  it.each([
+    ['École', 'école'],
+    ['ZOË', 'zoë'],
+    ['Привет', 'ПРИВЕТ'],
+    ['ΟΔΟΣ', 'οδος'],
+    ['Straẞe', 'straße'],
+    ['Dune', 'dUNE'],
+  ])('%s is %s', (a, b) => {
+    expect(foldCase(a)).toBe(foldCase(b))
+  })
+
+  it.each([
+    ['École', 'Ecole'],
+    ['ı', 'i'],
+    ['\u212A', 'k'],
+    ['İ', 'i̇'],
+    ['Straße', 'Strasse'],
+  ])('%s is not %s', (a, b) => {
+    expect(foldCase(a)).not.toBe(foldCase(b))
   })
 })

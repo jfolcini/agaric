@@ -736,21 +736,21 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B9#changed_keys=[\"todo_state\"]"],
       "name": "the_repeating_step_is_done",
-      "returns": ["B9#todo_state=DONE"]
+      "returns": ["B9#todo_state=DONE#next_date=2025-06-16"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B14#changed_keys=[\"todo_state\"]"],
       "name": "its_next_one_is_done",
-      "returns": ["B14#todo_state=DONE"]
+      "returns": ["B14#todo_state=DONE#next_date=2025-06-17"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
       "name": "the_task_is_done",
-      "returns": ["B2#todo_state=DONE"]
+      "returns": ["B2#todo_state=DONE#next_date=2025-06-22"]
     }
   ],
   "expected_queries": [

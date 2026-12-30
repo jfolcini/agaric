@@ -27,7 +27,7 @@ Most tasks need neither. Give a date only to what a date would change.
 
 **Tuesday.** The compost heap needs turning every week. The task has a scheduled day, which a repeat needs. At its end you type a space and `/repeat`, and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. Until then the days it comes back on show it too, dashed, in Week, in Month and in the Agenda.
 
-**Wednesday.** Two things are late. In the Agenda, right-click one, or hold it on a phone, and choose *Tomorrow*. For the rest press *Move to today*, beside *Overdue*. It leaves tasks that repeat where they are: finish those, or move them one by one.
+**Wednesday.** Two things are late. In the Agenda, right-click one, or hold it on a phone, and choose *Tomorrow*. For the rest press *Move to today*, beside *Overdue*, or its arrow for another day.
 
 **Thursday.** While you write on the page *Lisbon trip*, you add "Book the train to Porto", due next week. You need not copy it to a list. The Agenda has it.
 

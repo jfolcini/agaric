@@ -2987,12 +2987,15 @@ describe('CommandPalette — Create page', () => {
     ['open TRASH', ['go-trash']],
     ['agen', ['go-agenda', 'settings-agent']],
     // Another name it has finds it as well, and so does a setting's.
-    ['back', ['navigate-back', 'setting-data.mirrorFolderLabel', 'setting-data.snapshotLabel']],
+    [
+      'back',
+      ['navigate-back', 'setting-settings.keepRunning.label', 'setting-settings.themeLabel'],
+    ],
     ['theme', ['toggle-theme', 'setting-settings.themeLabel']],
     ['dark mode', ['toggle-theme', 'setting-settings.themeLabel']],
     ['restore', ['go-trash', 'setting-data.snapshotLabel']],
     ['backup', ['setting-data.snapshotLabel']],
-    ['zoom', ['setting-settings.zoomLabel']],
+    ['zoom', ['setting-settings.zoomLabel', 'setting-settings.fontSizeLabel']],
     ['calendar', ['go-month', 'setting-settings.weekStartLabel']],
     [
       'export',

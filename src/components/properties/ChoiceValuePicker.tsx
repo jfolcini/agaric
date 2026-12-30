@@ -5,11 +5,14 @@ import { i18n } from '@/lib/i18n'
 
 export function ChoiceValuePicker({
   choices,
+  nameOf,
   label,
   selected,
   onChange,
 }: {
   choices: string[]
+  /** What a choice is called, where that is not its value. */
+  nameOf?: (choice: string) => string
   label: string
   selected: string[]
   onChange: (values: string[]) => void
@@ -29,7 +32,7 @@ export function ChoiceValuePicker({
           >
             <Checkbox
               checked={checked}
-              aria-label={choice}
+              aria-label={nameOf?.(choice) ?? choice}
               onCheckedChange={() => {
                 if (checked) {
                   onChange(selected.filter((v) => v !== choice))
@@ -38,7 +41,7 @@ export function ChoiceValuePicker({
                 }
               }}
             />
-            {choice}
+            {nameOf?.(choice) ?? choice}
           </label>
         )
       })}
