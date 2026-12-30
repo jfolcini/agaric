@@ -3,7 +3,17 @@ import { writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlockById, ipc, openPage, reopenPage, test, waitForBoot } from './helpers'
+import {
+  blurEditors,
+  expect,
+  focusBlockById,
+  ipc,
+  openPage,
+  reopenPage,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
 import { openInPageMode, openPageByTitle, seedPage } from './page-mode'
 
 /**
@@ -170,6 +180,217 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
     await page.keyboard.press('ControlOrMeta+z')
     await expect(title).toHaveText('Getting Started')
   })
+})
+
+test.describe('A file dropped beside or below the lines @attachments @editor', () => {
+  for (const mode of ['block', 'page'] as const) {
+    test(`goes to the nearest line in ${mode} mode, which shows it, and nowhere from the title`, async ({
+      page,
+    }, testInfo) => {
+      await waitForBoot(page)
+      const source = await seedPage(page, 'Shown elsewhere', [[0, 'the source']])
+      const { pageId, ids } = await seedPage(page, 'Dropped beside', [
+        [0, 'first line'],
+        [1, 'second line'],
+        [0, `{{embed ((${source.ids[0]}))}}`],
+      ])
+      if (mode === 'page') await openInPageMode(page, 'Dropped beside', 3)
+      else await openPageByTitle(page, 'Dropped beside')
+      const line = (id: string) =>
+        page.locator(mode === 'page' ? `[data-page-block-id="${id}"]` : `li[data-block-id="${id}"]`)
+      const boxOf = async (id: string) => (await line(id).boundingBox()) as DOMRect
+      const files = () =>
+        Promise.all(
+          ids.map(async (id) =>
+            (await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: id })).map(
+              (row) => row.filename,
+            ),
+          ),
+        )
+      const ringed = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('.bg-ring\\/5')].map(
+            (el) =>
+              el.closest('li')?.dataset['blockId'] ?? (el as HTMLElement).dataset['pageBlockId'],
+          ),
+        )
+      const cdp = await page.context().newCDPSession(page)
+      const send = async (
+        type: 'dragEnter' | 'dragOver' | 'drop',
+        x: number,
+        y: number,
+        name: string,
+      ) => {
+        const path = testInfo.outputPath(name)
+        writeFileSync(path, 'words')
+        const data = { items: [], files: [path], dragOperationsMask: 1 }
+        // Over something new the first one is only a `dragenter`; a real drag repeats it.
+        for (const sent of type === 'dragOver' ? [type, type] : [type])
+          await cdp.send('Input.dispatchDragEvent', { type: sent, x, y, data })
+      }
+      const [first, second, last] = ids as [string, string, string]
+      const main = (await page.locator('#main-content').boundingBox()) as DOMRect
+      const margin = main.x + main.width - 30
+      const middle = async (id: string) => {
+        const { y, height } = await boxOf(id)
+        return y + height / 2
+      }
+
+      await send('dragEnter', margin, await middle(first), 'a.txt')
+      await send('dragOver', margin, await middle(first), 'a.txt')
+      await expect.poll(ringed).toEqual([first])
+      await send('dragOver', margin, await middle(second), 'a.txt')
+      await expect.poll(ringed).toEqual([second])
+      const title = (await page
+        .getByRole('textbox', { name: 'Page title' })
+        .boundingBox()) as DOMRect
+      await send('dragOver', title.x + 5, title.y + 5, 'a.txt')
+      await expect.poll(ringed).toEqual([])
+      await send('drop', title.x + 5, title.y + 5, 'a.txt')
+
+      await send('dragEnter', margin, await middle(second), 'b.txt')
+      await send('dragOver', margin, await middle(second), 'b.txt')
+      await send('drop', margin, await middle(second), 'b.txt')
+      await expect.poll(files).toEqual([[], ['b.txt'], []])
+      expect(await ringed()).toEqual([])
+
+      // Left of it, in its indent.
+      const indent = (await boxOf(first)).x + 4
+      await send('dragEnter', indent, await middle(second), 'i.txt')
+      await send('dragOver', indent, await middle(second), 'i.txt')
+      await expect.poll(ringed).toEqual([second])
+      await send('drop', indent, await middle(second), 'i.txt')
+      await expect.poll(files).toEqual([[], ['b.txt', 'i.txt'], []])
+
+      // On the row to write in under the lines, and in the empty view under that.
+      const { x, y, height } = await boxOf(last)
+      for (const [name, at] of [
+        ['c.txt', y + height + 14],
+        ['d.txt', main.y + main.height - 20],
+      ] as const) {
+        await send('dragEnter', x + 60, at, name)
+        await send('dragOver', x + 60, at, name)
+        await expect.poll(ringed).toEqual([last])
+        await send('drop', x + 60, at, name)
+        await expect.poll(async () => (await files())[2]?.at(-1)).toBe(name)
+      }
+      expect(await files()).toEqual([[], ['b.txt', 'i.txt'], ['c.txt', 'd.txt']])
+
+      // Escape, or out of the window.
+      await send('dragEnter', margin, await middle(second), 'e.txt')
+      await send('dragOver', margin, await middle(second), 'e.txt')
+      await expect.poll(ringed).toEqual([second])
+      await page
+        .locator('#main-content')
+        .evaluate((el) => el.dispatchEvent(new DragEvent('dragleave', { bubbles: true })))
+      await expect.poll(ringed).toEqual([])
+
+      if (mode === 'page') {
+        // The footer shows while the page is edited.
+        await line(first).click()
+        const footer = page.getByText('Edit as Markdown').locator('..')
+        const hint = (await footer.boundingBox()) as DOMRect
+        await send('dragEnter', hint.x + 4, hint.y + hint.height / 2, 'f.txt')
+        await send('dragOver', hint.x + 4, hint.y + hint.height / 2, 'f.txt')
+        await expect.poll(ringed).toEqual([last])
+        await send('dragOver', margin, await middle(first), 'f.txt')
+        await page.keyboard.press('Escape')
+      }
+
+      // Nothing beside the references once the lines are scrolled away.
+      await seedPage(page, 'Linking here', [[0, `see [[${pageId}]]`]])
+      await openPageByTitle(page, 'Linking here')
+      await openPageByTitle(page, 'Dropped beside')
+      await expect(line(last)).toBeVisible()
+      await page.setViewportSize({ width: 1280, height: 220 })
+      const references = page.getByText('Incoming links')
+      await references.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      const view = (await page.locator('#main-content').boundingBox()) as DOMRect
+      const bottomOf = async (id: string) => {
+        const { y: top, height: tall } = await boxOf(id)
+        return top + tall
+      }
+      await expect.poll(() => bottomOf(last)).toBeLessThan(view.y)
+      const { y: under } = (await references.boundingBox()) as DOMRect
+      await send('dragEnter', margin, under, 'u.txt')
+      await send('dragOver', margin, under, 'u.txt')
+      await send('drop', margin, under, 'u.txt')
+      expect(await ringed()).toEqual([])
+      expect(await files()).toEqual([[], ['b.txt', 'i.txt'], ['c.txt', 'd.txt']])
+    })
+  }
+})
+
+test('A file dropped on the row under a day of the week goes to its last line @attachments @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  const last = page.locator('#main-content li[data-block-id]').last()
+  const add = last.locator('xpath=following::button[normalize-space()="Add block"][1]')
+  const id = (await last.getAttribute('data-block-id')) as string
+  await dropFile(page, { name: 'w.txt', type: 'text/plain', size: 2 }, add)
+  await expect
+    .poll(async () =>
+      (await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: id })).map(
+        (row) => row.filename,
+      ),
+    )
+    .toEqual(['w.txt'])
+})
+
+test('A file beside two days of the week goes to the line in sight, not to the one just below @attachments @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  // The day after today's, or before it on the last of the week.
+  const days = page.locator('section[id^="journal-2"]')
+  const lines = (day: Locator) => day.locator('li[data-block-id]')
+  await expect(lines(days).first()).toBeAttached()
+  const today = await days.evaluateAll((all) =>
+    all.findIndex((day) => day.querySelector('li[data-block-id]')),
+  )
+  const next = today === 6 ? 5 : today + 1
+  const other = days.nth(next)
+  await other.getByRole('button', { name: 'Add block' }).click()
+  await expect(other.locator('[contenteditable="true"]')).toBeFocused()
+  await page.keyboard.type('Neighbour day note')
+  await blurEditors(page)
+  await expect(lines(other)).toHaveCount(1)
+  await settleBackend(page)
+
+  const main = page.locator('#main-content')
+  await main.evaluate((el) => el.scrollTo({ top: 0 }))
+  const upper = lines(days.nth(Math.min(today, next))).last()
+  const lower = lines(days.nth(Math.max(today, next))).first()
+  const topOf = async (at: Locator) => ((await at.boundingBox()) as DOMRect).y
+  const bottomOf = async (at: Locator) =>
+    (await topOf(at)) + ((await at.boundingBox())?.height ?? 0)
+  const { height } = page.viewportSize() as { height: number }
+  const under = height - (await bottomOf(main))
+  await page.setViewportSize({ width: 1280, height: Math.floor((await topOf(lower)) + under - 4) })
+  expect(await topOf(lower)).toBeGreaterThan(await bottomOf(main))
+  expect(await bottomOf(upper)).toBeLessThan((await bottomOf(main)) - 40)
+
+  await page.evaluate(
+    ([x, y]) => {
+      const data = new DataTransfer()
+      data.items.add(new File(['words'], 'n.txt', { type: 'text/plain' }))
+      const init = { clientX: x, clientY: y, bubbles: true, cancelable: true, dataTransfer: data }
+      for (const type of ['dragover', 'drop'])
+        document.elementFromPoint(x, y)?.dispatchEvent(new DragEvent(type, init))
+    },
+    [1250, (await bottomOf(main)) - 10] as const,
+  )
+  const names = async (at: Locator) =>
+    (
+      await ipc<Array<{ filename: string }>>(page, 'list_attachments', {
+        blockId: await at.getAttribute('data-block-id'),
+      })
+    ).map((row) => row.filename)
+  await expect.poll(() => names(upper)).toEqual(['n.txt'])
+  expect(await names(lower)).toEqual([])
 })
 
 test.describe('A file dropped where a block shows more than text @attachments @editor', () => {
