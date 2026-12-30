@@ -1,4 +1,4 @@
-# Session 5599 — spaces and words
+# Session 5600 — spaces and words
 
 Asked: the second half of the second heading of the approved UX list (#8055), entries V8-04 to V9-26. Nine are built, two are left out.
 
