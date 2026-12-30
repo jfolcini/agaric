@@ -11,11 +11,13 @@
  *  7. Re-renders on month change
  *  8. axe audit
  *  9. Week start preference changes header order
- *  10. A wide pane reads each day's first words and tasks; a narrow one or a phone nothing
+ *  10. A wide pane gives each day its first words and tasks; a narrow one or a phone counts
+ *  11. On a phone a tap lists the day under the grid, and a second one opens it
+ *  12. A sideways swipe turns the month
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale/es'
@@ -78,7 +80,11 @@ vi.mock('@/components/journal/MonthlyDayCell', () => ({
         data-backlink-count={String(props['backlinkCount'])}
         data-sources={Object.keys(props['agendaCountsBySource'] ?? {}).join()}
         data-detail={JSON.stringify(props['detail'])}
+        data-is-blank={String(props['isBlank'])}
         aria-label={entry.displayDate}
+        aria-selected={props['isChosen'] as boolean | undefined}
+        onClick={() => (props['onNavigateToDate'] as (day: string) => void)(entry.dateStr)}
+        onKeyDown={() => {}}
         tabIndex={!isCurrentMonth ? -1 : (tabIndex ?? 0)}
         onFocus={props['onFocus'] as React.FocusEventHandler<HTMLDivElement> | undefined}
       >
@@ -477,6 +483,17 @@ describe('MonthlyView', () => {
       document.body.append(pane)
     }
 
+    function stubPhone() {
+      const match = (query: string) => ({
+        matches: query.includes('max-device-height') || query.includes('coarse'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })
+      vi.stubGlobal('matchMedia', match)
+      vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
+    }
+
     beforeEach(() => {
       vi.setSystemTime(new Date(2025, 0, 15, 12))
       useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
@@ -486,7 +503,22 @@ describe('MonthlyView', () => {
           first_child_for_blocks: () => ({
             'page-2025-01-10': makeBlockRow({ id: 'NOTE', content: `**Met** [[${LINKED}]]` }),
             'page-2025-01-11': makeBlockRow({ id: 'EMPTY', content: '' }),
+            'page-2025-01-14': makeBlockRow({ id: 'TASK', content: `Call [[${LINKED}]]` }),
             'page-2025-01-08': makeBlockRow({ id: 'QUERY', content: '{{query todo:TODO}}' }),
+          }),
+          load_page_subtree: () => ({
+            blocks: [makeBlockRow({ id: 'EMPTY', content: '' })],
+            truncated: false,
+            total: 1,
+          }),
+          get_properties: () => [],
+          list_tags_for_block: () => [],
+          list_attachments: () => [],
+          get_backlinks: () => ({
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
           }),
           list_template_page_ids_in_space: () => [],
           list_projected_agenda: () => ({
@@ -580,8 +612,9 @@ describe('MonthlyView', () => {
         },
       ])
 
+      // Once for the words, once for the days nothing is written on.
       const firstBlockReads = reads().filter(([command]) => command === 'first_child_for_blocks')
-      expect(firstBlockReads).toHaveLength(1)
+      expect(firstBlockReads).toHaveLength(2)
       const grid = screen.getAllByRole('gridcell').map((cell) => `page-${cell.dataset['date']}`)
       expect(grid).toHaveLength(35)
       expect(firstBlockReads[0]?.[1]).toEqual({ blockIds: grid })
@@ -616,6 +649,8 @@ describe('MonthlyView', () => {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
           first_child_for_blocks: () => ({}),
+          get_properties: () => [],
+          list_tags_for_block: () => [],
           list_template_page_ids_in_space: () => [],
           list_projected_agenda: () => ({
             items: [],
@@ -664,6 +699,8 @@ describe('MonthlyView', () => {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
           first_child_for_blocks: () => ({}),
+          get_properties: () => [],
+          list_tags_for_block: () => [],
           list_template_page_ids_in_space: () => [],
           query_by_property: () => ({
             items: [
@@ -693,8 +730,8 @@ describe('MonthlyView', () => {
           })}
         />,
       )
-      // The day's first block, the open tasks, and the journal template they leave out.
-      await waitFor(() => expect(reads()).toHaveLength(3))
+      // The day's first block, twice (its words, and whether it has any), the open tasks, and the journal template they leave out.
+      await waitFor(() => expect(reads()).toHaveLength(4))
       expect(reads().find(([command]) => command === 'first_child_for_blocks')?.[1]).toEqual({
         blockIds: ['ONLY'],
       })
@@ -703,35 +740,150 @@ describe('MonthlyView', () => {
     it.each([
       ['a pane too narrow for words', 767, false],
       ['a phone on its side', 900, true],
-    ])(
-      'reads no first blocks in %s, and gives its cells their counts and no words',
-      async (_, width, phone) => {
-        if (phone) {
-          const match = (query: string) => ({
-            matches: query.includes('max-device-height') || query.includes('coarse'),
-            media: query,
-            addEventListener: () => {},
-            removeEventListener: () => {},
-          })
-          vi.stubGlobal('matchMedia', match)
-          vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
-        }
-        mountPane(width)
-        render(<MonthlyView makeDayEntry={makeDayEntry} />)
-        // The late task is counted under the day it was due, as a wide cell lists it.
-        await waitFor(() =>
-          expect(screen.getByTestId('monthly-cell-2025-01-14')).toHaveAttribute(
-            'data-agenda-count',
-            '1',
-          ),
-        )
-        expect(screen.getByTestId('monthly-cell-2025-01-13')).toHaveAttribute(
+    ])('in %s, gives its cells their counts and no words', async (_, width, phone) => {
+      if (phone) {
+        stubPhone()
+      }
+      mountPane(width)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      // The late task is counted under the day it was due, as a wide cell lists it.
+      await waitFor(() =>
+        expect(screen.getByTestId('monthly-cell-2025-01-14')).toHaveAttribute(
           'data-agenda-count',
-          '0',
-        )
-        expect(reads().map(([command]) => command)).not.toContain('first_child_for_blocks')
-        expect(detailOf('2025-01-10')).toBeNull()
-      },
-    )
+          '1',
+        ),
+      )
+      expect(screen.getByTestId('monthly-cell-2025-01-13')).toHaveAttribute(
+        'data-agenda-count',
+        '0',
+      )
+      expect(detailOf('2025-01-10')).toBeNull()
+    })
+
+    it('says of a day whose one line is empty that nothing is written on it', async () => {
+      mountPane(768)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      const blank = (day: string) => screen.getByTestId(`monthly-cell-${day}`).dataset['isBlank']
+      await waitFor(() => expect(blank('2025-01-11')).toBe('true'))
+      expect(blank('2025-01-10')).toBe('false')
+      expect(blank('2025-01-08')).toBe('false')
+    })
+
+    describe('on a phone', () => {
+      const cell = (day: string) => screen.getByTestId(`monthly-cell-${day}`)
+      const shown = () => {
+        const { mode, currentDate } = useJournalStore.getState()
+        return [mode, format(currentDate, 'yyyy-MM-dd')]
+      }
+
+      beforeEach(() => {
+        stubPhone()
+        useJournalStore.setState({ mode: 'monthly' })
+        mountPane(400)
+      })
+
+      it('lists the day a tap chose, today at first, and a second tap opens it', async () => {
+        const user = userEvent.setup()
+        const { container } = render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        const list = () => screen.getByRole('region')
+        expect(list()).toHaveAccessibleName('Wed, Jan 15, 2025')
+        expect(cell('2025-01-15')).toHaveAttribute('aria-selected', 'true')
+        await waitFor(() => expect(within(list()).getAllByTestId('day-task')).toHaveLength(1))
+
+        await user.click(cell('2025-01-10'))
+        expect(list()).toHaveAccessibleName('Fri, Jan 10, 2025')
+        expect(await within(list()).findByText('Met Ana')).toBeInTheDocument()
+        expect(within(list()).queryByTestId('day-task')).not.toBeInTheDocument()
+        expect(cell('2025-01-15')).toHaveAttribute('aria-selected', 'false')
+        expect(shown()).toEqual(['monthly', '2025-01-15'])
+
+        await user.click(cell('2025-01-21'))
+        expect(await within(list()).findByText('Bins')).toBeInTheDocument()
+        await user.click(cell('2025-01-12'))
+        expect(list()).toHaveTextContent('No tasks here.')
+        expect(await axe(container)).toHaveNoViolations()
+        await user.click(cell('2025-01-12'))
+        expect(shown()).toEqual(['daily', '2025-01-12'])
+      })
+
+      it('opens the day from the title over its list', async () => {
+        const user = userEvent.setup()
+        render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        await user.click(cell('2025-01-14'))
+        await user.click(screen.getByRole('button', { name: 'Tue, Jan 14, 2025' }))
+        expect(shown()).toEqual(['daily', '2025-01-14'])
+      })
+
+      it('writes a first line that is one of the day’s tasks once', async () => {
+        render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        fireEvent.click(cell('2025-01-14'))
+        const list = screen.getByRole('region', { name: 'Tue, Jan 14, 2025' })
+        await within(list).findByTestId('day-task')
+        await act(async () => {})
+        expect(within(list).getAllByText(/Call/)).toHaveLength(1)
+      })
+
+      it('lists the day that was opened from it, and in another month the same day of that', () => {
+        useJournalStore.setState({ currentDate: new Date(2025, 0, 10) })
+        render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        expect(screen.getByRole('region')).toHaveAccessibleName('Fri, Jan 10, 2025')
+        act(() => {
+          useJournalStore.setState({ currentDate: new Date(2025, 1, 10) })
+        })
+        expect(screen.getByRole('region')).toHaveAccessibleName('Mon, Feb 10, 2025')
+        // A day chosen is forgotten once the month is turned.
+        fireEvent.click(cell('2025-02-12'))
+        expect(screen.getByRole('region')).toHaveAccessibleName('Wed, Feb 12, 2025')
+        act(() => {
+          useJournalStore.setState({ currentDate: new Date(2025, 0, 10) })
+        })
+        act(() => {
+          useJournalStore.setState({ currentDate: new Date(2025, 1, 10) })
+        })
+        expect(screen.getByRole('region')).toHaveAccessibleName('Mon, Feb 10, 2025')
+      })
+    })
+  })
+
+  describe('a sideways swipe', () => {
+    const swipe = (dx: number) => {
+      const grid = screen.getByRole('grid')
+      fireEvent.touchStart(grid, { touches: [{ clientX: 200, clientY: 100 }] })
+      fireEvent.touchEnd(grid, { changedTouches: [{ clientX: 200 + dx, clientY: 100 }] })
+    }
+    const month = () => format(useJournalStore.getState().currentDate, 'yyyy-MM')
+
+    it('turns the month, but not past the ends of the journal', () => {
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      swipe(-80)
+      expect(month()).toBe('2025-02')
+      swipe(80)
+      swipe(80)
+      expect(month()).toBe('2024-12')
+      act(() => {
+        useJournalStore.setState({ currentDate: MIN_JOURNAL_DATE })
+      })
+      swipe(80)
+      expect(month()).toBe(format(MIN_JOURNAL_DATE, 'yyyy-MM'))
+      act(() => {
+        useJournalStore.setState({ currentDate: getMaxJournalDate() })
+      })
+      swipe(-80)
+      expect(month()).toBe(format(getMaxJournalDate(), 'yyyy-MM'))
+    })
+
+    it('is none while a task is held', () => {
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      const grid = screen.getByRole('grid')
+      fireEvent.touchStart(grid, { touches: [{ clientX: 200, clientY: 100 }] })
+      const held = document.createElement('div')
+      held.dataset['lifted'] = ''
+      document.body.append(held)
+      fireEvent.touchMove(grid, { touches: [{ clientX: 120, clientY: 100 }] })
+      // The drop comes first, and the end of the touch after it.
+      held.remove()
+      fireEvent.touchEnd(grid, { changedTouches: [{ clientX: 120, clientY: 100 }] })
+      expect(month()).toBe('2025-01')
+    })
   })
 })

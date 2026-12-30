@@ -554,10 +554,14 @@ async function todayWithRoom(): Promise<string> {
 
 /**
  * Switch the journal to `mode` (`JournalControls`, `journalTabId(mode)`), at today: the
- * journal keeps the day it was on, which is yesterday once midnight has passed.
+ * journal keeps the day it was on, which is yesterday once midnight has passed. Today comes
+ * first, because in a week that shows today it opens the day.
  */
 async function openJournalMode(mode: 'daily' | 'weekly'): Promise<void> {
   await navigateTo('Journal')
+  const today = $('button[aria-label="Go to today"]')
+  await today.waitForClickable({ timeout: NAV_TIMEOUT })
+  await today.click()
   const tab = $(`#journal-tab-${mode}`)
   await tab.waitForClickable({ timeout: NAV_TIMEOUT })
   await tab.click()
@@ -565,7 +569,6 @@ async function openJournalMode(mode: 'daily' | 'weekly'): Promise<void> {
     timeout: NAV_TIMEOUT,
     timeoutMsg: `the ${mode} journal tab never became selected`,
   })
-  await $('button[aria-label="Go to today"]').click()
 }
 
 /**
@@ -1437,7 +1440,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       const older = await device.createInSpace('page', date)
       await device.createBlock(older, PEER_HALF)
 
-      const openDay = $(day).$('button[aria-label^="Go to daily view"]')
+      const openDay = $(day).$('h2 button')
       await openDay.waitForClickable({ timeout: ACTION_TIMEOUT })
       await openDay.click()
       const addFirst = $(day).$('button*=Add your first block')
@@ -1504,7 +1507,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       const older = await device.createInSpace('page', date)
       await device.createBlock(older, PEER_PAGE_HALF)
 
-      const openDay = $(day).$('button[aria-label^="Go to daily view"]')
+      const openDay = $(day).$('h2 button')
       await openDay.waitForClickable({ timeout: ACTION_TIMEOUT })
       await openDay.click()
       const addFirst = $(day).$('button*=Add your first block')

@@ -219,6 +219,7 @@ describe('MeetingDialog', () => {
     )
     if (templateSelect === null) throw new Error('no template select')
     await user.selectOptions(templateSelect, SEED_IDS.PAGE_TMPL_MEETING)
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
     await user.upload(
       screen.getByLabelText(t('meeting.audioLabel')),
       file('call.ogg', [1, 2], 'audio/ogg'),
@@ -271,6 +272,7 @@ describe('MeetingDialog', () => {
       expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
     )
 
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
     const field = screen.getByLabelText<HTMLInputElement>(t('meeting.summaryFileLabel'))
     const openChooser = vi.spyOn(field, 'click')
@@ -367,6 +369,88 @@ describe('MeetingDialog', () => {
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(reason))
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: t('meeting.create') })).toBeEnabled()
+  })
+
+  it('says at the title that the meeting is there already, until title or day change, and opens it', async () => {
+    const user = userEvent.setup()
+    const there = dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Sync 2031-03-14',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    mockedInvoke.mockImplementation((cmd: string, args?: InvokeArgs) =>
+      cmd === 'add_meeting'
+        ? Promise.reject({
+            kind: 'validation',
+            code: 'DuplicatePageTitle',
+            message: 'Validation error: taken',
+          })
+        : answer(cmd, args),
+    )
+    const onClose = vi.fn()
+    render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
+    const title = screen.getByLabelText(t('meeting.titleLabel'))
+    const taken = t('meeting.titleTaken')
+    await user.type(title, 'Sync{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(taken)
+    expect(title).toHaveAccessibleDescription(taken)
+    expect(title).toBeInvalid()
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+
+    await user.type(title, 's')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.type(title, '{Backspace}{Enter}')
+    await screen.findByRole('alert')
+    await typeDate(user, await dateField(), '2031-03-15')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await typeDate(user, await dateField(), '2031-03-14')
+
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+    await user.click(await screen.findByRole('button', { name: t('meeting.openTaken') }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(selectPageStack(useTabsStore.getState()).at(-1)).toMatchObject({
+      pageId: there,
+      title: 'Sync 2031-03-14',
+    })
+  })
+
+  it('says why in a message when the page that is there cannot be found', async () => {
+    const user = userEvent.setup()
+    const reason = "a page named 'Meeting 2031-03-14' already exists in the space"
+    for (const lookup of [Promise.resolve({ title: 'x', page_id: null }), null]) {
+      vi.mocked(toast.error).mockClear()
+      mockedInvoke.mockImplementation((cmd: string, args?: InvokeArgs) => {
+        if (cmd === 'add_meeting')
+          return Promise.reject({
+            kind: 'validation',
+            code: 'DuplicatePageTitle',
+            message: `Validation error: ${reason}`,
+          })
+        if (cmd === 'resolve_page_title') return lookup ?? Promise.reject(new Error('backend down'))
+        return answer(cmd, args)
+      })
+      const { unmount } = render(<Harness blockId={blockOnDay('2031-03-14')} />)
+      await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+      await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(reason))
+      expect(screen.queryByRole('alert')).toBeNull()
+      unmount()
+    }
+  })
+
+  it('shows the recording’s fields once asked, the first of them ready', async () => {
+    const user = userEvent.setup()
+    render(<Harness blockId={blockOnDay('2031-03-14')} />)
+    const labels = ['meeting.audioLabel', 'meeting.transcriptLabel', 'meeting.summaryTextLabel']
+    const shown = () => labels.filter((label) => screen.queryByLabelText(t(label)) !== null)
+    expect(shown()).toEqual([])
+    const add = screen.getByRole('button', { name: t('meeting.addRecording') })
+    await user.click(add)
+    expect(shown()).toEqual(labels)
+    expect(screen.getByRole('button', { name: t('meeting.chooseAudio') })).toHaveFocus()
+    expect(add).not.toBeInTheDocument()
   })
 
   it('reports a failed call and keeps the dialog open', async () => {
@@ -493,7 +577,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
   it.each([
     { lines: ['Agenda', '  ', ''], at: 1, where: 'the first line with nothing but spaces' },
     { lines: ['Agenda', null], at: 1, where: 'a line that has no text at all' },
-    { lines: ['Agenda'], at: undefined, where: 'the recording with no line free' },
+    { lines: ['Agenda', 'Actions'], at: 0, where: 'its first line with no line free' },
   ])('opens the meeting at $where, and its Undo closes the page', async ({ lines, at }) => {
     const user = userEvent.setup()
     const { page_id, ids } = meetingOf(lines)
@@ -506,8 +590,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    const line = at === undefined ? MEETING.recording_block_id : ids[at]
-    expect(onOpenPage.mock.calls).toEqual([[page_id, 'Planning 2031-04-01', line]])
+    expect(onOpenPage.mock.calls).toEqual([[page_id, 'Planning 2031-04-01', ids[at]]])
     expect(selectPageStack(useTabsStore.getState())).toMatchObject([{ pageId: page_id }])
 
     const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
@@ -684,6 +767,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     )
 
     await user.type(screen.getByLabelText(t('meeting.titleLabel')), '  Sync  ')
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
     await user.type(screen.getByLabelText(t('meeting.summaryTextLabel')), 'Written.')
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
     await user.upload(screen.getByLabelText(t('meeting.summaryFileLabel')), file('recap.txt', [83]))
@@ -707,6 +791,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
       expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
     )
 
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsText') }))
     expect(screen.getByLabelText(t('meeting.summaryTextLabel'))).toBeInTheDocument()
     await user.type(screen.getByLabelText(t('meeting.summaryTextLabel')), '   ')
@@ -783,6 +868,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
       await created(onClose)
       const [message, options] = vi.mocked(toast.success).mock.calls[0] ?? []
       expect(message).toBe(`Created "${title}"`)
+      expect(sent.at(-1)).toMatchObject({ title: title.slice(0, -11) })
       expect((options as { action?: { label: string } } | undefined)?.action?.label).toBe(
         t('action.undo'),
       )
@@ -864,6 +950,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
   }
 
   it('names its parts: description, template, no template and the summary choice', async () => {
+    const user = userEvent.setup()
     render(<Harness blockId={blockOnDay('2031-03-14')} />)
     await waitFor(() => expect(templateOptions()).toContain(SEED_IDS.PAGE_TMPL_MEETING))
 
@@ -873,6 +960,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     expect(within(select).getByRole('option', { name: t('meeting.noTemplate') })).toHaveValue(
       'none',
     )
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
     expect(screen.getByText(t('meeting.summaryLabel'), { selector: 'legend' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup')).toHaveAccessibleName(t('meeting.summaryLabel'))
   })
@@ -1003,6 +1091,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
       expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
     )
 
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
     await user.upload(screen.getByLabelText(t('meeting.summaryFileLabel')), file('recap.txt', [83]))
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsText') }))

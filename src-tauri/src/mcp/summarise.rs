@@ -704,14 +704,16 @@ pub fn summarise_attach_file(_args: &Value, result: &Value) -> String {
     }
 }
 
-/// `add_meeting — N file(s) on <recording-prefix>, page <page-prefix>`. No
+/// `add_meeting — N file(s) on <recording-prefix>, page <page-prefix>`, without
+/// the `on …` when the meeting has no recording block. No
 /// title or filename: both are user text.
 pub fn summarise_add_meeting(_args: &Value, result: &Value) -> String {
     let n = array_len(result, "attachments").unwrap_or(0);
-    let recording = ulid_prefix(str_field(result, "recording_block_id").unwrap_or(""));
+    let on = str_field(result, "recording_block_id")
+        .map_or_else(String::new, |id| format!(" on {}", ulid_prefix(id)));
     let page = ulid_prefix(str_field(result, "page_id").unwrap_or(""));
     format!(
-        "add_meeting — {n} {} on {recording}, page {page}",
+        "add_meeting — {n} {}{on}, page {page}",
         if n == 1 { "file" } else { "files" }
     )
 }
@@ -1625,6 +1627,15 @@ mod tests {
         let s = summarise(TOOL_ADD_MEETING, &args, &result);
         assert_eq!(s, "add_meeting — 2 files on 01RECBLK, page 01MEETPG");
         assert_no_secrets(&s);
+
+        let bare = json!({
+            "page_id": "01MEETPG000000000000000001",
+            "recording_block_id": null,
+            "link_block_id": null,
+            "attachments": [],
+        });
+        let s = summarise(TOOL_ADD_MEETING, &args, &bare);
+        assert_eq!(s, "add_meeting — 0 files, page 01MEETPG");
     }
 
     #[test]

@@ -229,9 +229,10 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     expect(captureAt).toBeGreaterThan(templateAt)
   })
 
-  it('the OS hotkey captures onto today from a minimized window (#5735)', async () => {
+  it('the OS hotkey captures onto today from a minimized window, which goes back (#5735)', async () => {
     await waitForAppReady()
-    execFileSync('xdotool', ['getactivewindow', 'windowminimize'])
+    const appWindow = execFileSync('xdotool', ['getactivewindow'], { encoding: 'utf8' }).trim()
+    execFileSync('xdotool', ['windowminimize', appWindow])
     await waitForWindowFocus(false, 'the app window still has focus after minimizing it')
 
     pressChord('ctrl+alt+n')
@@ -243,6 +244,11 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     const save = $('[data-testid="quick-capture-save"]')
     await save.waitForClickable({ timeout: ACTION_TIMEOUT })
     await save.click()
+    await waitForWindowFocus(false, 'the window stayed up after the capture')
+
+    // WebKitGTK ends no animation in a minimized window, so the dialog goes once it is back.
+    execFileSync('xdotool', ['windowactivate', '--sync', appWindow])
+    await waitForWindowFocus(true, 'the app window never came back')
     await $(textarea).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
 
     await navigateTo('Pages')

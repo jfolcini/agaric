@@ -140,7 +140,11 @@ describe('QuickCaptureDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(mockedToastSuccess).toHaveBeenCalledWith(
       t('quickCapture.successToast'),
-      expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
+      // The same `id` for each capture, so that one message stands for them.
+      expect.objectContaining({
+        id: 'quick-capture',
+        action: expect.objectContaining({ label: t('action.undo') }),
+      }),
     )
     // A captured `[[Page]]` is a new graph edge; the open Graph must refetch.
     await waitFor(() => {

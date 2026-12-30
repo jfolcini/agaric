@@ -2,6 +2,7 @@
 // from the app's catalog so a reworded value cannot leave a stale copy in a
 // script. Node strips the catalog's types on import.
 
+import { agenda } from '../src/lib/i18n/agenda.ts'
 import { block } from '../src/lib/i18n/block.ts'
 import { boot } from '../src/lib/i18n/boot.ts'
 import { common } from '../src/lib/i18n/common.ts'
@@ -11,6 +12,7 @@ import { settings } from '../src/lib/i18n/settings.ts'
 import { sidebar } from '../src/lib/i18n/sidebar.ts'
 
 const catalog = {
+  ...agenda,
   ...block,
   ...boot,
   ...common,

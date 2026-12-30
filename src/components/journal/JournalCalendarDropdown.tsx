@@ -1,4 +1,4 @@
-import { startOfWeek } from 'date-fns'
+import { parseISO, startOfWeek } from 'date-fns'
 import type React from 'react'
 import { type ButtonHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarDay, type Modifiers, useDayPicker } from 'react-day-picker'
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { countsOf, tasksByDay } from '@/components/agenda/task-buckets'
 import { Calendar, type CalendarPicker } from '@/components/ui/calendar'
 import { PopoverContent } from '@/components/ui/popover'
+import { useBlankPages } from '@/hooks/useBlankPages'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
 import { DROP_DAY_CLASS, useDropHold } from '@/hooks/useDropDay'
@@ -157,14 +158,16 @@ export function JournalCalendarDropdown({
   const [displayedMonth, setDisplayedMonth] = useState(currentDate)
   const [picker, setPicker] = useState<CalendarPicker | null>(null)
 
-  // Journal-page highlights follow the DISPLAYED month too. This used to be
-  // computed by each caller off `currentDate` and passed down as a
-  // `highlightedDays` prop; the callers cannot see the paged-to month, so the
-  // range now lives here, next to the state that drives it.
+  // The marks of written days follow the DISPLAYED month too.
   const calendarRange = useMemo(() => getCalendarMonthRange(displayedMonth), [displayedMonth])
-  const { highlightedDays, loading: pageDatesLoading } = useCalendarPageDates(calendarRange)
+  const { pageMap, loading: pageDatesLoading } = useCalendarPageDates(calendarRange)
   const today = useToday()
   const { tasks: openTasks, titles, loading: tasksLoading } = useOpenTasks(true)
+  const blank = useBlankPages(useMemo(() => [...pageMap.values()], [pageMap]))
+  const writtenDays = useMemo(
+    () => [...pageMap].flatMap(([day, id]) => (blank.has(id) ? [] : parseISO(day))),
+    [pageMap, blank],
+  )
   const loading = agendaLoading || pageDatesLoading || tasksLoading
 
   // Fetch agenda indicators for the month the user is actually viewing.
@@ -239,7 +242,7 @@ export function JournalCalendarDropdown({
         onWeekNumberClick={(_wn: number, dates: Date[]) => onSelectWeek(dates)}
         onPickerChange={setPicker}
         modifiers={{
-          hasContent: highlightedDays,
+          hasContent: writtenDays,
           hasDue: datesWithDue,
           hasScheduled: datesWithScheduled,
           hasProperty: datesWithProperty,
@@ -257,7 +260,7 @@ export function JournalCalendarDropdown({
       <ul
         aria-label={t('journal.legendLabel')}
         className={cn(
-          'flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-xs text-muted-foreground',
+          'flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-xs coarse:pt-2 text-muted-foreground',
           picker !== null && 'invisible',
         )}
         data-testid="calendar-legend"
