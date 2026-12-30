@@ -602,6 +602,8 @@ function PageModeDocument({
       turnInto: (id: string, item: PickerItem) => void
       /** The block menu's priority cycle on a selection, once its blocks are saved. */
       cyclePriorities: (ids: string[]) => void
+      /** The toolbar's date buttons on a selection: the picker, once its blocks are saved. */
+      openDatesPicker: (ids: string[], mode: 'due' | 'schedule') => void
       /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
       openMoveToPage: (ids: string[]) => void
       moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
@@ -618,6 +620,7 @@ function PageModeDocument({
     setPriorities: () => {},
     duplicate: () => {},
     openDatePicker: () => {},
+    openDatesPicker: () => {},
     openDateLinkPicker: () => {},
     openPropertyDrawer: () => {},
     propertiesEdited: () => {},
@@ -794,6 +797,7 @@ function PageModeDocument({
     openDatePickerFor,
     handleDatePick,
     datePickerValue,
+    datePickerForSeveral,
     clearPickerDate,
   } = datePicker
   const slash = usePageSlashCommands({
@@ -827,8 +831,8 @@ function PageModeDocument({
   const cycleTask = useEffectEvent((id: string) => handleToggleTodo(id))
   const setTask = useEffectEvent((id: string, state: TodoState | null) => handleSetTodo(id, state))
   const cyclePriority = useEffectEvent((id: string) => handleTogglePriority(id))
-  const openDatePicker = useEffectEvent((id: string, mode: 'due' | 'schedule') =>
-    openDatePickerFor(id, mode),
+  const openDatePicker = useEffectEvent((ids: string | string[], mode: 'due' | 'schedule') =>
+    openDatePickerFor(ids, mode),
   )
   const openDateLinkPicker = useEffectEvent(() => {
     setDatePickerMode('date')
@@ -1168,6 +1172,11 @@ function PageModeDocument({
         })
       },
       openDatePicker,
+      openDatesPicker: (ids, mode) =>
+        void afterSaveAll(ids, (saved) => {
+          openDatePicker(saved, mode)
+          return Promise.resolve()
+        }),
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.
       openPropertyDrawer: (id) =>
@@ -1585,6 +1594,7 @@ function PageModeDocument({
           <BlockDatePicker
             mode={datePickerMode}
             value={datePickerValue}
+            clearable={datePickerForSeveral}
             onSelect={(day) => {
               if (day === undefined) return
               // Closes now: the pick waits its turn behind the saves, and

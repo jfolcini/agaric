@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 
-import { activeSheet, expect, ipc, openPageMobile, test, waitForBoot } from './helpers'
+import { activeSheet, blurEditors, expect, ipc, openPageMobile, test, waitForBoot } from './helpers'
 import {
   backendBlocks,
   backendTexts,
@@ -339,6 +339,40 @@ test.describe('page mode takes a selection of several lines as a whole @editor @
     await expect.poll(() => facts(page, pageId)).toEqual({ aaa: '1', bbb: '1', ccc: null })
     await page.keyboard.press('Control+Enter')
     await expect.poll(() => facts(page, pageId)).toEqual({ aaa: 'TODO', bbb: 'TODO', ccc: null })
+  })
+
+  test('the date button dates every selected line, one just typed too, and one undo takes them back', async ({
+    page,
+  }) => {
+    const { pageId } = await open(page, 'Dates on several', [
+      [0, 'aaa'],
+      [0, 'ccc'],
+    ])
+    const dates = async () => {
+      const { blocks } = await ipc<{ blocks: { content: string; due_date: string | null }[] }>(
+        page,
+        'load_page_subtree',
+        { rootBlockId: pageId, scope: SCOPE },
+      )
+      return Object.fromEntries(
+        blocks.filter((b) => b.content !== 'Dates on several').map((b) => [b.content, b.due_date]),
+      )
+    }
+    await caret(page, 0, 'end')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('bbb')
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.getByRole('button', { name: 'Date', exact: true }).click()
+    await page
+      .getByTestId('toolbar-date-menu')
+      .getByRole('button', { name: 'Set due date' })
+      .click()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'))
+    await expect.poll(dates).toEqual({ aaa: today, bbb: today, ccc: null })
+    await blurEditors(page)
+    await page.keyboard.press('Control+z')
+    await expect.poll(dates).toEqual({ aaa: null, bbb: null, ccc: null })
   })
 
   test('the duplicate chord copies the selected lines after the last of them', async ({ page }) => {

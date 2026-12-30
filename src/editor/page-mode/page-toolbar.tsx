@@ -59,6 +59,7 @@ export interface PageToolbarActions {
   cyclePriority: (id: string) => void
   cyclePriorities: (ids: string[]) => void
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
+  openDatesPicker: (ids: string[], mode: 'due' | 'schedule') => void
   openDateLinkPicker: () => void
   openPropertyDrawer: (id: string) => void
   /** Run a slash item on block `id`, once it is saved. */
@@ -97,6 +98,13 @@ export function pageToolbarCommands(
     const item = ITEMS.get(itemId)
     if (item !== undefined) actions.current.command(item)
   }
+  const openDate =
+    (mode: 'due' | 'schedule') =>
+    (id: string): void => {
+      const ids = shownOf(editor.state, selectedBlockIds(editor.state))
+      if (ids.length > 1) actions.current.openDatesPicker(ids, mode)
+      else actions.current.openDatePicker(id, mode)
+    }
   const typeOf = (detail: unknown): string | undefined =>
     (detail as { type?: string } | undefined)?.type
   return {
@@ -117,8 +125,8 @@ export function pageToolbarCommands(
       else actions.current.cyclePriority(id)
     },
     OPEN_DATE_PICKER: () => actions.current.openDateLinkPicker(),
-    OPEN_DUE_DATE_PICKER: (id) => actions.current.openDatePicker(id, 'due'),
-    OPEN_SCHEDULED_DATE_PICKER: (id) => actions.current.openDatePicker(id, 'schedule'),
+    OPEN_DUE_DATE_PICKER: openDate('due'),
+    OPEN_SCHEDULED_DATE_PICKER: openDate('schedule'),
     OPEN_BLOCK_PROPERTIES: (id) => actions.current.openPropertyDrawer(id),
     OPEN_QUERY_BUILDER: onCaret('query'),
     OPEN_EMOJI_PICKER: onCaret('emoji'),

@@ -82,21 +82,38 @@ export function cyclePriorityOnBlocks(
   return setPriorityOnBlocks(pageStore, rootParentId, ids, nextPriority)
 }
 
-/**
- * Give each block of `ids` the priority `next` makes of its own. One
- * `set_property_batch` per target value, chunked to the backend's cap, under
- * one optimistic update and one undo entry. On a refused write, the blocks it
- * left unwritten go back to their priority unless something newer replaced it,
- * and one toast says so. Resolves whether every block was written.
- */
-export async function setPriorityOnBlocks(
+/** Give each block of `ids` the priority `next` makes of its own. */
+export function setPriorityOnBlocks(
   pageStore: StoreApi<PageBlockState>,
   rootParentId: string | null,
   ids: string[],
   next: (current: string | null) => string | null,
 ): Promise<boolean> {
+  return setColumnOnBlocks(pageStore, rootParentId, ids, 'priority', next)
+}
+
+const COLUMN_FAILED = {
+  priority: 'blockTree.setPriorityFailed',
+  due_date: 'blockTree.setDueDateFailed',
+  scheduled_date: 'blockTree.setScheduledDateFailed',
+} as const
+
+/**
+ * Give each block of `ids` the `column` `next` makes of its own. One
+ * `set_property_batch` per target value, chunked to the backend's cap, under
+ * one optimistic update and one undo entry. On a refused write, the blocks it
+ * left unwritten go back to what they had unless something newer replaced it,
+ * and one toast says so. Resolves whether every block was written.
+ */
+export async function setColumnOnBlocks(
+  pageStore: StoreApi<PageBlockState>,
+  rootParentId: string | null,
+  ids: string[],
+  column: keyof typeof COLUMN_FAILED,
+  next: (current: string | null) => string | null,
+): Promise<boolean> {
   const { blocksById } = pageStore.getState()
-  const before = new Map(ids.map((id) => [id, blocksById.get(id)?.priority ?? null] as const))
+  const before = new Map(ids.map((id) => [id, blocksById.get(id)?.[column] ?? null] as const))
   const target = new Map([...before].map(([id, current]) => [id, next(current)] as const))
   const groups = new Map<string | null, string[]>()
   for (const [id, value] of target) {
@@ -109,7 +126,7 @@ export async function setPriorityOnBlocks(
   const recorded = holdUndo(rootParentId)
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) =>
-      target.has(b.id) ? { ...b, priority: target.get(b.id) ?? null } : b,
+      target.has(b.id) ? { ...b, [column]: target.get(b.id) ?? null } : b,
     ),
   }))
   const written = new Set<string>()
@@ -118,21 +135,26 @@ export async function setPriorityOnBlocks(
     for (const [value, group] of groups) {
       for (let i = 0; i < group.length; i += MAX_BATCH_BLOCK_IDS) {
         const chunk = group.slice(i, i + MAX_BATCH_BLOCK_IDS)
-        refs.push(...unwrap(await commands.setPropertyBatch(chunk, 'priority', value)).op_refs)
+        refs.push(...unwrap(await commands.setPropertyBatch(chunk, column, value)).op_refs)
         for (const id of chunk) written.add(id)
       }
     }
     return true
   } catch (err) {
-    logger.error('BlockTree', 'Failed to set priorities', { count: ids.length }, err)
+    logger.error(
+      'BlockTree',
+      'Failed to set a column on blocks',
+      { column, count: ids.length },
+      err,
+    )
     pageStore.setState((s) => ({
       blocks: s.blocks.map((b) =>
-        !written.has(b.id) && target.has(b.id) && b.priority === target.get(b.id)
-          ? { ...b, priority: before.get(b.id) ?? null }
+        !written.has(b.id) && target.has(b.id) && b[column] === target.get(b.id)
+          ? { ...b, [column]: before.get(b.id) ?? null }
           : b,
       ),
     }))
-    notify.error(i18n.t('blockTree.setPriorityFailed'))
+    notify.error(i18n.t(COLUMN_FAILED[column]))
     return false
   } finally {
     release()
