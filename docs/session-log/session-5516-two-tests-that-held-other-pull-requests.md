@@ -1,0 +1,8 @@
+# Session 5516 — two tests that held other pull requests
+
+Two unit tests were each red once in CI, on #8108 and #8110, which touch neither. They come ahead of the slow tests of session 5502. One was a fault of the app.
+
+- **The palette's button to the full search, on a phone.** `CommandPalette.mobileSearch`, "records the query on escalation", clicked the button and nothing was recorded. The button stood where the typed words had settled and nothing was `loading`, which is also so in the one render before the search starts: it came, went, and came back with the results, and a tap on the first one did nothing. It now waits for the answer to what is typed (`upToDate`). The words had also been compared untrimmed, so after a word that ends in a space, as a phone's keyboard leaves it, the button never came. The test passed 450 times under load, as its mock answers in the task of the question; with an answer one task later it failed with CI's message nearly each time.
+- **`useReturnFocus`, "keeps it too for a layer opened from another one"** (10 of 2,000 under load). The app is not at fault. The test gave the first layer 20 ms to finish closing, and under load that timer came before the layer's own, of 0 ms, so both layers finished together. happy-dom runs all timers of 0 ms in one task, and the second layer threw the kept letters away before the microtask that types them. A browser runs that in between: in Chromium, with the second layer closed on the first task it can be, the letters were kept in 6 of 6. The file now waits with a timer of 0 ms, which runs after those set before it.
+
+Each is red with its fault put back: the old condition on the button (both cases of "comes once"), and `opener?.keepTyped()` taken out of `useReturnFocus.ts`.
