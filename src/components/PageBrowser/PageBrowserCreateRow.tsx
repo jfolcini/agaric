@@ -1,5 +1,5 @@
 /**
- * PageBrowserCreateRow — `Create page "query"`, offered above the Pages
+ * PageBrowserCreateRow — `Create page "query"`, offered after the Pages
  * results while the search text names no page. It opens the New page
  * dialog pre-filled, where the similar-name check runs over the whole space;
  * this row only sees the loaded rows and the alias the view resolved.

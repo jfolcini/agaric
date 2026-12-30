@@ -70,6 +70,19 @@ describe('PhoneNavBar', () => {
     expect(cell('Pages')).not.toHaveAttribute('aria-haspopup')
   })
 
+  it('shows a press from the moment the finger is down', () => {
+    render(<PhoneNavBar setQuickCaptureOpen={vi.fn()} />)
+    for (const name of ['Pages', 'Quick capture']) {
+      expect(cell(name)).not.toHaveAttribute('data-pressed')
+      for (const end of ['pointerUp', 'pointerCancel'] as const) {
+        fireEvent.pointerDown(cell(name))
+        expect(cell(name)).toHaveAttribute('data-pressed')
+        fireEvent[end](cell(name))
+        expect(cell(name)).not.toHaveAttribute('data-pressed')
+      }
+    }
+  })
+
   it.each([
     ['a tablet', true, false],
     ['a narrow mouse window', false, true],

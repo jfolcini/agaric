@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 
 import { holdScroll, type ScrollPlace, scrollPlace } from '@/editor/page-mode/page-mode-switch'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import type { JournalMode } from '@/stores/journal'
 import { arrivedByStep, periodStart } from '@/stores/navigation-history'
 
@@ -33,6 +34,8 @@ interface Left {
  * never re-fires an effect, which previously left the very first view
  * without a scroll listener until the first navigation.
  *
+ * The place of the view on screen when the app was last hidden is kept for one restart.
+ *
  * `landing`: the view opens on a place of its own (a block, a day), so it starts at the top and
  * scrolls there itself. A place already on screen scrolls nothing, so it could not be told apart
  * from a view still loading.
@@ -51,8 +54,23 @@ export function useScrollRestore(
 ): void {
   const places = useRef<Map<string, Left>>(new Map())
   const prevViewRef = useRef(viewKey)
+  const started = useRef(false)
   // What a view scrolls through on its way back to its place is not where it was left.
   const holding = useRef(false)
+
+  // The app may be closed for good while it is hidden, and only this outlives it.
+  const save = useEffectEvent((top: number) => {
+    if (!holding.current)
+      writePreference(PREFERENCES.lastPlace, { viewKey, place: scrollPlace(), top })
+  })
+  useEffect(() => {
+    if (!container) return undefined
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') save(container.scrollTop)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [container])
 
   // Continuously save the current view's place
   useEffect(() => {
@@ -78,7 +96,13 @@ export function useScrollRestore(
   // scrolled itself (to a block opened from a link), which then is no longer told apart.
   useEffect(() => {
     if (!container) return undefined
-    if (prevViewRef.current === viewKey) return undefined
+    if (!started.current) {
+      started.current = true
+      prevViewRef.current = viewKey
+      const last = readPreference(PREFERENCES.lastPlace)
+      if (last?.viewKey !== viewKey) return undefined
+      places.current.set(viewKey, last)
+    } else if (prevViewRef.current === viewKey) return undefined
     const anew = isJournal(prevViewRef.current) && isJournal(viewKey) && !arrivedByStep()
     prevViewRef.current = viewKey
     // Kept too: a view that then scrolls nothing is left at the top.

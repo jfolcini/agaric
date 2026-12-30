@@ -91,6 +91,7 @@ export function renderFormatButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.format')}
         data-editor-portal
         // Keep focus in the editor while the Format popover is open. The mark
         // toggles run `editor.chain().focus().toggle…()`, which set a STORED
@@ -181,6 +182,7 @@ export function renderTurnIntoButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.turnInto')}
         data-editor-portal
         // Same guard as the Format popover: don't pull DOM focus out of the
         // editor on open.
@@ -263,6 +265,7 @@ export function renderTableOpsButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.tableOps')}
         data-editor-portal
         // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -339,6 +342,7 @@ export function renderTablePickerButton({
       <PopoverContent
         align="start"
         className="w-auto p-1"
+        aria-label={t('toolbar.insertTable')}
         data-editor-portal
         // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}

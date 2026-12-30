@@ -105,6 +105,7 @@ const PLACES: Array<[string, () => React.ReactElement, boolean]> = [
         duplicateTitle={false}
         lastModifiedAt={null}
         inboundLinkCount={0}
+        sortedByCreation={false}
         childBlockCount={0}
         multiSelected={false}
         selectionActive={false}

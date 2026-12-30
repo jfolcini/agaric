@@ -32,6 +32,7 @@ export const sidebar: Record<string, string> = {
   'bookmarks.title': 'Marcadores',
   'bookmarks.emptyHint': 'Añade una página a marcadores para tenerla aquí.',
   'bookmarks.remove': 'Quitar {{title}} de marcadores',
+  'bookmarks.removed': 'Quitada de marcadores',
   'bookmarks.writeFailed': 'No se han podido guardar tus marcadores. Se ha restaurado la lista.',
   'bookmarks.reorderInstructions':
     'Para reordenar un marcador, pulsa la barra espaciadora para levantarlo, usa las flechas arriba y abajo para moverlo y vuelve a pulsar la barra espaciadora para soltarlo. Pulsa Escape para cancelar. Pulsa Enter para abrir la página.',
