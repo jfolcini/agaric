@@ -17,7 +17,7 @@
 
 import { ArrowUpDown, MoreVertical, Plus } from 'lucide-react'
 import type React from 'react'
-import { type RefObject, useRef } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
@@ -38,15 +38,12 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import type { SortOption } from '@/hooks/usePageBrowserSort'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
+import { useRegisterSearchFocus } from '@/hooks/usePrimaryFocus'
 import { NAV_ITEMS } from '@/lib/nav-items'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import type { SavedPagesView } from '@/lib/saved-pages-views'
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
-
-/** Registered on touch so the view falls back to its container, not the search input. */
-const NO_PRIMARY_FOCUS: RefObject<HTMLElement | null> = { current: null }
 
 /** The pane, in px, whose full row fits; German and French need a little more. */
 const FULL_ROW_MIN_PANE_WIDTH = 800
@@ -91,10 +88,10 @@ export interface PageBrowserHeaderProps {
    */
   hasTextQuery?: boolean
   /**
-   * True when ≥1 compound-filter chip is active. Chips
-   * narrow server-side, so their count chip is "{{count}} matching
-   * pages" using the filtered total (`totalCount`), avoiding the skew of
-   * pairing a loaded numerator with a filtered-total denominator.
+   * True when a compound-filter chip beside the default journal chip is
+   * active. Chips narrow server-side, so their count chip is "{{count}}
+   * matching pages" using the filtered total (`totalCount`), avoiding the
+   * skew of pairing a loaded numerator with a filtered-total denominator.
    */
   hasChipFilters?: boolean
   /** Saved Pages views (#2003 piece 1) — sort/filters snapshots. */
@@ -134,7 +131,7 @@ export function PageBrowserHeader({
   const shortRow = !usePaneAtLeast(FULL_ROW_MIN_PANE_WIDTH, true) || phoneLayout
   // Where the bottom bar's filled capture button shows, it is the one filled create.
   const captureButtonShown = isTouch && phoneLayout
-  useRegisterPrimaryFocus(isTouch ? NO_PRIMARY_FOCUS : searchInputRef)
+  useRegisterSearchFocus(searchInputRef)
   // PageBrowser pagination UX + small muted text near
   // the search input so users always know roughly how many pages
   // they're looking at. Three forms, each with a basis-consistent

@@ -145,7 +145,7 @@ const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
 test('the calendar follows a typed date, and nothing moves while it is typed @editor @journal', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize({ width: 1280, height: 720 })
   const { editor } = await taskRow(page)
   const date = page
     .getByTestId('agenda-results-item')

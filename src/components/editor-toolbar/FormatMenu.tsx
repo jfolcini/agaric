@@ -35,6 +35,7 @@ import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColor
 import { toolbarPressHandlers, toolbarShortcut } from '@/components/FormattingToolbar/shared'
 import { createMarkToggles } from '@/components/FormattingToolbar/toolbar-config'
 import { IconButton } from '@/components/ui/icon-button'
+import { useRovingTabindex } from '@/hooks/useRovingTabindex'
 
 interface FormatMenuProps {
   editor: Editor
@@ -42,6 +43,7 @@ interface FormatMenuProps {
 
 export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
   const { t } = useTranslation()
+  const roving = useRovingTabindex()
   const markToggles = useMemo(() => createMarkToggles(editor), [editor])
   const state = useEditorState({
     editor,
@@ -77,7 +79,15 @@ export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
 
   return (
     <div className="flex flex-col gap-1">
-      <div role="toolbar" aria-label={t('toolbar.format')} className="flex items-center gap-0.5">
+      <div
+        ref={roving.containerRef}
+        role="toolbar"
+        tabIndex={-1}
+        aria-label={t('toolbar.format')}
+        className="flex items-center gap-0.5"
+        onKeyDown={roving.onKeyDown}
+        onFocus={roving.onFocus}
+      >
         {markToggles.map((btn) => {
           const active = btn.activeKey
             ? (state[btn.activeKey as keyof typeof state] ?? false)

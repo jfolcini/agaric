@@ -135,6 +135,17 @@ describe('SidePane — opening and closing', () => {
     expect(screen.getByTestId('page-editor-VIEW_PAGE')).toBeInTheDocument()
   })
 
+  it('stays open when its title is clicked with Shift, which opens a page in the pane', async () => {
+    const user = userEvent.setup()
+    renderShell()
+    await openInPane(user, 'PANE_PAGE')
+
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('button', { name: 'Pane page' }))
+
+    expect(queryPane()).toBeInTheDocument()
+  })
+
   it('Escape closes it from inside the pane only', async () => {
     const user = userEvent.setup()
     renderShell()

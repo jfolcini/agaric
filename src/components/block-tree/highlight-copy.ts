@@ -12,7 +12,6 @@ import { rowsIn } from '@/components/block-tree/use-block-drag-select'
 import { highlightIn, posOfSpan, type TextSpan } from '@/editor/click-caret'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
-import { rememberCut } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import { writeCopy } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
@@ -127,6 +126,4 @@ export async function copyHighlight(
     doc: doc.cut(from, to).toJSON() as DocNode,
   }))
   await writeCopy(copiedForms(documentTextOf(shown)))
-  // These are words: a paste makes new blocks of them, also where they read as the blocks cut last.
-  rememberCut([], '')
 }

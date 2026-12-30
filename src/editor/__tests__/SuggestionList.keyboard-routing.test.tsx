@@ -75,6 +75,7 @@ function makeCallbacks(): BlockKeyboardCallbacks & { _calls: Record<string, numb
       return null
     },
     onMergeWithPrev: track('onMergeWithPrev'),
+    onMergeWithNext: track('onMergeWithNext'),
     onEnterSave: track('onEnterSave'),
     onEscapeSave: track('onEscapeSave'),
     onMoveUp: track('onMoveUp'),

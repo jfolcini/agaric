@@ -152,6 +152,8 @@
   /* How far below the middle of the line a bullet's dot, the checkbox, the grip and the
    * chevron stand: Literata's letters sit lower on their line than the other faces'. */
   --marker-drop: 0px;
+  /* How far the middle of Literata's capitals is under the middle of its line. */
+  --literata-marker-drop: calc(var(--agaric-font-size, 1rem) * 0.09);
   /* What a tag's text mixes its colour towards (`tagColorStyle`): the pole, not
    * the theme's text, which in the Solarized themes is too soft to carry it. */
   --tag-ink: black;

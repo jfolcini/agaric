@@ -81,6 +81,7 @@ function mount(
       cyclePriority: vi.fn(),
       cyclePriorities: vi.fn(),
       openDatePicker: vi.fn(),
+      openDatesPicker: vi.fn(),
       openDateLinkPicker: vi.fn(),
       openPropertyDrawer: vi.fn(),
       turnInto: vi.fn(),
@@ -138,9 +139,8 @@ describe('PageToolbar', () => {
     const { actions, editor: ed } = mount()
     select(ed, 0, 1)
     turnInto(t('contextMenu.turnIntoType.h1'))
-    expect(vi.mocked(actions.turnInto).mock.calls.map(([id, item]) => [id, item.id])).toEqual([
-      [A, 'turn-h1'],
-      [B, 'turn-h1'],
+    expect(vi.mocked(actions.turnInto).mock.calls.map(([ids, item]) => [ids, item.id])).toEqual([
+      [[A, B], 'turn-h1'],
     ])
   })
 
@@ -198,7 +198,7 @@ describe('PageToolbar', () => {
     expect(actions.cyclePriority).not.toHaveBeenCalled()
   })
 
-  it('the task and priority buttons leave alone what a collapsed block in the selection hides', () => {
+  it('the task, priority and date buttons leave alone what a collapsed block in the selection hides', () => {
     const { actions, editor: ed } = mount({}, false, [
       [A, 0, 'one'],
       [B, 1, 'hidden'],
@@ -211,6 +211,9 @@ describe('PageToolbar', () => {
     select(ed, 0, 2)
     press(button(t('toolbar.todoToggle')))
     press(button(t('toolbar.cyclePriority')))
+    press(button(t('toolbar.date')))
+    press(button(t('toolbar.setDueDate')))
+    expect(actions.openDatesPicker).toHaveBeenCalledWith([A, C], 'due')
     expect(actions.setTodo).toHaveBeenCalledWith([A, C], 'TODO')
     expect(actions.cyclePriorities).toHaveBeenCalledWith([A, C])
   })

@@ -62,6 +62,12 @@ describe('getPageDisplayName — leaf mode returns the trailing segment', () => 
     })
   })
 
+  it('an address is one segment', () => {
+    expect(getPageDisplayName('Links/https://example.com', 'leaf').label).toBe(
+      'https://example.com',
+    )
+  })
+
   it('deeply nested → leaf is the final segment', () => {
     expect(getPageDisplayName('a/b/c/d/e', 'leaf')).toEqual({
       label: 'e',

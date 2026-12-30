@@ -359,6 +359,6 @@
 }
 
 /* While `useTheme` changes the colours. */
-:root[data-theme-changing] :is(*, ::before, ::after) {
+:root[data-theme-changing] * {
   transition: none !important;
 }
