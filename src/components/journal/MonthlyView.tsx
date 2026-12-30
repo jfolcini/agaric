@@ -117,9 +117,10 @@ export function MonthlyView({
   const wide = usePaneAtLeast(WORDS_MIN_PANE_WIDTH) && !phoneLayout
   // A phone's cell has room for dots alone: a tap lists the day under the grid, a second one opens it.
   const listsBelow = useIsTouch() && phoneLayout
-  const [chosen, setChosen] = useState<string | null>(null)
+  // A day chosen holds until the month is turned.
+  const [chosen, setChosen] = useState<{ day: string; during: Date } | null>(null)
   const below = listsBelow
-    ? (entries.find((e) => e.dateStr === chosen) ??
+    ? (entries.find((e) => chosen?.during === currentDate && e.dateStr === chosen.day) ??
       // The day the other views show: after a day was opened from here, that day.
       entries.find((e) => e.dateStr === formatDate(currentDate)))
     : undefined
@@ -354,7 +355,9 @@ export function MonthlyView({
                   taskLines={taskLines}
                   isChosen={below && entry === below}
                   onNavigateToDate={
-                    !listsBelow || entry === below ? handleNavigateToDate : setChosen
+                    !listsBelow || entry === below
+                      ? handleNavigateToDate
+                      : (day) => setChosen({ day, during: currentDate })
                   }
                   tabIndex={isCurrentMonth && entry.dateStr === focusedDate ? 0 : -1}
                   onFocus={() => setFocusedDate(entry.dateStr)}

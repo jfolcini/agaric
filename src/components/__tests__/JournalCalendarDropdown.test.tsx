@@ -56,6 +56,8 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
     mockInvokeCommands({
       count_agenda_batch_by_source: () => ({}),
       list_journal_pages_in_range: () => [],
+      get_properties: () => [],
+      list_tags_for_block: () => [],
       query_by_property: () => emptyPage,
       list_template_page_ids_in_space: () => [],
       first_child_for_blocks: (args) =>

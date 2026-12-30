@@ -839,6 +839,16 @@ describe('MonthlyView', () => {
           useJournalStore.setState({ currentDate: new Date(2025, 1, 10) })
         })
         expect(screen.getByRole('region')).toHaveAccessibleName('Mon, Feb 10, 2025')
+        // A day chosen is forgotten once the month is turned.
+        fireEvent.click(cell('2025-02-12'))
+        expect(screen.getByRole('region')).toHaveAccessibleName('Wed, Feb 12, 2025')
+        act(() => {
+          useJournalStore.setState({ currentDate: new Date(2025, 0, 10) })
+        })
+        act(() => {
+          useJournalStore.setState({ currentDate: new Date(2025, 1, 10) })
+        })
+        expect(screen.getByRole('region')).toHaveAccessibleName('Mon, Feb 10, 2025')
       })
     })
   })
