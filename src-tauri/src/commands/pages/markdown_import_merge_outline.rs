@@ -27,6 +27,7 @@ pub(super) fn render_outline(
     page_id: &str,
     title: &str,
     parsed: &import::ParseOutput,
+    names: &PropertyNames,
 ) -> OutlineRender {
     let ids: Vec<String> = parsed
         .blocks
@@ -40,6 +41,7 @@ pub(super) fn render_outline(
         .filter_map(|(block, id)| Some((block.block_anchor.as_deref()?, id.as_str())))
         .collect();
     let mut data = outline_page(page_id, title, parsed);
+    data.property_names = names.clone();
     let mut slots: HashMap<Option<usize>, i64> = HashMap::new();
     for ((block, parent), id) in parsed
         .blocks
@@ -114,6 +116,7 @@ fn outline_page(page_id: &str, title: &str, parsed: &import::ParseOutput) -> Pag
         aliases,
         tag_names_fm: tags,
         name_snapshot: NameSnapshot::default(),
+        property_names: PropertyNames::default(),
     }
 }
 

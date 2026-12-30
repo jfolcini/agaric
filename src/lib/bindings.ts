@@ -3560,6 +3560,11 @@ export type PageBuffer = {
 	 *  property or blank line.
 	 */
 	line_ids: (string | null)[],
+	/**
+	 *  The names beyond a to z the page's space has ([`PropertyNames`]): with
+	 *  any other such name, a `name:: value` line is text.
+	 */
+	property_names?: string[],
 };
 
 /**

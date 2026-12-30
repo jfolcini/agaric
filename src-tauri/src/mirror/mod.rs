@@ -1989,6 +1989,7 @@ impl Mirror {
                 last.base(),
                 &file.text,
                 &file.line_ids,
+                &file.property_names,
             ),
             None => (file.text.clone(), file.line_ids.clone()),
         }

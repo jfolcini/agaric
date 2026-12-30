@@ -22,6 +22,8 @@ pub(super) struct ImportFile<'a> {
     pub(super) vault_files: &'a [VaultFile],
     /// A folder's note: the paths of the pick's notes.
     pub(super) vault_notes: Option<&'a [String]>,
+    /// The names beyond a to z the space has.
+    pub(super) property_names: &'a PropertyNames,
 }
 
 /// The page an import writes its file into, open in `tx`: the page it
@@ -200,8 +202,8 @@ pub(super) async fn merge_into_page(
         .collect();
     let content = outline.map_or(file.content, |outline| outline.text.as_str());
     let stripped = import::strip_title_heading(content, file.title);
-    let mut source = merge_source(&stripped, &vault, &held, &own);
-    let (text, mut anchors) = anchor_free(&source.text);
+    let mut source = merge_source(&stripped, &vault, &held, &own, file.property_names);
+    let (text, mut anchors) = anchor_free(&source.text, file.property_names);
     let placeholders = outline.map(|_| anchors.clone());
     for anchor in &mut anchors {
         if anchor.as_deref().is_some_and(|id| !own.contains(id)) {

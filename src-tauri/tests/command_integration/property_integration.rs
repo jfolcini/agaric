@@ -168,8 +168,8 @@ async fn set_property_inner_with_nonexistent_block_returns_not_found() {
 }
 
 /// Pin the Validation variant when the property key
-/// violates `validate_set_property`'s format rules (1-64 chars,
-/// alphanumeric + `_` + `-` only).  An empty key fires the
+/// violates `validate_set_property`'s format rules (1-64 letters, digits,
+/// `_` and `-`).  An empty key fires the
 /// `key.is_empty()` branch in `op::validate_set_property`, which
 /// runs *before* the DB existence check inside `set_property_in_tx`
 /// — so this test passes even with a real, live block_id.  Mirrors

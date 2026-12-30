@@ -27,8 +27,8 @@ use agaric_store::op::{
 use agaric_store::space::SpaceId;
 
 use super::properties::{
-    append_and_apply, refuse_builtin_definition_write, user_property_def,
-    validate_property_def_shape,
+    append_and_apply, refuse_builtin_definition_write, refuse_new_definition_key,
+    user_property_def, validate_property_def_shape,
 };
 use super::{PropertyDefinition, WithOps, capture_op_refs, sanitize_internal_error};
 
@@ -298,6 +298,7 @@ pub async fn rename_property_key_inner(
     tx.arm_engine_rollback(materializer.loro_state());
     declared_def(&mut tx, space_id, &old_key).await?;
     refuse_taken_key(&mut tx, space_id, &new_key).await?;
+    refuse_new_definition_key(&mut tx, space_id, &new_key).await?;
     let payload = OpPayload::RenamePropertyKey(RenamePropertyKeyPayload {
         space_id: BlockId::from_trusted(space_id),
         old_key: old_key.clone(),

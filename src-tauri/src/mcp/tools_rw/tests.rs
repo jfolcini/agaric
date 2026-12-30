@@ -797,6 +797,69 @@ async fn set_property_reads_a_datetime_keys_value_6758() {
     );
 }
 
+/// A name beyond a to z the space has is written, alone and in a batch, and
+/// deleted, whichever Unicode form the agent spells it in; a new one is
+/// refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_beyond_a_to_z_the_space_has_is_found_in_either_unicode_form() {
+    let (tools, mat, pool, space, emitter, _dir) = mk_tools_recording().await;
+    let block = mk_in_space_content_block(&pool, &mat, &space, "table").await;
+    // The row a sync brings from a later release.
+    sqlx::query(
+        "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'Größe', 'a')",
+    )
+    .bind(block.id.as_str())
+    .execute(&pool)
+    .await
+    .unwrap();
+    let call = |name: &'static str, key: &str, value: Option<&str>| {
+        let mut args = json!({ "block_id": block.id.as_str(), "key": key, "space_id": space });
+        if let Some(value) = value {
+            args["value_text"] = json!(value);
+        }
+        if name == "batch" {
+            args.as_object_mut().unwrap().remove("space_id");
+            args["op"] = json!("set_property");
+            args = json!({ "ops": [args], "space_id": space });
+        }
+        let (tools, ctx) = (&tools, test_ctx_agent());
+        async move { tools.call_tool(name, args, &ctx).await }
+    };
+    let held = || async {
+        sqlx::query_as::<_, (String, String)>(
+            "SELECT key, value_text FROM block_properties WHERE block_id = ? AND value_text NOT NULL",
+        )
+        .bind(block.id.as_str())
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let other_form = "Gro\u{308}ße";
+
+    call("set_property", other_form, Some("b"))
+        .await
+        .expect("alone");
+    assert_eq!(held().await, [("Größe".to_owned(), "b".to_owned())]);
+    call("batch", other_form, Some("c"))
+        .await
+        .expect("in a batch");
+    assert_eq!(held().await, [("Größe".to_owned(), "c".to_owned())]);
+    for name in ["set_property", "batch"] {
+        let refused = call(name, "Länge", Some("5")).await;
+        assert!(
+            matches!(refused, Err(AppError::Validation { .. })),
+            "{name}: {refused:?}"
+        );
+    }
+    call("delete_property", other_form, None)
+        .await
+        .expect("delete");
+    assert_eq!(held().await, []);
+    for (_, keys) in emitter.property_changed() {
+        assert_eq!(keys, ["Größe"]);
+    }
+}
+
 /// A key whose definition holds several values takes `value_list`,
 /// alone and in a batch, a ref item by its page's title; the read tools show
 /// the list; any other key refuses one, and a list beside a single value is

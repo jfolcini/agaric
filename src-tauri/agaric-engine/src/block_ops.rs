@@ -45,6 +45,7 @@ use agaric_store::op::{
 };
 use agaric_store::op_log;
 use agaric_store::pagination::BlockRow;
+use agaric_store::property_names::PropertyNames;
 
 /// Maximum block-content size (bytes) enforced at the IPC layer
 /// (`create_block_in_tx`, `edit_block_inner`, drafts). `pub(crate)` so
@@ -1263,6 +1264,23 @@ async fn validate_ref_targets(
     Ok(())
 }
 
+/// Refuse a value under a name beyond a to z the space of `block_id` does not
+/// have, which would make the property ([`agaric_store::property_names`]).
+async fn refuse_new_property_name(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+    key: &str,
+) -> Result<(), AppError> {
+    if agaric_store::op::is_plain_property_key(key) {
+        return Ok(());
+    }
+    let block = BlockId::from_trusted(block_id);
+    if PropertyNames::of_block(conn, &block).await?.holds(key) {
+        return Ok(());
+    }
+    Err(agaric_store::op::refused_property_key(key))
+}
+
 /// Whether [`set_property_value_in_tx`] would take `value` on the live block
 /// `block_id`, for a copy that must know before its first write.
 ///
@@ -1288,6 +1306,7 @@ pub async fn check_property_write(
             "`{key}` holds the text '{text}' in place of a reference"
         )));
     }
+    refuse_new_property_name(conn, block_id, key).await?;
     validate_ref_targets(conn, block_id, key, &ref_targets).await
 }
 
@@ -1316,6 +1335,7 @@ pub async fn set_property_value_in_tx(
     // 2. Validate block exists and is not deleted (TOCTOU-safe inside tx).
     let existing = fetch_live_block_in_tx(tx, &block_id).await?;
 
+    refuse_new_property_name(tx, &block_id, key).await?;
     validate_ref_targets(tx, &block_id, key, &ref_targets).await?;
 
     // 3. Append SetProperty op to the op_log. An empty `prior` records that

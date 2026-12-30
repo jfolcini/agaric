@@ -168,6 +168,9 @@ pub(super) struct PageExportData {
     /// Read by the buffer and the clipboard only, to decide which names they
     /// may write.
     pub(super) name_snapshot: NameSnapshot,
+    /// The names beyond a to z the page's space has: the lines that read as
+    /// properties, so text shaped like one is escaped.
+    pub(super) property_names: PropertyNames,
 }
 
 /// What a page is read for, which decides what [`load_page_export_data`]
@@ -251,6 +254,8 @@ pub struct PageFile {
     /// The page's buffer from the same read, every block anchored: the base
     /// an ingest of this text saves against.
     pub buffer: String,
+    /// The names both texts are read with ([`PropertyNames`]).
+    pub property_names: PropertyNames,
 }
 
 /// The page's file: its front matter and block tree, with
@@ -269,6 +274,7 @@ pub(super) fn render_page_file(data: &PageExportData) -> PageFile {
         text,
         line_ids,
         buffer,
+        property_names: data.property_names.clone(),
     }
 }
 
@@ -577,7 +583,7 @@ pub(super) fn named_block_text(content: &str, data: &PageExportData) -> String {
 fn push_bullet(
     output: &mut String,
     block: &BlockRow,
-    (indent, list_marker, task_marker): (&str, &str, &str),
+    markers: (&str, &str, &str),
     task: Option<&TaskLine>,
     data: &PageExportData,
     mode: RenderMode,
@@ -589,13 +595,13 @@ fn push_bullet(
         Anchors::Addressed => data.addressed_blocks.contains(id),
         Anchors::Needed => false,
     };
+    let names = &data.property_names;
     let push = |output: &mut String, content: &str| {
         let line = task.map_or_else(|| content.to_string(), |task| task.write(content));
         if anchored {
-            push_anchored_bullet(output, indent, list_marker, task_marker, &line, id)
+            push_anchored_bullet(output, markers, &line, id, names)
         } else {
-            let markers = (indent, list_marker, task_marker);
-            push_clipboard_bullet(output, markers, &line, content, id)
+            push_clipboard_bullet(output, markers, &line, content, id, names)
         }
     };
     if mode.names == Names::Always {
@@ -627,19 +633,20 @@ fn push_bullet(
 /// does. Returns whether any line is code.
 fn push_clipboard_bullet(
     output: &mut String,
-    (indent, list_marker, task_marker): (&str, &str, &str),
+    markers: (&str, &str, &str),
     written: &str,
     content: &str,
     id: &str,
+    names: &PropertyNames,
 ) -> bool {
     let mut bullet = String::new();
-    let code = push_block_bullet(&mut bullet, indent, list_marker, task_marker, written);
+    let code = push_block_bullet(&mut bullet, markers, written, names);
     let read_back = import::parse_pasted_text(&bullet);
     if !code.open && matches!(read_back.as_slice(), [block] if block.content == content) {
         output.push_str(&bullet);
         return code.any;
     }
-    push_anchored_bullet(output, indent, list_marker, task_marker, written, id)
+    push_anchored_bullet(output, markers, written, id, names)
 }
 
 /// `content` as a Document block with `^id` at the end of its last line or,
@@ -649,11 +656,10 @@ fn push_clipboard_bullet(
 /// ([`import::needs_blank_line_escape`]). Returns whether any line is code.
 fn push_anchored_bullet(
     output: &mut String,
-    indent: &str,
-    list_marker: &str,
-    task_marker: &str,
+    markers: (&str, &str, &str),
     content: &str,
     id: &str,
+    names: &PropertyNames,
 ) -> bool {
     let start = output.len();
     let blank_last = content
@@ -665,13 +671,14 @@ fn push_anchored_bullet(
         // Whether the last line is code does not depend on the marker, since
         // fences are told by their prefix.
         let anchored = format!("{content} ^{id}");
-        let code = push_block_bullet(output, indent, list_marker, task_marker, &anchored);
+        let code = push_block_bullet(output, markers, &anchored, names);
         if !code.last {
             return code.any;
         }
         output.truncate(start);
     }
-    let code = push_block_bullet(output, indent, list_marker, task_marker, content);
+    let code = push_block_bullet(output, markers, content, names);
+    let (indent, list_marker, _) = markers;
     let column = continuation_indent(indent, list_marker);
     output.push_str(&format!("{column}^{id}\n"));
     code.any
@@ -875,21 +882,25 @@ pub(super) fn agent_markdown_stretch(
 /// is no block id, stays. Public so the command tests can write an edited
 /// buffer as the source it was loaded from, anchors and all. CRLF and CR line
 /// ends, as some clients send text, are read as the parser reads them, or a
-/// line keeps its anchor behind a `\r`; the parser drops a BOM.
-pub fn anchor_free(source: &str) -> (String, Vec<Option<String>>) {
-    let (text, ids, _) = anchor_free_kept(source);
+/// line keeps its anchor behind a `\r`; the parser drops a BOM. `names` are the
+/// space's, whose property lines may follow an anchor.
+pub fn anchor_free(source: &str, names: &PropertyNames) -> (String, Vec<Option<String>>) {
+    let (text, ids, _) = anchor_free_kept(source, names);
     (text, ids)
 }
 
 /// [`anchor_free`], with the line of `source`, line ends normalised, that each
 /// line of the text was kept from: the mirror maps the ids of one onto the
 /// lines of the other.
-pub fn anchor_free_kept(source: &str) -> (String, Vec<Option<String>>, Vec<usize>) {
+pub fn anchor_free_kept(
+    source: &str,
+    names: &PropertyNames,
+) -> (String, Vec<Option<String>>, Vec<usize>) {
     let source = source.replace("\r\n", "\n").replace('\r', "\n");
     let mut lines: Vec<(&str, Option<String>)> =
         source.split('\n').map(|line| (line, None)).collect();
     let mut own_lines = HashSet::new();
-    for block in import::parse_document_outline(&source).blocks {
+    for block in import::parse_document_outline_of(&source, names).blocks {
         let (Some(word), Some(start)) = (block.block_anchor, block.line) else {
             continue;
         };
@@ -1903,11 +1914,10 @@ pub(super) async fn load_page_export_data(
     // page again; the buffer keeps it the app's, and so the page's
     // bookmark, which the sidebar orders by, and a saved view's payload.
     // No read writes the canvas marker.
-    if !export {
-        properties
-            .retain(|prop| !matches!(prop.key.as_str(), "template" | "bookmark" | "saved_view"));
-    }
-    properties.retain(|prop| !agaric_store::op::is_canvas_property_key(&prop.key));
+    properties.retain(|prop| {
+        let app_only = matches!(prop.key.as_str(), "template" | "bookmark" | "saved_view");
+        (export || !app_only) && !agaric_store::op::is_canvas_property_key(&prop.key)
+    });
     let mut descendant = load_descendant_properties(conn, &descendants).await?;
     drop_app_keys(&mut descendant.properties, read);
     let ref_titles = if front_matter {
@@ -1926,6 +1936,7 @@ pub(super) async fn load_page_export_data(
         NameSnapshot::default()
     };
     Ok(PageExportData {
+        property_names: PropertyNames::of_block(conn, &page.id).await?,
         page,
         descendants,
         attachments_by_block,
@@ -2246,10 +2257,9 @@ fn list_marker_for(
 /// Returns which lines are code, as the parser's fence tracking will see them.
 pub(super) fn push_block_bullet(
     output: &mut String,
-    indent: &str,
-    list_marker: &str,
-    task_marker: &str,
+    (indent, list_marker, task_marker): (&str, &str, &str),
     resolved: &str,
+    names: &PropertyNames,
 ) -> CodeLines {
     let mut lines = resolved.split('\n').peekable();
     let first = lines.next().unwrap_or("");
@@ -2264,7 +2274,7 @@ pub(super) fn push_block_bullet(
         written.push_str(markers.trim_end());
     } else {
         written.push_str(&markers);
-        if first_line_needs_escape(first, followed, list_marker, task_marker) {
+        if first_line_needs_escape(first, followed, (list_marker, task_marker), names) {
             written.push('\\');
         }
         written.push_str(first);
@@ -2287,7 +2297,7 @@ pub(super) fn push_block_bullet(
         let needs_escape = if in_fence.is_some() {
             import::needs_anchor_line_escape(line)
         } else {
-            import::needs_document_line_escape(line)
+            import::needs_document_line_escape(line, Some(names))
         };
         if needs_escape {
             written.push('\\');
@@ -2329,11 +2339,11 @@ pub(super) struct CodeLines {
 fn first_line_needs_escape(
     first: &str,
     followed: bool,
-    list_marker: &str,
-    task_marker: &str,
+    (list_marker, task_marker): (&str, &str),
+    names: &PropertyNames,
 ) -> bool {
     if list_marker.is_empty() {
-        import::needs_bare_line_escape(first, followed)
+        import::needs_bare_line_escape(first, followed, Some(names))
     } else {
         task_marker.is_empty() && import::needs_task_marker_escape(first)
     }

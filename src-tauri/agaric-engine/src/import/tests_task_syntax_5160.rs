@@ -330,7 +330,10 @@ fn the_export_escape_keeps_task_syntax_as_text() {
     }
     for line in ["SCHEDULED: <2026-10-01 Thu>", "  \\DEADLINE: <2026-10-01>"] {
         assert!(super::needs_planning_line_escape(line), "{line:?}");
-        assert!(!super::continuation_line_is_ambiguous(line), "{line:?}");
+        assert!(
+            !super::continuation_line_is_ambiguous(line, None),
+            "{line:?}"
+        );
     }
     for line in [
         "CLOSED: [2026-10-01]",

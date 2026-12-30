@@ -83,6 +83,7 @@ pub(super) fn parse_import_payload(
     dialect: ImportDialect,
     vault_files: Option<&[VaultFile]>,
     vault_notes: Option<&[String]>,
+    names: &PropertyNames,
 ) -> Result<(import::ParseOutput, String), AppError> {
     if let Some(files) = vault_files {
         // Sum as u64 to avoid any `usize as i64` wrap on a pathological length.
@@ -96,11 +97,7 @@ pub(super) fn parse_import_payload(
     // folder import keeps its `((uuid))` refs to other notes for
     // `link_import_anchors`.
     let text = import::strip_title_heading(content, &page_title);
-    let mut parse_output = match dialect {
-        ImportDialect::Markdown => import::parse_markdown_file(&text),
-        ImportDialect::LogseqOrg if vault_notes.is_some() => import::parse_vault_markdown(&text),
-        ImportDialect::LogseqOrg => import::parse_logseq_markdown(&text),
-    };
+    let mut parse_output = import::parse_file(&text, dialect, vault_notes.is_some(), names);
     // A Logseq or Org file's `#+BEGIN_X` blocks; a Markdown file
     // keeps them as written. Every block, code too: the rewrite
     // skips the lines of its code fences.
@@ -405,7 +402,7 @@ pub(super) async fn create_import_page(
             let outline = file
                 .rule
                 .outline
-                .then(|| render_outline(&page_id, &title, parse_output));
+                .then(|| render_outline(&page_id, &title, parse_output, file.property_names));
             let merge = merge_into_page(
                 pool,
                 device_id,

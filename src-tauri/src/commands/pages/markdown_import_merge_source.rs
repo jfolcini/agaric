@@ -91,6 +91,7 @@ pub(super) fn merge_source(
     vault: &MergeVault<'_>,
     held: &[HeldFile],
     own: &HashSet<&str>,
+    names: &PropertyNames,
 ) -> MergeSource {
     let mut source = MergeSource {
         text: String::with_capacity(text.len()),
@@ -100,7 +101,7 @@ pub(super) fn merge_source(
         named: Vec::new(),
         collapsed: Vec::new(),
     };
-    let fence = import::foreign_front_matter_fence(text, true)
+    let fence = import::foreign_front_matter_fence(text, true, names)
         .and_then(|(yaml, len)| Some((yaml, text.get(len..)?)));
     let body = match fence {
         Some((yaml, body)) => {
@@ -141,7 +142,7 @@ pub(super) fn merge_source(
         match merged_line(line, vault, held) {
             Merged::Line(line) => {
                 let named = line_anchor(&line).filter(|id| own.contains(id.as_str()));
-                anchor = named.or(anchor.filter(|_| block_tail(&line)));
+                anchor = named.or(anchor.filter(|_| block_tail(&line, names)));
                 source.text.push_str(&line);
             }
             Merged::Held => {}
@@ -157,8 +158,8 @@ pub(super) fn merge_source(
 /// Whether `line` can follow a block's `^id` line inside that block: blank, or
 /// one of the `key:: value` lines an export writes between the anchor and the
 /// block's `attachments::` line.
-fn block_tail(line: &str) -> bool {
-    line.trim().is_empty() || import::split_property_line(line.trim()).is_some()
+fn block_tail(line: &str, names: &PropertyNames) -> bool {
+    line.trim().is_empty() || import::split_property_line(line.trim(), names).is_some()
 }
 
 /// The block id a line's `^ULID` anchor ends it with.

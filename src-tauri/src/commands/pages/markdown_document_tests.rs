@@ -167,10 +167,9 @@ fn document_text_carries(spec: &BlockSpec) -> bool {
     };
     let open = push_block_bullet(
         &mut String::new(),
-        "",
-        list_marker,
-        &task_marker,
+        ("", list_marker, &task_marker),
         &spec.content,
+        &names(),
     )
     .open;
     let ends_blank = spec
@@ -191,7 +190,7 @@ fn read_by_ids(text: &str, line_ids: &[Option<String>]) -> import::ParseOutput {
     let id_lines = (1..=line_ids.len())
         .filter(|&line| line_ids[line - 1].is_some())
         .collect();
-    let mut parsed = import::parse_document_text(text, &id_lines);
+    let mut parsed = import::parse_document_text(text, &id_lines, &names());
     for block in &mut parsed.blocks {
         let line = block.line.expect("a buffer's block has a line");
         block.block_anchor.clone_from(&line_ids[line - 1]);
@@ -248,7 +247,7 @@ proptest! {
     fn a_document_reads_back_as_the_tree_it_was_rendered_from(forest in arb_document_forest()) {
         let (data, expected) = build_page(&forest);
         let (md, _) = render_page_document(&data);
-        let parsed = import::parse_document_outline(&md);
+        let parsed = import::parse_document_outline_of(&md, &names());
         check_no_page_properties(&md, &parsed)?;
         check_read_back(&md, &parsed.blocks, &as_document(expected), true)?;
     }
@@ -263,7 +262,7 @@ proptest! {
         saved in any::<(bool, bool)>()
     ) {
         let (data, expected) = build_page(&forest);
-        let (text, line_ids) = anchor_free(&saved_as(&render_page_document(&data).0, saved));
+        let (text, line_ids) = anchor_free(&saved_as(&render_page_document(&data).0, saved), &names());
         prop_assert_eq!(text.split('\n').count(), line_ids.len(), "text:\n{}", text);
         let parsed = read_by_ids(&text, &line_ids);
         check_no_page_properties(&text, &parsed)?;
@@ -279,7 +278,7 @@ proptest! {
         let (data, expected) = build_page(&forest);
         let ids: Vec<String> = expected.iter().map(|(_, _, id, _)| id.clone()).collect();
         let md = render_clipboard_source(&data, &ids, true);
-        check_read_back(&md, &import::parse_pasted_text(&md), &as_document(expected), false)?;
+        check_read_back(&md, &import::read_pasted_text(&md, &names()).blocks, &as_document(expected), false)?;
     }
 
     /// The mirror's file has one id entry per line, a block's on the line it
@@ -289,7 +288,7 @@ proptest! {
         let (data, _) = build_page(&forest);
         let file = render_page_file(&data);
         prop_assert_eq!(file.line_ids.len(), file.text.split('\n').count(), "text:\n{}", file.text);
-        let blocks = import::parse_document_outline(&file.text).blocks;
+        let blocks = import::parse_document_outline_of(&file.text, &names()).blocks;
         let starts: Vec<usize> = blocks.iter().filter_map(|block| block.line).collect();
         let id_lines: Vec<usize> = (1..=file.line_ids.len())
             .filter(|&line| file.line_ids[line - 1].is_some())
@@ -341,8 +340,8 @@ proptest! {
                 prop_assert_eq!(anchored, *is, "{} in:\n{}", id, file.text);
             }
         }
-        let (buffer_text, buffer_ids) = anchor_free(&render_page_document(&data).0);
-        let (file_text, _) = anchor_free(&saved_as(&file.text, saved));
+        let (buffer_text, buffer_ids) = anchor_free(&render_page_document(&data).0, &names());
+        let (file_text, _) = anchor_free(&saved_as(&file.text, saved), &names());
         let own_anchor_lines: HashSet<String> =
             expected.iter().map(|(_, _, id, _)| format!("^{id}")).collect();
         let file_ids: Vec<Option<String>> = file
@@ -373,7 +372,7 @@ proptest! {
         let (data, _) = build_page(&forest);
         let (md, _) = render_page_document(&data);
         let read: Vec<BlockSpec> =
-            import::parse_document_outline(&md).blocks.iter().map(spec_of).collect();
+            import::parse_document_outline_of(&md, &names()).blocks.iter().map(spec_of).collect();
         let (again, _) = render_page_document(&build_page(&read).0);
         prop_assert_eq!(again, md);
     }
@@ -397,7 +396,10 @@ proptest! {
             .collect();
         let md = render_page_markdown(PAGE, &data);
         let imported = import_as_markdown_file(&saved_as(&md, saved));
-        let mut read = import::parse_document_outline(&import::strip_title_heading(&md, "Title"));
+        let mut read = import::parse_document_outline_of(
+            &import::strip_title_heading(&md, "Title"),
+            &names(),
+        );
         // An import also writes foreign highlight, math and embeds in Agaric's form.
         normalize_foreign_forms(&mut read.blocks, import::embed_names_note);
         prop_assert_eq!(tree_of(&imported.blocks), tree_of(&read.blocks), "md:\n{}", md);
@@ -490,7 +492,7 @@ fn a_file_opening_with_a_heading_imports_back_to_its_blocks() {
 /// after the page.
 fn import_as_markdown_file(md: &str) -> import::ParseOutput {
     let file = Some("Title.md".to_string());
-    parse_import_payload(md, file, ImportDialect::Markdown, None, None)
+    parse_import_payload(md, file, ImportDialect::Markdown, None, None, &names())
         .expect("no attachments to budget")
         .0
 }
@@ -651,6 +653,17 @@ fn document_rows() -> Vec<(&'static str, Vec<BlockSpec>, &'static str)> {
                 },
             ],
             "- [x] a\n- [/] b\n- [-] c\n\nd\n  todo_state:: WAITING\n",
+        ),
+        (
+            "9: a name beyond a to z is a property line in the space that has it, else text",
+            vec![
+                BlockSpec {
+                    properties: BTreeMap::from([("Größe".into(), ("5".into(), false))]),
+                    ..plain(0, "a\nGröße:: 6\nLänge:: 7")
+                },
+                plain(0, "Länge:: 8"),
+            ],
+            "a\n\\Größe:: 6\nLänge:: 7\n  Größe:: 5\n\nLänge:: 8\n",
         ),
         (
             "13: text shaped like markup opening a bare line is escaped",
@@ -985,6 +998,14 @@ fn pasted_rows() -> Vec<(&'static str, &'static str, Vec<BlockSpec>)> {
             vec![with_key(task(0, "t", "TODO")), task(0, "u", "DONE")],
         ),
         (
+            "a name beyond a to z is read in either Unicode form, if the space has it",
+            "- a\n  Gro\u{308}ße:: 5\n  Länge:: 7\n",
+            vec![BlockSpec {
+                properties: BTreeMap::from([("Größe".into(), ("5".into(), false))]),
+                ..styled(0, "a\nLänge:: 7", "bullet")
+            }],
+        ),
+        (
             "front matter at byte 0 is no block (#6277 E4)",
             "---\ntitle: x\n---\n\n# T\n",
             vec![plain(0, "# T")],
@@ -1053,7 +1074,7 @@ fn a_paste_reads_each_pasted_text_as_its_tree() {
         let (_, expected) = build_page(&forest);
         let result = check_read_back(
             text,
-            &import::parse_pasted_text(text),
+            &import::read_pasted_text(text, &names()).blocks,
             &as_document(expected),
             false,
         );
@@ -1079,7 +1100,7 @@ fn a_heading_a_fence_or_a_break_typed_under_text_starts_its_own_block() {
 fn each_hard_case_is_written_as_its_row_and_read_back() {
     for (name, forest, written) in document_rows() {
         let (data, expected) = build_page(&forest);
-        let (text, line_ids) = anchor_free(&render_page_document(&data).0);
+        let (text, line_ids) = anchor_free(&render_page_document(&data).0, &names());
         assert_eq!(text, written, "{name}");
         let read = read_by_ids(&text, &line_ids);
         let result = check_no_page_properties(&text, &read)
@@ -1126,7 +1147,7 @@ fn the_document_lines_vectors_are_the_rows() {
         .map(|(name, forest, _)| {
             let (data, expected) = build_page(&forest);
             let (text, line_ids) =
-                anchor_free(&render_page_document(&data).0);
+                anchor_free(&render_page_document(&data).0, &names());
             let tree: Vec<Value> = as_document(expected)
                 .into_iter()
                 .map(|(depth, content, id, properties)| {
@@ -1156,8 +1177,10 @@ fn the_document_lines_vectors_are_the_rows() {
             line-split format: the tree, each block under its id, the text a page holding it is \
             written as, and the id each line of that text carries; under `typed`, text typed \
             with no blank line between blocks and the tree it reads as, ids aside; and under \
-            `pasted`, text pasted from outside and the tree a paste reads it as (#6190). \
+            `pasted`, text pasted from outside and the tree a paste reads it as (#6190). The \
+            space has the property `names`. \
             Authored by `markdown_document_tests.rs` with CONFORMANCE_UPDATE=1; never hand-edit.",
+        "names": names().iter().collect::<Vec<_>>(),
         "cases": cases,
         "typed": typed,
         "pasted": pasted,

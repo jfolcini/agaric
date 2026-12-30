@@ -71,7 +71,7 @@ pub(crate) async fn copy_page_blocks_in_tx(
     if ids.is_empty() {
         return Ok(Ok(Vec::new()));
     }
-    let Some(blocks) = read_copied(&source, &ids) else {
+    let Some(blocks) = read_copied(&source, &ids, &data) else {
         return Ok(Err(format!(
             "page '{source_page_id}' holds a value that cannot be copied"
         )));
@@ -99,11 +99,15 @@ pub(crate) async fn copy_page_blocks_in_tx(
 }
 
 /// The blocks `source`, a Document buffer rendered to be copied, reads back as,
-/// or `None` unless they are the blocks `ids` it renders: a value the grammar
+/// or `None` unless they are the blocks `ids` of `data` it renders: a value the grammar
 /// cannot carry, such as a carriage return in the text, reads back as extra
 /// text or an extra block, and a copy is never mangled.
-pub(super) fn read_copied(source: &str, ids: &[String]) -> Option<Vec<import::ParsedBlock>> {
-    let blocks = import::parse_document_outline(source).blocks;
+pub(super) fn read_copied(
+    source: &str,
+    ids: &[String],
+    data: &PageExportData,
+) -> Option<Vec<import::ParsedBlock>> {
+    let blocks = import::parse_document_outline_of(source, &data.property_names).blocks;
     let anchors = blocks.iter().map(|b| b.block_anchor.as_deref());
     anchors
         .eq(ids.iter().map(|id| Some(id.as_str())))
@@ -175,7 +179,7 @@ pub(crate) async fn copy_lines_to_next_occurrence_in_tx(
     };
     let data = load_page_export_data(tx, page_id.as_str(), PageRead::Duplicate).await?;
     let (source, ids) = render_lines_under(&data, task_id);
-    let Some(mut blocks) = read_copied(&source, &ids) else {
+    let Some(mut blocks) = read_copied(&source, &ids, &data) else {
         return Ok(Err("a line holds a value that cannot be copied".to_owned()));
     };
     keep_newest_occurrences(&mut blocks, &repeating_series(tx, &ids).await?);
@@ -468,10 +472,11 @@ pub enum PasteInput {
 }
 
 impl PasteInput {
-    /// The blocks the input holds, and the warnings of reading them.
-    pub(super) fn blocks(&self) -> (Vec<import::ParsedBlock>, Vec<String>) {
+    /// The blocks the input holds, read for a space whose names are `names`,
+    /// and the warnings of reading them.
+    pub(super) fn blocks(&self, names: &PropertyNames) -> (Vec<import::ParsedBlock>, Vec<String>) {
         let (Self::Text { text } | Self::Blocks { text, .. }) = self;
-        let read = import::read_pasted_text(text);
+        let read = import::read_pasted_text(text, names);
         (read.blocks, read.warnings)
     }
 }
@@ -667,16 +672,17 @@ pub(crate) async fn append_markdown_in_tx(
     markdown: &str,
     index: Option<i64>,
 ) -> Result<(CommandTx, PastedBlocks), AppError> {
+    let parent =
+        agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, parent_id.as_str()).await?;
+    let names = PropertyNames::of_block(&mut tx, parent_id).await?;
     let import::ParseOutput {
         mut blocks,
         warnings: read_warnings,
         ..
-    } = import::read_pasted_text(markdown);
+    } = import::read_pasted_text(markdown, &names);
     if blocks.is_empty() {
         return Err(AppError::validation("there is nothing to append".into()));
     }
-    let parent =
-        agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, parent_id.as_str()).await?;
     let (mut tx, lines, warnings, mut created) = Box::pin(read_pasted_blocks(
         tx,
         materializer,

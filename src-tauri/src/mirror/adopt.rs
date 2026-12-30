@@ -23,11 +23,11 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use agaric_core::error::AppError;
-use agaric_engine::import::{fold_property_key, front_matter_fence, parse_document_outline};
+use agaric_engine::import::{fold_property_key, front_matter_fence, parse_document_outline_of};
 
 use super::store::{self, Adoption, PageState, Shadow, StateDir};
 use super::{MirrorState, paths, splice};
-use crate::commands::pages::{get_page_file_inner, list_all_pages_in_space_inner};
+use crate::commands::pages::{PageFile, get_page_file_inner, list_all_pages_in_space_inner};
 use crate::db::begin_immediate_logged;
 
 /// A file of the folder and the page it was imported as.
@@ -289,10 +289,17 @@ async fn page_state(
     let bytes = std::fs::read(folder.join(path))?;
     let text = String::from_utf8(bytes)
         .map_err(|_| AppError::validation(format!("{path} is not UTF-8")))?;
-    let line_ids = seed_line_ids(&text, &render.text, &render.line_ids);
+    let line_ids = seed_line_ids(&text, &render);
     // As written once each block is changed in Agaric: until then a write
     // keeps the file's own lines, the render here being their base.
-    let (after, _) = splice::splice(&text, &line_ids, None, &render.text, &render.line_ids);
+    let (after, _) = splice::splice(
+        &text,
+        &line_ids,
+        None,
+        &render.text,
+        &render.line_ids,
+        &render.property_names,
+    );
     let change = (after != text).then(|| AdoptChange {
         path: path.to_owned(),
         page_id: page.id.clone(),
@@ -362,11 +369,16 @@ fn decodable(
 /// as many blocks; none otherwise, so a later write takes the render whole. The
 /// block the import kept front matter lines as text in, which the file has no
 /// block for, is given to the first of those lines ([`splice::splice`]).
-fn seed_line_ids(text: &str, render: &str, render_ids: &[Option<String>]) -> Vec<Option<String>> {
+fn seed_line_ids(text: &str, render: &PageFile) -> Vec<Option<String>> {
+    let render_ids = &render.line_ids;
     let mut ids = vec![None; text.split('\n').count()];
-    let blocks = parse_document_outline(text).blocks;
+    let blocks = parse_document_outline_of(text, &render.property_names).blocks;
     let mut rendered: Vec<&String> = render_ids.iter().flatten().collect();
-    let first = render.lines().zip(render_ids).find(|(_, id)| id.is_some());
+    let first = render
+        .text
+        .lines()
+        .zip(render_ids)
+        .find(|(_, id)| id.is_some());
     let own = blocks.first().map_or("", |block| block.content.as_str());
     let kept = first.and_then(|(line, _)| kept_front_matter(line, text, own));
     let kept = kept.map(|line| (line, rendered.remove(0).clone()));

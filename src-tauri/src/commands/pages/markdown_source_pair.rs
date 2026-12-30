@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 use agaric_core::word_diff::equal_pairs;
+use agaric_store::property_names::PropertyNames;
 
 use super::{id_lines, import};
 
@@ -69,7 +70,7 @@ fn blocks<'a>(
     line_ids: &'a [Option<String>],
     anchored: &HashSet<&str>,
 ) -> Vec<Block<'a>> {
-    import::parse_document_text(text, &id_lines(line_ids))
+    import::parse_document_text(text, &id_lines(line_ids), PropertyNames::NONE)
         .blocks
         .into_iter()
         .filter_map(|block| {

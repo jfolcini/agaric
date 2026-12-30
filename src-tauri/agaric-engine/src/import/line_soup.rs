@@ -9,6 +9,15 @@ fn arb_indent() -> impl Strategy<Value = String> {
     prop_oneof![3 => "[ \t\u{a0}]{0,12}", 1 => " {40,48}"]
 }
 
+/// A plain key, or a name beyond a to z, typed after a backslash or not.
+fn arb_key() -> impl Strategy<Value = String> {
+    const WIDE: [&str; 4] = ["Größe", "Länge", "\\Größe", "\\Länge"];
+    prop_oneof![
+        3 => "[a-z-]{1,10}",
+        1 => proptest::sample::select(&WIDE[..]).prop_map(str::to_owned),
+    ]
+}
+
 fn arb_line() -> impl Strategy<Value = String> {
     const MARKERS: [&str; 14] = [
         "- ", "-", "* ", "+ ", "1. ", "2. ", "42. ", "1) ", "- 1. ", "- [ ] ", "- [x] ", "-\t",
@@ -19,7 +28,7 @@ fn arb_line() -> impl Strategy<Value = String> {
     prop_oneof![
         (arb_indent(), proptest::sample::select(&MARKERS[..]), TEXT)
             .prop_map(|(indent, marker, text)| format!("{indent}{marker}{text}")),
-        (arb_indent(), "[a-z-]{1,10}", "[a-zA-Z0-9 ]{0,20}")
+        (arb_indent(), arb_key(), "[a-zA-Z0-9 ]{0,20}")
             .prop_map(|(indent, key, value)| format!("{indent}{key}:: {value}")),
         (arb_indent(), "[a-zA-Z0-9 ]{0,30}", word)
             .prop_map(|(indent, text, word)| format!("{indent}{text} ^{word}")),
