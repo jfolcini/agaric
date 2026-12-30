@@ -1338,7 +1338,11 @@ describe('useRovingEditor integration (renderHook)', () => {
       })
       if (hadFocus) editor.view.focus()
       const mount = () => act(() => result.current.mount('A', 'text', { cursorPlacement }))
-      return { editor, button, mount }
+      const mountOnEquation = () => {
+        const at = { textOffset: 0, bias: 'before', on: { equation: 0 } } as const
+        act(() => result.current.mount('A', '$$\nx + 1\n$$', { cursorPlacement: at }))
+      }
+      return { editor, button, mount, mountOnEquation }
     }
 
     for (const cursorPlacement of ['end', undefined] as const) {
@@ -1360,6 +1364,36 @@ describe('useRovingEditor integration (renderHook)', () => {
           expect(editor.view.dom).toHaveFocus()
         })
       }
+    }
+
+    it('puts the caret in view on Android, where the editor has the focus already', async () => {
+      const agent = vi.spyOn(navigator, 'userAgent', 'get')
+      agent.mockReturnValue('Mozilla/5.0 (Linux; Android 15)')
+      onTestFinished(() => agent.mockRestore())
+      const { editor, button, mount } = await mounted('end', false)
+      button.focus()
+      const focused = vi.spyOn(editor.view, 'focus')
+      mount()
+      expect(editor.view.dom).toHaveFocus()
+      await nextFrame()
+      expect(focused).toHaveBeenCalledOnce()
+    })
+
+    for (const pressed of [true, false]) {
+      it(`${pressed ? 'leaves a clicked equation closed once a button was' : 'opens a clicked equation with no button'} pressed since`, async () => {
+        const { editor, button, mountOnEquation } = await mounted(undefined, false)
+        const drawn = document.createElement('div')
+        const open = document.createElement('button')
+        open.dataset['mathOpen'] = ''
+        drawn.append(open)
+        const opened = vi.spyOn(open, 'click')
+        vi.spyOn(editor.view, 'nodeDOM').mockReturnValue(drawn)
+        mountOnEquation()
+        if (pressed) button.focus()
+        await nextFrame()
+        await nextFrame()
+        expect(opened).toHaveBeenCalledTimes(pressed ? 0 : 1)
+      })
     }
 
     it('takes the focus from the menu row that asked for the mount', async () => {

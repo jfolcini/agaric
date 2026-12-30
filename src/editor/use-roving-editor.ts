@@ -1256,6 +1256,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         requestAnimationFrame(() => {
           if (
             !editor.isDestroyed &&
+            editor.view.hasFocus() &&
             editor.state.selection.from === at &&
             selectedMath(editor.state)
           ) {

@@ -16,17 +16,16 @@ import { focusIsFree } from '@/hooks/useFocusOnClose'
  * view's DOM into its row, which drops it.
  */
 export function focusSoon(editor: Editor, position: FocusPosition = null): void {
-  const { state, view } = editor
+  const { view } = editor
   const hadFocus = view.hasFocus()
-  const selection = resolveFocusPosition(state.doc, position)
-  if (selection !== null && !selection.eq(state.selection)) {
-    view.dispatch(state.tr.setSelection(selection))
-  }
   // A menu's row that asked for this still has the focus until the menu is gone.
   const asker = document.activeElement
   // As TipTap: a frame later is too late on a phone, and WebKit scrolls to the editor's top.
   if (isiOS() || isAndroid()) view.dom.focus()
   else if (isSafari()) view.dom.focus({ preventScroll: true })
+  const { state } = editor
+  const selection = resolveFocusPosition(state.doc, position)
+  if (selection !== null) view.dispatch(state.tr.setSelection(selection))
   requestAnimationFrame(() => {
     if (editor.isDestroyed) return
     if (!view.hasFocus() && !focusIsFree() && document.activeElement !== asker) return
