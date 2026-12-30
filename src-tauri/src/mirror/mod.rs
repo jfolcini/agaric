@@ -65,6 +65,19 @@ const TICK: Duration = Duration::from_millis(if cfg!(any(test, feature = "test-u
     2_000
 });
 
+/// [`TICK`], or what `AGARIC_E2E_MIRROR_TICK_MS` says: the bridge's seam, so a
+/// spec that waits for ticks waits a moment. Debug builds only.
+fn tick_length() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("AGARIC_E2E_MIRROR_TICK_MS")
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+    {
+        return Duration::from_millis(ms);
+    }
+    TICK
+}
+
 /// How often a full pass runs when nothing else asks for one.
 const BACKSTOP: Duration = Duration::from_secs(3600);
 
@@ -681,8 +694,9 @@ pub fn spawn(
 ) -> tauri::async_runtime::JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
         let mut mirror = None;
+        let tick = tick_length();
         loop {
-            tokio::time::sleep(TICK).await;
+            tokio::time::sleep(tick).await;
             let mirror = match &mut mirror {
                 Some(mirror) => mirror,
                 None => match Mirror::start(&pool, &device_id, &state, &ingest).await {

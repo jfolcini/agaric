@@ -1,7 +1,7 @@
 // @real-backend
 import type { Page } from '@playwright/test'
 
-import { expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import { expect, navigateToView, openPage, quickGraphLayout, test, waitForBoot } from './helpers'
 
 /**
  * Coming back to the graph restores it: Graph → page → Back shows
@@ -68,18 +68,18 @@ function scale(transform: string | null): number {
   return Number(/scale\(([\d.e-]+)\)/.exec(transform ?? '')?.[1])
 }
 
-async function graphToPageAndBack(page: Page): Promise<void> {
+/**
+ * The layout is quickened on the way there and takes its `ownPace` from Back on: a quick one would
+ * be where it was before the first look at it, kept or not.
+ */
+async function graphToPageAndBack(page: Page, ownPace: () => Promise<void>): Promise<void> {
   // The first page left brings the row of recent pages, and a graph with less room centres anew.
   await openPage(page, 'Quick Notes')
   await navigateToView(page, 'Graph')
   await expect(page.locator(NODES).first()).toBeVisible()
-  // A click selects the node and the second opens it. The visible dot:
-  // Playwright would see it intercept a click on the hit-area under it.
-  // Human-length presses: d3-drag reheats the simulation on mousedown, so the
-  // layout is read once the select press has settled.
+  // By key: a press of the mouse warms the layout up again, and it would have to settle twice.
   const gettingStarted = page.locator(NODES).filter({ hasText: 'Getting Started' })
-  const dot = gettingStarted.locator('circle:not(.hit-area)')
-  await dot.click({ delay: 120 })
+  await gettingStarted.press('Space')
   await expect(gettingStarted).toHaveAttribute('aria-selected', 'true')
   const before = await settledPositions(page)
 
@@ -102,8 +102,11 @@ async function graphToPageAndBack(page: Page): Promise<void> {
   await expect.poll(() => g.getAttribute('transform')).not.toBe(zoomed)
   const transform = await g.getAttribute('transform')
 
-  await dot.click({ delay: 120 })
+  // A click opens the selected node. As long as a hand's: d3-drag warms the layout up on mousedown.
+  // On the dot: Playwright would see it intercept a click on the hit-area under it.
+  await gettingStarted.locator('circle:not(.hit-area)').click({ delay: 120 })
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
+  await ownPace()
   await page.locator('header').first().getByRole('button', { name: 'Back', exact: true }).click()
 
   // The first paint after Back is the kept layout, not d3's initial spiral.
@@ -120,8 +123,9 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
   test.slow()
 
   test('on the worker path', async ({ page }) => {
+    const ownPace = await quickGraphLayout(page, { pause: 4 })
     await waitForBoot(page)
-    await graphToPageAndBack(page)
+    await graphToPageAndBack(page, ownPace)
     expect(page.workers()).toHaveLength(1)
   })
 
@@ -129,9 +133,18 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
     await page.addInitScript(() => {
       // `useGraphSimulation` takes the main-thread path when there is no Worker.
       Reflect.deleteProperty(window, 'Worker')
+      // The page then steps the layout itself, once a frame: here every 4 ms too.
+      // d3-timer keeps the function it finds as it loads, so the pace is chosen inside it.
+      const frame = window.requestAnimationFrame.bind(window)
+      let quick = true
+      window.requestAnimationFrame = (draw) =>
+        quick ? window.setTimeout(() => draw(performance.now()), 4) : frame(draw)
+      Object.assign(window, { __ownPace: () => (quick = false) })
     })
     await waitForBoot(page)
-    await graphToPageAndBack(page)
+    await graphToPageAndBack(page, () =>
+      page.evaluate(() => (window as unknown as { __ownPace: () => void }).__ownPace()),
+    )
     expect(page.workers()).toHaveLength(0)
   })
 })

@@ -486,12 +486,14 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
       reopen,
     } = await inPageMode(page, 'Page list over heading undo')
     await command(3, 'h2', 'h2')
+    // Past the pause before a save. It also makes the two commands two steps of the editor's
+    // history, not one.
+    await page.clock.fastForward(1000)
     await expect
       .poll(() => kindOf(page, delta))
       .toEqual({ text: '## delta typed', listStyle: null, todo: null })
-    // The two commands are two steps of the editor's history, not one.
-    await page.clock.fastForward(1000)
     await command(3, 'bullet', 'bullet-list')
+    await page.clock.fastForward(1000)
     await expect
       .poll(() => kindOf(page, delta))
       .toEqual({ text: 'delta typed', listStyle: 'bullet', todo: null })
@@ -502,6 +504,7 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
 
     // More presses than the editor's history holds, so it ends with nothing left to undo.
     for (let i = 0; i < 30; i += 1) await page.keyboard.press('Control+z')
+    await page.clock.fastForward(1000)
     await expect
       .poll(() => kindOf(page, delta))
       .toEqual({ text: 'delta', listStyle: null, todo: null })
