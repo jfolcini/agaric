@@ -123,7 +123,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'markdownReference.emoji.title',
     'meeting.audioLabel',
     'newPageDialog.aliasOf',
-    'pdfViewer.error',
     'property.booleanFalse',
     'settings.tabEditor',
     'settings.tabGeneral',

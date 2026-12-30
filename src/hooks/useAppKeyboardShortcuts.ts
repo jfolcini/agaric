@@ -37,7 +37,6 @@
  * ownership of the listeners.
  */
 
-import { addDays, addMonths, addWeeks, subDays, subMonths, subWeeks } from 'date-fns'
 import { useEffect, useEffectEvent } from 'react'
 
 import { getPaletteCommand } from '@/hooks/palette-commands'
@@ -57,7 +56,7 @@ import { isMac } from '@/lib/platform'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
 import { closePalette } from '@/stores/close-palette'
-import { type JournalMode, useJournalStore } from '@/stores/journal'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
@@ -105,55 +104,29 @@ function switchesSpaceWhileTyping(e: KeyboardEvent): boolean {
   return e.altKey && /^Digit\d$/.test(e.code) && !isMac() && !isOverlayOpen()
 }
 
-/** Per-mode date shifters used by journal nav shortcuts. */
-const JOURNAL_SHIFT_PREV: Record<JournalMode, (d: Date) => Date> = {
-  daily: (d) => subDays(d, 1),
-  weekly: (d) => subWeeks(d, 1),
-  monthly: (d) => subMonths(d, 1),
-  agenda: (d) => subMonths(d, 1),
-  // The stream is top-anchored at today and grows older on scroll, so the
-  // prev/next date shortcuts have no per-day cursor to move; keep the
-  // record exhaustive with a no-op-equivalent single-day shift.
-  stream: (d) => subDays(d, 1),
-}
-const JOURNAL_SHIFT_NEXT: Record<JournalMode, (d: Date) => Date> = {
-  daily: (d) => addDays(d, 1),
-  weekly: (d) => addWeeks(d, 1),
-  monthly: (d) => addMonths(d, 1),
-  agenda: (d) => addMonths(d, 1),
-  stream: (d) => addDays(d, 1),
-}
-
 interface JournalShortcut {
   /** Shortcut id routed through `matchesShortcutBinding`. */
   readonly binding: string
   /** Runs the action against the current journal store snapshot. */
   readonly run: (state: ReturnType<typeof useJournalStore.getState>) => void
-  /** i18n key for the screen-reader announcement. */
-  readonly announceKey: string
+  /** Answers in the journal alone; the others open it. */
+  readonly inJournal?: true
 }
 
 /**
- * Journal-view keyboard shortcuts. Same pattern as `KEY_RULES` in
+ * Journal keyboard shortcuts. Same pattern as `KEY_RULES` in
  * `editor/use-block-keyboard.ts`: first match wins, keeps the dispatch
  * handler well under the cognitive-complexity budget.
  */
 const JOURNAL_SHORTCUTS: ReadonlyArray<JournalShortcut> = [
-  {
-    binding: 'prevDayWeekMonth',
-    run: (s) => s.setCurrentDate(JOURNAL_SHIFT_PREV[s.mode](s.currentDate)),
-    announceKey: 'announce.navigatedToPrevious',
-  },
-  {
-    binding: 'nextDayWeekMonth',
-    run: (s) => s.setCurrentDate(JOURNAL_SHIFT_NEXT[s.mode](s.currentDate)),
-    announceKey: 'announce.navigatedToNext',
-  },
-  {
-    binding: 'goToToday',
-    run: (s) => s.goToToday(),
-    announceKey: 'announce.jumpedToToday',
-  },
+  { binding: 'prevDayWeekMonth', run: (s) => s.step(-1), inJournal: true },
+  { binding: 'nextDayWeekMonth', run: (s) => s.step(1), inJournal: true },
+  { binding: 'goToToday', run: (s) => s.goToToday() },
+  { binding: 'journalDay', run: (s) => s.openMode('daily') },
+  { binding: 'journalWeek', run: (s) => s.openMode('weekly') },
+  { binding: 'journalMonth', run: (s) => s.openMode('monthly') },
+  { binding: 'journalStream', run: (s) => s.openMode('stream') },
+  { binding: 'journalAgenda', run: (s) => s.openMode('agenda') },
 ]
 
 interface TabShortcut {
@@ -503,7 +476,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
   const escapesFocusMode = useEffectEvent(
     (e: KeyboardEvent) => focusMode.on && tryLeaveFocusMode(e, focusMode.leave),
   )
-  // ── Journal navigation shortcuts (Alt+Arrow, Alt+T) ────────────────
+  // ── Journal navigation shortcuts (Alt+Arrow, Alt+T, Alt+D …) ───────
   // Uses keyboard-config matchers so users can rebind these.
   // Dispatches through JOURNAL_SHORTCUTS so the handler stays well under
   // The cognitive-complexity budget.
@@ -512,19 +485,20 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       // Ignore auto-repeat so holding Alt+Arrow doesn't spam
       // setCurrentDate / SR announcements.
       if (e.repeat || isPageCovered()) return
-      if (useNavigationStore.getState().currentView !== 'journal') return
       if (isTypingInField(e.target as HTMLElement | null)) return
 
       const shortcut = JOURNAL_SHORTCUTS.find((s) => matchesShortcutBinding(e, s.binding))
       if (!shortcut) return
+      const { currentView, setView } = useNavigationStore.getState()
+      if (shortcut.inJournal && currentView !== 'journal') return
 
       e.preventDefault()
       shortcut.run(useJournalStore.getState())
-      announce(t(shortcut.announceKey))
+      setView('journal')
     }
     document.addEventListener('keydown', handleJournalNav)
     return () => document.removeEventListener('keydown', handleJournalNav)
-  }, [t])
+  }, [])
 
   // ── Global shortcuts (findInPage, focusSearch, runLastCommand, paletteOpen,
   //    quickSwitcher, commandPalette, Back / Forward, interface zoom, Focus mode,

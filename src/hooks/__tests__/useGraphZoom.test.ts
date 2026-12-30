@@ -10,7 +10,7 @@
 
 import { renderHook } from '@testing-library/react'
 import { select } from 'd3-selection'
-import { zoom, type ZoomTransform } from 'd3-zoom'
+import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,6 +34,8 @@ vi.mock('d3-zoom', async (importOriginal) => ({
   zoom: vi.fn(() => ({
     extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
+    constrain: vi.fn().mockReturnThis(),
+    interpolate: vi.fn().mockReturnThis(),
     wheelDelta: vi.fn().mockReturnThis(),
     filter: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
@@ -50,10 +52,14 @@ interface FakeSvg {
   setAttribute: ReturnType<typeof vi.fn>
   addEventListener: ReturnType<typeof vi.fn>
   removeEventListener: ReturnType<typeof vi.fn>
+  /** Where d3-zoom keeps an element's transform. */
+  __zoom: ZoomTransform
 }
 
-function makeFakeSvg(): FakeSvg {
+/** A canvas whose view was moved before, unless `view` is the identity. */
+function makeFakeSvg(view = zoomIdentity.translate(5, 5)): FakeSvg {
   return {
+    __zoom: view,
     setAttribute: vi.fn(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
@@ -180,10 +186,9 @@ describe('useGraphZoom', () => {
       )
     }
 
-    function attachedZoom() {
+    function attachedZoom(svg = makeFakeSvg()) {
       const ref = React.createRef<SVGSVGElement>()
-      ;(ref as { current: SVGSVGElement | null }).current =
-        makeFakeSvg() as unknown as SVGSVGElement
+      ;(ref as { current: SVGSVGElement | null }).current = svg as unknown as SVGSVGElement
       const { result } = renderHook(() => useGraphZoom(ref))
       result.current.attach(makeFakeSvg() as unknown as SVGSVGElement, {} as any, vi.fn(), vi.fn())
       return result
@@ -210,6 +215,17 @@ describe('useGraphZoom', () => {
 
       // ZOOM_BUTTON_DURATION_MS ×2 then ZOOM_FIT_DURATION_MS.
       expect(durationsPassed()).toEqual([200, 200, 300])
+    })
+
+    it('fits a view never moved before at once, so the graph opens in place', () => {
+      setReducedMotion(false)
+      const result = attachedZoom(makeFakeSvg(zoomIdentity))
+
+      result.current.fitToView(NODES)
+
+      const zoomInstance = vi.mocked(zoom).mock.results[0]?.value as any
+      expect(zoomInstance.transform.mock.calls[0]?.[1]).toEqual(fitTransform(NODES, 800, 600))
+      expect(durationsPassed()).toEqual([])
     })
 
     it('#3308: the media query is re-read per call, not cached at module load', () => {
