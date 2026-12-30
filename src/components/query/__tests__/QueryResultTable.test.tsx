@@ -90,6 +90,55 @@ describe('QueryResultTable', () => {
     expect(screen.getByRole('button', { name: 'Plan' })).toHaveTextContent('🌱Plan')
   })
 
+  it('stands a number at the right of its column, under its heading, and a text at the left', async () => {
+    stubInvoke(vi.mocked(invoke), {
+      list_property_defs: () => ({
+        items: [
+          { key: 'cost', value_type: 'number', options: null, created_at: '', builtin: false },
+          { key: 'client', value_type: 'text', options: null, created_at: '', builtin: false },
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: 2,
+      }),
+    })
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    render(
+      <QueryResultTable
+        results={[makeBlock({ id: 'B1', content: 'Offer' })]}
+        columns={[
+          { key: 'content', label: 'Title' },
+          { key: 'prop:cost', label: 'Cost', propKey: 'cost' },
+          { key: 'prop:client', label: 'Client', propKey: 'client' },
+        ]}
+        pageTitles={new Map()}
+        sort={[]}
+        customProps={
+          new Map([
+            [
+              'B1',
+              new Map([
+                ['cost', '412'],
+                ['client', 'Ann'],
+              ]),
+            ],
+          ])
+        }
+        propertyRows={{
+          B1: [
+            makePropertyRow({ key: 'cost', value_num: 412 }),
+            makePropertyRow({ key: 'client', value_text: 'Ann' }),
+          ],
+        }}
+      />,
+    )
+    const cellOf = async (value: string) => (await screen.findByText(value)).closest('td')
+    await waitFor(async () => expect(await cellOf('412')).toHaveClass('text-right'))
+    expect(await cellOf('Ann')).not.toHaveClass('text-right')
+    expect(screen.getByRole('columnheader', { name: 'Cost' })).toHaveAttribute('data-end')
+    expect(screen.getByRole('columnheader', { name: 'Client' })).not.toHaveAttribute('data-end')
+  })
+
   it('renders a table with correct column headers', () => {
     const columns: TableColumn[] = [
       { key: 'content', label: 'Content' },

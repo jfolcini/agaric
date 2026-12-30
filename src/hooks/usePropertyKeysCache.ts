@@ -13,6 +13,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
+import { isBeyondPlainKey } from '@/lib/inline-property-parse'
 import {
   ensurePropertyKeysInvalidationListener,
   propertyKeysQueryOptions,
@@ -53,4 +54,13 @@ export function usePropertyKeysCache(spaceId: string | null): string[] {
   )
 
   return data ?? EMPTY
+}
+
+/**
+ * The keys `typed` may name besides the ones the caller lists: those the blocks
+ * of `spaceId` hold, for a name beyond a to z, which is one only where the space
+ * has it; none for any other.
+ */
+export function useNamesHeld(typed: string, spaceId: string | null): string[] {
+  return usePropertyKeysCache(isBeyondPlainKey(typed) ? spaceId : null)
 }

@@ -192,6 +192,12 @@ describe('findUlidTokens, a labelled link', () => {
     ])
   })
 
+  it('reads the id under a property name beyond a to z', () => {
+    expect(findUlidTokens(`  Größe:: ${PAGE}`)).toEqual([
+      { kind: 'property', id: PAGE, from: 10, to: 10 + PAGE.length },
+    ])
+  })
+
   it('reads an empty label, and a `|` inside one', () => {
     const text = `[[${PAGE}|]] [[${PAGE}|a|b]]`
     expect(findUlidTokens(text).map((t) => text.slice(t.from, t.to))).toEqual([

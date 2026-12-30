@@ -397,7 +397,7 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
 describe('FilterHelperPopover — property filter', () => {
   it('emits a `prop` token with key + value', async () => {
     const { user, onAddFilter } = await openCategory('search.filterCategory.prop')
-    await screen.findByRole('option', { name: 'area' })
+    await screen.findByRole('option', { name: 'Area' })
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
     await user.type(screen.getByLabelText(t('search.filterHelper.propValueLabel')), 'x')
     await user.click(screen.getByRole('button', { name: t('filters.add') }))
@@ -413,7 +413,7 @@ describe('FilterHelperPopover — property filter', () => {
   it('emits a `notProp` token when exclude is toggled', async () => {
     const { user, onAddFilter } = await openCategory('search.filterCategory.prop')
     await user.click(screen.getByRole('radio', { name: t('search.filterHelper.exclude') }))
-    await screen.findByRole('option', { name: 'area' })
+    await screen.findByRole('option', { name: 'Area' })
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
     await user.type(screen.getByLabelText(t('search.filterHelper.propValueLabel')), 'x')
     await user.click(screen.getByRole('button', { name: t('filters.add') }))
@@ -430,7 +430,7 @@ describe('FilterHelperPopover — property filter', () => {
     const { user } = await openCategory('search.filterCategory.prop')
     const add = screen.getByRole('button', { name: t('filters.add') })
     expect(add).toBeDisabled()
-    await screen.findByRole('option', { name: 'area' })
+    await screen.findByRole('option', { name: 'Area' })
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
     expect(add).toBeDisabled()
     await user.type(screen.getByLabelText(t('search.filterHelper.propValueLabel')), 'x')

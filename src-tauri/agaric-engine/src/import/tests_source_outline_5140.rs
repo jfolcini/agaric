@@ -442,9 +442,9 @@ fn a_line_with_no_value_clears_in_the_buffer_only() {
 /// written, so the buffer reads it back as text, not as a clear.
 #[test]
 fn a_valueless_property_shape_is_escaped() {
-    assert!(continuation_line_is_ambiguous("note::"));
-    assert!(continuation_line_is_ambiguous("note:: "));
-    assert!(!continuation_line_is_ambiguous("std::vector"));
+    assert!(continuation_line_is_ambiguous("note::", None));
+    assert!(continuation_line_is_ambiguous("note:: ", None));
+    assert!(!continuation_line_is_ambiguous("std::vector", None));
     let block = &parse_document_outline("+ a\n  \\note::\n").blocks[0];
     assert_eq!(block.content, "a\nnote::");
     assert!(block.properties.is_empty());

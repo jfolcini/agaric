@@ -12,7 +12,12 @@
  * `char::is_whitespace`'s, which JavaScript's `\s` is not.
  */
 
-import { FOLDED_RESERVED_KEYS, foldPropertyKey } from '@/lib/inline-property-parse'
+import {
+  FOLDED_RESERVED_KEYS,
+  foldPropertyKey,
+  isPropertyKeyShaped,
+  knownPropertyKey,
+} from '@/lib/inline-property-parse'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { TASK_STATE_TO_MARKER, type TodoState, taskStateFromMarker } from '@/lib/task-states'
@@ -28,7 +33,7 @@ const ULID = new RegExp(`^${ID}$`)
 const BLOCK_ID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/i
 /** Whether a 26-character `^word` is a block's id. Rust's are ULIDs; the mock's, such as `…BLOCK01`, are not. */
 export type IsId = (word: string) => boolean
-const isUlid: IsId = (word) => ULID.test(word)
+export const isUlid: IsId = (word) => ULID.test(word)
 /** Any 26 capitals and digits: which of them is an id is `IsId`'s to say. */
 const WORD = '([0-9A-Z]{26})'
 /** `ANCHOR_LINE_RE`: a block's `^ID` alone on its line. */
@@ -100,18 +105,44 @@ export function isThematicBreak(trimmed: string): boolean {
   return /^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed.replace(TRAILING_WS, ''))
 }
 
-/** `split_property_line`: `key::` and a space, a tab or only spaces and tabs, `key` a property key. */
-function splitPropertyLine(line: string): { key: string; value: string } | null {
+/** `split_key_line`: `key::` and a space, a tab or only spaces and tabs. */
+function splitKeyLine(line: string): { key: string; value: string } | null {
   const at = line.indexOf('::')
   if (at < 0) return null
-  const key = line.slice(0, at)
+  const key = trim(line.slice(0, at))
   const rest = line.slice(at + 2)
   let value = ''
   if (!/^[ \t]*$/.test(rest)) {
     if (rest.charAt(0) !== ' ' && rest.charAt(0) !== '\t') return null
     value = rest.slice(1)
   }
-  return /^[A-Za-z0-9_-]{1,64}$/.test(trim(key)) ? { key, value } : null
+  return { key, value }
+}
+
+/**
+ * The names beyond a to z of the space a buffer is read for (`PropertyNames`):
+ * the lines under any other are text.
+ */
+type PropertyNames = readonly string[]
+
+/** `split_property_line`: a line of {@link splitKeyLine} under a property key, in the spelling `names` has. */
+function splitPropertyLine(
+  line: string,
+  names: PropertyNames,
+): { key: string; value: string } | null {
+  const split = splitKeyLine(line)
+  const key = split && knownPropertyKey(split.key, names)
+  return split === null || key === null ? null : { key, value: split.value }
+}
+
+/**
+ * `reads_as_property`: whether a writer escapes `body`, `line` less its leading
+ * backslashes. `null` asks whether an escape on it is one, which no space decides.
+ */
+function readsAsProperty(body: string, line: string, names: PropertyNames | null): boolean {
+  return names !== null && body.length === line.length
+    ? splitPropertyLine(body, names) !== null
+    : isPropertyKeyShaped(splitKeyLine(body)?.key ?? '')
 }
 
 /** `opens_one_line_block`: a heading, or a break told by its opening run (G2a). */
@@ -128,14 +159,17 @@ export function needsBlankLineEscape(line: string): boolean {
   return bodyOf(line) === ''
 }
 
-/** `needs_document_line_escape`: a line inside a block that would read as anything else. */
-export function needsDocumentLineEscape(line: string): boolean {
+/**
+ * `needs_document_line_escape`: a line inside a block that would read as anything
+ * else, where the properties beyond a to z are `names`, or in some space for `null`.
+ */
+export function needsDocumentLineEscape(line: string, names: PropertyNames | null = null): boolean {
   const body = bodyOf(line)
   return (
     body === '' ||
     isBulletLine(body) ||
     headingLevel(body) !== null ||
-    splitPropertyLine(body) !== null ||
+    readsAsProperty(body, line, names) ||
     fenceRun(body) !== null ||
     opensOneLineBlock(body)
   )
@@ -145,13 +179,17 @@ export function needsDocumentLineEscape(line: string): boolean {
  * `needs_bare_line_escape`: a block's first line, written with no marker,
  * that would not read back as that text.
  */
-export function needsBareLineEscape(text: string, followed: boolean): boolean {
+export function needsBareLineEscape(
+  text: string,
+  followed: boolean,
+  names: PropertyNames | null = null,
+): boolean {
   const body = text.replace(/^\\+/, '')
   return (
     body === '' ||
     isWhitespace(body.charAt(0)) ||
     isBulletLine(body) ||
-    splitPropertyLine(body) !== null ||
+    readsAsProperty(body, text, names) ||
     (opensOneLineBlock(body) && (followed || body.length < text.length))
   )
 }
@@ -456,11 +494,11 @@ const ownsFrom = (open: Open): number => (open.kind === 'bullet' ? open.content 
  * `read_page_properties`: the buffer with its front matter and the Logseq
  * `key:: value` lines after it left blank, which a block's line numbers count.
  */
-function blockText(normalized: string): string {
+function blockText(normalized: string, names: PropertyNames): string {
   let at = frontMatterLength(normalized)
   for (const line of normalized.slice(at).split(/(?<=\n)/)) {
     const trimmed = trim(line)
-    const property = splitPropertyLine(trimmed)
+    const property = splitPropertyLine(trimmed, names)
     const page = property !== null && trim(property.value) !== '' && !isBulletLine(trimmed)
     if (trimmed !== '' && !page) break
     at += line.length
@@ -504,11 +542,18 @@ class Scan {
 
   private readonly idLines: ReadonlySet<number> | null
   private readonly isId: IsId
+  private readonly names: PropertyNames
   private readonly foreign: boolean
 
-  constructor(idLines: ReadonlySet<number> | null, isId: IsId, foreign = false) {
+  constructor(
+    idLines: ReadonlySet<number> | null,
+    isId: IsId,
+    names: PropertyNames,
+    foreign = false,
+  ) {
     this.idLines = idLines
     this.isId = isId
+    this.names = names
     this.foreign = foreign
   }
 
@@ -543,7 +588,7 @@ class Scan {
       return
     }
     const item = bulletMarker(trimmed)
-    const property = splitPropertyLine(trimmed)
+    const property = splitPropertyLine(trimmed, this.names)
     if (item !== null && this.startsItem(trimmed, indent, item.len, item.ordered)) {
       this.bullet(trimmed, indent, item.len, number)
     } else if (headingLevel(trimmed) !== null) {
@@ -677,11 +722,11 @@ class Scan {
     // Text from outside clears nothing: its `key::` is text.
     if (this.foreign && trim(property.value) === '') return false
     const owner = this.open.findLast((open) => open.marker <= indent)
-    if (owner === undefined || FOLDED_RESERVED_KEYS.has(foldPropertyKey(trim(property.key)))) {
+    if (owner === undefined || FOLDED_RESERVED_KEYS.has(foldPropertyKey(property.key))) {
       return false
     }
     const block = this.blocks[owner.index] as DocumentBlock
-    block.properties.push([trim(property.key), readSourcePropertyValue(property.value)])
+    block.properties.push([property.key, readSourcePropertyValue(property.value)])
     block.propertyLines.push(this.line)
     return true
   }
@@ -751,16 +796,18 @@ function unescapeCodeLine(text: string): string {
  * break is a block of one line that owns nothing; a line holding only
  * `\` is an empty block, or inside a block an empty line. The front
  * matter and the page's `key:: value` lines after it are no block's. With no
- * ids beside the lines, `isId` tells which `^word` is one.
+ * ids beside the lines, `isId` tells which `^word` is one. `names` are the
+ * property names beyond a to z of the page's space.
  */
 export function parseDocument(
   text: string,
   lineIds: ReadonlyArray<string | null | undefined> | null,
   isId: IsId = isUlid,
+  names: PropertyNames = [],
 ): DocumentReading {
   const idLines = lineIds && new Set(lineIds.flatMap((id, i) => (id == null ? [] : [i + 1])))
-  const scan = new Scan(idLines, isId)
-  scan.scan(blockText(readerText(text)).split('\n'))
+  const scan = new Scan(idLines, isId, names)
+  scan.scan(blockText(readerText(text), names).split('\n'))
   if (idLines === null) scan.extractAnchors()
   scan.readTaskFields()
   return { blocks: scan.blocks, warnings: scan.warnings }
@@ -783,10 +830,10 @@ export function parsePastedText(text: string): DocumentBlock[] {
  * what it read lossily. A front matter block at byte 0, which a page copy
  * opens with, is no block, with one warning.
  */
-export function readPastedText(text: string): DocumentReading {
+export function readPastedText(text: string, names: PropertyNames = []): DocumentReading {
   const normalized = readerText(text)
   const front = frontMatterLength(normalized)
-  const scan = new Scan(null, isUlid, true)
+  const scan = new Scan(null, isUlid, names, true)
   scan.scan(blanked(normalized, front).split('\n'))
   scan.extractAnchors()
   for (const block of scan.blocks) {
@@ -808,9 +855,9 @@ export function readPastedText(text: string): DocumentReading {
  * matter and the `key:: value` lines before its first block the page's, and a
  * trailing `^word` its block's anchor, which an Obsidian link may name.
  */
-export function parseMarkdownFile(text: string): DocumentBlock[] {
-  const scan = new Scan(null, isUlid, true)
-  scan.scan(blockText(readerText(text)).split('\n'))
+export function parseMarkdownFile(text: string, names: PropertyNames = []): DocumentBlock[] {
+  const scan = new Scan(null, isUlid, names, true)
+  scan.scan(blockText(readerText(text), names).split('\n'))
   scan.extractAnchors()
   scan.readTaskFields()
   return scan.blocks
@@ -840,7 +887,7 @@ function checkboxOf(todoState: string | null): string | null {
 }
 
 /** Where {@link DocumentLayout.place} puts a block, and what it opens with. */
-interface DocumentPlace {
+export interface DocumentPlace {
   /** Whether a blank line goes before it. */
   blank: boolean
   indent: string
@@ -918,7 +965,9 @@ export class DocumentLayout {
  * escaped when it would read as something else, then the further lines at the
  * text's column, each escaped that would read as anything but that line of
  * the block. Outside a fence an escaped line opens none, so only the first
- * line can. Returns whether the last line is code (`CodeLines::last`).
+ * line can. Returns whether the last line is code (`CodeLines::last`). With
+ * `names`, a line shaped like a property's under a name not there is no
+ * escape's; `null` escapes it too, for a reader that has the name or not.
  */
 export function pushDocumentLines(
   lines: string[],
@@ -926,6 +975,7 @@ export function pushDocumentLines(
   listMarker: string,
   taskMarker: string,
   text: string,
+  names: PropertyNames | null = null,
 ): boolean {
   const [first = '', ...rest] = text.split('\n')
   const markers = listMarker + taskMarker
@@ -935,7 +985,7 @@ export function pushDocumentLines(
   } else {
     const escape =
       listMarker === ''
-        ? needsBareLineEscape(first, rest.length > 0)
+        ? needsBareLineEscape(first, rest.length > 0, names)
         : taskMarker === '' && needsTaskMarkerEscape(first)
     head += (escape ? '\\' : '') + first
   }
@@ -944,7 +994,8 @@ export function pushDocumentLines(
   let last = fence !== null
   const column = indent + ' '.repeat(listMarker.length)
   for (const line of rest) {
-    const escape = fence === null ? needsDocumentLineEscape(line) : needsAnchorLineEscape(line)
+    const escape =
+      fence === null ? needsDocumentLineEscape(line, names) : needsAnchorLineEscape(line)
     const written = column + (escape ? '\\' : '') + line
     last = fence !== null
     if (fence !== null && closesFence(written, fence)) fence = null

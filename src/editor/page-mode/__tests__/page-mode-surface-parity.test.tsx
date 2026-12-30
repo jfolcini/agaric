@@ -157,6 +157,7 @@ const EDITOR_CHORD_CATEGORIES = new Set([
 
 /** The block editor's rebindable chords page mode does not answer with their action, and why. */
 const CHORD_NOT_IN_PAGE_MODE: Record<string, string> = {
+  focusToolbar: 'the bar answers it, not the editor (`e2e/focus-goes-on.spec.ts`)',
   zoomIn: 'page mode shows the whole page; it has no zoom',
   zoomOut: 'page mode shows the whole page; it has no zoom, and its Escape leaves the text',
 }

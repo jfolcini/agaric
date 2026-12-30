@@ -21,7 +21,11 @@ import { useTranslation } from 'react-i18next'
 
 import { MatcherEditor } from '@/components/AdvancedQuery/MatcherEditor'
 import { builderLeafLabel } from '@/components/AdvancedQuery/query-summary'
-import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
+import {
+  AddFilterPopover,
+  type AddFilterPopoverProps,
+  EditFilterPopover,
+} from '@/components/PageBrowser/AddFilterPopover'
 import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
@@ -44,6 +48,8 @@ function childPath(path: BuilderPath, index: number): BuilderPath {
 export interface FilterGroupCallbacks {
   /** Append a leaf primitive as a child of the group at `path`. */
   onAddLeaf: (path: BuilderPath, primitive: FilterPrimitive) => void
+  /** Put a primitive in the place of the leaf at `path`. */
+  onSetLeaf: (path: BuilderPath, primitive: FilterPrimitive) => void
   /** Append a fresh empty sub-group as a child of the group at `path`. */
   onAddGroup: (path: BuilderPath) => void
   /** Remove the node at `path` (never called for the root). */
@@ -122,15 +128,28 @@ function OpToggle({
   )
 }
 
-/** A single leaf chip with its NOT toggle and remove control. */
+// The matcher editor, with FilterGroup itself as its recursive sub-builder.
+// `AddFilterPopover` imports neither the editor nor FilterGroup (either edge
+// would re-form an import cycle via advancedQuery.ts / PageBrowserFilterRow.tsx);
+// the recursion happens through these render-prop closures at runtime.
+const renderMatcherEditor: AddFilterPopoverProps['renderMatcherEditor'] = (editorProps) => (
+  <MatcherEditor
+    {...editorProps}
+    renderBuilder={(builderProps) => <FilterGroup {...builderProps} />}
+  />
+)
+
+/** A single leaf chip, whose press changes it, with its NOT toggle and remove control. */
 function LeafChip({
   node,
   path,
+  onSetLeaf,
   onRemoveNode,
   onToggleNegate,
 }: {
   node: BuilderLeafNode
   path: BuilderPath
+  onSetLeaf: FilterGroupCallbacks['onSetLeaf']
   onRemoveNode: (path: BuilderPath) => void
   onToggleNegate: (path: BuilderPath) => void
 }): React.ReactElement {
@@ -143,12 +162,19 @@ function LeafChip({
   return (
     <li className="inline-flex items-center gap-1" data-testid="filter-group-leaf">
       <NegateToggle negated={node.negated} onClick={() => onToggleNegate(path)} />
-      <FilterPill
-        label={label}
-        onRemove={() => onRemoveNode(path)}
-        removeAriaLabel={t('advancedQuery.builder.removeNode', { kind })}
-        groupAriaLabel={label}
-      />
+      <EditFilterPopover
+        sheetTitle={label}
+        filter={node.primitive}
+        onChange={(primitive) => onSetLeaf(path, primitive)}
+        renderMatcherEditor={renderMatcherEditor}
+      >
+        <FilterPill
+          label={label}
+          onRemove={() => onRemoveNode(path)}
+          removeAriaLabel={t('advancedQuery.builder.removeNode', { kind })}
+          groupAriaLabel={label}
+        />
+      </EditFilterPopover>
     </li>
   )
 }
@@ -183,6 +209,7 @@ export function FilterGroup({
   path,
   depth,
   onAddLeaf,
+  onSetLeaf,
   onAddGroup,
   onRemoveNode,
   onSetGroupOp,
@@ -191,6 +218,8 @@ export function FilterGroup({
   const { t } = useTranslation()
   const isRoot = depth === 0
   const kind = t('advancedQuery.builder.kindGroup')
+  // *All*, *Any* and NOT say nothing about fewer than two conditions, unless they are set.
+  const joins = !isRoot || node.children.length > 1 || node.op === 'Or' || node.negated
 
   return (
     <fieldset
@@ -206,38 +235,37 @@ export function FilterGroup({
       }
     >
       {/* Group header — combinator + NOT (+ remove for non-root). */}
-      <div className="flex flex-wrap items-center gap-2">
-        <NegateToggle negated={node.negated} onClick={() => onToggleNegate(path)} />
-        <InfoPopover
-          variant="icon"
-          ariaLabel={t('advancedQuery.builder.negateInfoLabel')}
-          content={t('advancedQuery.builder.negateHelp')}
-        />
-        <OpToggle op={node.op} onSetGroupOp={onSetGroupOp} path={path} />
-        {!isRoot && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => onRemoveNode(path)}
-            aria-label={t('advancedQuery.builder.removeNode', { kind })}
-          >
-            {t('advancedQuery.builder.removeNode', { kind })}
-          </Button>
-        )}
-      </div>
+      {joins && (
+        <div className="flex flex-wrap items-center gap-2">
+          <NegateToggle negated={node.negated} onClick={() => onToggleNegate(path)} />
+          <InfoPopover
+            variant="icon"
+            ariaLabel={t('advancedQuery.builder.negateInfoLabel')}
+            content={t('advancedQuery.builder.negateHelp')}
+          />
+          <OpToggle op={node.op} onSetGroupOp={onSetGroupOp} path={path} />
+          {!isRoot && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => onRemoveNode(path)}
+              aria-label={t('advancedQuery.builder.removeNode', { kind })}
+            >
+              {t('advancedQuery.builder.removeNode', { kind })}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Children — leaves and nested groups, intermixed in order. */}
       {node.children.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground" data-testid="filter-group-empty">
-          {t(
-            path.length > 0
-              ? 'advancedQuery.builder.emptyGroup'
-              : node.op === 'And'
-                ? 'advancedQuery.builder.emptyGroupAnd'
-                : 'advancedQuery.builder.emptyGroupOr',
-          )}
-        </p>
+        // What the whole query then lists is said beside the form.
+        path.length > 0 && (
+          <p className="px-1 text-xs text-muted-foreground" data-testid="filter-group-empty">
+            {t('advancedQuery.builder.emptyGroup')}
+          </p>
+        )
       ) : (
         <ul className="flex flex-col gap-2 list-none m-0 p-0">
           {node.children.map((child: BuilderNode, index) => {
@@ -248,6 +276,7 @@ export function FilterGroup({
                   key={child.id}
                   node={child}
                   path={cp}
+                  onSetLeaf={onSetLeaf}
                   onRemoveNode={onRemoveNode}
                   onToggleNegate={onToggleNegate}
                 />
@@ -260,6 +289,7 @@ export function FilterGroup({
                   path={cp}
                   depth={depth + 1}
                   onAddLeaf={onAddLeaf}
+                  onSetLeaf={onSetLeaf}
                   onAddGroup={onAddGroup}
                   onRemoveNode={onRemoveNode}
                   onSetGroupOp={onSetGroupOp}
@@ -277,18 +307,7 @@ export function FilterGroup({
           onAddFilter={(primitive) => onAddLeaf(path, primitive)}
           hidePagesFacets
           showAdvancedFacets
-          // Inject the matcher editor, wiring FilterGroup itself in
-          // as its recursive sub-builder. `AddFilterPopover` imports neither the
-          // editor nor FilterGroup (either edge would re-form an import cycle via
-          // advancedQuery.ts / PageBrowserFilterRow.tsx); the recursion happens
-          // through these render-prop closures at runtime, not import edges. The
-          // self-reference is fine — FilterGroup is already recursive here.
-          renderMatcherEditor={(editorProps) => (
-            <MatcherEditor
-              {...editorProps}
-              renderBuilder={(builderProps) => <FilterGroup {...builderProps} />}
-            />
-          )}
+          renderMatcherEditor={renderMatcherEditor}
         />
         <Button
           type="button"

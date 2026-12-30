@@ -20,6 +20,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { BlockRow } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { formatRelativeTime } from '@/lib/format-relative-time'
@@ -116,6 +117,8 @@ export function TrashRowItem({
     ],
   )
 
+  const name = shownText(content ?? '') || t('trash.emptyContent')
+
   return (
     <div
       key={block.id}
@@ -205,6 +208,7 @@ export function TrashRowItem({
               size="sm"
               className="trash-restore-btn"
               data-testid="trash-restore-btn"
+              aria-label={`${t('trash.restoreButton')} ${name}`}
               onClick={() => onRestore(block)}
               tabIndex={-1}
             >
@@ -226,6 +230,7 @@ export function TrashRowItem({
               size="sm"
               className="trash-purge-btn text-destructive hover:text-destructive"
               data-testid="trash-purge-btn"
+              aria-label={`${t('trash.purgeButton')} ${name}`}
               onClick={() => onRequestPurge(block.id)}
               tabIndex={-1}
             >

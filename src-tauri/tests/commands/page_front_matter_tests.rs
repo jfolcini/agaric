@@ -543,7 +543,7 @@ async fn apply_page_source_merge_keeps_the_front_matter_the_page_changed() {
         "aliases: [Home base]",
         "aliases: [Home base, Den]",
     );
-    let (text, line_ids) = anchor_free(&source);
+    let (text, line_ids) = anchor_free(&source, agaric_store::property_names::PropertyNames::NONE);
     let before = last_seq(&pool).await;
 
     apply_page_source_inner(
@@ -664,7 +664,8 @@ async fn apply_page_source_merges_each_property_by_what_either_side_did() {
         if on_page != from {
             hold(on_page).await;
         }
-        let (text, line_ids) = anchor_free(&source);
+        let (text, line_ids) =
+            anchor_free(&source, agaric_store::property_names::PropertyNames::NONE);
         let flags = SourceSaveFlags {
             merge: true,
             line_ids,

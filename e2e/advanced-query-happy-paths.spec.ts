@@ -89,13 +89,13 @@ test('a group just added to an Any query changes nothing until it has a conditio
 }) => {
   await navigateToView(page, 'Advanced query')
   const root = page.getByRole('group', { name: 'Filter', exact: true })
-  await root.getByRole('radio', { name: 'Any', exact: true }).click()
   await addTagLeaf(page, root, 'work')
   const work = [/Weekly standup/, /Fix login bug/, /Ship v2\.0 release/, /Try tagging blocks/]
   await expect(resultRows(page)).toHaveText(work)
 
   await root.getByRole('button', { name: 'Add group', exact: true }).click()
   const group = root.getByRole('group', { name: 'Filter group', exact: true })
+  await root.getByRole('radio', { name: 'Any', exact: true }).first().click()
   // The next answer to arrive: with the sort it is the group's, had it asked for one.
   await page.getByRole('button', { name: 'Add sort', exact: true }).click()
   await chooseSelectOption(page, 'Sort field', 'Created')

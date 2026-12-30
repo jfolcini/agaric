@@ -32,7 +32,7 @@ export const OPERATOR_SYMBOLS: Record<string, string> = {
  * hint never offers a single-char operator that would shadow a two-char one.
  *
  * Single source of truth: `parseQueryExpression`'s opMatch regex
- * (`^(\w+)(>=|<=|!=|>|<|=)(.+)$`). Update both together.
+ * (`^([\p{L}\p{M}\p{N}_-]+)(>=|<=|!=|>|<|=)(.+)$`). Update both together.
  */
 export const QUERY_OPERATORS = ['>=', '<=', '!=', '>', '<', '='] as const
 
@@ -94,7 +94,7 @@ export function parseQueryExpression(expr: string): {
 
       if (prefix === 'property') {
         // Shorthand: property:key{op}value  (>=, <=, != matched before >, <, =)
-        const opMatch = rest.match(/^(\w+)(>=|<=|!=|>|<|=)(.+)/)
+        const opMatch = rest.match(/^([\p{L}\p{M}\p{N}_-]+)(>=|<=|!=|>|<|=)(.+)/u)
         if (opMatch) {
           propertyFilters.push({
             key: opMatch[1] as string,
@@ -102,7 +102,7 @@ export function parseQueryExpression(expr: string): {
             operator: OPERATOR_MAP[opMatch[2] as string],
           })
         } else {
-          // Malformed shorthand (empty/non-\w key, or an operator with no
+          // Malformed shorthand (empty/invalid key, or an operator with no
           // value after it) — don't silently drop the token. Fall
           // through to the same "unrecognised token" handling every other
           // prefix already gets below, so the raw text survives into

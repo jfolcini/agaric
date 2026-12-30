@@ -114,7 +114,14 @@ function useTitleIds(): (name: string) => string | null {
   }, [cache, version, spaceId])
 }
 
-export function PageSourcePreview({ lines }: { lines: SourceLines }): React.ReactElement {
+export function PageSourcePreview({
+  lines,
+  propertyNames,
+}: {
+  lines: SourceLines
+  /** The names beyond a to z of the page's space (`PageBuffer`). */
+  propertyNames?: string[] | undefined
+}): React.ReactElement {
   const { t } = useTranslation()
   const callbacks = useRichContentCallbacks()
   const idOf = useTitleIds()
@@ -122,10 +129,10 @@ export function PageSourcePreview({ lines }: { lines: SourceLines }): React.Reac
   const { blocks, pageProperties } = useMemo(() => {
     const texts = lines.text.split('\n')
     return {
-      blocks: readBlocks(texts, lines.lineIds),
+      blocks: readBlocks(texts, lines.lineIds, propertyNames),
       pageProperties: frontMatterProperties(texts),
     }
-  }, [lines])
+  }, [lines, propertyNames])
 
   const options = {
     interactive: false,

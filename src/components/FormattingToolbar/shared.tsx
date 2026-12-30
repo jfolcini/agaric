@@ -131,7 +131,8 @@ function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
  */
 export function toolbarMenuFocus(editor: Editor): (e: Event) => void {
   return (e) => {
-    if (editor.view.hasFocus()) e.preventDefault()
+    if (!editor.view.hasFocus()) return
+    e.preventDefault()
     arrowsGoTo(e.currentTarget as HTMLElement, editor)
   }
 }

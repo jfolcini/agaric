@@ -17,7 +17,7 @@ import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { dayFromToday, getTodayString } from '@/lib/date-utils'
 import { parseInlineProperties } from '@/lib/inline-property-parse'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import {
   bumpFlushSeq,
   commitCheckboxState,
@@ -299,6 +299,20 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       'Kept as text: links:: getting started, Nobody',
     )
+  })
+
+  it('a name beyond a to z is a property in the space that has it, and text elsewhere', async () => {
+    spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).set('Größe', {
+      key: 'Größe',
+      value_type: 'number',
+      options: null,
+    })
+
+    const edit = await commit('table\nGro\u0308ße:: 5\nLänge:: 7')
+
+    expect(edit).toHaveBeenCalledExactlyOnceWith(BLOCK, 'table\nLänge:: 7')
+    expect(stored().properties.map((p) => [p.key, p.value_num])).toContainEqual(['Größe', 5])
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('a key that folds to two definitions names neither and stays as typed (D13)', async () => {

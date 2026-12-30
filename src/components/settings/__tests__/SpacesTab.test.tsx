@@ -74,7 +74,7 @@ beforeEach(async () => {
 })
 
 function deleteButtons(): HTMLElement[] {
-  return screen.getAllByRole('button', { name: t('space.deleteSpaceLabel') })
+  return screen.getAllByRole('button', { name: /^Delete space / })
 }
 
 function renameInputs(): HTMLInputElement[] {
@@ -88,9 +88,7 @@ function row(name: string): HTMLElement {
 
 async function settleProbes(): Promise<void> {
   await waitFor(() => {
-    expect(
-      within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-    ).toBeEnabled()
+    expect(within(row('Work')).getByRole('button', { name: 'Delete space Work' })).toBeEnabled()
   })
 }
 
@@ -109,7 +107,7 @@ describe('SpacesTab', () => {
     render(<SpacesTab />)
     await settleProbes()
 
-    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
     await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => expect(readPreference(PREFERENCES.defaultSpace)).toBeNull())
@@ -135,6 +133,20 @@ describe('SpacesTab', () => {
     expect(listedSpaces().find((s) => s.name === 'Side Project')?.accent_color).toBe('accent-blue')
     await settleProbes()
     expect(useUndoStore.getState().passedOver).toBe(true)
+  })
+
+  it('gives the focus back to its button as the form closes, and takes none as the tab opens', async () => {
+    const user = userEvent.setup()
+    render(<SpacesTab />)
+    const opener = () => screen.getByRole('button', { name: t('space.createSpaceLabel') })
+    expect(document.body).toHaveFocus()
+    for (const keys of ['{Escape}', 'Side Project{Enter}']) {
+      opener().focus()
+      await user.keyboard('{Enter}')
+      await user.keyboard(keys)
+      await waitFor(() => expect(opener()).toHaveFocus())
+    }
+    await settleProbes()
   })
 
   it('starts a new space in the first colour no space has, or in none once all are taken', async () => {
@@ -279,9 +291,7 @@ describe('SpacesTab', () => {
       await settleProbes()
 
       const personal = row('Personal')
-      expect(
-        within(personal).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-      ).toBeDisabled()
+      expect(within(personal).getByRole('button', { name: 'Delete space Personal' })).toBeDisabled()
       expect(within(personal).getByTestId('space-delete-blocked-hint')).toHaveTextContent(
         t('space.deleteSpaceInlineHint'),
       )
@@ -301,7 +311,7 @@ describe('SpacesTab', () => {
       await act(async () => {
         await Promise.all(mockedInvoke.mock.results.map((result) => result.value))
       })
-      expect(screen.getByRole('button', { name: t('space.deleteSpaceLabel') })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Delete space Work' })).toBeDisabled()
     })
 
     it('removes an empty space after confirmation, as the re-queried list shows', async () => {
@@ -310,9 +320,7 @@ describe('SpacesTab', () => {
       render(<SpacesTab />)
       await settleProbes()
 
-      await user.click(
-        within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-      )
+      await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
       expect(
         await screen.findByText(t('space.deleteConfirmTitle', { name: 'Work' })),
       ).toBeInTheDocument()
@@ -337,7 +345,7 @@ describe('SpacesTab', () => {
     render(<SpacesTab />)
     await settleProbes()
 
-    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       t('space.deleteConfirmTrashDescription', { count: 1 }),
     )
@@ -484,7 +492,7 @@ describe('SpacesTab', () => {
     const user = userEvent.setup()
     const { container } = render(<SpacesTab />)
     await settleProbes()
-    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Work' }))
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()

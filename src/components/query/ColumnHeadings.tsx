@@ -66,6 +66,8 @@ interface HeadingProps {
   onSort?: ((sort: SortKey[]) => void) | undefined
   onColumns?: ((keys: string[]) => void) | undefined
   onFilter?: ((filter: ColumnFilter) => void) | undefined
+  /** Whether the column's values, and so its heading, stand at the right. */
+  isNumber: (col: TableColumn) => boolean
 }
 
 /** `keys` with the one at `from` put where the one at `to` stands. */
@@ -173,7 +175,7 @@ interface OneHeadingProps extends HeadingProps {
 
 function Heading(props: OneHeadingProps): React.ReactElement {
   const { t } = useTranslation()
-  const { col, sort, onSort, onColumns, onFilter, index } = props
+  const { col, sort, onSort, onColumns, onFilter, isNumber, index } = props
   const isTouch = useIsTouch()
   const [menuOpen, setMenuOpen] = useState(false)
   const [filtering, setFiltering] = useState(false)
@@ -210,7 +212,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
   )
   const hasMenu = onSort !== undefined || onColumns !== undefined || onFilter !== undefined
   const headingClass =
-    'touch-target flex w-full items-center gap-1 px-3 py-1.5 text-left select-none hover:bg-muted/40 transition-colors focus-ring-visible focus-visible:-outline-offset-3'
+    'touch-target flex w-full items-center gap-1 px-3 py-1.5 text-left select-none group-data-end/heading:justify-end hover:bg-muted/40 transition-colors focus-ring-visible focus-visible:-outline-offset-3'
   const press = (add: boolean) => onSort?.(pressHeading(sort, col.key, add))
   const menu = (
     <HeadingMenu
@@ -233,10 +235,11 @@ function Heading(props: OneHeadingProps): React.ReactElement {
         setDropRef(el)
       }}
       className={cn(
-        'group/heading text-left font-medium text-muted-foreground',
+        'group/heading text-left font-medium text-muted-foreground data-end:text-right',
         index < 0 ? 'table-title-column' : 'relative',
         isDragging && 'opacity-50',
       )}
+      data-end={isNumber(col) || undefined}
       aria-sort={onSort && (place < 0 ? 'none' : desc ? 'descending' : 'ascending')}
       {...listeners}
       // A table can sit in a note's block, whose own hold and swipe start here too.
@@ -277,7 +280,8 @@ function Heading(props: OneHeadingProps): React.ReactElement {
           {menu}
         </Popover>
       ) : (
-        <div className="flex items-center">
+        // The arrow of a heading at the right stands before its name, which keeps to the numbers.
+        <div className="flex items-center group-data-end/heading:flex-row-reverse">
           {onSort ? (
             <button
               type="button"
@@ -308,7 +312,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="me-1 rounded-sm p-0.5 opacity-0 transition-opacity hover:bg-muted focus-ring-visible focus-visible:opacity-100 group-hover/heading:opacity-100 data-[state=open]:opacity-100"
+                className="me-1 rounded-sm p-0.5 opacity-0 transition-opacity group-data-end/heading:ms-1 group-data-end/heading:me-0 hover:bg-muted focus-ring-visible focus-visible:opacity-100 group-hover/heading:opacity-100 data-[state=open]:opacity-100"
                 aria-label={t('queryResult.heading.menu', { column: col.label })}
               >
                 <ChevronDown className="size-3" aria-hidden="true" />

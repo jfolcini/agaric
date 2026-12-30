@@ -96,8 +96,10 @@ export const common: Record<string, string> = {
   // Translators: the "Add filter" menu of Pages, Query, Graph, Agenda, Search and the references:
   // its button, the button in a filter's form that adds it, the label of the back arrow above that
   // form, the property drop-down before one is picked and when there are none, and the page path
-  // field's placeholder: translate the sample name, keep the "/*".
+  // field's placeholder: translate the sample name, keep the "/*". "This page" is a choice of page:
+  // the one the query stands on.
   'filters.addFilter': 'Add filter',
+  'filters.thisPage': 'This page',
   'filters.add': 'Add',
   'filters.back': 'Back to all filters',
   'filters.pickProperty': 'Pick a property',

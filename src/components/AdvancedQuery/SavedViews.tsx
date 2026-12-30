@@ -9,12 +9,12 @@
  * block* copies a view as a `{{query …}}` line (`viewQueryBlock`).
  */
 
-import type { TFunction } from 'i18next'
 import { Copy, Pencil } from 'lucide-react'
 import type React from 'react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { notifyUnreadable, openSavedQuery } from '@/components/AdvancedQuery/open-saved-query'
 import {
   viewQueryBlock,
   type ViewQueryBlock,
@@ -32,7 +32,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { renameSavedView, saveView, updateSavedView } from '@/lib/saved-views'
-import { parseQuerySpec, type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
+import { type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
 
@@ -50,10 +50,8 @@ export interface SavedViewsProps {
   spec: SavedQuerySpec
   /** Called once a view has loaded into the builder. */
   onLoad?: (() => void) | undefined
-}
-
-function notifyUnreadable(err: unknown, t: TFunction): void {
-  notify.error(err instanceof Error ? err : t('advancedQuery.savedViews.loadError'))
+  /** Called once *New query* has emptied the builder. */
+  onNew?: (() => void) | undefined
 }
 
 /** The *Copy as query block* row, off with its reason for a view that fits in no block. */
@@ -122,9 +120,9 @@ function CopyAsBlockItem({
   )
 }
 
-export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.ReactElement {
+export function SavedViews({ spaceKey, spec, onLoad, onNew }: SavedViewsProps): React.ReactElement {
   const { t } = useTranslation()
-  const loadView = useAdvancedQueryStore((s) => s.loadView)
+  const startQuery = useAdvancedQueryStore((s) => s.startQuery)
   const setLoadedView = useAdvancedQueryStore((s) => s.setLoadedView)
   const loadedId = useAdvancedQueryStore((s) => s.viewBySpace[spaceKey])
   const { spaceId, views: all } = useSavedViews()
@@ -145,14 +143,7 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
   const handleDelete = useDeleteSavedView()
 
   const handleLoad = (view: SavedQueryView): void => {
-    try {
-      // The results show the loaded query; a toast would cover them.
-      loadView(spaceKey, parseQuerySpec(view.spec))
-      setLoadedView(spaceKey, view.id)
-      onLoad?.()
-    } catch (err) {
-      notifyUnreadable(err, t)
-    }
+    if (openSavedQuery(spaceKey, view, t)) onLoad?.()
   }
 
   const refusal = (name: string): UiCopy =>
@@ -217,6 +208,10 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
         views={views}
         activeView={activeView}
         onApply={handleLoad}
+        onNew={() => {
+          startQuery(spaceKey)
+          onNew?.()
+        }}
         onDelete={handleDelete}
         onSaveCurrentView={handleSave}
         changedView={changedView}

@@ -356,7 +356,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click: should show confirmation, NOT call purge_block
-    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good ./ })
     await user.click(purgeBtn)
 
     // After first click, confirmation dialog should appear
@@ -387,7 +387,7 @@ describe('TrashView', () => {
     ])
     render(<TrashView />)
 
-    const purges = await screen.findAllByRole('button', { name: /^Delete for good$/i })
+    const purges = await screen.findAllByRole('button', { name: /^Delete for good ./ })
     await user.click(purges[0] as HTMLElement)
     expect(screen.getByText('Delete “Call the plumber” for good?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -405,7 +405,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // Open the destructive purge confirmation.
-    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good ./ })
     await user.click(purgeBtn)
     expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
 
@@ -428,7 +428,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click: shows confirmation
-    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good ./ })
     await user.click(purgeBtn)
 
     expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
@@ -453,7 +453,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click shows confirmation
-    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good ./ })
     await user.click(purgeBtn)
 
     // Second click (Yes) executes purge
@@ -501,7 +501,7 @@ describe('TrashView', () => {
     expect(await screen.findByText('block B')).toBeInTheDocument()
 
     await user.click(
-      screen.getAllByRole('button', { name: /^Delete for good$/i })[0] as HTMLElement,
+      screen.getAllByRole('button', { name: /^Delete for good ./ })[0] as HTMLElement,
     )
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
@@ -890,7 +890,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click shows confirmation
-    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good ./ })
     await user.click(purgeBtn)
 
     // Second click (Yes) triggers purge which fails
@@ -1032,7 +1032,7 @@ describe('TrashView', () => {
 
     render(<TrashView />)
 
-    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good ./ })
     await user.click(purgeBtn)
 
     const yesBtn = screen.getByRole('button', { name: 'Delete for good' })

@@ -1,6 +1,9 @@
 //! Property keys and lines: the reserved keys, the key fold, and reading and writing `key:: value`
 //! lines and their lists.
 
+use super::*;
+use agaric_store::op::is_valid_property_key;
+
 /// Internal/system-managed property keys that the markdown exporter
 /// deliberately strips from the YAML frontmatter
 /// (`export_page_markdown_inner`). The import path filters the same
@@ -83,31 +86,32 @@ pub(super) fn is_reserved_line_key(key: &str) -> bool {
         .any(|reserved| fold_property_key(reserved) == folded)
 }
 
-/// I-Core-10: matches the same alphabet that `op::validate_set_property`
-/// enforces — `^[A-Za-z0-9_-]{1,64}$`. Used by the Logseq markdown property
-/// parser to discriminate true `key:: value` lines from free-form content
-/// that happens to contain `:: ` (URLs, narrative prose, etc.).
-pub(super) fn is_property_key(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
-        && s.chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
-
 /// The key and value of a `key:: value` line: `::` followed by a space or a
-/// tab (Logseq users write either) after a valid `is_property_key`, so a
+/// tab (Logseq users write either) after a property's key, so a
 /// `::` mid-sentence (`std::vector`) is content, or `::` followed by nothing
 /// but spaces and tabs, the value left empty. Any other
 /// whitespace after `::`, a no-break space, is no separator, else `key::` and
-/// one would read as empty here and as text once a ` ^ID` follows it.
-pub fn split_property_line(line: &str) -> Option<(&str, &str)> {
+/// one would read as empty here and as text once a ` ^ID` follows it. A key
+/// beyond a to z is one of `names`, in the spelling they have; under any other
+/// the line is text.
+pub fn split_property_line<'a>(
+    line: &'a str,
+    names: &'a PropertyNames,
+) -> Option<(&'a str, &'a str)> {
+    let (key, value) = split_key_line(line)?;
+    Some((names.key(key)?, value))
+}
+
+/// The trimmed key and the value of a line [`split_property_line`] would read
+/// as a property were its key one.
+fn split_key_line(line: &str) -> Option<(&str, &str)> {
     let (key, rest) = line.split_once("::")?;
     let value = if rest.trim_start_matches([' ', '\t']).is_empty() {
         ""
     } else {
         rest.strip_prefix([' ', '\t'])?
     };
-    is_property_key(key.trim()).then_some((key, value))
+    Some((key.trim(), value))
 }
 
 /// A `key:: value` line's value as every reader reads it: one in double
@@ -201,9 +205,21 @@ pub fn write_property_list(items: &[String]) -> String {
     written.collect::<Vec<_>>().join(", ")
 }
 
-/// `true` when `line` matches the `key:: value` property shape
-/// ([`split_property_line`]), an empty value included, the shape
-/// [`continuation_line_is_ambiguous`] escapes and the un-escape reverses.
+/// Whether `line` is a `key:: value` line under any key a property can have,
+/// an empty value included: the lines whose escape the reader removes.
 pub(super) fn line_is_property_shaped(line: &str) -> bool {
-    split_property_line(line).is_some()
+    split_key_line(line).is_some_and(|(key, _)| is_valid_property_key(key))
+}
+
+/// Whether a writer escapes `body`, a line of text less its leading
+/// backslashes, for reading as a property: one of `names` reads as one, and
+/// text that was `escaped` already would lose a backslash. The rest stays as
+/// typed, so `Größe:: 5` gains no backslash in a space with no such property.
+/// `names` is `None` for the reader's own question, whether an escape is one,
+/// which no space decides: a file is read back in any.
+pub(super) fn reads_as_property(body: &str, escaped: bool, names: Option<&PropertyNames>) -> bool {
+    match names {
+        Some(names) if !escaped => split_property_line(body, names).is_some(),
+        _ => line_is_property_shaped(body),
+    }
 }

@@ -24,13 +24,15 @@ use agaric_engine::block_ops::{
 use agaric_store::cache::TAG_REF_RE;
 use agaric_store::op::{
     AddTagPayload, CreateBlockPayload, PropertyList, PropertyListItem, PropertyValueFields,
-    RemoveTagPayload, TAG_DEFAULT_TODAY,
+    RemoveTagPayload, TAG_DEFAULT_TODAY, is_plain_property_key,
 };
+use agaric_store::property_names::PropertyNames;
 
 /// Commit `tx` once every block it tagged holds its tags' defaults: for each
 /// key such a tag, or one its name nests under, both lists and gives a
 /// default, where the block holds no value under it. The nearest tag's default
-/// is the one written. A default its key's type no longer takes is left out.
+/// is the one written. A default its key's type no longer takes is left out,
+/// and one under a name its space does not have.
 ///
 /// # Errors
 ///
@@ -77,6 +79,14 @@ async fn write_defaults(
     }
     let mut declarations: HashMap<(String, String), Option<PropertyDeclaration>> = HashMap::new();
     for write in writes {
+        if !is_plain_property_key(&write.key)
+            && !PropertyNames::of_space(tx, Some(&write.space_id))
+                .await?
+                .holds(&write.key)
+        {
+            tracing::debug!(key = %write.key, "a tag's default names no property of its space");
+            continue;
+        }
         let slot = (write.space_id, write.key);
         if !declarations.contains_key(&slot) {
             let found = property_declaration(tx, Some(&slot.0), &slot.1).await?;
