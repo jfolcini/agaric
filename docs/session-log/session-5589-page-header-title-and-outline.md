@@ -1,4 +1,4 @@
-# Session 5588 — page header, title and outline
+# Session 5589 — page header, title and outline
 
 Asked: #8052, its second heading, but for the outline as a guide beside the text, which is large.
 
