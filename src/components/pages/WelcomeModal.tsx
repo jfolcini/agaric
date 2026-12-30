@@ -131,16 +131,29 @@ async function ensureExamplePage(t: TFunction, touch: boolean): Promise<string> 
 /**
  * Put the caret in the last line of today's page. The journal does it itself
  * where the day has no line yet, but not for one it finds written on. A sheet
- * that an Android shortcut opened as the welcome closed keeps the focus.
+ * that an Android shortcut opened as the welcome closed keeps the focus, and a
+ * line that had the caret meanwhile may have been written and left by now. In a
+ * journal left by now, the line would open by itself at the next visit.
  */
 async function focusToday(): Promise<void> {
   const spaceId = useSpaceStore.getState().currentSpaceId
   if (spaceId == null) return
-  const scope = requireActiveScope(spaceId)
-  const page = unwrap(await commands.getJournalPageByDate(getTodayString(), scope))
-  if (page === null) return
-  const line = (await loadLines(page.id, spaceId)).findLast((b) => b.parent_id === page.id)
-  if (line && !isOverlayOpen()) useBlockStore.getState().setFocused(line.id)
+  let hadCaret = false
+  const stopWatching = useBlockStore.subscribe(({ focusedBlockId }) => {
+    hadCaret ||= focusedBlockId !== null
+  })
+  try {
+    const scope = requireActiveScope(spaceId)
+    const page = unwrap(await commands.getJournalPageByDate(getTodayString(), scope))
+    if (page === null) return
+    const line = (await loadLines(page.id, spaceId)).findLast((b) => b.parent_id === page.id)
+    const inJournal = useNavigationStore.getState().currentView === 'journal'
+    if (line && inJournal && !hadCaret && !isOverlayOpen()) {
+      useBlockStore.getState().setFocused(line.id)
+    }
+  } finally {
+    stopWatching()
+  }
 }
 
 interface WelcomeRowProps {
