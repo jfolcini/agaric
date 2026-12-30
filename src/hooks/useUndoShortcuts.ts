@@ -266,6 +266,15 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
     else if (direction === 'undo') void performPageRedo(pageId)
     else void performPageUndo(pageId)
   }
+  if (direction === 'undo' && step.changeType === 'delete_block' && step.block_id === pageId) {
+    // The delete closed the page: the way back to it is of more use than deleting it again.
+    const open = () => {
+      const { navigateToPage } = useTabsStore.getState()
+      navigateToPage(pageId, useResolveStore.getState().resolveTitle(pageId))
+    }
+    showMessage(message, translate('trash.openRestored'), open, stands)
+    return true
+  }
   const label = translate(direction === 'undo' ? 'action.redo' : 'action.undo')
   showMessage(message, label, goBack, stands)
   return true
