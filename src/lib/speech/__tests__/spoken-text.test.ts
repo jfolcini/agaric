@@ -235,6 +235,10 @@ describe('spokenUtterances — task state and properties', () => {
     expect(spoken('buy milk\ncontext:: home\neffort:: 2h')).toBe('buy milk')
   })
 
+  it('keeps a line under a name beyond a to z, which is text where the space lacks it', () => {
+    expect(spoken('Frage:: warum?\nÜbrigens:: so')).toBe('Übrigens:: so')
+  })
+
   it('keeps a line that only looks like a property', () => {
     expect(spoken('use std::vector here')).toBe('use std::vector here')
   })

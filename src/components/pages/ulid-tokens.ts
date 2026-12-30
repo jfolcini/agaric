@@ -38,8 +38,8 @@ const BRACKET_TOKEN_RE = new RegExp(
 )
 /** A property line (`split_property_line` in `import/properties.rs`) whose value is one ULID. */
 const PROPERTY_TOKEN_RE = new RegExp(
-  String.raw`^([ \t]*[A-Za-z0-9_-]{1,64}::[ \t]+)(${ULID})[ \t]*$`,
-  'gm',
+  String.raw`^([ \t]*[\p{L}\p{M}\p{N}_-]{1,64}::[ \t]+)(${ULID})[ \t]*$`,
+  'gmu',
 )
 
 /** The ULID tokens in `text`, in order. A token never spans a line break. */

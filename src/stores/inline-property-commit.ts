@@ -25,6 +25,8 @@ import {
   buildInlinePropertySetParams,
   type InlineSetPropertyParams,
   foldPropertyKey,
+  isInlinePropertyKey,
+  knownPropertyKey,
   type InlinePropertyLine,
   stripPropertyLines,
 } from '@/lib/inline-property-parse'
@@ -33,6 +35,7 @@ import { logger } from '@/lib/logger'
 import { notifyTagAdded } from '@/lib/name-change-bus'
 import { dashedTagName, type TagToken } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
+import { fetchPropertyKeysOnce } from '@/lib/property-keys-cache'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { invalidRepeatRuleMessage, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -94,6 +97,15 @@ async function resolveTypedKey(
   return { key: def.key, def }
 }
 
+/** Every property key `spaceId` declares or a live block of it holds a value under. */
+async function namesOf(spaceId: string): Promise<string[]> {
+  const [defs, held] = await Promise.all([
+    listAllPropertyDefs(spaceId),
+    fetchPropertyKeysOnce(spaceId),
+  ])
+  return [...defs.map((def) => def.key), ...held]
+}
+
 /**
  * Bump and return the block's flush token. Call synchronously at the start of
  * every save of its content; async flows keep the value for their stale check,
@@ -140,13 +152,21 @@ export async function commitInlineProperties(opts: {
   // generic toast because it says what to fix in the line left on screen.
   let repeatReason: UiCopy | null = null
   let defs: Promise<PropertyDefinition[]> | undefined
-  const resolveKey = async (typed: string) =>
-    spaceId === null
-      ? { key: typed, def: null }
-      : resolveTypedKey(typed, spaceId, () => (defs ??= listAllPropertyDefs(spaceId)))
+  let names: Promise<string[]> | undefined
+  /** The key a line names; null for a name beyond a to z the space has not, whose line is text. */
+  const resolveKey = async (typed: string) => {
+    if (spaceId === null) return isInlinePropertyKey(typed) ? { key: typed, def: null } : null
+    const named = isInlinePropertyKey(typed)
+      ? typed
+      : knownPropertyKey(typed, await (names ??= namesOf(spaceId)))
+    if (named === null) return null
+    return resolveTypedKey(named, spaceId, () => (defs ??= listAllPropertyDefs(spaceId)))
+  }
   for (const prop of inlineProps) {
     try {
-      const { key, def } = await resolveKey(prop.key)
+      const named = await resolveKey(prop.key)
+      if (named === null) continue
+      const { key, def } = named
       const params = buildInlinePropertySetParams(blockId, key, prop.value, def)
       if (params === null) {
         keptAsText.push(`${prop.key}:: ${prop.value}`)

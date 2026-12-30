@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { PageBuffer, PageSourceReport } from '@/lib/bindings'
 import { clearMock, id, setSpace } from '@/lib/tauri-mock/__tests__/mock-store-helpers'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, makeBlock, opLog, properties } from '@/lib/tauri-mock/seed'
+import { blocks, makeBlock, opLog, properties, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 
 interface TreeBlock {
   id?: string
@@ -26,6 +26,7 @@ interface TreeBlock {
 }
 
 interface Vectors {
+  names: string[]
   cases: Array<{ name: string; tree: TreeBlock[]; text: string; lineIds: Array<string | null> }>
   typed: Array<{ name: string; tree: TreeBlock[]; text: string }>
 }
@@ -127,6 +128,9 @@ describe('the mock in the Document dialect (#5691)', () => {
     clearMock()
     blocks.set(PAGE, makeBlock(PAGE, 'page', 'Home', null, 1))
     setSpace(PAGE, SPACE)
+    for (const key of vectors.names) {
+      spacePropertyDefs(SPACE).set(key, { key, value_type: 'text', options: null })
+    }
   })
 
   it.each(vectors.cases.map((row) => [row.name, row] as const))(

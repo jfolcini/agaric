@@ -17,10 +17,11 @@
  *   - A line is a property line when, after trimming, it splits at the FIRST
  *     `::` followed by a space or a tab into a valid key and a non-empty
  *     value (`split_property_line` in `import/properties.rs`).
- *   - Keys match the same alphabet `op::validate_set_property` enforces:
- *     `^[A-Za-z0-9_-]{1,64}$` (see `is_property_key` in `import/properties.rs`). Free-form
- *     text containing `:: ` mid-sentence (URLs, prose, `std::vector`) never
- *     matches because the LHS is not a valid key or there is no separator.
+ *   - Keys match the alphabet `op::validate_set_property` enforces
+ *     ({@link isPropertyKeyShaped}); a line under a name beyond a to z is a
+ *     property's only where the space has the name, which the commit checks.
+ *     Free-form text containing `:: ` mid-sentence (URLs, prose, `std::vector`)
+ *     never matches because the LHS is not a valid key or there is no separator.
  *   - `key::` / `key:: ` with no value is NOT a property line — the text
  *     stays literal, as import and paste read it (only Edit as Markdown reads
  *     it as clearing the property). There is no explicit
@@ -104,19 +105,41 @@ export const FOLDED_RESERVED_KEYS: ReadonlySet<string> = new Set(
 )
 
 /**
- * Same key alphabet as `is_property_key` in `import/properties.rs` and
- * `op::validate_set_property` in agaric-store: 1–64 chars of
- * `[A-Za-z0-9_-]`.
+ * `is_plain_property_key` in agaric-store: 1–64 chars of `[A-Za-z0-9_-]`, the
+ * names a property can be made under.
  */
 export function isInlinePropertyKey(key: string): boolean {
   return /^[A-Za-z0-9_-]{1,64}$/.test(key)
 }
 
+/** `is_valid_property_key` in agaric-store: the names a space can have, of any alphabet. */
+export function isPropertyKeyShaped(key: string): boolean {
+  return /^[\p{Alphabetic}\p{N}\p{M}_-]{1,64}$/u.test(key)
+}
+
+/** A name a space can have and no property can be made under: one beyond a to z. */
+export function isBeyondPlainKey(key: string): boolean {
+  return isPropertyKeyShaped(key) && !isInlinePropertyKey(key)
+}
+
+/**
+ * `PropertyNames::key` in agaric-store: the property key `typed` names, itself
+ * for a plain one, and for any other the spelling of it in `names`, a space's,
+ * in either Unicode form; null for one not there.
+ */
+export function knownPropertyKey(typed: string, names: readonly string[]): string | null {
+  if (isInlinePropertyKey(typed) || names.includes(typed)) return typed
+  const form = typed.normalize('NFC')
+  return names.find((name) => name.normalize('NFC') === form) ?? null
+}
+
 /**
  * The one of `keys` that `typed` names: the one spelled so, else the only one it
  * folds to ({@link foldPropertyKey}), as `Due-Date` names `due_date`; else `typed`.
+ * A name beyond a to z is matched as {@link knownPropertyKey} does.
  */
 export function knownSpelling(typed: string, keys: readonly string[]): string {
+  if (!isInlinePropertyKey(typed)) return knownPropertyKey(typed, keys) ?? typed
   const folded = foldPropertyKey(typed)
   const alike = new Set(keys.filter((key) => foldPropertyKey(key) === folded))
   return alike.size === 1 ? ([...alike][0] as string) : typed
@@ -190,7 +213,7 @@ export function parseInlineProperties(content: string): InlinePropertyLine[] {
     // `key::` (no separator at all) and is rejected by the `sepIndex === -1`
     // check above instead; see the "rejects an empty value" test.
     const value = trimmed.slice(sepIndex + 3).trim()
-    if (!isInlinePropertyKey(key)) continue
+    if (!isPropertyKeyShaped(key)) continue
     if (FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))) continue
     result.push({ key, value, lineIndex })
   }

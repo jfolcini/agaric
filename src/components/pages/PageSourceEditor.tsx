@@ -565,6 +565,7 @@ export function PageSourceEditor({
                 ref={bufferRef}
                 pageId={pageId}
                 initial={opened.initial}
+                propertyNames={opened.base.property_names}
                 openAt={openAt}
                 pageIds={opened.page.lineIds}
                 readOnly={saving}
@@ -587,7 +588,7 @@ export function PageSourceEditor({
         <TabsContent value="preview">
           {shown !== null && (
             <Suspense fallback={loading}>
-              <LazyPageSourcePreview lines={shown} />
+              <LazyPageSourcePreview lines={shown} propertyNames={opened.base.property_names} />
             </Suspense>
           )}
         </TabsContent>

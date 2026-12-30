@@ -50,7 +50,14 @@ export interface SourceLines {
   lineIds: Array<string | null>
 }
 
-const SourceDocument = Node.create({ name: 'doc', topNode: true, content: 'line+' })
+const SourceDocument = Node.create({
+  name: 'doc',
+  topNode: true,
+  content: 'line+',
+  addAttributes() {
+    return { propertyNames: { default: [] } }
+  },
+})
 
 const SourceLine = Node.create({
   name: 'line',
@@ -76,10 +83,17 @@ const SourceLine = Node.create({
   },
 })
 
-/** `lines` as the buffer's document: a line node per line of the text, under its id. */
-export function linesContent({ text, lineIds }: SourceLines): JSONContent {
+/**
+ * `lines` as the buffer's document: a line node per line of the text, under its id.
+ * `propertyNames` are the names beyond a to z of the page's space (`PageBuffer`).
+ */
+export function linesContent(
+  { text, lineIds }: SourceLines,
+  propertyNames: readonly string[] = [],
+): JSONContent {
   return {
     type: 'doc',
+    attrs: { propertyNames },
     content: text.split('\n').map((line, i) => {
       const node: JSONContent = { type: 'line', attrs: { blockId: lineIds[i] ?? null } }
       if (line !== '') node.content = [{ type: 'text', text: line }]
