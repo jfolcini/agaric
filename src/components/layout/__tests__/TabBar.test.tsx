@@ -9,6 +9,7 @@ import { TabBar } from '@/components/layout/TabBar'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
 import { resetTabIdCounter, selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 // `useIsMobile` and `useIsTouch` are mocked so each test can pin the device
 // without juggling `window.innerWidth` or matchMedia. The defaults (false)
@@ -339,6 +340,73 @@ describe('TabBar', () => {
 
       expect(fireEvent.mouseDown(tab, { button: 1 })).toBe(false)
       expect(fireEvent.mouseUp(tab, { button: 1 })).toBe(false)
+    })
+  })
+
+  describe('the menu of a tab, and the new-tab button', () => {
+    const page = (id: string) => ({ id, pageStack: [{ pageId: id, title: id }], label: id })
+
+    it('closes the tab, the others, or those to its right', async () => {
+      const user = userEvent.setup()
+      useTabsStore.setState({ tabs: ['A', 'B', 'C', 'D'].map(page), activeTabIndex: 0 })
+      render(
+        <main id="main-content" tabIndex={-1}>
+          <TabBar />
+        </main>,
+      )
+      const pick = async (tab: string, row: string) => {
+        await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('tab', { name: tab }) })
+        await user.click(await screen.findByRole('menuitem', { name: row }))
+      }
+      const tabs = () => useTabsStore.getState().tabs.map((tab) => tab.label)
+
+      await pick('B', 'Close tab')
+      await waitFor(() => expect(tabs()).toEqual(['A', 'C', 'D']))
+      await waitFor(() => expect(screen.getByRole('tab', { name: 'A' })).toHaveFocus())
+      await pick('C', 'Close tabs to the right')
+      await waitFor(() => expect(tabs()).toEqual(['A', 'C']))
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('tab', { name: 'C' }) })
+      expect((await screen.findAllByRole('menuitem')).map((row) => row.textContent)).toEqual([
+        'Close tab',
+        'Close other tabs',
+      ])
+      await user.click(screen.getByRole('menuitem', { name: 'Close other tabs' }))
+      await waitFor(() => expect(tabs()).toEqual(['C']))
+      // The strip has gone with the others.
+      await waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
+    })
+
+    it('closes the right tabs behind an empty one, which it does not show', async () => {
+      const user = userEvent.setup()
+      const empty = { id: '0', pageStack: [], label: '' }
+      useTabsStore.setState({ tabs: [empty, ...['A', 'B', 'C'].map(page)], activeTabIndex: 0 })
+      render(<TabBar />)
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('tab', { name: 'B' }) })
+      await user.click(await screen.findByRole('menuitem', { name: 'Close other tabs' }))
+      await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1))
+      expect(screen.getByRole('tab', { name: 'B' })).toBeVisible()
+
+      act(() => useTabsStore.getState().reopenClosedTab())
+      act(() => useTabsStore.getState().reopenClosedTab())
+      expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['A', 'B', 'C'])
+    })
+
+    it('scrolls sideways under the mouse wheel', () => {
+      useTabsStore.setState({ tabs: ['A', 'B'].map(page), activeTabIndex: 0 })
+      const { container } = render(<TabBar />)
+      const strip = container.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement
+      Object.defineProperty(strip, 'scrollWidth', { value: 900 })
+      fireEvent.wheel(strip, { deltaY: 120 })
+      expect(strip.scrollLeft).toBe(120)
+    })
+
+    it('opens the palette for a page in a new tab', async () => {
+      const user = userEvent.setup()
+      useTabsStore.setState({ tabs: ['A', 'B'].map(page), activeTabIndex: 0 })
+      render(<TabBar />)
+      await user.click(screen.getByRole('button', { name: 'New tab' }))
+      expect(useCommandPaletteStore.getState()).toMatchObject({ open: true, newTab: true })
+      act(() => useCommandPaletteStore.getState().close())
     })
   })
 

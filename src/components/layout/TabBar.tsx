@@ -17,6 +17,8 @@
  *
  * Implements ARIA tablist pattern with ArrowLeft/ArrowRight + Home/End
  * keyboard navigation using automatic activation (focus follows selection).
+ * A right click, or a hold on touch, offers to close it, the others, or those to
+ * its right; the + after the last tab opens what Ctrl+T does.
  * Dragging a tab, or Space, arrows, Space, moves it, as the sidebar's
  * bookmarks move (`reorder-dnd.ts`).
  *
@@ -30,11 +32,12 @@ import { closestCenter, DndContext, type DragEndEvent, type UniqueIdentifier } f
 import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cva } from 'class-variance-authority'
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, Plus, X } from 'lucide-react'
 import type React from 'react'
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MenuTarget, type TargetMenuItem } from '@/components/common/NewTabTarget'
 import { PageIcon } from '@/components/common/PageIcon'
 import { reorderAccessibility, useReorderSensors } from '@/components/layout/reorder-dnd'
 import type { TabSwitcherListProps } from '@/components/layout/TabSwitcherList'
@@ -43,6 +46,8 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { openNewTab } from '@/hooks/useAppKeyboardShortcuts'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -52,6 +57,7 @@ import { formatJournalTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { getPageDisplayName } from '@/lib/page-display'
 import { cn } from '@/lib/utils'
+import { wheelScrollsSideways } from '@/lib/wheel-scroll'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import {
@@ -130,6 +136,7 @@ interface SortableTabProps {
   onClick: (e: React.MouseEvent) => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onClose: () => void
+  menu: readonly TargetMenuItem[]
 }
 
 /**
@@ -149,6 +156,7 @@ function SortableTab({
   onClick,
   onKeyDown,
   onClose,
+  menu,
 }: SortableTabProps): React.ReactElement {
   const { attributes, listeners, node, setNodeRef, transform, transition, isDragging } =
     useSortable({ id })
@@ -160,48 +168,50 @@ function SortableTab({
   }, [isActive, node])
 
   return (
-    <button
-      ref={(el) => {
-        setNodeRef(el)
-        buttonRef(el)
-      }}
-      type="button"
-      {...attributes}
-      role="tab"
-      tabIndex={isTabStop ? 0 : -1}
-      // A tab announces itself as a tab, not as dnd-kit's "sortable".
-      aria-roledescription={undefined}
-      // dnd-kit marks a dragged button `aria-pressed`, which a tab does not take.
-      aria-pressed={undefined}
-      aria-selected={isActive}
-      data-elsewhere={state === 'elsewhere' ? '' : undefined}
-      // Along the strip only: it clips anything above or below it.
-      style={{
-        transform: CSS.Translate.toString(transform && { ...transform, y: 0 }),
-        transition,
-        width: heldWidth,
-      }}
-      className={cn(tabVariants({ state }), isDragging && 'z-10', heldWidth && 'shrink-0')}
-      {...listeners}
-      {...delegatedMiddleClickProps(() => onClose)}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        listeners?.['onKeyDown']?.(e)
-        if (!isDragging && !e.defaultPrevented) onKeyDown(e)
-      }}
-    >
-      {pageId && <PageIcon pageId={pageId} />}
-      <TruncatedText className="mr-1" text={fullPath}>
-        {label}
-      </TruncatedText>
-      <span
-        data-tab-close=""
-        className="ml-auto rounded-sm hover:bg-destructive/20 p-0.5 inline-flex coarse:-me-2 coarse:p-2.5"
-        aria-hidden="true"
+    <MenuTarget rows={menu} onRelease>
+      <button
+        ref={(el) => {
+          setNodeRef(el)
+          buttonRef(el)
+        }}
+        type="button"
+        {...attributes}
+        role="tab"
+        tabIndex={isTabStop ? 0 : -1}
+        // A tab announces itself as a tab, not as dnd-kit's "sortable".
+        aria-roledescription={undefined}
+        // dnd-kit marks a dragged button `aria-pressed`, which a tab does not take.
+        aria-pressed={undefined}
+        aria-selected={isActive}
+        data-elsewhere={state === 'elsewhere' ? '' : undefined}
+        // Along the strip only: it clips anything above or below it.
+        style={{
+          transform: CSS.Translate.toString(transform && { ...transform, y: 0 }),
+          transition,
+          width: heldWidth,
+        }}
+        className={cn(tabVariants({ state }), isDragging && 'z-10', heldWidth && 'shrink-0')}
+        {...listeners}
+        {...delegatedMiddleClickProps(() => onClose)}
+        onClick={onClick}
+        onKeyDown={(e) => {
+          listeners?.['onKeyDown']?.(e)
+          if (!isDragging && !e.defaultPrevented) onKeyDown(e)
+        }}
       >
-        <X className="size-3" />
-      </span>
-    </button>
+        {pageId && <PageIcon pageId={pageId} />}
+        <TruncatedText className="mr-1" text={fullPath}>
+          {label}
+        </TruncatedText>
+        <span
+          data-tab-close=""
+          className="ml-auto rounded-sm hover:bg-destructive/20 p-0.5 inline-flex coarse:-me-2 coarse:p-2.5"
+          aria-hidden="true"
+        >
+          <X className="size-3" />
+        </span>
+      </button>
+    </MenuTarget>
   )
 }
 
@@ -235,6 +245,7 @@ export function TabBar(): React.ReactElement | null {
   const store = useTabsStore.getState()
   const switchTab = (i: number) => store.switchTab(i + hidden)
   const closeTab = (i: number) => store.closeTab(i + hidden)
+  const closeOtherTabs = (i: number, which?: 'right') => store.closeOtherTabs(i + hidden, which)
   const sensors = useReorderSensors()
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -267,8 +278,10 @@ export function TabBar(): React.ReactElement | null {
     if (strip === null) return
     const resized = new ResizeObserver(() => showActiveTab())
     resized.observe(strip)
+    const stopWheel = wheelScrollsSideways(strip)
     return () => {
       resized.disconnect()
+      stopWheel()
       setHeld(NOTHING_HELD)
     }
   }, [strip])
@@ -298,6 +311,17 @@ export function TabBar(): React.ReactElement | null {
     closeTab(i)
   }
 
+  /** Close a tab by its key or its menu, which leaves the focus on the strip. */
+  function closeAndStay(close: () => void) {
+    close()
+    requestAnimationFrame(() => {
+      if (!focusIsFree()) return
+      // One tab has no strip.
+      const tab = tabRefs.current[useTabsStore.getState().activeTabIndex - hidden]
+      ;(tab ?? document.getElementById('main-content'))?.focus()
+    })
+  }
+
   function handleTabClick(i: number, e: React.MouseEvent) {
     // Check if the click was on the close icon (data-close attribute)
     const target = e.target as HTMLElement
@@ -316,7 +340,7 @@ export function TabBar(): React.ReactElement | null {
       .map((k) => k.trim().toLowerCase())
     if (closeKeys.includes(e.key.toLowerCase())) {
       e.preventDefault()
-      closeTab(i)
+      closeAndStay(() => closeTab(i))
       return
     }
 
@@ -365,7 +389,7 @@ export function TabBar(): React.ReactElement | null {
       </div>
       <ScrollArea
         orientation="horizontal"
-        className="min-w-0 flex-1"
+        className="min-w-0"
         viewportProps={SCROLL_ONLY_WHEN_WIDER}
         viewportRef={setStrip}
         onPointerLeave={() => setHeld(NOTHING_HELD)}
@@ -383,7 +407,7 @@ export function TabBar(): React.ReactElement | null {
             <div
               role="tablist"
               aria-label={t('tabs.tabList')}
-              className="flex items-end gap-1 border-b border-border pr-(--pane-gutter) pt-1 min-w-0"
+              className="flex items-end gap-1 border-b border-border pt-1 min-w-0"
               style={{ minWidth: held.strip }}
             >
               {tabs.map((tab, i) => {
@@ -409,6 +433,21 @@ export function TabBar(): React.ReactElement | null {
                     onKeyDown={(e) => handleTabKeyDown(i, e)}
                     heldWidth={held.tabs[tab.id]}
                     onClose={() => closeUnderPointer(i)}
+                    menu={[
+                      { label: t('tabs.close'), onSelect: () => closeAndStay(() => closeTab(i)) },
+                      {
+                        label: t('tabs.closeOthers'),
+                        onSelect: () => closeAndStay(() => closeOtherTabs(i)),
+                      },
+                      ...(i < tabs.length - 1
+                        ? [
+                            {
+                              label: t('tabs.closeToTheRight'),
+                              onSelect: () => closeAndStay(() => closeOtherTabs(i, 'right')),
+                            },
+                          ]
+                        : []),
+                    ]}
                   />
                 )
               })}
@@ -416,6 +455,19 @@ export function TabBar(): React.ReactElement | null {
           </SortableContext>
         </DndContext>
       </ScrollArea>
+      <div className="flex shrink-0 grow border-b border-border pr-(--pane-gutter) pt-1">
+        <IconButton
+          variant="ghost"
+          size="icon-xs"
+          ariaLabel={t('tabs.new')}
+          tooltip={t('tabs.new')}
+          shortcut={getShortcutKeys('openInNewTab')}
+          className="ml-1 shrink-0 self-center focus-visible:-outline-offset-3"
+          onClick={openNewTab}
+        >
+          <Plus />
+        </IconButton>
+      </div>
     </div>
   )
 }

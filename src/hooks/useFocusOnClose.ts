@@ -1,6 +1,8 @@
 import type { TiptapEditorHTMLElement } from '@tiptap/react'
 import { useEffect, useEffectEvent } from 'react'
 
+import { focusEndOf } from '@/lib/page-title-focus'
+
 /** Whether nothing has the focus, or only an overlay that is playing its exit. */
 export function focusIsFree(): boolean {
   const active = document.activeElement
@@ -19,6 +21,8 @@ export function focusIsFree(): boolean {
 export function giveFocusTo(element: HTMLElement): void {
   const { editor } = element as TiptapEditorHTMLElement
   if (editor && !editor.isDestroyed) editor.view.focus()
+  // The browser puts the caret of a page's title at its start.
+  else if (element.matches('h1 [role="textbox"]')) focusEndOf(element)
   else element.focus({ preventScroll: true })
 }
 

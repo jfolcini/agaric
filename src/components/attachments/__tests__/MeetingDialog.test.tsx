@@ -272,7 +272,19 @@ describe('MeetingDialog', () => {
     )
 
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
-    await user.upload(screen.getByLabelText(t('meeting.summaryFileLabel')), file('recap.txt', [83]))
+    const field = screen.getByLabelText<HTMLInputElement>(t('meeting.summaryFileLabel'))
+    const openChooser = vi.spyOn(field, 'click')
+    await user.click(screen.getByRole('button', { name: t('meeting.chooseSummary') }))
+    expect(openChooser).toHaveBeenCalledOnce()
+    await user.upload(field, file('wrong.txt', [82]))
+    await user.click(
+      screen.getByRole('button', { name: t('meeting.removeFile', { filename: 'wrong.txt' }) }),
+    )
+    expect(screen.getByRole('button', { name: t('meeting.chooseSummary') })).toHaveFocus()
+    await user.upload(field, file('recap.txt', [83]))
+    expect(screen.getByRole('button', { name: 'recap.txt' })).toHaveAccessibleDescription(
+      t('meeting.summaryFileLabel'),
+    )
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())

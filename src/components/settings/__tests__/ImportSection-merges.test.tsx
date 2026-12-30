@@ -52,6 +52,7 @@ beforeEach(() => {
   })
   stubInvoke(vi.mocked(invoke), {
     list_import_merges: (args) => listImportMerges(args),
+    list_all_pages_in_space: () => [],
     list_all_tags_in_space: () => [],
     batch_resolve: () => [],
   })
