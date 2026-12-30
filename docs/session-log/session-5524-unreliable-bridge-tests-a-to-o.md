@@ -1,4 +1,4 @@
-# Session 5501 — the unreliable bridge tests, a to o
+# Session 5524 — the unreliable bridge tests, a to o
 
 The share: every spec on `REAL_BACKEND_SPECS` whose name begins with a to o. Each was read for waits that do not wait for what they need, and the whole share was run with the processor busy, in several workers, with every backend answer held for 300 ms (`E2E_LATE_ANSWERS`) and every frame for 80 ms (`E2E_LATE_FRAMES`). The slow tests of the same share are a pull request of their own.
 
