@@ -24,6 +24,8 @@ const appWindow = vi.hoisted(() => ({
   setFocus: vi.fn(async () => {}),
   hide: vi.fn(async () => {}),
   minimize: vi.fn(async () => {}),
+  outerPosition: vi.fn(async () => ({ x: 40, y: 30 })),
+  setPosition: vi.fn(async (_at: unknown) => {}),
 }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }))
 
@@ -224,7 +226,7 @@ describe('useQuickCaptureShortcut', () => {
   it.each([
     { was: 'hidden', minimized: false, visible: false, back: ['hide'] },
     { was: 'minimized', minimized: true, visible: true, back: ['minimize'] },
-    { was: 'minimized and hidden', minimized: true, visible: false, back: ['hide'] },
+    { was: 'minimized on a Mac', minimized: true, visible: false, back: ['minimize'] },
     { was: 'on the screen', minimized: false, visible: true, back: [] },
   ])('puts a window that was $was back once the dialog closes', async (each) => {
     appWindow.isMinimized.mockResolvedValueOnce(each.minimized)
@@ -253,6 +255,47 @@ describe('useQuickCaptureShortcut', () => {
     rerender({ open: false })
     await flush()
     expect(wentAway()).toEqual([])
+  })
+
+  it('puts it back too when the dialog closes before the window has come forward', async () => {
+    appWindow.isMinimized.mockResolvedValueOnce(true)
+    let show = () => {}
+    appWindow.show.mockReturnValueOnce(new Promise<void>((resolve) => (show = resolve)))
+    const { rerender } = renderHook(({ open }) => useQuickCaptureShortcut(open, vi.fn()), {
+      initialProps: { open: false },
+    })
+    await flush()
+    const press = mockedRegister.mock.calls[0]?.[1] as () => void
+    press()
+    rerender({ open: true })
+    rerender({ open: false })
+    await vi.waitFor(() => expect(appWindow.show).toHaveBeenCalledTimes(1))
+    expect(appWindow.minimize).not.toHaveBeenCalled()
+    show()
+    await vi.waitFor(() => expect(appWindow.minimize).toHaveBeenCalledTimes(1))
+  })
+
+  it('on Linux it keeps its place, which X11 forgets for a hidden window', async () => {
+    const linux = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 Safari/605.1.15')
+    try {
+      appWindow.isVisible.mockResolvedValueOnce(false)
+      const { rerender } = renderHook(({ open }) => useQuickCaptureShortcut(open, vi.fn()), {
+        initialProps: { open: false },
+      })
+      await flush()
+      const press = mockedRegister.mock.calls[0]?.[1] as () => void
+      press()
+      rerender({ open: true })
+      rerender({ open: false })
+      await vi.waitFor(() => expect(appWindow.setPosition.mock.calls).toEqual([[{ x: 40, y: 30 }]]))
+      expect(appWindow.hide.mock.invocationCallOrder[0]).toBeLessThan(
+        appWindow.setPosition.mock.invocationCallOrder[0] as number,
+      )
+    } finally {
+      linux.mockRestore()
+    }
   })
 
   it('does NOT open the dialog when the handler fires after unmount', async () => {

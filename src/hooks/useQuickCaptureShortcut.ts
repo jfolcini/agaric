@@ -31,7 +31,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { matchesKeys } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
-import { isMobilePlatform } from '@/lib/platform'
+import { isMobilePlatform, isWebKitGtk } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
 import {
   acceleratorToKeys,
@@ -59,8 +59,19 @@ async function bringForward(): Promise<Away | null> {
   await w
     .setFocus()
     .catch((err) => logger.warn('App', 'window operation failed', { op: 'setFocus' }, err))
-  if (!isVisible) return 'hide'
-  return isMinimized ? 'minimize' : null
+  // A Mac calls a minimized window not visible.
+  if (isMinimized) return 'minimize'
+  return isVisible ? null : 'hide'
+}
+
+async function sendAway(how: Away): Promise<void> {
+  const w = await appWindow()
+  if (how === 'minimize' || !isWebKitGtk()) return w[how]()
+  // As `hide_window` in tray.rs: an X11 window manager places a window that comes back as a new
+  // one, unless it asks for its place.
+  const place = await w.outerPosition()
+  await w.hide()
+  await w.setPosition(place)
 }
 
 export function useQuickCaptureShortcut(
@@ -78,14 +89,17 @@ export function useQuickCaptureShortcut(
   // mount-unmount-mount of the same fiber, so the chain spans the remount.
   const opChain = useRef<Promise<void>>(Promise.resolve())
 
-  const cameFrom = useRef<Away | null>(null)
+  // A promise, because the dialog can close before the window has come forward.
+  const cameFrom = useRef<Promise<Away | null> | null>(null)
   useEffect(() => {
-    const away = cameFrom.current
-    if (quickCaptureOpen || away === null) return
+    const from = cameFrom.current
+    if (quickCaptureOpen || from === null) return
     cameFrom.current = null
-    appWindow()
-      .then((w) => w[away]())
-      .catch((err: unknown) => logger.warn('App', 'window operation failed', { op: away }, err))
+    from
+      .then((away) => away && sendAway(away))
+      .catch((err: unknown) =>
+        logger.warn('App', 'window operation failed', { op: 'sendAway' }, err),
+      )
   }, [quickCaptureOpen])
 
   // Storage-event listener that updates the chord state, kept in its
@@ -128,13 +142,12 @@ export function useQuickCaptureShortcut(
       // Best-effort window focus. The IPC failures here are non-fatal —
       // the dialog still opens; only the visibility / focus state may
       // be wrong if the user already closed the window manually.
-      bringForward().then(
-        (away) => {
-          // Pressed again with the dialog open, it finds the window on the screen.
-          cameFrom.current ??= away
-        },
-        (err: unknown) => logger.warn('App', 'quick-capture window focus failed', undefined, err),
-      )
+      const from = bringForward().catch((err: unknown) => {
+        logger.warn('App', 'quick-capture window focus failed', undefined, err)
+        return null
+      })
+      // Pressed again with the dialog open, it finds the window on the screen.
+      cameFrom.current ??= from
       if (active) setQuickCaptureOpen(true)
     }
 

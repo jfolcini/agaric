@@ -35,7 +35,7 @@ const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
 const SHEET_GROUND =
-  '[data-slot="sheet-content"], [data-slot="sheet-header"], [data-slot="sheet-footer"]'
+  '[data-slot="sheet-content"], [data-slot="sheet-header"], [data-slot="sheet-footer"], [data-slot="scroll-area-viewport"]'
 
 // What closes the sheet.
 const SheetCloseContext = createContext<() => void>(() => {})

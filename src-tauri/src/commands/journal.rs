@@ -516,12 +516,12 @@ fn expand_tokens(
 ///
 /// Resolves today's journal page in `space_id` (creating it, journal
 /// template included, if it doesn't exist via [`today_journal_inner`]) and
-/// appends `content` at its end, read as a paste reads text
+/// adds `content` at its end, above a blank last line, read as a paste reads text
 /// ([`append_markdown_inner`]): each list item and paragraph is a block, a
 /// checkbox a task state, and a `#tag` or `[[page]]` a link. Used by the
 /// global-shortcut quick-capture flow: the user fires the OS hotkey from
 /// anywhere, types into a small modal, and the captured text lands at the
-/// bottom of today's journal in the active space — no navigation, no clicks.
+/// end of today's journal in the active space — no navigation, no clicks.
 ///
 /// The day is committed on its own, so an undo of the capture leaves it:
 /// something else can be on it by then.
@@ -559,10 +559,13 @@ pub async fn quick_capture_block_inner(
     Ok(JournalCapture { page, appended })
 }
 
-/// Where the last line of `page` is among its lines, if nothing is on it. A
-/// capture goes above that line and leaves it alone: it may be open in the
+/// Where the last line of `page` is among its lines, if nothing is on it. What
+/// is added to a day goes above that line and leaves it alone: it may be open in the
 /// editor, whose save would replace what was written into it.
-async fn blank_last_line(pool: &SqlitePool, page: &BlockId) -> Result<Option<i64>, AppError> {
+pub(crate) async fn blank_last_line(
+    executor: impl sqlx::SqliteExecutor<'_>,
+    page: &BlockId,
+) -> Result<Option<i64>, AppError> {
     let page = page.as_str();
     Ok(sqlx::query_scalar!(
         r#"SELECT (SELECT COUNT(*) FROM blocks s
@@ -576,7 +579,7 @@ async fn blank_last_line(pool: &SqlitePool, page: &BlockId) -> Result<Option<i64
              AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = l.id)"#,
         page,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?)
 }
 
@@ -635,8 +638,8 @@ pub struct JournalCapture {
     pub appended: PastedBlocks,
 }
 
-/// Append the Markdown outline `markdown` at the end of the journal page for
-/// `date` in `space_id` (MCP `capture`), creating the day with its
+/// Add the Markdown outline `markdown` at the end of the journal page for
+/// `date`, above a blank last line, in `space_id` (MCP `capture`), creating the day with its
 /// journal template when it is missing. The day and the outline land in one
 /// transaction, so one undo of the returned ops reverts both.
 ///
@@ -661,13 +664,14 @@ pub async fn capture_to_journal_inner(
     let page =
         resolve_or_create_journal_page_in_tx(&mut tx, device_id, materializer, &date, space_id)
             .await?;
+    let slot = blank_last_line(&mut **tx, &page.id).await?;
     let (tx, appended) = Box::pin(crate::commands::pages::markdown::append_markdown_in_tx(
         tx,
         materializer,
         device_id,
         &page.id,
         markdown,
-        None,
+        slot,
     ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;

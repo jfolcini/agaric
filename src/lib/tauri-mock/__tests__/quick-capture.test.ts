@@ -120,5 +120,13 @@ describe('quick_capture_block', () => {
     capture('[ ]')
     capture('three')
     expect(lastTwo()).toEqual(['', 'three'])
+    dispatch('add_attachment_with_bytes', {
+      blockId: line('', SEED_IDS.PAGE_DAILY),
+      filename: 'a.txt',
+      mimeType: 'text/plain',
+      bytes: 'aGk=',
+    })
+    capture('four')
+    expect(lastTwo()).toEqual(['', 'four'])
   })
 })

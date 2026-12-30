@@ -816,6 +816,7 @@ async fn link_meeting_in_tx(
                 ),
             )
             .await?;
+            let slot = crate::commands::journal::blank_last_line(&mut ***tx, &journal.id).await?;
             let (block, op) = create_block_in_tx(
                 tx,
                 state,
@@ -823,7 +824,7 @@ async fn link_meeting_in_tx(
                 "content".into(),
                 page_link,
                 Some(journal.id.as_str().to_owned()),
-                None,
+                slot,
                 None,
             )
             .await?;

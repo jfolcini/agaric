@@ -339,6 +339,8 @@ async fn a_meeting_linked_from_a_journal_day_ends_that_day_5364() {
     let f = fixture().await;
     let journal = f.page("2031-03-14").await;
     f.block(&journal, "Morning").await;
+    // A line nobody wrote on stays the last one.
+    f.block(&journal, "").await;
 
     let meeting = f
         .add(request(new_meeting(
@@ -357,7 +359,11 @@ async fn a_meeting_linked_from_a_journal_day_ends_that_day_5364() {
         .collect();
     assert_eq!(
         contents,
-        vec!["Morning".to_owned(), format!("[[{}]]", meeting.page_id)]
+        vec![
+            "Morning".to_owned(),
+            format!("[[{}]]", meeting.page_id),
+            String::new()
+        ]
     );
 }
 

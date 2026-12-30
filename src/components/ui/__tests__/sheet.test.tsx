@@ -238,6 +238,7 @@ describe('a press between the parts of a sheet', () => {
           <SheetHeader>
             <SheetTitle>Note</SheetTitle>
           </SheetHeader>
+          <SheetBody>Text</SheetBody>
           <SheetFooter>
             <button type="button">Save</button>
           </SheetFooter>
@@ -250,7 +251,7 @@ describe('a press between the parts of a sheet', () => {
       if (part === null) throw new Error(selector)
       return fireEvent.mouseDown(part)
     }
-    for (const slot of ['sheet-content', 'sheet-header', 'sheet-footer'])
+    for (const slot of ['sheet-content', 'sheet-header', 'sheet-footer', 'scroll-area-viewport'])
       expect(takesFocus(`[data-slot="${slot}"]`), slot).toBe(false)
     expect(takesFocus('[data-slot="sheet-title"]')).toBe(true)
     expect(takesFocus('[data-slot="sheet-footer"] button')).toBe(true)

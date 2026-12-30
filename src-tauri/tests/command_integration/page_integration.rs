@@ -526,6 +526,25 @@ async fn quick_capture_block_goes_above_a_blank_last_line() {
     .unwrap();
     capture("five").await;
     assert_eq!(lines().await[7..], ["", "five"]);
+    let file_line = line("").await;
+    sqlx::query(
+        "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
+         VALUES ('FILE', ?, 'text/plain', 'a.txt', 1, 'attachments/a.txt', 0)",
+    )
+    .bind(file_line.id.as_str())
+    .execute(&pool)
+    .await
+    .unwrap();
+    capture("six").await;
+    assert_eq!(lines().await[9..], ["", "six"]);
+
+    // An agent's goes there too.
+    line("").await;
+    let today = chrono::Local::now().date_naive();
+    capture_to_journal_inner(&pool, DEV, &mat, &space, today, "seven")
+        .await
+        .unwrap();
+    assert_eq!(lines().await[11..], ["seven", ""]);
 
     mat.shutdown();
 }
