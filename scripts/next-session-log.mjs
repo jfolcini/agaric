@@ -21,8 +21,15 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import process from 'node:process'
 
-import { LOG_DIR, sessionNumberOf } from './check-session-log-pr-collision.mjs'
 import { errorMessage } from './lib/error-message.mjs'
+
+const LOG_DIR = 'docs/session-log'
+
+/** The session number of a log's path, null for any other path; `session-2563a-…` is 2563. */
+function sessionNumberOf(path) {
+  const m = /^docs\/session-log\/session-(\d+)[a-z]?-[^/\n]+\.md$/.exec(path)
+  return m === null ? null : Number(m[1])
+}
 
 /** One past the highest session number among `paths`; others are ignored. */
 export function nextFree(paths) {

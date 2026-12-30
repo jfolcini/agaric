@@ -25,7 +25,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlockRow, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import type { DayEntry } from '@/lib/date-utils'
+import { type DayEntry, getMaxJournalDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
 import { useJournalStore } from '@/stores/journal'
@@ -306,15 +306,53 @@ describe('MonthlyView', () => {
       expect(screen.getByTestId('monthly-cell-2025-01-08')).toHaveFocus()
     })
 
-    it('ArrowLeft from the first in-month day stays in-month (skips padding)', async () => {
+    it.each([
+      ['ArrowLeft', '2025-01-01', '2024-12-31'],
+      ['ArrowUp', '2025-01-03', '2024-12-27'],
+      ['ArrowRight', '2025-01-31', '2025-02-01'],
+      ['ArrowDown', '2025-01-28', '2025-02-04'],
+      ['PageUp', '2025-01-31', '2024-12-31'],
+      // February has no 31st.
+      ['PageDown', '2025-01-31', '2025-02-28'],
+    ])('%s from %s shows the month of %s, with that day in focus', async (key, from, to) => {
       const user = userEvent.setup()
       render(<MonthlyView makeDayEntry={makeDayEntry} />)
-      const jan1 = screen.getByTestId('monthly-cell-2025-01-01')
-      jan1.focus()
-      // Left of Jan 1 is Dec 31 (padding) then Dec 30 (padding) — no in-month
-      // cell to the left, so focus stays on Jan 1.
-      await user.keyboard('{ArrowLeft}')
-      expect(jan1).toHaveFocus()
+      act(() => screen.getByTestId(`monthly-cell-${from}`).focus())
+      await user.keyboard(`{${key}}`)
+      expect(format(useJournalStore.getState().currentDate, 'yyyy-MM')).toBe(to.slice(0, 7))
+      const day = screen.getByTestId(`monthly-cell-${to}`)
+      expect(day).toHaveFocus()
+      expect(day).toHaveAttribute('tabindex', '0')
+    })
+
+    it('keeps the focus for the day while its month is read, and takes none for a month paged to', async () => {
+      const user = userEvent.setup()
+      const { unmount } = render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      act(() => screen.getByTestId('monthly-cell-2025-01-31').focus())
+      await user.keyboard('{ArrowRight}')
+      unmount()
+      useJournalStore.setState({ currentDate: FEB_DATE })
+      expect(document.body).toHaveFocus()
+      const again = render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      act(() => {
+        useJournalStore.setState({ currentDate: FIXED_DATE })
+      })
+      expect(document.body).toHaveFocus()
+      again.unmount()
+    })
+
+    it.each([
+      ['PageUp', MIN_JOURNAL_DATE],
+      ['PageDown', getMaxJournalDate()],
+    ])('%s stays at the end of the journal', async (key, end) => {
+      const user = userEvent.setup()
+      useJournalStore.setState({ currentDate: end })
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      const day = screen.getByTestId(`monthly-cell-${format(end, 'yyyy-MM-dd')}`)
+      act(() => day.focus())
+      await user.keyboard(`{${key}}`)
+      expect(day).toHaveFocus()
+      expect(useJournalStore.getState().currentDate).toBe(end)
     })
 
     it('Home/End jump within the current week row', async () => {
@@ -422,6 +460,7 @@ describe('MonthlyView', () => {
 
   describe("a wide pane's words and tasks (#7592)", () => {
     const LINKED = '01ABCDEFGHJKLMNPQRSTUVWXYZ'
+    const PROJECTS = '01HZ0000000000000000PR0JCT'
     const reads = () =>
       vi
         .mocked(invoke)
@@ -467,6 +506,7 @@ describe('MonthlyView', () => {
             items: [
               makeBlockRow({
                 id: 'TASK',
+                page_id: PROJECTS,
                 content: `Call [[${LINKED}]]`,
                 todo_state: 'DOING',
                 due_date: '2025-01-14',
@@ -483,7 +523,10 @@ describe('MonthlyView', () => {
             has_more: false,
             total_count: null,
           }),
-          batch_resolve: () => [{ id: LINKED, title: 'Ana', block_type: 'page', deleted: false }],
+          batch_resolve: () => [
+            { id: LINKED, title: 'Ana', block_type: 'page', deleted: false },
+            { id: PROJECTS, title: 'Projects', block_type: 'page', deleted: false },
+          ],
         }),
       )
     })
@@ -517,6 +560,7 @@ describe('MonthlyView', () => {
             },
             text: 'Call Ana',
             late: true,
+            pageTitle: 'Projects',
           },
         ]),
       )
@@ -532,6 +576,7 @@ describe('MonthlyView', () => {
           },
           text: 'Untitled',
           late: false,
+          pageTitle: '',
         },
       ])
 

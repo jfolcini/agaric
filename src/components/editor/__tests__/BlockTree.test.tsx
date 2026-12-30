@@ -6527,6 +6527,38 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
   })
 
+  // A press on the sidebar takes the focus from the line only once the tree is gone.
+  describe('a blank block with the caret, on a page left for another view', () => {
+    async function leaveView(content: string): Promise<void> {
+      pageStore.setState({
+        blocks: [
+          makeBlock({ id: 'A', content: 'anchor', position: 0 }),
+          makeBlock({ id: 'B', content, position: 1 }),
+        ],
+        loading: false,
+      })
+      useBlockStore.setState({ focusedBlockId: 'B' })
+      mockActiveBlockId = 'B'
+      mockUnmountReturn = null
+      const { unmount } = renderBlockTree()
+      await act(async () => {
+        unmount()
+        useBlockStore.setState({ focusedBlockId: null })
+      })
+    }
+
+    it('is deleted', async () => {
+      await leaveView('')
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      expect(pageStore.getState().blocksById.has('B')).toBe(false)
+    })
+
+    it('stays with text in it', async () => {
+      await leaveView('kept')
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+    })
+  })
+
   it('does not delete on a window blur (alt-tab / tab switch)', async () => {
     const spy = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     try {

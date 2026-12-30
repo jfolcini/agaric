@@ -10,11 +10,18 @@
 
 import {
   addDays,
+  addMonths,
+  type Day,
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
   format,
+  isAfter,
+  isBefore,
   isSameMonth,
+  max,
+  min,
+  parseISO,
   startOfMonth,
   startOfWeek,
 } from 'date-fns'
@@ -34,7 +41,7 @@ import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { untitledOr } from '@/lib/block-title'
 import { getDateLocale } from '@/lib/date-locale'
-import type { DayEntry } from '@/lib/date-utils'
+import { type DayEntry, formatDate, getMaxJournalDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { firstLineText } from '@/lib/first-line-text'
 import { hasFindText } from '@/lib/in-page-find/block-text'
 import { cn } from '@/lib/utils'
@@ -55,10 +62,26 @@ interface MonthlyViewProps {
   makeDayEntry: (d: Date) => DayEntry
 }
 
+/** The day a key goes to: Home and End stay in the month, the others cross into the next. */
+const DAY_FOR: Record<string, (day: Date, weekStartsOn: Day) => Date> = {
+  ArrowRight: (day) => addDays(day, 1),
+  ArrowLeft: (day) => addDays(day, -1),
+  ArrowDown: (day) => addDays(day, 7),
+  ArrowUp: (day) => addDays(day, -7),
+  PageDown: (day) => addMonths(day, 1),
+  PageUp: (day) => addMonths(day, -1),
+  Home: (day, weekStartsOn) => max([startOfWeek(day, { weekStartsOn }), startOfMonth(day)]),
+  End: (day, weekStartsOn) => min([endOfWeek(day, { weekStartsOn }), endOfMonth(day)]),
+}
+
+/** The day a key went to in a month not drawn yet. Not the view's: a month still to be read unmounts it. */
+let dayToFocus: string | null = null
+
 export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElement {
   const { t } = useTranslation()
   const currentDate = useJournalStore((s) => s.currentDate)
   const navigateToDate = useJournalStore((s) => s.navigateToDate)
+  const setCurrentDate = useJournalStore((s) => s.setCurrentDate)
   const { weekStartsOn } = useWeekStart()
   const todayStr = useToday()
 
@@ -108,6 +131,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
               tasks: tasks.map((placed) => ({
                 placed,
                 text: untitledOr(textOf(placed.task.content)),
+                pageTitle: titles.get(placed.task.page_id ?? '') ?? '',
                 late: dateStr < todayStr,
               })),
               projected: (projected.get(dateStr) ?? [])
@@ -124,6 +148,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   }, [
     entries,
     openTasks,
+    titles,
     repeats,
     firstBlocks,
     agendaCountsBySource,
@@ -163,8 +188,9 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   // Roving tabindex over the calendar grid. The grid declares
   // role="grid", which promises arrow-key roving focus, so instead of making
   // every in-month cell a tab stop we keep a
-  // single tab stop (`focusedDate`) and move it with Arrow / Home / End, while
-  // adjacent-month cells stay inert (never focusable).
+  // single tab stop (`focusedDate`) and move it with the keys of `DAY_FOR`. A
+  // neighbouring month's cell is never focusable: a key that goes to its day
+  // shows that month.
   //
   // `focusedDate` is the dateStr of the in-month cell that owns the tab stop.
   // It seeds on today when today is in-month, else the first in-month day.
@@ -175,99 +201,44 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   const defaultFocusedDate = inMonthDates.includes(todayStr) ? todayStr : (inMonthDates[0] ?? null)
   const [focusedDate, setFocusedDate] = useState<string | null>(defaultFocusedDate)
 
-  // Reset the roving tab stop when the displayed month changes (the previous
-  // focused date is no longer in this grid). Keyed on the in-month set so it
-  // re-seeds exactly once per month change.
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the roving tab stop each month; a plain derive would discard the user's arrow-key moves; the guarded adjust is out of scope; see #4407
-    setFocusedDate((prev) =>
-      prev !== null && inMonthDates.includes(prev) ? prev : defaultFocusedDate,
-    )
-  }, [inMonthDates, defaultFocusedDate])
-
-  // dateStr → its index in the flat `entries` array (includes padding cells),
-  // so arrow math can step by ±1 (horizontal) and ±7 (vertical) across the grid.
-  const indexByDate = useMemo(() => {
-    const map = new Map<string, number>()
-    entries.forEach((e, i) => map.set(e.dateStr, i))
-    return map
-  }, [entries])
-
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const registerCell = useCallback((dateStr: string, node: HTMLDivElement | null) => {
     if (node) cellRefs.current.set(dateStr, node)
     else cellRefs.current.delete(dateStr)
   }, [])
 
-  // Move the roving tab stop to a flat-array index, skipping over any
-  // out-of-month (inert) cells in the requested direction. Returns silently if
-  // the move would leave the grid or no in-month cell is reachable.
-  const moveFocusTo = useCallback(
-    (targetIndex: number, step: number) => {
-      let i = targetIndex
-      while (i >= 0 && i < entries.length) {
-        const entry = entries[i]
-        if (entry && isSameMonth(entry.date, currentDate)) {
-          setFocusedDate(entry.dateStr)
-          cellRefs.current.get(entry.dateStr)?.focus()
-          return
-        }
-        // The requested cell is padding (adjacent month) — keep stepping in the
-        // same direction so an arrow press still lands on a real day.
-        i += step
-      }
-    },
-    [entries, currentDate],
-  )
+  // Reset the roving tab stop when the displayed month changes (the previous
+  // focused date is no longer in this grid). Keyed on the in-month set so it
+  // re-seeds exactly once per month change. A day the keys went to takes the
+  // focus with it.
+  useEffect(() => {
+    const asked = dayToFocus !== null && inMonthDates.includes(dayToFocus) ? dayToFocus : null
+    dayToFocus = null
+    // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the roving tab stop each month; a plain derive would discard the user's arrow-key moves; the guarded adjust is out of scope; see #4407
+    setFocusedDate(
+      (prev) => asked ?? (prev !== null && inMonthDates.includes(prev) ? prev : defaultFocusedDate),
+    )
+    if (asked !== null) cellRefs.current.get(asked)?.focus()
+  }, [inMonthDates, defaultFocusedDate])
 
-  const handleGridKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (focusedDate === null) return
-      const cur = indexByDate.get(focusedDate)
-      if (cur === undefined) return
-      let target: number | null = null
-      // Default horizontal step; overridden below for vertical (±7) and reverse moves.
-      let step = 1
-      switch (e.key) {
-        case 'ArrowRight': {
-          target = cur + 1
-          break
-        }
-        case 'ArrowLeft': {
-          target = cur - 1
-          step = -1
-          break
-        }
-        case 'ArrowDown': {
-          target = cur + 7
-          step = 7
-          break
-        }
-        case 'ArrowUp': {
-          target = cur - 7
-          step = -7
-          break
-        }
-        case 'Home': {
-          // First cell of the current week row.
-          target = cur - (cur % 7)
-          break
-        }
-        case 'End': {
-          // Last cell of the current week row.
-          target = cur - (cur % 7) + 6
-          step = -1
-          break
-        }
-        default: {
-          return
-        }
-      }
-      e.preventDefault()
-      moveFocusTo(target, step)
-    },
-    [focusedDate, indexByDate, moveFocusTo],
-  )
+  const focusDay = useCallback((dateStr: string) => {
+    setFocusedDate(dateStr)
+    cellRefs.current.get(dateStr)?.focus()
+  }, [])
+
+  const handleGridKeyDown = (e: React.KeyboardEvent) => {
+    if (focusedDate === null || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+    const day = DAY_FOR[e.key]?.(parseISO(focusedDate), weekStartsOn)
+    if (day === undefined) return
+    e.preventDefault()
+    if (isSameMonth(day, currentDate)) {
+      focusDay(formatDate(day))
+      return
+    }
+    if (isBefore(day, MIN_JOURNAL_DATE) || isAfter(day, getMaxJournalDate())) return
+    dayToFocus = formatDate(day)
+    setCurrentDate(day)
+  }
 
   const handleNavigateToDate = (dateStr: string) => {
     const parts = dateStr.split('-')

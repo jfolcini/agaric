@@ -967,7 +967,7 @@ describe('keyboard-config', () => {
 
     it('createJournalBlock has correct default keys', () => {
       const shortcut = DEFAULT_SHORTCUTS.find((s) => s.id === 'createJournalBlock')
-      expect(shortcut?.keys).toBe('Enter / n')
+      expect(shortcut?.keys).toBe('Enter')
     })
 
     it('createJournalBlock has correct description and condition', () => {
