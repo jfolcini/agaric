@@ -24,3 +24,9 @@ Asked: the entries of #8048 for the journal, first half. The rule over all of th
 - dnd-kit swallows every click for 50 ms after a drop, so a unit test that clicks after a drag waits that out.
 - `@real-backend` specs do not run on the mock; Playwright then says "No tests found".
 - The mock build holds a lock: two Playwright runs that both build cannot start together.
+
+## Checks
+
+- Every new unit test was red with the line it covers taken out. Two guards had none: one got a test, the other (a key pressed on a task inside a month cell) could never be reached and is gone.
+- The journal, calendar, drag and shortcut specs on both lanes: 257 on the mock, 147 on the real commands. Each new or changed browser test 20 times with the processor busy.
+- The narrow bar was measured in English, German and Portuguese at 320, 360, 412, 768 and 820 px. With a mouse, a week over two months is still cut in Portuguese at 360 and 412 px, less than before.
