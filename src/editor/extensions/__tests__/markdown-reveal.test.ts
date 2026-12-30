@@ -1521,7 +1521,7 @@ describe('MarkdownReveal beside page, tag and block-ref chips (#5974)', () => {
     await screen.findByRole('button', { name: `Plan${state}` })
     // Mounting moved the editor's DOM, and its focus with it.
     ed.view.focus()
-    const plain = `a #01ARZ3ND... [[01ARZ3ND...]]${state} (( 01ARZ3ND... )) b Plan${state}`
+    const plain = `a #01ARZ3ND... [[01ARZ3ND...]]${state} (( 01ARZ3ND... )) (deleted) b Plan${state}`
     for (const chip of [3, 5, 7]) {
       ed.commands.setNodeSelection(chip)
       expect(shown(ed)).toBe(plain)
