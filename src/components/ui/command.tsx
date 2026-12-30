@@ -20,10 +20,12 @@ import { Search } from 'lucide-react'
 import type * as React from 'react'
 
 import { SearchInput, type SearchInputProps } from '@/components/ui/search-input'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { cn } from '@/lib/utils'
 
 const Command = ({
   className,
+  onKeyDown,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive>): React.ReactElement => (
   <CommandPrimitive
@@ -32,6 +34,11 @@ const Command = ({
       'flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground',
       className,
     )}
+    onKeyDown={(e) => {
+      onKeyDown?.(e)
+      // cmdk reads its Ctrl+J, K, N and P off `key` alone, which is `о` for J on a Russian keyboard.
+      if (e.ctrlKey) e.key = chordKey(e.nativeEvent)
+    }}
     {...props}
   />
 )
