@@ -167,6 +167,15 @@ describe('toggleCodeBlockSafely', () => {
     editor.destroy()
   })
 
+  it('leaves a list item with a list under it, which cannot be code, as it is', () => {
+    const list = '- see [[01J00000000000000000000009]] **a**\n  - in'
+    const editor = openPage([['01J00000000000000000000001', 0, list]])
+    editor.commands.setTextSelection(6)
+    toggleCodeBlockSafely(editor)
+    expect(rowsOf(editor.state.doc)[0]?.[2]).toBe(list)
+    editor.destroy()
+  })
+
   it('keeps the words of a table cell, which cannot be code', () => {
     const table = '| a **b** | c |\n| --- | --- |\n| d | e |'
     const editor = openPage([['01J00000000000000000000001', 0, table]])

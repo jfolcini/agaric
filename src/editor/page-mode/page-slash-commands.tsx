@@ -136,8 +136,8 @@ export function blockText(
 
 /**
  * Replace the text of each block of `texts`, in one undo step. What was selected in one stays
- * selected, or the caret goes to its end when the selection was elsewhere; several are selected
- * from the first to the last.
+ * selected, or the caret goes to its end when the selection was elsewhere; several that were
+ * selected are selected from the first to the last.
  */
 function writeTexts(editor: Editor, texts: ReadonlyMap<string, string>): void {
   const { state } = editor
@@ -145,11 +145,13 @@ function writeTexts(editor: Editor, texts: ReadonlyMap<string, string>): void {
   let kept: { from: number; to: number } | null = null
   let from: number | null = null
   let to = 0
+  let covered = true
   for (const [id, markdown] of texts) {
     const at = blockAt(editor, id)
     if (at === null) continue
     const start = tr.mapping.map(at.pos) + 1
     const { anchor, head } = state.selection
+    covered &&= state.selection.from < at.pos + at.node.nodeSize && state.selection.to > at.pos
     const held = holdSelection(at.node, { anchor: anchor - at.pos - 1, head: head - at.pos - 1 })
     const content = Fragment.fromJSON(state.schema, parse(markdown).content)
     tr.replaceWith(start, start + at.node.content.size, content)
@@ -160,8 +162,11 @@ function writeTexts(editor: Editor, texts: ReadonlyMap<string, string>): void {
     from ??= texts.size === 1 ? to : TextSelection.near(tr.doc.resolve(start)).from
   }
   if (from === null) return
-  const selected = TextSelection.create(tr.doc, kept?.from ?? from, kept?.to ?? to)
-  editor.view.dispatch(tr.setSelection(selected).scrollIntoView())
+  // Several are selected only if they still are: the caret can have gone elsewhere since, to write.
+  if (kept || covered || texts.size === 1) {
+    tr.setSelection(TextSelection.create(tr.doc, kept?.from ?? from, kept?.to ?? to))
+  }
+  editor.view.dispatch(tr.scrollIntoView())
 }
 
 export interface PageSlashCommandsOptions {

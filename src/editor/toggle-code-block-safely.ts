@@ -44,8 +44,21 @@ import { convertBlockContent, sourceAsCode } from '@/lib/block-type-convert'
 export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: string }): void {
   if (quoteToCode(editor, attributes)) return
   let chain = editor.chain().focus()
-  if (editor.state?.selection) chain = chain.command(({ tr, state }) => spellOut(tr, state))
+  let allMadeCode = () => true
+  if (editor.state?.selection) {
+    chain = chain.command(({ tr, state }) => {
+      allMadeCode = spellOut(tr, state)
+      return true
+    })
+  }
   chain = chain.toggleCodeBlock(attributes)
+  if (editor.state?.selection) {
+    // A line the toggle leaves as it is, as one with a list under it, keeps its chips and marks.
+    chain = chain.command(({ tr }) => {
+      if (!allMadeCode()) tr.setMeta('preventDispatch', true)
+      return true
+    })
+  }
   // Single-node doc: doc-end is the toggled node's end, so the workaround is
   // safe. Multi-node doc: skip it — toggleCodeBlock keeps the caret inside
   // the toggled node, and re-anchoring would move it into the last node.
@@ -60,10 +73,10 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
   chain.run()
 }
 
-/** Write what code cannot hold in the selected lines, a chip, a picture or a mark, as its Markdown: toggled, it would be dropped. */
-function spellOut(tr: Transaction, state: EditorState): boolean {
+/** Write what code cannot hold in the selected lines, a chip, a picture or a mark, as its Markdown: toggled, it would be dropped. Returns whether all of it was then made code. */
+function spellOut(tr: Transaction, state: EditorState): () => boolean {
   const { codeBlock } = state.schema.nodes
-  if (!codeBlock) return true
+  if (!codeBlock) return () => true
   // The toggle takes a line out of its list only where no selected line can be made code in place.
   const lifts = !setBlockType(codeBlock)(state)
   const { from, to } = tr.selection
@@ -95,7 +108,13 @@ function spellOut(tr: Transaction, state: EditorState): boolean {
   for (const run of runs.toReversed()) {
     tr.replaceWith(run.from, run.to, tr.doc.type.schema.text(run.source))
   }
-  return true
+  const written = runs.map((run) => tr.mapping.map(run.from, -1) + 1)
+  const before = tr.steps.length
+  return () =>
+    written.every((at) => {
+      const { parent } = tr.doc.resolve(tr.mapping.slice(before).map(at))
+      return parent.type.spec.code === true
+    })
 }
 
 /** Make the quote or callout the caret is in one code block of its source: toggled inside it, only the caret's line would be. */

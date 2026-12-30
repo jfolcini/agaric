@@ -18,8 +18,11 @@ Seventeen findings that reviews of the pull requests merged on 29 and 30 Decembe
 
 **React's warnings.** They print on the dev server only. A dialog takes the focus while React draws it, and the save of the block that loses the focus ran `flushSync` there. Opening the dialog in a transition does not avoid that, as a comment said.
 
+**Made code.** What code cannot hold is written as Markdown before the toggle drops it. A list item only where the toggle takes it out of its list, which TipTap does when nothing else that is selected can be made code in place: otherwise the item stays a list, and its Markdown would stand in it as words.
+
 **Traps.**
 
+- *Turn into* on several lines has to write their text in the turn it reads it. Written after the list styles, it erased what was typed meanwhile, and a mock answers too fast to show it: the spec holds `delete_property` back.
 - The desktop lane runs in a cloud container once `webkit2gtk-driver`, `openbox`, `xdotool` and `tauri-driver` are installed. Build the app from a plain shell and pass `WDIO_SKIP_TAURI_BUILD=1`.
 - A picture with a chosen width fills its box, so its arrows look right; only one that is small by itself shows them at the end of the caption.
 - Inside `stopEvent`, a file let go on a line open in an embed must stay React's: ProseMirror hears the drop first, and both would attach it.

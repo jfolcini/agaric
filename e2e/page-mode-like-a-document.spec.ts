@@ -427,7 +427,9 @@ test.describe('page mode takes a selection of several lines as a whole @editor @
       await expect(page.locator(`${PAGE_EDITOR} [data-testid="task-marker"]`)).toHaveCount(2)
 
       await page.keyboard.press('Control+z')
-      await expect.poll(() => held(page, pageId)).toEqual(before)
+      // `held` asks for each line by itself, which fails for one that goes meanwhile.
+      await expect.poll(() => backendTexts(page, pageId)).toEqual(rows.map(([, text]) => text))
+      expect(await held(page, pageId)).toEqual(before)
     })
   }
 
