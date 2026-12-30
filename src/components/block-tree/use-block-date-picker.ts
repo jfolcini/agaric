@@ -21,11 +21,15 @@ export type DatePickerMode = 'date' | 'due' | 'schedule' | 'repeat-until'
 
 type TFn = TFunction
 
+/** Page mode's editor holds the whole page, so it names no block. */
+type DatePickEditor = Pick<RovingEditorHandle, 'editor'> &
+  Partial<Pick<RovingEditorHandle, 'activeBlockId' | 'splitAtCaret'>>
+
 export interface UseBlockDatePickerParams {
   focusedBlockId: string | null
   rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
-  rovingEditor: Pick<RovingEditorHandle, 'editor'>
+  rovingEditor: DatePickEditor
   /**
    * `useBlockResolve().registerCreatedPage`. This used to be
    * `pagesListRef` itself, and `handleDateMode` appended to it by hand —
@@ -63,7 +67,7 @@ interface DatePickContext {
   blockId: string | null
   rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
-  rovingEditor: Pick<RovingEditorHandle, 'editor'>
+  rovingEditor: DatePickEditor
   /** See `UseBlockDatePickerParams['registerCreatedPage']`. */
   registerCreatedPage: (row: { id: string; title: string }) => void
   t: TFn
@@ -175,8 +179,30 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
 }
 
 /**
+ * Write a link to `pageId` in a block the editor has left: where the caret was
+ * at the pick, or after a text changed since.
+ */
+async function linkInStore(
+  ctx: DatePickContext,
+  blockId: string,
+  caret: { before: string; after: string } | null,
+  pageId: string,
+): Promise<void> {
+  const { blocksById, edit } = ctx.pageStore.getState()
+  const block = blocksById.get(blockId)
+  if (!block) throw new Error('The block the date was picked for is gone')
+  const text = block.content ?? ''
+  const link = `[[${pageId}]]`
+  const linked =
+    caret !== null && caret.before + caret.after === text
+      ? caret.before + link + caret.after
+      : `${text} ${link}`
+  await edit(blockId, linked, { baseText: text })
+}
+
+/**
  * Find or create a dedicated "date page" and insert a link to it at the
- * current editor cursor position.
+ * editor's cursor, or in the picked block once the editor has left it.
  *
  * Owns its own error path like the other mode handlers: nothing up
  * the chain catches (`handleDatePick`'s promise is dropped by BlockTree's
@@ -184,7 +210,9 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
  * promise rejection with the picker silently closed and no feedback.
  */
 async function handleDateMode(ctx: DatePickContext): Promise<void> {
+  const { blockId, rovingEditor } = ctx
   try {
+    const caret = rovingEditor.splitAtCaret?.() ?? null
     // Date pages must own a `space` property to surface
     // in PageBrowser. The legacy `createBlock({ blockType: 'page' })`
     // path leaks pages without `space`, so route through the atomic
@@ -209,19 +237,16 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
       ctx.registerCreatedPage({ id: newPageId, title: ctx.dateStr })
     }
 
-    if (ctx.rovingEditor.editor && datePageId) {
-      const editor = ctx.rovingEditor.editor
-      const id = datePageId
-      editor.commands.focus()
-      requestAnimationFrame(() => {
-        editor.chain().focus().insertBlockLink(id).run()
-      })
+    if (blockId !== null && rovingEditor.activeBlockId !== blockId) {
+      await linkInStore(ctx, blockId, caret, datePageId)
+      return
     }
+    rovingEditor.editor?.chain().focus().insertBlockLink(datePageId).run()
   } catch (err) {
     logger.error(
       'useBlockDatePicker',
       'Failed to insert date link',
-      { blockId: ctx.blockId ?? '' },
+      { blockId: blockId ?? '' },
       err,
     )
     notify.error(ctx.t('blockTree.insertDateLinkFailed'))
