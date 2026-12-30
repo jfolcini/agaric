@@ -59,7 +59,9 @@ export async function copySelectedText(view: EditorView, cut: boolean): Promise<
 export function pasteForms(view: EditorView, text: string, html: string | null): void {
   const clipboardData = new DataTransfer()
   clipboardData.setData('text/plain', text)
-  if (html !== null) clipboardData.setData('text/html', html)
+  // Lines of *Edit as Markdown* are Markdown throughout: `pasteOneLine` keeps none of their signs.
+  if (html === null) clipboardData.setData('text/markdown', text)
+  else clipboardData.setData('text/html', html)
   view.dom.dispatchEvent(
     new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
   )

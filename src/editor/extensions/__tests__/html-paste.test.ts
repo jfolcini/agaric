@@ -9,6 +9,7 @@
 
 import { Editor, type Extensions } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
+import Code from '@tiptap/extension-code'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import Document from '@tiptap/extension-document'
 import HardBreak from '@tiptap/extension-hard-break'
@@ -669,7 +670,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
     expect(paste(editor, 'copied', htmlOf('copied\n'))).toBe(true)
     expect(editor.state.doc.child(0).child(0).textContent).toBe('onecopied')
-    expect(paste(editor, '\\*x\\*')).toBe(true)
+    expect(paste(editor, '\\*x\\*', htmlOf('\\*x\\*'))).toBe(true)
     expect(editor.state.doc.child(0).child(0).textContent).toBe('onecopied*x*')
 
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
@@ -853,6 +854,15 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   })
 })
 
+async function buildMarkedEditor(content: object): Promise<Editor> {
+  const { HtmlPaste } = await loadModule()
+  return new Editor({
+    element: document.createElement('div'),
+    extensions: [Document, TaskParagraph, Text, HardBreak, Bold, Italic, Code, Link, HtmlPaste],
+    content,
+  })
+}
+
 describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)', () => {
   let editor: Editor | null = null
 
@@ -862,15 +872,6 @@ describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)
   })
 
   /** An editor with the marks a line of markdown can carry. */
-  async function buildMarkedEditor(content: object): Promise<Editor> {
-    const { HtmlPaste } = await loadModule()
-    return new Editor({
-      element: document.createElement('div'),
-      extensions: [Document, TaskParagraph, Text, HardBreak, Bold, Italic, Link, HtmlPaste],
-      content,
-    })
-  }
-
   function paste(ed: Editor, plain: string): boolean {
     const data = new DataTransfer()
     data.setData('text/plain', plain)
@@ -1203,8 +1204,9 @@ describe('html paste — every path lands the pasted text', () => {
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, 'C:\\dir\\notes')).toBe(false)
+      expect(paste(editor, 'C:\\dir\\notes')).toBe(true)
 
+      expect(editor.state.doc.textContent).toBe('Hello C:\\dir\\notesworld')
       expect(dispatchBlockCommand).not.toHaveBeenCalled()
     })
 
@@ -1227,22 +1229,46 @@ describe('html paste — every path lands the pasted text', () => {
       ])
     })
 
-    it('pastes an escaped line as the text it reads', async () => {
-      editor = await buildEditor(HELLO_WORLD)
+    it.each([
+      '__init__',
+      'in foo.__main__, and __my_var__.py',
+      'a*b*c',
+      'C:\\Users\\ann\\.ssh\\_x',
+      '\\d+\\.\\d*',
+    ])('keeps every sign of %s', async (text) => {
+      editor = await buildMarkedEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, '\\*literal\\* ')).toBe(true)
+      expect(paste(editor, text)).toBe(true)
 
-      expect(editor.state.doc.textContent).toBe('Hello *literal* world')
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: `Hello ${text}world` },
+      ])
+    })
+
+    it('reads the Markdown around a name, and code as it is', async () => {
+      editor = await buildMarkedEditor(EMPTY_PARAGRAPH)
+
+      expect(paste(editor, '**see** __init__ and *all* of __two words__ in `a\\.b`')).toBe(true)
+
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: 'see', marks: [{ type: 'bold' }] },
+        { type: 'text', text: ' __init__ and ' },
+        { type: 'text', text: 'all', marks: [{ type: 'italic' }] },
+        { type: 'text', text: ' of ' },
+        { type: 'text', text: 'two words', marks: [{ type: 'bold' }] },
+        { type: 'text', text: ' in ' },
+        { type: 'text', text: 'a\\.b', marks: [{ type: 'code' }] },
+      ])
     })
 
     it('reads the one line of a paste after a line of spaces', async () => {
-      editor = await buildEditor(HELLO_WORLD)
+      editor = await buildMarkedEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, '   \n\\*literal\\* ')).toBe(true)
+      expect(paste(editor, '   \n*one* ')).toBe(true)
 
-      expect(editor.state.doc.textContent).toBe('Hello *literal* world')
+      expect(editor.state.doc.textContent).toBe('Hello one world')
     })
 
     it('leaves a line the schema cannot hold to the default paste, and logs why', async () => {

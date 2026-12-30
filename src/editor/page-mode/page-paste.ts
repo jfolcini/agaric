@@ -84,6 +84,7 @@ import {
   pastedLine,
   pasteOneLine,
   spliceAround,
+  textSource,
 } from '@/editor/extensions/html-paste'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { htmlToDocument } from '@/editor/inline-turndown'
@@ -547,7 +548,10 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       const blocks = asBlocks(text, selection, true)
       const line = leavesBlank(selection) ? text : text.replace(LINE_MARKER, '')
       if (blocks !== null) pasteBlocksAt(view, text, blocks, setStyle)
-      else if (filledLines(text).length !== 1 || !pasteOneLine(view, line, ours))
+      else if (
+        filledLines(text).length !== 1 ||
+        !pasteOneLine(view, line, ours ? 'ours' : 'markdown')
+      )
         pasteOwn(view, html)
     }
     const pasteConverted = (view: EditorView, html: string, body: Element, plain: string) => {
@@ -684,7 +688,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
             if (inCode || html !== '' || clipboard.files.length > 0) return false
-            return filledLines(text).length === 1 && pasteOneLine(view, text, false)
+            return filledLines(text).length === 1 && pasteOneLine(view, text, textSource(clipboard))
           },
         },
       }),

@@ -378,14 +378,13 @@ describe('pasting Markdown text in page mode', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'axb']])
   })
 
-  it('reads one line as block mode does, its escapes off', () => {
+  it('reads one line as block mode does, the signs of a name or a path in it kept', () => {
     const ed = open([[A, 0, 'ab']])
     caret(ed, 0, 1)
 
-    paste(ed, '\\*one\\*')
+    paste(ed, '__init__ in C:\\.x')
 
-    expect(ed.state.doc.textContent).toBe('a*one*b')
-    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a\\*one\\*b']])
+    expect(ed.state.doc.textContent).toBe('a__init__ in C:\\.xb')
   })
 
   it('reads one line’s marks: `**x**` lands bold, and a bare URL as a link', () => {

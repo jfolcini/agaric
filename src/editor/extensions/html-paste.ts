@@ -345,6 +345,25 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
   }
 }
 
+/** A code span and inline math, whose backslashes are their own, then each sign `asNamed` keeps. */
+const NAMED_SIGNS_RE =
+  /(`+)(?!`).*?(?<!`)\1(?!`)|\$(?![\s\d$])[^$]*\$|\\|(?<![\p{L}\p{N}_])__[\p{L}\p{N}_]+__(?![\p{L}\p{N}_])|(?<=[\p{L}\p{N}])\*(?=[\p{L}\p{N}])/gu
+
+/**
+ * `line` of another program with the signs of a path, a pattern or a name (`C:\.ssh`, `__init__`,
+ * `a*b*c`) escaped, so it reads as copied; the Markdown around them still reads.
+ */
+function asNamed(line: string): string {
+  return line.replace(NAMED_SIGNS_RE, (found) => {
+    if (found.startsWith('__')) return found.replaceAll('_', '\\_')
+    return found === '\\' || found === '*' ? `\\${found}` : found
+  })
+}
+
+/** What the plain text of `data`, from elsewhere, is written in. */
+export const textSource = (data: DataTransfer): 'markdown' | 'text' =>
+  data.getData('text/markdown') === '' ? 'text' : 'markdown'
+
 /**
  * Paste one line of plain text as inline markdown at the caret,
  * so a line reads the same as it does pasted as a block: marks, links, images,
@@ -352,12 +371,17 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  * default paste, `TaskPaste` and `ExternalLink`, and so is a line whose nodes
  * this editor's schema cannot hold. Plain words copied in Agaric (`ours`) go in
  * here: the default paste would read them from the HTML, less the spaces at
- * their ends.
+ * their ends. A line that is only `'text'` keeps its names (`asNamed`).
  */
-export function pasteOneLine(view: EditorView, text: string, ours: boolean): boolean {
+export function pasteOneLine(
+  view: EditorView,
+  text: string,
+  source: 'ours' | 'markdown' | 'text',
+): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isOneAddress(line)) return false
-  const nodes = parseLine(line)
+  const written = source === 'text' ? asNamed(line) : line
+  const nodes = parseLine(written)
   const { schema } = view.state
   let fragment: Fragment
   try {
@@ -371,7 +395,9 @@ export function pasteOneLine(view: EditorView, text: string, ours: boolean): boo
     )
     return false
   }
-  if (!ours && fragment.eq(Fragment.from(schema.text(line)))) return false
+  // The default paste reads its signs again.
+  const plain = source !== 'ours' && written === line
+  if (plain && fragment.eq(Fragment.from(schema.text(line)))) return false
   view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
   return true
 }
@@ -446,7 +472,7 @@ export const HtmlPaste = Extension.create({
               const text = own?.text ?? plainText
               if (isTaskPasteLine(text, view.state)) return false
               if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
-                return pasteOneLine(view, text, own !== null)
+                return pasteOneLine(view, text, own === null ? textSource(clipboard) : 'ours')
               }
               // Front matter alone reads as no block, which the block path refuses.
               if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
