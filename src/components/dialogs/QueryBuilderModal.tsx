@@ -226,8 +226,8 @@ export function QueryBuilderModal({
   )
   const propertyDef = useSpacePropertyDefs()?.get(propertyKey)
   const [showAsTable, setShowAsTable] = useState(false)
-  // A search-syntax text the builder has no leaf for (a relative date, free
-  // text): saving the form would overwrite it, so it stays editable as text.
+  // A search-syntax text the builder has no leaf for (free text, a day's
+  // word on a property): saving the form would overwrite it, so it stays editable as text.
   const [textOnly, setTextOnly] = useState(false)
 
   // ---- Advanced (nested-builder) state ----

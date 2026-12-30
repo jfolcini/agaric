@@ -46,6 +46,7 @@ import {
   tokenSource,
 } from '@/lib/search-query'
 import { chipPageId } from '@/lib/search-query/compile-filter'
+import { useBlockStore } from '@/stores/blocks'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -283,7 +284,7 @@ function countText(t: TFunction, count: number, hasMore: boolean): string {
   return t(hasMore ? 'query.resultCountPartial' : 'query.resultCount', { count })
 }
 
-/** Why the query did not run, and what may help: another try, or for an error in its text the form. */
+/** Why the query did not run, and what may help: another try, or for an error in its text to edit it. */
 function QueryError({
   error,
   inText,
@@ -397,6 +398,12 @@ export function QueryResult({
         : Promise.resolve(false),
     [blockId, editPageBlock, held, onSave],
   )
+
+  // The form cannot hold a search text that does not read, so that opens as the block's text.
+  const editQuery = (id: string): void => {
+    if (isLegacyQueryText(expression)) setBuilderOpen(true)
+    else useBlockStore.getState().setFocused(id)
+  }
 
   const { headings, filters, setFilters } = useTableView(expression, sortable, writeExpression)
 
@@ -525,7 +532,7 @@ export function QueryResult({
               inText={errorInText}
               onRetry={fetchResults}
               retrying={loading || loadingMore}
-              onEdit={blockId ? () => setBuilderOpen(true) : undefined}
+              onEdit={blockId ? () => editQuery(blockId) : undefined}
             />
           )}
           {ready && !table && results.length === 0 && noResults}

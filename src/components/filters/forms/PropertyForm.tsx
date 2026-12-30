@@ -13,6 +13,7 @@ import { type FilterChoice, FilterForm } from '@/components/filters/forms/Filter
 import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import {
+  ALL_PROPERTY_OPS,
   type PropertyOpKind,
   propertyOpsForValueType,
   propertyValueKindForType,
@@ -141,7 +142,13 @@ export function PropertyForm({
   // compares a column this one leaves NULL, and never matches.
   const valueType = defs?.get(key)?.value_type
   const kind = propertyValueKindForType(valueType)
-  const ops = propertyOpsForValueType(valueType).filter((op) => offersOp(op.value, kind))
+  const offered = propertyOpsForValueType(valueType)
+  const ops = ALL_PROPERTY_OPS.filter(
+    (op) =>
+      (offered.includes(op) && offersOp(op.value, kind)) ||
+      // One written as text can ask what is not offered, as a yes/no for its value.
+      (initial?.key === key && initial.predicate.type === op.value),
+  )
   // Derived, not reset in an effect: what was picked for one property is never
   // applied to another that does not have it.
   const op = ops.some((o) => o.value === pickedOp) ? pickedOp : (ops[0]?.value ?? 'Exists')

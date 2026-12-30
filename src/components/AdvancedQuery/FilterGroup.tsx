@@ -163,6 +163,7 @@ function LeafChip({
     <li className="inline-flex items-center gap-1" data-testid="filter-group-leaf">
       <NegateToggle negated={node.negated} onClick={() => onToggleNegate(path)} />
       <EditFilterPopover
+        sheetTitle={label}
         filter={node.primitive}
         onChange={(primitive) => onSetLeaf(path, primitive)}
         renderMatcherEditor={renderMatcherEditor}

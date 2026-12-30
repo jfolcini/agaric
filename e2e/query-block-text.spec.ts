@@ -64,8 +64,11 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     const result = await writeQuery(page, 'state:TODO due:<2026-0')
     const alert = result.getByRole('alert')
     await expect(alert).toContainText('due:<2026-0')
-    await expect(alert.getByRole('button', { name: 'Edit query' })).toBeVisible()
     await expect(result.getByTestId('query-result-item')).toHaveCount(0)
+    await alert.getByRole('button', { name: 'Edit query' }).click()
+    await expect(page.locator('[data-testid="block-editor"] [contenteditable="true"]')).toHaveText(
+      '{{query state:TODO due:<2026-0}}',
+    )
   })
 
   // What the search box runs, a query block runs.

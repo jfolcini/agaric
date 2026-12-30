@@ -810,6 +810,30 @@ describe('useQueryExecution — structured (v2) inline queries', () => {
     expect(seen).not.toContain('filtered_blocks_query')
   })
 
+  // The engine reads neither word.
+  it.each([
+    [
+      'v2',
+      encodeInlineQueryPayload({
+        filter: { type: 'Leaf', primitive: { type: 'LinksTo', target: 'this-page' } },
+        table: false,
+      }),
+    ],
+    ['older text', 'type:backlinks target:this-page'],
+  ])('asks for the page a %s query on this-page is on', async (_form, expression) => {
+    const asked: unknown[] = []
+    stubInvoke({
+      run_advanced_query: (args) => {
+        asked.push(args)
+        return advancedPage([])
+      },
+    })
+    const { result } = renderHook(() => useQueryExecution({ expression, pageId: 'HOME' }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(asked).toHaveLength(1)
+    expect(JSON.stringify(asked)).toContain('"type":"LinksTo","target":"HOME"')
+  })
+
   it('fetchRichInlineQuery maps the engine response to the fetch-result shape', async () => {
     stubInvoke({
       run_advanced_query: () =>

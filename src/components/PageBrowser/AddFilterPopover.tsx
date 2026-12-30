@@ -98,6 +98,8 @@ function sharedItems(
   current?: FilterPrimitive,
 ): AddFilterItem[] {
   const property = ofKind(current, 'HasProperty')
+  const priority = ofKind(current, 'Priority')
+  const levels = PRIORITY_LEVELS.map((level) => ({ value: level, label: level }))
   return [
     {
       key: 'tag',
@@ -172,17 +174,28 @@ function sharedItems(
       icon: FILTER_ICONS.priority,
       label: t('pageBrowser.filter.facetPriority'),
       example: t('filters.example.priority'),
-      form: (close) => (
-        <ChoiceRows
-          choices={PRIORITY_LEVELS.map((level) => ({ value: level, label: level }))}
-          onPick={(level) =>
-            adding(
-              onAddFilter,
-              close,
-            )({ type: 'Priority', values: [level], is_null: false, exclude: false })
-          }
-        />
-      ),
+      form: (close) =>
+        priority ? (
+          <ValuesForm
+            legend={t('pageBrowser.filter.facetPriority')}
+            choices={levels}
+            excludeLabel={t('pageBrowser.filter.excludeLabel')}
+            initial={{ values: priority.values, exclude: priority.exclude ?? false }}
+            onAdd={(values, exclude) =>
+              adding(onAddFilter, close)({ type: 'Priority', values, is_null: false, exclude })
+            }
+          />
+        ) : (
+          <ChoiceRows
+            choices={levels}
+            onPick={(level) =>
+              adding(
+                onAddFilter,
+                close,
+              )({ type: 'Priority', values: [level], is_null: false, exclude: false })
+            }
+          />
+        ),
     },
   ]
 }
@@ -457,6 +470,8 @@ function itemKeyOf(filter: FilterPrimitive): string | null {
   if (filter.type === 'Related') return RELATED_KEYS[filter.by.type]
   // The property's form asks for one value, not for a range.
   if (filter.type === 'HasProperty' && filter.predicate.type === 'Between') return null
+  // Nor does a priority's form have a row for none.
+  if (filter.type === 'Priority' && filter.is_null) return null
   return ITEM_KEYS[filter.type] ?? null
 }
 
@@ -465,11 +480,14 @@ function itemKeyOf(filter: FilterPrimitive): string | null {
  * filter, filled in, and what the form says takes the filter's place.
  */
 export function EditFilterPopover({
+  sheetTitle,
   filter,
   onChange,
   renderMatcherEditor,
   children,
 }: {
+  /** What the pill says. */
+  sheetTitle: string
   filter: FilterPrimitive
   onChange: (filter: FilterPrimitive) => void
   renderMatcherEditor: AddFilterPopoverProps['renderMatcherEditor']
@@ -485,7 +503,7 @@ export function EditFilterPopover({
   ].find((one) => one.key === key)
   if (!item || !('form' in item)) return children
   return (
-    <Popover open={open} onOpenChange={setOpen} sheetTitle={item.label}>
+    <Popover open={open} onOpenChange={setOpen} sheetTitle={sheetTitle}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" className="w-80 space-y-2" aria-label={item.label}>
         <h3 className="text-sm font-medium">{item.label}</h3>
