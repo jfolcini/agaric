@@ -3508,6 +3508,19 @@ describe('CommandPalette — the row Enter takes', () => {
     expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden')
   })
 
+  it('is the lit tag also while the typed text is not answered', async () => {
+    act(() => useCommandPaletteStore.getState().close())
+    tagsOfSpace = [{ ...makeTag('T1', 'gardening'), usage_count: 9 }, makeTag('T2', 'garden')]
+    mockedSearchBlocks.mockReturnValue(new Promise(() => {}))
+    openPalette()
+    type('#')
+    await screen.findByTestId('palette-tag-T1')
+    type('gar')
+    expect(lit()).toEqual(['palette-tag-T1'])
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#gardening')
+  })
+
   it('is the first row after each change of mode', async () => {
     act(() => {
       seedRecentPagesStore(
@@ -3617,6 +3630,18 @@ describe('CommandPalette — pages by name', () => {
     type('whats next')
     expect(await screen.findByTestId('palette-page-header-NEXT')).toBeInTheDocument()
     expect(screen.queryByTestId('palette-page-header-NODE')).toBeNull()
+  })
+
+  it('reads the marks between digits: a version is in no day', async () => {
+    withPages([
+      { id: 'DAY', title: '2025-12-01' },
+      { id: 'COSTS', title: 'Costs 5.12' },
+    ])
+    openPalette()
+    render(<CommandPalette />)
+    type('5.12')
+    expect(await screen.findByTestId('palette-page-header-COSTS')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-page-header-DAY')).toBeNull()
   })
 
   it('puts a page of the recent ones first, but not the one on screen', async () => {

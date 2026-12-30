@@ -713,9 +713,12 @@ function pageCommands(): PaletteCommandSpec[] {
   ]
 }
 
-/** Every command there is right now, in the order the palette lists them. */
+/**
+ * Every command there is right now, in the order the palette lists them. A space's name means
+ * going there before it means moving the page there.
+ */
 export function allPaletteCommands(): PaletteCommandSpec[] {
-  return [...PALETTE_COMMANDS, ...pageCommands(), ...spaceCommands(), ...SETTINGS_COMMANDS]
+  return [...PALETTE_COMMANDS, ...spaceCommands(), ...pageCommands(), ...SETTINGS_COMMANDS]
 }
 
 /** Lookup a command by id. Returns undefined for ids that are no longer there. */

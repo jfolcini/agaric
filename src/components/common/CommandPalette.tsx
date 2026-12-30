@@ -836,10 +836,12 @@ export function PaletteBody({
   function handleListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter') {
       newTabRef.current = e.metaKey || e.ctrlKey
-      // The rows on screen are another text's; `takeAnswer` runs the row this one gets.
+      // The rows on screen are another text's; `takeAnswer` runs the row this one gets. Not so
+      // the tags, which are only those that hold the text: the lit one is what is asked for.
       // oxlint-disable-next-line typescript/no-deprecated -- WebKit marks the Enter that confirms an input method's word by keyCode 229 alone
       const composing = e.nativeEvent.isComposing || e.keyCode === 229
-      if (answerPending && !arrowedRef.current && !composing) {
+      const litTag = mode === 'tags' && rowOf(choice) !== undefined
+      if (answerPending && !arrowedRef.current && !litTag && !composing) {
         e.preventDefault()
         enterWaitsRef.current = true
       }

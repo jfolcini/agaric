@@ -461,6 +461,12 @@ describe('the page menu’s rows as commands', () => {
     expect(getPaletteCommand('page-move-WORK')?.labelName?.()).toBe('Work')
   })
 
+  it('stand after going to a space, whose name both hold', () => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    const named = allPaletteCommands().filter((command) => command.labelName?.() === 'Work')
+    expect(named.map(({ id }) => id)).toEqual(['switch-space-WORK', 'page-move-WORK'])
+  })
+
   it('offer no move of a space’s own page', () => {
     useTabsStore.getState().openInNewTab('WORK', 'Work')
     useNavigationStore.setState({ currentView: 'page-editor' })
