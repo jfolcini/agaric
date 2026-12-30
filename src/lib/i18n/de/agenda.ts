@@ -110,7 +110,7 @@ export const agenda: Record<string, string> = {
   'due.projected': 'Vorausberechnet',
   'donePanel.empty': 'Noch keine erledigten Einträge.',
   'donePanel.noneYet': 'Noch keine erledigten Einträge.',
-  'datePicker.typed': '{{date}} · Enter',
+  'datePicker.typed': '{{date}} · Eingabe',
   'datePicker.dueTitle': 'Fälligkeitsdatum',
   'datePicker.scheduledTitle': 'Geplantes Datum',
   'datePicker.repeatUntilTitle': 'Wiederholen bis',

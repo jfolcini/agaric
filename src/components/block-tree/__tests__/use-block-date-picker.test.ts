@@ -415,6 +415,40 @@ describe('useBlockDatePicker on a date the block has', () => {
     },
   )
 
+  it.each([
+    ['due', 'due_date'],
+    ['schedule', 'scheduled_date'],
+  ] as const)(
+    'sets and clears the %s date of several blocks, each as one step',
+    async (mode, column) => {
+      const refs = [{ device_id: 'DEV', seq: 1 }]
+      stubDatePickerInvoke({ set_property_batch: () => ({ updated: 2, op_refs: refs }) })
+      const onNewAction = vi.fn()
+      useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+      pageStore.setState({
+        blocks: ['BLOCK_1', 'BLOCK_2', 'BLOCK_3'].map((id) =>
+          makeBlock({ id, [column]: id === 'BLOCK_1' ? '2027-02-12' : null }),
+        ),
+      })
+      const params = makeDefaultParams({ focusedBlockId: 'BLOCK_3' })
+      const { result } = renderHook(() => useBlockDatePicker(params), { wrapper })
+      const dates = () => pageStore.getState().blocks.map((b) => b[column])
+
+      act(() => result.current.openDatePickerFor(['BLOCK_1', 'BLOCK_2'], mode))
+      // No day of theirs is selected in the picker, which offers Clear all the same.
+      expect(result.current.datePickerValue).toBeNull()
+      expect(result.current.datePickerCount).toBe(2)
+      await act(async () => result.current.handleDatePick(new Date(2027, 2, 10)))
+      expect(dates()).toEqual(['2027-03-10', '2027-03-10', null])
+      expect(onNewAction).toHaveBeenCalledExactlyOnceWith('PAGE_1', refs)
+
+      act(() => result.current.openDatePickerFor(['BLOCK_1', 'BLOCK_2'], mode))
+      await act(async () => result.current.clearPickerDate())
+      expect(dates()).toEqual([null, null, null])
+      expect(onNewAction).toHaveBeenCalledTimes(2)
+    },
+  )
+
   it('keeps the date and reports when clearing fails', async () => {
     stubDatePickerInvoke({
       set_due_date: () => {

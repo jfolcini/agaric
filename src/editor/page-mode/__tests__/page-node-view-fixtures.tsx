@@ -99,6 +99,7 @@ export class FakeTasks implements PageTaskSource {
   setPriorities = vi.fn((ids: string[], level: '1' | '2' | '3') => {
     for (const id of ids) this.setBlock(id, { priority: level })
   })
+  duplicate = vi.fn<(ids: string[]) => void>()
   openDatePicker = vi.fn<(id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) => void>()
   openDateLinkPicker = vi.fn<() => void>()
   openPropertyDrawer = vi.fn<(id: string, key?: string) => void>()

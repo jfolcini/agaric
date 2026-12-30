@@ -106,6 +106,7 @@ describe('KeyboardShortcuts', () => {
     expect(screen.getByText(t('keyboard.saveBlockAndClose'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.deleteBlock'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.mergeWithPrevious'))).toBeInTheDocument()
+    expect(screen.getByText(t('keyboard.mergeWithNext'))).toBeInTheDocument()
     // Tab indents / dedents, and a key of the user's own would.
     expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
     expect(screen.getAllByText(t('keyboard.dedentBlock'))).toHaveLength(2)

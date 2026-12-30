@@ -19,6 +19,8 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
+Keys have the names printed on a keyboard of the app's language, here and in every hint: `Shift` is `Umschalt` in German.
+Both fields take those names and the English ones.
 The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
 Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
@@ -66,10 +68,11 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. A due date has no key until you set one for *Set due date* in Settings → Keyboard; until then, and for a scheduled date, use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
-| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last, and their text only |
+| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
 | `Backspace` (on empty block) | Delete the block |
+| `Backspace` (at the start) / `Delete` (at the end) | Join the block to the one above / the next one to it; a task's checkbox goes first |
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
 | `Alt+↓` (on a focused block reference) | Open its peek |
 
@@ -111,7 +114,7 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
-| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal; there *Turn into* opens one menu, for the blocks of one day |
+| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
@@ -174,9 +177,9 @@ The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
-| `Alt+←` | Previous day / week / month |
-| `Alt+→` | Next day / week / month |
-| `Alt+T` | Jump to today |
+| `Alt+←` / `Alt+→` | Previous / next day, week or month, as the header's arrows |
+| `Alt+T` | Jump to today, from any view |
+| `Alt+D` / `Alt+W` / `Alt+M` / `Alt+S` / `Alt+A` | Open Day, Week, Month, Stream or Agenda, from any view |
 | `n` / `Enter` (Day view, on a day with no page yet) | Start that day's page |
 
 ## Canvas (when the canvas has focus)
@@ -203,9 +206,9 @@ The global shortcuts follow Obsidian's.
 | `↑` / `↓` or `j` / `k` | Move down / up the list (History view) |
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
-| `Space` | Toggle selection on the focused row (multi-select lists) |
+| `Space` | Toggle selection on the focused row (Pages, Trash, History) |
 | `Enter` | Revert the selected entries, asking first (History view) |
-| `Shift+Click` | Range-select |
+| `Shift+Click` | Select from the row picked last to this one, in place of what was selected |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
 | `Shift+R` / `Shift+Delete` or `Shift+Backspace` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |

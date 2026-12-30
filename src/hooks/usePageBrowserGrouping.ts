@@ -14,7 +14,7 @@
 import { useMemo } from 'react'
 
 import type { BlockRow } from '@/lib/bindings'
-import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
+import { buildPageTree, type PageTreeNode, pathParts } from '@/lib/page-tree'
 
 /**
  * Unified `Starred` + `Pages` row model: one ordered list of rows, each one
@@ -157,7 +157,7 @@ export function buildMultiPageBranch(
   for (const p of filteredPages) {
     if (!byId.has(p.id)) byId.set(p.id, p)
     const starred = starredSet.has(p.id)
-    const isNamespaced = (p.content ?? '').includes('/')
+    const isNamespaced = pathParts(p.content ?? '').length > 1
     if (starred) starredFiltered.push(p)
     if (!starred || isNamespaced) pagesSourcePages.push(p)
   }

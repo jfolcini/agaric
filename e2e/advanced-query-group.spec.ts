@@ -274,5 +274,33 @@ test(
     await expect
       .poll(() => groupHeaders(page))
       .toEqual(['This week | 4 blocks', 'Next week | 1 block'])
+
+    await chooseSelectOption(page, 'Bucket size', 'Month')
+    await expect
+      .poll(() => groupHeaders(page))
+      .toEqual(['January 2027 | 3 blocks', 'December 2026 | 2 blocks'])
+    await chooseSelectOption(page, 'Bucket size', 'Day')
+    await expect
+      .poll(() => groupHeaders(page))
+      .toEqual(['Yesterday', 'Thursday', 'Friday', 'Sunday', 'Monday'].map((d) => `${d} | 1 block`))
+  },
+)
+
+test(
+  'groups by weeks from the Sunday, where weeks start on one @search',
+  { tag: '@real-only' },
+  async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('week-start-preference', '0'))
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00'))
+    await seedSearchBlocks(page, [
+      { content: 'sunword one', due: '2026-12-27' },
+      { content: 'sunword two', due: '2027-01-02' },
+      { content: 'sunword six', due: '2027-01-03' },
+    ])
+    await scopeTo(page, 'sunword', 3)
+    await chooseSelectOption(page, 'Group by', 'Date')
+    await expect
+      .poll(() => groupHeaders(page))
+      .toEqual(['This week | 2 blocks', 'Next week | 1 block'])
   },
 )

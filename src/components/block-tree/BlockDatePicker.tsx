@@ -88,7 +88,7 @@ export function BlockDatePicker({
   /** Removes `value`; offered only while there is one, or with a `count`. */
   onClear?: () => void
   /** How many blocks get the date: they have no one `value`. */
-  count?: number
+  count?: number | undefined
   /** The chip it was opened from. */
   anchor?: HTMLElement | null
 }): React.ReactElement {

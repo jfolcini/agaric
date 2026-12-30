@@ -68,7 +68,7 @@ export const history: Record<string, string> = {
   'history.revertingButton': 'Revirtiendo...',
   'history.revertSelectedButton': 'Revertir selección',
   'history.clearSelectionButton': 'Quitar selección',
-  'history.keyboardHint': 'Space para marcar o desmarcar, Enter para revertir',
+  'history.keyboardHint': 'Espacio para marcar o desmarcar, Intro para revertir',
   'history.olderNotSelected':
     'Los cambios anteriores aún no están cargados y no se han seleccionado',
   'history.retryButton': 'Reintentar',
@@ -246,7 +246,7 @@ export const history: Record<string, string> = {
   'history.touchNavPrev': 'Entrada anterior',
   'history.touchNavNext': 'Entrada siguiente',
   'trash.searchClear': 'Quitar filtro',
-  'trash.batchHint': 'Consejo: Shift+clic para seleccionar un intervalo',
+  'trash.batchHint': 'Consejo: Mayús+clic para seleccionar un intervalo',
   'trash.blockRestored': 'Bloque restaurado',
   'trash.restoredTo': 'Restaurado en {{page}}',
   'trash.restoredNamed': '«{{name}}» restaurado',

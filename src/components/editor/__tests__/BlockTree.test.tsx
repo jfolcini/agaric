@@ -5785,6 +5785,8 @@ describe('BlockTree Enter creates new sibling block', () => {
     })
     const newId = pageStore.getState().blocks.find((b) => b.id !== 'A')?.id as string
     expect(useBlockStore.getState().focusedBlockId).toBe(newId)
+    // The editor is on it by then.
+    mockActiveBlockId = newId
 
     act(() => {
       ;(capturedBlockKeyboardOpts as { onDeleteBlock: () => void }).onDeleteBlock()

@@ -8,21 +8,12 @@
 
 export const announce: Record<string, string> = {
   // Translators: Announcer: live announcements, spoken by the screen reader after an action and
-  // never seen. These follow Journal shortcuts that go to the previous / next period, or to today.
-  'announce.navigatedToPrevious': 'Navigated to previous day/week/month',
-  'announce.navigatedToNext': 'Navigated to next day/week/month',
-  'announce.jumpedToToday': 'Jumped to today',
-
-  // Translators: Announcer (spoken by the screen reader) after a new page is created.
+  // never seen. This one follows the making of a new page.
   'announce.newPageCreated': 'New page created',
 
-  // Translators: Announcer (spoken) after switching views; {{view}} = a view name such as
-  // "Search" or "Pages" (the sidebar.* names).
-  // Single announcement for every `currentView` switch (palette
-  // `go-<view>` commands, sidebar clicks, keyboard shortcuts), replacing
-  // the one-off `announce.searchOpened` that only the `focusSearch`
-  // shortcut used. `{{view}}` is the localized nav-item label (e.g.
-  // `sidebar.search`, `sidebar.pages`).
+  // Translators: Announcer (spoken) after another place comes on the screen; {{view}} = its name:
+  // a view such as "Search", a page's title, a day ("Wednesday, November 25, 2026"), a week's
+  // dates, a month, or the journal's "Stream" or "Agenda".
   'announce.navigatedTo': 'Navigated to {{view}}',
 
   // Translators: Announcer (spoken) after the "repeat last command" shortcut re-runs the last

@@ -15,7 +15,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { getPageDisplayName } from '@/lib/page-display'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { cn } from '@/lib/utils'
-import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 export interface PageActionsPlace {
   /** A touch phone, whose bar always has the actions. */
@@ -90,14 +89,10 @@ interface PageBarProps {
 
 export function PageBar({ pageId, name, titleShown, children }: PageBarProps): React.ReactElement {
   const onPhone = useOnPhone()
-  // The find field takes the name's room; a phone has it elsewhere.
-  const finding = useInPageFindStore((s) => s.open) && !onPhone
   return (
     <HeaderBar>
       {onPhone && <PhoneBackButton />}
-      <div
-        className={cn('min-w-0', onPhone ? 'flex-1' : 'max-w-[40ch] text-sm', finding && 'hidden')}
-      >
+      <div className={cn('min-w-0', onPhone ? 'flex-1' : 'max-w-[40ch] text-sm')}>
         <PageBarName
           key={pageId}
           pageId={pageId}

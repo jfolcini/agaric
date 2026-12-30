@@ -891,8 +891,11 @@ export const commands = {
 	 * portable `assets/<filename>` path.
 	 */
 	readAttachmentMeta: (attachmentId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("read_attachment_meta", { attachmentId }, options)),
-	/** Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`]. */
-	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
+	/**
+	 * Tauri command: delete an attachment, answering the op it appended. Delegates to
+	 * [`delete_attachment_inner`].
+	 */
+	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<OpRef[], AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
 	/**
 	 * Tauri command: delete pictures taken out of a block's text. Delegates to
 	 * [`delete_removed_pictures_inner`].
@@ -1487,8 +1490,8 @@ export type AdoptFile = {
 /**
  *  What adopting the folder does: nothing is written at adoption; `changes`
  *  lists the files a later write of their page would change beyond its
- *  edit, and `left_alone` the files of the folder no page took, which the
- *  mirror neither reads nor writes while they stay as they are.
+ *  edit, and `left_alone` the files of the folder no page took or that are not
+ *  UTF-8, which the mirror neither reads nor writes while they stay as they are.
  */
 export type AdoptionPreview = {
 	changes: AdoptChange[],
@@ -1573,6 +1576,11 @@ export type AdvancedQueryRequest = {
 	 *  each level.
 	 */
 	inGroups?: InGroup[],
+	/**
+	 *  Whether a [`DateBucketUnit::Week`] runs Sunday to Saturday, as the
+	 *  user's week does, rather than Monday to Sunday.
+	 */
+	weekStartsSunday?: boolean,
 };
 
 /**
@@ -2230,7 +2238,7 @@ export type DailySnapshot = {
 export type DateBucketUnit = 
 /**  One bucket per calendar day, rendered `YYYY-MM-DD`. */
 "day" | 
-/**  One bucket per week, rendered as its Monday, `YYYY-MM-DD`. */
+/**  One bucket per week, rendered as its first day, `YYYY-MM-DD`. */
 "week" | 
 /**  One bucket per calendar month, rendered `YYYY-MM`. */
 "month";
@@ -2243,12 +2251,13 @@ export type DateField =
 "scheduled" | 
 /**
  *  Creation time: the epoch-ms embedded in the block's ULID id, as the
- *  `Created` sort uses.
+ *  `Created` sort uses, on the device's calendar.
  */
 "created" | 
 /**
  *  Last-edited time: the LATEST `op_log.created_at` (epoch-ms) for the
- *  block, else its creation time once compaction pruned its ops.
+ *  block, else its creation time once compaction pruned its ops, on the
+ *  device's calendar.
  */
 "lastEdited";
 
@@ -3358,9 +3367,7 @@ export type MirrorStatus = {
 	/**  The folder pages are written to; `None` when the mirror is off. */
 	folder: string | null,
 	/**  Why nothing is written while the folder is set, if nothing is. */
-	paused: string | null,
-	/**  Whether the folder is set and missing, as [`Pause::FolderMissing`] says. */
-	folder_missing: boolean,
+	paused: Pause | null,
 	/**
 	 *  Files changed outside Agaric, which it leaves alone: their pages are
 	 *  not written until the file is what Agaric last wrote again.
@@ -3866,6 +3873,24 @@ export type PastedBlocks = {
 	 */
 	warnings: string[],
 };
+
+/**
+ *  Why the mirror writes and reads nothing while its folder is set; the app
+ *  has the words for it.
+ */
+export type Pause = 
+/**  The folder is missing, as an unmounted drive's. */
+{ kind: "folder_missing" } | 
+/**  The folder's marker names another device. */
+{ kind: "other_device" } | { kind: "marker_missing" } | { kind: "marker_unreadable"; error: string } | 
+/**  The folder holds nothing but its marker (`Mirror::emptied`). */
+{ kind: "emptied" } | 
+/**  A daily snapshot was restored ([`store::RESTORED_KEY`]). */
+{ kind: "restored" } | 
+/**  The vault is older than the folder (`Mirror::behind`). */
+{ kind: "behind" } | 
+/**  The task could not start. */
+{ kind: "not_started"; error: string };
 
 /**  A row from the `peer_refs` table representing a remote sync peer. */
 export type PeerRef = {

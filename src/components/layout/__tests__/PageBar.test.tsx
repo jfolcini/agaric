@@ -20,7 +20,6 @@ import { queryClient } from '@/lib/query-client'
 import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
-import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 let touch = false
 let phone = false
@@ -35,7 +34,6 @@ beforeEach(() => {
   observed = []
   touch = false
   phone = false
-  useInPageFindStore.setState({ open: false })
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -185,16 +183,6 @@ describe('PageBar', () => {
     expect(name()).toHaveTextContent(/^About Budget$/)
   })
 
-  it('gives its place to Find in page', () => {
-    render(<Page />)
-    report(false)
-    act(() => useInPageFindStore.setState({ open: true }))
-    expect(name().parentElement).toHaveClass('hidden')
-    expect(actionsIn('bar')).toBe(true)
-    act(() => useInPageFindStore.setState({ open: false }))
-    expect(name().parentElement).not.toHaveClass('hidden')
-  })
-
   it('on a touch phone always has the actions, and the whole name', () => {
     touch = true
     phone = true
@@ -202,10 +190,8 @@ describe('PageBar', () => {
     expect(actionsIn('bar')).toBe(true)
     expect(screen.getByTestId('title')).toBeEmptyDOMElement()
     expect(name()).toHaveClass('invisible')
-    act(() => useInPageFindStore.setState({ open: true }))
     report(false)
     expect(name()).toHaveTextContent('2026/Projects')
-    expect(name().parentElement).not.toHaveClass('hidden')
   })
 
   it('has Back on a touch phone alone, where there is a step back', async () => {
