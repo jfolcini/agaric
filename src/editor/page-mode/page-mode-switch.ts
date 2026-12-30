@@ -44,6 +44,11 @@ function rowId(row: Element): string | null {
   return row.getAttribute('data-page-block-id') ?? row.getAttribute('data-block-id')
 }
 
+/** The rows of the notes on screen: not those of a side pane or a panel. */
+export const drawnRows = (): Element[] => [
+  ...document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`),
+]
+
 /** Where a row's block starts: past the room a heading keeps above itself, which page mode's row leaves out. */
 function blockTop(row: Element): number {
   return (row.querySelector('.sortable-block') ?? row).getBoundingClientRect().top
@@ -58,7 +63,7 @@ export function scrollPlace(): ScrollPlace | null {
   const shows = (el: Element): boolean => el.getBoundingClientRect().bottom > at
   const section = [...document.querySelectorAll(DAYS)].find(shows)
   const day = section && { id: section.id, top: section.getBoundingClientRect().top - at }
-  const row = [...document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`)].find(shows)
+  const row = drawnRows().find(shows)
   if (row) return { blockId: rowId(row), top: blockTop(row) - at, ...(day && { day }) }
   return day ? { blockId: null, top: day.top, day } : null
 }
@@ -73,8 +78,8 @@ export function placeOf(blockId: string): ScrollPlace | null {
 }
 
 function findRow(blockId: string | null, mode?: keyof typeof ROWS): Element | undefined {
-  const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
-  return [...rows].find((el) => rowId(el) === blockId)
+  const rows = mode ? [...document.querySelectorAll(ROWS[mode])] : drawnRows()
+  return rows.find((el) => rowId(el) === blockId)
 }
 
 export function scrollRowTo(box: HTMLElement, row: Element, top: number): void {

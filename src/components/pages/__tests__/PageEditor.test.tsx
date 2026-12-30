@@ -1081,12 +1081,15 @@ describe('PageEditor, writing in the text from the title (#8039)', () => {
   const A = makeBlock({ id: 'A', content: 'roses', parent_id: 'PAGE_1' })
 
   /** What `onWriteInText` answers on a page whose first block, if drawn, is on the screen. */
-  async function write(page: { loading?: boolean; loadFailed?: boolean; blocks: (typeof A)[] }) {
+  async function write(
+    page: { loading?: boolean; loadFailed?: boolean; blocks: (typeof A)[] },
+    drawn = page.blocks.length > 0,
+  ) {
     stubInvoke({ create_block: () => withOps(makeBlockRow({ id: 'NEW', parent_id: 'PAGE_1' })) })
     render(
       <main id="main-content">
         <PageEditor pageId="PAGE_1" title="My Page" />
-        {page.blocks.length > 0 && <li data-block-id="A" />}
+        {drawn && <li data-block-id="A" />}
       </main>,
     )
     await markerRead()
@@ -1118,6 +1121,17 @@ describe('PageEditor, writing in the text from the title (#8039)', () => {
     act(() => getPageStore('PAGE_1')?.setState({ loading: false, blocks: [] }))
     expect(await wrote).toBe(true)
     await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('NEW'))
+  })
+
+  it('waits for blocks not drawn yet, whatever a side pane shows', async () => {
+    const pane = document.createElement('li')
+    pane.dataset['blockId'] = 'PANE'
+    document.body.append(pane)
+    onTestFinished(() => pane.remove())
+    const { wrote } = await write({ blocks: [A] }, false)
+    expect(wrote).toBeInstanceOf(Promise)
+    act(() => getPageStore('PAGE_1')?.setState({ blocks: [] }))
+    expect(await wrote).toBe(true)
   })
 
   it('leaves a page that still loads to whoever went on elsewhere', async () => {

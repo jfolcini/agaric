@@ -996,7 +996,8 @@ pub async fn delete_block_inner(
 
 /// [`delete_block_inner`] of a blank block the user left behind. The app tidies
 /// it away unasked, so its op is [`Actor::Housekeeping`]'s, and the positional
-/// undo passes over it and over the block's create.
+/// undo passes over it and over the block's create. A block with any other op
+/// stays the user's delete: those ops cannot be undone while it is in the Trash.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn delete_leaked_block_inner(
     pool: &SqlitePool,
@@ -1004,11 +1005,21 @@ pub async fn delete_leaked_block_inner(
     materializer: &Materializer,
     block_id: BlockId,
 ) -> Result<DeleteResponse, AppError> {
+    let only_created = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) = 1 AND MAX(op_type) = 'create_block' AS "only_created!: bool"
+           FROM op_log WHERE block_id = ?"#,
+        block_id
+    )
+    .fetch_one(pool)
+    .await?;
+    let delete = delete_block_inner(pool, device_id, materializer, block_id);
+    if !only_created {
+        return delete.await;
+    }
     let context = ActorContext {
         actor: Actor::Housekeeping,
         request_id: format!("delete-leaked-block:{}", crate::db::now_ms()),
     };
-    let delete = delete_block_inner(pool, device_id, materializer, block_id);
     ACTOR.scope(context, delete).await
 }
 

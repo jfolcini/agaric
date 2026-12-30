@@ -37,6 +37,7 @@ import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
 import {
+  drawnRows,
   holdScroll,
   placeOf,
   type ScrollPlace,
@@ -88,8 +89,6 @@ export function PageEditor({
 /** As long as `startTypeAhead` keeps what is typed on the way into the text. */
 const TEXT_WAIT_MS = 5000
 
-const ROW = '[data-block-id], [data-page-block]'
-
 /** Whether `el` is what has the focus while nothing on the page does. */
 const nothingFocused = (el: EventTarget | null): boolean =>
   el === null || el === document.body || el === document.getElementById('main-content')
@@ -120,7 +119,7 @@ function useWriteInText(
       if (loading) return null
       if (loadFailed) return false
       // No block on the screen is not an empty page: it can be scrolled past its text, or not drawn.
-      if (loaded.length > 0) return document.querySelector(ROW) === null ? null : false
+      if (loaded.length > 0) return drawnRows().length === 0 ? null : false
     }
     if (wanted) return pageModeRef.current?.writeAt?.(first) === true ? true : null
     if (first === undefined) {
