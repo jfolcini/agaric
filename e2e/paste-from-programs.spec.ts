@@ -348,6 +348,9 @@ async function dragBefore(page: Page, from: { x: number; y: number }, word: stri
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(to.left, to.y, { steps: 5 })
+  // The bar of the words dragged goes as the drag begins, and lies over the line below until then.
+  await expect(page.locator('.selection-bubble-menu')).toBeHidden()
+  await page.mouse.move(to.left, to.y + 1)
   await page.mouse.up()
 }
 
