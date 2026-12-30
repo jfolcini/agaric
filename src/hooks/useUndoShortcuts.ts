@@ -188,6 +188,12 @@ function stepMessage(step: HistoryStep, direction: Direction, text: string): str
   return text === '' ? what : translate('undo.named', { what, text })
 }
 
+/** The title of `pageId`, shortened to fit a message; none while it is not known. */
+function pageTitle(pageId: string): string {
+  const { isResolved, resolveTitle } = useResolveStore.getState()
+  return isResolved(pageId) ? clampText(resolveTitle(pageId), 40) : ''
+}
+
 /** The text of the step's block where it is on none of the page's stores: a task ticked in a list. */
 async function textElsewhere([id]: string[]): Promise<string> {
   if (id === undefined) return ''
@@ -219,6 +225,7 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   const spaceId = useSpaceStore.getState().currentSpaceId
   const press = ++presses
   const before = blocksOf(pageId)
+  const titleBefore = pageTitle(pageId)
   const stepped = useUndoStore.getState()[direction](pageId)
   const settle = () => {
     if (stepRunning === running) stepRunning = null
@@ -241,7 +248,13 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   // The step may have taken the block off the page, or emptied it.
   const textIn = (blocks: typeof before) =>
     shownText(blocks?.get(step.block_id ?? '')?.content ?? '')
-  const text = textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(elsewhere))
+  // A page put back or deleted again may not be the one on screen.
+  const title =
+    step.block_id === pageId && step.changeType === 'delete_block'
+      ? pageTitle(pageId) || titleBefore
+      : ''
+  const text =
+    title || textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(elsewhere))
   const stands = () => buttonTarget(pageId, direction) === target
   if (target === undefined || press < nothingLeftPress || !stands()) return true
 

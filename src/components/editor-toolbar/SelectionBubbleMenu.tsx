@@ -442,7 +442,12 @@ export function SelectionBubbleMenu({
         sheetTitle={t('toolbar.link')}
       >
         <PopoverAnchor virtualRef={virtualAnchorRef} />
-        <PopoverContent align="start" className="w-72" data-editor-portal>
+        <PopoverContent
+          align="start"
+          className="w-72"
+          aria-label={t('toolbar.link')}
+          data-editor-portal
+        >
           <LinkEditPopover
             editor={editor}
             isEditing={isEditingLink}
@@ -455,7 +460,12 @@ export function SelectionBubbleMenu({
       </Popover>
       <Popover open={colorPopoverOpen} onOpenChange={setColorPopoverOpen}>
         <PopoverAnchor virtualRef={virtualAnchorRef} />
-        <PopoverContent align="start" className="w-auto p-1" data-editor-portal>
+        <PopoverContent
+          align="start"
+          className="w-auto p-1"
+          aria-label={t('toolbar.highlightColor')}
+          data-editor-portal
+        >
           <HighlightColorPicker editor={editor} onPick={() => setColorPopoverOpen(false)} />
         </PopoverContent>
       </Popover>

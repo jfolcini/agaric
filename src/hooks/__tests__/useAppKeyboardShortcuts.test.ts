@@ -12,7 +12,7 @@
  */
 
 import { fireEvent, renderHook } from '@testing-library/react'
-import { format } from 'date-fns'
+import { format, isToday } from 'date-fns'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
@@ -363,6 +363,46 @@ describe('useAppKeyboardShortcuts — journal nav (document listener)', () => {
     expect(format(state.currentDate, 'yyyy-MM-dd')).toBe('2025-06-30')
   })
 
+  it.each([
+    ['d', 'daily'],
+    ['w', 'weekly'],
+    ['m', 'monthly'],
+    ['s', 'stream'],
+    ['a', 'agenda'],
+  ])('Alt+%s opens the journal in %s, from another view too', (key, mode) => {
+    useNavigationStore.setState({ currentView: 'pages' })
+    useJournalStore.setState({ mode: mode === 'daily' ? 'monthly' : 'daily' })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+
+    fireEvent.keyDown(document, { key, altKey: true })
+
+    expect(useJournalStore.getState().mode).toBe(mode)
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+  })
+
+  it('Alt+T goes to today from another view', () => {
+    useNavigationStore.setState({ currentView: 'pages' })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+
+    fireEvent.keyDown(document, { key: 't', altKey: true })
+
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+    expect(isToday(useJournalStore.getState().currentDate)).toBe(true)
+  })
+
+  it('leaves the view alone while a field is typed in', () => {
+    useNavigationStore.setState({ currentView: 'pages' })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const input = document.createElement('input')
+    document.body.append(input)
+
+    for (const key of ['t', 'd', 'w', 'm', 's', 'a'])
+      fireEvent.keyDown(input, { key, altKey: true })
+    input.remove()
+
+    expect(useNavigationStore.getState().currentView).toBe('pages')
+  })
+
   it('does NOT fire when currentView !== "journal"', () => {
     useNavigationStore.setState({ currentView: 'pages' })
     const initial = useJournalStore.getState().currentDate
@@ -372,6 +412,7 @@ describe('useAppKeyboardShortcuts — journal nav (document listener)', () => {
     fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true })
 
     expect(useJournalStore.getState().currentDate).toBe(initial)
+    expect(useNavigationStore.getState().currentView).toBe('pages')
   })
 })
 

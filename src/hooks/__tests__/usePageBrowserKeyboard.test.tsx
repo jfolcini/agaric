@@ -1,7 +1,7 @@
 /**
  * usePageBrowserKeyboard hears keys at the document. Arrows move the list
- * cursor from anywhere; Enter and Space belong to the focused control and open
- * the cursor's row only from the list itself or with nothing focused.
+ * cursor from anywhere; Enter and Space belong to the focused control, and open
+ * and select the cursor's row only from the list itself or with nothing focused.
  */
 
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
@@ -12,7 +12,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 
-function Harness({ onSelect, onPress }: { onSelect: (i: number) => void; onPress: () => void }) {
+interface HarnessProps {
+  onSelect: (i: number) => void
+  onPress: () => void
+  toggleCursorPage: () => boolean
+}
+
+function Harness({ onSelect, onPress, toggleCursorPage }: HarnessProps) {
   const listRef = useRef<HTMLDivElement>(null)
   const { focusedIndex, handleKeyDown } = useListKeyboardNavigation({
     itemCount: 3,
@@ -22,6 +28,7 @@ function Harness({ onSelect, onPress }: { onSelect: (i: number) => void; onPress
   usePageBrowserKeyboard({
     navHandleKeyDown: handleKeyDown,
     listRef,
+    toggleCursorPage,
     selectAllPages: () => {},
     clearMultiSelection: () => {},
     multiSelectedSize: 0,
@@ -47,19 +54,20 @@ function Harness({ onSelect, onPress }: { onSelect: (i: number) => void; onPress
   )
 }
 
-function setup() {
+function setup({ onPage = true } = {}) {
   const user = userEvent.setup()
   const onSelect = vi.fn()
   const onPress = vi.fn()
-  render(<Harness onSelect={onSelect} onPress={onPress} />)
-  return { user, onSelect, onPress, list: screen.getByTestId('list') }
+  const toggleCursorPage = vi.fn(() => onPage)
+  render(<Harness onSelect={onSelect} onPress={onPress} toggleCursorPage={toggleCursorPage} />)
+  return { user, onSelect, onPress, toggleCursorPage, list: screen.getByTestId('list') }
 }
 
 describe('usePageBrowserKeyboard', () => {
   it.each(['Star', 'Header'])(
-    'Enter and Space on the %s button press it and open no row',
+    'Enter and Space on the %s button press it, and open and select no row',
     async (name) => {
-      const { user, onSelect, onPress } = setup()
+      const { user, onSelect, onPress, toggleCursorPage } = setup()
       screen.getByRole('button', { name }).focus()
 
       await user.keyboard('{Enter}')
@@ -67,11 +75,12 @@ describe('usePageBrowserKeyboard', () => {
       await user.keyboard(' ')
       expect(onPress).toHaveBeenCalledTimes(2)
       expect(onSelect).not.toHaveBeenCalled()
+      expect(toggleCursorPage).not.toHaveBeenCalled()
     },
   )
 
-  it('Enter and Space on the list, or with nothing focused, open the cursor row', async () => {
-    const { user, onSelect, list } = setup()
+  it('Enter opens and Space selects the cursor row from the list, or with nothing focused', async () => {
+    const { user, onSelect, toggleCursorPage, list } = setup()
     list.focus()
     await user.keyboard('{ArrowDown}{Enter}')
     expect(onSelect).toHaveBeenNthCalledWith(1, 1)
@@ -79,8 +88,15 @@ describe('usePageBrowserKeyboard', () => {
     list.blur()
     expect(document.activeElement).toBe(document.body)
     await user.keyboard(' ')
-    expect(onSelect).toHaveBeenNthCalledWith(2, 1)
-    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(toggleCursorPage).toHaveBeenCalledTimes(1)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('Space on a folder row, which is no page, opens the row', async () => {
+    const { user, onSelect, list } = setup({ onPage: false })
+    list.focus()
+    await user.keyboard(' ')
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(0)
   })
 
   it('Ctrl with the A key of a Russian keyboard selects every page', () => {
@@ -89,6 +105,7 @@ describe('usePageBrowserKeyboard', () => {
       usePageBrowserKeyboard({
         navHandleKeyDown: () => false,
         listRef: { current: null },
+        toggleCursorPage: () => false,
         selectAllPages,
         clearMultiSelection: () => {},
         multiSelectedSize: 0,

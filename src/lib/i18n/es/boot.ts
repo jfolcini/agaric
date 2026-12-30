@@ -44,12 +44,12 @@ export const boot: Record<string, string> = {
   'welcome.exampleIdeasTitle': 'Ideas',
   'welcome.exampleIdeasLine': 'Las líneas que enlazan aquí aparecen más abajo.',
   'welcome.exampleTagName': 'ejemplo',
-  'welcome.exampleBlock': 'Esta línea es un bloque. Pulsa Enter para crear otro.',
+  'welcome.exampleBlock': 'Esta línea es un bloque. Pulsa Intro para crear otro.',
   'welcome.exampleTask': 'Marca esta casilla.',
   'welcome.exampleDue': 'Esta vence hoy. Haz clic en la fecha para cambiarla.',
   'welcome.exampleDueTouch': 'Esta vence hoy. Toca la fecha para cambiarla.',
   'welcome.exampleUnder': 'Unas líneas pueden ir debajo de otras.',
-  'welcome.exampleIndent': 'Tab mueve una línea hacia dentro, Shift+Tab la devuelve.',
+  'welcome.exampleIndent': 'Tab mueve una línea hacia dentro, Mayús+Tab la devuelve.',
   'welcome.exampleIndentTouch':
     'Desliza a la derecha para mover una línea hacia dentro y a la izquierda para devolverla.',
   'welcome.exampleSlash':

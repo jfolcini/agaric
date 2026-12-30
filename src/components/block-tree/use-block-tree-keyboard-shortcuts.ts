@@ -28,6 +28,7 @@ import {
 } from '@/lib/last-interacted-tree'
 import { isPopupOpen } from '@/lib/overlay-events'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
+import { isPageCovered } from '@/stores/back-handlers'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { addOwnedBlockListener, forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
@@ -225,6 +226,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
         matchesShortcutBinding(e, 'selectAllBlocks') &&
         !state.focusedBlockId &&
         !isEditableTarget(e.target) &&
+        !isPageCovered() &&
         isLastInteractedTree(pageStore)
       ) {
         e.preventDefault()
@@ -277,7 +279,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       if (!storeOwnsBlock(pageStore, selectCursorBlockId(state))) return
       // Editor active → browser owns Shift+Arrow text selection.
       if (state.focusedBlockId) return
-      if (e.defaultPrevented) return
+      if (e.defaultPrevented || isPageCovered()) return
       if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
       const direction = e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowUp' ? 'up' : null
       if (direction === null) return
@@ -311,7 +313,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       const state = useBlockStore.getState()
       // Editor active → leave the chords to the editor / browser.
       if (state.focusedBlockId) return
-      if (e.defaultPrevented) return
+      if (e.defaultPrevented || isPageCovered()) return
       const cursorId = selectCursorBlockId(state)
       const direction = matchesShortcutBinding(e, 'blockCursorDown')
         ? 'down'
@@ -371,7 +373,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const { focusedBlockId: fid, selectedBlockIds: sel } = useBlockStore.getState()
-      if (fid || !matchesShortcutBinding(e, 'copyBlocks')) return
+      if (fid || !matchesShortcutBinding(e, 'copyBlocks') || isPageCovered()) return
       if (!storeOwnsBlock(pageStore, sel.at(-1) ?? null)) return
       e.preventDefault()
       const roots = selectionByPage(pageStore, sel).map((p) => p.roots)

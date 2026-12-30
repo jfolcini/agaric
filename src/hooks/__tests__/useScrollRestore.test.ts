@@ -536,6 +536,66 @@ describe('useScrollRestore', () => {
   })
 })
 
+describe('the place the app was hidden at', () => {
+  const hide = () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    vi.restoreAllMocks()
+  }
+
+  it('opens its view there at the next start, once, and no other view', () => {
+    localStorage.removeItem('agaric:lastPlace')
+    const before = createScrollContainer()
+    const first = renderHook(() => useScrollRestore(before, 'page'))
+    before.scrollTop = 420
+    hide()
+    first.unmount()
+
+    const again = createScrollContainer()
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(again, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    expect(again.scrollTop).toBe(420)
+    rerender({ viewKey: 'pages' })
+    expect(again.scrollTop).toBe(0)
+
+    const other = createScrollContainer()
+    const elsewhere = renderHook(({ viewKey }) => useScrollRestore(other, viewKey), {
+      initialProps: { viewKey: 'search' },
+    })
+    expect(other.scrollTop).toBe(0)
+    elsewhere.rerender({ viewKey: 'page' })
+    expect(other.scrollTop).toBe(0)
+    other.remove()
+  })
+
+  it.each([
+    ['a place that is none', { viewKey: 'page', place: { blockId: 7, top: 1 }, top: 420 }],
+    ['a day that is none', { viewKey: 'page', place: { blockId: 'B', top: 1, day: 3 }, top: 420 }],
+  ])('is not taken from a stored value with %s', (_, stored) => {
+    localStorage.setItem('agaric:lastPlace', JSON.stringify(stored))
+    const container = createScrollContainer()
+    renderHook(() => useScrollRestore(container, 'page'))
+    expect(container.scrollTop).toBe(0)
+  })
+
+  it('is still the old one when the app is hidden before the view has drawn that far', () => {
+    localStorage.setItem(
+      'agaric:lastPlace',
+      JSON.stringify({ viewKey: 'page', place: null, top: 420 }),
+    )
+    const loading = createClampingContainer(() => 100)
+    const { unmount } = renderHook(() => useScrollRestore(loading, 'page'))
+    expect(loading.scrollTop).toBeLessThan(420)
+    hide()
+    unmount()
+
+    const again = createScrollContainer()
+    renderHook(() => useScrollRestore(again, 'page'))
+    expect(again.scrollTop).toBe(420)
+  })
+})
+
 describe('journalPlaceKey', () => {
   it('is one for a whole week, another for the week after, and one for the Agenda', () => {
     const key = (day: number) => journalPlaceKey('weekly', new Date(2026, 2, day))

@@ -87,7 +87,6 @@ describe('useCheckboxSyntax', () => {
     const { result } = renderHook(() =>
       useCheckboxSyntax({
         focusedBlockId: 'B1',
-        rootParentId: 'R1',
         pageStore,
         t: ((k: string) => k) as unknown as TFunction,
       }),
@@ -103,7 +102,7 @@ describe('useCheckboxSyntax', () => {
     expect(mockedLoggerError).toHaveBeenCalledWith(
       'useCheckboxSyntax',
       'setTodoState failed',
-      { focusedBlockId: 'B1', state: 'DONE' },
+      { blockId: 'B1', state: 'DONE' },
       failure,
     )
     expect(mockedToastError).toHaveBeenCalledWith('blockTree.setTaskStateFailed')
@@ -123,7 +122,6 @@ describe('useCheckboxSyntax', () => {
     const { result } = renderHook(() =>
       useCheckboxSyntax({
         focusedBlockId: 'B1',
-        rootParentId: 'R1',
         pageStore,
         t: ((k: string) => k) as unknown as TFunction,
       }),
@@ -140,7 +138,7 @@ describe('useCheckboxSyntax', () => {
       expect(mockedLoggerError).toHaveBeenCalledWith(
         'useCheckboxSyntax',
         'setTodoState failed',
-        { focusedBlockId: 'B1', state: 'DONE' },
+        { blockId: 'B1', state: 'DONE' },
         appError,
       )
     })
@@ -160,7 +158,6 @@ describe('useCheckboxSyntax', () => {
       const { result } = renderHook(() =>
         useCheckboxSyntax({
           focusedBlockId: 'B1',
-          rootParentId: 'R1',
           pageStore,
           t: ((k: string) => k) as unknown as TFunction,
         }),
@@ -185,7 +182,6 @@ describe('useCheckboxSyntax', () => {
     const { result } = renderHook(() =>
       useCheckboxSyntax({
         focusedBlockId: 'B1',
-        rootParentId: 'R1',
         pageStore,
         t: ((k: string) => k) as unknown as TFunction,
       }),
@@ -214,7 +210,6 @@ describe('useCheckboxSyntax', () => {
     const { result } = renderHook(() =>
       useCheckboxSyntax({
         focusedBlockId: 'B1',
-        rootParentId: 'R1',
         pageStore,
         t: ((k: string) => k) as unknown as TFunction,
       }),
@@ -277,7 +272,6 @@ describe('useCheckboxSyntax — [x] on a repeating task (#5285)', () => {
     const { result } = renderHook(() =>
       useCheckboxSyntax({
         focusedBlockId: 'BLOCK_1',
-        rootParentId: 'PAGE_1',
         pageStore,
         t: ((k: string) => k) as unknown as TFunction,
       }),

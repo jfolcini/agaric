@@ -7,13 +7,14 @@
  */
 
 import type { TFunction } from 'i18next'
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BlockAttachments } from '@/components/editor/BlockAttachments'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { StaticBlock } from '@/components/editor/StaticBlock'
+import { useFileDrop } from '@/components/editor/useFileDrop'
 import { getActiveEditor } from '@/editor/active-editor'
 import type { TextPoint, TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
@@ -29,7 +30,7 @@ import { useScrollIntoViewOnFocus } from '@/hooks/useScrollIntoViewOnFocus'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { attachmentRef } from '@/lib/attachment-ref'
-import { carriesFiles, FILE_DROP_RING } from '@/lib/file-drag'
+import { FILE_DROP_RING } from '@/lib/file-drag'
 import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -210,6 +211,19 @@ export async function processFileAttachments(
       })
     }
   }
+}
+
+/** Attach files dropped on the block or pasted into it, after the words typed before them. */
+export async function attachToBlock(
+  files: File[],
+  pageId: string | null,
+  blockId: string,
+  rovingEditor: RovingEditorHandle,
+  t: TFunction,
+): Promise<void> {
+  if (files.length === 0) return
+  await flushActiveDraft()
+  await processFileAttachments(files, pageId, blockId, t, rovingEditor)
 }
 
 interface EditableBlockProps {
@@ -465,7 +479,6 @@ function EditableBlockInner({
   )
 
   const { t } = useTranslation()
-  const [isDragOver, setIsDragOver] = useState(false)
 
   // The edit any other change writes, so page-level undo restores the link: the
   // toast's Undo reaches it where Ctrl+Z cannot (touch, the journal). Its own
@@ -497,63 +510,17 @@ function EditableBlockInner({
     [blockId, content, rootParentId, t],
   )
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    if (carriesFiles(e.dataTransfer)) {
-      e.preventDefault()
-      e.stopPropagation()
-      setIsDragOver(true)
-    }
-  }, [])
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) {
-      setIsDragOver(false)
-    }
-  }, [])
-
-  const attachHere = useCallback(
-    async (files: File[]) => {
-      // The words typed before the file are the older step of undo.
-      await flushActiveDraft()
-      await processFileAttachments(
-        files,
-        pageStoreApiRef.current.getState().rootParentId,
-        blockId,
-        t,
-        rovingEditorRef.current,
-      )
-    },
-    [blockId, t],
-  )
-
-  const handleFileDrop = useCallback(
-    async (e: React.DragEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      setIsDragOver(false)
-      const files = Array.from(e.dataTransfer.files)
-      if (files.length === 0) return
-      await attachHere(files)
-    },
-    [attachHere],
-  )
-
-  // At rest the block takes a file as it does while edited. A page dragged onto
-  // it from a list (`page-drag.ts`) is linked at its end: a static block has no caret to drop at. On the block the editor is
-  // on, `BlockLink` takes the drop where it lands.
+  // A page dragged onto the block at rest from a list (`page-drag.ts`) is linked at its end: a
+  // static block has no caret to drop at. On the block the editor is on, `BlockLink` takes the drop
+  // where it lands.
   const handleStaticDragOver = useCallback(
     (e: React.DragEvent) => {
-      handleDragOver(e)
       if (carriesPage(e.dataTransfer) && takesPageLink(content)) e.preventDefault()
     },
-    [content, handleDragOver],
+    [content],
   )
   const handleStaticDrop = useCallback(
     async (e: React.DragEvent) => {
-      if (carriesFiles(e.dataTransfer)) {
-        await handleFileDrop(e)
-        return
-      }
       const pageId = droppedPageId(e.dataTransfer)
       if (pageId === null || !takesPageLink(content)) return
       e.preventDefault()
@@ -563,9 +530,14 @@ function EditableBlockInner({
         logger.warn('EditableBlock', 'linking a dropped page failed', { blockId, pageId })
       }
     },
-    [blockId, content, handleFileDrop],
+    [blockId, content],
   )
 
+  const attachHere = useCallback(
+    (files: File[]) => attachToBlock(files, rootParentId, blockId, rovingEditorRef.current, t),
+    [blockId, rootParentId, t],
+  )
+  const { isDragOver, fileDrop } = useFileDrop(attachHere)
   const handlePaste = useCallback(
     async (e: React.ClipboardEvent) => {
       const files = pastedFiles(e.clipboardData)
@@ -589,18 +561,15 @@ function EditableBlockInner({
   const editing = isFocused && rovingEditor.editor != null && EditorSurface != null
 
   return (
-    <>
+    <div className={cn('rounded-md', isDragOver && FILE_DROP_RING)} {...fileDrop}>
       {editing ? (
         <section
           ref={wrapperRef}
           id={`editor-${blockId}`}
-          className={cn('block-editor rounded-md', isDragOver && FILE_DROP_RING)}
+          className="block-editor rounded-md"
           data-testid="block-editor"
           data-block-id={blockId}
           onBlur={blurSection}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={(e) => void handleFileDrop(e)}
           onPaste={(e) => void handlePaste(e)}
         >
           {/* oxlint-disable-next-line react/static-components -- EditorSurface is a component reference READ from context (published once by useLazyRovingEditor via useState, see editor-surface-context.ts), not created here; the Compiler's heuristic can't see that a useContext() result used as a JSX tag is a stable module-scope component, not an inline definition (#4409) */}
@@ -626,9 +595,7 @@ function EditableBlockInner({
           resolveTagStatus={resolveTagStatus}
           onSelect={onSelect}
           onMouseDown={keepEditorUntilClick}
-          isDragOver={isDragOver}
           onDragOver={handleStaticDragOver}
-          onDragLeave={handleDragLeave}
           onDrop={handleStaticDrop}
           onRemoveBrokenLink={removeBrokenLink}
         />
@@ -638,7 +605,7 @@ function EditableBlockInner({
         content={content}
         rovingEditor={isFocused ? rovingEditor : null}
       />
-    </>
+    </div>
   )
 }
 

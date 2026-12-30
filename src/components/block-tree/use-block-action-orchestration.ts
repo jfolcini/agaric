@@ -7,16 +7,16 @@ import { scrollPage } from '@/components/block-tree/page-step'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
 import { onLineOfText, textPointAtLine } from '@/editor/click-caret'
 import { shouldSplitOnBlur } from '@/editor/content-delta'
-import { type HeldSelection, holdSelection } from '@/editor/held-selection'
+import { type HeldSelection, holdEditorSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
 import { getSelectionProbe } from '@/editor/pm-selection-probe'
 import type { DocNode } from '@/editor/types'
-import { pmEndOfFirstBlock } from '@/editor/types'
 import type { DeleteBlockOpts } from '@/editor/use-block-keyboard'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
 import type { OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
+import { planSplit } from '@/lib/block-tree-ops'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle, SettleShownListStyle } from '@/lib/list-style'
 import { clearListStyle, setListStyle, shownListStyle, showListStyle } from '@/lib/list-style'
@@ -27,8 +27,10 @@ import { setTodoState } from '@/lib/repeat-utils'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
+import { carriesNothing } from '@/stores/empty-block-cleanup'
 import type { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
+import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 import { classifyUnmountFlush, textToSave } from '@/stores/unmount-flush'
@@ -297,7 +299,7 @@ export interface UseBlockActionOrchestrationParams {
   /** An empty block right above another, as the page store's `createAbove`. */
   createAbove: (beforeBlockId: string, blockId: string) => Promise<string | null>
   /** Whether `blockId` is folded over blocks: Delete joins none, as it would hide or free them. */
-  isFoldedParent?: ((blockId: string) => boolean) | undefined
+  isFoldedParent: (blockId: string) => boolean
   /**
    * Whether Enter at the end of `blockId` creates the first of the blocks under
    * it (they show, or it is a folded heading) instead of the block after them.
@@ -392,8 +394,8 @@ export function useBlockActionOrchestration({
     focusedBlockIdRef.current = focusedBlockId
   })
 
-  // Re-entrancy guard: prevents rapid Backspace presses from duplicating deletes.
-  const deleteInProgress = useRef(false)
+  // Deletes in flight: a Backspace before the focus has moved on would send one twice.
+  const deleting = useRef(new Set<string>())
 
   // The latest Enter in flight, settling to the block it left focused: the new
   // one, or the one it came from after a failed create (null if the user moved
@@ -405,13 +407,26 @@ export function useBlockActionOrchestration({
   const openedAbove = useRef(new Set<string>())
   useLayoutEffect(() => () => openedAbove.current.clear(), [focusedBlockId])
 
-  // Re-entrancy guard for merges, in flight until `merge_blocks` answers.
-  // handleMergeById unmounts the roving editor (resetting its doc to empty)
-  // meanwhile, so an autorepeat Backspace matches the Backspace-on-empty rule
-  // and an Enter the create rule, both on the block being merged away.
-  // handleDeleteBlock/handleEnterSave honor this flag, so an Enter pressed
-  // while a merge settles is dropped.
-  const mergeInProgress = useRef(false)
+  // A merge that has yet to put the caret where the next key belongs: it asks the
+  // backend about the line above, or `handleMergeById` has unmounted the editor,
+  // which then reads as empty. An Enter or Backspace meanwhile acts once it settles.
+  const merging = useRef<Promise<void> | null>(null)
+  const startMerge = useCallback(() => {
+    let settle: () => void = () => undefined
+    const merge = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    merging.current = merge
+    return () => {
+      if (merging.current === merge) merging.current = null
+      settle()
+    }
+  }, [])
+  /** The keys, as the latest render has them, for `pressAfter`. */
+  const keys = useRef({ enter: () => undefined as unknown, backspace: () => undefined as unknown })
+  const pressAfter = useCallback((settled: Promise<unknown>, key: 'enter' | 'backspace') => {
+    void settled.then(() => keys.current[key]())
+  }, [])
 
   // The "leave the list" half of the gesture: Backspace at line start and Enter
   // on an empty styled block both clear the style and do nothing structural.
@@ -611,10 +626,14 @@ export function useBlockActionOrchestration({
   const handleDeleteBlock = useCallback(
     (opts?: DeleteBlockOpts) => {
       if (!focusedBlockId) return
-      if (deleteInProgress.current) return
-      // A merge in flight (see `mergeInProgress`): bail instead of racing a
-      // second remove() against its own.
-      if (mergeInProgress.current) return
+      if (deleting.current.has(focusedBlockId)) return
+      // A split that has yet to mount the new block reads as empty, as a merge does.
+      const splitting = rovingEditorRef.current.activeBlockId === null && enterInFlight.current
+      const unsettled = merging.current ?? splitting
+      if (unsettled) {
+        if (opts?.forward !== true) pressAfter(unsettled, 'backspace')
+        return
+      }
       // Backspace on an empty styled block or task leaves the list first; the
       // next Backspace deletes the block.
       const task = taskOf(focusedBlockId)
@@ -645,7 +664,7 @@ export function useBlockActionOrchestration({
       // This delete owns the block: keep the focus-leave cleanup off it, or
       // while a create it waits on is in flight both send `delete_block`.
       preserveEmptyBlockIds?.current.add(focusedBlockId)
-      deleteInProgress.current = true
+      deleting.current.add(focusedBlockId)
       rovingEditorRef.current.unmount()
       const removal =
         prevBlock && reparent
@@ -666,7 +685,7 @@ export function useBlockActionOrchestration({
           )
         })
         .finally(() => {
-          deleteInProgress.current = false
+          deleting.current.delete(focusedBlockId)
         })
       announce(t('announce.blockDeleted'))
       if (prevBlock) {
@@ -699,6 +718,7 @@ export function useBlockActionOrchestration({
       leaveList,
       taskOf,
       preserveEmptyBlockIds,
+      pressAfter,
     ],
   )
 
@@ -712,23 +732,24 @@ export function useBlockActionOrchestration({
     return {
       content: getMarkdown?.() ?? '',
       loaded: originalMarkdown,
-      selection: editor === null ? null : holdSelection(editor.state.doc, editor.state.selection),
+      selection: holdEditorSelection(editor),
     }
   }, [])
 
   /**
    * Give a restructured block its editor back after `handleFlush()`, with what
-   * was selected in it. A capture that added blocks was split: `splitBlock`
-   * wrote line 1 into the store synchronously, so remounting the full capture
-   * would re-commit lines 2..N that now exist as siblings. The `?? content`
-   * covers a block another page's store owns (an embed), which the flush leaves
-   * unsplit.
+   * was selected in it. A capture that added blocks is being split, and only
+   * its first part stays in this one: the rest, remounted, would be saved again
+   * beside the siblings made of it. The flush leaves a block another page's store
+   * owns (an embed) unsplit.
    */
   const remount = useCallback(
     (blockId: string, { content, loaded, selection }: EditorCapture): void => {
-      const text = shouldSplitOnBlur(content, loaded)
-        ? (pageStore.getState().blocksById.get(blockId)?.content ?? content)
-        : content
+      const plan =
+        shouldSplitOnBlur(content, loaded) && pageStore.getState().blocksById.has(blockId)
+          ? planSplit(content)
+          : null
+      const text = plan?.kind === 'split' ? plan.first : content
       rovingEditorRef.current.mount(blockId, text, { cursorPlacement: selection ?? undefined })
     },
     [pageStore],
@@ -960,35 +981,80 @@ export function useBlockActionOrchestration({
     t,
   ])
 
-  /** Whether the block has no children, date or priority, which deleting it would take away. */
+  /**
+   * Whether the block has no children, date or priority, which deleting it would take away.
+   * One that holds `child` may have others beside it.
+   */
   const isBare = useCallback(
-    (blockId: string) => {
+    (blockId: string, child?: string) => {
       const { blocks: live, blocksById } = pageStore.getState()
       const block = blocksById.get(blockId)
       return (
         block !== undefined &&
         [block.priority, block.due_date, block.scheduled_date].every((value) => value === null) &&
-        !live.some((b) => b.parent_id === blockId)
+        (child === undefined
+          ? !live.some((b) => b.parent_id === blockId)
+          : blocksById.get(child)?.parent_id === blockId)
       )
     },
     [pageStore],
   )
 
-  // Backspace takes back the Enter that put the empty line `aboveId` over the block: a
-  // merge into it would leave the block's dates, properties and links on a deleted one.
-  // The block gets the checkbox or list style the line had.
-  const takeBackLineAbove = useCallback(
+  /** `child` where `parentId` holds it: what `isBare` lets it hold. */
+  const heldBy = useCallback(
+    (parentId: string, child: string) =>
+      pageStore.getState().blocksById.get(child)?.parent_id === parentId ? child : undefined,
+    [pageStore],
+  )
+
+  /**
+   * Whether Backspace at the start of `blockId` takes the line above it away, and joins nothing:
+   * a blank one that is bare but for `blockId` itself. Asked for only where there is such a line,
+   * so any other join shows before an answer.
+   */
+  const goesForBlock = useCallback(
+    (blockId: string, above: FlatBlock): false | Promise<boolean> => {
+      if ((above.content ?? '').trim() !== '') return false
+      if (!isBare(above.id, heldBy(above.id, blockId))) return false
+      if (openedAbove.current.has(above.id)) return Promise.resolve(true)
+      return carriesNothing(above.id, useSpaceStore.getState().currentSpaceId, {
+        listStyle: false,
+      })
+    },
+    [heldBy, isBare],
+  )
+
+  // The blocks an empty line held go under `blockId`, the first of them, which takes the
+  // line's place.
+  const takePlaceOf = useCallback(
     async (blockId: string, aboveId: string): Promise<void> => {
+      const { blocks: live } = pageStore.getState()
+      const childrenOf = (id: string | null) =>
+        live.filter((b) => (b.parent_id ?? null) === id).map((b) => b.id)
+      const parentId = live.find((b) => b.id === aboveId)?.parent_id ?? null
+      const others = childrenOf(aboveId).filter((id) => id !== blockId)
+      await moveBlocks([blockId], parentId, childrenOf(parentId).indexOf(aboveId))
+      if (others.length > 0) await moveBlocks(others, blockId, childrenOf(blockId).length)
+    },
+    [moveBlocks, pageStore],
+  )
+
+  // Backspace takes the empty line `aboveId` over the block away: a merge into it would
+  // leave the block's dates, properties and links on a deleted one. The block gets the
+  // checkbox or list style the line had.
+  const removeLineAbove = useCallback(
+    async (blockId: string, aboveId: string, child: string | undefined): Promise<void> => {
       // That Enter writes the line's task and style once the block exists.
       await enterInFlight.current
       // An arrow into the line meanwhile makes it the user's.
       const line = pageStore.getState().blocksById.get(aboveId)?.content
       const entered = useBlockStore.getState().focusedBlockId === aboveId
-      if (entered || line !== '' || !isBare(aboveId)) return
+      if (entered || (line ?? '').trim() !== '' || !isBare(aboveId, child)) return
       const task = taskOf(aboveId)
       const style = focusedListStyle(aboveId)
       const { rootParentId } = pageStore.getState()
       await holdUndoWhile(rootParentId, async () => {
+        if (child !== undefined) await takePlaceOf(blockId, aboveId)
         await remove(aboveId)
         await continueTask(blockId, task)
         const refs = await continueListStyle(blockId, style, () => undefined)
@@ -999,21 +1065,31 @@ export function useBlockActionOrchestration({
         // As in `handleDeleteBlock`: the store toasts, and BlockTree's wrapper throws.
         logger.warn(
           'useBlockActionOrchestration',
-          'Failed to take the new line back',
+          'Failed to take the empty line away',
           { blockId: aboveId },
           err,
         )
       })
     },
-    [continueListStyle, continueTask, focusedListStyle, isBare, pageStore, remove, taskOf],
+    [
+      continueListStyle,
+      continueTask,
+      focusedListStyle,
+      isBare,
+      pageStore,
+      remove,
+      takePlaceOf,
+      taskOf,
+    ],
   )
 
   const handleMergeWithPrev = useCallback(async () => {
     const startedAt = performance.now()
     if (!focusedBlockId) return
-    // Re-entrancy guard (see `mergeInProgress`): a second merge would race
-    // the first's remove() (cascade-deleting the source subtree).
-    if (mergeInProgress.current) return
+    if (merging.current) {
+      pressAfter(merging.current, 'backspace')
+      return
+    }
     // Backspace at the start of a styled block or a task strips the style, or the
     // checkbox alone, first; the next Backspace merges. Checked before the
     // first-block guard so the first block of the page can leave a list too.
@@ -1040,11 +1116,17 @@ export function useBlockActionOrchestration({
       return
     }
 
-    mergeInProgress.current = true
+    const mergeSettled = startMerge()
     try {
-      if (openedAbove.current.has(prevBlock.id) && prevContent === '' && isBare(prevBlock.id)) {
-        await takeBackLineAbove(focusedBlockId, prevBlock.id)
-        return
+      const child = heldBy(prevBlock.id, focusedBlockId)
+      const goes = goesForBlock(focusedBlockId, prevBlock)
+      if (goes !== false) {
+        if (await goes) {
+          await removeLineAbove(focusedBlockId, prevBlock.id, child)
+          return
+        }
+        // The user moved on while that was asked.
+        if (useBlockStore.getState().focusedBlockId !== focusedBlockId) return
       }
       const baseText = rovingEditorRef.current.storedMarkdown
       const typed = textToSave(
@@ -1058,7 +1140,6 @@ export function useBlockActionOrchestration({
       // Neutralize a leading block marker so the joined-in text doesn't re-parse
       // as a list item / heading / blockquote on the previous block.
       const mergedContent = joinMergedContent(prevContent, currentContent)
-      const joinPoint = pmEndOfFirstBlock(prevDoc)
 
       // One `merge_blocks`: the text, the block's children and its delete land
       // together or not at all. The store shows the merge at once.
@@ -1072,10 +1153,12 @@ export function useBlockActionOrchestration({
       flushSync(() => setFocused(prevBlock.id))
       const editor = rovingEditorRef.current.editor
       if (editor) {
-        editor.commands.setTextSelection(Math.min(joinPoint, editor.state.doc.content.size - 1))
+        const joinPoint = getSelectionProbe()?.atEndTo(editor.schema.nodeFromJSON(prevDoc))
+        if (joinPoint !== undefined) editor.commands.setTextSelection(joinPoint)
         // As Enter's `focusCreated`: the commit dropped the editor's focus.
         editor.view.focus()
       }
+      mergeSettled()
       const focusedAt = performance.now()
       const ok = await merged
       logLatencySample('merge', startedAt, focusedAt, ok)
@@ -1098,7 +1181,7 @@ export function useBlockActionOrchestration({
       remountUnsaved(focusedBlockId, restored ?? currentContent)
       setFocused(focusedBlockId)
     } finally {
-      mergeInProgress.current = false
+      mergeSettled()
     }
   }, [
     focusedBlockId,
@@ -1109,11 +1192,14 @@ export function useBlockActionOrchestration({
     focusedListStyle,
     leaveList,
     taskOf,
-    isBare,
-    takeBackLineAbove,
+    goesForBlock,
+    heldBy,
+    removeLineAbove,
     remountUnsaved,
     saveUnmounted,
     pageStore,
+    pressAfter,
+    startMerge,
   ])
 
   /** The row Delete at the end of the focused one joins to it; null where there is none to join. */
@@ -1128,7 +1214,7 @@ export function useBlockActionOrchestration({
   // Delete at a block's end, the mirror of `handleMergeWithPrev`: the row below
   // joins this one, which keeps the caret, now at the join.
   const handleMergeWithNext = useCallback(async () => {
-    if (mergeInProgress.current) return
+    if (merging.current) return
     const { editor } = rovingEditorRef.current
     const rows = rowBelow()
     if (!editor || rows === null) return
@@ -1146,7 +1232,7 @@ export function useBlockActionOrchestration({
       return
     }
     if (
-      isFoldedParent?.(next.id) === true ||
+      isFoldedParent(next.id) ||
       endsInVerbatimBlock(doc) ||
       opensWithVerbatimBlock(parse(nextContent))
     ) {
@@ -1158,37 +1244,32 @@ export function useBlockActionOrchestration({
       return
     }
 
-    mergeInProgress.current = true
-    try {
-      const baseText = rovingEditorRef.current.storedMarkdown
-      const typed = textToSave(rovingEditorRef.current.unmount(), baseText, block.id, pageStore)
-      const content = typed ?? block.content ?? ''
-      const mergedContent = joinMergedContent(content, nextContent)
-      const joinPoint = getSelectionProbe()?.atEndTo(editor.schema.nodeFromJSON(doc))
-      const merged = mergeInto(next.id, block.id, mergedContent, { baseText })
-      rovingEditorRef.current.mount(block.id, mergedContent)
-      if (joinPoint !== undefined) editor.commands.setTextSelection(joinPoint)
-      if (await merged) return
-      // The store put both blocks back and toasted: this one keeps what was typed
-      // at the join since.
-      if (useBlockStore.getState().focusedBlockId !== block.id) {
-        saveUnmounted(block.id, typed, baseText)
-        return
-      }
-      const edited = rovingEditorRef.current.unmount() ?? mergedContent
-      const joined = mergedContent.slice(content.length)
-      if (!edited.endsWith(joined)) {
-        logger.warn('useBlockActionOrchestration', 'typing after a failed merge was dropped', {
-          blockId: block.id,
-        })
-      }
-      remountUnsaved(
-        block.id,
-        edited.endsWith(joined) ? edited.slice(0, edited.length - joined.length) : content,
-      )
-    } finally {
-      mergeInProgress.current = false
+    const baseText = rovingEditorRef.current.storedMarkdown
+    const typed = textToSave(rovingEditorRef.current.unmount(), baseText, block.id, pageStore)
+    const content = typed ?? block.content ?? ''
+    const mergedContent = joinMergedContent(content, nextContent)
+    const joinPoint = getSelectionProbe()?.atEndTo(editor.schema.nodeFromJSON(doc))
+    const merged = mergeInto(next.id, block.id, mergedContent, { baseText })
+    rovingEditorRef.current.mount(block.id, mergedContent)
+    if (joinPoint !== undefined) editor.commands.setTextSelection(joinPoint)
+    if (await merged) return
+    // The store put both blocks back and toasted: this one keeps what was typed
+    // at the join since.
+    if (useBlockStore.getState().focusedBlockId !== block.id) {
+      saveUnmounted(block.id, typed, baseText)
+      return
     }
+    const edited = rovingEditorRef.current.unmount() ?? mergedContent
+    const joined = mergedContent.slice(content.length)
+    if (!edited.endsWith(joined)) {
+      logger.warn('useBlockActionOrchestration', 'typing after a failed merge was dropped', {
+        blockId: block.id,
+      })
+    }
+    remountUnsaved(
+      block.id,
+      edited.endsWith(joined) ? edited.slice(0, edited.length - joined.length) : content,
+    )
   }, [
     rowBelow,
     isBare,
@@ -1205,8 +1286,7 @@ export function useBlockActionOrchestration({
 
   const handleMergeById = useCallback(
     async (blockId: string) => {
-      // Re-entrancy guard shared with handleMergeWithPrev (see comment there).
-      if (mergeInProgress.current) return
+      if (merging.current) return
       const idx = collapsedVisible.findIndex((b) => b.id === blockId)
       if (idx <= 0) return
 
@@ -1217,8 +1297,15 @@ export function useBlockActionOrchestration({
       // handleMergeWithPrev) — the context-menu merge is simply a no-op.
       if (endsInVerbatimBlock(parse(prevContent))) return
 
-      mergeInProgress.current = true
+      const mergeSettled = startMerge()
       try {
+        const child = heldBy(prevBlock.id, blockId)
+        const goes = goesForBlock(blockId, prevBlock)
+        // Not a line being edited: the caret is in it.
+        if (focusedBlockIdRef.current !== prevBlock.id && goes !== false && (await goes)) {
+          await removeLineAbove(blockId, prevBlock.id, child)
+          return
+        }
         const baseText = rovingEditorRef.current.storedMarkdown
         const editorContent =
           focusedBlockIdRef.current === blockId
@@ -1246,10 +1333,21 @@ export function useBlockActionOrchestration({
         setFocused(prevBlock.id)
         rovingEditorRef.current.mount(prevBlock.id, mergedContent)
       } finally {
-        mergeInProgress.current = false
+        mergeSettled()
       }
     },
-    [collapsedVisible, mergeInto, setFocused, remountUnsaved, saveUnmounted, pageStore],
+    [
+      collapsedVisible,
+      goesForBlock,
+      heldBy,
+      mergeInto,
+      removeLineAbove,
+      setFocused,
+      remountUnsaved,
+      saveUnmounted,
+      pageStore,
+      startMerge,
+    ],
   )
 
   /** Whether Enter on the empty block `id` takes it out of a list or a sub-list, and makes no other. */
@@ -1312,19 +1410,15 @@ export function useBlockActionOrchestration({
   const handleEnterSave = useCallback(async () => {
     const startedAt = performance.now()
     if (!focusedBlockId) return
-    if (mergeInProgress.current) {
-      logger.warn('useBlockActionOrchestration', 'Enter press dropped — merge still in progress', {
-        blockId: focusedBlockId,
-      })
+    if (merging.current) {
+      pressAfter(merging.current, 'enter')
       return
     }
     // Until the Enter in flight mounts the block it creates, the editor holds
     // nothing, and splitting it would add a stray empty sibling. Only the split
     // below leaves that window: it focuses once its creates land.
     if (enterInFlight.current && rovingEditorRef.current.activeBlockId === null) {
-      logger.warn('useBlockActionOrchestration', 'Enter press dropped — block split in progress', {
-        blockId: focusedBlockId,
-      })
+      pressAfter(enterInFlight.current, 'enter')
       return
     }
     let settle: (focused: string | null) => void = () => undefined
@@ -1494,9 +1588,24 @@ export function useBlockActionOrchestration({
     showTask,
     continueTask,
     focusSplitEnd,
+    pressAfter,
     remountUnsaved,
     saveUnmounted,
   ])
+
+  useLayoutEffect(() => {
+    keys.current = {
+      enter: handleEnterSave,
+      // Only at the start of the block: elsewhere the key is the editor's.
+      backspace: () => {
+        const { editor } = rovingEditorRef.current
+        const start = editor && getSelectionProbe()?.atStartFrom(editor.state.doc)
+        if (!editor?.state.selection.empty || editor.state.selection.from !== start) return
+        if (editor.isEmpty) handleDeleteBlock({ cursorPlacement: 'end' })
+        else void handleMergeWithPrev()
+      },
+    }
+  })
 
   // Escape keeps the text: the same flush every other way out of a block takes,
   // then the block is selected so the block-selection keys act on it. A blank

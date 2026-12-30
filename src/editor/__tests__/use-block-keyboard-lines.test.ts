@@ -7,7 +7,7 @@
  */
 
 import { renderHook } from '@testing-library/react'
-import { Editor } from '@tiptap/core'
+import { Editor, Node } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import HorizontalRule from '@tiptap/extension-horizontal-rule'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -87,6 +87,7 @@ function callbacks() {
     onDedent: vi.fn(),
     onFlush: vi.fn(() => null),
     onMergeWithPrev: vi.fn(),
+    onMergeWithNext: vi.fn(),
     onEnterSave: vi.fn(),
     onEscapeSave: vi.fn(),
   } satisfies BlockKeyboardCallbacks
@@ -338,5 +339,40 @@ describe('a run of ArrowDown', () => {
     key('ArrowDown', { repeat: true })
     expect(cb.onFocusNext).toHaveBeenCalledTimes(3)
     cleanup()
+  })
+})
+
+describe('an equation selected, with no caret beside it', () => {
+  const Equation = Node.create({
+    name: 'equation',
+    group: 'block',
+    atom: true,
+    renderHTML: () => ['div'],
+  })
+  const line = { type: 'paragraph', content: [{ type: 'text', text: 'why' }] }
+
+  it.each([
+    ['alone', [{ type: 'equation' }], 0, ['prev', 'next', 'prev', 'next']],
+    ['above a line', [{ type: 'equation' }, line], 0, ['prev', null, 'prev', null]],
+    ['under a line', [line, { type: 'equation' }], 5, [null, 'next', null, 'next']],
+  ] as const)('%s: an arrow leaves the block on its open sides', (_, content, at, leaves) => {
+    editor = new Editor({
+      extensions: [Document, Paragraph, Text, Equation],
+      content: { type: 'doc', content: [...content] },
+    })
+    const { state } = editor
+    const view = { endOfTextblock: () => false, coordsAtPos: () => ({ left: 42 }) }
+    const selected = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, at)))
+    const left = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((key) => {
+      const cb = callbacks()
+      handleBlockKeyDown(
+        new KeyboardEvent('keydown', { key }),
+        { state: selected, isEmpty: false, view },
+        cb,
+      )
+      if (cb.onFocusPrev.mock.calls.length > 0) return 'prev'
+      return cb.onFocusNext.mock.calls.length > 0 ? 'next' : null
+    })
+    expect(left).toEqual(leaves)
   })
 })

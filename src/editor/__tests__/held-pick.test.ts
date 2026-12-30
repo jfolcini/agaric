@@ -434,6 +434,7 @@ describe('the roving editor under the block keys', () => {
         onFlush: () => null,
         onEnterSave: run('split'),
         onMergeWithPrev: run('merge'),
+        onMergeWithNext: run('mergeNext'),
         onEscapeSave: run('escape'),
         onToggleTodo: run('todo'),
       }),

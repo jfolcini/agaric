@@ -183,7 +183,7 @@ export interface BlockKeyboardCallbacks {
   /** Merge current block with previous (Backspace at start of non-empty block). */
   onMergeWithPrev: () => void | Promise<void>
   /** Join the next block to the current one (Delete at its end). */
-  onMergeWithNext?: (() => void | Promise<void>) | undefined
+  onMergeWithNext: () => void | Promise<void>
   /** Flush current content and close the editor. Called on Enter. */
   onEnterSave: () => void | Promise<void>
   /** Escape pressed — save, leave editing, select the block (#5160 D17). */
@@ -266,15 +266,18 @@ function isAtDocStart(state: EditorState): boolean {
   return from <= 1
 }
 
-/** The block is one node and it is selected: a divider or an equation, which holds no caret. */
-function isWholeNode(state: EditorState): boolean {
-  const { from, to } = state.selection
-  return 'node' in state.selection && from === 0 && to === state.doc.content.size
-}
-
 /** A real ProseMirror state, which a revealed Markdown marker needs, rather than a test double. */
 function isProseMirrorState(state: EditorState): state is EditorState & ProseMirrorState {
   return typeof state.doc.resolve === 'function'
+}
+
+/** What is selected is no text but a block of its own, a display equation or a rule. */
+function onBlockAtom(state: EditorState): boolean {
+  return (
+    isProseMirrorState(state) &&
+    'node' in state.selection &&
+    !state.selection.$from.parent.inlineContent
+  )
 }
 
 /**
@@ -284,7 +287,11 @@ function isProseMirrorState(state: EditorState): state is EditorState & ProseMir
  */
 function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
   const { state, view } = editor
-  if (isWholeNode(state) || (dir === 'up' ? isAtDocStart(state) : isAtDocEnd(state))) return true
+  if (dir === 'up' ? isAtDocStart(state) : isAtDocEnd(state)) return true
+  if (onBlockAtom(state)) {
+    const { from, to } = state.selection
+    return dir === 'up' ? from === 0 : to === state.doc.content.size
+  }
   const probe = getSelectionProbe()
   if (!view || !probe || !isProseMirrorState(state) || !state.selection.empty) return false
   const { doc, selection }: ProseMirrorState = state
@@ -358,7 +365,6 @@ export function handleBlockKeyDown(
     atEnd: isAtDocEnd(editor.state),
     onFirstLine: isOnEdgeLine(editor, 'up'),
     onLastLine: isOnEdgeLine(editor, 'down'),
-    wholeNode: isWholeNode(editor.state),
     headAtStart: isHeadAtEdge(editor.state, 'up'),
     headAtEnd: isHeadAtEdge(editor.state, 'down'),
     // ProseMirror reads the paragraph's direction from the DOM; a test double runs left to right.
@@ -387,6 +393,7 @@ export function handleBlockKeyDown(
     // splitListItem so the block can gain items, rather than flushing and
     // creating a new sibling block.
     inList: editor.isActive?.('listItem') ?? false,
+    onBlockAtom: onBlockAtom(editor.state),
     onMath: isProseMirrorState(editor.state) && enterOpensMath(editor.state),
     // A revealed Markdown marker beside the caret takes Backspace and the
     // arrow toward it (`markdown-reveal.ts`), so those keys stay in the block.
@@ -418,7 +425,6 @@ interface KeyContext {
   /** The caret is on the block's first / last visual line (#6537). */
   onFirstLine: boolean
   onLastLine: boolean
-  wholeNode: boolean
   /** The selection's head is at the block's start / end, collapsed or not. */
   headAtStart: boolean
   headAtEnd: boolean
@@ -437,6 +443,8 @@ interface KeyContext {
   inTable: boolean
   /** Selection is inside a list item (#2276 — Enter defers to splitListItem). */
   inList: boolean
+  /** A block of its own is selected (`onBlockAtom`), on whose sides no caret can be. */
+  onBlockAtom: boolean
   /** An equation is selected, and Enter opens its LaTeX (`enterOpensMath`). */
   onMath: boolean
   /** A revealed Markdown marker sits right before / after the caret (#5689). */
@@ -459,14 +467,18 @@ const isByWord = (e: KeyEvent): boolean =>
 /**
  * Which way ArrowLeft / ArrowRight leaves the block, if it does: past the edge
  * it points at, which is the start (`'prev'`) or the end (`'next'`) by the
- * paragraph's direction. An empty block, at both, runs left to right. A
- * revealed marker on that side takes the plain arrow. A selected divider or equation is left both ways.
+ * paragraph's direction, or past a block of its own that is selected there. An
+ * empty block, at both, runs left to right. A revealed marker on that side takes
+ * the plain arrow.
  */
 function horizontalExit(e: KeyEvent, ctx: KeyContext): 'prev' | 'next' | null {
   const side = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : null
   const byWord = isByWord(e)
   if (side === null || !(isPlain(e) || byWord)) return null
-  if (ctx.wholeNode) return side === 'left' ? 'prev' : 'next'
+  if (ctx.onBlockAtom) {
+    if (side === 'left') return ctx.onFirstLine ? 'prev' : null
+    return ctx.onLastLine ? 'next' : null
+  }
   if (!(ctx.atStart || ctx.atEnd) || !ctx.leaves(side)) return null
   const back = ctx.atStart && !(ctx.atEnd && side === 'right')
   if (!byWord && (back ? ctx.markerBeforeCaret : ctx.markerAfterCaret)) return null
@@ -758,7 +770,9 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   {
     match: (e, ctx) => {
       const edge = pageEdge(e)
-      return edge !== null && (ctx.wholeNode || (edge === 'first' ? ctx.atStart : ctx.atEnd))
+      if (edge === null) return false
+      if (ctx.onBlockAtom) return edge === 'first' ? ctx.onFirstLine : ctx.onLastLine
+      return edge === 'first' ? ctx.atStart : ctx.atEnd
     },
     handle: (e, cb) => {
       const edge = pageEdge(e)
@@ -814,7 +828,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       !isSuggestionPopupVisible(),
     handle: (e, cb) => {
       e.preventDefault()
-      void cb.onMergeWithNext?.()
+      void cb.onMergeWithNext()
     },
   },
 ]

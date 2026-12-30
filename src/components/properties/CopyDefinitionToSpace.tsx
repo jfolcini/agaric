@@ -18,6 +18,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
+import { valueTypeName } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 
@@ -61,7 +62,11 @@ export function CopyDefinitionToSpace({
         )
       } else {
         notify.warning(
-          t('propertiesView.copyKeptExisting', { key, space: space.name, type: held.value_type }),
+          t('propertiesView.copyKeptExisting', {
+            key,
+            space: space.name,
+            type: valueTypeName(held.value_type, t),
+          }),
         )
       }
     } catch (error) {
@@ -77,7 +82,11 @@ export function CopyDefinitionToSpace({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <MenuPopoverContent align="end" className="w-56">
+      <MenuPopoverContent
+        align="end"
+        className="w-56"
+        aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}
+      >
         <ul
           className="m-0 flex list-none flex-col gap-0.5 p-0"
           aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}

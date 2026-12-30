@@ -27,6 +27,7 @@ import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookm
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { BookmarksSection } from '@/components/layout/BookmarksSection'
 import { SidebarProvider } from '@/components/ui/sidebar'
+import { SidePaneProvider } from '@/hooks/useSidePane'
 import type { ResolvedBlock } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -470,6 +471,28 @@ describe('BookmarksSection', () => {
       // Unbookmarked, not deleted — it is still a recent page.
       const slice = useRecentPagesStore.getState().recentPagesBySpace[SPACE_A] ?? []
       expect(slice.map((p) => p.pageId)).toEqual(['A'])
+    })
+
+    it('a right click offers a new tab, the side pane and removal', async () => {
+      const user = userEvent.setup()
+      bookmark([{ id: 'A', title: 'Alpha' }])
+      render(
+        <SidePaneProvider>
+          <SidebarProvider>
+            <BookmarksSection />
+          </SidebarProvider>
+        </SidePaneProvider>,
+      )
+      const row = screen.getByRole('button', { name: 'Alpha' })
+      await user.pointer({ keys: '[MouseRight]', target: row })
+      const items = await screen.findAllByRole('menuitem')
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Open in new tab',
+        'Open in side pane',
+        'Remove bookmark',
+      ])
+      await user.click(items[2] as HTMLElement)
+      await waitFor(() => expect(readBookmarkIds()).toEqual([]))
     })
 
     it('collapses and stays collapsed across a remount', async () => {
