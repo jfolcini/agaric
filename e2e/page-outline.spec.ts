@@ -86,12 +86,11 @@ test('a link lands on its heading where rows turn out shorter than they were tak
 
   // At the top of the pane: neither over its edge nor a row further down.
   const pane = page.locator('[data-slot="scroll-area-viewport"]', { has: farHeading(page) }).last()
+  const row = page.locator('li[data-block-id]', { has: farHeading(page) })
   await expect
     .poll(async () => {
-      const [heading, edge] = await Promise.all(
-        [farHeading(page), pane].map((el) => el.boundingBox()),
-      )
-      return Math.round((heading?.y ?? Number.NaN) - (edge?.y ?? Number.NaN))
+      const [heading, edge] = await Promise.all([row, pane].map((el) => el.boundingBox()))
+      return (heading?.y ?? Number.NaN) - (edge?.y ?? Number.NaN)
     })
-    .toBe(0)
+    .toBeCloseTo(0, 0)
 })
