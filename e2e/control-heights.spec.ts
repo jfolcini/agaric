@@ -212,6 +212,8 @@ for (const profile of PROFILES) {
         sw
           .locator('[data-slot="switch-thumb"]')
           .evaluate((el) => getComputedStyle(el).backgroundColor)
+      // Under the pointer the track is a shade off.
+      const awayFromIt = () => page.mouse.move(0, 0)
       const white = 'rgb(255, 255, 255)'
       for (const dark of [false, true]) {
         await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark)
@@ -222,9 +224,11 @@ for (const profile of PROFILES) {
         expect(await thumb(), `${theme} thumb on the off track`).toBe(white)
         await sw.click()
         await expect(sw).toHaveAttribute('aria-checked', 'true')
+        await awayFromIt()
         expect(await track(), `${theme} on track`).toBe(await resolvedColor(page, 'var(--brand)'))
         expect(await thumb(), `${theme} thumb on the on track`).toBe(white)
         await sw.click()
+        await awayFromIt()
       }
     })
   })

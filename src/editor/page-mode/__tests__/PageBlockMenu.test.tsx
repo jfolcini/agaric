@@ -29,6 +29,7 @@ import { isCollapsed, toggleFold } from '@/editor/page-mode/page-collapse'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { writeCopy, writeText } from '@/lib/clipboard'
+import { dayFromToday } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { LIST_STYLE_KEY, listStyleFromRows } from '@/lib/list-style'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
@@ -733,17 +734,24 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(view.editor.view.dom).toHaveFocus())
   })
 
-  it('Set due date… opens the date picker, whose date is the block’s', async () => {
+  it('Due date sets a day for the block, and Pick a date… opens the picker, whose date is the block’s', async () => {
     const view = await open([
       [0, 'a'],
       [0, 'b'],
     ])
     await rightClick(view, view.ids[1] as string)
-    fireEvent.click(row(t('contextMenu.dueDate')))
+    fireEvent.click(row(t('datePicker.dueTitle')))
+    fireEvent.click(row(t('dateChip.tomorrow')))
+    await settled(view)
+    await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).toBe(dayFromToday(1)))
+
+    await rightClick(view, view.ids[1] as string)
+    fireEvent.click(row(t('datePicker.dueTitle')))
+    fireEvent.click(row(t('taskRow.menuPickDate')))
     await settled(view)
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Today' }))
-    await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).not.toBeNull())
+    await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).toBe(dayFromToday(0)))
     expect(backendBlock(view.ids[0] as string).due_date).toBeNull()
   })
 

@@ -1,6 +1,6 @@
-import { addMonths, addYears } from 'date-fns'
+import { addDays, addMonths, addYears, endOfWeek } from 'date-fns'
 
-import { formatDate } from '@/lib/date-utils'
+import { formatDate, getWeekOptions, nextWeekStart } from '@/lib/date-utils'
 
 // A Date whose time value is non-finite (NaN) renders as "Invalid time value"
 // and makes date-fns `format` (via `formatDate`) throw a RangeError. The
@@ -30,6 +30,7 @@ const MONTH_NAMES: Record<string, number> = {
   aug: 8,
   august: 8,
   sep: 9,
+  sept: 9,
   september: 9,
   oct: 10,
   october: 10,
@@ -39,14 +40,13 @@ const MONTH_NAMES: Record<string, number> = {
   december: 12,
 }
 
-const DAY_NAMES: Record<string, number> = {
-  sunday: 0,
-  monday: 1,
-  tuesday: 2,
-  wednesday: 3,
-  thursday: 4,
-  friday: 5,
-  saturday: 6,
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+
+/** The weekday (0 for Sunday) `word` is or begins, from three letters on: `fri`, `thurs`. */
+export function readWeekday(word: string): number | null {
+  if (word.length < 3) return null
+  const day = WEEKDAYS.findIndex((name) => name.startsWith(word))
+  return day === -1 ? null : day
 }
 
 function isValidDate(year: number, month: number, day: number): boolean {
@@ -137,54 +137,36 @@ function tryNatural(input: string, today: Date): string | null {
     return formatDate(d)
   }
 
-  if (lower === 'next week') {
-    const d = new Date(today)
-    d.setDate(d.getDate() + 7)
-    return formatDate(d)
-  }
+  if (lower === 'next week') return formatDate(nextWeekStart(today))
 
   if (lower === 'end of month') {
     const d = new Date(today.getFullYear(), today.getMonth() + 1, 0)
     return formatDate(d)
   }
 
-  // Weeks are Monday to Sunday here: parseDate is a pure parser with no access
-  // to the week-start setting, so "this week" / "end of week" do not follow it.
   if (lower === 'this week') return formatDate(today)
 
-  if (lower === 'end of week') {
-    const d = new Date(today)
-    d.setDate(d.getDate() + ((7 - today.getDay()) % 7))
-    return formatDate(d)
-  }
+  if (lower === 'end of week') return formatDate(endOfWeek(today, getWeekOptions()))
 
   if (lower === 'next month') return safeFormatDate(addMonths(today, 1))
 
   // addYears clamps Feb 29 to Feb 28 in a non-leap target year.
   if (lower === 'next year') return safeFormatDate(addYears(today, 1))
 
-  // next: strictly after today; this: today or later; last: strictly before today.
-  const dayMatch = lower.match(
-    /^(next|this|last)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/,
-  )
-  if (dayMatch) {
-    const targetDay = DAY_NAMES[dayMatch[2] as string] as number
-    let diff = targetDay - today.getDay()
-    if (dayMatch[1] === 'next') {
-      if (diff <= 0) diff += 7
-    } else if (dayMatch[1] === 'this') {
-      if (diff < 0) diff += 7
-    } else if (diff >= 0) {
-      diff -= 7
-    }
-    const d = new Date(today)
-    d.setDate(d.getDate() + diff)
-    return formatDate(d)
+  // next: in the next week; this: today or later; last: strictly before today.
+  const [, which, name] = lower.match(/^(next|this|last)\s+([a-z]+)$/) ?? []
+  const weekday = readWeekday(name ?? '')
+  if (weekday !== null) {
+    const ahead = (from: Date): number => (weekday - from.getDay() + 7) % 7
+    if (which === 'this') return formatDate(addDays(today, ahead(today)))
+    if (which === 'last') return formatDate(addDays(today, ahead(today) - 7))
+    const nextWeek = nextWeekStart(today)
+    return formatDate(addDays(nextWeek, ahead(nextWeek)))
   }
 
-  const inMatch = lower.match(/^in\s+(\d+)\s+(days?|weeks?|months?|years?)$/)
+  const inMatch = lower.match(/^in\s+(\d+|an?)\s+(days?|weeks?|months?|years?)$/)
   if (inMatch) {
-    const n = Number.parseInt(inMatch[1] as string, 10)
+    const n = Number.parseInt((inMatch[1] as string).replace(/^an?$/, '1'), 10)
     const unit = inMatch[2] as string
     const d = new Date(today)
     if (unit.startsWith('day')) {
@@ -213,7 +195,7 @@ function tryIso(input: string): string | null {
 
 function tryMonthName(input: string): string | null {
   // "Apr 15, 2026" or "April 15 2026"
-  const m1 = input.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/)
+  const m1 = input.match(/^([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i)
   if (m1) {
     const month = parseMonthName(m1[1] as string)
     if (month === undefined) return null
@@ -223,7 +205,7 @@ function tryMonthName(input: string): string | null {
   }
 
   // "15 April 2026" or "15 Apr 2026"
-  const m2 = input.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/)
+  const m2 = input.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})$/i)
   if (m2) {
     const day = Number.parseInt(m2[1] as string, 10)
     const month = parseMonthName(m2[2] as string)
@@ -246,8 +228,8 @@ function tryMonthName(input: string): string | null {
 }
 
 function tryNoYear(input: string, today: Date): string | null {
-  // "Apr 15" or "April 15"
-  const m1 = input.match(/^([A-Za-z]+)\s+(\d{1,2})$/)
+  // "Apr 15", "April 15" or "Apr 15th"
+  const m1 = input.match(/^([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?$/i)
   if (m1) {
     const month = parseMonthName(m1[1] as string)
     if (month === undefined) return null
@@ -257,7 +239,7 @@ function tryNoYear(input: string, today: Date): string | null {
   }
 
   // "15 Apr" or "15 April"
-  const m2 = input.match(/^(\d{1,2})\s+([A-Za-z]+)$/)
+  const m2 = input.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)$/i)
   if (m2) {
     const day = Number.parseInt(m2[1] as string, 10)
     const month = parseMonthName(m2[2] as string)
@@ -329,8 +311,8 @@ export function parseDottedDay(input: string): string | null {
  * Returns null if the input cannot be parsed.
  *
  * Supports: ISO, European, US, short year, no year, month names,
- * natural language (today, tomorrow, next/this/last Monday, this week, end of week,
- * next month, next year, in 2 years), relative (+3d, +1w, +1y).
+ * natural language (today, tomorrow, next/this/last Monday or mon, this week, end of week,
+ * next month, next year, in 2 years, in a week), relative (+3d, +1w, +1y).
  */
 export function parseDate(input: string): string | null {
   const trimmed = input.trim()

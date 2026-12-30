@@ -6,6 +6,7 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { ReactRenderer } from '@tiptap/react'
@@ -3366,7 +3367,7 @@ describe('PageModeEditor properties (#5743)', () => {
       container
         .querySelector(`[data-page-block-id="${ids[0]}"] .repeat-indicator`)
         ?.getAttribute('aria-label'),
-    ).toBe(t('block.repeats', { value: 'every 1 week' }))
+    ).toBe(t('block.repeats', { value: 'weekly' }))
     // The rule has its chip; the stamps the task's state wrote are the app's.
     expect(chips(container, ids[0] as string)).toEqual([])
     expect(
@@ -3377,6 +3378,18 @@ describe('PageModeEditor properties (#5743)', () => {
     expect(onBlocked).not.toHaveBeenCalled()
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+
+  it('the repeat chip opens the block’s properties on the rule', async () => {
+    const user = userEvent.setup()
+    const { pageId, ids } = seedPage(['water plants', 'plain'])
+    setProp(ids[0] as string, 'repeat', '+1w')
+    const { container } = renderPageMode(pageId)
+    await editorIn(container)
+    await user.click(await screen.findByRole('button', { name: 'Repeats weekly' }))
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'repeat value' })).toHaveFocus()
     })
   })
 

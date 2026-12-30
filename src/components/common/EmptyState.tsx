@@ -73,10 +73,7 @@ export function EmptyState({
 }: EmptyStateProps): React.ReactElement {
   const Heading = headingLevel
   return (
-    <section
-      aria-label={message}
-      className={cn('text-center text-sm text-muted-foreground', compact ? 'p-6' : 'p-8')}
-    >
+    <div className={cn('text-center text-sm text-muted-foreground', compact ? 'p-6' : 'p-8')}>
       {picture ? (
         <EmptyStatePicture screen={picture} icon={icon} compact={compact} />
       ) : (
@@ -92,6 +89,6 @@ export function EmptyState({
           {action}
         </div>
       )}
-    </section>
+    </div>
   )
 }

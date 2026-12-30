@@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activeDialog,
   expect,
   focusBlockById,
   openPage,
@@ -35,8 +34,7 @@ function row(page: Page, blockId: string): Locator {
 }
 
 async function pickMarch25(page: Page): Promise<void> {
-  const picker = activeDialog(page)
-  await expect(picker).toHaveAttribute('data-testid', 'date-picker-popup')
+  const picker = page.getByTestId('date-picker-popup')
   await picker.locator('[role="gridcell"][data-day="2026-03-25"]').getByRole('button').click()
   await expect(picker).toBeHidden()
 }

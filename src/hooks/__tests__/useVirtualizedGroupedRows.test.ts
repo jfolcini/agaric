@@ -75,6 +75,7 @@ interface HookProps {
   groups: TestGroup[] | null
   ungroupedItems?: TestItem[] | undefined
   focusedIndex: number
+  rowsInHeader?: (group: TestGroup) => number
 }
 
 /** `listRef` holds what the cursor walks; the keyboard is in none by default. */
@@ -89,6 +90,7 @@ function renderGroupedRows(
         ungroupedItems: props.ungroupedItems,
         getGroupKey,
         getGroupItems,
+        ...(props.rowsInHeader && { rowsInHeader: props.rowsInHeader }),
         headerHeight: 32,
         itemHeight: 44,
         focusedIndex: props.focusedIndex,
@@ -231,6 +233,24 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
     rerender({ groups, focusedIndex: 2 })
     expect(scrollToIndex).toHaveBeenCalledTimes(1)
     expect(scrollToIndex).toHaveBeenCalledWith(4, { align: 'auto' })
+  })
+
+  it('scrolls to a row its header draws only while that header is off the page', () => {
+    const groups = makeGroups(['A', 2], ['Projected', 0])
+    const rowsInHeader = (group: TestGroup) => (group.label === 'Projected' ? 20 : 0)
+    const list = listWithFocusedRow()
+    const { rerender } = renderGroupedRows(
+      { groups, rowsInHeader, focusedIndex: -1 },
+      { current: list },
+    )
+    rerender({ groups, rowsInHeader, focusedIndex: 15 })
+    expect(scrollToIndex.mock.calls).toEqual([[3, { align: 'auto' }]])
+
+    const header = document.createElement('li')
+    header.dataset['index'] = '3'
+    list.append(header)
+    rerender({ groups, rowsInHeader, focusedIndex: 16 })
+    expect(scrollToIndex).toHaveBeenCalledTimes(1)
   })
 
   it('leaves the page where it is while the keyboard is in another list', () => {
