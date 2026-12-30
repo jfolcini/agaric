@@ -107,9 +107,17 @@ describe('EditorTab', () => {
       const select = screen.getByLabelText(t('settings.editor.editModeLabel'))
       expect(select).toBe(screen.getByTestId('edit-mode-select'))
       expect(select).toHaveAccessibleDescription(
-        t('settings.editor.editModeHelp', { keys: 'Ctrl+E' }),
+        t('settings.editor.editModeHelpKeys', { keys: 'Ctrl+E' }),
       )
       expect(select).toHaveValue('blocks')
+    })
+
+    it('names no key where no keyboard has shown itself', () => {
+      mockKeyboardHints.mockReturnValue(false)
+      render(<EditorTab />)
+      expect(screen.getByTestId('edit-mode-select')).toHaveAccessibleDescription(
+        'Edit one block at a time, or the whole page as one text.',
+      )
     })
 
     it('choosing Page saves it for this device', async () => {

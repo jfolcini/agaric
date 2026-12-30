@@ -21,8 +21,14 @@ Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
 Keys have the names printed on a keyboard of the app's language, here and in every hint: `Shift` is `Umschalt` in German.
 Both fields take those names and the English ones.
-The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
-Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
+The search field finds a shortcut by its action, its section, its keys however you write them (`ctrl k`, `Cmd+K`, `⌘K`), or the word *Customized*, and `Escape` empties it, as it does any search field of a view.
+Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for the new ones: press them, or type them (`Ctrl + Alt + K`).
+A press does nothing but fill the field.
+Type the keys the field itself needs: `Ctrl+A`, `C`, `V`, `X` and `Z`, and a key without `Ctrl`, `Alt` or `⌘` that is not an F-key.
+`Enter` saves and `Escape` leaves it as it was.
+Leave the field empty and save, and the action has no key; its button, menu entry or palette command still works.
+The Quick capture row, the first, works the same way.
+The system holds that shortcut, so a press sets it only with a letter, a digit, an F-key or a named key like `Space`, and on a Mac only with a letter that is where a US keyboard has it.
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
@@ -169,7 +175,8 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (desktop) |
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
+| `Ctrl+,` | Open Settings, on the section you left it at; also while typing |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; a message says the level, with *Reset*; it is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
 | `+` / `-` / `0` (in the Graph view or an image viewer) | Zoom in / out / reset |
 | `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard). On Linux under Wayland it works only while Agaric is in front |
 

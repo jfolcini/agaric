@@ -144,6 +144,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Ativar ou desativar o modo de foco',
   'keyboard.createNewPage': 'Criar nova página',
   'keyboard.showKeyboardShortcuts': 'Mostrar atalhos de teclado',
+  'keyboard.openSettings': 'Abrir as configurações',
   'keyboard.exportPageMarkdown': 'Copiar página como Markdown',
   'keyboard.showPageInGraph': 'Mostrar esta página no grafo',
   'keyboard.togglePageMode':
@@ -229,9 +230,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.conflictWarning': 'Conflita com: {{shortcuts}}',
   'keyboard.settings.customized': 'Personalizado',
   'keyboard.settings.noKey': 'Sem tecla',
-  'keyboard.settings.typeNewBinding': 'Digite a nova combinação de teclas...',
-  'keyboard.settings.formatHint': 'Formato: Ctrl + Shift + E',
-  'keyboard.settings.emptyBinding': 'A combinação de teclas não pode ficar vazia',
+  'keyboard.settings.typeNewBinding': 'Pressione as novas teclas',
+  'keyboard.settings.formatHint':
+    'Pressione as teclas ou digite-as como em {{keys}}. Deixe vazio para nenhuma tecla.',
   'keyboard.settings.validationModifierOnly':
     'A combinação deve incluir pelo menos uma tecla que não seja modificadora',
   'keyboard.settings.validationUnknownKey':
