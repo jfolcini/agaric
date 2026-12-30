@@ -189,7 +189,7 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     }
   })
 
-  it('the key of Quit ends the app, over a dialog too', () => {
+  it('the key of Quit ends the app, over a dialog too, but not one that holds unsaved work', () => {
     setCustomShortcut('quitApp', 'Ctrl + Q')
     const dialog = document.createElement('div')
     document.body.append(dialog)
@@ -204,6 +204,11 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
     expect(quitApp).toHaveBeenCalledExactlyOnceWith()
+
+    // As a voice note being recorded is marked: nothing has saved it.
+    dialog.dataset['unsaved'] = 'true'
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', ctrlKey: true }))
+    expect(quitApp).toHaveBeenCalledOnce()
   })
 
   // The chord opens the New page dialog; the page is made there.

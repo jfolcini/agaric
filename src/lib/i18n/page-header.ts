@@ -187,7 +187,7 @@ export const pageHeader: Record<string, string> = {
 
   // Translators: Toast when a page could not be deleted (from the PageHeader, a journal day or the
   // Pages view). "Retry" is a button inside the toast.
-  'pageDeleteAction.deleteFailed': 'Failed to delete page',
+  'pageDeleteAction.deleteFailed': 'Could not move the page to Trash',
   'pageDeleteAction.retry': 'Retry',
 
   // Translators: PageHeader: screen-reader name of the breadcrumb (the path above the title of a

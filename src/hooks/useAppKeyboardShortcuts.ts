@@ -394,11 +394,14 @@ function tryCreateNewPage(e: KeyboardEvent): boolean {
   return true
 }
 
+/** Marks or a recording that nothing has saved, which ending the app would lose. */
+const UNSAVED_DIALOG_SELECTOR = '[role="dialog"][data-unsaved]'
+
 /** `quitApp` — end the app, over a window and while typing too. */
 function tryQuit(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'quitApp')) return false
   e.preventDefault()
-  quitApp()
+  if (document.querySelector(UNSAVED_DIALOG_SELECTOR) === null) quitApp()
   return true
 }
 
@@ -479,8 +482,7 @@ const APP_CHORDS = [
 ]
 
 /** A question, or a dialog holding marks or a recording that leaving the page would lose. */
-const HOLDS_PAGE_SELECTOR =
-  '[data-slot="alert-dialog-overlay"][data-state="open"], [role="dialog"][data-unsaved]'
+const HOLDS_PAGE_SELECTOR = `[data-slot="alert-dialog-overlay"][data-state="open"], ${UNSAVED_DIALOG_SELECTOR}`
 
 /** Whether `e` opens the palette, which shows over any window but one that holds the page. */
 function opensPaletteOverWindow(e: KeyboardEvent): boolean {

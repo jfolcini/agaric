@@ -451,7 +451,7 @@ describe('PageBrowser', () => {
 
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith(
-          expect.stringContaining('Failed to delete page'),
+          expect.stringContaining('Could not move the page to Trash'),
           expect.objectContaining({
             action: expect.objectContaining({ label: 'Retry' }),
           }),

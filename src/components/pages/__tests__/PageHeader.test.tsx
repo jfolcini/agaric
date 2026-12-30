@@ -2301,7 +2301,7 @@ describe('PageHeader kebab menu (#639)', () => {
     expect(await screen.findByText(/Copy as Markdown/i)).toBeInTheDocument()
   })
 
-  it('shows Delete page option', async () => {
+  it('shows the Move to Trash option', async () => {
     const user = userEvent.setup()
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
@@ -2851,7 +2851,7 @@ describe('PageHeader error paths', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
-    // Open kebab, click "Delete page" to open confirmation dialog
+    // Open kebab, click "Move to Trash" to open confirmation dialog
     await user.click(screen.getByRole('button', { name: /page actions/i }))
     await user.click(await screen.findByText(/^Move to Trash$/))
 
@@ -2863,7 +2863,7 @@ describe('PageHeader error paths', () => {
     // `usePageDeleteAction`, which surfaces a Retry action on failure.
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
-        'Failed to delete page',
+        'Could not move the page to Trash',
         expect.objectContaining({
           action: expect.objectContaining({ label: 'Retry' }),
         }),

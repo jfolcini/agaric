@@ -22,7 +22,7 @@ The third and last pull request of #8058. It was four, put together to leave the
 ### A Linux desktop
 
 - **R1-07, R2-02**: a time is a text field of our own on a computer (`TimeInput`), in the reminder, in a property with date and time, and where values are converted. It reads `830`, `0830`, `9:15`, `9.15`, `17h45`, `9:15p` and `21:15`, on Enter or on leaving, once. WebKit's own field starts the hour anew at the third figure, and the reminder saved each step. A phone keeps the system's field with its wheel or clock.
-- **R1-17**: *Quit Agaric* in the palette on a computer, and `Ctrl+Q` on Linux. Both take the tray's way out, which waits for the saves.
+- **R1-17**: *Quit Agaric* in the palette on a computer, and `Ctrl+Q` on Linux. Both take the tray's way out, which waits for the saves. The key does nothing over a voice note or PDF marks that are not saved yet: nothing on the way out could keep them.
 - **R1-11, R1-13**: `window-start.json` beside the vault keeps the theme's background and the window's size in the page's own pixels. The web view is painted in that colour before the page exists, and a window that comes back on a screen of another scale has the size it was left at.
 - The end of the app leaves a field that is being typed in first, so a time or a property that saves on leaving is saved, and waits for the reminder's save too.
 

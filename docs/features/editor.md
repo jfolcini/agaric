@@ -416,7 +416,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## Drafts (autosave)
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
-Closing the window, *Quit* in the tray and, on Linux and macOS, a `SIGTERM` to the app alone wait for the saves on their way, at most ten seconds; quitting a second time does not wait.
+Closing the window, *Quit* in the tray, *Quit Agaric*, `Ctrl+Q` and, on Linux and macOS, a `SIGTERM` to the app alone wait for the saves on their way, at most ten seconds; quitting a second time does not wait.
 On macOS so do `Cmd+Q`, *Quit* in the app menu and in the Dock's menu, logging out and shutting down.
 A restart from inside Agaric and the installation of an update wait for them too.
 On Windows, logging out, shutting down and restarting ask for those saves first and wait for them: for less than the five seconds Windows gives an app, and for less than one when the shutdown is forced.

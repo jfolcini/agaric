@@ -331,7 +331,7 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   await failNext(page, 'delete_block', 'database is locked')
   await deleteRow('Meetings')
   await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
-  const failed = toast(page, 'Failed to delete page')
+  const failed = toast(page, 'Could not move the page to Trash')
   await expect(failed).toBeVisible()
   await expect(confirm).toBeVisible()
   clearConsoleErrors(page)

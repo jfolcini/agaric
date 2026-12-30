@@ -289,7 +289,7 @@ describe('DayPageEditor', () => {
       }
     })
 
-    it('its menu holds Delete page, which asks for the delete', async () => {
+    it('its menu holds Move to Trash, which asks for the delete', async () => {
       const user = userEvent.setup()
       const onDeleteRequest = vi.fn()
       const { baseElement } = render(
@@ -494,7 +494,7 @@ describe('DayPageEditor', () => {
       expect(screen.queryByTestId('page-mode')).not.toBeInTheDocument()
     })
 
-    it('holds the day’s Delete page row, which asks for the delete once the menu has closed', async () => {
+    it('holds the day’s Move to Trash row, which asks for the delete once the menu has closed', async () => {
       const user = userEvent.setup()
       const onDeleteRequest = vi.fn()
       render(
@@ -563,7 +563,7 @@ describe('DayPageEditor', () => {
       expect([...bookmarks.keys()]).toEqual([DAY])
     })
 
-    it('has no Delete page row without a delete to ask for', async () => {
+    it('has no Move to Trash row without a delete to ask for', async () => {
       const user = userEvent.setup()
       renderDay()
 

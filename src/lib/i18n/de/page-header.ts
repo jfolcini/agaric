@@ -113,7 +113,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.addBookmark': 'Lesezeichen für diese Seite setzen',
   'pageHeader.removeBookmark': 'Diese Seite aus den Lesezeichen entfernen',
   'pageDeleteAction.trashed': '„{{text}}“ in den Papierkorb verschoben',
-  'pageDeleteAction.deleteFailed': 'Seite konnte nicht gelöscht werden',
+  'pageDeleteAction.deleteFailed': 'Die Seite konnte nicht in den Papierkorb verschoben werden',
   'pageDeleteAction.retry': 'Erneut versuchen',
   'pageHeader.breadcrumbLabel': 'Seitenpfad',
   'pageHeader.openOutline': 'Gliederung öffnen',

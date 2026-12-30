@@ -172,7 +172,7 @@ The global shortcuts follow Obsidian's.
 | `F11` | Focus mode on or off, also while typing |
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
-| `Ctrl+Q` | Quit Agaric (Linux; `⌘Q` is macOS's own, and elsewhere *Quit Agaric* has no key until you set one) |
+| `Ctrl+Q` | Quit Agaric (Linux; `⌘Q` is macOS's own, and elsewhere *Quit Agaric* has no key until you set one). It does nothing over a voice note or marks on a PDF that are not saved yet |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` or a middle click on it does |
 | `Tab` (in the command palette) | Open the menu of the highlighted page or block, as a right click on it does |
