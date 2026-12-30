@@ -62,7 +62,7 @@ import type {
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, openAction } from '@/stores/undo-holds'
 
 /**
  * Record a successful local write: push the undo entry (by the command's
@@ -1317,7 +1317,8 @@ export function createReducers({
             .pasteBlocks(below ?? anchorBlockId, input, below === null ? (splice ?? null) : null)
             .then(unwrap),
         )
-        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge: false })
+        const merge = rootParentId !== null && openAction(rootParentId)?.takesPaste === true
+        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge })
         announceCreatedNames(resp.blocks, spaceId)
         // A property line the paste kept as text, named.
         if (resp.warnings.length > 0) {

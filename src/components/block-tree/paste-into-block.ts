@@ -29,6 +29,7 @@ import { flushSync } from 'react-dom'
 import type { StoreApi } from 'zustand'
 
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
+import { holdEditorSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
 import { keepTypedDuringPaste, onOneLine, typeInto } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -40,7 +41,8 @@ import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
-import { trackPendingSave } from '@/stores/unmount-flush'
+import { openAction } from '@/stores/undo-holds'
+import { settlePendingSaves, trackPendingSave } from '@/stores/unmount-flush'
 
 export interface PasteIntoBlockTarget {
   /** The focused block the paste lands in. */
@@ -181,6 +183,29 @@ async function undoPaste(
   target.rovingEditor().mount(back.id, back.content ?? '', { cursorPlacement: 'end' })
 }
 
+/**
+ * Paste `clipboardData` at the caret as the editor's own paste does, and save it, so that it is in
+ * the undo entry open now and not in the editor's own history.
+ */
+export async function pasteAtCaret(
+  rovingEditor: () => RovingEditorHandle | null,
+  clipboardData: DataTransfer,
+): Promise<void> {
+  const id = rovingEditor()?.activeBlockId
+  const view = rovingEditor()?.editor?.view
+  if (id == null || view === undefined) return
+  view.dom.dispatchEvent(
+    new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+  )
+  await settlePendingSaves(id)
+  const pasted = rovingEditor()?.getMarkdown() ?? null
+  await flushActiveDraft()
+  const editor = rovingEditor()
+  // A word composed since keeps its own undo step.
+  if (pasted === null || editor?.activeBlockId !== id || editor.getMarkdown() !== pasted) return
+  editor.mount(id, pasted, { cursorPlacement: holdEditorSelection(editor.editor) ?? 'end' })
+}
+
 /** Paste `payload` into the target block; see the module doc. */
 export function pasteIntoBlock(target: PasteIntoBlockTarget, payload: PastePayload): Promise<void> {
   // The block is blank until the paste answers, so an Escape meanwhile must
@@ -222,12 +247,14 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
     return
   }
   offerUndo(message, entry.refs ?? [], () => void undoPaste(target, pageId, entry, ids), {
-    ...(asText !== undefined && {
-      cancel: {
-        label: t('block.pasteAsText'),
-        onClick: () =>
-          void undoPaste(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
-      },
-    }),
+    // Over a highlight the undo brings back its lines, whose rest `asText` repeats.
+    ...(asText !== undefined &&
+      openAction(pageId)?.takesPaste !== true && {
+        cancel: {
+          label: t('block.pasteAsText'),
+          onClick: () =>
+            void undoPaste(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
+        },
+      }),
   })
 }

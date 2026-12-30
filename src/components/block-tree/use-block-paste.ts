@@ -12,7 +12,8 @@
  * The clipboard plugin reads text alone, so a paste takes the web view's own
  * `paste` event, which carries the HTML too. Where the key brings none (a web
  * view that pastes only into an editor, a rebound shortcut) and from a menu,
- * the clipboard is read instead.
+ * the clipboard is read instead. Over highlighted text a paste takes the same ways, and replaces it
+ * (`BlockCopy.pasteOver`).
  */
 
 import { useEffect } from 'react'
@@ -102,7 +103,20 @@ export async function pasteFromClipboard(anchorId: string): Promise<void> {
   }
 }
 
-export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCopy['copy']): void {
+/** `clipboard`, for an editor's paste. */
+function asDataTransfer({ html, plain }: ClipboardContent, files: readonly File[]): DataTransfer {
+  const data = new DataTransfer()
+  if (html !== '') data.setData('text/html', html)
+  if (plain !== '') data.setData('text/plain', plain)
+  for (const file of files) data.items.add(file)
+  return data
+}
+
+export function useBlockPaste(
+  pageStore: StoreApi<PageBlockState>,
+  copy: BlockCopy['copy'],
+  pasteOver: BlockCopy['pasteOver'],
+): void {
   useEffect(() => {
     /** The selection, if this tree's page holds its last block and `event` is not a field's or a window's. */
     const ownSelection = (event: Event): string[] | null => {
@@ -118,6 +132,19 @@ export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCo
       const isCut = matchesShortcutBinding(e, 'cutBlocks')
       if (!isCut && !matchesShortcutBinding(e, 'pasteBlocks')) return
       const selected = ownSelection(e)
+      if (!isCut && !isPageCovered() && pasteOver(e.target) !== null) {
+        clearTimeout(readInstead)
+        const pasteInstead = async () => {
+          await copyInFlight()
+          const clipboard = await readClipboard()
+          await pasteOver(null)?.(asDataTransfer(clipboard, []))
+        }
+        readInstead = setTimeout(
+          () => void pasteInstead().catch(reportPasteFailure),
+          PASTE_EVENT_WAIT_MS,
+        )
+        return
+      }
       if (selected === null) return
       if (isCut) {
         e.preventDefault()
@@ -143,6 +170,15 @@ export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCo
         html: e.clipboardData?.getData('text/html') ?? '',
         plain: e.clipboardData?.getData('text/plain') ?? '',
       }
+      const files = [...(e.clipboardData?.files ?? [])]
+      const over = isPageCovered() ? null : pasteOver(e.target)
+      if (over !== null && (clipboard.html !== '' || clipboard.plain !== '' || files.length > 0)) {
+        e.preventDefault()
+        if (copyInFlight() !== null) return
+        clearTimeout(readInstead)
+        void over(asDataTransfer(clipboard, files)).catch(reportPasteFailure)
+        return
+      }
       if (selected === null || (clipboard.html === '' && clipboard.plain === '')) return
       e.preventDefault()
       // Its clipboard is from before the copy: `readInstead` waits for that one.
@@ -157,5 +193,5 @@ export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCo
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('paste', onPaste)
     }
-  }, [pageStore, copy])
+  }, [pageStore, copy, pasteOver])
 }

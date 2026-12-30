@@ -17,6 +17,7 @@ import { ownCopy } from '@/editor/pasted-input'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import type { CopiedForms } from '@/lib/clipboard'
 import { copyInFlight } from '@/lib/copy-in-flight'
+import { isMac } from '@/lib/platform'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
@@ -43,6 +44,10 @@ vi.mock('@/components/block-tree/highlight-copy', () => ({
 }))
 vi.mock('@/components/block-tree/highlight-remove', () => ({ removeHighlight: vi.fn() }))
 const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/platform')>()),
+  isMac: vi.fn(() => false),
+}))
 vi.mock('@/lib/notify', () => ({ notify: Object.assign(vi.fn(), { error: notifyError }) }))
 
 const asked: unknown[] = []
@@ -211,13 +216,58 @@ describe('the keys on a highlight', () => {
     document.body.append(field)
     expect(press('Delete', {}, field)).toBe(false)
     field.remove()
-    expect(press('a')).toBe(false)
     expect(removeHighlight).not.toHaveBeenCalled()
 
     expect(press('Delete')).toBe(true)
     expect(press('Backspace')).toBe(true)
     expect(removeHighlight).toHaveBeenCalledTimes(2)
     expect(copyHighlight).not.toHaveBeenCalled()
+  })
+
+  it('a letter replaces it and is no shortcut of the app, in a field it is typed there', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    expect(press('a')).toBe(false)
+    highlight(day)
+    const field = document.createElement('input')
+    document.body.append(field)
+    expect(press('a', {}, field)).toBe(false)
+    field.remove()
+    const shortcut = vi.fn()
+    document.addEventListener('keydown', shortcut)
+    for (const init of [{ ctrlKey: true }, { metaKey: true }]) expect(press('a', init)).toBe(false)
+    for (const key of ['Shift', 'Dead', 'Process', 'F5', 'ArrowDown', 'Tab'])
+      expect(press(key)).toBe(false)
+    expect(removeHighlight).not.toHaveBeenCalled()
+    shortcut.mockClear()
+    expect(press('?')).toBe(true)
+    expect(shortcut).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', shortcut)
+    expect(vi.mocked(removeHighlight).mock.calls.map((call) => call[3])).toEqual(['?'])
+    await Promise.resolve()
+  })
+
+  it('AltGr and macOS’s Option type a character, but not where that is a shortcut', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    highlight(day)
+    const chord = async (init: KeyboardEventInit, altGraph = false) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+      // jsdom has it for any Alt.
+      event.getModifierState = (key) => key === 'AltGraph' && altGraph
+      document.body.dispatchEvent(event)
+      await Promise.resolve()
+      await Promise.resolve()
+    }
+    const today = { key: '†', code: 'KeyT', altKey: true }
+    const accented = { key: 'ś', code: 'KeyS', altKey: true }
+    await chord({ key: '€', ctrlKey: true, altKey: true }, true)
+    await chord(accented)
+    vi.mocked(isMac).mockReturnValue(true)
+    await chord(today)
+    await chord(accented)
+    vi.mocked(isMac).mockReturnValue(false)
+    expect(vi.mocked(removeHighlight).mock.calls.map((call) => call[3])).toEqual(['€', 'ś'])
   })
 
   it('leaves the keys to the ticked blocks', () => {
