@@ -873,15 +873,13 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
         ));
     }
 
-    let from_clause = if has_fulltext {
-        "fts_blocks fts JOIN blocks b ON b.id = fts.block_id"
+    let (from_clause, match_prefix) = if has_fulltext {
+        (
+            "fts_blocks fts JOIN blocks b ON b.id = fts.block_id",
+            "fts_blocks MATCH ?1 AND ",
+        )
     } else {
-        "blocks b"
-    };
-    let match_prefix = if has_fulltext {
-        "fts_blocks MATCH ?1 AND "
-    } else {
-        ""
+        ("blocks b", "")
     };
 
     // Template pages hold placeholders, not notes: leave them out as the

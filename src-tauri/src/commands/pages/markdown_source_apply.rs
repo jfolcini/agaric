@@ -266,9 +266,7 @@ pub(super) async fn apply_page_source_in_tx(
         &mut warnings,
     )?;
     resolve_value_refs(&mut tx, page_id, &mut lines, &blocks, &front).await?;
-    if lines.keeps_refused() {
-        keep_refused(&base, &lines, &mut blocks, &mut front, &mut warnings);
-    }
+    keep_refused(&base, &lines, &mut blocks, &mut front, &mut warnings);
     let mut buffer = pair_blocks(&base, blocks)?;
     // Boxed for the reason `duplicate_block_inner` gives.
     let (mut tx, mut names_created) = Box::pin(resolve_buffer_names(
@@ -352,6 +350,9 @@ fn keep_refused(
     front: &mut front_matter::FrontMatterEdit,
     warnings: &mut Vec<String>,
 ) {
+    if !lines.keeps_refused() {
+        return;
+    }
     let at = |id: &str| base.ids.iter().position(|held| held == id);
     let anchors = blocks.iter().filter_map(|block| block.block_anchor.clone());
     let mut taken: HashSet<String> = anchors.collect();

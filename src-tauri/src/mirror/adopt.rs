@@ -218,14 +218,7 @@ async fn plan(
     files_below(folder, folder, false, &mut on_disk)
         .map_err(|e| AppError::validation(format!("cannot read the folder: {e}")))?;
     on_disk.sort_unstable();
-    let mut mapped = mapped(files, &pages, &on_disk)?;
-    let mut undecodable = Vec::new();
-    for (page_id, path) in &mapped {
-        if String::from_utf8(std::fs::read(folder.join(path))?).is_err() {
-            undecodable.push(page_id.clone());
-        }
-    }
-    mapped.retain(|page_id, _| !undecodable.contains(page_id));
+    let mapped = decodable(folder, mapped(files, &pages, &on_disk)?)?;
     let pins = mapped
         .iter()
         .filter_map(|(id, path)| {
@@ -347,6 +340,21 @@ fn mapped(
         by_page.insert(page_id, file.path.clone());
     }
     Ok(by_page)
+}
+
+/// `mapped` without the files that are not UTF-8: Agaric can neither read one
+/// nor write it back as it was.
+fn decodable(
+    folder: &Path,
+    mapped: HashMap<String, String>,
+) -> Result<HashMap<String, String>, AppError> {
+    let mut read = HashMap::new();
+    for (page_id, path) in mapped {
+        if String::from_utf8(std::fs::read(folder.join(&path))?).is_ok() {
+            read.insert(page_id, path);
+        }
+    }
+    Ok(read)
 }
 
 /// The line ids a file's state starts with: each of its blocks, in order,
