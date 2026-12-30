@@ -156,6 +156,27 @@ describe('useBlockZoomEmptySeed', () => {
     button.remove()
   })
 
+  // The zoom shows once the page's blocks are there.
+  it('leaves the menu of a button pressed while the page loaded open', async () => {
+    const pending = parkCreates()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })],
+    })
+    const button = document.createElement('button')
+    document.body.append(button)
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams({ loading: true, zoomedBlockId: null }),
+    })
+    fireEvent.pointerDown(button)
+    rerender(makeParams())
+
+    pending.get('LEAF')?.resolve(created('CHILD', 'LEAF'))
+
+    await waitFor(() => expect(pageStore.getState().blocks.map((b) => b.id)).toContain('CHILD'))
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    button.remove()
+  })
+
   it('stops listening for presses once the pane is gone', () => {
     const left = listenersLeftBy(document, () =>
       renderHook(() => useBlockZoomEmptySeed(makeParams({ enabled: false }))).unmount(),

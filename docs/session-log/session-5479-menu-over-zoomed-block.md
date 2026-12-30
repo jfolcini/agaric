@@ -11,5 +11,6 @@ zoomed, and that line took the focus when it arrived, which closes an open menu.
   commits before and after #8086, so the fault is older than that merge.
 - With every processor busy, the spec from the red run failed 5 times in 16 on `main` and passes
   16 of 16 with the fix.
-- `main` was also red on lint: #8084 and #8085 together took `PageSourceEditor` one over the
-  complexity limit. The place of the save error now reads `actionsHere`, which is the same condition.
+- A press made while the page still loaded was forgotten: the zoom is `null` until the page's blocks
+  are there, and its coming on started the watch anew. The watch now starts when the view is loading
+  or has no lines. `page-icon.spec.ts` had still failed 1 of 60 without this.

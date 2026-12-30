@@ -93,12 +93,18 @@ export function useBlockZoomEmptySeed({
   useLayoutEffect(() => {
     const context = { zoomedBlockId, pageStore }
     currentContextRef.current = context
-    const stopWatching = watchPressElsewhere(pressedElsewhereRef)
     return () => {
-      stopWatching()
       if (currentContextRef.current === context) currentContextRef.current = null
     }
   }, [zoomedBlockId, pageStore])
+
+  // A press in a view with lines does not count: it zoomed in, or deleted the last child. One while
+  // the page loads does, though the zoom is `null` until its block is there.
+  const hasLines = !loading && (zoomedBlockId === null || zoomRootHasChildren)
+  useLayoutEffect(
+    () => (hasLines ? undefined : watchPressElsewhere(pressedElsewhereRef)),
+    [hasLines, pageStore],
+  )
 
   useEffect(() => {
     if (zoomedBlockId === null) return undefined
