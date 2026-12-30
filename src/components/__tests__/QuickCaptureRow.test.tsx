@@ -160,7 +160,7 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
     const input = screen.getByTestId('quick-capture-shortcut-input')
     expect(input).toHaveFocus()
-    expect(screen.getByText(/^Press the keys, or type them as in Ctrl \+ Shift \+ E/)).toBeVisible()
+    expect(screen.getByText(/^Press the keys, or type them as in Ctrl\+Alt\+N/)).toBeVisible()
 
     expect(
       fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }),

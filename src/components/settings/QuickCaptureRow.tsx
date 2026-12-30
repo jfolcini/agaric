@@ -44,7 +44,6 @@ import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { editableKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
@@ -214,7 +213,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t('keyboard.settings.formatHint', { keys: editableKeys('Ctrl + Shift + E') })}
+              {t('keyboard.settings.formatHint', { keys: defaultQuickCaptureShortcut() })}
             </p>
           </div>
         ) : (
