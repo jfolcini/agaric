@@ -33,4 +33,4 @@ Keyboard-only UI (shortcut hints, picker key footers, the Keyboard settings tab,
 The two gestures nothing on screen shows, swiping a line and holding one, are told once, in `GestureCoachMark` (mounted by `useWelcomeGate`), once the caret has left the first line written, nothing is open over the view, no field has the focus and no line is held.
 A list's cursor paints only once a key has moved it, and focus the app moves on its own (a view's primary element, a sheet's filter, the welcome dialog's button) draws no ring (`focusVisible: false`); Tab does.
 
-To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys`, `category`, `description`, optional `condition`), wire the handler at the call site, add i18n labels under `shortcuts.*`, and add `aria-keyshortcuts` if the trigger is on a visible button.
+To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys`, `category`, `description`, optional `condition`, and `macKeys` where macOS takes the keys or they type a character), wire the handler at the call site, add i18n labels under `shortcuts.*`, and add `aria-keyshortcuts` if the trigger is on a visible button.

@@ -25,6 +25,7 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
+import { followReading } from '@/lib/speech/follow-reading'
 import type { SpokenUtterance } from '@/lib/speech/spoken-text'
 
 export interface ReadAloudSnapshot {
@@ -39,6 +40,8 @@ interface Reading {
   readonly queue: SpokenUtterance[]
   /** What started it (a page store), so that page's unmount can end it. */
   readonly owner: object
+  /** The last block read that has a row on the page. */
+  shownId: string | null
   /** Held while it speaks: Chromium drops an utterance nothing references, and its `end` with it. */
   utterance: SpeechSynthesisUtterance | null
   /**
@@ -122,6 +125,7 @@ export function startReading(utterances: readonly SpokenUtterance[], owner: obje
   const reading: Reading = {
     queue: [...utterances],
     owner,
+    shownId: null,
     utterance: null,
     toastId: notify(t('readAloud.reading'), {
       duration: Number.POSITIVE_INFINITY,
@@ -148,6 +152,7 @@ function speakNext(reading: Reading): void {
     return
   }
   publish({ reading: true, currentBlockId: next.blockId })
+  reading.shownId = followReading(next.blockId, reading.shownId)
   if (native) {
     speakNative(reading, next.text).catch((err: unknown) => {
       if (active === reading) fail(reading, isAppError(err) ? err.message : String(err))

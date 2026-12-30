@@ -14,6 +14,7 @@ import type React from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { FileField } from '@/components/attachments/FileField'
 import { meetingLinkPage } from '@/components/attachments/meeting-link'
 import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
@@ -265,20 +266,24 @@ export function MeetingDialog({
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor={field('audio')}>{t('meeting.audioLabel')}</Label>
-                <Input
+                <FileField
                   id={field('audio')}
-                  type="file"
+                  label={t('meeting.audioLabel')}
+                  choose={t('meeting.chooseAudio')}
                   accept="audio/*,.opus,.oga,.m4a"
-                  onChange={(e) => setAudio(e.target.files?.[0] ?? null)}
+                  file={audio}
+                  onChange={setAudio}
                 />
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor={field('transcript')}>{t('meeting.transcriptLabel')}</Label>
-                <Input
+                <FileField
                   id={field('transcript')}
-                  type="file"
+                  label={t('meeting.transcriptLabel')}
+                  choose={t('meeting.chooseTranscript')}
                   accept=".md,.markdown,.txt,text/markdown,text/plain"
-                  onChange={(e) => setTranscript(e.target.files?.[0] ?? null)}
+                  file={transcript}
+                  onChange={setTranscript}
                 />
               </div>
               <fieldset className="flex flex-col gap-1">
@@ -301,11 +306,13 @@ export function MeetingDialog({
                     onChange={(e) => setSummaryText(e.target.value)}
                   />
                 ) : (
-                  <Input
-                    aria-label={t('meeting.summaryFileLabel')}
-                    type="file"
+                  <FileField
+                    id={field('summary-file')}
+                    label={t('meeting.summaryFileLabel')}
+                    choose={t('meeting.chooseSummary')}
                     accept=".md,.markdown,.txt,text/markdown,text/plain"
-                    onChange={(e) => setSummaryFile(e.target.files?.[0] ?? null)}
+                    file={summaryFile}
+                    onChange={setSummaryFile}
                   />
                 )}
               </fieldset>

@@ -7,14 +7,21 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { t } from '@/lib/i18n'
 import {
   DEFAULT_SHORTCUTS,
   editableKeys,
+  findConflicts,
+  getCurrentShortcuts,
+  getCustomOverrides,
   getShortcutKeys,
   matchesShortcutBinding,
   pressedBinding,
   setCustomShortcut,
 } from '@/lib/keyboard-config'
+import type { ShortcutBinding } from '@/lib/keyboard-config/catalog'
+import { shortcutMatches } from '@/lib/keyboard-config/filter'
+import { shortcutText } from '@/lib/keyboard-config/format'
 import { fillKeyCode } from '@/lib/keyboard-config/match'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 
@@ -298,6 +305,62 @@ describe('pressedBinding', () => {
     ['the Windows key', 'M', 'e', 'KeyE', false],
   ])('leaves %s to the field', (_name, mods, key, code, altGr) => {
     expect(pressed(mods, key, code, altGr)).toBeNull()
+  })
+})
+
+describe('the defaults a Mac has of its own', () => {
+  const others = findConflicts()
+
+  beforeEach(() => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+    )
+    __resetPlatformCacheForTests()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    __resetPlatformCacheForTests()
+  })
+
+  it.each([
+    ['nextTab', '⌃Tab', 'C', 'Tab', 'Tab'],
+    ['previousTab', '⌃⇧Tab', 'C S', 'Tab', 'Tab'],
+    ['toggleBlockSelectionKbd', '⌘⇧Enter', 'M S', 'Enter', 'Enter'],
+    ['replaceInPage', '⌘⌥F', 'M A', 'ƒ', 'KeyF'],
+    ['replaceInPage', '⌘⌥F', 'M A', 'f', 'KeyF'],
+    ['priority1', '⌘⌥⇧1', 'M A S', '⁄', 'Digit1'],
+    ['priority2', '⌘⌥⇧2', 'M A S', '”', 'Digit2'],
+    ['priority3', '⌘⌥⇧3', 'M A S', '#', 'Digit3'],
+    ['priority3', '⌘⌥⇧3', 'M A S', '3', 'Digit3'],
+    ['zoomIn', '⌘⇧O', 'M S', 'O', 'KeyO'],
+    ['zoomIn', '⌘⇧O', 'M S', 'Щ', 'KeyO'],
+    ['zoomIn', '⌘⇧O', 'M S', 'Ο', 'KeyO'],
+  ])('%s is %s with [%s] %s, and nothing else', (id, shown, mods, key, code) => {
+    expect(shortcutText(id)).toBe(shown)
+    expect(fired(press(mods, key, code))).toEqual([id])
+  })
+
+  it('clash with nothing the other defaults do not', () => {
+    expect(findConflicts()).toEqual(others)
+  })
+
+  it('give way to keys somebody has set, and come back with them reset or typed', () => {
+    setCustomShortcut('replaceInPage', '⌃H')
+    expect(getShortcutKeys('replaceInPage')).toBe('Ctrl + H')
+    setCustomShortcut('replaceInPage', editableKeys('Ctrl + Alt + F'))
+    expect(getCustomOverrides()).toEqual({})
+    // What a press of ⌃Tab writes into the field.
+    setCustomShortcut('nextTab', 'Ctrl + Tab')
+    expect(shortcutText('nextTab')).toBe('⌃Tab')
+  })
+
+  it('are found by the keys as typed, and clash with a key set to the same press', () => {
+    const nextTab = getCurrentShortcuts().find((s) => s.id === 'nextTab')
+    expect(shortcutMatches(nextTab as ShortcutBinding, '⌃Tab', t)).toBe(true)
+    expect(shortcutMatches(nextTab as ShortcutBinding, '/', t)).toBe(false)
+    expect(editableKeys('Control + Shift + Tab')).toBe('⌃ + ⇧ + Tab')
+    setCustomShortcut('reopenClosedTab', '⌃Tab')
+    expect(findConflicts().flatMap((c) => c.ids)).toContain('nextTab')
   })
 })
 

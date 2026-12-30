@@ -45,6 +45,9 @@ export const canvas: Record<string, string> = {
   'canvas.noConnections': 'Keine Verbindungen',
   'canvas.openInOutline': 'In der Ansicht "Blöcke" öffnen',
   'canvas.editInOutline': 'In der Ansicht "Blöcke" bearbeiten',
+  'canvas.selectMore': 'Mehrere auswählen',
+  'canvas.selectMoreHint':
+    'Tippe auf Karten, um sie hinzuzufügen. Tippe auf die leere Fläche, um aufzuhören.',
   'canvas.deleteHint':
     'Verschiebt die ausgewählten Karten in den Papierkorb, mit allen darunter verschachtelten Blöcken',
   'canvas.nested_one': '+{{count}} verschachtelt',
