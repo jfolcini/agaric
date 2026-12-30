@@ -973,10 +973,12 @@ export function PaletteBody({
     inputRef.current?.focus()
   }
 
-  // An answer or another mode can take the menu's row away.
+  // An answer or another mode can take the menu's row away. A palette that closes takes the menu
+  // along at once: through its exit, the menu would keep the focus from the view that comes.
+  const isOpen = useCommandPaletteStore((st) => st.open)
   useLayoutEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- whether the row is still in the document shows only after the commit, and before the paint, which would put the menu in the window's corner
-    if (actionMenu?.row.isConnected === false) closeActionMenu()
+    if (actionMenu !== null && !(isOpen && actionMenu.row.isConnected)) closeActionMenu()
   })
 
   function runRowAction(
