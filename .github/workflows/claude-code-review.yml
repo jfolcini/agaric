@@ -129,8 +129,8 @@ jobs:
             there for context. The workspace root is `main`, without the PR.
             If GitHub refuses the diff because it has more than 300 files,
             compare the files in `pr/` with the workspace root yourself, part by
-            part, and wait for every helper you start before you give the
-            verdict.
+            part. Start every helper with `run_in_background: false`, and give
+            the verdict only once each has answered.
 
             REVIEW POSTURE. Read AGENTS.md "How we work" in the workspace root
             first; it is the bar.
