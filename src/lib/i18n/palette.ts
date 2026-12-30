@@ -118,6 +118,7 @@ export const palette: Record<string, string> = {
   // opens the dialog that creates a meeting page; "Copy page as Markdown" copies it to the
   // clipboard.
   'palette.cmdCreateNewPage': 'Create new page',
+  'palette.cmdQuit': 'Quit Agaric',
   'palette.cmdNewMeeting': 'New meeting',
   'palette.cmdGoToToday': 'Go to today',
   'palette.cmdToggleSidebar': 'Toggle sidebar',
