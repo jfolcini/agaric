@@ -45,9 +45,11 @@ fn write(dir: &Path, start: &Start) -> std::io::Result<()> {
     std::fs::write(dir.join(FILE), serde_json::to_vec(start)?)
 }
 
-/// Only a window that is neither maximized nor in full screen has a size of its own.
+/// A window that is maximized, minimized or in full screen has no size of its own.
 fn has_own_size<R: Runtime>(window: &WebviewWindow<R>) -> bool {
-    !window.is_maximized().unwrap_or(true) && !window.is_fullscreen().unwrap_or(true)
+    !window.is_maximized().unwrap_or(true)
+        && !window.is_minimized().unwrap_or(true)
+        && !window.is_fullscreen().unwrap_or(true)
 }
 
 /// Registered after `tauri-plugin-window-state`, whose size it sets right.
@@ -83,7 +85,8 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             }
         })
         .on_event(|app, event| {
-            // Both moments, as that plugin: a window that closes for good is gone at the exit.
+            // A window that closes for good is gone at the exit. Quit closes none, and keeps the
+            // size itself (`tray::quit`).
             if matches!(
                 event,
                 RunEvent::Exit
@@ -128,8 +131,10 @@ fn set_size<R: Runtime>(window: &WebviewWindow<R>, size: (f64, f64)) -> tauri::R
     window.set_size(LogicalSize::new(width, height))
 }
 
-fn keep_size<R: Runtime>(app: &AppHandle<R>) {
-    let sized = app.state::<Mutex<State>>().lock().unwrap().sized;
+pub fn keep_size<R: Runtime>(app: &AppHandle<R>) {
+    let sized = app
+        .try_state::<Mutex<State>>()
+        .is_some_and(|state| state.lock().unwrap().sized);
     let Some(window) = app.get_webview_window("main") else {
         return;
     };

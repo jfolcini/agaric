@@ -447,34 +447,55 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     })
   })
 
-  it('Ctrl+Q ends the app too, while closing its window would not (#8058)', async () => {
+  it('Ctrl+Q ends the app too, while closing its window would not, and keeps the size (#8058)', async () => {
     expect(await invoke('get_keep_running')).toBe(true)
+    const size = () => browser.execute(() => `${window.innerWidth},${window.innerHeight}`)
+    const before = await size()
+    const resize = (to: string) =>
+      xdotool('windowsize', '--sync', xdotool('getactivewindow'), ...to.split(','))
+    const opensAt = (wanted: string) =>
+      browser.waitUntil(async () => (await size()) === wanted, {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: `the window is not ${String(wanted)}`,
+      })
+    resize('940,660')
+    await opensAt('940,660')
     pressChord('ctrl+q')
     await waitForNoApp()
 
     await browser.reloadSession()
     await waitForAppReady()
+    await opensAt('940,660')
+    resize(before)
+    await opensAt(before)
   })
 
   it('opens on the colour and at the size kept for it, and keeps its own (#8058)', async () => {
     // The page's own pixels: the window-state plugin's are the screen's, so a screen of another
     // scale would halve or double the window.
     const kept = join(appVaultDir(), 'window-start.json')
+    const read = () => JSON.parse(readFileSync(kept, 'utf8'))
     const size = () => browser.execute(() => [window.innerWidth, window.innerHeight])
     const before = await size()
+    const hasSize = (wanted: number[]) =>
+      browser.waitUntil(async () => String(await size()) === String(wanted), {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: `the window is not ${String(wanted)}`,
+      })
     await restartApp('close', () => {
-      expect(JSON.parse(readFileSync(kept, 'utf8')).size).toEqual(before)
       writeFileSync(kept, JSON.stringify({ background: [200, 30, 30], size: [820, 610] }))
     })
 
-    await browser.waitUntil(async () => String(await size()) === '820,610', {
-      timeout: ACTION_TIMEOUT,
-      timeoutMsg: 'the window did not take the size kept for it',
-    })
+    await hasSize([820, 610])
     expect(await colourBehindPage()).toEqual([200, 30, 30])
-    expect(JSON.parse(readFileSync(kept, 'utf8')).background).not.toEqual([200, 30, 30])
+    expect(read().background).not.toEqual([200, 30, 30])
 
     xdotool('windowsize', '--sync', xdotool('getactivewindow'), ...before.map(String))
+    await hasSize(before)
+    await closeWindow()
+    expect(read().size).toEqual(before)
+    launchAgain()
+    await waitForWindow('visible')
   })
 
   it('Quit keeps a save that waits behind an unanswered one', async () => {

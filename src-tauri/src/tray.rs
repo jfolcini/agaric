@@ -477,7 +477,11 @@ mod desktop {
         let shown = app
             .get_webview_window("main")
             .is_some_and(|window| window.is_visible().unwrap_or(false));
-        if shown && let Err(e) = app.save_window_state(StateFlags::all()) {
+        if !shown {
+            return;
+        }
+        crate::window_start::keep_size(app);
+        if let Err(e) = app.save_window_state(StateFlags::all()) {
             tracing::warn!(error = %e, "could not keep the window's state");
         }
     }

@@ -25,3 +25,5 @@ The fifth pull request of #8058: what differs on a Linux desktop.
 
 - On Linux tao reports no change of scale, so a scale kept beside the window-state plugin's physical size goes stale while the app runs, and the next start halves or doubles a window that was right. A review found it; the size itself in logical pixels needs no scale.
 - What the plugin has restored is already held to the window's least height, so it cannot be scaled back.
+- *Quit* destroys the window without closing it, so nothing hears of a close: what the next start needs has to be kept before the window hides (`tray::quit`).
+- The driver kills the app at the end of its session. A test of what is kept at a close has to close the window itself.
