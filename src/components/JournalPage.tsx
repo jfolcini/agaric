@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useShallow } from 'zustand/react/shallow'
 
 import { TasksBesideContext } from '@/components/agenda/ColumnScrollArea'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { AgendaView } from '@/components/journal/AgendaView'
 import { DailyView } from '@/components/journal/DailyView'
 import { DayHeader } from '@/components/journal/DayPageEditor'
@@ -36,6 +37,7 @@ import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useJournalTemplatePreview } from '@/hooks/useJournalTemplatePreview'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
+import { usePrefetchNeighbourDays } from '@/hooks/usePrefetchNeighbourDays'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -76,8 +78,8 @@ interface JournalPageProps {
 
 /** The narrowest pane that holds the notes at about 700 px beside the 408 px of `--side-room`. */
 const TASKS_BESIDE_MIN_WIDTH = 1200
-/** 1280 px of content, where a week's day is about 145 px wide, and the pane's two 24 px gutters. */
-const WEEK_COLUMNS_MIN_WIDTH = 1328
+/** The pane of a 1366 px laptop with the sidebar folded, where a week's day is about 143 px wide. */
+const WEEK_COLUMNS_MIN_WIDTH = 1312
 
 /**
  * What a view has beside its narrow layout, by the width of the pane. Focus mode keeps the narrow
@@ -111,6 +113,32 @@ function useJournalScrollTargets(weekColumns: boolean): void {
   }, [scrollToDate, weekColumns, clearScrollTarget])
 }
 
+/** Whether `mode` reads its days itself, or has none. */
+const readsOwnDays = (mode: JournalMode) => mode === 'agenda' || mode === 'stream'
+
+/**
+ * The view's `<h1>`, in the header outlet. The Agenda's sits above its filter bar (`AgendaView`),
+ * and once loaded the day's has its actions beside it (`DayPageEditor`); until then it holds the
+ * same place without them.
+ */
+function JournalHeading({
+  day,
+  dayPending,
+  mode,
+  date,
+  fullWidth,
+}: {
+  day: DayEntry | null
+  dayPending: boolean
+  mode: JournalMode
+  date: Date
+  fullWidth: boolean
+}): React.ReactElement | null {
+  if (day !== null) return dayPending ? <DayHeader date={day.date} /> : null
+  if (mode === 'daily' || mode === 'agenda') return null
+  return <JournalModeTitle mode={mode} date={date} fullWidth={fullWidth} />
+}
+
 export function JournalPage({
   onBlockClick: _onBlockClick,
   onNavigateToPage,
@@ -119,12 +147,15 @@ export function JournalPage({
     useShallow((s) => ({ mode: s.mode, currentDate: s.currentDate })),
   )
   const calendarRange = useMemo(() => getCalendarMonthRange(currentDate), [currentDate])
-  const { pageMap, loading, fetchedThisMount, addPage } = useCalendarPageDates(calendarRange)
+  const { pageMap, loading, fetchedThisMount, failed, retry, addPage } = useCalendarPageDates({
+    ...calendarRange,
+    showsFailure: true,
+  })
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   // The neighbouring months load in the background, so stepping into one shows
   // it at once instead of the loading skeleton.
   useEffect(() => {
-    if (loading || currentSpaceId == null || mode === 'agenda' || mode === 'stream') return
+    if (loading || currentSpaceId == null || readsOwnDays(mode)) return
     for (const step of [-1, 1]) {
       const { startDate, endDate } = getCalendarMonthRange(addMonths(currentDate, step))
       fetchPageMap(currentSpaceId, startDate, endDate).catch((err: unknown) => {
@@ -140,6 +171,8 @@ export function JournalPage({
     pageMap,
     onPageCreated: addPage,
   })
+
+  const ready = !failed && !loading
 
   const { tasksBeside, weekColumns, fillsPane } = usePaneLayout(mode)
 
@@ -165,12 +198,15 @@ export function JournalPage({
   )
 
   const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
+  usePrefetchNeighbourDays(dailyEntry, loading ? null : pageMap)
   const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
 
   // Auto-create the displayed day's page on mount / date change in daily mode
-  // + keyboard shortcuts (Enter/n) to create a page when none exists
-  const forgetAutoCreatedPage = useJournalAutoCreate({
-    loading,
+  // + keyboard shortcuts (Enter, or the first letter) to create a page when none exists
+  const { forgetAutoCreatedPage, addBlock } = useJournalAutoCreate({
+    // Nor is a day started whose page could not be read.
+    loading: !ready,
+    failed,
     mode,
     currentDate,
     // b1 — pass the raw active space id (or null); the hook skips its
@@ -216,7 +252,7 @@ export function JournalPage({
 
   // The template is still loading for a today that would show it: keep the
   // skeleton rather than flash the empty state first.
-  const dailyLoading = loading || template.dailyPending
+  const dayPending = !ready || template.dailyPending
 
   // ── Main render ─────────────────────────────────────────────────────
 
@@ -243,16 +279,13 @@ export function JournalPage({
         !fillsPane && mode !== 'agenda' && 'outline-column',
       )}
     >
-      {/* The view's `<h1>`, in the header outlet. The Agenda's sits above its filter
-          bar (`AgendaView`), and once loaded the day's has its actions beside it
-          (`DayPageEditor`); while loading it holds the same place without them. */}
-      {dailyEntry != null
-        ? dailyLoading && <DayHeader date={dailyEntry.date} />
-        : // `dailyEntry` is null only outside Day; the check narrows `mode` for the title.
-          mode !== 'daily' &&
-          mode !== 'agenda' && (
-            <JournalModeTitle mode={mode} date={currentDate} fullWidth={fillsPane} />
-          )}
+      <JournalHeading
+        day={dailyEntry}
+        dayPending={dayPending}
+        mode={mode}
+        date={currentDate}
+        fullWidth={fillsPane}
+      />
 
       {/* View content — the tabpanel for the active mode tab. `id` +
           `aria-labelledby` complete the WAI-ARIA tab↔panel relationship with
@@ -269,22 +302,23 @@ export function JournalPage({
         className={cn(fillsPane && 'flex flex-1 flex-col')}
       >
         {/* Loading indicator on initial fetch */}
-        {dailyLoading && (
+        {!failed && dayPending && (
           <LoadingSkeleton count={3} height="h-10" loading data-testid="loading-skeleton" />
         )}
+        {failed && !readsOwnDays(mode) && <ListErrorState onRetry={retry} />}
         <RescheduleDragSourceProvider>
-          {!dailyLoading && dailyEntry != null && (
+          {!dayPending && dailyEntry != null && (
             <TasksBesideContext.Provider value={tasksBeside}>
               <DailyView
                 entry={dailyEntry}
                 onNavigateToPage={onNavigateToPage}
-                onAddBlock={handleAddBlock}
+                onAddBlock={addBlock}
                 onPageDeleted={forgetDeletedPage}
                 templatePreview={template.dailyPreview}
               />
             </TasksBesideContext.Provider>
           )}
-          {!loading && mode === 'weekly' && (
+          {ready && mode === 'weekly' && (
             <WeeklyView
               columns={weekColumns}
               makeDayEntry={makeDayEntry}
@@ -293,7 +327,7 @@ export function JournalPage({
               onPageDeleted={forgetDeletedPage}
             />
           )}
-          {!loading && mode === 'monthly' && <MonthlyView makeDayEntry={makeDayEntry} />}
+          {ready && mode === 'monthly' && <MonthlyView makeDayEntry={makeDayEntry} />}
           {/* #1415 — the continuous stream owns its OWN windowed date list +
             page map (it grows past `currentDate`'s month range), so it does
             not consume JournalPage's `makeDayEntry`/`handleAddBlock`. */}
