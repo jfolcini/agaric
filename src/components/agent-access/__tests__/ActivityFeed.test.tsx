@@ -103,6 +103,46 @@ describe('ActivityFeed', () => {
     })
   })
 
+  it('names the page a call was about, and opens it in its own space', async () => {
+    const navigateToPage = vi.fn()
+    useTabsStore.setState({ navigateToPage })
+    useSpaceStore.setState({
+      currentSpaceId: 'HOME',
+      availableSpaces: [
+        { id: 'HOME', name: 'Home', accent_color: null },
+        { id: 'WORK', name: 'Work', accent_color: null },
+      ],
+    })
+    const row = (id: string, title: string, deleted: boolean) => ({
+      id,
+      title,
+      block_type: 'page',
+      deleted,
+    })
+    mockBatchResolve.mockImplementation((_ids: string[], scope: { space_id: string }) =>
+      Promise.resolve(
+        ok(scope.space_id === 'WORK' ? [row('P1', 'Plans', false), row('P2', 'Old', true)] : []),
+      ),
+    )
+    const { container } = render(
+      <ActivityFeed
+        entries={[
+          { ...UNDOABLE, pageId: 'P1' },
+          { ...UNDOABLE, opRef: { device_id: 'dev-1', seq: 10 }, pageId: 'P2' },
+        ]}
+      />,
+    )
+
+    const link = await screen.findByRole('button', { name: 'Plans' })
+    // A page in the trash is not offered.
+    expect(screen.queryByRole('button', { name: 'Old' })).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await userEvent.setup().click(link)
+    expect(useSpaceStore.getState().currentSpaceId).toBe('WORK')
+    expect(navigateToPage).toHaveBeenCalledExactlyOnceWith('P1', 'Plans')
+  })
+
   it('titles the feed with an h2 and renders the empty message as a paragraph, not a heading', async () => {
     const { container } = render(<ActivityFeed entries={[]} />)
 

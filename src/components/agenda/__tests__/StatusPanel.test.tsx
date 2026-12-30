@@ -120,7 +120,7 @@ describe('StatusPanel', () => {
     const quiet = { ...mockStatus, foreground_queue_depth: 0, background_queue_depth: 0 }
 
     it.each([
-      ['Everything is up to date.', {}],
+      ['No work is waiting.', {}],
       [
         'Working through 12 changes.',
         { foreground_queue_depth: 3, background_queue_depth: 5, retry_queue_pending: 4 },
@@ -349,6 +349,11 @@ describe('StatusPanel', () => {
     })
     // Metrics should not render since status is still null
     expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
+
+    stubInvoke({ get_status: () => mockStatus })
+    fireEvent.click(screen.getByRole('button', { name: t('action.retry') }))
+    await waitFor(() => expect(screen.queryByText('Failed to load status')).toBeNull())
+    expect(screen.getByText(t('status.details'))).toBeInTheDocument()
   })
 
   it('shows error alongside status when poll fails after initial success', async () => {

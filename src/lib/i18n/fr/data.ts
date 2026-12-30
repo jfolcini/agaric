@@ -129,8 +129,7 @@ export const data: Record<string, string> = {
   'data.exportButton': 'Exporter cet espace',
   'data.exportCurrentSpaceLabel': 'Espace actuel',
   'data.exportAllSpacesLabel': 'Tous les espaces',
-  'data.exporting': 'Export en cours...',
-  'data.exportSuccess': 'Export terminé',
+  'data.exportSuccess': 'Exporté sous le nom {{fileName}}',
   'data.exportFailed': 'Échec de l’export',
   'data.exportNoSpace': 'Export impossible\u00A0: il n’y a plus d’espace sur cet appareil.',
   'data.exportPartial': 'Export terminé, mais certains éléments ont été ignorés\u00A0: {{detail}}',
@@ -141,10 +140,8 @@ export const data: Record<string, string> = {
   'data.exportAllSpacesDesc':
     'Téléchargez tous les espaces dans une seule archive ZIP, avec un dossier par espace.',
   'data.exportAllSpacesButton': 'Exporter tous les espaces',
-  'data.exportingAllSpaces': 'Export de tous les espaces...',
-  'data.exportAllSpacesSuccess_one': '{{count}} espace exporté',
-  'data.exportAllSpacesSuccess_other': '{{count}} espaces exportés',
   'data.savedToDownloads': '{{fileName}} enregistré dans Téléchargements',
+  'data.snapshotTitle': 'Sauvegarde',
   'data.snapshotLabel': 'Instantané quotidien',
   'data.snapshotDesc':
     'Agaric enregistre chaque jour une copie de vos notes\u00A0; en restaurer une la met à leur place.',
@@ -184,13 +181,17 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': "Le dossier n'a pas été ouvert : {{reason}}",
   'data.mirrorAdoptTitle': 'Garder « {{name}} » tel quel ?',
   'data.mirrorAdoptDescription':
-    "Ses notes sont des pages du nouvel espace « {{name}} ». Agaric n'écrit aucun fichier du dossier pour l'instant. Un bloc que vous modifiez dans Agaric est écrit dans son fichier sous la forme d'Agaric ; une page que vous renommez renomme son fichier dans son dossier, et ne le déplace que si la partie avant son dernier / change ; une page que vous supprimez envoie son fichier à la corbeille du système.",
+    'Agaric laisse vos fichiers tels quels jusqu’à ce que vous modifiiez une note ici. Il réécrit alors les lignes modifiées de cette note.',
+  'data.mirrorAdoptPages': 'Renommer ou supprimer une page ici fait de même avec son fichier.',
+  'data.mirrorAdoptPagesInfoLabel': 'En savoir plus sur les pages renommées et supprimées',
+  'data.mirrorAdoptPagesInfo':
+    'Le fichier d’une page renommée change de nom dans son dossier, et n’est déplacé que si la partie avant le dernier / du titre change. Le fichier d’une page supprimée va à la corbeille du système.',
   'data.mirrorAdoptConfirm': 'Le garder sur place',
   'data.mirrorAdoptDecline': 'Pas maintenant',
   'data.mirrorAdoptChangesHeading_one':
-    "{{count}} fichier a des lignes qu'Agaric écrit sous sa propre forme dès que leur bloc change",
+    '{{count}} fichier a des lignes qu’Agaric écrirait autrement',
   'data.mirrorAdoptChangesHeading_other':
-    "{{count}} fichiers ont des lignes qu'Agaric écrit sous sa propre forme dès que leur bloc change",
+    '{{count}} fichiers ont des lignes qu’Agaric écrirait autrement',
   'data.mirrorAdoptNoChanges': "Agaric lit chaque note telle qu'elle est écrite.",
   'data.mirrorAdoptLeftAloneHeading_one':
     '{{count}} fichier laissé tel quel\u00A0: pas une note qu’Agaric a importée, ou pas en UTF-8',
@@ -272,6 +273,7 @@ export const data: Record<string, string> = {
   'data.mirrorMassChangeTurnOff':
     'Si vous modifiez volontairement de nombreux fichiers d’un coup, par exemple en renommant une note vers laquelle beaucoup d’autres pointent, vous pouvez empêcher Agaric de demander.',
   'data.mirrorMassChangeShowSetting': 'Afficher le réglage',
+  'data.mirrorMassChangeReview': 'Examiner…',
   'data.mirrorHeld':
     'De nombreux fichiers de {{spaces}} ont changé ou disparu d’un coup hors d’Agaric\u00A0: rien n’est réintégré tant que vous ne les avez pas examinés',
   'data.mirrorReadPendingTitle': 'Réintégrer ce qui a changé\u00A0?',

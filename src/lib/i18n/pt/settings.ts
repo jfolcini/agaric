@@ -217,10 +217,9 @@ export const settings: Record<string, string> = {
   'bugReport.previewLabel': 'Pré-visualizar {{filename}}',
   'bugReport.previewLoading': 'Carregando pré-visualização…',
   'bugReport.previewTitle': 'Pré-visualização',
-  'bugReport.previewTruncated': 'Mostrando os primeiros {{shown}} de {{total}} bytes…',
+  'bugReport.previewTruncated': 'Mostrando os primeiros {{shown}} de {{total}}…',
   'bugReport.logsListTitle': 'Arquivos de log incluídos no ZIP',
   'bugReport.logsListEmpty': 'Nenhum arquivo de log para incluir.',
-  'bugReport.logsSize': '{{size}} bytes',
   'bugReport.confirmCheckbox': 'Revisei o que será compartilhado',
   'bugReport.viewFullLog': 'Ver log completo',
   'bugReport.collapseLog': 'Mostrar menos',
@@ -229,14 +228,12 @@ export const settings: Record<string, string> = {
   'bugReport.copied': 'Relatório copiado para a área de transferência',
   'bugReport.copyFailed': 'Não foi possível copiar o relatório',
   'bugReport.openIssue': 'Abrir no GitHub',
-  'bugReport.openGitHubIssue': 'Abrir issue no GitHub',
   'bugReport.downloadZip': 'Baixar ZIP',
   'bugReport.zipDownloadHint':
     'Salva {{fileName}} na sua pasta Downloads. Arraste-o para a issue do GitHub quando ela abrir.',
   'bugReport.zipDownloaded':
     '{{fileName}} foi salvo em Downloads. Agora abra a issue do GitHub e anexe-o.',
-  'bugReport.submitted':
-    'Relatório de bug enviado. A issue do GitHub está abrindo em uma nova aba.',
+  'bugReport.submitted': 'O GitHub está abrindo. Envie seu relatório por lá.',
   'bugReport.loadMetadataFailed': 'Não foi possível coletar os metadados do relatório de bug',
   'bugReport.readLogsFailed': 'Não foi possível ler os logs',
   'bugReport.buildZipFailed': 'Não foi possível gerar o ZIP',

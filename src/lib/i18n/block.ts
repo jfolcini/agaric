@@ -294,11 +294,11 @@ export const block: Record<string, string> = {
   'status.importedMessage': 'Imported {{totalBlocks}} blocks from {{fileCount}} file(s)',
 
   // Translators: Settings › App health: the screen-reader loading label; the sentence at the top,
-  // which is one of upToDate, workingThrough ({{count}} = changes still to work through) and
+  // which is one of noWorkWaiting (nothing is queued), workingThrough ({{count}} = changes still to work through) and
   // missedChanges ("the check" = the Run check button below it); and the heading that opens the
   // counters, with their short labels. "Peak:" is followed by a number. "Ops" = recorded changes.
   'status.loadingLabel': 'Loading status',
-  'status.upToDate': 'Everything is up to date.',
+  'status.noWorkWaiting': 'No work is waiting.',
   'status.workingThrough_one': 'Working through {{count}} change.',
   'status.workingThrough_other': 'Working through {{count}} changes.',
   'status.missedChanges_one': '{{count}} change may not reach your other devices. Run the check.',

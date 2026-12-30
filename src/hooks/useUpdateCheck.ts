@@ -344,11 +344,8 @@ async function runUpdateCheckInner(silentOnNoUpdate: boolean): Promise<void> {
   } catch (err) {
     // Capture the failure on the status card instead of swallowing it — a
     // silent boot-time failure is exactly what left users with no signal.
-    setUpdateStatus({
-      ...currentStatus,
-      status: 'error',
-      lastCheckedAt: new Date().toISOString(),
-    })
+    // `lastCheckedAt` stays the time of the last check that got an answer.
+    setUpdateStatus({ ...currentStatus, status: 'error' })
     if (silentOnNoUpdate) {
       // A desktop build that reaches this check registers the updater; only the browser has none.
       if (isPluginUnavailable(err)) logger.debug('updater', 'no updater plugin; boot check skipped')

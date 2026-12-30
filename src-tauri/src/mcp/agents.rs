@@ -13,6 +13,7 @@ use sqlx::SqlitePool;
 use super::handler_utils::normalize_ulid_arg;
 use super::tools_rw::is_write_tool;
 use agaric_core::error::AppError;
+use agaric_store::op::OpRef;
 
 /// The longest agent name, in chars. The name is stamped into the
 /// append-only `op_log.origin` as `agent:<name>`, so it stays short.
@@ -376,6 +377,29 @@ impl ConnectedAgent {
             tracing::warn!(target: "mcp", agent_id = %agent.id, error = %err, "could not stamp the agent's last use");
         }
         Ok(agent)
+    }
+
+    /// The page a call was about: the one its `result` names, else the one of
+    /// the block it wrote last, since a call makes the pages and tags its
+    /// text links before the block itself.
+    pub async fn page_of_call(&self, result: &Value, op_refs: &[OpRef]) -> Option<String> {
+        if let Some(page_id) = result.get("page_id").and_then(Value::as_str) {
+            return Some(page_id.to_owned());
+        }
+        let op = op_refs.last()?;
+        let page_id = sqlx::query_scalar!(
+            "SELECT b.page_id FROM op_log o JOIN blocks b ON b.id = o.block_id \
+             WHERE o.device_id = ? AND o.seq = ?",
+            op.device_id,
+            op.seq
+        )
+        .fetch_optional(&self.store.reads)
+        .await;
+        page_id.unwrap_or_else(|err| {
+            tracing::warn!(target: "mcp", error = %err, "could not read the page of an agent's call");
+            None
+        })
+        .flatten()
     }
 }
 

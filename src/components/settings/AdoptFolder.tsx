@@ -20,6 +20,7 @@ import {
   useImportRunner,
 } from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
+import { InfoPopover } from '@/components/ui/info-popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { SettingRow } from '@/components/ui/setting-row'
@@ -64,6 +65,14 @@ export function AdoptFolderDialog({
     >
       <ScrollArea className="max-h-[50vh]">
         <div className="space-y-3 text-sm">
+          <p>
+            {t('data.mirrorAdoptPages')}{' '}
+            <InfoPopover
+              variant="icon"
+              ariaLabel={t('data.mirrorAdoptPagesInfoLabel')}
+              content={t('data.mirrorAdoptPagesInfo')}
+            />
+          </p>
           <SectionHeading level={3} size="sub">
             {t('data.mirrorAdoptChangesHeading', { count: changes.length })}
           </SectionHeading>

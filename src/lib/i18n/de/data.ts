@@ -127,8 +127,7 @@ export const data: Record<string, string> = {
   'data.exportButton': 'Diesen Bereich exportieren',
   'data.exportCurrentSpaceLabel': 'Aktueller Bereich',
   'data.exportAllSpacesLabel': 'Alle Bereiche',
-  'data.exporting': 'Wird exportiert...',
-  'data.exportSuccess': 'Export abgeschlossen',
+  'data.exportSuccess': 'Exportiert als {{fileName}}',
   'data.exportFailed': 'Export fehlgeschlagen',
   'data.exportNoSpace': 'Export nicht möglich: Auf diesem Gerät ist kein Speicherplatz mehr frei.',
   'data.exportPartial': 'Export abgeschlossen, einige Elemente wurden übersprungen: {{detail}}',
@@ -139,10 +138,8 @@ export const data: Record<string, string> = {
   'data.exportAllSpacesDesc':
     'Lade alle Bereiche als eine einzige ZIP-Datei herunter, mit einem Ordner pro Bereich.',
   'data.exportAllSpacesButton': 'Alle Bereiche exportieren',
-  'data.exportingAllSpaces': 'Alle Bereiche werden exportiert...',
-  'data.exportAllSpacesSuccess_one': '{{count}} Bereich exportiert',
-  'data.exportAllSpacesSuccess_other': '{{count}} Bereiche exportiert',
   'data.savedToDownloads': '{{fileName}} in Downloads gespeichert',
+  'data.snapshotTitle': 'Sicherung',
   'data.snapshotLabel': 'Täglicher Schnappschuss',
   'data.snapshotDesc':
     'Agaric speichert jeden Tag eine Kopie deiner Notizen; beim Wiederherstellen tritt sie an deren Stelle.',
@@ -183,13 +180,18 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'Der Ordner wurde nicht geöffnet: {{reason}}',
   'data.mirrorAdoptTitle': '„{{name}}“ so lassen, wie er ist?',
   'data.mirrorAdoptDescription':
-    'Seine Notizen sind Seiten des neuen Bereichs „{{name}}“. Agaric schreibt jetzt keine Datei des Ordners. Ein Block, den du in Agaric änderst, wird in Agarics Form in seine Datei geschrieben; eine Seite, die du umbenennst, benennt ihre Datei in ihrem Ordner um und verschiebt sie nur, wenn sich der Teil vor ihrem letzten / ändert; eine Seite, die du löschst, schickt ihre Datei in den Papierkorb des Systems.',
+    'Agaric lässt deine Dateien in Ruhe, bis du hier eine Notiz änderst. Dann schreibt es die geänderten Zeilen dieser Notiz neu.',
+  'data.mirrorAdoptPages':
+    'Wenn du hier eine Seite umbenennst oder löschst, geschieht mit ihrer Datei dasselbe.',
+  'data.mirrorAdoptPagesInfoLabel': 'Mehr über umbenannte und gelöschte Seiten',
+  'data.mirrorAdoptPagesInfo':
+    'Die Datei einer umbenannten Seite wird in ihrem Ordner umbenannt und nur verschoben, wenn sich der Teil vor dem letzten / des Titels ändert. Die Datei einer gelöschten Seite kommt in den Papierkorb des Systems.',
   'data.mirrorAdoptConfirm': 'An Ort und Stelle behalten',
   'data.mirrorAdoptDecline': 'Nicht jetzt',
   'data.mirrorAdoptChangesHeading_one':
-    '{{count}} Datei hat Zeilen, die Agaric in seiner eigenen Form schreibt, sobald sich ihr Block ändert',
+    '{{count}} Datei hat Zeilen, die Agaric anders schreiben würde',
   'data.mirrorAdoptChangesHeading_other':
-    '{{count}} Dateien haben Zeilen, die Agaric in seiner eigenen Form schreibt, sobald sich ihr Block ändert',
+    '{{count}} Dateien haben Zeilen, die Agaric anders schreiben würde',
   'data.mirrorAdoptNoChanges': 'Agaric liest jede Notiz so, wie sie geschrieben ist.',
   'data.mirrorAdoptLeftAloneHeading_one':
     '{{count}} Datei bleibt unberührt: keine Notiz, die Agaric importiert hat, oder kein UTF-8',
@@ -268,6 +270,7 @@ export const data: Record<string, string> = {
   'data.mirrorMassChangeTurnOff':
     'Wenn du absichtlich viele Dateien auf einmal änderst, zum Beispiel beim Umbenennen einer Notiz, auf die viele andere verlinken, kannst du das Fragen abschalten.',
   'data.mirrorMassChangeShowSetting': 'Einstellung anzeigen',
+  'data.mirrorMassChangeReview': 'Prüfen…',
   'data.mirrorHeld':
     'Viele Dateien in {{spaces}} wurden außerhalb von Agaric auf einmal geändert oder sind verschwunden, deshalb wird nichts zurückgelesen, bis du sie geprüft hast',
   'data.mirrorReadPendingTitle': 'Geänderte Dateien einlesen?',

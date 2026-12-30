@@ -237,15 +237,14 @@ export const data: Record<string, string> = {
   'data.importFileProgressLabel': 'File import progress',
   'data.importBlockProgressLabel': 'Block import progress',
 
-  // Translators: Settings › Data, Export card: title, "Current space" row (description, button,
-  // button label while running), label of the "All spaces" row, and the result toasts.
+  // Translators: Settings › Data, Export card: title, "Current space" row (description, button),
+  // label of the "All spaces" row, and the result toasts; {{fileName}} = the ZIP's name.
   'data.exportTitle': 'Export all pages',
   'data.exportDesc': 'Download all pages as a ZIP of Markdown files.',
   'data.exportButton': 'Export this space',
   'data.exportCurrentSpaceLabel': 'Current space',
   'data.exportAllSpacesLabel': 'All spaces',
-  'data.exporting': 'Exporting...',
-  'data.exportSuccess': 'Export complete',
+  'data.exportSuccess': 'Exported as {{fileName}}',
   'data.exportFailed': 'Export failed',
   'data.exportNoSpace': "Couldn't export: there's no space left on this device.",
 
@@ -258,20 +257,20 @@ export const data: Record<string, string> = {
   'data.exportSkippedAttachments_one': '{{count}} attachment skipped',
   'data.exportSkippedAttachments_other': '{{count}} attachments skipped',
 
-  // Translators: Settings › Data, Export card, "All spaces" row: description, button, button label
-  // while running, and toasts ({{count}} = number of spaces exported).
+  // Translators: Settings › Data, Export card, "All spaces" row: description and button.
   // Whole-vault "Export all spaces" action: every space's pages in
   // one ZIP, one top-level folder per space. Separate from the
   // `data.export*` keys above, which only ever cover the active space.
   'data.exportAllSpacesDesc': 'Download every space as a single ZIP, with one folder per space.',
   'data.exportAllSpacesButton': 'Export all spaces',
-  'data.exportingAllSpaces': 'Exporting all spaces...',
-  'data.exportAllSpacesSuccess_one': 'Exported {{count}} space',
-  'data.exportAllSpacesSuccess_other': 'Exported {{count}} spaces',
 
-  // Translators: Android success toast after saving a file; {{fileName}} = the saved file's name.
+  // Translators: success toast after saving a file on Android and macOS; {{fileName}} = the saved
+  // file's name.
   // Android's file save: every export, attachment and report lands in Downloads.
   'data.savedToDownloads': 'Saved {{fileName}} to Downloads',
+
+  // Translators: Settings › Data, title of the card that holds the "Daily snapshot" row.
+  'data.snapshotTitle': 'Backup',
 
   // Translators: Settings › Data, "Daily snapshot" row (an automatic daily backup copy of the
   // database): label, description, status line ({{time}} = a localized date and time), and the
@@ -331,13 +330,18 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptFailed': 'The folder was not opened: {{reason}}',
   'data.mirrorAdoptTitle': 'Keep “{{name}}” as it is?',
   'data.mirrorAdoptDescription':
-    "Its notes are pages of the new space “{{name}}”. Agaric writes no file of the folder now. A block you change in Agaric is written to its file in Agaric's form; a page you rename renames its file in its folder, moving it only if the part before its last / changes; a page you delete sends its file to the system trash.",
+    'Agaric leaves your files alone until you change a note here. Then it rewrites the changed lines of that note.',
+  // Translators: in the same dialog, a line under the text; the ⓘ beside it is named
+  // mirrorAdoptPagesInfoLabel for a screen reader and opens mirrorAdoptPagesInfo.
+  'data.mirrorAdoptPages': 'Renaming or deleting a page here does the same to its file.',
+  'data.mirrorAdoptPagesInfoLabel': 'More about renamed and deleted pages',
+  'data.mirrorAdoptPagesInfo':
+    'A renamed page renames its file in its folder, and moves it only if the part before its last / changes. The file of a deleted page goes to the system trash.',
   'data.mirrorAdoptConfirm': 'Keep it in place',
   'data.mirrorAdoptDecline': 'Not now',
-  'data.mirrorAdoptChangesHeading_one':
-    '{{count}} file has lines Agaric writes in its own form once their block is changed',
+  'data.mirrorAdoptChangesHeading_one': '{{count}} file has lines Agaric would write differently',
   'data.mirrorAdoptChangesHeading_other':
-    '{{count}} files have lines Agaric writes in its own form once their block is changed',
+    '{{count}} files have lines Agaric would write differently',
   'data.mirrorAdoptNoChanges': 'Agaric reads every note as it is written.',
   'data.mirrorAdoptLeftAloneHeading_one':
     '{{count}} file left alone: no note Agaric imported, or not UTF-8',
@@ -446,6 +450,9 @@ export const data: Record<string, string> = {
   'data.mirrorMassChangeTurnOff':
     'If you change many files at once on purpose, such as renaming a note that many others link to, you can stop Agaric asking.',
   'data.mirrorMassChangeShowSetting': 'Show the setting',
+  // Translators: button beside "many files changed at once" in the card; it opens the question
+  // that lists those files and reads them in.
+  'data.mirrorMassChangeReview': 'Review…',
 
   // Translators: Markdown mirror: toast when Agaric stopped reading back because many files of one
   // or more spaces changed or vanished outside Agaric at once; {{spaces}} = the spaces' folder

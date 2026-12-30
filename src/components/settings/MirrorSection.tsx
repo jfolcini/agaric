@@ -24,8 +24,8 @@
  * Asking before reading in many changes is a stored switch too, on by
  * default: while many files of a space changed at once, the backend reads
  * nothing back, reports reading back off, and names the space under `held`
- * and `failed`. Turning reading back on then asks as above. Beside that line
- * and in the question a button moves focus to the switch, which sits in this
+ * and `failed`. *Review…* beside that line asks as turning reading back on
+ * does. In the question a button moves focus to the switch, which sits in this
  * card, for a workflow such as renaming well-linked notes that wants it off.
  *
  * A tick that reads a file back emits `mirror:ingested`, one that starts or
@@ -44,6 +44,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { AdoptFolderRow } from '@/components/settings/AdoptFolder'
@@ -73,6 +74,7 @@ import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
 
 const MODULE = 'MirrorSection'
+const FOLDER_FAILED_TOAST_ID = 'mirror-folder-failed'
 
 type Action = 'choose' | 'off' | 'readBack' | 'copyFiles' | 'askMassChange' | 'space'
 
@@ -103,7 +105,7 @@ function pauseReason(t: TFunction, pause: Pause, { folder, adopted_space }: Mirr
   })
 }
 
-export function MirrorSection(): React.ReactElement | null {
+export function MirrorSection(): React.ReactElement {
   const { t } = useTranslation()
   const divergedHeadingId = useId()
   const failedHeadingId = useId()
@@ -114,8 +116,10 @@ export function MirrorSection(): React.ReactElement | null {
   const copyFilesId = useId()
   const askMassChangeId = useId()
   const askMassChangeSwitch = useRef<HTMLButtonElement>(null)
-  // Where focus goes when the read-in question closes: the ask switch once
-  // its button moved there, else back to what opened the question.
+  const readBackSwitch = useRef<HTMLButtonElement>(null)
+  // Where focus goes when the read-in question closes: the ask switch once its
+  // button moved there, the read-back switch once the files are read in (*Review…*
+  // is gone then), else back to what opened the question.
   const focusAfterQuestion = useRef<HTMLElement | null>(null)
   const [status, setStatus] = useState<MirrorStatus | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -132,7 +136,8 @@ export function MirrorSection(): React.ReactElement | null {
     try {
       setStatus(unwrap(await commands.getMirrorStatus()))
     } catch (err) {
-      logger.warn(MODULE, 'failed to load the mirror status; hiding the card', undefined, err)
+      logger.warn(MODULE, 'failed to load the mirror status', undefined, err)
+      setLoadFailed(true)
     }
   }, [])
 
@@ -142,7 +147,7 @@ export function MirrorSection(): React.ReactElement | null {
       .then(unwrap)
       .then(setStatus)
       .catch((err: unknown) => {
-        logger.warn(MODULE, 'failed to load the mirror status; hiding the card', undefined, err)
+        logger.warn(MODULE, 'failed to load the mirror status', undefined, err)
         setLoadFailed(true)
       })
     // A folder adopted since the last read turned the mirror on.
@@ -166,11 +171,14 @@ export function MirrorSection(): React.ReactElement | null {
         const readBack = status?.read_back ?? false
         const next = unwrap(await commands.setMirrorFolder(path, readBack))
         setStatus(next)
+        notify.dismiss(FOLDER_FAILED_TOAST_ID)
         // Held off for files changed in the folder: asked about now.
         if (readBack && !next.read_back && next.pending.length > 0) askToReadIn()
       } catch (err) {
         logger.error(MODULE, 'failed to change the mirror folder', undefined, err)
-        notify.error(t('data.mirrorFailed', { reason: formatErrorForDisplay(err) }))
+        notify.error(t('data.mirrorFailed', { reason: formatErrorForDisplay(err) }), {
+          id: FOLDER_FAILED_TOAST_ID,
+        })
       } finally {
         setPending(null)
       }
@@ -239,11 +247,6 @@ export function MirrorSection(): React.ReactElement | null {
     [t],
   )
 
-  const showAskSetting = (): void => {
-    // After a click, focus moved by script shows no ring unless asked to.
-    askMassChangeSwitch.current?.focus({ focusVisible: true })
-  }
-
   const showAskSettingFromQuestion = (): void => {
     focusAfterQuestion.current = askMassChangeSwitch.current
     setAskToReadPending(false)
@@ -266,11 +269,20 @@ export function MirrorSection(): React.ReactElement | null {
 
   // The card holds its place while the status loads, so the cards below it do not jump.
   if (status === null) {
-    return loadFailed ? null : (
+    return (
       <Card>
         {header}
         <CardContent>
-          <LoadingSkeleton count={3} height="h-10" />
+          {loadFailed ? (
+            <ListErrorState
+              onRetry={() => {
+                setLoadFailed(false)
+                reload()
+              }}
+            />
+          ) : (
+            <LoadingSkeleton count={3} height="h-10" />
+          )}
         </CardContent>
       </Card>
     )
@@ -341,6 +353,7 @@ export function MirrorSection(): React.ReactElement | null {
         {on && (
           <>
             <ToggleRow
+              ref={readBackSwitch}
               id={readBackId}
               label={t('data.mirrorReadBackLabel')}
               description={t('data.mirrorReadBackDesc')}
@@ -407,7 +420,10 @@ export function MirrorSection(): React.ReactElement | null {
           values={{ count: status.pending.length }}
           confirmKey="data.mirrorReadPendingConfirm"
           cancelKey="data.mirrorReadPendingCancel"
-          onConfirm={() => setReadBack(true, status.pending)}
+          onConfirm={() => {
+            focusAfterQuestion.current = readBackSwitch.current
+            return setReadBack(true, status.pending)
+          }}
           returnFocusRef={focusAfterQuestion}
         >
           {held && (
@@ -449,7 +465,8 @@ export function MirrorSection(): React.ReactElement | null {
           </output>
         )}
 
-        {on && (
+        {/* A paused mirror does not look at the folder. */}
+        {on && status.paused === null && (
           <div className="space-y-2">
             <p id={divergedHeadingId} className="text-sm font-medium">
               {t('data.mirrorDivergedHeading')}
@@ -490,9 +507,10 @@ export function MirrorSection(): React.ReactElement | null {
                         variant="outline"
                         size="sm"
                         className="ml-2 align-baseline"
-                        onClick={showAskSetting}
+                        disabled={pending !== null}
+                        onClick={() => onReadBackChange(true)}
                       >
-                        {t('data.mirrorMassChangeShowSetting')}
+                        {t('data.mirrorMassChangeReview')}
                       </Button>
                     )}
                   </li>

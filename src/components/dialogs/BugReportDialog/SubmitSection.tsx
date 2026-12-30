@@ -5,10 +5,10 @@
  * Renders the four footer buttons in the same order the original monolith
  * did:
  *
- *   Cancel | Copy report | [Download zip] | Open GitHub issue
+ *   [Cancel] | Copy report | [Download zip] | Open in GitHub
  *
  * The `t('bugReport.downloadZip')` button is rendered only when `includeLogs`
- * is ON, and the primary `t('bugReport.openGitHubIssue')` button is disabled
+ * is ON, and the primary `t('bugReport.openIssue')` button is disabled
  * until the confirmation
  * checkbox upstream is ticked AND metadata has resolved. All handlers come
  * from the orchestrator so the `openUrl` / `buildReportZip` IPC shapes stay
@@ -36,7 +36,8 @@ export interface SubmitSectionProps {
   /** Length of the formatted report body — copy/submit are disabled at 0. */
   bodyLength: number
 
-  onCancel: () => void
+  /** Absent on a phone, where the buttons stack and the sheet has a close button. */
+  onCancel?: (() => void) | undefined
   onCopy: () => void
   onDownloadZip: () => void
   onSubmit: () => void
@@ -59,9 +60,11 @@ export function SubmitSection({
 
   return (
     <>
-      <Button variant="outline" onClick={onCancel}>
-        {t('bugReport.cancel')}
-      </Button>
+      {onCancel !== undefined && (
+        <Button variant="outline" onClick={onCancel}>
+          {t('bugReport.cancel')}
+        </Button>
+      )}
       <Button variant="outline" onClick={onCopy} disabled={loadingMetadata || bodyLength === 0}>
         {t('bugReport.copy')}
       </Button>
@@ -87,10 +90,9 @@ export function SubmitSection({
         onClick={onSubmit}
         loading={submitting}
         disabled={!confirmed || loadingMetadata || bodyLength === 0}
-        aria-label={includeLogs ? t('bugReport.openGitHubIssue') : t('bugReport.openIssue')}
         data-testid="bug-report-open-github"
       >
-        {includeLogs ? t('bugReport.openGitHubIssue') : t('bugReport.openIssue')}
+        {t('bugReport.openIssue')}
       </Button>
     </>
   )
