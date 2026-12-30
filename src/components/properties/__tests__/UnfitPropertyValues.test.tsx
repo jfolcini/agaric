@@ -344,7 +344,7 @@ describe('UnfitPropertyValues', () => {
     const dialog = await openDialog('size')
     const five = await within(dialog).findByText('5')
     expect(five.closest('li')).toHaveTextContent(
-      t('propertiesView.unfitForm', { form: 'number', type: 'select' }),
+      t('propertiesView.unfitForm', { form: 'number', type: t('pageProperty.selectType') }),
     )
     await user.click(button(dialog, 'propertiesView.unfitAddToOptions') as HTMLElement)
 
@@ -432,8 +432,11 @@ describe('UnfitPropertyValues', () => {
     await projectLosesBeta()
     render(<PropertyDefinitionsList />)
     const dialog = await openDialog('project')
-    const review = t('propertiesView.unfitDescription', { key: 'project', type: 'select' })
-    const convert = t('propertiesView.convertIntro', { type: 'select' })
+    const review = t('propertiesView.unfitDescription', {
+      key: 'project',
+      type: t('pageProperty.selectType'),
+    })
+    const convert = t('propertiesView.convertIntro', { type: t('pageProperty.selectType') })
     expect(within(dialog).getByText(review)).toBeInTheDocument()
     await user.click(button(dialog, 'propertiesView.convertOpen') as HTMLElement)
     expect(

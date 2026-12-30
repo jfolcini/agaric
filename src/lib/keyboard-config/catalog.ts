@@ -328,6 +328,18 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockTree',
     description: 'keyboard.heading6',
   },
+  {
+    id: 'numberedList',
+    keys: 'Ctrl + Shift + 7',
+    category: 'keyboard.category.blockTree',
+    description: 'keyboard.numberedList',
+  },
+  {
+    id: 'bulletList',
+    keys: 'Ctrl + Shift + 8',
+    category: 'keyboard.category.blockTree',
+    description: 'keyboard.bulletList',
+  },
 
   // Pickers — documentation-only: suggestion-plugin trigger
   // CHARACTERS compiled into the TipTap extensions, not keyboard chords.
@@ -761,6 +773,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + N',
     category: 'keyboard.category.global',
     description: 'keyboard.createNewPage',
+  },
+  {
+    id: 'openSettings',
+    keys: 'Ctrl + ,',
+    category: 'keyboard.category.global',
+    description: 'keyboard.openSettings',
   },
   {
     id: 'showShortcuts',

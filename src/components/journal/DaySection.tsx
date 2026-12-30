@@ -524,7 +524,7 @@ function DaySectionInner({
                             autoCreateFirstBlock={firstBlockRequested}
                           />
                           {/* The daily view's day page has its own. */}
-                          <div className="mt-1">
+                          <div data-slot="under-lines" className="mt-1">
                             <AddBlockButton onClick={() => void onAddBlock(entry.dateStr)} />
                           </div>
                         </>

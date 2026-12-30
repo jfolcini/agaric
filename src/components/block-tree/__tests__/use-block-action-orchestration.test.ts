@@ -1,4 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { Editor } from '@tiptap/react'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -351,7 +355,11 @@ describe('the arrow keys at the edge of a journal day', () => {
       panel.remove()
       for (const take of taken) take()
     })
-    const editor = { view: { dom: panel.children[1] } } as unknown as null
+    const editor = new Editor({
+      element: panel.children[1] as HTMLElement,
+      extensions: [Document, Paragraph, Text],
+    })
+    onTestFinished(() => editor.destroy())
     return { sunday, tuesday, rovingEditor: { ...makeDefaultParams().rovingEditor, editor } }
   }
 
@@ -370,6 +378,16 @@ describe('the arrow keys at the edge of a journal day', () => {
     rerender({ focusedBlockId: 'A' })
     act(() => result.current.handleFocusPrev())
     expect(sunday).toHaveBeenCalledExactlyOnceWith('last', undefined)
+  })
+
+  it('make a new line first under code that ends the day', async () => {
+    const { tuesday, rovingEditor } = twoDays()
+    vi.mocked(parse).mockReturnValueOnce({ type: 'doc', content: [{ type: 'codeBlock' }] })
+    const params = makeDefaultParams({ focusedBlockId: 'C', rovingEditor })
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+    await act(async () => result.current.handleFocusNext(12))
+    expect(params.createBelow).toHaveBeenCalledOnce()
+    expect(tuesday).not.toHaveBeenCalled()
   })
 
   it.each([

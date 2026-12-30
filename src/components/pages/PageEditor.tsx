@@ -43,7 +43,7 @@ import {
   scrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
-import { usePageMode } from '@/editor/page-mode/use-page-mode'
+import { useIsShown, usePageMode } from '@/editor/page-mode/use-page-mode'
 import { startTypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -346,6 +346,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   }
   const sourceMode = sourcePageId === pageId && isTagPage === false
   const { afterFlush, editorRef: pageModeRef } = pageMode
+  const isShown = useIsShown(pageId)
   // Where the page was when source mode opened: the buffer opens there, and closing it goes back.
   const [sourceFrom, setSourceFrom] = useState<{ place: ScrollPlace | null; top: number }>({
     place: null,
@@ -359,11 +360,12 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     const place = (caretIn && placeOf(caretIn)) || (top === 0 ? null : scrollPlace())
     // Page mode's unsaved text first, or the buffer would load without it.
     afterFlush(() => {
+      if (!isShown()) return
       setFocused(null)
       setSourceFrom({ place, top })
       setSourcePageId(pageId)
     })
-  }, [pageId, setFocused, afterFlush, pageModeRef])
+  }, [pageId, isShown, setFocused, afterFlush, pageModeRef])
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
@@ -409,6 +411,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       .getState()
       .load()
       .finally(() => {
+        if (!isShown()) return
         setSourcePageId(null)
         setSourceClosed((closed) => closed + 1)
         const read = pageStore.getState()
@@ -416,7 +419,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         setFocused(blockId && read.blocksById.has(blockId) ? blockId : (read.blocks[0]?.id ?? null))
         changeMode('page')
       })
-  }, [pageStore, changeMode, setFocused, sourceFrom])
+  }, [pageStore, isShown, changeMode, setFocused, sourceFrom])
 
   // Clear undo state for the previous page when navigating away or unmounting
   useEffect(

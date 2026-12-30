@@ -4288,6 +4288,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
           reversed_op: ref,
           reversed_op_type: 'edit_block',
           block_id: 'b1',
+          property_key: null,
           new_op_ref: { ...ref, seq: ref.seq + 10 },
           new_op_type: 'edit_block',
           is_redo: false,

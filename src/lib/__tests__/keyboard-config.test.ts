@@ -8,7 +8,6 @@ import {
   getCurrentShortcuts,
   getCustomOverrides,
   getShortcutKeys,
-  headingChordLevel,
   matchesShortcutBinding,
   normalizeBinding,
   resetAllShortcuts,
@@ -16,6 +15,7 @@ import {
   setCustomShortcut,
   tipTapShortcutMap,
   toAriaKeyshortcuts,
+  turnIntoChord,
   validateBindingInput,
 } from '@/lib/keyboard-config'
 import { isTabKey } from '@/lib/keyboard-config/keys'
@@ -1079,16 +1079,18 @@ describe('keyboard-config', () => {
       ).toBe(false)
     })
 
-    it('headingChordLevel reads each heading chord’s level, a rebind included, and null for another key', () => {
+    it('turnIntoChord reads each block type’s chord, a rebind included, and null for another key', () => {
       for (const level of [1, 2, 3, 4, 5, 6]) {
-        expect(headingChordLevel(fakeEvent(String(level), { ctrlKey: true, altKey: true }))).toBe(
-          level,
+        expect(turnIntoChord(fakeEvent(String(level), { ctrlKey: true, altKey: true }))).toBe(
+          `h${level}`,
         )
       }
-      expect(headingChordLevel(fakeEvent('1', { ctrlKey: true }))).toBeNull()
+      expect(turnIntoChord(fakeEvent('8', { ctrlKey: true, shiftKey: true }))).toBe('bullet-list')
+      expect(turnIntoChord(fakeEvent('7', { ctrlKey: true, shiftKey: true }))).toBe('numbered-list')
+      expect(turnIntoChord(fakeEvent('1', { ctrlKey: true }))).toBeNull()
       setCustomShortcut('heading4', 'Ctrl + Shift + H')
-      expect(headingChordLevel(fakeEvent('h', { ctrlKey: true, shiftKey: true }))).toBe(4)
-      expect(headingChordLevel(fakeEvent('4', { ctrlKey: true, altKey: true }))).toBeNull()
+      expect(turnIntoChord(fakeEvent('h', { ctrlKey: true, shiftKey: true }))).toBe('h4')
+      expect(turnIntoChord(fakeEvent('4', { ctrlKey: true, altKey: true }))).toBeNull()
     })
 
     it('returns false for non-matching event', () => {
@@ -1880,9 +1882,9 @@ describe('keyboard-config', () => {
     })
 
     describe('validateBindingInput (shared with the Settings tab)', () => {
-      it('rejects empty input', () => {
-        expect(validateBindingInput('')).toBe('empty')
-        expect(validateBindingInput('   ')).toBe('empty')
+      it('takes empty input, which is no key', () => {
+        expect(validateBindingInput('')).toBeNull()
+        expect(validateBindingInput('   ')).toBeNull()
       })
 
       it('rejects modifier-only input in any accepted format', () => {

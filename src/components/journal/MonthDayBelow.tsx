@@ -68,7 +68,7 @@ export function MonthDayBelow({
         />
       )}
       {!words && !anyTasks && (
-        <p className="text-sm text-muted-foreground">{t('duePanel.emptyTab')}</p>
+        <p className="text-sm text-muted-foreground">{t('duePanel.emptySide')}</p>
       )}
     </section>
   )

@@ -42,49 +42,63 @@ export function renderFootnoteRef(
       </sup>
     )
   }
-  const onNavigate = ctx.interactive === true ? ctx.onNavigate : undefined
-  const go = (e: React.SyntheticEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    onNavigate?.(definition)
-  }
+  const link = linkTo(definition, i18n.t('editor.footnoteLink', { number }), ctx)
   return (
     <sup
       key={key}
-      className={cn(
-        'footnote-ref',
-        onNavigate !== undefined && 'cursor-pointer focus-ring-visible touch-hit-area',
-      )}
+      {...link}
+      className={cn('footnote-ref', link.className)}
       data-testid="footnote-ref"
-      {...(onNavigate === undefined
-        ? {}
-        : {
-            role: 'link',
-            tabIndex: 0,
-            'aria-label': i18n.t('editor.footnoteLink', { number }),
-            onClick: go,
-            onKeyDown: (e: React.KeyboardEvent) => {
-              if (e.key === 'Enter' || e.key === ' ') go(e)
-            },
-          })}
     >
       {number}
     </sup>
   )
 }
 
+/** What makes a footnote's number a link to `blockId`, where the content is interactive. */
+function linkTo(
+  blockId: string | undefined,
+  label: string,
+  ctx: RenderContext,
+): React.ComponentProps<'sup'> {
+  const onNavigate = ctx.interactive === true ? ctx.onNavigate : undefined
+  if (onNavigate === undefined || blockId === undefined) return {}
+  const go = (e: React.SyntheticEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    onNavigate(blockId)
+  }
+  return {
+    role: 'link',
+    tabIndex: 0,
+    'aria-label': label,
+    className: 'cursor-pointer focus-ring-visible touch-hit-area',
+    onClick: go,
+    onKeyDown: (e) => {
+      if (e.key === 'Enter' || e.key === ' ') go(e)
+    },
+  }
+}
+
 /**
  * A definition block's `[^label]: ` prefix (`definedLabel`), as a small marker
- * with the label's number.
+ * with the label's number, which goes back to the block that refers to it first.
  */
 export function renderFootnoteDefinition(label: string, ctx: RenderContext): React.ReactElement {
+  const number = ctx.footnotes?.numbers.get(label) ?? label
+  const link = linkTo(
+    ctx.footnotes?.references.get(label),
+    i18n.t('editor.footnoteBackLink', { number }),
+    ctx,
+  )
   return (
     <sup
       key="footnote-definition"
-      className="footnote-definition"
+      {...link}
+      className={cn('footnote-definition', link.className)}
       data-testid="footnote-definition"
     >
-      {ctx.footnotes?.numbers.get(label) ?? label}
+      {number}
     </sup>
   )
 }

@@ -92,11 +92,11 @@ test.beforeEach(async ({ page }) => {
 test('a boolean toggled in the drawer is checked and reads Yes after navigating away and back @editor', async ({
   page,
 }) => {
-  await defineInSettings(page, 'billable', 'boolean')
+  await defineInSettings(page, 'billable', 'yes/no')
   await openPage(page, 'Getting Started')
   const sheet = await openBlockDrawer(page, GS_1)
-  await addFromDefinition(page, sheet, 'Billable boolean')
-  const box = sheet.getByRole('checkbox', { name: 'Toggle boolean property billable' })
+  await addFromDefinition(page, sheet, 'Billable yes/no')
+  const box = sheet.getByRole('checkbox', { name: 'billable, yes or no' })
   await expect(box).not.toBeChecked()
   await box.click()
   await expect(box).toBeChecked()
@@ -105,18 +105,16 @@ test('a boolean toggled in the drawer is checked and reads Yes after navigating 
   await reopenFromPages(page, 'Getting Started')
   await expect(blockRow(page, GS_1).getByTestId('property-chip')).toHaveText(['Billable:Yes'])
   const reopened = await openBlockDrawer(page, GS_1)
-  await expect(
-    reopened.getByRole('checkbox', { name: 'Toggle boolean property billable' }),
-  ).toBeChecked()
+  await expect(reopened.getByRole('checkbox', { name: 'billable, yes or no' })).toBeChecked()
 })
 
 test('a ref chip shows its page renamed after navigating away and back, and opens it @editor', async ({
   page,
 }) => {
-  await defineInSettings(page, 'owner', 'ref')
+  await defineInSettings(page, 'owner', 'page')
   await openPage(page, 'Getting Started')
   const sheet = await openBlockDrawer(page, GS_1)
-  await addFromDefinition(page, sheet, 'Owner ref')
+  await addFromDefinition(page, sheet, 'Owner page')
   await sheet.getByRole('button', { name: 'owner value', exact: true }).click()
   await activePopover(page).getByRole('button', { name: 'Quick Notes', exact: true }).click()
   await expect(sheet.getByRole('button', { name: 'owner value', exact: true })).toHaveText(
