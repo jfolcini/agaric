@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  caretSettled,
   centerOf,
   expect,
   expectSearchListed,
@@ -207,6 +208,8 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @ed
       await openPage(page, NESTED_BOARD)
 
       await card(page, edited).dblclick()
+      await expect(card(page, edited).locator('.ProseMirror')).toBeFocused()
+      await caretSettled(page)
       await page.keyboard.press('End')
       await page.keyboard.type(' typed')
       await page.getByRole('button', { name: '+1 nested' }).click()
