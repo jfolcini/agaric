@@ -87,7 +87,7 @@ test('leaving a block by Ctrl+Alt+Left drops the draft of a line typed and delet
   await openPage(page, 'Getting Started')
   const before = await ipc<{ content: string }>(page, 'get_block', { blockId: GS_1 })
   const editor = await focusBlock(page, 0)
-  await page.keyboard.press('Control+End')
+  await page.keyboard.press('End')
   await page.keyboard.press('Shift+Enter')
   await page.keyboard.type('size:: big')
   await expect.poll(() => draftOf(page, GS_1), { timeout: 6000 }).toContain('size:: big')
