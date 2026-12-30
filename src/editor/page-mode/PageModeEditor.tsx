@@ -171,6 +171,7 @@ import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInB
 import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { propertyChoices } from '@/hooks/useSpacePropertyDefs'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { isNotFound, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation'
@@ -751,6 +752,7 @@ function PageModeDocument({
         searchSlashCommands: searchPageSlashCommands,
         onSlashCommand: (item: PickerItem) => actions.current.command(item),
         searchPropertyKeys: (query: string) => searchPropertyKeys(query, spaceId()),
+        propertyChoices: (key: string) => propertyChoices(key, spaceId()),
       },
       blockPath: (paste: BlockPathPaste) => actions.current.pasteOnBlockPath(paste),
     }),
@@ -803,6 +805,7 @@ function PageModeDocument({
     setDatePickerMode,
     openDatePickerFor,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     datePickerForSeveral,
     clearPickerDate,
@@ -1623,6 +1626,7 @@ function PageModeDocument({
           <BlockDatePicker
             mode={datePickerMode}
             value={datePickerValue}
+            word={datePickerWord}
             clearable={datePickerForSeveral}
             onSelect={(day) => {
               if (day === undefined) return

@@ -72,6 +72,20 @@ export function shortcutHint(id: string): string {
   return getShortcutKeys(id)
 }
 
+const TURN_INTO_IDS: Readonly<Record<string, string>> = {
+  paragraph: 'plainText',
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`h${level}`, `heading${level}`])),
+  code: 'codeBlock',
+  'numbered-list': 'numberedList',
+  'bullet-list': 'bulletList',
+}
+
+/** The key that turns a block into `blockType`, or `''`. */
+export function turnIntoHint(blockType: string): string {
+  const id = TURN_INTO_IDS[blockType]
+  return id === undefined ? '' : shortcutHint(id)
+}
+
 /** Indent's and Dedent's own key if one was set; else Tab, while it indents. */
 export function indentHint(id: 'indentBlock' | 'dedentBlock'): string {
   return shortcutHint(id) || (isTabIndentEnabled() ? shortcutHint(`${id}Tab`) : '')

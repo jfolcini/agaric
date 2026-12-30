@@ -227,6 +227,33 @@ describe('TurnIntoMenu — single-step disclosures (#3001)', () => {
   })
 })
 
+describe('TurnIntoMenu — the open picker and the keys', () => {
+  it.each([
+    ['code', codeRow],
+    ['callout', calloutRow],
+  ])('the %s picker stands right under its row, before the row after it', (picker, row) => {
+    render(<TurnIntoMenu editor={makeEditor()} onClose={vi.fn()} />)
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="popover-menu-item"], [data-testid]'),
+    ]
+    const closed = rows()
+    const at = closed.indexOf(row())
+    fireEvent.pointerDown(row(), { button: 0 })
+    expect(rows().map((el) => el.textContent)).toEqual(
+      closed.map((el) => el.textContent).toSpliced(at + 1, 0, ''),
+    )
+    expect(rows()[at + 1]).toBe(screen.getByTestId(`${picker}-picker`))
+  })
+
+  it('shows the key of each row that has one', () => {
+    render(<TurnIntoMenu editor={makeEditor()} onClose={vi.fn()} />)
+    expect(paragraphRow()).toHaveTextContent('TextCtrl+Alt+0')
+    expect(bulletListRow()).toHaveTextContent('Bullet listCtrl+Shift+8')
+    expect(codeRow()).toHaveTextContent(`${t('contextMenu.turnIntoType.code')}Ctrl+Shift+C`)
+    expect(calloutRow().querySelector('kbd')).toBeNull()
+  })
+})
+
 // The numbered/bullet-list active-state probe reads the
 // `listStyle` block property (via `useListMarker`), not
 // `editor.isActive('orderedList'/'bulletList')`, which only ever detects

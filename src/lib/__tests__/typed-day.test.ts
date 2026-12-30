@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { parseDate } from '@/lib/parse-date'
-import { readDateField, typedDay } from '@/lib/typed-day'
+import { linkedDays, readDateField, typedDay } from '@/lib/typed-day'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -32,6 +32,30 @@ it.each([
 ])('reads %j as %j', (text, day) => {
   expect(typedDay(text)).toBe(day)
 })
+
+it.each([
+  ['nov 20', ['2027-11-20', '2026-11-20']],
+  ['20 nov', ['2027-11-20', '2026-11-20']],
+  ['Fri, Nov 20', ['2027-11-20', '2026-11-20']],
+  ['dec 24', ['2026-12-24', '2025-12-24']],
+  ['feb 29', ['2028-02-29']],
+  ['Fri, Nov 20, 2026', ['2026-11-20']],
+  ['nov 20 2026', ['2026-11-20']],
+  ['tomorrow', ['2026-12-24']],
+  ['fri', ['2026-12-25']],
+  ['mon plans', []],
+  ['the 20', []],
+  ['', []],
+])('reads %j in a link as %j', (text, days) => {
+  expect(linkedDays(text)).toEqual(days)
+})
+
+it.each(['friday next week', 'sat tomorrow', 'monday today'])(
+  'reads a weekday past before a month and day alone: %j names no day',
+  (text) => {
+    expect(linkedDays(text)).toEqual([])
+  },
+)
 
 it('leaves a bare weekday a word for parseDate, which queries ask', () => {
   expect(parseDate('friday')).toBeNull()
