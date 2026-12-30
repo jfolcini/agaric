@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { consumePreDragFocus } from '@/lib/pre-drag-focus'
 import { useBlockStore } from '@/stores/blocks'
+import { useResolveStore } from '@/stores/resolve'
 
 // Mock lucide-react icons. We extend the original module so transitive
 // dependencies still resolve, while pinning the icons we assert on to
@@ -74,6 +75,16 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 function renderWithTooltip(ui: React.ReactElement) {
   return render(<TooltipProvider>{ui}</TooltipProvider>)
 }
+
+it('names the handle by the title a linked page has now', () => {
+  const PORTO = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  act(() => useResolveStore.getState().set(PORTO, 'Porto', false))
+  renderWithTooltip(<BlockGutterControls blockId="B1" content={`Flight to [[${PORTO}]]`} />)
+  expect(screen.getByRole('button', { name: 'Move Flight to Porto' })).toBeInTheDocument()
+
+  act(() => useResolveStore.getState().set(PORTO, 'Lisbon', false))
+  expect(screen.getByRole('button', { name: 'Move Flight to Lisbon' })).toBeInTheDocument()
+})
 
 describe('GutterButton', () => {
   // We need a mock LucideIcon component for the GutterButton tests

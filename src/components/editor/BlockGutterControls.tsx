@@ -30,6 +30,7 @@ import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { capturePreDragFocus } from '@/lib/pre-drag-focus'
 import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
+import { useResolveStore } from '@/stores/resolve'
 
 /**
  * Gutter radius scale — the proportional scale is intentional and
@@ -128,6 +129,7 @@ export const BlockGutterControls = React.memo(
   }: BlockGutterControlsProps): React.ReactElement => {
     const { t } = useTranslation()
     const isTouch = useIsTouch()
+    const handleText = useResolveStore(() => shownText(content))
     // Whether a multi-selection is currently in progress anywhere. Multi-select
     // is a rarely-used feature, so the checkbox shouldn't add chrome to the
     // common hover state — it only earns a place once you're actually selecting.
@@ -201,7 +203,7 @@ export const BlockGutterControls = React.memo(
         icon={GripVertical}
         label={t('block.reorderTip')}
         shortcutIds={MOVE_BLOCK_SHORTCUTS}
-        ariaLabel={`${t('block.reorder')} ${shownText(content)}`.trim()}
+        ariaLabel={`${t('block.reorder')} ${handleText}`.trim()}
         testId="drag-handle"
         // The drag handle must follow the same per-block hover contract as
         // every other gutter control — hidden at rest (`opacity-0` from

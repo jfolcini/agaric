@@ -1,7 +1,7 @@
 /**
  * What a screen reader hears where a page repeats a control or shows a title:
- * each block's handle and checkbox with the block's own text, and the page's
- * title as its heading.
+ * each block's handle and checkbox with the block's own text, the handle's cut
+ * short, and the page's title as its heading.
  */
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { attachFile, expect, focusBlock, openPage, test, waitForBoot } from './helpers'
@@ -10,19 +10,22 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test('a block names its handle and its checkbox, links by their titles, edited or not @editor', async ({
+test('a block names its handle by its first words and its checkbox by all, links by their titles, edited or not @editor', async ({
   page,
 }) => {
-  await openPage(page, 'Getting Started')
-  // "Use the sidebar to navigate … See [[Quick Notes]] for tips."
-  const row = page.getByTestId('sortable-block').nth(1)
-  await focusBlock(page, 1)
+  await openPage(page, 'Quick Notes')
+  // "These notes complement the [[Getting Started]] guide."
+  const row = page.getByTestId('sortable-block').first()
+  const handle = row.getByRole('button', {
+    name: /^Move These notes complement the Getting Sta\w*…$/,
+  })
+  await expect(handle).toHaveCount(1)
+  await focusBlock(page, 0)
   await page.keyboard.press('Control+Enter')
 
-  const text =
-    'Use the sidebar to navigate between pages, tags, and search. See Quick Notes for tips.'
-  const handle = row.getByRole('button', { name: `Move ${text}` })
-  const checkbox = row.getByRole('button', { name: `${text} To do` })
+  const checkbox = row.getByRole('button', {
+    name: 'These notes complement the Getting Started guide. To do',
+  })
   await expect(handle).toHaveCount(1)
   await expect(checkbox).toHaveCount(1)
 
@@ -40,7 +43,7 @@ test('an attachment shown under a block is not part of its handle’s name @edit
   const row = page.getByTestId('sortable-block').first()
   await expect(row.getByTestId('markdown-attachment-body')).toBeVisible()
   await expect(row.getByTestId('drag-handle')).toHaveAccessibleName(
-    'Move Welcome to Agaric! This is your personal knowledge base.',
+    /^Move Welcome to Agaric! This is your pers\w*…$/,
   )
 })
 
