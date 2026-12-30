@@ -8,7 +8,7 @@
  * which the save turns into a second block. A card is one block, so Enter breaks the line.
  *
  * A paste that makes blocks in an outline (`HtmlPaste`) is lines of the card's text here, for the
- * same reason.
+ * same reason, without the signs of headings, lists and quotes, which could never be read as such.
  *
  * It takes only what editing text and the `[[`, `#` and `((` pickers need: a typed `- `, `1. ` or
  * `[ ] ` stays text, as a card gives its block no list style or task state. New cards come from
@@ -55,6 +55,7 @@ import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { stripBlockMarker } from '@/lib/block-type-convert'
 import { logger } from '@/lib/logger'
 import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
@@ -76,13 +77,33 @@ export interface CardEditor extends CardEditing {
   navigateTo: (id: string, openPage: NavigateToPageFn) => Promise<void>
 }
 
-/** `text` as one block's inline content: each line's inline Markdown, a line break between lines. */
+const TASK_BOX = /^\[[ xX]\] /
+const NUMBERED = /^\d+\./
+const FENCE = /^\s*(?:```|~~~)/
+
+/**
+ * A line of Markdown without what makes it a heading, a list item, a task or a quote. Its indent
+ * stays, and a numbered item's number, which says something as text too.
+ */
+function unmarked(line: string): string {
+  const text = line.trimStart()
+  if (NUMBERED.test(text)) return line
+  const indent = line.slice(0, line.length - text.length)
+  return indent + stripBlockMarker(text).replace(TASK_BOX, '')
+}
+
+/**
+ * `text` as one block's inline content: each line's inline Markdown, a line break between lines. The
+ * lines of code keep every sign.
+ */
 function asLines(text: string): InlineNode[] {
   const nodes: InlineNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+  let code = false
   for (const [at, line] of lines.entries()) {
     if (at > 0) nodes.push({ type: 'hardBreak' })
-    nodes.push(...parseLine(line))
+    if (FENCE.test(line)) code = !code
+    nodes.push(...parseLine(code ? line : unmarked(line)))
   }
   return nodes
 }

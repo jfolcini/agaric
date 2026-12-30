@@ -33,7 +33,7 @@ import {
   sidePoint,
 } from '@/components/canvas/engine/geometry'
 import { connected } from '@/components/canvas/engine/sessions'
-import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { CanvasStore, EdgeEnds } from '@/components/canvas/engine/store'
 
 /** A press on a connect dot: the dot's card and side. */
 export interface DotPress {
@@ -55,6 +55,13 @@ export function dotUnder(target: Element): DotPress | null {
   const side = SIDES.find((s) => s === dot?.dataset['side'])
   const cardId = dot?.dataset['dotFor']
   return cardId === undefined || side === undefined ? null : { cardId, side }
+}
+
+/** The connector whose label `target` is in, as `EdgeLabels` marks it, or null. */
+export function labelUnder(target: Element): EdgeEnds | null {
+  const chip = target.closest<HTMLElement>('[data-edge-label]')
+  const [source, to] = [chip?.dataset['edgeSource'], chip?.dataset['edgeTarget']]
+  return source === undefined || to === undefined ? null : { source, target: to }
 }
 
 /** The world point the viewport shows at screen point (`clientX`, `clientY`). */

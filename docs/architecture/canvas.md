@@ -21,7 +21,7 @@ The keys are internal (`isInternalPropertyKey` in `src/lib/block-utils.ts`, `is_
 - **One value per rect, one key per connector.** Properties merge last-write-wins per `(block, key)`, so two devices' drags never mix one's x with the other's y, and two devices adding connectors from one card keep both.
 - **Only direct children of the page are cards.** A nested block belongs to its card and is not drawn.
 - **Dangling connectors are never drawn and never rewritten.** A connector whose target is deleted, nested or not yet synced draws nothing (`drawnEdges`), and is back the moment its target is.
-- **Z-order is sibling order.** A new card is appended, so it paints on top.
+- **Z-order is sibling order.** A new card is appended, so it paints on top; a selected card paints over all while it is selected.
 
 ## Turning a page into a canvas
 
@@ -41,7 +41,7 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 - Leaving the canvas goes through `afterFlush`, so an open card editor commits first.
 - `CanvasSlot` loads `CanvasView` with `React.lazy`, so a page that is no canvas never fetches the view, d3 or the gesture code. `useCanvasToggle` needs `sceneFrom` and `readProperties` (`src/lib/ipc-helpers.ts`) to lay out the cards, so those are in `PageEditor`'s bundle.
 - Opening a canvas never writes. The first-block auto-create of an empty page waits until the marker is read.
-- A canvas opens fitted, and the camera is not stored.
+- A canvas opens fitted, or, on a touch phone whose fit would be in the far tier, at 100 % on its first card in reading order. The camera and the selection it is left with are kept by page in the controller's module, in memory only (`leftViews`), and put back when it is opened again; a camera nobody moved is not kept, so such a board is fitted to what is on it by then.
 - A navigation's target block (`selectedBlockId`, from `navigateToPage(pageId, title, blockId)`) is spent by whichever view shows the page. `CanvasSurface` selects it through the announcer, centres the camera on it (`centre`: at the zoom it has, or at 100 % in the far tier), gives the viewport the focus and clears it. A target that is not a card yet waits: it lands once it arrives as one, unplaced or not, and the user selecting first spends it. A block nested under a card is never a card, so it stays for the outline, whose reveal waits for the marker too, since the page may be a canvas.
 - *Open in Blocks view* in the card menu (`openInOutline`, passed from `PageEditor` through `CanvasSlot`) switches the visit to Blocks with `useCanvasChoice`'s `leave`, then sets the block as the target, so the outline's reveal opens its editor.
 - On a canvas the page drops its reading width, and nothing renders below the board: the linked references show in the outline only.
@@ -55,7 +55,7 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 | `engine/geometry.ts` | Shapes, the inscribed text box (`INSCRIBED`, `fitHeight`), side points, the Bézier and arrowheads |
 | `engine/sessions.ts` | What each gesture makes of the cards it began with, pure: drag, nudge, resize, marquee, toggle, connect, restyle |
 | `engine/useCanvasController.ts` | The camera: d3-zoom on the viewport, the world transform written straight to the DOM |
-| `engine/useCanvasGestures.ts`, `engine/useConnectSession.ts` | Pointer and key dispatch |
+| `engine/useCanvasGestures.ts`, `engine/useConnectSession.ts` | Pointer and key dispatch. A drag keeps the world point it began at, so what it holds stays under the pointer while the camera moves: by the wheel, or by the drag itself within `EDGE` of the viewport's edge (`edgeSpeed`) |
 
 One owner per fact: the page block store owns which blocks exist, their order and text; `block_properties` owns rect, shape, colour and connectors; `CanvasStore` owns what is transient and can always be rebuilt with `sceneFrom`.
 
@@ -76,7 +76,7 @@ A read that began before a gesture or a write and answered after it is dropped a
 `commit.ts` carries every gesture to the backend.
 
 1. A gesture snapshots the cards it may change (`beginGesture`) and changes them in `CanvasStore` only.
-2. When it ends, what differs from the snapshot (`writesSince`) goes out as one `set_canvas_properties` call, and its op refs become one undo entry (`useUndoStore.onNewAction`).
+2. When it ends, what differs from the snapshot (`writesSince`) goes out as one `set_canvas_properties` call, and its op refs become one undo entry (`useUndoStore.onNewAction`), whose `name` its messages use (`UNDO_NAME`).
 3. A cancelled gesture (Esc, a lost pointer capture) puts the snapshot back and sends nothing.
 4. A refused write puts back only the cards still holding what it sent, and toasts the reason through `formatErrorForDisplay`.
 
@@ -105,7 +105,7 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 
 `CanvasView` owns one roving editor (`useCardEditor`), which moves between cards as `BlockTree`'s moves between rows; every other card renders static.
 
-- The keymap stays attached with the outline's actions inert (`INERT_BLOCK_KEYBOARD_CALLBACKS`): Enter breaks the line, and nothing splits, nests or merges a card. A multi-line paste stays in the card as lines.
+- The keymap stays attached with the outline's actions inert (`INERT_BLOCK_KEYBOARD_CALLBACKS`): Enter breaks the line, and nothing splits, nests or merges a card. A multi-line paste stays in the card as lines, their block markers stripped (`asLines`), except in fenced code.
 - The viewport is `overflow: clip`, so ProseMirror's scroll-into-view cannot move the world behind d3's back.
 - A double-click on empty canvas, *Add card* or `N` creates a card (`useNewCard`) and opens it for editing. A card left blank when its edit ends is removed and taken back out of history.
 - A card made from another (a click on its side dot, Alt and an arrow key, or a dot dropped on empty canvas) takes that card's shape, colour and size and is connected from it: two writes, the card and then the connector on its source, in one undo entry, so the blank-card rule takes both back. A click or a key places it at the first free spot on that side of the source's drawn box (`besideSpot`, then `freeSpot`); a drop centres it on the pointer.
@@ -123,8 +123,8 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 
 `useCanvasGestures` reads a finger from `pointerType`, so a mouse on a touch device acts as a mouse.
 
-- **A tablet edits.** A tap selects; a drag on a card, a handle or a dot does what a mouse's does; a drag on empty canvas pans and two fingers pinch. A hold of `LONG_PRESS_DELAY` (`@/lib/touch-press`, the outline's) selects the card under it, whose menu opens on release, or, on empty canvas, turns the drag that follows into a marquee. A second tap on a card within `DOUBLE_TAP` edits it. A finger's drift is judged by `exceedsThreshold`, the outline's too. As the outline does, it keeps off the menu Android opens at its own long-press timeout.
-- **The camera and the gestures share one finger through `data-finger` on the viewport**, which the gesture sets while a finger is its own. d3-zoom's `filter` refuses a touch that starts under it; a capture listener stops the `touchmove` of a pan d3 had already begun when a hold became a marquee. A second finger drops the gesture, and d3 takes both for the pinch.
+- **A tablet edits.** A tap selects; a drag on a card, a handle or a dot does what a mouse's does; a drag on empty canvas pans and two fingers pinch. A hold of `LONG_PRESS_DELAY` (`@/lib/touch-press`, the outline's) selects the card under it, whose menu opens on release, or, on empty canvas, turns the drag that follows into a marquee. A second tap within `DOUBLE_TAP` does what a double-click does; on empty canvas it must land near the first, and its `touchend` is prevented, or the browser's `mousedown` would take the focus from the new card. *Select more* in the card menu (`selectMore`) has taps toggle cards until the selection is empty. A finger's drift is judged by `exceedsThreshold`, the outline's too. As the outline does, it keeps off the menu Android opens at its own long-press timeout.
+- **The camera and the gestures share one finger through `data-finger` on the viewport**, which the gesture sets while a finger is its own. d3-zoom's `filter` refuses a touch that starts under it; a capture listener stops the `touchmove` of a pan d3 had already begun when a hold became a marquee. A second finger drops the gesture, and d3 takes both for the pinch. A flick glides on (`glideAfterFlick`), and any press stops it.
 - **A touch pointer is captured by the element it lands on**, so capturing it on the viewport sends `lostpointercapture` from the card up through the viewport: `onLostPointerCapture` cancels only for the viewport's own.
 - **The card being edited stays above the keyboard.** The viewport gets lower as a tablet's keyboard comes up, and the controller's `ResizeObserver` pans the card, or its caret where the card is taller than what is left, clear of the pinned formatting bar (`pinnedToolbarCover`).
 - **Targets**: the handles and dots carry `touch-hit-area`. On touch the dots stand `TOUCH_TARGET` off the card, clear of the handles' areas, and the toolbar stands past the dots' areas (`dotReach`); a connector is reached from half a target away.

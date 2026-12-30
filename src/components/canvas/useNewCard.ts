@@ -241,7 +241,10 @@ export function useNewCard(
         return
       }
       // The key `edit` gives the card's typing, so that joins this entry however late it is saved.
-      useUndoStore.getState().onNewAction(pageId, refs, `edit:${card.id}`, { merge: false })
+      useUndoStore.getState().onNewAction(pageId, refs, `edit:${card.id}`, {
+        merge: false,
+        name: 'newCard',
+      })
       begin(card.id)
       watch(card.id, pageId, refs)
     } finally {

@@ -1,6 +1,6 @@
 /**
  * EdgeLabels — the connectors' labels: each an opaque chip at its connector's midpoint, in
- * the world over the cards, and the field that edits one, opened by a double-click on the
+ * the world over the cards, of two lines at most, a longer one shown in full on hover; and the field that edits one, opened by a double-click on the
  * connector or its toolbar's Label. Zoomed far out the chips hide; an open field stays, never
  * smaller on screen than at 100 %. Enter or a blur writes the trimmed label into the connector's
  * value as one undo step (`restyleEdge`), a blank one removes it, and Esc closes the field writing
@@ -150,7 +150,7 @@ export function EdgeLabels({
             />
           ) : (
             <TruncatedText
-              className="block max-w-48 -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-card px-1.5 py-0.5 text-sm text-card-foreground"
+              className="line-clamp-2 w-max max-w-48 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-md text-center whitespace-normal wrap-anywhere border border-border bg-card px-1.5 py-0.5 text-sm text-card-foreground"
               data-testid="canvas-edge-label"
               data-edge-label=""
               data-edge-source={source}

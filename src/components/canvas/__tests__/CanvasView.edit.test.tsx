@@ -578,20 +578,25 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     expect(storedBlocks(pageId)).toEqual(['Alphafirst\nsecond\nthird', 'Beta'])
   })
 
-  it('pasted Markdown blocks are lines of the card’s text, their marks read', async () => {
+  it('pasted Markdown blocks are lines of the card’s text without the signs of a block, their marks read', async () => {
     const { pageId, alpha } = await openBoard()
     const editor = await editWithKey(alpha)
     act(() => void editor.commands.selectAll())
 
-    paste(editor, '# Title\n\n- one **bold**\n  - nested')
+    paste(
+      editor,
+      '# Title\n\n- one **bold**\n  - nested\n- [x] done\n> quoted\n2. second\n```\n- code\n```\n- last',
+    )
     press(editor, { key: 'Escape' })
     await landed()
 
     const [first, ...rest] = storedBlocks(pageId)
     expect(rest).toEqual(['Beta'])
-    // The markers are escaped and the blank line is a break: read again, each line is text of
-    // this block, not a heading, a list or a second paragraph.
-    expect(first).toBe('\\# Title\\\n\\\n\\- one **bold**\n  \\- nested')
+    // The blank line is a break: read again, each line is text of this block, not a second
+    // paragraph. A number says something as text, and a sign in code is code.
+    expect(first).toBe(
+      'Title\\\n\\\none **bold**\n  nested\ndone\nquoted\n2\\. second\n\\`\\`\\`\n\\- code\n\\`\\`\\`\nlast',
+    )
     expect(dispatch('get_block', { blockId: alpha })).toMatchObject({ parent_id: pageId })
     expect(cardOf(alpha).querySelector('strong')?.textContent).toBe('bold')
   })
@@ -605,7 +610,7 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     press(editor, { key: 'Escape' })
     await landed()
 
-    expect(storedBlocks(pageId)).toEqual(['Alpha- one\n\\- two', 'Beta'])
+    expect(storedBlocks(pageId)).toEqual(['Alphaone\ntwo', 'Beta'])
   })
 
   it('pasted HTML converted after the editor moved on lands in neither card', async () => {
