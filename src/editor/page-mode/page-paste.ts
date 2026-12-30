@@ -491,7 +491,13 @@ export function caretAtJoin(
   const pos = inBlock === null ? at + block.nodeSize - 1 : at + 1 + inBlock
   const join = TextSelection.near(doc.resolve(pos), -1)
   if (left) {
-    view.dispatch(view.state.tr.insertText(onOneLine(typed), join.from))
+    const text = onOneLine(typed)
+    if (text === '') return
+    const { schema, tr } = view.state
+    // A pasted divider is selected: the text goes under it.
+    if (join.empty) tr.insertText(text, join.from)
+    else tr.insert(join.to, schema.node('paragraph', null, schema.text(text)))
+    view.dispatch(tr)
     return
   }
   view.dispatch(view.state.tr.setSelection(join).scrollIntoView())

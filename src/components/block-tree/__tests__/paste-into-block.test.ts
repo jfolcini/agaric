@@ -441,6 +441,8 @@ describe('pasteIntoBlock (#5160 D4)', () => {
 
     expect(textBeforeCaret(handle)).toBe('elsewhere')
     await vi.waitFor(async () => expect(await topLevel()).toContain('Second!world'))
+    // The letter is the page's latest change, so nothing here could take the paste back.
+    expect(vi.mocked(toast).mock.calls).toEqual([[t('block.pastedBlocks', { count: 2 })]])
   })
 
   it.each([

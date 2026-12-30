@@ -965,6 +965,21 @@ describe('the caret once a paste landed, by the document alone', () => {
     expect([$head.parent.textContent, $head.parentOffset]).toEqual(['text', 'text'.length])
   })
 
+  it('takes what was typed since under a pasted divider, from another block', () => {
+    const ed = open([
+      { id: 'A', depth: 0, content: '---' },
+      { id: 'B', depth: 0, content: 'next' },
+    ])
+    ed.commands.setTextSelection(posIn(ed, 1, 2))
+
+    caretAtJoin(ed.view, pasted, { ids: ['A'], after: '' }, 'typed')
+
+    const first = ed.state.doc.child(0)
+    const types: string[] = []
+    first.forEach((node) => types.push(node.type.name))
+    expect([types, first.textContent]).toEqual([['horizontalRule', 'paragraph'], 'typed'])
+  })
+
   it('stays where it is when the page is all selected, or the last block pasted is not shown yet', () => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
     ed.view.dispatch(ed.state.tr.setSelection(new AllSelection(ed.state.doc)))

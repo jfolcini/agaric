@@ -348,6 +348,46 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
     }
   }
 
+  for (const mode of ['blocks', 'page'] as const) {
+    for (const leaves of [true, false]) {
+      test(`letters typed right after a pasted divider go under it, ${leaves ? 'left' : 'stayed at'}, in ${mode} mode`, async ({
+        page,
+      }) => {
+        const title = `Divider ${leaves ? 'left' : 'stayed at'} in ${mode}`
+        const { pageId, ids } = await seedPage(page, title, [
+          [0, 'line'],
+          [0, 'below'],
+        ])
+        if (mode === 'page') {
+          await openInPageMode(page, title, 2)
+          await caret(page, 0, 'end')
+        } else {
+          await openPage(page, title)
+          await focusBlockById(page, ids[0] as string)
+        }
+        const texts = async () => (await stored(page, pageId)).map(([, text]) => text)
+        await copyElsewhere(page, '- one\n- ---')
+        await holdAnswer(page, 'paste_blocks')
+        await page.keyboard.press('Control+v')
+        await expect.poll(async () => (await texts()).length).toBe(4)
+        await page.keyboard.type('abc')
+        if (leaves) await page.getByText('below', { exact: true }).click()
+        await answerHeld(page)
+        await expect(page.getByText('abc', { exact: true })).toBeVisible()
+        await blurEditors(page)
+        await expect
+          .poll(async () => (await texts()).join('\n').split(/\n+/))
+          .toEqual(['line', 'one', '---', 'abc', 'below'])
+        if (mode === 'page' || !leaves) return
+        // Written without an editor, and undone by itself.
+        await page.keyboard.press('Control+z')
+        await expect.poll(texts).toEqual(['line', 'one', '---', 'below'])
+        await page.keyboard.press('Control+z')
+        await expect.poll(texts).toEqual(['line', 'below'])
+      })
+    }
+  }
+
   test('a paste and what is typed after it outlive the page closing before its save answered', async ({
     page,
   }) => {

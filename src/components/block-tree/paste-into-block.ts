@@ -127,6 +127,31 @@ export function writeAtJoin(
 }
 
 /**
+ * Leave the caret at the end of a paste that landed as `ids`, and `typed` before it. True when the
+ * editor has gone on to another block by then, and `typed` is written with a change of its own.
+ */
+function endPaste(
+  target: PasteIntoBlockTarget,
+  ids: readonly string[],
+  spliceAfter: string,
+  typed: string,
+): boolean {
+  const { activeBlockId, editor } = target.rovingEditor()
+  const last = ids.at(-1) ?? target.blockId
+  const after = ids.length === 0 || ids.includes(target.blockId) ? spliceAfter : ''
+  if (activeBlockId !== target.blockId) {
+    writeAtJoin(target.pageStore, last, after, typed)
+    return typed !== ''
+  }
+  caretAtJoin(target, ids, after)
+  if (editor === null || typed === '') return false
+  // A pasted divider is selected, and a letter would replace it.
+  if (!editor.state.selection.empty) editor.commands.createParagraphNear()
+  typeInto(editor.view, typed)
+  return false
+}
+
+/**
  * Revert the paste, if it is still the page's latest undo entry, and with
  * `literal` put its text into the block as literal lines: a change of
  * `baseText`, what the editor held before the paste.
@@ -172,6 +197,7 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   const kept = splice && view && baseText !== null ? keepTypedDuringPaste(view) : null
   let pushed: UndoStackEntry | undefined
   let ids: string[] = []
+  let wrote = false
   try {
     await flushActiveDraft()
     ids = await target.pageStore
@@ -184,19 +210,14 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   } finally {
     // Before the caret goes: that takes the focus from the editor for a moment.
     const typed = kept?.() ?? ''
-    const last = ids.at(-1) ?? target.blockId
-    const joined = ids.length === 0 || ids.includes(target.blockId)
-    const after = splice && joined ? splice.after : ''
-    const here = target.rovingEditor().activeBlockId === target.blockId
-    if (splice) caretAtJoin(target, ids, after)
-    if (view && here) typeInto(view, typed)
-    else writeAtJoin(target.pageStore, last, after, typed)
+    if (splice) wrote = endPaste(target, ids, splice.after, typed)
   }
   if (ids.length < 2 || pageId == null || input.kind === 'blocks') return
   const entry = pushed
   const message = t('block.pastedBlocks', { count: ids.length })
-  // Another write is about to push its entry on the paste's, so neither could take the paste back.
-  if (entry === undefined) {
+  // Another write is about to push its entry on the paste's, as `endPaste` does, so neither could
+  // take the paste back.
+  if (entry === undefined || wrote) {
     notify(message)
     return
   }
