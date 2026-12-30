@@ -1,4 +1,4 @@
-# Session 5542 — browser tests that pass only while the backend answers at once
+# Session 5558 — browser tests that pass only while the backend answers at once
 
 Asked: tests on the mock that fail once each answer comes 200 ms late, and what the app gets wrong behind them; then the whole mock lane with answers 100 ms late and again 300 ms late. The delay was a fixed one, put around the mock's own `invoke` by a script outside the repo. `E2E_LATE_ANSWERS` draws a random one, which finds answers that overtake each other; a fixed one finds what counts on no wait at all.
 
