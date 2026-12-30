@@ -2845,12 +2845,12 @@ mod tests {
         let drawn = Config::default();
         // The same histories in every run: a pull request is not the place to
         // find a new one that fails. `PROPTEST_RNG_SEED` draws others.
-        let rng_seed = match drawn.rng_seed {
-            RngSeed::Random => RngSeed::Fixed(7901 + u64::from(part.number)),
-            given => given,
+        let seed = match drawn.rng_seed {
+            RngSeed::Random => 7901,
+            RngSeed::Fixed(given) => given,
         };
         let config = Config {
-            rng_seed,
+            rng_seed: RngSeed::Fixed(seed.wrapping_add(u64::from(part.number))),
             cases: part.share(drawn.cases),
             source_file: Some(file!()),
             ..drawn

@@ -40,10 +40,6 @@ use crate::commands::tag_pages::import_tag_page_title;
 /// entries. Entries are tiny (1 block + ≤ 9 property ops), so 200 entries
 /// per chunk keeps typical bibliographies single-transaction while bounding
 /// pathological multi-thousand-entry files.
-///
-/// `pub` so the chunk-boundary test — now in the `commands` integration-test
-/// binary — can size a multi-chunk import relative to the
-/// threshold instead of hardcoding the number.
 pub const IMPORT_BIB_CHUNK_ENTRIES: usize = 200;
 
 /// The typed property definitions a bibliography import *prefers* for its

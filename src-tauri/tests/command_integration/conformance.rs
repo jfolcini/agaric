@@ -1927,16 +1927,17 @@ async fn run_fixture(path: &PathBuf, reads: Part) {
 /// first, goes to the part that holds the fewest bytes so far. One of hundreds
 /// of read steps is run twice, for half of them each time.
 fn fixtures_of(part: Part, paths: Vec<PathBuf>) -> Vec<(PathBuf, Part)> {
+    // An update rewrites the files it is dealt, so it deals by place and not by
+    // size, and it needs every read step.
+    if update_mode() {
+        let whole = Part { number: 0, of: 1 };
+        return part.of(paths).map(|path| (path, whole)).collect();
+    }
     const HALVED: u64 = 200_000;
     let mut sized: Vec<(u64, PathBuf, Part)> = Vec::new();
     for path in paths {
         let size = std::fs::metadata(&path).unwrap().len();
-        // An update writes the file, so it needs every step.
-        let of = if size > HALVED && !update_mode() {
-            2
-        } else {
-            1
-        };
+        let of = if size > HALVED { 2 } else { 1 };
         for number in 0..of {
             sized.push((size / u64::from(of), path.clone(), Part { number, of }));
         }

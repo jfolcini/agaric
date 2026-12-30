@@ -467,9 +467,11 @@ fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool, part: Part) 
     };
     // The same histories on every run, so a loss that waits for #7901 does not
     // red an unrelated PR; `PROPTEST_RNG_SEED` searches others.
-    if config.rng_seed == RngSeed::Random {
-        config.rng_seed = RngSeed::Fixed(FIXED_SEED + u64::from(part.number));
-    }
+    let seed = match config.rng_seed {
+        RngSeed::Random => FIXED_SEED,
+        RngSeed::Fixed(given) => given,
+    };
+    config.rng_seed = RngSeed::Fixed(seed.wrapping_add(u64::from(part.number)));
     let start = Runtime::new().unwrap().block_on(start());
     let mut runner = TestRunner::new(config);
     let result = runner.run(&prop::collection::vec(rounds, 1..=4), |rounds| {

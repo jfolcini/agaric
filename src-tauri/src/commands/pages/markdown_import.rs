@@ -23,9 +23,6 @@ use super::*;
 /// never split, so correctness (no half-written subtree) always wins over
 /// the size target.
 ///
-/// `pub(crate)` so chunk-boundary tests can size a multi-chunk import
-/// relative to the threshold instead of hardcoding the number.
-///
 /// Chunking bounds only the writer-lock *hold time* (it commits +
 /// releases the lock periodically); it does NOT bound the per-block
 /// sibling-reproject cost incurred when each block is created. That reproject

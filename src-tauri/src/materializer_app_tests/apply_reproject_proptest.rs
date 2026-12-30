@@ -804,19 +804,11 @@ async fn distinct_parents(pool: &SqlitePool) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The failures on record are replayed in the first part alone.
 fn config(cases: u32, part: Part) -> ProptestConfig {
-    let config = ProptestConfig {
+    ProptestConfig {
         cases: part.share(cases),
         source_file: Some(file!()),
         ..ProptestConfig::default()
-    };
-    if part.number == 0 {
-        return config;
-    }
-    ProptestConfig {
-        failure_persistence: None,
-        ..config
     }
 }
 

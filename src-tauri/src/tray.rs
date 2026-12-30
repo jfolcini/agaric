@@ -719,7 +719,7 @@ mod tests {
     #[cfg(desktop)]
     fn assert_let_go_at_the_limit(heard: &[(&str, std::time::Duration)]) {
         assert!(
-            matches!(heard, [("wait", _), ("go", at)] if *at >= SOON),
+            matches!(heard, [("wait", _), ("go", at)] if *at >= SOON && *at < desktop::QUIT_LIMIT),
             "{heard:?}"
         );
     }

@@ -260,7 +260,12 @@ fn arb_pages(pages: u32) -> impl Strategy<Value = Vec<Vec<Spec>>> {
 
 /// One vault, of the part's share of the corpus and of the generated pages.
 fn every_file_reads_back(part: Part, encoding: (bool, bool)) {
-    proptest!(ProptestConfig::with_cases(1), |(pages in arb_pages(part.share(8)))| {
+    let config = ProptestConfig {
+        cases: 1,
+        source_file: Some(file!()),
+        ..ProptestConfig::default()
+    };
+    proptest!(config, |(pages in arb_pages(part.share(8)))| {
         Runtime::new().unwrap().block_on(round_trip(part, pages, encoding))?;
     });
 }
