@@ -42,6 +42,17 @@ describe('Toaster', () => {
     expect(results).toHaveNoViolations()
   })
 
+  it('says when a new toast is on the page, once for each', async () => {
+    const shown = vi.fn(() => screen.getAllByRole('listitem').length)
+    render(<Toaster onShown={shown} />)
+    act(() => void toast('First', { id: 'first' }))
+    await waitFor(() => expect(shown).toHaveLastReturnedWith(1))
+    act(() => void toast('First, again', { id: 'first' }))
+    act(() => void toast('Second'))
+    await waitFor(() => expect(shown).toHaveLastReturnedWith(2))
+    expect(shown).toHaveBeenCalledTimes(2)
+  })
+
   it('takes a click on a toast’s text', async () => {
     const errors = uncaughtErrors()
     render(<Toaster />)

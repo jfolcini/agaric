@@ -518,6 +518,61 @@ describe('pasting Markdown text in page mode', () => {
     }
   })
 
+  it('keeps code pasted in a table’s cell in that cell, and gives it a block anywhere else', async () => {
+    const html = '<p>Then:</p><pre>one\ntwo</pre>'
+    for (const text of ['Then:\none\ntwo', '']) {
+      const ed = open([
+        [A, 0, '| a | b |\n| --- | --- |\n| 1 | 2 |'],
+        [B, 0, ''],
+      ])
+      let at = 0
+      ed.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === '1') at = pos
+      })
+      ed.commands.setTextSelection(at)
+      pasteHtml(ed, html, text)
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('two'))
+      const [table, ...rest] = rowsOf(ed.state.doc)
+      expect(table?.[2]).toMatch(/^\| a \| b \|\n\| --- \| --- \|\n\| Then:.*one.*two.*1 \| 2 \|$/)
+      expect(rest).toEqual([[B, 0, '']])
+
+      caret(ed, 1, 0)
+      pasteHtml(ed, html, text)
+      await vi.waitFor(() =>
+        expect(rowsOf(ed.state.doc).map(([, , content]) => content)).toContain(
+          '```\none\ntwo\n```',
+        ),
+      )
+    }
+  })
+
+  it('keeps a list pasted in a table’s cell in that cell, and its items in a list', async () => {
+    const html = (tag: string) => `<${tag}><li>pears</li><li>figs</li></${tag}>`
+    for (const tag of ['ul', 'ol']) {
+      const ed = open([
+        [A, 0, '| a | b |\n| --- | --- |\n| 1 | 2 |'],
+        [B, 0, '> - x'],
+      ])
+      const before = (text: string) => {
+        ed.state.doc.descendants((node, pos) => {
+          if (node.isText && node.text === text) ed.commands.setTextSelection(pos)
+        })
+      }
+      before('1')
+      pasteHtml(ed, html(tag), 'pears\nfigs')
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('figs'))
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, '| a | b |\n| --- | --- |\n| pears figs1 | 2 |'],
+        [B, 0, '> - x'],
+      ])
+
+      before('x')
+      pasteHtml(ed, html(tag), 'pears\nfigs')
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('figsx'))
+      expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '> - pears\n> - figsx'])
+    }
+  })
+
   it('keeps one line pasted into code as its text', () => {
     const ed = open([[A, 0, '```\ncode\n```']])
     caret(ed, 0, 0)
@@ -1165,6 +1220,13 @@ describe('where a paste in page mode lands in a line (#7964)', () => {
     expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['a', '**b**', 'c', 'd'])
     expect(setStyle).not.toHaveBeenCalled()
   })
+
+  it.each(['words\n', 'words\r\n', '# words\n\n'])(
+    'a line goes in without the line break after it: %j',
+    (text) => {
+      expect(pastedInLine(text, 6)).toEqual([[0, `before${text.trim()}after`]])
+    },
+  )
 
   it('a line break alone splits the line, as Enter does', () => {
     expect(pastedInLine('\n', 6)).toEqual([

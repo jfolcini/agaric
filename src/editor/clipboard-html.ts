@@ -3,6 +3,8 @@
  * would use, so that `html-to-blocks.ts` reads one form of each thing.
  */
 
+import { isOneEmoji } from '@/lib/page-icons'
+
 /** A checkbox at the start of `item`, ticked or not. */
 function giveCheckbox(item: Element, checked: boolean): void {
   const box = item.ownerDocument.createElement('input')
@@ -82,9 +84,68 @@ function listWordParagraphs(body: ParentNode): void {
   }
 }
 
+/**
+ * VS Code writes code as a `<div>` for each line, a `<br>` for an empty one, in a `<div>` of its
+ * own font; one line of it is words, to go into a line of text.
+ */
+function giveCodeBlocks(body: ParentNode): void {
+  for (const code of body.querySelectorAll<HTMLElement>('div[style]')) {
+    const { whiteSpace, fontFamily } = code.style
+    const lines = [...code.children].filter((line) => line.textContent.trim() !== '')
+    if (whiteSpace !== 'pre' || !fontFamily.includes('monospace') || lines.length < 2) continue
+    const pre = code.ownerDocument.createElement('pre')
+    pre.append(...code.childNodes)
+    code.replaceWith(pre)
+  }
+}
+
+/** JetBrains and Slack break the lines of code with `<br>`, VS Code and others put each in a `<div>`. */
+function breakCodeLines(body: ParentNode): void {
+  for (const br of body.querySelectorAll('pre br')) br.replaceWith('\n')
+  // The innermost first, whose line break is that of the one around it too.
+  for (const line of [...body.querySelectorAll('pre div')].toReversed()) {
+    if (!line.textContent.endsWith('\n')) line.append('\n')
+  }
+}
+
+/** The emoji whose code points name the picture at `src`, as Slack names them. */
+function emojiAt(src: string): string {
+  const points = /\/([\da-f]{2,5}(?:-[\da-f]{2,5})*)(?:@2x)?\.png$/.exec(src)?.[1]?.split('-') ?? []
+  return String.fromCodePoint(...points.map((point) => Number.parseInt(point, 16)))
+}
+
+/**
+ * Mail and chat write an emoji as a picture whose alternative text is the emoji or, in Slack, its
+ * `:name:`, which stays for one of a team's own.
+ */
+function giveEmoji(body: ParentNode): void {
+  for (const img of body.querySelectorAll('img[alt]')) {
+    const alt = img.getAttribute('alt') as string
+    const named = /^(?::[^\s:]+:)+$/.test(alt)
+    const emoji = named ? emojiAt(img.getAttribute('src') ?? '') : alt
+    if (isOneEmoji(emoji)) img.replaceWith(emoji)
+    else if (named) img.replaceWith(alt)
+  }
+}
+
+/** A spreadsheet writes the one cell copied as a table of it: its words, to go into a line of text. */
+function unwrapOnlyCell(body: ParentNode): void {
+  for (const table of body.querySelectorAll('table')) {
+    const [only, more] = table.querySelectorAll('td, th')
+    if (only === undefined || more !== undefined) continue
+    const cell = table.ownerDocument.createElement('div')
+    cell.append(...only.childNodes)
+    table.replaceWith(cell)
+  }
+}
+
 /** Bring `body`, what another app copied, to a web page's elements, in place. */
 export function normalizeClipboardHtml(body: ParentNode): void {
   listWordParagraphs(body)
   markStyledSpans(body)
   placeCheckboxes(body)
+  giveCodeBlocks(body)
+  breakCodeLines(body)
+  giveEmoji(body)
+  unwrapOnlyCell(body)
 }
