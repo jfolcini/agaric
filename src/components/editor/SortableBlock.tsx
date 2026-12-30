@@ -56,9 +56,10 @@ import {
   BlockPropertyEditor,
   type BlockPropertyEditorProps,
 } from '@/components/editor/BlockPropertyEditor'
-import { EditableBlock } from '@/components/editor/EditableBlock'
+import { attachToBlock, EditableBlock } from '@/components/editor/EditableBlock'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { UnsavedMark } from '@/components/editor/UnsavedMark'
+import { useFileDrop } from '@/components/editor/useFileDrop'
 import { textPointAtClick } from '@/editor/click-caret'
 import { takesEmoji } from '@/editor/insert-emoji'
 import { linkAtCaret } from '@/editor/revealed-markers'
@@ -77,6 +78,7 @@ import { useIsBlockBeingRead } from '@/hooks/useReadAloud'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { FILE_DROP_RING } from '@/lib/file-drag'
 import type { PriorityStep } from '@/lib/priority-levels'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText, takesSidewaysDrag } from '@/lib/touch-press'
@@ -371,6 +373,11 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
   const chevronAtRowEnd = isPhone && depth === 0
   const isClosedTask = isClosedTaskState(todoState)
   const textId = useId()
+  const { t } = useTranslation()
+  const pageId = usePageBlockStoreOptional((s) => s.rootParentId)
+  const { isDragOver, fileDrop } = useFileDrop((files) =>
+    attachToBlock(files, pageId, blockId, rovingEditor, t),
+  )
 
   // The frame lights up as one row, so its empty places are its text's: a press beside the chips
   // is one on the text next to it, or leaves the caret where it is while the block is edited.
@@ -393,6 +400,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         isSliding && 'swipe-content-sliding',
       )}
       data-testid="swipe-content"
+      {...fileDrop}
       onFocus={(e) => {
         if (pageRestingDay && e.target.matches(':focus-visible')) setKeyboardInside(true)
       }}
@@ -428,6 +436,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           // and on the right it stops at the pane's padding, as far from the
           // scrollbar, which overlays that padding, as from the left edge.
           isPhone && depth === 0 && 'ml-2 [&>:first-child]:-ml-2',
+          isDragOver && FILE_DROP_RING,
         )}
         data-testid="block-frame"
         onMouseDown={pressEmptyPlace}

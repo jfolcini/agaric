@@ -92,39 +92,49 @@
 :root {
   --block-first-line: calc(var(--agaric-font-size, 1rem) * 1.5);
 }
+/* Smaller than the text around the embed. */
+.embed-row {
+  --block-first-line: 1lh;
+}
 :is(
   .sortable-block:has(:is(.block-static, .ProseMirror) > h1:first-child),
-  [data-page-block]:has(> .page-block-content > h1:first-child)
+  [data-page-block]:has(> .page-block-content > h1:first-child),
+  .embed-row:has(.embed-row-text > h1:first-child)
 ) {
   --block-first-line: calc(var(--heading-1-size) * var(--heading-1-leading));
 }
 :is(
   .sortable-block:has(:is(.block-static, .ProseMirror) > h2:first-child),
-  [data-page-block]:has(> .page-block-content > h2:first-child)
+  [data-page-block]:has(> .page-block-content > h2:first-child),
+  .embed-row:has(.embed-row-text > h2:first-child)
 ) {
   --block-first-line: calc(var(--heading-2-size) * var(--heading-2-leading));
 }
 :is(
   .sortable-block:has(:is(.block-static, .ProseMirror) > h3:first-child),
-  [data-page-block]:has(> .page-block-content > h3:first-child)
+  [data-page-block]:has(> .page-block-content > h3:first-child),
+  .embed-row:has(.embed-row-text > h3:first-child)
 ) {
   --block-first-line: calc(var(--heading-3-size) * var(--heading-3-leading));
 }
 :is(
   .sortable-block:has(:is(.block-static, .ProseMirror) > h4:first-child),
-  [data-page-block]:has(> .page-block-content > h4:first-child)
+  [data-page-block]:has(> .page-block-content > h4:first-child),
+  .embed-row:has(.embed-row-text > h4:first-child)
 ) {
   --block-first-line: calc(var(--heading-4-size) * var(--heading-4-leading));
 }
 :is(
   .sortable-block:has(:is(.block-static, .ProseMirror) > h5:first-child),
-  [data-page-block]:has(> .page-block-content > h5:first-child)
+  [data-page-block]:has(> .page-block-content > h5:first-child),
+  .embed-row:has(.embed-row-text > h5:first-child)
 ) {
   --block-first-line: calc(var(--heading-5-size) * var(--heading-5-leading));
 }
 :is(
   .sortable-block:has(:is(.block-static, .ProseMirror) > h6:first-child),
-  [data-page-block]:has(> .page-block-content > h6:first-child)
+  [data-page-block]:has(> .page-block-content > h6:first-child),
+  .embed-row:has(.embed-row-text > h6:first-child)
 ) {
   --block-first-line: calc(var(--heading-6-size) * var(--heading-6-leading));
 }

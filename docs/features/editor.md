@@ -135,7 +135,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Leave the block | `Escape` keeps what you typed and selects the block, so the block-selection keys act on it; a second `Escape` clears the selection. An empty block is not selected: leaving tidies it away |
 | Continue a list | `Enter` on a bulleted or numbered block makes the next block the same style, and on a task an unchecked task; `Enter` on an *empty* one leaves the list instead, and on any other empty indented block moves it out a level |
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
-| Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style, on a task its checkbox alone, and the second merges. Right after an `Enter` at the start it takes the new line away again, and the block keeps its dates, properties and links. One `Ctrl+Z` takes back a split or a merge; a checkbox taken off in page mode comes back with the page's undo, after `Escape` |
+| Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style, on a task its checkbox alone, and the second merges. Under an empty line, just made or there before, it takes that line away, and the block keeps its dates, properties, links and sub-blocks. In block mode a line that is empty but has a date, a property, a tag, a file or a link to it stays, and the block joins it. One `Ctrl+Z` takes back a split or a merge; a checkbox taken off in page mode comes back with the page's undo, after `Escape` |
 | Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is. In blocks, a divider, code, a table and a folded block are never merged in |
 | Indent / outdent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | Drag the mouse from beside their text, or from just above the first or below the last (`Escape` ends the drag), `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
@@ -274,12 +274,12 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit; on touch, on every block), list markers, attachments, reference counts, query results and embeds.
-  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and `Ctrl+Shift+1`–`3` and `Ctrl+Shift+J` (duplicate, the text only) act on them all. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
+  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and `Ctrl+Shift+1`–`3` and `Ctrl+Shift+J` (duplicate) act on them all, as do the toolbar's task, priority and due and scheduled date buttons. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
   A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata**: a `[ ]` / `[x]` task marker, `-`, `*`, `+` or `1.` and a space at a block's start become its checkbox or list style at once, as in block mode, and `Ctrl+Z` gives the marker back as text; a `key:: value` line and a `#tag` do when you leave the block.
-- **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into*, the task button and the priority button act on every block the selection touches.
+- **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into*, the task button and the priority button act on every block the selection touches, and one undo takes *Turn into* back for all of them.
   `/duplicate`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron; on touch the chevron always shows.
   Drag the grip to move the block and its children, or every selected block when it is one of several, which stay selected; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
@@ -310,6 +310,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   Zoomed far out, a card shows only its first line, and a task's checkbox beside it.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
+  The canvas follows the card, or the caret in a tall one, as its text grows.
   A click or tap on a link, block reference or tag in a card follows it, whether the card is being edited or not: another page opens there, and a card of the same canvas is selected and centred.
   A middle click or `Ctrl+click` opens a link's page in a background tab and `Shift+click` in the side pane, the canvas staying, as in a block.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, `Ctrl+A` selects them all, and `Escape` clears the selection.
@@ -339,7 +340,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
-  A drop needs no click first: the line under the pointer shows a ring and takes the file.
+  A drop needs no click first: the block under the pointer shows a ring and takes the file, on its text, on a query or an embed, or on its chips and files.
   Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
@@ -350,7 +351,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   On touch, a double tap zooms in where it lands and back out, there and on a diagram, and a stroke to the side turns to the block's next or previous attached image.
   *Download* saves an attached image, and a drawing in dark lines on a clear ground gets a white one.
   `Escape`, the X or a click beside the image closes it.
-- **A picture or file link moved or copied into another block** stays when the block it was first attached to is deleted for good: the block that still shows it takes the file over.
+- **A picture or file link moved or copied into another block** stays when the block it was first attached to is deleted for good: the block that still shows it takes the file over. A picture moved to another block of the page is drawn there alone.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
@@ -498,9 +499,9 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
   Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
-  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
+  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
   A line break at the end of a copied line is left out.
-- **A middle click on Linux** pastes the text selected last, in any program, where you click in the line you are writing in, or anywhere in page mode.
+- **A middle click on Linux** pastes the text selected last, in any program, where you click, in the line you are writing in or any other.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
   With blocks selected they go below the selection.

@@ -96,8 +96,8 @@ export interface UseSearchResultsValue {
   visibleRows: SearchBlockRow[]
   focusedIndex: number
   handleListKeyDown: (e: React.KeyboardEvent | KeyboardEvent) => boolean
-  /** Put the keyboard on the first result; false when no result is shown. */
-  focusFirstResult: () => boolean
+  /** Put the focus on the list, its cursor at `index`; false when no list shows. */
+  focusResult: (index: number) => boolean
   expandedGroups: Record<string, boolean>
   handleToggleGroup: (pageId: string) => void
   handleResultClick: (block: BlockRow | SearchBlockRow) => Promise<void>
@@ -563,7 +563,6 @@ export function useSearchResults({
     },
     [setFocusedIndex],
   )
-  const focusFirstResult = useCallback(() => focusResult(0), [focusResult])
   const visibleRowIds = useMemo(() => visibleRows.map((row) => row.id), [visibleRows])
   useReturnToRow('search', visibleRowIds, (index) => focusResult(index, { preventScroll: true }))
 
@@ -590,7 +589,7 @@ export function useSearchResults({
     visibleRows,
     focusedIndex,
     handleListKeyDown,
-    focusFirstResult,
+    focusResult,
     expandedGroups,
     handleToggleGroup,
     handleResultClick,

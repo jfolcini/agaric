@@ -87,6 +87,7 @@ import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockPr
 import { inlineImageIds } from '@/lib/attachment-ref'
 import type { AttachmentRow, OpRef } from '@/lib/bindings'
 import { isInternalPropertyKey, processCheckboxSyntax } from '@/lib/block-utils'
+import { carriesFiles } from '@/lib/file-drag'
 import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
@@ -108,7 +109,7 @@ import {
   type PageBlockStoreLike,
 } from '@/stores/inline-property-commit'
 
-/** What page mode does to a block's task, priority, dates and properties: block mode's commands. */
+/** What page mode does to a block through block mode's commands. */
 export interface PageTaskActions {
   /** Cycle block `id`'s task state, as block mode's key does. */
   cycle: (id: string) => void | Promise<void>
@@ -122,6 +123,8 @@ export interface PageTaskActions {
   setTodo: (ids: string[], state: string | null) => void
   /** Set one priority on every block of `ids`, as block mode's batch toolbar does. */
   setPriorities: (ids: string[], level: '1' | '2' | '3') => void
+  /** Copy the blocks `ids`, with the blocks under them and all they hold, after the last. */
+  duplicate: (ids: string[]) => void
   /** Open block mode's date picker on block `id`'s due or scheduled date. */
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
   /** Open block mode's date picker to link a date's page at the caret. */
@@ -694,9 +697,20 @@ class PageBlockView implements NodeView {
     return mutation.type !== 'selection' && !this.contentDOM.contains(mutation.target)
   }
 
-  /** The controls' own clicks and keys are their buttons', not the editor's. */
+  /**
+   * The controls' own clicks and keys are their buttons', not the editor's. A file let go on one is
+   * the block's, but for a line open in an embed, which takes its own.
+   */
   stopEvent(event: Event): boolean {
-    const target = event.target as Node | null
+    const target = event.target as Element
+    // Null for a typed letter's `beforeinput`.
+    const { dataTransfer } = event as Partial<DragEvent>
+    if (
+      dataTransfer != null &&
+      carriesFiles(dataTransfer) &&
+      target.closest('.block-editor') === null
+    )
+      return false
     return [this.gutter, this.checkbox, this.rendered, this.metadata].some(
       (control) => control?.element?.contains(target) === true,
     )
@@ -720,6 +734,8 @@ export function caretBlockId(state: EditorState): string | null {
 
 /** The block under `event`'s pointer: ProseMirror calls the drop handler only once it has a position. */
 function blockAtPointer(view: EditorView, event: MouseEvent): string | null {
+  const block = (event.target as Element).closest<HTMLElement>('[data-page-block-id]')
+  if (block !== null) return block.dataset['pageBlockId'] as string
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY }) as { pos: number }
   const $at = view.state.doc.resolve(at.pos)
   return blockIdOf($at.depth >= 1 ? $at.node(1) : (($at.nodeAfter ?? $at.nodeBefore) as PMNode))

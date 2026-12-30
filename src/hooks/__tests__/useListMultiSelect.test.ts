@@ -3,8 +3,7 @@
  *
  * Validates:
  *  - toggleSelection adds/removes items
- *  - rangeSelect with targetState=true adds range
- * RangeSelect with targetState=false removes range
+ *  - rangeSelect selects from the row pressed last to its own, in place of what was selected
  *  - selectAll respects filterPredicate
  *  - clearSelection empties set
  *  - handleRowClick with shift key triggers rangeSelect
@@ -61,7 +60,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.size).toBe(0)
   })
 
-  it('rangeSelect with targetState=true adds range', () => {
+  it('rangeSelect selects from the anchor to its row', () => {
     const { result } = renderHook(() =>
       useListMultiSelect<TestItem>({
         items,
@@ -73,7 +72,7 @@ describe('useListMultiSelect', () => {
     act(() => result.current.toggleSelection('a'))
 
     // Range select from a to c
-    act(() => result.current.rangeSelect('c', true))
+    act(() => result.current.rangeSelect('c'))
 
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(true)
@@ -81,30 +80,20 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.has('d')).toBe(false)
   })
 
-  it('rangeSelect with targetState=false removes range', () => {
+  it('a second shift-click nearer the anchor shrinks the range, one past it turns it round', () => {
     const { result } = renderHook(() =>
-      useListMultiSelect<TestItem>({
-        items,
-        getItemId: (item) => item.id,
-      }),
+      useListMultiSelect<TestItem>({ items, getItemId: (item) => item.id }),
     )
+    const shiftClick = (id: string) =>
+      act(() => result.current.handleRowClick(id, mouseEvent({ shiftKey: true })))
 
-    // Select all first
-    act(() => result.current.selectAll())
-    expect(result.current.selected.size).toBe(4)
-
-    // Toggle 'a' off → sets anchor to 'a', removes 'a'
-    act(() => result.current.toggleSelection('a'))
-    expect(result.current.selected.has('a')).toBe(false)
-    expect(result.current.selected.size).toBe(3)
-
-    // Range remove from a to c
-    act(() => result.current.rangeSelect('c', false))
-
-    expect(result.current.selected.has('a')).toBe(false)
-    expect(result.current.selected.has('b')).toBe(false)
-    expect(result.current.selected.has('c')).toBe(false)
-    expect(result.current.selected.has('d')).toBe(true)
+    act(() => result.current.handleRowClick('b', mouseEvent()))
+    shiftClick('d')
+    expect([...result.current.selected]).toEqual(['b', 'c', 'd'])
+    shiftClick('c')
+    expect([...result.current.selected]).toEqual(['b', 'c'])
+    shiftClick('a')
+    expect([...result.current.selected]).toEqual(['a', 'b'])
   })
 
   it('selectAll respects filterPredicate', () => {
@@ -159,7 +148,7 @@ describe('useListMultiSelect', () => {
     act(() => result.current.handleRowClick('a', mouseEvent()))
     expect(result.current.selected.has('a')).toBe(true)
 
-    // Shift+click on c — 'c' is not selected, so targetState=true → add range
+    // Shift+click on c
     act(() => result.current.handleRowClick('c', mouseEvent({ shiftKey: true })))
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(true)
@@ -377,28 +366,15 @@ describe('useListMultiSelect', () => {
     expect(result.current.lastClickedKey).toBe(null)
   })
 
-  it('shift-click propagates removal state', () => {
+  it('a shift-click takes the place of what was selected outside its range', () => {
     const { result } = renderHook(() =>
-      useListMultiSelect<TestItem>({
-        items,
-        getItemId: (item) => item.id,
-      }),
+      useListMultiSelect<TestItem>({ items, getItemId: (item) => item.id }),
     )
 
-    // Select all via selectAll
     act(() => result.current.selectAll())
-    expect(result.current.selected.size).toBe(4)
-
-    // Normal click on 'a' toggles it off, sets anchor
-    act(() => result.current.handleRowClick('a', mouseEvent()))
-    expect(result.current.selected.has('a')).toBe(false)
-
-    // Shift+click on 'c' — 'c' IS still selected → targetState=false → remove range
+    act(() => result.current.handleRowClick('b', mouseEvent()))
     act(() => result.current.handleRowClick('c', mouseEvent({ shiftKey: true })))
-    expect(result.current.selected.has('a')).toBe(false)
-    expect(result.current.selected.has('b')).toBe(false)
-    expect(result.current.selected.has('c')).toBe(false)
-    expect(result.current.selected.has('d')).toBe(true) // not in range
+    expect([...result.current.selected]).toEqual(['b', 'c'])
   })
 
   it('filterPredicate prevents toggle of non-selectable items', () => {
@@ -433,14 +409,14 @@ describe('useListMultiSelect', () => {
     )
 
     act(() => result.current.toggleSelection('a'))
-    act(() => result.current.rangeSelect('c', true))
+    act(() => result.current.rangeSelect('c'))
 
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(false) // skipped by predicate
     expect(result.current.selected.has('c')).toBe(true)
   })
 
-  it('lastClickedKey updates on toggle and range select', () => {
+  it('lastClickedKey is the row toggled last, which a range leaves where it is', () => {
     const { result } = renderHook(() =>
       useListMultiSelect<TestItem>({
         items,
@@ -453,8 +429,8 @@ describe('useListMultiSelect', () => {
     act(() => result.current.toggleSelection('b'))
     expect(result.current.lastClickedKey).toBe('b')
 
-    act(() => result.current.rangeSelect('d', true))
-    expect(result.current.lastClickedKey).toBe('d')
+    act(() => result.current.rangeSelect('d'))
+    expect(result.current.lastClickedKey).toBe('b')
   })
 
   it('toggleSelection identity is stable across items changes ()', () => {
@@ -501,11 +477,15 @@ describe('useListMultiSelect', () => {
     )
 
     // No anchor set — range from 0 to 'c'
-    act(() => result.current.rangeSelect('c', true))
+    act(() => result.current.rangeSelect('c'))
 
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(true)
     expect(result.current.selected.has('c')).toBe(true)
     expect(result.current.selected.has('d')).toBe(false)
+
+    // The next one starts there too.
+    act(() => result.current.rangeSelect('b'))
+    expect([...result.current.selected]).toEqual(['a', 'b'])
   })
 })

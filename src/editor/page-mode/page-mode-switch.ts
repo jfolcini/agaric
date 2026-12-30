@@ -125,14 +125,18 @@ export function restoreScrollPlace(
   }).observe(row, { childList: true })
 }
 
+let stopHold = (): void => {}
+
 /**
  * Bring a view that is still loading back to `place`, or to the offset `top` while its block is not
  * drawn, and keep it there: until the user acts, the view scrolls itself, or it has had the time to
  * load. The browser keeps what is on screen still as content grows above it, which here is what
  * loads first (a page's references, its blocks coming in above them), so it is told not to
- * meanwhile. Returns what stops it; `onEnd` runs once it has.
+ * meanwhile. A hold ends the one before it, whose end would turn that back on. Returns what stops
+ * it; `onEnd` runs once it has.
  */
 export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () => void): () => void {
+  stopHold()
   const box = scroller()
   let reached: number | null = null
   let reachedEnd = false
@@ -143,7 +147,7 @@ export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () =>
     reached !== null &&
     (el.scrollTop > reached || (el.scrollTop < reached && !reachedEnd && !atEnd(el)))
   box?.style.setProperty('overflow-anchor', 'none')
-  return whileLoading(
+  stopHold = whileLoading(
     () => {
       if (box === null || scrolledAway(box)) return false
       const row = place?.blockId != null && findRow(place.blockId)
@@ -161,4 +165,5 @@ export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () =>
       onEnd?.()
     },
   )
+  return stopHold
 }

@@ -14,7 +14,7 @@
  *    `getBoundingClientRect`.
  *  - `items`: the flat ordered list of `ToolbarItem`s (buttons +
  *    separators).
- *  - `overflowTriggerWidth` and `gap`: what the bar draws beside the items.
+ *  - `overflowTriggerWidth`: the trigger the bar draws beside the items.
  *
  * Outputs:
  *  - `visible`: items that fit inline. Separators are auto-included
@@ -206,9 +206,9 @@ export function useToolbarOverflow<T extends ToolbarItem>(
   sentinelRef: RefObject<HTMLElement | null>,
   items: readonly T[],
   overflowTriggerWidth: number = OVERFLOW_TRIGGER_WIDTH_PX,
-  gap = 0,
 ): UseToolbarOverflowResult<T> {
   const [containerWidth, setContainerWidth] = useState(0)
+  const [gap, setGap] = useState(0)
   const [itemWidths, setItemWidths] = useState<Map<string, number>>(() => new Map())
 
   // Observe container width. Callback-only-setState keeps us out of the
@@ -218,7 +218,9 @@ export function useToolbarOverflow<T extends ToolbarItem>(
     if (!el || typeof ResizeObserver === 'undefined') return
 
     // Seed with the current width so the first render has a budget.
+    const readGap = (): void => setGap(Number.parseFloat(getComputedStyle(el).columnGap) || 0)
     setContainerWidth(el.clientWidth)
+    readGap()
 
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -226,6 +228,7 @@ export function useToolbarOverflow<T extends ToolbarItem>(
       // contentRect.width is the inline-size; matches clientWidth for
       // box-sizing: content-box and is close enough for border-box.
       setContainerWidth(entry.contentRect.width)
+      readGap()
     })
     observer.observe(el)
     return () => observer.disconnect()

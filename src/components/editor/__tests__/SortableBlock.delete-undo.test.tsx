@@ -61,7 +61,7 @@ function rovingEditor() {
 }
 
 const mockedToast = vi.mocked(toast)
-const { takeBack: realTakeBack } = useUndoStore.getState()
+const { undoRefs: realUndoRefs } = useUndoStore.getState()
 const REFS = [{ device_id: 'dev', seq: 7 }]
 const deletes = () => vi.fn().mockResolvedValue(REFS)
 
@@ -113,14 +113,14 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  useUndoStore.setState({ takeBack: realTakeBack, pages: new Map() })
+  useUndoStore.setState({ undoRefs: realUndoRefs, pages: new Map() })
 })
 
 describe('SortableBlock context-menu Delete (#6547)', () => {
   it('deletes the block and offers an Undo that takes back that delete alone', async () => {
     const onDelete = deletes()
-    const takeBack = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ takeBack })
+    const undoRefs = vi.fn().mockResolvedValue(undefined)
+    useUndoStore.setState({ undoRefs })
 
     await deleteFromMenu(onDelete)
 
@@ -128,7 +128,7 @@ describe('SortableBlock context-menu Delete (#6547)', () => {
     await act(async () => {
       undoAction('Deleted “Buy milk”')()
     })
-    expect(takeBack).toHaveBeenCalledExactlyOnceWith(REFS)
+    expect(undoRefs).toHaveBeenCalledExactlyOnceWith(REFS)
   })
 
   it('names nothing for a block without text', async () => {
@@ -137,7 +137,7 @@ describe('SortableBlock context-menu Delete (#6547)', () => {
   })
 
   it('reports a failed Undo instead of dropping it', async () => {
-    useUndoStore.setState({ takeBack: vi.fn().mockRejectedValue(new Error('refused')) })
+    useUndoStore.setState({ undoRefs: vi.fn().mockRejectedValue(new Error('refused')) })
 
     await deleteFromMenu(deletes())
     await act(async () => {

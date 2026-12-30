@@ -19,8 +19,7 @@
  * read as above, or as one line below. So each item of a list is a block where
  * ProseMirror's own paste would put the whole list in one, and text showing
  * Markdown stays text, as block mode keeps it, where ProseMirror's paste rules
- * would read it. It lands at the selection as it is once the conversion, loaded
- * on first use, answers. A copy from an editor of ours, and HTML that reads as
+ * would read it. A copy from an editor of ours, and HTML that reads as
  * no blocks or as one line of its own text where it lands, keep ProseMirror's
  * own paste.
  *
@@ -87,6 +86,7 @@ import {
   spliceAround,
 } from '@/editor/extensions/html-paste'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
+import { htmlToDocument } from '@/editor/inline-turndown'
 import { parse } from '@/editor/markdown-serializer'
 import {
   blockIndex,
@@ -96,15 +96,11 @@ import {
 } from '@/editor/page-mode/page-document'
 import { treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
-import {
-  htmlToDocument,
-  ownCopy,
-  type PastedBlocksInput,
-  parseUsableHtmlBody,
-} from '@/editor/pasted-input'
+import { ownCopy, type PastedBlocksInput, parseUsableHtmlBody } from '@/editor/pasted-input'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import { blockIdOf, holdsContent, holdsId } from '@/editor/token-ids'
+import { onOneLine, typeInto } from '@/editor/type-ahead'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
@@ -475,24 +471,45 @@ export async function landOnBlockPath(
 /**
  * Leave the caret at the end of what was pasted once `landed` is in the document, as block
  * mode's paste does, in view. Only while the caret is still in the block pasted into, or that
- * block is gone: a moved block took the place of an empty one.
+ * block is gone: a moved block took the place of an empty one. `typed`, what was typed since the
+ * paste, goes there in any case.
  */
-export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, after }: Landed): void {
+export function caretAtJoin(
+  view: EditorView,
+  paste: BlockPathPaste,
+  { ids, after }: Landed,
+  typed = '',
+): void {
   const { doc, selection } = view.state
   const { $head } = selection
   const caretIn = $head.depth < 1 ? null : blockIdOf($head.node(1))
-  if (caretIn !== paste.blockId && holdsId(doc, paste.blockId)) return
+  const left = caretIn !== paste.blockId && holdsId(doc, paste.blockId)
+  if (left && typed === '') return
   let at = -1
   doc.forEach((node, pos) => {
     if (blockIdOf(node) === ids.at(-1)) at = pos
   })
   const block = at === -1 ? null : doc.nodeAt(at)
-  if (block === null) return
+  if (block === null) {
+    typeInto(view, typed)
+    return
+  }
   const inBlock = posBeforeTail(block, inlineSize(doc.type.schema.nodeFromJSON(parse(after))))
   const pos = inBlock === null ? at + block.nodeSize - 1 : at + 1 + inBlock
-  view.dispatch(
-    view.state.tr.setSelection(TextSelection.near(doc.resolve(pos), -1)).scrollIntoView(),
-  )
+  const join = TextSelection.near(doc.resolve(pos), -1)
+  if (left) {
+    const text = onOneLine(typed)
+    if (text === '') return
+    const { schema, tr } = view.state
+    // A pasted divider is selected: the text goes under it.
+    if (join.empty) tr.insertText(text, join.from)
+    else tr.insert(join.to, schema.node('paragraph', null, schema.text(text)))
+    view.dispatch(tr)
+    return
+  }
+  view.dispatch(view.state.tr.setSelection(join).scrollIntoView())
+  // Without the focus no key acts, so no Enter.
+  typeInto(view, view.hasFocus() ? typed : onOneLine(typed))
 }
 
 /** Clipboard `html` from outside our editors, parsed; null for a copy of ours or HTML holding no text. */
@@ -530,9 +547,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
-    const pasteOwn = (view: EditorView, html: string): void => {
-      if (!view.isDestroyed) view.pasteHTML(html)
-    }
+    const pasteOwn = (view: EditorView, html: string): boolean => view.pasteHTML(html)
     /** Paste `text`, what `html` holds as Document text. */
     const pasteDocument = (view: EditorView, html: string, text: string, ours: boolean): void => {
       const { selection } = view.state
@@ -542,10 +557,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       else if (filledLines(text).length !== 1 || !pasteOneLine(view, line, ours))
         pasteOwn(view, html)
     }
-    const pasteConverted = async (view: EditorView, html: string, body: Element, plain: string) => {
+    const pasteConverted = (view: EditorView, html: string, body: Element, plain: string) => {
       try {
-        const text = await htmlToDocument(body)
-        if (view.isDestroyed) return
+        const text = htmlToDocument(body)
         // Code would break a table's row, or a list's item, in lines of its own; a list, only a row.
         const breaks = body.querySelector(isInTable(view.state) ? 'pre, ul, ol' : 'pre') !== null
         if (breaks && insideListOrTable(view.state.selection.$from))
@@ -668,7 +682,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             const body = inCode ? null : outsideHtml(html)
             if (body !== null) {
-              void pasteConverted(view, html, body, text)
+              pasteConverted(view, html, body, text)
               return true
             }
             const blocks = read

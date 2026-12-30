@@ -19,6 +19,7 @@ import { flushSync } from 'react-dom'
 import { SNAP } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { ZoomControlsTarget } from '@/components/rendering/ZoomControls'
+import { getActiveEditor } from '@/editor/active-editor'
 import {
   fitTransform,
   reducedMotionDuration,
@@ -71,6 +72,8 @@ interface Camera {
   fit: () => void
   reveal: (id: string) => void
   centre: (id: string) => void
+  /** The text of cards was measured, of the card being `edited` among them or not. */
+  measured: (edited: boolean) => void
 }
 
 export function useCanvasController(store: CanvasStore): CanvasController {
@@ -82,8 +85,9 @@ export function useCanvasController(store: CanvasStore): CanvasController {
   const [visible, setVisible] = useState(store.visible)
   const [far, setFar] = useState(store.far)
   // One observer for every card.
+  // oxlint-disable-next-line react/refs -- the camera is read when the browser measures, not in render
   const [measure] = useState(() => {
-    const heights = new ResizeObserver((entries) =>
+    const heights = new ResizeObserver((entries) => {
       store.setMeasuredHeights(
         entries.flatMap(({ target }) => {
           const card = target.closest<HTMLElement>('[data-card-id]')
@@ -91,8 +95,9 @@ export function useCanvasController(store: CanvasStore): CanvasController {
           // The text box: what the card's shape must hold, whatever its rect says.
           return [[card.dataset['cardId'] ?? '', (target as HTMLElement).offsetHeight] as const]
         }),
-      ),
-    )
+      )
+      camera.current?.measured(entries.some(({ target }) => target.closest('[data-editing]')))
+    })
     return (box: HTMLElement | null) => {
       // React passes null only to a ref that returns no cleanup; the type still allows it.
       if (box === null) return undefined
@@ -224,19 +229,28 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         intoView(box.top, box.bottom, roomHeight()) / k,
       )
     }
-    /** A tablet's keyboard lowers the viewport's foot over the card being edited: it follows. */
+    /** Card `id` as drawn, in the viewport's pixels. */
+    const onScreen = (id: string): DOMRect | null => {
+      const card = store.drawnRect(id)
+      const { k, x, y } = zoomTransform(viewport)
+      return card && new DOMRect(x + card.x * k, y + card.y * k, card.w * k, card.h * k)
+    }
+    /**
+     * The card being edited stays in sight as its text grows and as a tablet's keyboard lowers the
+     * viewport's foot over it, or the caret does in a card taller than the room there is.
+     */
     const keepEditedInView = (): void => {
-      const card = viewport.querySelector('[data-editing]')
+      const id = viewport.querySelector<HTMLElement>('[data-editing]')?.dataset['cardId']
+      const card = id === undefined ? null : onScreen(id)
       if (card === null) return
-      let box = card.getBoundingClientRect()
-      const selected = getSelection()
-      if (box.height > roomHeight() && selected && card.contains(selected.focusNode)) {
-        const caret = selected.getRangeAt(0).getBoundingClientRect()
-        // On an empty line the caret has no box.
-        if (caret.height > 0) box = caret
+      const editor = getActiveEditor()?.view
+      if (card.height <= roomHeight() || !editor || !viewport.contains(editor.dom)) {
+        panInto(card)
+        return
       }
+      const caret = editor.coordsAtPos(editor.state.selection.head)
       const { left, top } = viewport.getBoundingClientRect()
-      panInto(new DOMRect(box.x - left, box.y - top, box.width, box.height))
+      panInto(new DOMRect(caret.left - left, caret.top - top, 0, caret.bottom - caret.top))
     }
     camera.current = {
       step: (direction) =>
@@ -251,22 +265,30 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       },
       // At once, not in a transition: the editor opens in the card where it lands.
       reveal: (id) => {
-        const card = store.drawnRect(id)
+        const card = onScreen(id)
         if (card === null) return
         if (store.far) {
           centre(id)
           return
         }
-        const { k, x, y } = zoomTransform(viewport)
-        panInto(new DOMRect(x + card.x * k, y + card.y * k, card.w * k, card.h * k))
+        panInto(card)
       },
       centre,
+      measured: (edited) => {
+        // The opening fit knew only the cards' rects: text that runs past them is taken in now.
+        const fit = zoomTransform(viewport) === opened ? overview() : null
+        opened = null
+        if (fit) behavior.transform(selection, fit)
+        if (edited) keepEditedInView()
+      },
     }
 
     // The board opens fitted, with no animation to sit through; `CanvasView` then centres a
     // navigation's target card.
     const opening = refreshExtent()
     if (opening) behavior.transform(selection, opening)
+    /** The camera as the board opened, until its cards' text is first measured. */
+    let opened: ZoomTransform | null = zoomTransform(viewport)
     cull()
     const resizes = new ResizeObserver(() => {
       cull()
