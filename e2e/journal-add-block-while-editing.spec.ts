@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import { expect, navigateToView, renderedFrame, test, waitForBoot } from './helpers'
 
 /**
  * "Add block" pressed while the roving editor sits on a fresh empty block, by a
@@ -70,8 +70,8 @@ test('adds a block when the button is clicked while an empty block is being edit
   expect(box.y + box.height).toBeLessThan(1024)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
-  // A real click's press: the blur it causes reshapes the rows before the release.
-  await page.waitForTimeout(80)
+  // A real click's press: a blur it causes reshapes the rows before the release.
+  await renderedFrame(page)
   await page.mouse.up()
 
   // The click created a block, which took the editor; the abandoned empty

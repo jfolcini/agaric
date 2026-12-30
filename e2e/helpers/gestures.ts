@@ -88,6 +88,15 @@ export async function dndClickGuardLifted(page: Page): Promise<void> {
 }
 
 /**
+ * Keep a finger that is down where it is for `ms` of the page's own time. A page
+ * that is busy runs its timers late, and this one after the press's own: a hold
+ * timed out here instead could lift before the page has seen it.
+ */
+export async function holdStill(page: Page, ms: number): Promise<void> {
+  await page.evaluate((hold) => new Promise((resolve) => setTimeout(resolve, hold)), ms)
+}
+
+/**
  * DESKTOP drag — distance-activated, no artificial hold.
  *
  * Drives the fine-pointer `{ distance: 8 }` sensor. Moves vertically only so
@@ -267,8 +276,7 @@ export async function touchLongPress(
   const point = await centerOf(page.locator(selector).first(), `touchLongPress ${selector}`)
   await withTouch(page, async (touch) => {
     await touch.start(point.x, point.y)
-    // The hold is the gesture: the row's timers need it to pass in real time.
-    await page.waitForTimeout(holdMs)
+    await holdStill(page, holdMs)
     await touch.end()
   })
   // A hold on a block row lifts it for the TouchSensor, so this release ends a dnd-kit gesture.
