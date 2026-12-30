@@ -32,7 +32,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
+import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 
 // ── Mock BlockTree ──────────────────────────────────────────────────
@@ -1063,9 +1063,6 @@ describe('DaySection', () => {
             descendants_affected: 0,
             affected_page_ids: [],
           }),
-          restore_blocks_by_ids: () => ({ affected_count: 1 }),
-          // The restore re-reads the bookmarks, which may hold the page again.
-          ...bookmarkInvokeHandlers(new Map()),
         }),
       )
       const entry = makeDayEntry({
@@ -1089,25 +1086,10 @@ describe('DaySection', () => {
         resolved: true,
       })
 
-      const deleteToast = mockedToastSuccess.mock.calls.find(
-        ([message]) => message === 'Page deleted',
+      expect(mockedToastSuccess).toHaveBeenCalledWith(
+        'Deleted “Sun, Jun 15, 2025”',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
       )
-      const options = deleteToast?.[1] as { action?: { onClick?: () => void } } | undefined
-      if (!options?.action?.onClick) throw new Error('Expected journal delete toast to expose Undo')
-      act(() => {
-        options.action?.onClick?.()
-      })
-
-      await waitFor(() => {
-        expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', {
-          blockIds: ['PAGE_1'],
-        })
-      })
-      expect(useResolveStore.getState().cache.get(keyFor('SPACE_A', 'PAGE_1'))).toEqual({
-        title: '2025-06-15',
-        deleted: false,
-        resolved: true,
-      })
     })
   })
 

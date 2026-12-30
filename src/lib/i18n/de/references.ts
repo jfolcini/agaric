@@ -58,6 +58,7 @@ export const references: Record<string, string> = {
   'unlinkedRefs.loading': 'Wird geladen…',
   'unlinkedRefs.loadFailed': 'Erwähnungen konnten nicht geladen werden',
   'unlinkedRefs.linkFailed': 'Erwähnung konnte nicht verknüpft werden',
+  'unlinkedRefs.linked': 'Verknüpft in „{{text}}“',
   'unlinkedRefs.noResults': 'Keine Erwähnungen gefunden.',
   'unlinkedRefs.untitled': 'Ohne Titel',
   'unlinkedRefs.empty': '(leer)',

@@ -13,14 +13,17 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
+import { takeBack } from '@/hooks/undo-message'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
+import type { OpRef } from '@/lib/bindings'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import type { PagesViewTuple } from '@/lib/saved-pages-views'
-import { deleteSavedView, encodeSavedView, restoreSavedView, saveView } from '@/lib/saved-views'
+import { deleteSavedView, encodeSavedView, saveView } from '@/lib/saved-views'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
 
@@ -60,12 +63,15 @@ describe('useSavedPagesViews', () => {
     const a = renderHook(() => useSavedPagesViews(BASE_TUPLE))
     const b = renderHook(() => useSavedPagesViews(BASE_TUPLE))
 
+    useUndoStore.setState({ viewStart: 0 })
     let saved = false
     await act(async () => {
       saved = await a.result.current.saveView('My view', BASE_TUPLE)
     })
 
     expect(saved).toBe(true)
+    // Nothing undoes the new view, so nothing older goes in its place.
+    expect(useUndoStore.getState().viewStart).toBeGreaterThan(0)
     await waitFor(() => expect(names(b.result.current.views)).toEqual(['My view']))
     const id = b.result.current.views[0]?.id ?? ''
     expect(blocks.get(id)?.['content']).toBe('My view')
@@ -76,22 +82,22 @@ describe('useSavedPagesViews', () => {
     expect(saved).toBe(false)
   })
 
-  it('drops a view once it is deleted, and lists it again once it is restored', async () => {
+  it('drops a view once it is deleted, and lists it again once the delete is undone', async () => {
     await saveView(SPACE, 'Doomed', { kind: 'pages', ...BASE_TUPLE })
     const { result } = renderHook(() => useSavedPagesViews(BASE_TUPLE))
     await waitFor(() => expect(names(result.current.views)).toEqual(['Doomed']))
     const id = result.current.views[0]?.id ?? ''
 
-    let deletedAt = 0
+    let refs: OpRef[] = []
     await act(async () => {
-      deletedAt = await deleteSavedView(id)
+      refs = await deleteSavedView(id)
     })
 
     await waitFor(() => expect(result.current.views).toEqual([]))
     expect(blocks.get(id)?.['deleted_at']).not.toBeNull()
 
     await act(async () => {
-      await restoreSavedView(id, deletedAt)
+      await takeBack([id], refs)
     })
 
     await waitFor(() => expect(names(result.current.views)).toEqual(['Doomed']))

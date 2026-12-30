@@ -13,6 +13,7 @@ import { useTagColors } from '@/hooks/useTagColors'
 import { logger } from '@/lib/logger'
 import { getTagColors } from '@/lib/tag-colors'
 import { useResolveStore } from '@/stores/resolve'
+import { useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -36,6 +37,7 @@ describe('useTagColors', () => {
   })
 
   it('setColor stores the colour and writes the property', async () => {
+    useUndoStore.setState({ passedOver: false })
     stubInvoke({ set_property: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag' })) })
     const { result } = renderHook(() => useTagColors())
 
@@ -54,6 +56,7 @@ describe('useTagColors', () => {
         value_bool: null,
       },
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('setColor keeps the local colour and warns when the property write fails', async () => {
@@ -75,6 +78,7 @@ describe('useTagColors', () => {
   })
 
   it('clearColor drops the colour and deletes the property', async () => {
+    useUndoStore.setState({ passedOver: false })
     localStorage.setItem('tag-colors', JSON.stringify({ T1: 'accent-rose', T2: 'accent-blue' }))
     stubInvoke({ delete_property: () => withOps({ block_id: 'T1', key: 'color' }) })
     const { result } = renderHook(() => useTagColors())
@@ -84,6 +88,7 @@ describe('useTagColors', () => {
     expect(getTagColors()).toEqual({ T2: 'accent-blue' })
     expect(result.current.tagColors).toEqual({ T2: 'accent-blue' })
     expect(mockedInvoke).toHaveBeenCalledWith('delete_property', { blockId: 'T1', key: 'color' })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('clearColor keeps the colour cleared and warns when the property delete fails', async () => {

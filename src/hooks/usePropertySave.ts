@@ -21,6 +21,7 @@ import {
   withUnfilledRows,
 } from '@/lib/property-save-utils'
 import { invalidRepeatRuleMessage } from '@/lib/repeat-utils'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UsePropertySaveOptions {
   /** Block or page ID to operate on. When null, save/delete are no-ops. */
@@ -39,7 +40,7 @@ export interface UsePropertySaveOptions {
   announceOnDelete?: string
   /** When provided, errors are logged via logger.error(logTag, ...). */
   logTag?: string
-  /** Hears the ops a save or delete appended, for a caller that offers to undo it. */
+  /** Hears the ops a save or delete appended, to record them for undo, which waits meanwhile. */
   onWritten?: (refs: OpRef[]) => void
 }
 
@@ -62,6 +63,7 @@ export function usePropertySave({
   const handleDelete = useCallback(
     async (key: string) => {
       if (!blockId) return
+      const recorded = holdUndo(null)
       try {
         await handleDeleteProperty(
           blockId,
@@ -92,6 +94,8 @@ export function usePropertySave({
           )
         }
         notify.error(t(deleteFailed ?? 'property.deleteFailed'))
+      } finally {
+        recorded()
       }
     },
     [blockId, t, setProperties, deleteFailed, announceOnDelete, logTag, onWritten],
@@ -102,6 +106,7 @@ export function usePropertySave({
       if (!blockId) return
       // No type has an empty value: an emptied field, or a select's "—", takes the property off.
       if (value.trim() === '') return handleDelete(key)
+      const recorded = holdUndo(null)
       try {
         const ok = await handleSaveProperty(
           blockId,
@@ -137,6 +142,8 @@ export function usePropertySave({
         // started, which is the whole failure mode the validation removed.
         const repeatReason = invalidRepeatRuleMessage(err)
         notify.error(repeatReason ?? t(saveFailed ?? 'property.saveFailed'))
+      } finally {
+        recorded()
       }
     },
     [

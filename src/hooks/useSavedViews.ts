@@ -9,18 +9,18 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { logger } from '@/lib/logger'
-import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
   deleteSavedView,
   loadSavedViews,
-  restoreSavedView,
   type SavedView,
   savedViewsQueryKey,
 } from '@/lib/saved-views'
 import { useSpaceStore } from '@/stores/space'
+import { holdUndo } from '@/stores/undo-holds'
 
 const EMPTY: readonly SavedView[] = []
 
@@ -56,22 +56,16 @@ export function useDeleteSavedView(): (view: { id: string; name: string }) => vo
   const { t } = useTranslation()
   return useCallback(
     ({ id, name }) => {
-      const undo = (deletedAt: number): void => {
-        restoreSavedView(id, deletedAt)
-          .then(() => notify.success(t('pageBrowser.savedViews.restored', { name })))
-          .catch((err: unknown) => {
-            reportIpcError('useSavedViews', 'pageBrowser.savedViews.restoreFailed', err, t, { id })
-          })
-      }
       deleteSavedView(id)
-        .then((deletedAt) => {
-          notify.success(t('pageBrowser.savedViews.deleted', { name }), {
-            action: { label: t('action.undo'), onClick: () => undo(deletedAt) },
-          })
+        .then((refs) => {
+          recordOffPage([id], refs)
+          const message = t('pageBrowser.savedViews.deleted', { name })
+          offerUndo(message, refs, () => void takeBack([id], refs), { kind: 'success' })
         })
         .catch((err: unknown) => {
           reportIpcError('useSavedViews', 'pageBrowser.savedViews.deleteFailed', err, t, { id })
         })
+        .finally(holdUndo(null))
     },
     [t],
   )

@@ -19,7 +19,7 @@
  */
 
 import { isNotFound, isValidation, unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { commands, type OpRef } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { loadPagesWithProperty } from '@/lib/pages-with-property'
@@ -149,11 +149,12 @@ export function planMove(
  */
 let writeQueue: Promise<void> = Promise.resolve()
 
-/** Make `plan`'s writes and removals, after every earlier call's. */
-export function writeBookmarks({ writes, removals }: BookmarkPlan): Promise<void> {
+/** Make `plan`'s writes and removals, after every earlier call's. Resolves the ops they appended. */
+export function writeBookmarks({ writes, removals }: BookmarkPlan): Promise<OpRef[]> {
   const run = writeQueue.then(async () => {
+    const refs: OpRef[] = []
     for (const { id, order } of writes) {
-      unwrap(
+      const { op_refs } = unwrap(
         await commands.setProperty(id, BOOKMARK_PROPERTY_KEY, {
           value_text: null,
           value_num: order,
@@ -162,14 +163,19 @@ export function writeBookmarks({ writes, removals }: BookmarkPlan): Promise<void
           value_bool: null,
         }),
       )
+      refs.push(...op_refs)
     }
     for (const id of removals) {
-      unwrap(await commands.deleteProperty(id, BOOKMARK_PROPERTY_KEY))
+      refs.push(...unwrap(await commands.deleteProperty(id, BOOKMARK_PROPERTY_KEY)).op_refs)
     }
+    return refs
   })
   // The caller receives and reports a failure through `run`; the queue only
   // needs to know it settled, so the next call still runs.
-  writeQueue = run.catch(() => undefined)
+  writeQueue = run.then(
+    () => undefined,
+    () => undefined,
+  )
   return run
 }
 

@@ -47,14 +47,12 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.back': 'Retour aux vues enregistrées',
   'pageBrowser.savedViews.changesSaved': 'Modifications enregistrées dans "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Vue "{{name}}" supprimée',
-  'pageBrowser.savedViews.restored': 'Vue "{{name}}" restaurée',
   'pageBrowser.savedViews.nameTaken':
     'Une page ou une vue nommée "{{name}}" existe déjà dans cet espace',
   'pageBrowser.savedViews.nameIsDate':
     'Une vue ne peut pas être nommée comme une date\u00A0: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Impossible d’enregistrer la vue',
   'pageBrowser.savedViews.deleteFailed': 'Impossible de supprimer la vue',
-  'pageBrowser.savedViews.restoreFailed': 'Impossible de restaurer la vue',
   'pageBrowser.savedViews.dialogTitle': 'Enregistrer la vue actuelle',
   'pageBrowser.savedViews.dialogDescription':
     'Enregistre la vue actuelle pour que vous puissiez y revenir plus tard.',
@@ -100,9 +98,6 @@ export const pageBrowser: Record<string, string> = {
     'Aucune sélection — sélectionnez à nouveau les pages pour réessayer',
   'pageBrowser.batch.trashConfirmTitle_one': 'Mettre {{count}} page à la corbeille\u00A0?',
   'pageBrowser.batch.trashConfirmTitle_other': 'Mettre {{count}} pages à la corbeille\u00A0?',
-  'pageBrowser.batch.trashUndone_one': '{{count}} page restaurée',
-  'pageBrowser.batch.trashUndone_other': '{{count}} pages restaurées',
-  'pageBrowser.batch.trashUndoFailed': 'Impossible de restaurer les pages',
   'pageBrowser.batch.tagged_one': '{{count}} page étiquetée',
   'pageBrowser.batch.tagged_other': '{{count}} pages étiquetées',
   'pageBrowser.batch.addTagFailed': 'Impossible d’étiqueter les pages sélectionnées',

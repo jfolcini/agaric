@@ -83,7 +83,11 @@ export function createPickerPlugin(cfg: PickerPluginConfig) {
       !isPending(cfg.editor, props.range) &&
       (cfg.allow?.(props) ?? true),
     items: ({ query }) => (fetched = fetchItems(query)),
-    command: cfg.command,
+    command: (props) => {
+      // One undo takes back the pick and not the words typed just before.
+      props.editor.view.dispatch(closeHistory(props.editor.state.tr))
+      cfg.command(props)
+    },
     render:
       cfg.render ??
       (() =>

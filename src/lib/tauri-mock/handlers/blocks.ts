@@ -2550,17 +2550,20 @@ export const blocksHandlers = {
     }
     blocks.set(id, row)
     insertAtSlotAndRenumber(parentId, id, appendSlot(parentId, id))
-    pushOp('create_block', {
-      block_id: id,
-      content,
-      parent_id: parentId,
-      block_type: 'content',
-      position: row.position,
-    })
+    const ops = [
+      pushOp('create_block', {
+        block_id: id,
+        content,
+        parent_id: parentId,
+        block_type: 'content',
+        position: row.position,
+      }),
+    ]
     if (todoState !== null) {
-      pushOp('set_property', { block_id: id, key: 'todo_state', from_value: null })
+      ops.push(pushOp('set_property', { block_id: id, key: 'todo_state', from_value: null }))
     }
-    return row
+    // The day it may have made is not among them: undoing a capture leaves it.
+    return { ...row, op_refs: ops.map(({ device_id, seq }) => ({ device_id, seq })) }
   },
 } satisfies Pick<
   TypedHandlers,

@@ -21,6 +21,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import {
   EnteringIntersectionObserver,
   MockIntersectionObserver,
@@ -169,6 +170,7 @@ import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { renamePage } from '@/stores/page-rename'
 import { useSpaceStore } from '@/stores/space'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 const mockedListUnlinked = mockListUnlinkedReferences
 const mockedCountUnlinked = mockCountUnlinkedReferences
@@ -610,6 +612,11 @@ describe('UnlinkedReferences', () => {
     await screen.findByText('I mention My Page here')
 
     // Click "Link it"
+    let held = false
+    mockedEditBlock.mockImplementationOnce(async () => {
+      held = allUndoHolds().length > 0
+      return { ...makeBlockRow({ id: 'B1' }), op_refs: [] }
+    })
     const linkItBtn = screen.getByRole('button', { name: /link it/i })
     await user.click(linkItBtn)
 
@@ -618,6 +625,9 @@ describe('UnlinkedReferences', () => {
       'I mention [[PAGE1]] here',
       'I mention My Page here',
     )
+    // The row can go before the answer, so a Ctrl+Z pressed meanwhile waits for it.
+    expect(held).toBe(true)
+    expect(allUndoHolds()).toEqual([])
   })
 
   // 6b. "Link it" accessible name announces the mention content, not a ULID

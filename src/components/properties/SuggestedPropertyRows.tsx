@@ -14,7 +14,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
-import type { PropertyDefinition, PropertyRow, SuggestedProperty } from '@/lib/bindings'
+import type { OpRef, PropertyDefinition, PropertyRow, SuggestedProperty } from '@/lib/bindings'
 
 export interface SuggestedPropertyRowsProps {
   blockId: string
@@ -24,7 +24,7 @@ export interface SuggestedPropertyRowsProps {
   shownKeys: ReadonlySet<string>
   onSave: (key: string, def: PropertyDefinition | undefined, rawValue: string) => void
   /** A ref's page or a list's item written by the row's own editor. */
-  onWritten: () => void
+  onWritten: (refs: OpRef[]) => void
 }
 
 function emptyRow(key: string): PropertyRow {
@@ -90,9 +90,9 @@ export function SuggestedPropertyRows({
             onSave(s.key, def, raw)
           }}
           onDelete={() => setHidden((prev) => new Set(prev).add(s.key))}
-          onRefSaved={() => {
+          onRefSaved={(refs) => {
             leave(s.key)
-            onWritten()
+            onWritten(refs)
           }}
         />
       </div>

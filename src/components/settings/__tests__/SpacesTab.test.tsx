@@ -27,6 +27,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -114,6 +115,7 @@ describe('SpacesTab', () => {
   })
 
   it('creates a space that the re-queried list carries, accent included', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     render(<SpacesTab />)
 
@@ -131,6 +133,7 @@ describe('SpacesTab', () => {
     expect(screen.queryByPlaceholderText(t('space.newSpacePlaceholder'))).not.toBeInTheDocument()
     expect(listedSpaces().find((s) => s.name === 'Side Project')?.accent_color).toBe('accent-blue')
     await settleProbes()
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('keeps the form and reports a failed create', async () => {
@@ -157,6 +160,7 @@ describe('SpacesTab', () => {
   })
 
   it('renames a space, as the re-queried list shows', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     render(<SpacesTab />)
 
@@ -169,6 +173,7 @@ describe('SpacesTab', () => {
     })
     expect(listedSpaces().map((s) => s.name)).toEqual(['Home', 'Work'])
     expect(screen.getByDisplayValue('Home')).toBeInTheDocument()
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('keeps the name when Escape leaves a rename, as the re-queried list shows', async () => {
@@ -212,6 +217,7 @@ describe('SpacesTab', () => {
   })
 
   it('recolours a space, as the re-queried list and the store show', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     render(<SpacesTab />)
 
@@ -228,6 +234,7 @@ describe('SpacesTab', () => {
       within(row('Work')).getByRole('radio', { name: t('tagList.color.violet') }),
     ).toBeChecked()
     await settleProbes()
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   describe('delete', () => {
@@ -262,6 +269,7 @@ describe('SpacesTab', () => {
     })
 
     it('removes an empty space after confirmation, as the re-queried list shows', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       render(<SpacesTab />)
       await settleProbes()
@@ -278,6 +286,7 @@ describe('SpacesTab', () => {
         expect(renameInputs().map((input) => input.value)).toEqual(['Personal'])
       })
       expect(listedSpaces().map((s) => s.name)).toEqual(['Personal'])
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
   })
 

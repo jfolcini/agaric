@@ -224,7 +224,11 @@ describe('PropertyPicker suggestion command', () => {
         return true
       },
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     command({
       editor: mockEditor,
@@ -247,7 +251,11 @@ describe('PropertyPicker suggestion command', () => {
       insertContent: () => chainProxy,
       run: () => true,
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
     const props = { id: 'priority', label: 'priority' }
 
     command({ editor: mockEditor, range: { from: 1, to: 3 }, props })
@@ -267,7 +275,11 @@ describe('PropertyPicker suggestion command', () => {
       insertContent: () => chainProxy,
       run: () => true,
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     expect(() =>
       command({

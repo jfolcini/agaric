@@ -20,7 +20,7 @@ import { BulletList, ListItem, OrderedList } from '@tiptap/extension-list'
 import Strike from '@tiptap/extension-strike'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import Text from '@tiptap/extension-text'
-import { Placeholder, UndoRedo } from '@tiptap/extensions'
+import { Placeholder } from '@tiptap/extensions'
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
 import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tiptap/react'
@@ -81,6 +81,7 @@ import { TagRef } from '@/editor/extensions/tag-ref'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
+import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { type HeldSelection, heldIn } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
@@ -639,7 +640,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     }),
     HeadingWithoutDefaultShortcuts.configure({ levels: [1, 2, 3, 4, 5, 6] }),
     HardBreakOutsideCells,
-    UndoRedo,
+    UndoRedoKeys,
     KeyEndsFocusReset,
   ]
   const inline: Extensions = [

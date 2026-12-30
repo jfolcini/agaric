@@ -4,8 +4,8 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useRecordImageProperty } from '@/hooks/useRecordImageProperty'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -68,9 +68,7 @@ export function ImageResizeToolbar({
   onAlignmentChange: (alignment: ImageAlignment) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  // The batch this image's properties came from reads them again once one is written: page
-  // mode hears of the write no other way.
-  const batchProperties = useBatchPropertyRows()
+  const recordSaved = useRecordImageProperty(blockId)
 
   // Inside the picture where it fits, clear of the line's words. A finger opens the bar with the
   // arrows in the picture's corner, which it would cover there. The place is chosen once: a smaller
@@ -93,7 +91,7 @@ export function ImageResizeToolbar({
           value_bool: null,
         })
         .then(unwrap)
-        .then(() => batchProperties?.invalidate(blockId))
+        .then(recordSaved)
         .catch((err) => {
           logger.warn('ImageResizeToolbar', 'property save failed', { blockId, value }, err)
           // Revert on failure — restore previous width
@@ -101,7 +99,7 @@ export function ImageResizeToolbar({
           notify.error(t('imageResize.saveFailed'))
         })
     },
-    [batchProperties, blockId, currentWidth, onWidthChange, t],
+    [recordSaved, blockId, currentWidth, onWidthChange, t],
   )
 
   const handleAlign = useCallback(
@@ -116,7 +114,7 @@ export function ImageResizeToolbar({
           value_bool: null,
         })
         .then(unwrap)
-        .then(() => batchProperties?.invalidate(blockId))
+        .then(recordSaved)
         .catch((err) => {
           logger.warn('ImageResizeToolbar', 'alignment save failed', { blockId, value }, err)
           // Revert on failure — restore previous alignment
@@ -124,7 +122,7 @@ export function ImageResizeToolbar({
           notify.error(t('imageAlign.saveFailed'))
         })
     },
-    [batchProperties, blockId, currentAlignment, onAlignmentChange, t],
+    [recordSaved, blockId, currentAlignment, onAlignmentChange, t],
   )
 
   return (

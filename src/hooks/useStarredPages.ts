@@ -31,6 +31,8 @@ import {
   writeBookmarks,
 } from '@/lib/starred-pages'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UseStarredPagesReturn {
   /**
@@ -66,17 +68,25 @@ function applyPlan(
   const planned = plan(queryClient.getQueryData<Bookmark[]>(key) ?? EMPTY)
   if (planned === null) return
   queryClient.setQueryData(key, planned.next)
-  writeBookmarks(planned).then(
-    // A names event read before the write committed has put back the old
-    // list, and the write's own event (`properties`) re-reads nothing here.
-    () => queryClient.invalidateQueries({ queryKey: key }),
-    (err: unknown) => {
+  const [holder = null] = [...planned.writes.map(({ id }) => id), ...planned.removals]
+  const recorded = holdUndo(holder)
+  writeBookmarks(planned)
+    .then((refs) => {
+      if (holder === null) return
+      const { onNewAction } = useUndoStore.getState()
+      onNewAction(holder, refs, undefined, { merge: false, offPage: true })
+    })
+    .catch((err: unknown) => {
       logger.warn('useStarredPages', 'writing a bookmark failed', { spaceId }, err)
       // `writeBookmarks` rejects once per call, so a batch shows one toast.
       notify.error(t('bookmarks.writeFailed'))
+    })
+    .finally(() => {
+      recorded()
+      // A names event read before the write committed has put back the old
+      // list, and the write's own event (`properties`) re-reads nothing here.
       void queryClient.invalidateQueries({ queryKey: key })
-    },
-  )
+    })
 }
 
 /** Bookmark a page of the active space, or remove its bookmark, from outside React. */

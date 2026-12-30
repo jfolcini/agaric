@@ -258,7 +258,7 @@ export interface UseBlockActionOrchestrationParams {
    * {@link useBlockActionOrchestration}'s `remount`).
    */
   pageStore: ReturnType<typeof usePageBlockStoreApi>
-  remove: (id: string, options?: DeleteBlockOptions) => Promise<void>
+  remove: (id: string, options?: DeleteBlockOptions) => Promise<unknown>
   /**
    * Reparent a contiguous run of blocks (in document order) under a new parent
    * at the given 0-based sibling slot. The blank-block delete moves its

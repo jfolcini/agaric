@@ -88,16 +88,19 @@ describe('createPickerPlugin — smoke', () => {
     expect(result).toEqual({ spec: { key: captured.current?.['pluginKey'] } })
   })
 
-  it('forwards pluginKey, char, editor, and command unchanged to Suggestion(...)', async () => {
+  it('forwards pluginKey, char and editor unchanged to Suggestion(...), and runs the command', async () => {
     const { createPickerPlugin, captured } = await loadHelper()
     const pluginKey = new PluginKey('myPicker')
-    const editor = { id: 'editor-stub' } as never
+    const editor = { state: { tr: { setMeta: () => {} } }, view: { dispatch: () => {} } } as never
     const command = vi.fn()
     createPickerPlugin(makeCfg({ pluginKey, char: '[[', editor, command }))
     expect(captured.current?.['pluginKey']).toBe(pluginKey)
     expect(captured.current?.['char']).toBe('[[')
     expect(captured.current?.['editor']).toBe(editor)
-    expect(captured.current?.['command']).toBe(command)
+    const pick = { editor, range: { from: 0, to: 1 }, props: { id: 'A', label: 'A' } }
+    const run = captured.current?.['command'] as ((props: unknown) => void) | undefined
+    run?.(pick)
+    expect(command).toHaveBeenCalledExactlyOnceWith(pick)
   })
 })
 

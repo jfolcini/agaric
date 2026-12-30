@@ -19,21 +19,22 @@ import type { TextPoint, TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
 import { parse } from '@/editor/markdown-serializer'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { offerUndo } from '@/hooks/undo-message'
 import { useDebouncedContentCommit } from '@/hooks/useDebouncedContentCommit'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
 import { useScrollIntoViewOnFocus } from '@/hooks/useScrollIntoViewOnFocus'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
-import { unwrap } from '@/lib/app-error'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { attachmentRef } from '@/lib/attachment-ref'
-import { commands } from '@/lib/bindings'
-import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
+import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { carriesPage, droppedPageId } from '@/lib/page-drag'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dropDraft } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
+import { attachFile } from '@/stores/attach-file'
 import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { pictureInserted } from '@/stores/removed-pictures'
@@ -163,6 +164,7 @@ async function undoBrokenLinkRemoval(pageId: string, entry: unknown, t: TFunctio
 
 export async function processFileAttachments(
   files: File[],
+  pageId: string | null,
   blockId: string,
   t: TFunction,
   rovingEditor: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'>,
@@ -179,29 +181,25 @@ export async function processFileAttachments(
       ? notify.loading(t('blockTree.attachingFileMessage', { filename: info.filename }))
       : undefined
     try {
-      const row = unwrap(
-        await commands.addAttachmentWithBytes(
-          blockId,
-          info.filename,
-          info.mimeType,
-          await blobToBase64(file),
-        ),
-      )
-      if (progressToastId !== undefined) notify.dismiss(progressToastId)
+      const attached = { filename: info.filename, mimeType: info.mimeType, blob: file }
       // An image becomes an INLINE image node referencing the attachment
       // by id, but only while THIS block's editor is the mounted one (so the
       // node lands in the doc the user is editing, not a stale/other block). A
       // non-image, or an image dropped onto an unmounted block, stays a plain
       // block attachment.
-      const editor = rovingEditor.editor
-      if (isImageMime(info.mimeType) && editor !== null && rovingEditor.activeBlockId === blockId) {
+      await attachFile(pageId, blockId, attached, (row) => {
+        const { editor, activeBlockId } = rovingEditor
+        if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
+          return false
         editor
           .chain()
           .focus()
           .insertImage({ src: attachmentRef(row.id), alt: info.filename })
           .run()
         pictureInserted(blockId, row)
-      }
+        return true
+      })
+      if (progressToastId !== undefined) notify.dismiss(progressToastId)
       notify.success(t('blockTree.attachedFileMessage', { filename: info.filename }))
     } catch (err) {
       if (progressToastId !== undefined) notify.dismiss(progressToastId)
@@ -487,15 +485,13 @@ function EditableBlockInner({
       )
         return
       const entry = rootParentId === null ? undefined : latestUndoEntry(rootParentId)
-      notify.success(t('editor.brokenLinkRemoved'), {
-        ...(rootParentId !== null &&
-          entry !== undefined && {
-            action: {
-              label: t('action.undo'),
-              onClick: () => void undoBrokenLinkRemoval(rootParentId, entry, t),
-            },
-          }),
-      })
+      const message = t('editor.brokenLinkRemoved')
+      if (rootParentId === null || entry === undefined) {
+        notify.success(message)
+        return
+      }
+      const undo = () => void undoBrokenLinkRemoval(rootParentId, entry, t)
+      offerUndo(message, entry.refs ?? [], undo, { kind: 'success' })
     },
     [blockId, content, rootParentId, t],
   )
@@ -514,6 +510,21 @@ function EditableBlockInner({
     }
   }, [])
 
+  const attachHere = useCallback(
+    async (files: File[]) => {
+      // The words typed before the file are the older step of undo.
+      await flushActiveDraft()
+      await processFileAttachments(
+        files,
+        pageStoreApiRef.current.getState().rootParentId,
+        blockId,
+        t,
+        rovingEditorRef.current,
+      )
+    },
+    [blockId, t],
+  )
+
   const handleDrop = useCallback(
     async (e: React.DragEvent) => {
       e.preventDefault()
@@ -521,9 +532,9 @@ function EditableBlockInner({
       setIsDragOver(false)
       const files = Array.from(e.dataTransfer.files)
       if (files.length === 0) return
-      await processFileAttachments(files, blockId, t, rovingEditorRef.current)
+      await attachHere(files)
     },
-    [blockId, t],
+    [attachHere],
   )
 
   // A page dragged onto the block from a list (`page-drag.ts`) is linked at its
@@ -554,9 +565,9 @@ function EditableBlockInner({
       const files = Array.from(e.clipboardData.files)
       if (files.length === 0) return // No files — let TipTap handle text paste
       e.preventDefault()
-      await processFileAttachments(files, blockId, t, rovingEditorRef.current)
+      await attachHere(files)
     },
-    [blockId, t],
+    [attachHere],
   )
 
   // The editing UI (EditorContent portal + toolbars) is provided by the

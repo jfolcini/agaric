@@ -28,6 +28,7 @@ import { opLog, properties, spacePropertyDefs, SEED_IDS, seedBlocks } from '@/li
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 // Wrap `reportIpcError` in a spy that delegates to the real implementation.
 // Lets partial-failure assertions inspect call arguments while
@@ -55,9 +56,11 @@ import {
   stubInvoke,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { BlockPropertyDrawer } from '@/components/editor/BlockPropertyDrawer'
 import { PropertyField } from '@/components/properties/PropertyField'
 import { invalidateDomains } from '@/hooks/derived-caches'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 let pageStore: StoreApi<PageBlockState>
 
@@ -405,6 +408,7 @@ describe('BlockPropertyDrawer', () => {
     })
     setupMock()
 
+    const held = heldDuring(mockedInvoke, 'set_property_batch')
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
@@ -419,6 +423,8 @@ describe('BlockPropertyDrawer', () => {
       key: 'due_date',
       value: null,
     })
+    expect(held).toEqual([true])
+    await waitFor(() => expect(allUndoHolds()).toEqual([]))
   })
 
   it('updates reactively when block store due_date changes', async () => {
@@ -538,6 +544,29 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => {
       expect([...(properties.get(blockId)?.keys() ?? [])]).toEqual(['repeat-seq'])
     })
+  })
+
+  it('records a value and a removal as steps of undo of its page', async () => {
+    const user = userEvent.setup()
+    const refs = (seq: number) => ({ op_refs: [{ device_id: 'D', seq }] })
+    useUndoStore.setState({ pages: new Map() })
+    setupMock([makeProp('my_custom', { value_text: 'old' })], [makeDef('my_custom')], {
+      set_property: () => ({ ...makeBlockRow({ id: 'BLOCK_1' }), ...refs(1) }),
+      delete_property: () => ({ block_id: 'BLOCK_1', key: 'my_custom', ...refs(2) }),
+    })
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+
+    const field = await screen.findByRole('textbox')
+    await user.clear(field)
+    await user.type(field, 'new{Enter}')
+    await user.click(await screen.findByRole('button', { name: /^Delete property/ }))
+
+    const steps = () =>
+      useUndoStore
+        .getState()
+        .pages.get('PAGE_1')
+        ?.undoStack.map(({ refs: held }) => held?.[0]?.seq)
+    await waitFor(() => expect(steps()).toEqual([2, 1]))
   })
 
   // ── Repeat-syntax help popover ────────────────────────────────

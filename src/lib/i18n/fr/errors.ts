@@ -78,4 +78,5 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself': 'Un bloc ne peut pas aller dans une page qui se trouve sous lui.',
   'errorCode.moveTooDeep':
     'Les blocs seraient imbriqués trop profondément\u00A0; rien n’a été déplacé.',
+  'errorCode.alreadyReversed': 'C’est déjà annulé.',
 }

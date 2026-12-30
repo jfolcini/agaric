@@ -33,6 +33,7 @@ import type { MockInstance } from 'vitest'
 
 import { convertAndInsert, HtmlPaste } from '@/editor/extensions/html-paste'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
+import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
 import type { DocNode, ParagraphNode } from '@/editor/types'
 import { logger } from '@/lib/logger'
 
@@ -55,6 +56,7 @@ function build(content: object): Editor {
       Bold,
       CodeBlockLowlight.configure({ lowlight }),
       HtmlPaste,
+      UndoRedoKeys,
     ],
     content,
   })
@@ -286,5 +288,17 @@ describe('convertAndInsert — HTML that yields no inline run', () => {
 
     expect(editor.state.doc.child(0).textContent).toBe('hello ---')
     expect(warn).not.toHaveBeenCalled()
+  })
+})
+
+describe('undo of a pasted line', () => {
+  it('takes back the paste and keeps the words typed right before it', async () => {
+    editor = build(paragraphDoc(''))
+    editor.view.dispatch(editor.state.tr.insertText('typed '))
+    expect(paste(editor, '<b>pasted</b>', 'pasted')).toBe(true)
+    await vi.waitFor(() => expect(editor?.getText()).toBe('typed pasted'))
+
+    editor.commands.undo()
+    expect(editor.getText()).toBe('typed ')
   })
 })
