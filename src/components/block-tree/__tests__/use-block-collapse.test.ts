@@ -16,12 +16,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { loadCollapsedIds, useBlockCollapse } from '@/components/block-tree/use-block-collapse'
+import { keepHeldBlock } from '@/editor/held-caret'
 import { foldHeadings } from '@/lib/overlay-events'
 import type { FlatBlock } from '@/lib/tree-utils'
+import { useBlockStore } from '@/stores/blocks'
 
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  useBlockStore.setState({ focusedBlockId: null })
 })
 
 afterEach(() => {
@@ -57,6 +60,30 @@ describe('Collapse all headings and Expand all headings', () => {
 
     act(() => foldHeadings('PAGE_1', false))
     expect(result.current.visibleBlocks.map((b) => b.id)).toEqual(['H1', 'P1', 'H2', 'P2', 'H3'])
+  })
+
+  it('folds what a jump had opened, and leaves it open to Expand all', () => {
+    const { result } = renderHook(() => useBlockCollapse(page, { pageKey: 'PAGE_1' }))
+    act(() => result.current.toggleCollapse('P2'))
+    act(() => result.current.expandAncestors('P3'))
+
+    act(() => foldHeadings('PAGE_1', false))
+    expect(result.current.visibleBlocks.map((b) => b.id)).toContain('P3')
+
+    act(() => foldHeadings('PAGE_1', true))
+    act(() => result.current.expandBlock('H1'))
+    act(() => result.current.expandBlock('H2'))
+    expect(result.current.visibleBlocks.map((b) => b.id)).not.toContain('P3')
+  })
+
+  it('moves the caret that a closing palette gives back to the outermost heading over it', () => {
+    renderHook(() => useBlockCollapse(page, { pageKey: 'PAGE_1' }))
+    const letGo = keepHeldBlock('P2')
+    act(() => foldHeadings('PAGE_1', false))
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    act(() => foldHeadings('PAGE_1', true))
+    expect(useBlockStore.getState().focusedBlockId).toBe('H1')
+    letGo()
   })
 })
 

@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { isHeldBlock } from '@/editor/held-caret'
 import { useIsPrinting } from '@/hooks/useIsPrinting'
 import { FOLD_HEADINGS_EVENT, type FoldHeadingsRequest } from '@/lib/overlay-events'
 import { hasPreference, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
@@ -30,6 +31,7 @@ import {
   canFold,
   carriedEnd,
   foldableHeadings,
+  foldEnd,
   foldedSiblingsAt,
   foldsOver,
   hiddenRows,
@@ -38,6 +40,7 @@ import {
   unfoldedBy,
 } from '@/lib/section-fold'
 import type { FlatBlock } from '@/lib/tree-utils'
+import { useBlockStore } from '@/stores/blocks'
 
 /**
  * Load persisted collapsed ids for a page. Scoped key first; falls back to
@@ -334,9 +337,19 @@ export function useBlockCollapse(
     const onFoldHeadings = (e: Event): void => {
       const { pageId, fold } = (e as CustomEvent<FoldHeadingsRequest>).detail
       if (pageId !== pageKey) return
-      const headings = foldableHeadings(outlineOf(blocksRef.current))
-      if (fold) for (const id of headings) onBeforeCollapse?.(id)
-      setRevealedIds(NO_REVEAL)
+      const rows = blocksRef.current
+      const outline = outlineOf(rows)
+      const headings = foldableHeadings(outline)
+      if (fold) {
+        for (const id of headings) onBeforeCollapse?.(id)
+        setRevealedIds(NO_REVEAL)
+        // The closing palette gives the caret back to its block, which would open the fold again.
+        const held = rows.findIndex(({ id }) => isHeldBlock(id))
+        const over = rows.find(
+          ({ id }, i) => i < held && held < foldEnd(outline, i) && headings.includes(id),
+        )
+        if (over) useBlockStore.getState().setFocused(over.id, 'start')
+      }
       setCollapsedIds((prev) => {
         const next = new Set(prev)
         for (const id of headings) {
