@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import type { AttachmentRow } from '@/lib/bindings'
 import { blankPages } from '@/lib/blank-pages'
 
 const line = (content: string | null, todo_state: string | null = null) =>
@@ -15,6 +16,8 @@ const PAGES: Record<string, ReturnType<typeof line>[]> = {
   SPACES: [line(' '), line(null)],
   LATER: [line(''), line('Words below')],
   TASK: [line('', 'TODO')],
+  DATED: [{ ...line(''), due_date: '2025-01-15' }],
+  RECORDING: [{ ...line(''), id: 'AUDIO' }],
   BARE: [],
 }
 
@@ -30,6 +33,10 @@ describe('blankPages', () => {
               return first ? [[id, first]] : []
             }),
           ),
+        get_properties: () => [],
+        list_tags_for_block: () => [],
+        list_attachments: (args) => (args['blockId'] === 'AUDIO' ? [{} as AttachmentRow] : []),
+        get_backlinks: () => ({ items: [], next_cursor: null, has_more: false, total_count: null }),
         load_page_subtree: (args) => {
           const blocks = PAGES[args['rootBlockId'] as string] ?? []
           return { blocks, truncated: false, total: blocks.length }

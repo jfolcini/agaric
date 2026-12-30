@@ -160,7 +160,7 @@ export function isLeakedEmptyCandidate({
  * probe is space-scoped: cross-space links are refused at write time,
  * and one a "Move to space" left behind already renders broken.
  */
-async function carriesNothing(blockId: string, spaceId: string | null): Promise<boolean> {
+export async function carriesNothing(blockId: string, spaceId: string | null): Promise<boolean> {
   if (spaceId == null) return false
   try {
     const [properties, tags, attachments, backlinks] = await Promise.all([

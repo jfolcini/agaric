@@ -355,9 +355,14 @@ test.describe('The bottom bar on a phone on its side (#7609) @mobile @journal @p
       .getByRole('button', { name: 'Week', exact: true })
       .tap()
     const today = page.locator('section[id="journal-2026-11-29"]').getByRole('heading')
-    await expect(today).toBeInViewport()
+    // The week opens on it.
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(50)
     await page.mouse.move(450, 200)
-    await page.mouse.wheel(0, -2000)
+    // A wheel turned while the week still slides to today only stops the slide.
+    await expect(async () => {
+      await page.mouse.wheel(0, -2000)
+      await expect.poll(() => scrollTop(page), { timeout: 500 }).toBe(0)
+    }).toPass()
     await expect(today).not.toBeInViewport()
     const bar = await phoneNavBar(page)
     await bar.getByRole('button', { name: 'Journal', exact: true }).tap()

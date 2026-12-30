@@ -510,6 +510,15 @@ describe('MonthlyView', () => {
             truncated: false,
             total: 1,
           }),
+          get_properties: () => [],
+          list_tags_for_block: () => [],
+          list_attachments: () => [],
+          get_backlinks: () => ({
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
           list_template_page_ids_in_space: () => [],
           list_projected_agenda: () => ({
             items: [
@@ -798,6 +807,14 @@ describe('MonthlyView', () => {
         await user.click(cell('2025-01-14'))
         await user.click(screen.getByRole('button', { name: 'Tue, Jan 14, 2025' }))
         expect(shown()).toEqual(['daily', '2025-01-14'])
+      })
+
+      it('names the task in the menu of its row', async () => {
+        render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        fireEvent.click(cell('2025-01-14'))
+        const list = screen.getByRole('region', { name: 'Tue, Jan 14, 2025' })
+        fireEvent.contextMenu(await within(list).findByText('Ana'))
+        expect(await screen.findByRole('dialog', { name: 'Call Ana' })).toBeInTheDocument()
       })
 
       it('lists no day of a month without today until one is chosen', () => {
