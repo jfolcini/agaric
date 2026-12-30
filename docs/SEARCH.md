@@ -305,13 +305,13 @@ Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` d
 
 ### Behavioural error states
 
-- `path:[unclosed` → `InvalidGlob: unbalanced bracket`.
-- `path:{a,{b,c}}` → `InvalidGlob: brace nesting not supported`.
+- `path:[unclosed` → `unbalanced bracket`.
+- `path:{a,{b,c}}` → `brace nesting not supported`.
 - `tag:` (no value) → `tag: value required`.
 - `foo:bar` (unknown prefix) → `unknown filter key 'foo:'`.
-- `due:tomorrowish` → `InvalidDateFilter: unknown date 'tomorrowish'`.
-- `due:>=2026-13-99` → `InvalidDateFilter: expected YYYY-MM-DD …`.
-- `edited:soon` → `InvalidDateFilter: unknown value 'soon': use today, this-week, …`.
+- `due:tomorrowish` → `unknown date 'tomorrowish'`.
+- `due:>=2026-13-99` → `expected YYYY-MM-DD …`.
+- `edited:soon` → `unknown value 'soon': use today, this-week, …`.
 - `prop:status` (no `=`) → `prop: expected 'key=value'`.
 - `prop:=value` (empty key) → `prop: key cannot be empty`.
 

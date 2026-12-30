@@ -91,7 +91,7 @@ describe('FilterChipRow', () => {
       {
         kind: 'invalid',
         source: 'path:[unclosed',
-        error: 'InvalidGlob: unbalanced bracket',
+        error: 'unbalanced bracket',
         span: [0, 14],
       },
     ]
@@ -110,7 +110,7 @@ describe('FilterChipRow', () => {
       {
         kind: 'invalid',
         source: 'path:[unclosed',
-        error: 'InvalidGlob: unbalanced bracket',
+        error: 'unbalanced bracket',
         span: [12, 26],
       },
     ]
@@ -126,7 +126,7 @@ describe('FilterChipRow', () => {
       {
         kind: 'invalid',
         source: 'path:[unclosed',
-        error: 'InvalidGlob: unbalanced bracket',
+        error: 'unbalanced bracket',
         span: [0, 14],
       },
     ]
@@ -134,7 +134,7 @@ describe('FilterChipRow', () => {
     // The group label carries the label AND the error text.
     expect(
       screen.getByRole('group', {
-        name: /Invalid filter: path:\[unclosed — InvalidGlob: unbalanced bracket/,
+        name: /Invalid filter: path:\[unclosed — unbalanced bracket/,
       }),
     ).toBeInTheDocument()
   })
@@ -145,7 +145,7 @@ describe('FilterChipRow', () => {
       {
         kind: 'invalid',
         source: 'path:[unclosed',
-        error: 'InvalidGlob: unbalanced bracket',
+        error: 'unbalanced bracket',
         span: [8, 22],
       },
     ]
@@ -154,7 +154,7 @@ describe('FilterChipRow', () => {
     // mid-typing invalid states don't spam the live region — findByRole waits
     // out the settle window.
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('path:[unclosed: InvalidGlob: unbalanced bracket')
+    expect(alert).toHaveTextContent('path:[unclosed: unbalanced bracket')
   })
 
   // The chip row projects the LIVE query AST — a token is transiently invalid
@@ -312,7 +312,7 @@ describe('FilterChipRow', () => {
       {
         kind: 'invalid',
         source: 'path:[unclosed',
-        error: 'InvalidGlob: unbalanced bracket',
+        error: 'unbalanced bracket',
         span: [12, 26],
       },
     ]

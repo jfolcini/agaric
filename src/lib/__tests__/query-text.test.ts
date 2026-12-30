@@ -529,7 +529,9 @@ describe('compileQueryText: the tokens a query block refused before #6742', () =
     const result = compileQueryTextWithTags(`state:TODO ${wide}`, tags, today)
     expect(result).toEqual({
       ok: false,
-      problems: [{ token: wide, column: 12, message: expect.stringContaining('InvalidGlob') }],
+      problems: [
+        { token: wide, column: 12, message: expect.stringContaining('expansion exceeded cap') },
+      ],
     })
   })
 })
@@ -550,7 +552,7 @@ describe('compileQueryText: what it cannot run, named with its column', () => {
       {
         token: 'due:<2026-0',
         column: 1,
-        message: `InvalidDateFilter: ${t('searchQuery.dateExpectedAfterOperator', { op: '<', rest: '2026-0' })}`,
+        message: t('searchQuery.dateExpectedAfterOperator', { op: '<', rest: '2026-0' }),
       },
     ])
   })

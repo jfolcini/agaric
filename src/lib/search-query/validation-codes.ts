@@ -63,17 +63,3 @@ export const ValidationCode = {
   /** An undo of an op that is undone already. */
   AlreadyReversed: 'AlreadyReversed',
 } as const satisfies { [K in GeneratedValidationCode]: K }
-
-/**
- * Build the `"<code>: <reason>"` display string used by the frontend-side
- * validators (`glob-validate.ts`, `register.ts`) for the invalid-chip UX.
- *
- * This is **display copy only** (chip tooltips / the shared
- * `role="alert"` row in `FilterChipRow`). Nothing parses it back out:
- * IPC validation errors carry the code as a structured field, and the
- * client-side validators keep this label purely so the chip error text
- * matches the established `InvalidGlob: unbalanced bracket` copy.
- */
-export function prefixed(code: ValidationCode, reason: string): string {
-  return `${code}: ${reason}`
-}
