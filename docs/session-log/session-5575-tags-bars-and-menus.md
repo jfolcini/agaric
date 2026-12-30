@@ -56,7 +56,7 @@ Asked: a saved view of the Pages list can be updated the way one of Advanced Que
 
 ## Review of the four parts together
 
-- A slash command or *Turn into* on several lines in page mode needed an undo per line. It is one step again, and the typing just before a command still its own. "Turn into on several lines is one step to undo" in `page-mode-toolbar.spec.ts` covers it; it was not among the specs run before the push.
+- The slash commands that start an undo step of their own started one per line when run on several. No command that page mode runs on several lines does so today (*Turn into* and the callouts), so nobody met it; they share one step now, held by a unit test.
 - An undo that joined two lines put the caret after a link the second one starts with. It stands before it.
 - A closed row of several edits in History no longer shows the changes of its newest edit, and an open one stays open when *Load more* brings older edits.
 - Trash showed "0 items found" above the full list while the first search was under way.
