@@ -62,9 +62,9 @@ const WIDE_TABLE = [
 const WIDE_EQUATION = `$$${Array.from({ length: 30 }, (_, i) => `x_{${i}}`).join(' + ')}$$`
 
 /** A blue picture of 1200 × 800. */
-const PICTURE = [
+const pictureOf = (width: number, height: number) => [
   ...new TextEncoder().encode(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#48c"/></svg>',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#48c"/></svg>`,
   ),
 ]
 
@@ -131,9 +131,9 @@ function middleOf(locator: Locator, word: string): Promise<Point> {
   }, word)
 }
 
-async function openPicture(page: Page): Promise<string> {
+async function openPicture(page: Page, picture = pictureOf(1200, 800)): Promise<string> {
   const block = SEED_IDS.BLOCK_GS_1
-  await attachFile(page, block, 'wide.svg', 'image/svg+xml', PICTURE)
+  await attachFile(page, block, 'wide.svg', 'image/svg+xml', picture)
   await openPageMobile(page, 'Getting Started')
   // The mouse that opened the page would hover the picture: a phone has none.
   await page.mouse.move(0, 0)
@@ -290,6 +290,14 @@ test.describe('a finger on a picture @attachments @editor @mobile', () => {
     await expect(blockEditor(page)).toHaveCount(0)
     await fingerTap(page, arrows)
     await expect(bar).toHaveCount(0)
+  })
+
+  test('a picture narrower than its caption holds the arrows in its corner', async ({ page }) => {
+    await openPicture(page, pictureOf(60, 60))
+    const wrapper = page.getByTestId('image-resize-wrapper')
+    const right = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().right)
+    const arrows = await right(wrapper.getByRole('button', { name: 'Toggle resize toolbar' }))
+    expect(arrows).toBeLessThan(await right(wrapper.locator('img')))
   })
 })
 

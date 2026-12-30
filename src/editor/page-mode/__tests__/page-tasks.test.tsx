@@ -23,7 +23,7 @@ import type { Editor } from '@tiptap/core'
 import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { strictInvokeFallback } from '@/__tests__/helpers/invoke'
@@ -1207,6 +1207,31 @@ describe('the task keys', () => {
     expect(tasks.blocks.get(A)).toBeUndefined()
   })
 
+  it('Ctrl+Shift+J copies each block selected once, those under it with it, and none after Ctrl+A', () => {
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 1, 'under'],
+        [C, 0, 'two'],
+      ],
+      tasks,
+    )
+    const chord = () => pressIn(editor, 'j', { ctrlKey: true, shiftKey: true })
+    act(() => caret(editor, 1, 0))
+    expect(chord()).toBe(true)
+    act(() => {
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 1), to: posIn(editor, 2, 1) })
+    })
+    expect(chord()).toBe(true)
+    act(() => {
+      editor.commands.selectAll()
+    })
+    chord()
+
+    expect(tasks.duplicate.mock.calls).toEqual([[[B]], [[A, C]]])
+  })
+
   it('Ctrl+Shift+D opens the date picker to link a date, Ctrl+Shift+P and Ctrl+Shift+Y the caret’s block’s drawer and history', () => {
     const tasks = new FakeTasks()
     const { editor } = mount(
@@ -1655,13 +1680,18 @@ describe('files pasted or dropped', () => {
     return taken
   }
 
-  function drop(editor: Editor, files: File[], pos: number): boolean {
+  function drop(
+    editor: Editor,
+    files: File[],
+    pos: number,
+    target: Element = editor.view.dom,
+  ): boolean {
     const at = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos, inside: -1 })
     let taken = false
     act(() => {
       // Every editor drop prop reads the drop; a DataTransfer answers '' for a type it lacks.
       const dataTransfer = { files, getData: () => '' }
-      const event = { dataTransfer, clientX: 1, clientY: 1 } as unknown as DragEvent
+      const event = { target, dataTransfer, clientX: 1, clientY: 1 } as unknown as DragEvent
       taken =
         editor.view.someProp('handleDrop', (f) =>
           f(editor.view, event, editor.state.doc.slice(0, 0), false),
@@ -1724,6 +1754,11 @@ describe('files pasted or dropped', () => {
     expect(drop(editor, [dropped], second + 3)).toBe(true)
     expect(drop(editor, [dropped], second + 1)).toBe(true)
     expect(drop(editor, [dropped], second)).toBe(true)
+    // On what a block shows beside its text, the point is nearest to words of another.
+    const row = editor.view.dom.querySelectorAll('[data-page-block-id]')[1] as Element
+    const chip = document.createElement('i')
+    row.append(chip)
+    expect(drop(editor, [dropped], 1, chip)).toBe(true)
     expect(drop(editor, [], second + 3)).toBe(false)
     expect(dropWithout(editor)).toBe(false)
 
@@ -1731,7 +1766,48 @@ describe('files pasted or dropped', () => {
       [B, [dropped]],
       [B, [dropped]],
       [B, [dropped]],
+      [B, [dropped]],
     ])
+  })
+
+  it('a file dropped on a control is its block’s, and one on a line open in an embed is that line’s', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { container, editor } = mount([[A, 0, 'one']], tasks)
+    const checkbox = await findIn(blockEl(container, A), MARKER)
+    const at = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 1, inside: -1 })
+    onTestFinished(() => at.mockRestore())
+    const dropped = file()
+    const dropOn = (types: string[], files: File[]) =>
+      act(() => {
+        fireEvent.drop(checkbox, { dataTransfer: { files, types, getData: () => '' } })
+      })
+
+    dropOn(['text/plain'], [])
+    dropOn(['Files'], [dropped])
+    expect(tasks.attach.mock.calls).toEqual([[A, [dropped]]])
+
+    checkbox.parentElement?.classList.add('block-editor')
+    dropOn(['Files'], [dropped])
+    expect(tasks.attach).toHaveBeenCalledTimes(1)
+  })
+
+  it('a letter typed in a line open in an embed throws nothing', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { container } = mount([[A, 0, 'one']], tasks)
+    const checkbox = await findIn(blockEl(container, A), MARKER)
+    checkbox.parentElement?.classList.add('block-editor')
+    const thrown = vi.fn((e: ErrorEvent) => e.preventDefault())
+    window.addEventListener('error', thrown)
+    onTestFinished(() => window.removeEventListener('error', thrown))
+    const typed = new InputEvent('beforeinput', { data: 'a', bubbles: true, cancelable: true })
+    // As in a browser, for text that is typed.
+    Object.defineProperty(typed, 'dataTransfer', { value: null })
+
+    act(() => void checkbox.dispatchEvent(typed))
+
+    expect(thrown).not.toHaveBeenCalled()
   })
 })
 

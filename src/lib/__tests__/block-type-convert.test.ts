@@ -191,6 +191,8 @@ describe('convertBlockContent — multi-line content is never dropped', () => {
 
   it('keeps every line (markers stripped) when wrapping multi-line content in a code fence', () => {
     expect(convertBlockContent('> l1\n> l2', 'code')).toBe('```\nl1\nl2\n```')
+    expect(convertBlockContent('> arr\\[0\\] `y\\*z`', 'code')).toBe('```\narr[0] `y\\*z`\n```')
+    expect(convertBlockContent('l1\\\nl2', 'code')).toBe('```\nl1\nl2\n```')
   })
 })
 

@@ -66,20 +66,15 @@ const arbText = fc
   .array(fc.constantFrom('a', 'b', ' '), { minLength: 1, maxLength: 4 })
   .map((cs) => cs.join(''))
 
-// Code excludes every other mark, the link too, so a segment is code alone or
-// any emphasis subset, linked or not; a bare URL is a link to its own text.
+// Any subset of the marks, linked or not; a bare URL is a link to its own text.
 const arbSegment: fc.Arbitrary<Segment> = fc.oneof(
-  {
-    arbitrary: fc.record({ text: arbText, marks: fc.constant(['code']), href: fc.constant(null) }),
-    weight: 1,
-  },
   {
     arbitrary: fc.record({
       text: arbText,
-      marks: fc.subarray(['bold', 'italic', 'strike']),
+      marks: fc.subarray(['bold', 'italic', 'code', 'strike']),
       href: fc.option(fc.constantFrom(...HREFS), { nil: null, freq: 2 }),
     }),
-    weight: 4,
+    weight: 5,
   },
   {
     arbitrary: fc.constantFrom(...HREFS).map((href) => ({ text: href, marks: [], href })),
@@ -131,7 +126,7 @@ function createEditor(level: number, segments: Segment[], reveal: boolean): Edit
       Text,
       Bold,
       Italic,
-      Code,
+      Code.extend({ excludes: 'code' }),
       Strike,
       Heading,
       ExternalLink,
@@ -356,6 +351,16 @@ describe('MarkdownReveal never changes what is saved', () => {
         { kind: 'move', at: 1792388296 },
         { kind: 'key', key: 'ArrowLeft' },
         { kind: 'move', at: 0 },
+      ],
+    ],
+    [
+      'an arrow leaves an address just changed, after a link',
+      [words('ay', 'https://b.io'), words(' '), address('https://a.io')],
+      [
+        { kind: 'move', at: 4 },
+        { kind: 'type', text: 'x' },
+        { kind: 'move', at: 3 },
+        { kind: 'key', key: 'ArrowLeft' },
       ],
     ],
   ])('saves the same where %s', (_where, segments, ops) => expectSameSaves(0, segments, ops))

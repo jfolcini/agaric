@@ -12,7 +12,7 @@ export const palette: Record<string, string> = {
   'palette.inputLabel': 'Buscar páginas y bloques',
   'palette.resultsLabel': 'Resultados de la paleta',
   'palette.recentTitle': 'Recientes',
-  'palette.linkModeBadge': 'Enlazando a una página — Enter inserta',
+  'palette.linkModeBadge': 'Enlazando a una página — Intro inserta',
   'palette.noPageMatch': 'Ninguna página se llama “{{query}}”. Escribe más para afinar.',
   'palette.linkNotInserted':
     'No se insertó el enlace a «{{title}}»: el bloque donde iba ya no está.',
@@ -88,7 +88,7 @@ export const palette: Record<string, string> = {
   'palette.modeBackHint': 'Volver a la búsqueda',
   'palette.tagsTitle': 'Etiquetas',
   'palette.tagsWelcomeEmpty':
-    'Escribe para filtrar etiquetas. Enter abre la etiqueta en la búsqueda.',
+    'Escribe para filtrar etiquetas. Intro abre la etiqueta en la búsqueda.',
   'palette.tagsNoResults': 'Ninguna etiqueta coincide.',
   'palette.tagsUnnamed': '(sin nombre)',
   'palette.helpEmpty': 'Ningún atajo coincide con el filtro.',

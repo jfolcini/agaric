@@ -102,10 +102,10 @@ pub fn pending(
     states: &StateDir,
     scope: &Scope,
 ) -> Result<Vec<MirrorPending>, AppError> {
-    if let Some(why) = super::pause_reason(root, device_id) {
-        return Err(AppError::validation(format!(
-            "cannot tell which files changed: {why}"
-        )));
+    if super::pause_reason(root, device_id).is_some() {
+        return Err(AppError::validation(
+            "cannot tell which files changed while the mirror is paused".to_owned(),
+        ));
     }
     let unreadable =
         |e: std::io::Error| AppError::validation(format!("cannot tell which files changed: {e}"));

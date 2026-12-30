@@ -318,7 +318,7 @@ export const search: Record<string, string> = {
   'search.help.boolean.regexNote':
     'Bei eingeschaltetem Regex wirken sie nicht: Dann gehört alles zum Muster.',
   'search.help.tips.recall':
-    '<strong>Letzte Abfragen abrufen mit</strong> <kbd>↑</kbd> / <kbd>↓</kbd>, wenn das Eingabefeld leer ist; <kbd>Delete</kbd> entfernt die abgerufene Abfrage aus dem Verlauf.',
+    '<strong>Letzte Abfragen abrufen mit</strong> <kbd>↑</kbd> / <kbd>↓</kbd>, wenn das Eingabefeld leer ist; <kbd>Entf</kbd> entfernt die abgerufene Abfrage aus dem Verlauf.',
   'search.help.tips.dedupe': 'Dieselbe Suche noch einmal rückt sie nach vorn.',
   'search.help.tips.perSpace': 'Jeder Bereich merkt sich seine eigenen Suchen.',
   'search.help.tips.dropdown':

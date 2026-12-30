@@ -636,6 +636,14 @@ describe('SearchResultGroups — tags', () => {
   })
 })
 
+it('counts the tags among the matches, not as a page', () => {
+  const tags = { pageId: '', title: 'Tags', rows: [makeRow({ id: 'T1', block_type: 'tag' })] }
+  setup({
+    groups: [tags, { pageId: 'PAGE_A', title: 'Alpha', rows: [makeRow({ id: 'A1' })] }],
+  })
+  expect(screen.getByTestId('search-result-count-summary')).toHaveTextContent('2 matches in 1 page')
+})
+
 describe('groupResultsByPage', () => {
   it('buckets rows under their owning page, preserving order', () => {
     const rows = [
