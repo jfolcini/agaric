@@ -659,7 +659,11 @@ describe('SearchPanel on a phone', () => {
     device.touch = true
     device.phone = true
     stubInvoke({ list_all_tags_in_space: () => [] })
-    const { baseElement } = render(<SearchPanel />)
+    const { baseElement } = render(
+      <main>
+        <SearchPanel />
+      </main>,
+    )
     // The keyboard's Enter submits.
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
     expect(screen.queryByTestId('search-toggle-row')).toBeNull()

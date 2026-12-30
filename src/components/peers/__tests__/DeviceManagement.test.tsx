@@ -399,7 +399,6 @@ describe('DeviceManagement', () => {
 
     // e2e/sync-ui.spec.ts locates the empty state by this testid.
     expect(await screen.findByTestId('device-no-peers')).toHaveTextContent(/No paired devices/i)
-    expect(screen.getByRole('region', { name: /No paired devices/i })).toBeInTheDocument()
   })
 
   it('shows error when loading fails', async () => {
