@@ -50,9 +50,10 @@ export const boot: Record<string, string> = {
   'welcome.exampleDue': 'Celle-ci est à faire aujourd’hui. Cliquez sur la date pour la changer.',
   'welcome.exampleDueTouch': 'Celle-ci est à faire aujourd’hui. Touchez la date pour la changer.',
   'welcome.exampleUnder': 'Des lignes peuvent se placer sous d’autres lignes.',
-  'welcome.exampleIndent': 'Tab décale une ligne vers l’intérieur, Maj+Tab la ramène.',
+  'welcome.exampleIndent':
+    'Maj+Tab décale cette ligne vers l’extérieur, Tab la ramène vers l’intérieur.',
   'welcome.exampleIndentTouch':
-    'Balayez vers la droite pour décaler une ligne vers l’intérieur, vers la gauche pour la ramener.',
+    'Balayez vers la gauche pour décaler cette ligne vers l’extérieur, vers la droite pour la ramener.',
   'welcome.exampleSlash':
     'Sur une nouvelle ligne, tapez / pour ajouter ce que vous voulez\u00A0: un titre, un tableau, une photo.',
   'welcome.exampleLink': 'Voici un lien\u00A0: {{ideas}}. Tapez [[ pour créer le vôtre.',
@@ -61,13 +62,13 @@ export const boot: Record<string, string> = {
     'Vous avez supprimé quelque chose\u00A0? Annuler le ramène, et la corbeille le garde aussi.',
   'welcome.exampleUndoTouch':
     'Vous avez supprimé quelque chose\u00A0? Annuler se trouve dans le ⋯ de la barre d’outils, et la corbeille le garde aussi.',
-  'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page depuis son menu ⋮.',
+  'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page et Idées, chacune depuis son menu ⋮.',
 
   'gestures.coachmark.title': 'Deux gestes à connaître',
   'gestures.coachmark.dismiss': 'Compris',
   'gestures.swipe.title': 'Balayer une ligne',
   'gestures.swipe.desc':
-    'Balayez vers la droite pour augmenter le retrait, brièvement vers la gauche pour le diminuer, ou plus loin vers la gauche pour afficher la suppression.',
+    'Balayez vers la droite pour décaler une ligne vers l’intérieur, vers la gauche pour la décaler vers l’extérieur. Continuez vers la gauche pour la supprimer.',
   'gestures.longPress.title': 'Maintenir une ligne',
   'gestures.longPress.desc':
     'Maintenez une ligne appuyée, puis faites-la glisser pour la déplacer, ou relâchez pour ouvrir son menu.',

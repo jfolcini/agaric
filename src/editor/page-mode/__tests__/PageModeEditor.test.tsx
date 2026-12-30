@@ -21,6 +21,7 @@ import {
 } from '@/__tests__/helpers/viewport-observer-mocks'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import { markdownOf, type as typeText } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
   editorIn,
@@ -706,7 +707,7 @@ describe('PageModeEditor', () => {
 
     act(() => {
       editor.commands.setTextSelection(at(editor, 0, 5))
-      editor.view.pasteText(' one\ntwo\nthree')
+      pasteForms(editor.view, 'two\n\nthree', null)
     })
     await act(async () => {
       await handle.current?.flush()
@@ -715,7 +716,7 @@ describe('PageModeEditor', () => {
 
     expect([callsTo('create_blocks_batch'), callsTo('create_block')]).toEqual([1, 0])
     expect(backendPage(pageId)).toEqual([
-      [ids[0], 'first one'],
+      [ids[0], 'first'],
       [pasted[0], 'two'],
       [pasted[1], 'three'],
       [ids[1], 'second'],
@@ -731,7 +732,7 @@ describe('PageModeEditor', () => {
     })
 
     expect([callsTo('delete_blocks_by_ids'), callsTo('delete_block')]).toEqual([1, 0])
-    expect(backendPage(pageId)).toEqual([[ids[0], 'first one']])
+    expect(backendPage(pageId)).toEqual([[ids[0], 'first']])
   })
 
   it('sends a refused batch a write at a time, and every block still lands or goes (#6559)', async () => {
@@ -748,7 +749,7 @@ describe('PageModeEditor', () => {
 
     act(() => {
       editor.commands.setTextSelection(at(editor, 0, 5))
-      editor.view.pasteText(' one\ntwo\nthree')
+      pasteForms(editor.view, 'two\n\nthree', null)
     })
     await act(async () => {
       await handle.current?.flush()
@@ -757,7 +758,7 @@ describe('PageModeEditor', () => {
 
     expect(callsTo('create_block')).toBe(2)
     expect(backendPage(pageId)).toEqual([
-      [ids[0], 'first one'],
+      [ids[0], 'first'],
       [pasted[0], 'two'],
       [pasted[1], 'three'],
       [ids[1], 'second'],
@@ -773,7 +774,7 @@ describe('PageModeEditor', () => {
     })
 
     expect(callsTo('delete_block')).toBe(3)
-    expect(backendPage(pageId)).toEqual([[ids[0], 'first one']])
+    expect(backendPage(pageId)).toEqual([[ids[0], 'first']])
     expect(warn).toHaveBeenCalledWith(
       'savePage',
       'A batch write was refused; sending it a write at a time',
@@ -2545,7 +2546,7 @@ describe('PageModeEditor tasks (#5743)', () => {
 
     act(() => {
       editor.commands.setTextSelection(at(editor, 1, 0))
-      editor.view.pasteText('- [ ] one\n[/] two')
+      pasteForms(editor.view, '- [ ] one\n- [/] two', null)
     })
     const pasted = blockIdOf(editor.state.doc.child(2)) as string
 
@@ -2559,6 +2560,39 @@ describe('PageModeEditor tasks (#5743)', () => {
       expect(docTexts(editor)).toEqual(['first', 'one', 'two'])
     })
     expect(editor.state.selection.$from.index(0)).toBe(2)
+  })
+
+  it('lines pasted into an empty task are a task each', async () => {
+    const { pageId, ids } = seedPage(['first', ''])
+    dispatch('set_todo_state', { blockId: ids[1], state: 'TODO' })
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 0))
+      pasteForms(editor.view, 'Alpha\nBeta', null)
+    })
+    const pasted = blockIdOf(editor.state.doc.child(2)) as string
+    caretTo(editor, 0)
+
+    await waitFor(() => expect(docTexts(editor)).toEqual(['first', 'Alpha', 'Beta']))
+    expect([ids[1] as string, pasted].map(backendState)).toEqual(['TODO', 'TODO'])
+  })
+
+  it('a task line pasted as plain text stays text once left', async () => {
+    const { pageId, ids } = seedPage(['first', ''])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 0))
+      editor.view.pasteText('- [ ] call Ann')
+    })
+    caretTo(editor, 0)
+
+    await waitFor(() => expect(backendText(ids[1] as string)).toBe('\\- \\[ \\] call Ann'))
+    expect(docTexts(editor)).toEqual(['first', '\\- \\[ \\] call Ann'])
+    expect(backendState(ids[1] as string)).toBeNull()
   })
 
   it('a marker whose state write is refused stays text, and says so', async () => {

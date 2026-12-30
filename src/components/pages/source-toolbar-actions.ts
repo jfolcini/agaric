@@ -140,6 +140,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   copyBlockContent: 'The buffer is the block’s Markdown: select its lines and copy them.',
   copyPlainText: 'It copies the saved block, not what the buffer holds.',
   copyMarkdown: 'The buffer is the block’s Markdown: select its lines and copy them.',
+  share: 'It shares the saved block, not what the buffer holds.',
   dueDate: 'The toolbar’s *Date* menu writes it as the block’s `due_date:: value` line.',
   setTodo: 'It sets a task state on selected blocks; the buffer selects text, not blocks.',
   insertEmoji: 'The toolbar this menu opens from has its own emoji button.',

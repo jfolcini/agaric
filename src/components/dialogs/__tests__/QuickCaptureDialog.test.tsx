@@ -207,6 +207,18 @@ describe('QuickCaptureDialog', () => {
       expect(mockedInvoke).not.toHaveBeenCalledWith('quick_capture_block', expect.anything())
     })
 
+    it('puts a caret from the indent after the new box, not in it', () => {
+      render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+      fireEvent.change(field(), { target: { value: '  milk' } })
+      field().setSelectionRange(0, 0)
+      fireEvent.select(field())
+
+      fireEvent.click(task())
+
+      expect(field()).toHaveValue('  - [ ] milk')
+      expect((field() as HTMLTextAreaElement).selectionStart).toBe('  - [ ] '.length)
+    })
+
     it.each([
       ['first\nsecond', 8, 'first\n- [ ] second'],
       ['first\nsecond', 5, '- [ ] first\nsecond'],
@@ -316,6 +328,32 @@ describe('QuickCaptureDialog', () => {
     )
     const names = [...useResolveStore.getState().cache.values()].map(({ title }) => title)
     expect(names).toEqual(expect.arrayContaining(['workshop', 'A new plan']))
+  })
+
+  it.each([
+    [
+      'a web page’s, as Markdown',
+      '<p>See <a href="https://a.example">b</a></p>',
+      '[b](https://a.example)',
+    ],
+    ['a copy of ours, by itself', '<p data-agaric-blocks="YQ=="><b>b</b></p>', null],
+  ])('pastes %s', async (_, html, typed) => {
+    const insert = vi.fn(() => true)
+    Object.assign(document, { execCommand: insert })
+    render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+    const data = new DataTransfer()
+    data.setData('text/html', html)
+    data.setData('text/plain', 'See b')
+
+    const taken = !fireEvent.paste(screen.getByTestId('quick-capture-textarea'), {
+      clipboardData: data,
+    })
+
+    expect(taken).toBe(typed !== null)
+    if (typed === null) return
+    await waitFor(() =>
+      expect(insert).toHaveBeenCalledExactlyOnceWith('insertText', false, `See ${typed}`),
+    )
   })
 
   describe('after the capture settles (#5291)', () => {
@@ -576,6 +614,7 @@ describe('QuickCaptureDialog — text left when it closes', () => {
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},
+      shareText: () => {},
       showKeyboard: () => {
         focused.push(document.activeElement)
       },

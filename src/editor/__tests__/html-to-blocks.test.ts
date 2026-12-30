@@ -10,10 +10,10 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { htmlBodyToOutline, type OutlineBlock } from '@/editor/html-to-blocks'
 import { createInlineTurndown } from '@/editor/inline-turndown'
 import { parse } from '@/editor/markdown-serializer'
-import { parseUsableHtmlBody } from '@/editor/pasted-input'
 
 /** Convert an HTML fragment to the outline blocks via the real Turndown config. */
 function convert(html: string): OutlineBlock[] {
@@ -151,7 +151,7 @@ describe('htmlBodyToOutline — inline marks', () => {
   it('converts bold / italic / code / strike marks', () => {
     const blocks = convert('<p><b>bold</b> <i>italic</i> <code>code</code> <s>struck</s></p>')
     expect(blocks).toHaveLength(1)
-    expect(blocks[0]?.content).toBe('**bold** _italic_ `code` ~~struck~~')
+    expect(blocks[0]?.content).toBe('**bold** *italic* `code` ~~struck~~')
   })
 
   it('keeps an http(s) link as [text](url)', () => {
@@ -176,21 +176,21 @@ describe('htmlBodyToOutline — inline content outside a paragraph', () => {
     ],
     ['a line break, as in a paragraph', '<div>line1<br>line2</div>', ['line1\nline2']],
     ['text that reads as Markdown', '<div>__init__.py</div>', ['\\_\\_init\\_\\_.py']],
-    ['a run after a paragraph', '<p>a</p><i>b</i> c<p>d</p>', ['a', '_b_ c', 'd']],
-    ['a run before a list', 'see <i>b</i><ul><li>c</li></ul>', ['see _b_', 'c']],
+    ['a run after a paragraph', '<p>a</p><i>b</i> c<p>d</p>', ['a', '*b* c', 'd']],
+    ['a run before a list', 'see <i>b</i><ul><li>c</li></ul>', ['see *b*', 'c']],
   ])('keeps %s', (_what, html, contents) => {
     expect(convert(html).map((block) => block.content)).toEqual(contents)
   })
 
   it.each([
     ['<b><p>a</p><p>b</p></b>', ['a', 'b']],
-    ['<span><i>x</i> y<div>a</div></span>', ['_x_ y', 'a']],
+    ['<span><i>x</i> y<div>a</div></span>', ['*x* y', 'a']],
     ['<header><h2>a</h2>b</header>', ['## a', 'b']],
     ['a<b><p>b</p></b>c', ['a', 'b', 'c']],
     // Google Docs wraps a copied phrase in a `<b>` styled plain; bold inside such a tag stays.
     ['<b style="font-weight:normal;" id="docs-internal-guid-1"><span>plain</span></b>', ['plain']],
     ['<strong style="font-weight:400">a <b>b</b></strong>', ['a **b**']],
-    ['<em style="font-weight:400">a</em>', ['_a_']],
+    ['<em style="font-weight:400">a</em>', ['*a*']],
     ['<span><b><ul><li>a</li><li>b</li></ul></b></span>', ['a', 'b']],
   ])('finds the blocks a wrapper holds: %s', (html, contents) => {
     expect(convert(html).map((block) => block.content)).toEqual(contents)
@@ -200,7 +200,7 @@ describe('htmlBodyToOutline — inline content outside a paragraph', () => {
     const html = '<a href="https://example.com">\n<h3>a</h3>\n<p></p>\n<p>b <i>c</i></p>\n</a>'
     expect(convert(html).map((block) => block.content)).toEqual([
       '### [a](https://example.com)',
-      '[b _c_](https://example.com)',
+      '[b *c*](https://example.com)',
     ])
   })
 })

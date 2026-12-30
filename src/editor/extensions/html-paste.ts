@@ -61,13 +61,16 @@ import { type EditorState, Plugin } from '@tiptap/pm/state'
 import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
+import { pasteDrop } from '@/editor/extensions/copy-forms'
 import { isOneAddress } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { type OutlineBlock, outlineLine, outlineToDocument } from '@/editor/html-to-blocks'
 import { htmlToOutline } from '@/editor/inline-turndown'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
-import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
+import { ownCopy, pasteFiles, takePictures } from '@/editor/pasted-input'
+import { outsideText } from '@/editor/pasted-text'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
@@ -86,6 +89,8 @@ export interface PasteBlocksDetail {
   input: PasteInput
   splice: PasteSplice
   asText: string
+  /** Attached to the last block once they are in. */
+  pictures?: readonly File[]
 }
 
 /**
@@ -105,6 +110,7 @@ export function convertAndInsert(
   body: ParentNode,
   plainText: string,
   literal = false,
+  pictures: readonly File[] = [],
 ): void {
   try {
     const blocks = htmlToOutline(body)
@@ -113,6 +119,7 @@ export function convertAndInsert(
     if (first === undefined) {
       // Usable-looking HTML that yielded no blocks (e.g. only unsupported elements).
       insertPlainText(view, plainText)
+      pasteFiles(view.dom, pictures)
       return
     }
 
@@ -131,8 +138,15 @@ export function convertAndInsert(
       // Multi-block (or nested / heading / list) → materialize via the focused
       // BlockTree's `pasteBlocks`, as the Document text a copy of those blocks
       // writes.
-      dispatchPasteBlocks(view, { kind: 'text', text: outlineToDocument(blocks) }, plainText)
+      dispatchPasteBlocks(
+        view,
+        { kind: 'text', text: outlineToDocument(blocks) },
+        plainText,
+        pictures,
+      )
+      return
     }
+    pasteFiles(view.dom, pictures)
   } catch (err) {
     logger.warn('htmlPaste', 'conversion failed; falling back to plain text', undefined, err)
     insertPlainText(view, plainText)
@@ -239,7 +253,7 @@ export function spliceAround(root: PMNode, from: number, to: number): PasteSplic
  * markdown read into them (trailing line breaks dropped), but for the lines that
  * are an address, which are links when `link`.
  */
-function literalLines(view: EditorView, text: string, link?: boolean): Slice {
+export function literalLines(view: EditorView, text: string, link?: boolean): Slice {
   const { schema } = view.state
   const hardBreak = schema.nodes['hardBreak']
   const nodes: PMNode[] = []
@@ -263,9 +277,19 @@ function insertLiteralLines(view: EditorView, text: string, link?: boolean): voi
 }
 
 /** Route `input` to the block-paste path, spliced at the selection. */
-function dispatchPasteBlocks(view: EditorView, input: PasteInput, plainText: string): void {
+function dispatchPasteBlocks(
+  view: EditorView,
+  input: PasteInput,
+  plainText: string,
+  pictures: readonly File[] = [],
+): void {
   const asText = toMarkdown(view.state.tr.replaceSelection(literalLines(view, plainText)).doc)
-  const detail: PasteBlocksDetail = { input, splice: pasteSplice(view), asText }
+  const detail: PasteBlocksDetail = {
+    input,
+    splice: pasteSplice(view),
+    asText,
+    ...(pictures.length > 0 && { pictures }),
+  }
   dispatchBlockCommand('PASTE_BLOCKS', detail)
 }
 
@@ -346,18 +370,45 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
 }
 
 /**
+ * A code span and inline math, whose backslashes are their own, an address, a query as Agaric copies
+ * it, then each sign `asNamed` keeps.
+ */
+const NAMED_SIGNS_RE =
+  /https?:\/\/\S+|\{\{query .*?\}\}|(`+)(?!`).*?(?<!`)\1(?!`)|\$(?![\s\d$])[^$]*\$|\\|(?<![\p{L}\p{N}\p{M}_])__[\p{L}\p{N}\p{M}_]+__(?![\p{L}\p{N}\p{M}_])|(?<=[\p{L}\p{N}\p{M}])\*(?=[\p{L}\p{N}\p{M}])/gu
+
+/**
+ * `line` of another program with the signs of a path, a pattern or a name (`C:\.ssh`, `__init__`,
+ * `a*b*c`) escaped, so it reads as copied; the Markdown around them still reads.
+ */
+function asNamed(line: string): string {
+  return line.replace(NAMED_SIGNS_RE, (found) => {
+    if (found.startsWith('__')) return found.replaceAll('_', '\\_')
+    return found === '\\' || found === '*' ? `\\${found}` : found
+  })
+}
+
+/** What the plain text of `data`, from elsewhere, is written in. */
+export const textSource = (data: DataTransfer): 'markdown' | 'text' =>
+  data.getData('text/markdown') === '' ? 'text' : 'markdown'
+
+/**
  * Paste one line of plain text as inline markdown at the caret,
  * so a line reads the same as it does pasted as a block: marks, links, images,
  * math and refs. Plain text, a task line and a bare URL are left to the
  * default paste, `TaskPaste` and `ExternalLink`, and so is a line whose nodes
  * this editor's schema cannot hold. Plain words copied in Agaric (`ours`) go in
  * here: the default paste would read them from the HTML, less the spaces at
- * their ends.
+ * their ends. A line that is only `'text'` keeps its names (`asNamed`).
  */
-export function pasteOneLine(view: EditorView, text: string, ours: boolean): boolean {
+export function pasteOneLine(
+  view: EditorView,
+  text: string,
+  source: 'ours' | 'markdown' | 'text',
+): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isOneAddress(line)) return false
-  const nodes = parseLine(line)
+  const written = source === 'text' ? asNamed(line) : line
+  const nodes = parseLine(written)
   const { schema } = view.state
   let fragment: Fragment
   try {
@@ -371,7 +422,9 @@ export function pasteOneLine(view: EditorView, text: string, ours: boolean): boo
     )
     return false
   }
-  if (!ours && fragment.eq(Fragment.from(schema.text(line)))) return false
+  // The default paste reads its signs again.
+  const plain = source !== 'ours' && written === line
+  if (plain && fragment.eq(Fragment.from(schema.text(line)))) return false
   view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
   return true
 }
@@ -389,6 +442,30 @@ function insertPlainText(view: EditorView, text: string): void {
   view.dispatch(view.state.tr.insertText(text))
 }
 
+/**
+ * Paste a clipboard with no HTML to read. Text worth reading as blocks goes to the block-paste path,
+ * and one line is read inline at the caret, unless only the block path reads it in full and it is
+ * outside a table or a list.
+ */
+function pasteWithoutHtml(
+  view: EditorView,
+  clipboard: DataTransfer,
+  own: PasteInput | null,
+): boolean {
+  const plainText = clipboard.getData('text/plain')
+  const source = own === null ? textSource(clipboard) : 'ours'
+  const text = own?.text ?? (source === 'text' ? outsideText(plainText) : plainText)
+  if (isTaskPasteLine(text, view.state)) return false
+  const inside = inTableOrList(view.state.selection.$from)
+  if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
+    return pasteOneLine(view, text, source)
+  }
+  // Front matter alone reads as no block, which the block path refuses.
+  if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
+  else dispatchPasteBlocks(view, { kind: 'text', text }, plainText)
+  return true
+}
+
 export const HtmlPaste = Extension.create({
   name: 'htmlPaste',
 
@@ -404,6 +481,7 @@ export const HtmlPaste = Extension.create({
             return false
           },
           transformPastedText: pastedLine,
+          handleDrop: pasteDrop,
           handlePaste: (view, event) => {
             const plain = plainPasteChord
             plainPasteChord = false
@@ -436,25 +514,12 @@ export const HtmlPaste = Extension.create({
 
             // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks.
-            const body = own === null ? parseUsableHtmlBody(html) : null
+            const { html: rest, pictures } = takePictures(own === null ? html : '', plainText)
+            const body = parseUsableHtmlBody(rest)
 
-            if (!body) {
-              // No usable HTML → text worth reading as blocks goes to the
-              // block-paste path, and one line is read inline at the caret,
-              // unless only the block path reads it in full and it is outside
-              // a table or a list.
-              const text = own?.text ?? plainText
-              if (isTaskPasteLine(text, view.state)) return false
-              if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
-                return pasteOneLine(view, text, own !== null)
-              }
-              // Front matter alone reads as no block, which the block path refuses.
-              if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
-              else dispatchPasteBlocks(view, { kind: 'text', text }, plainText)
-              return true
-            }
-
-            convertAndInsert(view, body, plainText, inside)
+            if (body) convertAndInsert(view, body, plainText, inside, pictures)
+            else if (pictures.length > 0) pasteFiles(view.dom, pictures)
+            else return pasteWithoutHtml(view, clipboard, own)
             return true
           },
         },

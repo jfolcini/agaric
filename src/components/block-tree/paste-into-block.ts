@@ -31,13 +31,18 @@ import type { StoreApi } from 'zustand'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { holdEditorSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
+import { pasteFiles } from '@/editor/pasted-input'
+import { asLinesOf } from '@/editor/pasted-text'
 import { keepTypedDuringPaste, onOneLine, typeInto } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
+import type { PasteInput } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import type { ListStyle } from '@/lib/list-style'
 import { notify } from '@/lib/notify'
+import type { TodoState } from '@/lib/task-states'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
@@ -49,13 +54,15 @@ export interface PasteIntoBlockTarget {
   /** The page the undo entry belongs to. */
   rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
+  /** The list style a block has, for the lines pasted into an empty one. */
+  listStyleOf: (blockId: string) => ListStyle
   /** The live roving editor (read at each use: its handle changes). */
   rovingEditor: () => RovingEditorHandle
 }
 
-/** What the editor's paste carries (`splice` and `asText` only from the editor). */
+/** What the editor's paste carries (all but `input` only from the editor). */
 export type PastePayload = Pick<PasteBlocksDetail, 'input'> &
-  Partial<Pick<PasteBlocksDetail, 'splice' | 'asText'>>
+  Partial<Pick<PasteBlocksDetail, 'splice' | 'asText' | 'pictures'>>
 
 /** Show `content` in the editor if it is still on the target block. */
 function remount(target: PasteIntoBlockTarget, content: string): void {
@@ -212,8 +219,18 @@ export function pasteIntoBlock(target: PasteIntoBlockTarget, payload: PastePaylo
   return trackPendingSave(target.blockId, landPaste(target, payload))
 }
 
+/** `input` as it goes into the target: plain lines into an empty task or list block as more of them. */
+function inputFor(target: PasteIntoBlockTarget, { input, splice }: PastePayload): PasteInput {
+  if (input.kind === 'blocks' || splice?.before !== '' || splice.after !== '') return input
+  const block = target.pageStore.getState().blocksById.get(target.blockId)
+  const todoState = (block?.todo_state ?? null) as TodoState | null
+  const style = target.listStyleOf(target.blockId)
+  return { kind: 'text', text: asLinesOf(input.text, todoState, style) }
+}
+
 async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): Promise<void> {
-  const { input, splice, asText } = payload
+  const { splice, asText, pictures = [] } = payload
+  const input = inputFor(target, payload)
   const pageId = target.rootParentId
   const editor = target.rovingEditor()
   const baseText = editor.activeBlockId === target.blockId ? editor.getMarkdown() : null
@@ -236,6 +253,9 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
     const typed = kept?.() ?? ''
     if (splice) wrote = endPaste(target, ids, splice.after, typed)
   }
+  const { activeBlockId, editor: landed } = target.rovingEditor()
+  if (landed && activeBlockId === (ids.at(-1) ?? target.blockId))
+    pasteFiles(landed.view.dom, pictures)
   if (ids.length < 2 || pageId == null || input.kind === 'blocks') return
   const entry = pushed
   const message = t('block.pastedBlocks', { count: ids.length })

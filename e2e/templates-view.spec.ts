@@ -150,9 +150,7 @@ test('removing a template asks first; Cancel keeps it, Confirm drops it from Tem
   await expect(templateRow(page, name)).toHaveCount(0)
 
   await reopenTemplates(page)
-  await expect(
-    page.getByText('No templates yet. Mark a page as a template to see it here.'),
-  ).toBeVisible()
+  await expect(page.getByText('No templates yet. Name one above to make it.')).toBeVisible()
   await navigateToView(page, 'Pages')
   await expect(pageRow(page, name)).toBeVisible()
 })

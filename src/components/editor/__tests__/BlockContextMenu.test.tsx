@@ -2647,6 +2647,37 @@ describe('BlockContextMenu — clipboard rows', () => {
     expect(toast.success).toHaveBeenCalledWith(t('diagramViewer.copied'))
   })
 
+  it('Share… gives the selection’s text to another app, where Android has the list of them', async () => {
+    const shareText = vi.fn()
+    window.AgaricShareBridge = {
+      takePendingText: () => null,
+      takePendingAction: () => null,
+      setShortcutLabels: () => {},
+      showKeyboard: () => {},
+      shareText,
+    }
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 14')
+    __resetPlatformCacheForTests()
+    onTestFinished(() => {
+      delete window.AgaricShareBridge
+      agent.mockRestore()
+      __resetPlatformCacheForTests()
+    })
+    const requests = stubSource('- **parent**\n  - child one\n')
+    renderWithBlocks({ selectedBlockIds: ['CHILD_1', 'BLOCK_01'] })
+
+    await press('pageHeader.share')
+
+    await waitFor(() => expect(shareText).toHaveBeenCalledWith('', '- parent\n  - child one'))
+    expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
+  })
+
+  it('has no Share… off Android', () => {
+    renderWithBlocks()
+    expect(screen.getByText(t('contextMenu.copyAs'))).toBeInTheDocument()
+    expect(screen.queryByText(t('pageHeader.share'))).not.toBeInTheDocument()
+  })
+
   it('toasts, writing nothing, when the backend render rejects', async () => {
     const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
     stubSource(new Error('pool closed'))

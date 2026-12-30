@@ -155,6 +155,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
 | Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
+| Share a block's text (Android) | *Share…* in the block menu: Android's list of apps opens with the block and what is under it, or the selected blocks, as plain text |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. The caret goes on in the block after them, or the one before. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe, past more than half the row, deletes it. Any swipe on a row showing *Delete* only closes it, and so does a tap anywhere else. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
@@ -217,7 +218,7 @@ The title and attachments are not in it.
 It opens at the block you were at, the one with the caret or else the one at the top of the view, and closing it goes back to the block; *Save* and *Cancel* stay at the bottom of the view, and on touch in the toolbar.
 
 - **Each line keeps its block**: moving a block's lines (cut and paste, or drag) moves the block, deleting them deletes it, and joining two blocks keeps the first.
-  A copy pasted, and lines pasted from elsewhere, are new blocks.
+  A copy pasted, and lines pasted from elsewhere, are new blocks; a web page's text comes in as Markdown.
   Lines copied out of the buffer paste into a page as the same text from a file does, as blocks, and into other apps as plain text.
 - **Keys** work as in the block editor, on the blocks the lines hold: `Enter` starts a sibling block, `Shift+Enter` breaks the line, `Tab` / `Shift+Tab` indent and outdent a block with its children, and every block keeps its id; one `Ctrl+Z` undoes each.
   The full list is in [keyboard.md](keyboard.md#edit-as-markdown).
@@ -274,7 +275,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   In a quote or callout, Enter on an empty last line starts a block after it, and so does a third Enter at the end of a code block.
   Backspace at the start of a quote or a code block makes it plain text first; the next one joins it.
   With only the caret in a block, `Ctrl+C` and `Ctrl+X` take the block as in block mode, and `Ctrl+A` selects the whole page at once.
-  Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes plain lines.
+  Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes the lines as they are, in the block the cursor is in.
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
@@ -526,13 +527,18 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
-  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), with the bullet signs of other apps (`•`, `◦`, `▪`, `‣`) as bulleted too; HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Lines with no blank line between them are one block, with its line breaks; so is text indented as code is, with its indentation.
+  Lines pasted into an empty task or list block are one task or list block each.
+  Pictures inside a copied page or document are attached where the pasted text ends.
   Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
   A line break at the end of a copied line is left out.
+- **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.
+  Words dragged from the line you are writing in move there; hold `Ctrl` (`Option` on a Mac) to copy them.
 - **A middle click on Linux** pastes the text selected last, in any program, where you click, in the line you are writing in or any other.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
-  With blocks selected they go below the selection.
+  With blocks selected they go below the selection, and with nothing selected and no line open, at the end of the page.
   The cursor is then at the end of what was pasted, or the pasted blocks are the selection, so pasting again goes on after them.
   One `Ctrl+Z`, or the toast's *Undo*, takes a paste back and leaves the cursor in the line it was made in, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
 - **Cut and paste moves blocks**: blocks cut and pasted, on the page, on another page or in another space, are the same blocks, with their links, history, properties, dates and attachments.

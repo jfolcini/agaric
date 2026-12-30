@@ -54,6 +54,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { SheetBody } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { COPIED_BLOCKS_ATTRIBUTE } from '@/editor/pasted-input'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import type { QuickCapturePrefill } from '@/hooks/useAppDialogs'
 import { useFocusOnClose } from '@/hooks/useFocusOnClose'
@@ -200,11 +201,27 @@ export function QuickCaptureDialog({
     const next = task ? (inList ? '- ' : '') : '- [ ] '
     // Not `setRangeText`, which React does not see: an edit back to the old text would fire no change.
     field.value = content.slice(0, start) + next + content.slice(start + marker.length)
-    const moved = Math.max(start, at + next.length - marker.length)
+    const moved = Math.max(start + next.length, at + next.length - marker.length)
     field.focus()
     field.setSelectionRange(moved, moved)
     setCaret(moved)
     setContent(field.value)
+  }
+
+  /** Text of a web page comes in as Markdown, which the capture reads; one undo takes it back. */
+  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const html = e.clipboardData.getData('text/html')
+    const plain = e.clipboardData.getData('text/plain')
+    if (html === '' || html.includes(COPIED_BLOCKS_ATTRIBUTE)) return
+    e.preventDefault()
+    let text = plain
+    try {
+      text = (await import('@/editor/inline-turndown')).markdownSource(html) ?? plain
+    } catch (err) {
+      logger.warn('QuickCaptureDialog', 'HTML conversion failed; pasting its text', undefined, err)
+    }
+    // oxlint-disable-next-line typescript/no-deprecated -- the only insertion the field's own undo takes back
+    document.execCommand('insertText', false, text)
   }
 
   const handleCancel = () => {
@@ -256,6 +273,7 @@ export function QuickCaptureDialog({
               placeholder={t('quickCapture.placeholder')}
               aria-label={t('quickCapture.captureInputLabel')}
               disabled={submitting}
+              onPaste={(e) => void handlePaste(e)}
               // Cmd / Ctrl + Enter as a power-user submit shortcut.
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {

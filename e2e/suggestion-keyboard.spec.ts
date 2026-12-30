@@ -137,9 +137,13 @@ test.describe('Enter key with suggestion popup @editor', () => {
     await page.keyboard.type('pro', { delay: 30 })
     const options = activeSuggestionPopup(page).getByRole('option')
     await expect(options.filter({ hasText: 'Improve process' })).toBeVisible()
-    const names = await options.allInnerTexts()
-    expect(names.indexOf('Product roadmap')).toBeGreaterThanOrEqual(0)
-    expect(names.indexOf('Product roadmap')).toBeLessThan(names.indexOf('Improve process'))
+    // The rows for "pr" can still be up.
+    await expect
+      .poll(async () => {
+        const names = await options.allInnerTexts()
+        return names.filter((name) => ['Product roadmap', 'Improve process'].includes(name))
+      })
+      .toEqual(['Product roadmap', 'Improve process'])
   })
 
   test('/ picker: a resting mouse chooses no row, and moving it does', async ({ page }) => {

@@ -702,8 +702,7 @@ test.describe('page mode keeps the page whole (#5691) @editor @pages', () => {
         [0, 'alpha'],
         [1, 'beta'],
         [1, 'one'],
-        [1, 'two'],
-        [1, 'three'],
+        [1, 'two\nthree'],
       ])
     expect((await backend(page, pageId))[1]?.id).toBe(ids[1])
   })
