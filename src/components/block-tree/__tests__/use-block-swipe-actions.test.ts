@@ -12,9 +12,10 @@ import {
 } from '@/components/block-tree/use-block-swipe-actions'
 
 /** Helper to build a minimal React.TouchEvent from coordinates. */
-function touch(clientX: number, clientY: number) {
+function touch(clientX: number, clientY: number, rowWidth = 300) {
   return {
     touches: [{ clientX, clientY }],
+    currentTarget: { getBoundingClientRect: () => new DOMRect(0, 0, rowWidth, 40) },
   } as unknown as React.TouchEvent
 }
 
@@ -154,6 +155,29 @@ describe('useBlockSwipeActions', () => {
     expect(result.current.isRevealed).toBe(false)
 
     unmount()
+  })
+
+  it('on a wide row deletes only past 60 % of its width, and shows Delete short of that', () => {
+    mockCoarsePointer()
+    const onDelete = vi.fn()
+    const { result } = renderHook(() => useBlockSwipeActions(onDelete))
+    const swipe = (to: number) => {
+      act(() => result.current.handlers.onTouchStart(touch(700, 100, 700)))
+      act(() => result.current.handlers.onTouchMove(touch(to, 100, 700)))
+    }
+
+    swipe(290)
+    expect(result.current.translateX).toBe(-410)
+    expect(result.current.thresholdCrossed).toBe(false)
+    act(() => result.current.handlers.onTouchEnd())
+    expect(result.current.isRevealed).toBe(true)
+    expect(onDelete).not.toHaveBeenCalled()
+
+    act(() => result.current.reset())
+    swipe(270)
+    expect(result.current.thresholdCrossed).toBe(true)
+    act(() => result.current.handlers.onTouchEnd())
+    expect(onDelete).toHaveBeenCalledOnce()
   })
 
   it('snaps back when swipe is less than reveal threshold', () => {

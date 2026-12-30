@@ -311,6 +311,8 @@ describe('Markdown syntax revealed around the cursor in page mode on the real ba
     // Away and back: the backend holds two blocks, the second without the bold or any marker.
     await navigateTo('Journal')
     await reopenPageByTitle('Untitled')
+    // The page opens in page mode again, as it was left.
+    await chooseEditMode('Blocks')
     const second = blockStaticByMarker(SECOND)
     await second.waitForDisplayed({ timeout: NAV_TIMEOUT })
     await expect(second).toHaveText(`bold ${SECOND}`)

@@ -8,6 +8,8 @@ export const pageSource: Record<string, string> = {
   'pageSource.edit': 'Als Markdown bearbeiten',
   'pageSource.editorLabel': 'Markdown-Quelltext',
   'pageSource.blockMenuTip': 'Aktionen für den Block am Cursor',
+  'pageSource.hintTouch':
+    'Eine Leerzeile trennt Blöcke; Listeneinträge brauchen keine. „Neue Zeile“ in der Symbolleiste beginnt eine neue Zeile im selben Block. Löschst du die Zeilen eines Blocks, wird er gelöscht, und beim Zusammenführen zweier Blöcke wird der zweite gelöscht.',
   'pageSource.hint':
     'Eine Leerzeile trennt Blöcke; Listeneinträge brauchen keine. Die Eingabetaste beginnt einen neuen Block und Umschalt+Eingabe eine neue Zeile im selben Block. Jeder Block behält beim Bearbeiten seine ID, und ein Block, den du ausschneidest und wieder einfügst, wird verschoben. Löschst du die Zeilen eines Blocks, wird er gelöscht, und beim Zusammenführen zweier Blöcke wird der zweite gelöscht. Esc verlässt den Editor und fragt vorher nach, wenn du etwas geändert hast.',
   'pageSource.draftRestored': 'Deine nicht gespeicherten Änderungen wurden wiederhergestellt.',

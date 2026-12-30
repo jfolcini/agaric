@@ -964,6 +964,22 @@ describe('FormattingToolbar', () => {
       }
     })
 
+    it('on touch, More starts with Undo and Redo', async () => {
+      const restore = withTightLayout(120)
+      mockIsTouch = true
+      try {
+        render(<FormattingToolbar editor={makeEditor()} />)
+        await screen.findByRole('button', { name: t('toolbar.more') })
+        const rows = within(screen.getByTestId('toolbar-overflow-menu')).getAllByRole('button')
+        expect(rows.slice(0, 2).map((row) => row.getAttribute('aria-label'))).toEqual([
+          t('toolbar.undo'),
+          t('toolbar.redo'),
+        ])
+      } finally {
+        restore()
+      }
+    })
+
     it('clicking an overflow row dispatches the underlying action', async () => {
       const restore = withTightLayout(120)
       try {

@@ -55,8 +55,11 @@ const BARE_RE = new RegExp(`^${CHECKBOX}${REST}`)
 
 const STARTS_RE = new RegExp(`^(?:- )?${CHECKBOX}`)
 
+/** Either, for page mode's rule (`page-tasks.ts`). */
+export const TYPED_CHECKBOX_RE = new RegExp(`^(?:- )?${CHECKBOX}${REST}`)
+
 /** How long the checkbox is that the textblock starts with before the caret, or 0. */
-function checkboxLength({ selection: { $from } }: EditorState): number {
+export function checkboxLength({ selection: { $from } }: EditorState): number {
   const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC')
   return STARTS_RE.exec(before)?.[0].length ?? 0
 }

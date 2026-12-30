@@ -6,13 +6,8 @@
  * Uses requestAnimationFrame for smooth 60fps scrolling with speed that
  * increases proportionally as the pointer gets closer to the edge.
  *
- * Honours the motion preference (`shouldReduceMotion`) — the global CSS rule covers
- * CSS animations, but this JS-driven RAF loop has to opt out manually
- * (per docs/UX.md, "JS-driven animations ignore global reduced-motion CSS").
- * When the user prefers reduced motion we skip the loop entirely: a
- * continuous edge-scroll is exactly the kind of unexpected sustained
- * motion that preference is meant to suppress, and forcing a single jump
- * per pointermove would surprise the user mid-drag instead.
+ * With reduced motion (`shouldReduceMotion`) it scrolls at one slow, even speed:
+ * a finger has no other way past the screen's edge.
  *
  * `useAutoScrollUnderPointer` does it for whichever scroll area the pointer is
  * over, where a drag passes several.
@@ -29,6 +24,9 @@ export const SCROLL_ZONE = 50
 /** Maximum scroll speed in px per animation frame (~900px/s at 60fps). */
 export const MAX_SPEED = 15
 
+/** The one speed with reduced motion, in px per animation frame. */
+export const REDUCED_SPEED = 5
+
 /** `coveredStart` and `coveredEnd` px at the ends are under something, and as good as the edge. */
 function edgeSpeed(
   at: number,
@@ -39,12 +37,10 @@ function edgeSpeed(
 ): number {
   const distFromStart = Math.max(at - start - coveredStart, Math.min(at - start, 0))
   const distFromEnd = Math.max(end - coveredEnd - at, Math.min(end - at, 0))
-  if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
-    return -((SCROLL_ZONE - distFromStart) / SCROLL_ZONE) * MAX_SPEED
-  }
-  if (distFromEnd < SCROLL_ZONE && distFromEnd >= 0) {
-    return ((SCROLL_ZONE - distFromEnd) / SCROLL_ZONE) * MAX_SPEED
-  }
+  const speed = (distance: number) =>
+    shouldReduceMotion() ? REDUCED_SPEED : ((SCROLL_ZONE - distance) / SCROLL_ZONE) * MAX_SPEED
+  if (distFromStart < SCROLL_ZONE && distFromStart >= 0) return -speed(distFromStart)
+  if (distFromEnd < SCROLL_ZONE && distFromEnd >= 0) return speed(distFromEnd)
   return 0
 }
 
@@ -84,11 +80,6 @@ function useScrollFrames(active: boolean, scroll: (pointer: Point) => void): voi
   // Run the auto-scroll RAF loop while dragging
   useEffect(() => {
     if (!active) return
-
-    // Suppress the auto-scroll loop entirely under reduced motion. The
-    // pointer-tracking effect above still runs so the drag itself works;
-    // only the continuous near-edge scrolling is disabled.
-    if (shouldReduceMotion()) return
 
     const tick = () => {
       if (pointer.current) scroll(pointer.current)

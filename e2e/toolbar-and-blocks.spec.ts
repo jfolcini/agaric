@@ -650,11 +650,11 @@ test.describe('Block interactions @editor @journal', () => {
     await expect(menu.locator('[role="menuitem"]', { hasText: 'TODO' })).toBeVisible()
     await expect(menu.locator('[role="menuitem"]', { hasText: /priority/i })).toBeVisible()
 
-    // Indent / Dedent moved into the "Move & arrange" disclosure (2026-06-20);
+    // Indent / Outdent moved into the "Move & arrange" disclosure (2026-06-20);
     // expand it to reveal them.
     await menu.locator('[role="menuitem"]', { hasText: 'Move & arrange' }).click()
     await expect(menu.locator('[role="menuitem"]', { hasText: 'Indent' })).toBeVisible()
-    await expect(menu.locator('[role="menuitem"]', { hasText: 'Dedent' })).toBeVisible()
+    await expect(menu.locator('[role="menuitem"]', { hasText: 'Outdent' })).toBeVisible()
   })
 
   test('Ctrl+Enter cycles task state', async ({ page }) => {

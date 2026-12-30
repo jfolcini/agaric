@@ -20,6 +20,7 @@ import {
   pairOnePeer,
   pauseClock,
   pressBack,
+  selectEditorRange,
   syncButton,
   syncChannelCount,
   test,
@@ -27,6 +28,7 @@ import {
   typeSlashCommand,
   waitForBoot,
 } from './helpers'
+import { backendTexts, openPageByTitle, seedPage } from './page-mode'
 
 /**
  * E2E — what the app does only on an Android phone, on the mock: the frontend
@@ -378,6 +380,41 @@ test('Back closes the slash menu and stays on the page @mobile @editor', async (
   await expect(activeSuggestionPopup(page)).toHaveCount(0)
   await expect(pageTitle(page)).toHaveText('Quick Notes')
   await expect(editor).toBeFocused()
+})
+
+// Android's Chrome reports no usable keydown for Enter (`shift-enter-input.ts`).
+test("a connected keyboard's Shift+Enter at a line's end adds one line break, also in Markdown @mobile @editor @markdown", async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const { pageId } = await seedPage(page, 'Typed', [
+    [0, 'First'],
+    [0, 'Last'],
+  ])
+  await openPageByTitle(page, 'Typed')
+  await focusBlock(page, 0)
+  await selectEditorRange(page, 5, 5)
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('more')
+  await page.getByTestId('block-static').filter({ hasText: 'Last' }).tap()
+  await expect.poll(() => backendTexts(page, pageId)).toEqual(['First\nmore', 'Last'])
+
+  await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+  await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).tap()
+  const source = page.getByRole('textbox', { name: 'Markdown source', exact: true })
+  await expect(source).toBeFocused()
+  const lines = source.locator('[data-source-line]')
+  const [first, ...rest] = await lines.allTextContents()
+  // At the end of the first line, by ProseMirror's own state, as `selectEditorRange` does.
+  await source.evaluate((el) => {
+    const { editor } = el as unknown as {
+      editor: { commands: { setTextSelection: (at: number) => boolean } }
+    }
+    editor.commands.setTextSelection('First'.length + 1)
+  })
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('end')
+  await expect(lines).toHaveText([first as string, 'end', ...rest])
 })
 
 test('Back ends a selection of blocks before it leaves the page @mobile @editor', async ({

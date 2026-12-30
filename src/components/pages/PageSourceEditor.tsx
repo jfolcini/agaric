@@ -44,6 +44,7 @@ import type { ScrollPlace } from '@/editor/page-mode/page-mode-switch'
 import type { SourceLines } from '@/editor/source-buffer'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { isAppError, unwrap, validationCode } from '@/lib/app-error'
 import { commands, type PageBuffer } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
@@ -213,6 +214,7 @@ export function PageSourceEditor({
 }: PageSourceEditorProps): React.ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
+  const keyboardHints = useKeyboardHints()
   const applyPageSource = usePageBlockStore((s) => s.applyPageSource)
   const hintId = useId()
   const draftNoteId = useId()
@@ -582,7 +584,7 @@ export function PageSourceEditor({
             </div>
           </Suspense>
           <p id={hintId} className="text-xs text-muted-foreground">
-            {t('pageSource.hint')}
+            {t(keyboardHints ? 'pageSource.hint' : 'pageSource.hintTouch')}
           </p>
         </div>
         <TabsContent value="preview">
