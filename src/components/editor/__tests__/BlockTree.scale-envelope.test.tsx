@@ -177,7 +177,8 @@ function makeFlatPage(n: number): BlockRow[] {
 }
 
 // Every assertion below is a per-row count that reads the same at any n, and the read
-// counts need the tenfold span between two sizes, not the sizes themselves.
+// counts need the tenfold span between two sizes, not the sizes themselves. For printed times
+// near `PAGE_SUBTREE_MAX_BLOCKS`, add 10_000 by hand: it takes seconds.
 const SCALES = [100, 1_000] as const
 
 interface ScaleMeasurement {
