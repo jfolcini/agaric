@@ -392,8 +392,7 @@ function lineMarkers($pos: ResolvedPos): ReadOnlyMarker[] {
 }
 
 /**
- * The lines written above and below a block node: a code block's fences or
- * display math's `$$`. Drawn by the node's own element, not as widgets: a
+ * The line that opens a block node: a code block's fence or display math's `$$`. Drawn by the node's own element, not as widgets: a
  * widget is text in the editor's DOM, which the browser reads as the
  * editor's text and can put the caret in.
  */
@@ -401,7 +400,6 @@ export interface BlockSyntax {
   from: number
   to: number
   open: string
-  close: string
 }
 
 /** What the serializer writes around an inline atom, drawn beside it. */
@@ -431,26 +429,22 @@ export function revealedConstructMarkers(state: EditorState): ReadOnlyMarker[] {
   return [...lineMarkers(state.selection.$from), ...atoms]
 }
 
-/** A code block's fences, while the caret is in it. */
-function codeFences($pos: ResolvedPos): BlockSyntax[] {
+/** A code block's opening fence, while the caret is in it. */
+function openingFence($pos: ResolvedPos): BlockSyntax[] {
   const block = $pos.parent
   if (block.type.name !== 'codeBlock') return []
   const language = (block.attrs['language'] as string | null) ?? ''
   const fence = codeFence(block.textContent, language)
-  return [
-    { from: $pos.before(), to: $pos.after(), open: codeFenceOpen(fence, language), close: fence },
-  ]
+  return [{ from: $pos.before(), to: $pos.after(), open: codeFenceOpen(fence, language) }]
 }
 
-/** The fences of the code block the caret is in, and the `$$` of selected display math. */
+/** The opening fence of the code block the caret is in, and the `$$` of selected display math. */
 export function revealedBlockSyntax(state: EditorState): BlockSyntax[] {
   if (!reveals(state)) return []
   const math = nodesAtSelection(state.selection).flatMap(({ node, pos }): BlockSyntax[] =>
-    node.type.name === 'math_block'
-      ? [{ from: pos, to: pos + node.nodeSize, open: '$$', close: '$$' }]
-      : [],
+    node.type.name === 'math_block' ? [{ from: pos, to: pos + node.nodeSize, open: '$$' }] : [],
   )
-  return [...codeFences(state.selection.$from), ...math]
+  return [...openingFence(state.selection.$from), ...math]
 }
 
 /** A selected node, or the nodes right before and after a caret, with their positions. */
