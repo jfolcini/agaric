@@ -220,6 +220,8 @@ describe('CheckboxInputRule real-editor integration', () => {
 
   it.each([
     ['[ ]', ' call', 'TODO'],
+    ['[]', ' call', 'TODO'],
+    ['- []', ' call', 'TODO'],
     ['- [x]', ' call', 'DONE'],
     ['', '- [/] call', 'DOING'],
   ])('%j and then %j in one piece is a task that keeps the words', async (typed, piece, state) => {
@@ -286,6 +288,7 @@ describe('CheckboxInputRule real-editor integration', () => {
 
   it.each([
     ['[ ] ', 'TODO'],
+    ['[] ', 'TODO'],
     ['[/] ', 'DOING'],
     ['[X] ', 'DONE'],
     ['[-] ', 'CANCELLED'],

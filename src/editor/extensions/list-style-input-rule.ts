@@ -1,5 +1,5 @@
 /**
- * TipTap extension: a typed `- `, `* `, `+ ` or `1. ` at the start of a block.
+ * TipTap extension: a typed `- `, `* `, `+ `, `1. ` or `1) ` at the start of a block.
  *
  * The space after the marker sets the block's `listStyle` property and takes the marker out of
  * the text: a list item is a paragraph with a style (`src/lib/list-style.ts`), whose
@@ -24,9 +24,9 @@ import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
 import { MarkerBefore } from '@/editor/extensions/typed-marker'
 import type { ListStyle } from '@/lib/list-style'
 
-const MARKER_RE = /^(?:\s*[-+*]|(\d+)\.)\s/
+const MARKER_RE = /^(?:\s*[-+*]|(\d+)[.)])\s/
 /** Not on Enter, whose text is `\n`, and not a whole checkbox: `CheckboxInputRule`'s, or in page mode the save's. */
-const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]\]\s)|\d+\.\s)[^\n]*$/
+const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]?\]\s)|\d+[.)]\s)[^\n]*$/
 
 /** The marker `block`, a document of one block or a page mode block, starts with as text. */
 function markerOf(block: PMNode | null | undefined): RegExpExecArray | null {

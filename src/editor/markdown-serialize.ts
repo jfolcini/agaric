@@ -1679,6 +1679,10 @@ function serializeBlockSequence(
     return serialized
       .split('\n')
       .map((line, lineIdx) => {
+        if (lineIdx === 0 && prev?.type === 'blockquote' && line.startsWith('>>')) {
+          // The quote before it would take the line in (`parseBlockquote`).
+          return `\\${line}`
+        }
         if (dedentedOnTheWayBack) return leadingIndent(line) > 0 ? `\\${line}` : line
         if (lineIdx === 0) {
           return onMarkerLine || !needsWhitespaceDefuse(line, prev) ? line : `\\${line}`

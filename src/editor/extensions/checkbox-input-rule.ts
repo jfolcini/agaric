@@ -4,7 +4,7 @@
  * Detects a typed checkbox of the shared alphabet (`[ ]` TODO, `[/]` DOING,
  * `[x]` / `[X]` DONE, `[-]` CANCELLED — `TASK_MARKER_TO_STATE`) at the start
  * of a block and immediately strips the syntax, calling the onCheckbox
- * callback to set the block's state. `- [ ] ` and a bare
+ * callback to set the block's state. `[] ` is `[ ] `, as in Notion. `- [ ] ` and a bare
  * `[ ] ` mean the same thing, as they do in the Edit as Markdown buffer.
  *
  * A typed `- ` makes the block a bullet on its space (`ListStyleInputRule`), so
@@ -30,7 +30,7 @@ export interface CheckboxInputRuleOptions {
 }
 
 /** A checkbox of the shared alphabet and its space; group 1 is the marker. */
-const CHECKBOX = String.raw`\[([ xX/-])\] `
+const CHECKBOX = String.raw`\[([ xX/-]?)\] `
 /** What came with it: not on Enter, whose text is `\n`. */
 const REST = String.raw`[^\n]*$`
 
@@ -76,7 +76,7 @@ export const CheckboxInputRule = Extension.create<
     const typedLength = (state: EditorState): number =>
       storage.before.isIn(state, editor.state) ? 0 : checkboxLength(state)
     const fire = (match: RegExpMatchArray): void => {
-      const todoState = taskStateFromMarker(match[1] ?? '')
+      const todoState = taskStateFromMarker(match[1] || ' ')
       if (todoState) this.options.onCheckbox?.(todoState)
     }
 

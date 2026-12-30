@@ -217,6 +217,7 @@ describe('ListStyleInputRule real-editor integration', () => {
   it.each([
     ['- ', 'bullet'],
     ['1. ', 'ordered'],
+    ['1) ', 'ordered'],
   ] as const)(
     'typing "%sa" at the start of "hello world" keeps the text after the caret',
     async (marker, style) => {
