@@ -1,13 +1,10 @@
 /**
  * BatchActionToolbar — shared wrapper for batch-action toolbars.
  *
- * Provides the common container (flex, border, bg-muted/50, padding)
- * and a selection count badge. Context-specific action buttons are
- * passed as children.
+ * A `SelectionBar` with a selection count badge. Context-specific action
+ * buttons are passed as children.
  *
- * Used by Pages, Trash and History. On a phone it stands at the foot of the
- * screen, where the bottom bar gives it its place (`PhoneNavBar`): above the
- * list it pushed the held row away from under the finger.
+ * Used by Pages, Trash and History.
  *
  * Sub-fix 4: a desktop-only Shift+Click range-select hint is
  * appended to the right of the toolbar, mirroring the
@@ -20,11 +17,9 @@ import type React from 'react'
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
+import { SelectionBar } from '@/components/common/SelectionBar'
 import { Badge } from '@/components/ui/badge'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
-import { cn } from '@/lib/utils'
 
 // ---------------------------------------------------------------------------
 // Props
@@ -85,39 +80,13 @@ export function BatchActionToolbar({
       }, BACK_PRIORITY_ZOOM),
     [onClear],
   )
-  const phoneLayout = usePhoneLayout()
-  usePinToolbar(phoneLayout)
-  // The actions wrap, so the bar is taller than the one it replaces. The scrollers' foot
-  // (`--phone-nav-h`) grows with it, and the last row still scrolls clear.
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current
-    if (!phoneLayout || toolbar === null) return
-    const root = document.documentElement.style
-    const fit = () =>
-      root.setProperty('--phone-nav-h', `calc(${toolbar.offsetHeight}px - var(--safe-area-bottom))`)
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(toolbar)
-    return () => {
-      observer.disconnect()
-      root.removeProperty('--phone-nav-h')
-    }
-  }, [phoneLayout])
   return (
-    <div
+    <SelectionBar
       ref={toolbarRef}
       role="toolbar"
       aria-label={t('batch.selectedCount', { count: selectedCount })}
       aria-describedby={!suppressRangeSelectHint ? 'batch-range-select-hint' : undefined}
-      // Wraps: a phone cannot fit the actions on one line, and the clipped
-      // ones (Pages' Bookmark and Delete) were unreachable.
-      className={cn(
-        'flex flex-wrap items-center gap-3 p-3',
-        phoneLayout
-          ? 'fixed inset-x-0 bottom-0 z-30 m-0 border-t bg-background pb-[calc(--spacing(3)+var(--safe-area-bottom))]'
-          : 'rounded-lg border bg-muted/50',
-        className,
-      )}
+      className={className}
     >
       <Badge tone="secondary">{t('batch.selectedCount', { count: selectedCount })}</Badge>
       {children}
@@ -130,6 +99,6 @@ export function BatchActionToolbar({
           {t('list.rangeSelectHint')}
         </span>
       )}
-    </div>
+    </SelectionBar>
   )
 }

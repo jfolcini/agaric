@@ -36,7 +36,7 @@ import { holdUndo } from '@/stores/undo-holds'
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
 export interface BlockValueTarget {
   propertyKey?: string
-  value?: string
+  value?: string | null
 }
 
 /** Every board column and inline query re-reads: rows, counts and summaries. */
@@ -208,10 +208,14 @@ export function setRowTaskState(task: RowTask, to: TodoState | 'next'): Promise<
     const current = now.status === 'ok' ? now.data.todo_state : task.todo_state
     const state = to === 'next' ? nextTaskState(current) : to
     if (now.status === 'ok' && current === state) return
-    await writeBlockValue(task, state === null ? {} : { value: state }, {
-      done: taskStateMessage(task, state),
-      failed: t('blockTree.setTaskStateFailed'),
-    })
+    await writeBlockValue(
+      task,
+      { value: state },
+      {
+        done: taskStateMessage(task, state),
+        failed: t('blockTree.setTaskStateFailed'),
+      },
+    )
   })
 }
 

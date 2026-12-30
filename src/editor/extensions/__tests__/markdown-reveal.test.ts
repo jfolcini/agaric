@@ -24,7 +24,7 @@ import { undoDepth } from '@tiptap/pm/history'
 import { NodeSelection } from '@tiptap/pm/state'
 import { EditorContent } from '@tiptap/react'
 import { createElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { BlockLink } from '@/editor/extensions/block-link'
 import { BlockRef } from '@/editor/extensions/block-ref'
@@ -2157,6 +2157,17 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     getSelection()?.setBaseAndExtent(node, 0, node, 5)
     vi.advanceTimersByTime(20)
     expect(getSelection()?.toString()).toBe('plain')
+  })
+
+  it('takes a double click above the line’s letters from the browser, which would select another word', () => {
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    ed.commands.setTextSelection(9)
+    const rects = vi.spyOn(Range.prototype, 'getClientRects')
+    onTestFinished(() => rects.mockRestore())
+    rects.mockReturnValue([new DOMRect(0, 10, 50, 10)] as unknown as DOMRectList)
+    expect(doubleClick(ed, 9, 9)).toBe(true)
+    expect(range(ed)).toEqual([7, 11])
   })
 
   it('takes a press in the padding left of the text for one on the line’s first word', () => {

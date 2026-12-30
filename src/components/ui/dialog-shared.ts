@@ -1,4 +1,4 @@
-import { createContext, type FocusEvent } from 'react'
+import { createContext, type FocusEvent, type MouseEvent, useRef } from 'react'
 
 // Whether the modal is open, for its content: Radix keeps its own state to itself. A `Dialog` or
 // `AlertDialog` left to a trigger counts as closed, and Radix gives the focus back to that.
@@ -41,6 +41,24 @@ export const DIALOG_BODY_VIEWPORT_CLASS = 'px-6 py-1 [&>div]:!block'
 export function keepOpenOnToast(event: Event): void {
   if (event.target instanceof Element && event.target.closest('[data-sonner-toaster]')) {
     event.preventDefault()
+  }
+}
+
+/**
+ * The second press of a double click on what opens a modal lands on its scrim: it closes nothing
+ * and takes no focus from the modal's field. `onMouseDown` is the scrim's, where the browser says
+ * which press it is; `keepOpen` is for the modal's `onInteractOutside`, which comes after it.
+ */
+export function useSecondPressGuard() {
+  const isSecond = useRef(false)
+  return {
+    onMouseDown: (event: MouseEvent) => {
+      isSecond.current = event.detail > 1
+      if (isSecond.current) event.preventDefault()
+    },
+    keepOpen: (event: Event) => {
+      if (isSecond.current) event.preventDefault()
+    },
   }
 }
 

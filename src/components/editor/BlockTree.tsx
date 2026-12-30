@@ -43,6 +43,7 @@ import { BlockBatchActionMenu } from '@/components/block-tree/BlockBatchActionMe
 import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
 import { moveToPickedPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
+import { sharesBeside } from '@/components/block-tree/selection-shares'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { BlockActionsProvider } from '@/components/block-tree/use-block-actions'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
@@ -108,7 +109,6 @@ import { BlockRefCountsContext, useBlockRefCounts } from '@/hooks/useBlockRefCou
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { BlockTagsContext, usePageBlockTags } from '@/hooks/usePageBlockTags'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
@@ -588,7 +588,6 @@ export function BlockTree({
   )
 
   const isTouch = useIsTouch()
-  const phoneLayout = usePhoneLayout()
   // ── Context-aware placeholder for the editor ────────────────────────
   // The default placeholder advertises the slash-command palette. The page's
   // first block, empty, says what it says at rest (`StaticBlock`), so focusing
@@ -1154,14 +1153,41 @@ export function BlockTree({
     [asOneStep, handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
   )
   const { onCreatePage } = resolve
+  const moveOwnBlocks = useCallback(
+    (ids: string[], pick: PagePick, leaveLink: boolean, createPage = onCreatePage) => {
+      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
+      return moveToPickedPage({
+        pageStore,
+        ids,
+        carried,
+        pick,
+        leaveLink,
+        onCreatePage: createPage,
+      })
+    },
+    [onCreatePage, pageStore, foldedSiblings],
+  )
+  // Selected blocks go with those of the journal's other days, all to the one page made. Those on
+  // the page picked stay where they are, and those that could not be moved stay selected.
   const moveBlocksToPage = useCallback(
     async (ids: string[], pick: PagePick, leaveLink: boolean) => {
-      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
-      const move = { pageStore, ids, carried, pick, leaveLink, onCreatePage }
       const edited = useBlockStore.getState().focusedBlockId
       const shown = zoomedVisible.map(({ id }) => id)
-      if (!(await moveToPickedPage(move))) return
-      clearSelected()
+      const others = sharesBeside(rootParentId, ids)
+      let target = pick
+      const createPage = async (title: string) => {
+        const id = await onCreatePage(title)
+        target = { id, title }
+        return id
+      }
+      const isThere = (pageId: string | null) => 'id' in target && target.id === pageId
+      if (!isThere(rootParentId) && !(await moveOwnBlocks(ids, pick, leaveLink, createPage))) return
+      const failed: string[] = []
+      for (const share of others) {
+        if (isThere(share.pageId) || (await share.onMoveTo(target, leaveLink))) continue
+        failed.push(...share.selectedBlockIds)
+      }
+      setSelected(failed)
       // Once its block has gone, the caret goes on in the block after it, or else before it.
       const { blocksById: left } = pageStore.getState()
       const now = useBlockStore.getState().focusedBlockId
@@ -1176,7 +1202,7 @@ export function BlockTree({
         cursorPlacement: after === undefined ? 'end' : 'start',
       })
     },
-    [onCreatePage, pageStore, foldedSiblings, clearSelected, zoomedVisible, setFocused],
+    [onCreatePage, rootParentId, moveOwnBlocks, setSelected, pageStore, zoomedVisible, setFocused],
   )
   const cycleSelectionPriority = useCallback(
     (ids: string[]) =>
@@ -1807,6 +1833,7 @@ export function BlockTree({
 
   const selectionBar = (
     <BlockBatchActionMenu
+      pageId={rootParentId}
       selectedBlockIds={selectedBlockIds}
       batchInProgress={batchInProgress}
       batchDeleteConfirm={batchDeleteConfirm}
@@ -1815,6 +1842,7 @@ export function BlockTree({
       onBatchSetDate={handleBatchSetDate}
       onBatchAddTag={handleBatchAddTag}
       onMoveToPage={() => openMoveToPage(selectedBlockIds)}
+      onMoveTo={(pick, leaveLink) => moveOwnBlocks(selectedBlockIds, pick, leaveLink)}
       onCopy={(cut) => handleCopy(selectedBlockIds, cut)}
       onBatchDelete={handleBatchDelete}
       onSetBatchDeleteConfirm={setBatchDeleteConfirm}
@@ -1851,7 +1879,7 @@ export function BlockTree({
                 {t('blockTree.truncatedNotice', { shown: blocks.length, total: truncatedTotal })}
               </Alert>
             )}
-            {!phoneLayout && selectionBar}
+            {selectionBar}
             <DndContext
               sensors={dnd.sensors}
               collisionDetection={dnd.collisionDetection}
@@ -1908,9 +1936,6 @@ export function BlockTree({
                 liftedTop={dnd.liftedTop}
               />
             </DndContext>
-            {/* Above the list it would push the held row away from under the finger. */}
-            {phoneLayout && selectionBar}
-
             {/* Floating date picker for /DATE slash command */}
             {datePickerOpen && (
               <Suspense fallback={null}>
@@ -1962,7 +1987,11 @@ export function BlockTree({
               onMeetingCreated={load}
               moveToPage={
                 movingIds && {
-                  excludedIds: rootParentId === null ? movingIds : [rootParentId, ...movingIds],
+                  // With blocks of other days it can be the page those go to.
+                  excludedIds:
+                    rootParentId === null || sharesBeside(rootParentId, movingIds).length > 0
+                      ? movingIds
+                      : [rootParentId, ...movingIds],
                   searchPages: resolve.searchPages,
                   onPick: (pick, leaveLink) => {
                     setMovingIds(null)

@@ -23,6 +23,7 @@ import Text from '@tiptap/extension-text'
 import { Placeholder } from '@tiptap/extensions'
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tiptap/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
@@ -86,6 +87,7 @@ import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { type HeldSelection, heldIn } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
+import { pastedFiles } from '@/editor/pasted-input'
 import { openMathSource, selectedMath } from '@/editor/selected-math'
 import { cleanupOrphanedPopups } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
@@ -159,6 +161,10 @@ const EDITOR_PROPS = {
     inputmode: 'text',
   },
   ...CARET_PROPS,
+  // `EditableBlock` attaches the files. A paste nobody takes sends the focus out of the text for
+  // 50 ms, to catch what ProseMirror cannot read, and the keys pressed meanwhile are lost.
+  handlePaste: (_view: EditorView, event: ClipboardEvent): boolean =>
+    event.clipboardData !== null && pastedFiles(event.clipboardData).length > 0,
 } as const
 
 const INITIAL_CONTENT: Content = { type: 'doc', content: [{ type: 'paragraph' }] }
