@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils'
 // On a coarse pointer `touch-hit-area` gives a swatch its 44 px target; the
 // swatch itself stays 28 px, so the row of swatches fits a 360 px phone.
 const SWATCH_CLASSES =
-  'inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-transparent p-0.5 transition-colors touch-hit-area focus-ring-visible'
+  'inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-transparent p-0.5 transition-colors touch-hit-area focus-ring-visible disabled:pointer-events-none disabled:opacity-50'
 
 /** Where the custom picker starts when the current colour is not a custom one. */
 const DEFAULT_CUSTOM_COLOR = '#3b82f6'
@@ -97,6 +97,8 @@ export type ColorSwatchPickerProps = CustomColorChoice &
     onPickAgain?: (() => void) | undefined
     /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
     tooltips?: boolean
+    /** The swatches do nothing here. */
+    disabled?: boolean
     'aria-label': string
     className?: string
   }
@@ -111,6 +113,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
     onClear,
     clearLabel,
     tooltips = false,
+    disabled = false,
     'aria-label': ariaLabel,
     className,
   } = props
@@ -119,6 +122,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
       <div className="flex flex-wrap items-center gap-1 coarse:gap-2">
         <ToggleGroupPrimitive.Root
           type="single"
+          disabled={disabled}
           aria-label={ariaLabel}
           // A custom colour, or none, matches no swatch, so none is checked.
           value={value ?? ''}
@@ -185,7 +189,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
               onClick={onClear}
               className={cn(
                 SWATCH_CLASSES,
-                'text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
+                'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
               )}
             >
               <Ban aria-hidden className="size-4" />

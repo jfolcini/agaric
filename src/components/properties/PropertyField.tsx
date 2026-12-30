@@ -34,7 +34,7 @@ export interface PropertyFieldProps {
    *. When omitted, no key-specific UI is rendered.
    */
   propKey?: string
-  /** Optional icon before the label. Without one the label is a raw key, set in mono. */
+  /** Optional icon before the label. */
   icon?: LucideIcon | undefined
   /** The property's name, shown as the row's label. */
   label: string
@@ -187,7 +187,7 @@ export function PropertyField({
 /** The width of every property row's name, so that their fields stand in one column. */
 export const PROPERTY_LABEL_WIDTH = 'w-28 shrink-0 coarse:w-22'
 
-/** A property row's name: muted text, with the built-in's icon or, for a raw key, in mono. */
+/** A property row's name: muted text, with the built-in's icon. */
 export function PropertyFieldLabel({
   icon: Icon,
   label,
@@ -198,11 +198,7 @@ export function PropertyFieldLabel({
   return (
     <span
       data-slot="property-label"
-      className={cn(
-        'flex items-center gap-1 text-xs text-muted-foreground',
-        PROPERTY_LABEL_WIDTH,
-        !Icon && 'font-mono',
-      )}
+      className={cn('flex items-center gap-1 text-xs text-muted-foreground', PROPERTY_LABEL_WIDTH)}
     >
       {Icon && <Icon className="h-3 w-3 shrink-0" />}
       <TruncatedText>{label}</TruncatedText>

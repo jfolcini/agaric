@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
+import { isComposingKey } from '@/lib/composing-key'
 import type { UiCopy } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 
@@ -84,7 +85,7 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
         }}
         onBlur={() => void commit()}
         onKeyDown={(e) => {
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          if (e.key !== 'Enter' || isComposingKey(e)) return
           e.preventDefault()
           void commit()
         }}

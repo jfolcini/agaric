@@ -6,8 +6,10 @@
 //! saved under its own key in one transaction. That row is the mark that the
 //! vault is converted, so a kill before the commit starts over and one after
 //! it has nothing left to do. The documents of the spaces stay in the database
-//! under their old keys, each folded into its snapshot, and nothing reads them
-//! again.
+//! under their old keys, each folded into its snapshot. Nothing reads them
+//! again, and the first later start that has opened the vault from its own
+//! document deletes them (`delete_space_docs`): never the start that
+//! converts, and no migration, which runs before a vault is converted.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -99,6 +101,24 @@ pub async fn convert_saved_docs(
         "loro: joined the documents of all spaces into one (#7901)",
     );
     Ok(true)
+}
+
+/// Delete the documents the spaces had, in a vault that has its own. Returns
+/// how many there were.
+///
+/// A vault without its own document keeps them: they are all it has. They have
+/// no `loro_doc_delta` rows, which the conversion folded into them.
+pub async fn delete_space_docs(pool: &SqlitePool) -> Result<u64, AppError> {
+    let vault = DocKey::vault();
+    let vault = vault.as_str();
+    let deleted = sqlx::query!(
+        "DELETE FROM loro_doc_state WHERE space_id != ?1 \
+         AND EXISTS (SELECT 1 FROM loro_doc_state WHERE space_id = ?1)",
+        vault,
+    )
+    .execute(pool)
+    .await?;
+    Ok(deleted.rows_affected())
 }
 
 /// What the rows lack of a document, and the blocks they have too many.
@@ -449,6 +469,24 @@ mod tests {
 
         assert!(!convert(&pool).await.unwrap(), "the second start");
         assert_eq!(kept(&pool, true).await, joined);
+    }
+
+    #[tokio::test]
+    async fn the_documents_of_the_spaces_go_once_the_vault_has_its_own_7967() {
+        let (pool, _dir) = vault().await;
+        let before = kept(&pool, false).await;
+        assert_eq!(before.len(), 3, "two documents, one with a row since");
+        assert_eq!(delete_space_docs(&pool).await.unwrap(), 0);
+        assert_eq!(kept(&pool, false).await, before, "they are all it has");
+
+        assert!(convert(&pool).await.unwrap());
+        let joined = kept(&pool, true).await;
+        assert_eq!(delete_space_docs(&pool).await.unwrap(), 2);
+
+        assert_eq!(kept(&pool, false).await, Vec::new());
+        assert_eq!(kept(&pool, true).await, joined, "its own, as it was");
+        assert_eq!(shown(&converted(&pool).await), everything());
+        assert_eq!(delete_space_docs(&pool).await.unwrap(), 0, "once");
     }
 
     #[tokio::test]

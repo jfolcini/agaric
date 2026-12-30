@@ -96,6 +96,8 @@ export const block: Record<string, string> = {
   'taskRow.done': 'Done: “{{text}}”',
   'taskRow.reopened': 'Open again: “{{text}}”',
   'taskRow.set': '{{text}}: {{state}}',
+  // One of the three above, for a repeating task: {{day}} is when it is back, as {{day}} below.
+  'taskRow.withNext': '{{message}}. Next: {{day}}',
   // The toasts after a task's date or priority changes there. {{day}} = "today", "tomorrow", or a
   // short date like "Thu, Dec 24"; {{priority}} = 1, 2 or 3.
   'taskRow.due': '“{{text}}” is due {{day}}',
@@ -123,13 +125,10 @@ export const block: Record<string, string> = {
   'taskRow.menuDueToday': 'Due today',
   'taskRow.menuPickDate': 'Pick a date…',
   'taskRow.menuCancel': 'Cancel task',
-  // The button at the end of an Overdue heading, and its toast.
+  // The button at the end of an Overdue heading, the arrow beside it, and the toast of a failure.
   'taskRow.moveToToday': 'Move to today',
-  'taskRow.movedToToday_one': '{{count}} task moved to today',
-  'taskRow.movedToToday_other': '{{count}} tasks moved to today',
-  'taskRow.repeatingNotMoved_one': '{{count}} repeating task not moved',
-  'taskRow.repeatingNotMoved_other': '{{count}} repeating tasks not moved',
-  'taskRow.moveToTodayFailed': 'Failed to move the tasks to today',
+  'taskRow.moveToOtherDay': 'Move to another day',
+  'taskRow.tasksMoveFailed': 'Failed to move the tasks',
   'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',
@@ -385,14 +384,14 @@ export const block: Record<string, string> = {
   'blockTree.setRepeatLimitFailed': 'Failed to set repeat limit',
 
   // Translators: Toasts while attaching a file to a block; {{filename}} = the file's name;
-  // {{type}} = its file type, e.g. "video/mp4"; {{size}} = its size, e.g. "72.4 MB".
+  // {{size}} = its size, e.g. "72.4 MB".
   // "drag & drop" = dragging the file onto the block.
   'blockTree.filePathReadFailed': 'Could not read file path \u2014 use drag & drop instead',
   'blockTree.attachingFileMessage': 'Attaching "{{filename}}"…',
   'blockTree.attachedFileMessage': 'Attached "{{filename}}"',
   'blockTree.attachFileFailed': 'Failed to attach file',
   'blockTree.attachmentTypeNotAllowed':
-    '{{type}} cannot be attached — allowed: images, audio, text, PDF, JSON, ZIP, TAR',
+    '{{filename}} cannot be attached. Images, audio, text, PDF, JSON, ZIP and tar files can.',
   'blockTree.attachmentTooLarge': 'File is {{size}} — max is 50 MB. Compress it and try again.',
 
   // Translators: Error toasts when deleting, merging or duplicating blocks fails. "Children" =

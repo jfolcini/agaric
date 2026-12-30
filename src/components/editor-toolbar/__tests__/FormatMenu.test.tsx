@@ -1,31 +1,10 @@
 /**
- * Tests for FormatMenu component.
- *
- * FormatMenu is the "Format" popover's content — reachable from the
- * always-visible toolbar WITHOUT a text selection, and (unlike
- * SelectionBubbleMenu) never gated on `useIsTouch`. It hosts only the inline
- * mark toggles (Bold/Italic/Code/Strike/Highlight/Underline).
- *
- * #3276 f3 found a real touch gap — an existing link's URL/label couldn't be
- * edited on a coarse pointer, since the only link UI lived inside
- * `SelectionBubbleMenu`, which `!isTouch` suppresses entirely. An earlier
- * version of this fix mounted the link button + `LinkEditPopover` HERE, but
- * that regressed `FormattingToolbar.test.tsx`'s pre-existing, deliberate
- * contract ("External Link still lives ONLY in the selection bubble — not in
- * the Format popover or the toolbar"). The gap is closed in
- * `SelectionBubbleMenu`'s `shouldShow` instead (see
- * `SelectionBubbleMenu.test.tsx`'s "#3276 f3" describe block) — FormatMenu
- * stays mark-toggles-only.
- *
- * Validates:
- *  - Renders the 6 mark toggles, ungated by touch detection.
- *  - Does NOT render an External Link button (that stays exclusive to
- *    SelectionBubbleMenu).
- *  - onPointerDown + preventDefault preserves editor focus.
- *  - canStrike=false disables only the strikethrough toggle.
+ * Tests for FormatMenu, the "Format" popover's content: the inline mark toggles, reachable from
+ * the toolbar without a selection and on touch, where it also has the Link button that the
+ * selection bubble keeps hidden there.
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -41,6 +20,7 @@ const mockEditorState = {
   code: false,
   strike: false,
   canStrike: true,
+  canHighlight: true,
   underline: false,
   highlight: false,
 }
@@ -49,13 +29,8 @@ vi.mock('@tiptap/react', () => ({
   useEditorState: () => mockEditorState,
 }))
 
-// FormatMenu must NOT consult useIsTouch at all (unlike SelectionBubbleMenu's
-// `!isTouch` gate) — mocking it to `true` and asserting the mark toggles
-// still render proves the popover isn't accidentally routed through the same
-// suppression.
-vi.mock('@/hooks/useIsTouch', () => ({
-  useIsTouch: () => true,
-}))
+const touch = vi.hoisted(() => ({ is: true }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch.is }))
 
 vi.mock('@/components/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -100,6 +75,7 @@ describe('FormatMenu', () => {
     mockEditorState.code = false
     mockEditorState.strike = false
     mockEditorState.canStrike = true
+    mockEditorState.canHighlight = true
     mockEditorState.underline = false
     mockEditorState.highlight = false
     mockGetAttributes.mockReturnValue({})
@@ -108,7 +84,7 @@ describe('FormatMenu', () => {
   })
 
   it('renders the 6 mark toggles reachable without a selection, ungated by touch', () => {
-    render(<FormatMenu editor={makeEditor()} />)
+    render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
     for (const key of [
       'toolbar.bold',
       'toolbar.italic',
@@ -128,7 +104,7 @@ describe('FormatMenu', () => {
     ['toolbar.underline', 'Ctrl+U'],
     ['toolbar.code', 'Ctrl+Shift+K'],
   ])('the %s toggle is an IconButton whose tooltip shows the name, then %s', (label, keys) => {
-    render(<FormatMenu editor={makeEditor()} />)
+    render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
     const btn = screen.getByRole('button', { name: t(label) })
     expect(btn).toHaveAttribute('data-slot', 'icon-button')
     const tip = btn.nextElementSibling as HTMLElement
@@ -137,22 +113,39 @@ describe('FormatMenu', () => {
     expect(tip.querySelector('kbd')).toHaveTextContent(keys)
   })
 
-  // The touch-reachable link affordance lives in
-  // SelectionBubbleMenu instead; FormatMenu must never expose it, matching
-  // FormattingToolbar.test.tsx's contract.
   it('has no a11y violations', async () => {
-    const { container } = render(<FormatMenu editor={makeEditor()} />)
+    const { container } = render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('does not render an External Link button', () => {
-    render(<FormatMenu editor={makeEditor()} />)
+  it('on touch, Link closes the popover and opens the link one at the selection', () => {
+    const dom = document.createElement('div')
+    const opened = vi.fn()
+    dom.addEventListener('open-link-popover', (e) => opened((e as CustomEvent).detail))
+    const onClose = vi.fn()
+    const editor = {
+      ...(makeEditor() as object),
+      view: { dom },
+      state: { selection: { from: 2, to: 6 } },
+    } as never
+    render(<FormatMenu editor={editor} onClose={onClose} />)
+
+    fireEvent.click(screen.getByRole('button', { name: t('toolbar.link') }))
+
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(opened).toHaveBeenCalledExactlyOnceWith({ from: 2, to: 6 })
+  })
+
+  it('without touch there is no Link button: the selection bubble has it', () => {
+    touch.is = false
+    render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
     expect(screen.queryByRole('button', { name: t('toolbar.link') })).toBeNull()
+    touch.is = true
   })
 
   it('reflects active marks via aria-pressed', () => {
     mockEditorState.bold = true
-    render(<FormatMenu editor={makeEditor()} />)
+    render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
     expect(screen.getByRole('button', { name: t('toolbar.bold') })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -163,19 +156,21 @@ describe('FormatMenu', () => {
     )
   })
 
-  // Strike is excluded from the mark set inside inline `code` /
-  // `codeBlock`; the toggle greys out there instead of acting as a no-op.
-  it('disables only strikethrough when canStrike is false', () => {
+  it('disables what the selection cannot take', () => {
     mockEditorState.canStrike = false
-    render(<FormatMenu editor={makeEditor()} />)
-    expect(screen.getByRole('button', { name: t('toolbar.strikethrough') })).toBeDisabled()
-    for (const key of ['toolbar.bold', 'toolbar.italic', 'toolbar.code', 'toolbar.highlight']) {
+    mockEditorState.canHighlight = false
+    render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
+    for (const key of ['toolbar.strikethrough', 'toolbar.highlight']) {
+      expect(screen.getByRole('button', { name: t(key) })).toBeDisabled()
+    }
+    for (const swatch of screen.getAllByRole('radio')) expect(swatch).toBeDisabled()
+    for (const key of ['toolbar.bold', 'toolbar.italic', 'toolbar.code']) {
       expect(screen.getByRole('button', { name: t(key) })).not.toBeDisabled()
     }
   })
 
   it('prevents default on pointerdown to preserve editor focus', () => {
-    render(<FormatMenu editor={makeEditor()} />)
+    render(<FormatMenu editor={makeEditor()} onClose={vi.fn()} />)
     const btn = screen.getByRole('button', { name: t('toolbar.bold') })
     const event = new PointerEvent('pointerdown', { bubbles: true, cancelable: true })
     const prevented = !btn.dispatchEvent(event)

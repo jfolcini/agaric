@@ -26,8 +26,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import { useCustomCss } from '@/hooks/useCustomCss'
 import { type FontSize, useFontSize } from '@/hooks/useFontSize'
 import { type MotionPreference, useMotionPreference } from '@/hooks/useMotionPreference'
@@ -210,28 +210,14 @@ export function AppearanceTab(): React.ReactElement {
             a broken sheet is applied; `agaric://settings/safe-mode` is the way
             back when the sheet hides Settings too. */}
           <div className="space-y-2">
-            <SettingRow
+            <ToggleRow
+              id="custom-css-enabled"
               label={t('settings.customCssLabel')}
-              controlId="custom-css-enabled"
               description={t('settings.customCssHelp')}
               info={t('settings.customCssInfo')}
-            >
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void openUrl(CUSTOM_CSS_DOCS_URL)}
-                >
-                  {t('settings.customCssDocs')}
-                </Button>
-                <Switch
-                  id="custom-css-enabled"
-                  aria-describedby={settingDescriptionId('custom-css-enabled')}
-                  checked={customCss.enabled}
-                  onCheckedChange={customCss.setEnabled}
-                />
-              </div>
-            </SettingRow>
+              checked={customCss.enabled}
+              onCheckedChange={customCss.setEnabled}
+            />
             <Textarea
               aria-label={t('settings.customCssTextLabel')}
               className="font-mono"
@@ -241,6 +227,9 @@ export function AppearanceTab(): React.ReactElement {
               onChange={(e) => customCss.setCss(e.target.value)}
               placeholder=":root { --background: oklch(0.97 0.02 85); }"
             />
+            <Button variant="outline" size="sm" onClick={() => void openUrl(CUSTOM_CSS_DOCS_URL)}>
+              {t('settings.customCssDocs')}
+            </Button>
           </div>
         </CardContent>
       </Card>

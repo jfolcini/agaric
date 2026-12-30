@@ -418,9 +418,9 @@ async fn live_draft_block_ids(
     if drafts.is_empty() {
         return Ok(HashSet::new());
     }
-    const CHUNK: usize = MAX_SQL_PARAMS - 1;
+    let chunk = agaric_store::pagination::or_lowered(MAX_SQL_PARAMS - 1);
     let mut acc: HashSet<String> = HashSet::new();
-    for chunk in drafts.chunks(CHUNK) {
+    for chunk in drafts.chunks(chunk) {
         let placeholders = vec!["?"; chunk.len()].join(",");
         let sql =
             format!("SELECT id FROM blocks WHERE id IN ({placeholders}) AND deleted_at IS NULL");

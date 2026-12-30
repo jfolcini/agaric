@@ -112,7 +112,6 @@
   /* Task checkbox state colors */
   --task-done: oklch(0.55 0.18 149);
   --task-doing: oklch(0.62 0.21 260);
-  --task-cancelled: oklch(0.6 0.012 70);
   --task-custom: oklch(0.67 0.18 53);
   /* Highlight/search */
   --highlight: oklch(0.95 0.13 102);
@@ -150,9 +149,16 @@
   --accent-slate: oklch(0.55 0.04 257);
   --accent-orange: oklch(0.7 0.18 50);
   --accent-current: var(--primary);
+  /* How far below the middle of the line a bullet's dot, the checkbox, the grip and the
+   * chevron stand: Literata's letters sit lower on their line than the other faces'. */
+  --marker-drop: 0px;
+  /* How far the middle of Literata's capitals is under the middle of its line. */
+  --literata-marker-drop: calc(var(--agaric-font-size, 1rem) * 0.09);
   /* What a tag's text mixes its colour towards (`tagColorStyle`): the pole, not
    * the theme's text, which in the Solarized themes is too soft to carry it. */
   --tag-ink: black;
+  /* And the least lightness it ends at: near-black stays too dark halfway to white. */
+  --tag-lightness: 0;
   /* Elevation tier values (#1098) — light theme. Each tier pairs a tight
    * contact shadow with a wider ambient one, tinted toward the warm
    * foreground rather than pure black, so surfaces lift softly instead of
@@ -200,6 +206,7 @@
   --priority-normal-foreground: var(--chip-foreground);
   --sidebar-foreground: var(--foreground);
   --sidebar-accent-foreground: var(--accent-foreground);
+  --task-cancelled: var(--muted-foreground);
 }
 
 /* ── Agaric dark theme ─────────────────────────────────────────────── */
@@ -286,7 +293,6 @@
   /* White fell under 3:1 on the lifted greens of Dark, Dracula and One Dark Pro (#6528). */
   --task-done-foreground: oklch(0.2 0.006 70);
   --task-doing: oklch(0.7 0.18 260);
-  --task-cancelled: oklch(0.55 0.012 70);
   --task-custom: oklch(0.7 0.18 53);
   /* Highlight/search: a dark wash under light text, not a bright sticker under
    * black (#7040). Inherited by every dark theme, text included. */
@@ -318,6 +324,7 @@
   --accent-orange: oklch(0.76 0.18 50);
   --accent-current: var(--primary);
   --tag-ink: white;
+  --tag-lightness: 0.75;
   /* Elevation tier values (#1098) — dark theme. A 10%-black shadow vanishes
    * on a near-black ground, so dark tiers run much denser, and the floating
    * and overlay tiers add a 1px inset top highlight: the lit edge is what
@@ -409,7 +416,6 @@
   /* Task checkbox state colors */
   --task-done: oklch(0.63 0.16 125);
   --task-doing: oklch(0.61 0.13 235);
-  --task-cancelled: oklch(0.62 0.01 200);
   --task-custom: oklch(0.6 0.19 40);
   /* Highlight/search */
   --highlight: oklch(0.9 0.14 85);
@@ -433,7 +439,7 @@
    * sits below --muted (base02, L 0.3). */
   --card: oklch(0.27 0.04 210);
   --popover: oklch(0.27 0.04 210);
-  --primary: oklch(0.61 0.13 235); /* blue */
+  --primary: oklch(0.65 0.13 235); /* blue, lifted to read as a link button on a dialog */
   --primary-foreground: oklch(0.22 0.04 210);
   --secondary-foreground: oklch(0.83 0.01 195);
   --muted: oklch(0.3 0.04 210);
@@ -498,7 +504,6 @@
   /* Task checkbox state colors */
   --task-done: oklch(0.63 0.16 125);
   --task-doing: oklch(0.65 0.13 235);
-  --task-cancelled: oklch(0.55 0.02 200);
   --task-custom: oklch(0.65 0.19 40);
   /* Block reference chip */
   --block-ref: oklch(0.32 0.06 295);
@@ -595,7 +600,6 @@
   /* Task checkbox state colors */
   --task-done: oklch(0.87 0.23 145);
   --task-doing: oklch(0.72 0.18 295);
-  --task-cancelled: oklch(0.52 0.09 275);
   --task-custom: oklch(0.82 0.12 70);
   /* Block reference chip */
   --block-ref: oklch(0.37 0.08 335);
@@ -621,11 +625,9 @@
   --primary-foreground: oklch(0.29 0.02 260);
   --secondary-foreground: oklch(0.86 0.02 255);
   --muted: oklch(0.35 0.02 260);
-  /* 0.65 → 0.73: on the lifted --popover (L 0.33) 0.65 was 3.8:1, and 0.70
-   * left it 4.2:1 on --muted and 4.2:1 on --accent; 0.73 clears 4.5:1 on every
-   * surface it sits on (#6160). */
-  --muted-foreground: oklch(0.73 0.02 260);
-  --accent: oklch(0.35 0.05 235);
+  /* Clears 4.5:1 on every surface it sits on, --accent the lightest (#6160). */
+  --muted-foreground: oklch(0.75 0.02 260);
+  --accent: oklch(0.37 0.05 235);
   --accent-foreground: oklch(0.78 0.12 235);
   /* Red, a lightness step above the inherited brand red (#7040). */
   --destructive: oklch(0.76 0.14 22);
@@ -680,7 +682,6 @@
   /* Task checkbox state colors */
   --task-done: oklch(0.77 0.13 135);
   --task-doing: oklch(0.73 0.13 235);
-  --task-cancelled: oklch(0.52 0.02 260);
   --task-custom: oklch(0.72 0.11 60);
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);

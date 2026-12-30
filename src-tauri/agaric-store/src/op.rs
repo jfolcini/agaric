@@ -665,6 +665,9 @@ pub struct UndoResult {
     pub reversed_op_type: String,
     /// The block the reverse op names ([`OpPayload::block_id`]), whose text the toast shows.
     pub block_id: Option<String>,
+    /// The property the reverse op sets or deletes ([`OpPayload::property_key`]), so the toast
+    /// can say that a date or a tick was undone.
+    pub property_key: Option<String>,
     /// The newly appended reverse op.
     pub new_op_ref: OpRef,
     /// The op_type of the newly appended op.
@@ -766,6 +769,15 @@ impl OpPayload {
             OpPayload::RenamePropertyKey(p) => Some(p.space_id.as_str()),
             OpPayload::RewriteProperties(p) => Some(p.space_id.as_str()),
             OpPayload::RenamePropertyOption(p) => Some(p.space_id.as_str()),
+        }
+    }
+
+    /// The property a set or a delete of one is of; `None` for every other op.
+    pub fn property_key(&self) -> Option<&str> {
+        match self {
+            OpPayload::SetProperty(p) => Some(p.key.as_str()),
+            OpPayload::DeleteProperty(p) => Some(p.key.as_str()),
+            _ => None,
         }
     }
 

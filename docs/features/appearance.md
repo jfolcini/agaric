@@ -4,7 +4,7 @@ How notes look: the theme, the look, an accent colour, the note typeface, the te
 The settings under Settings › Appearance are per device and never sync.
 *Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 Solarized, Dracula and One Dark Pro bring their own colours for code too.
-When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
+When the system asks for more contrast, every theme raises its text and border contrast, the hovered row shows more strongly and the open page has a line around its row in the sidebar; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
 Both are drawn on the Plain look.
 *Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* (desktop) offers Instant, Fast and Default.
 
@@ -51,13 +51,13 @@ Literata covers Latin, Greek and Cyrillic, Hyperlegible and Bricolage Grotesque 
 ## Note text size and headings
 
 *Note text size* (Small, Medium, Large: 14, 16 or 18 px) sets the size of your notes' text.
-Headings scale with it and stay larger than body text at every size; on a narrow window they step down a little.
+Headings scale with it, and the first three levels stay larger than body text at every size; on a narrow window they step down a little.
 Tables, code blocks and a block's chips (dates, priority, properties) are a step smaller than body text and scale with it too.
 Block text shown in lists (the agenda, search results, references, history, trash, query results), embedded blocks and reference peeks scales the same way.
 The rest of the interface, page names in the sidebar, tabs and breadcrumbs included, keeps its size: use *Zoom* for that.
 
 *Zoom* (desktop only, 50% to 250%) scales the whole interface, sidebar, menus and dialogs included, and the layout reflows rather than magnifies.
-`Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable).
+`Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable), and a message says the new level, with *Reset* back to 100%.
 Note text size applies on top of it.
 Android has no Zoom; whether the app follows the system font size there is not yet checked.
 
@@ -84,7 +84,7 @@ Printing is checked on Linux only so far: on macOS and Windows the print dialog 
 ## Custom CSS
 
 Settings › Appearance › *Custom CSS* takes a stylesheet of your own, applied after the app's own as you type, so your rule wins a tie.
-The switch beside it turns it off without losing it, and its *Token reference* button opens this page.
+The switch beside it turns it off without losing it, and the *Token reference* button under the field opens this page.
 If a stylesheet hides the app, open `agaric://settings/safe-mode`: it turns the switch off and opens Settings › Appearance, with the stylesheet kept for you to fix.
 That link does not work on Android yet ([agent-access.md](agent-access.md#agaric-deep-links)).
 A remote `@import` or web font does not load (the app's content security policy blocks both); a font installed on the device, or embedded as a `data:` URL, does.

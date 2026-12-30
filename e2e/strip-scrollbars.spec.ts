@@ -54,7 +54,7 @@ test("Agenda's card ends where the View button does @journal", async ({ page }) 
   expect(await card.evaluate(right)).toBe(await view.evaluate(right))
 
   // A row is as wide as the card, so a focused one draws its ring inside itself.
-  await card.getByRole('button', { name: 'Move to today' }).focus()
+  await card.getByRole('button', { name: 'Move to another day' }).focus()
   await page.keyboard.press('Tab')
   const row = card.getByTestId('agenda-results-item').first()
   await expect(row).toBeFocused()

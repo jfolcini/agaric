@@ -8,10 +8,8 @@ import {
   activePopover,
   activeSheet,
   chooseSelectOption,
-  clearConsoleErrors,
   expect,
   focusBlock,
-  getConsoleErrors,
   ipc,
   navigateToView,
   openPage,
@@ -232,10 +230,10 @@ test.describe('Properties the drawer creates and leaves out @editor @pages', () 
     let sheet = await openDrawer(page)
     await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
     const picker = activePopover(page)
-    await picker.getByLabel('Search definitions').fill('mileage')
+    await picker.getByLabel('Find or create a property').fill('mileage')
     await picker.getByRole('button', { name: /^Create "mileage"/ }).click()
     await chooseSelectOption(page, 'Value type', 'number')
-    await picker.getByRole('button', { name: 'Create definition', exact: true }).click()
+    await picker.getByRole('button', { name: 'Create property', exact: true }).click()
 
     const field = sheet.getByTestId('property-value-input-mileage')
     await field.fill('42')
@@ -347,7 +345,7 @@ test.describe('Property definitions view @editor', () => {
     await expect(settingsPanel.locator('li', { hasText: 'context' })).toBeVisible()
     await expect(settingsPanel.locator('li', { hasText: 'project' })).toBeVisible()
     await expect(settingsPanel.locator('li', { hasText: 'context' })).toContainText('text')
-    await expect(settingsPanel.locator('li', { hasText: 'project' })).toContainText('select')
+    await expect(settingsPanel.locator('li', { hasText: 'project' })).toContainText('choice')
   })
 
   test('search filters property definitions by key', async ({ page }) => {
@@ -411,7 +409,7 @@ test.describe('Property definitions view @editor', () => {
     const settingsPanel = page.locator('[data-testid="settings-panel-properties"]')
     await settingsPanel.getByLabel('Property key').fill('size')
     await settingsPanel.getByRole('combobox', { name: 'Type' }).click()
-    await page.getByRole('option', { name: 'select', exact: true }).click()
+    await page.getByRole('option', { name: 'choice', exact: true }).click()
     const create = settingsPanel.getByRole('button', { name: 'Create' })
     await expect(create).toBeDisabled()
 
@@ -420,7 +418,7 @@ test.describe('Property definitions view @editor', () => {
       .fill('small, large')
     await create.click()
 
-    await expect(settingsPanel.locator('ul > li', { hasText: 'Size' })).toContainText('select')
+    await expect(settingsPanel.locator('ul > li', { hasText: 'Size' })).toContainText('choice')
     expect(await storedDefinition(page, 'size')).toMatchObject({
       value_type: 'select',
       options: '["small","large"]',
@@ -486,11 +484,11 @@ test.describe('Property definitions view @editor', () => {
     const properties = await openPagePropertiesFromMenu(page)
     await properties.getByRole('button', { name: 'Add property', exact: true }).click()
     const picker = activePopover(page)
-    await picker.getByRole('textbox', { name: 'Search definitions' }).fill('size')
+    await picker.getByRole('textbox', { name: 'Find or create a property' }).fill('size')
     await picker.getByRole('button', { name: /^Create "size"/ }).click()
     await picker.getByRole('combobox', { name: 'Value type' }).click()
-    await page.getByRole('option', { name: 'select', exact: true }).click()
-    const create = picker.getByRole('button', { name: 'Create definition', exact: true })
+    await page.getByRole('option', { name: 'choice', exact: true }).click()
+    const create = picker.getByRole('button', { name: 'Create property', exact: true })
     await expect(create).toBeDisabled()
 
     await picker
@@ -585,7 +583,7 @@ test.describe('Property definitions view @editor', () => {
 // ===========================================================================
 
 test.describe('Per-space property definitions @editor @spaces @settings', () => {
-  const DEFINITIONS_IN = 'Definitions in'
+  const DEFINITIONS_IN = 'Properties in'
 
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -608,7 +606,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
     await expect(row('context')).toBeVisible()
 
     await chooseSelectOption(page, DEFINITIONS_IN, 'Work')
-    await expect(row('status')).toContainText('select')
+    await expect(row('status')).toContainText('choice')
     await expect(row('context')).toHaveCount(0)
 
     await chooseSelectOption(page, DEFINITIONS_IN, 'Personal')
@@ -696,7 +694,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
     await navigateToView(page, 'Journal')
     const panel = await openPropertiesSettings(page)
     await chooseSelectOption(page, DEFINITIONS_IN, 'Work')
-    await expect(panel.locator('ul > li', { hasText: 'project' })).toContainText('select')
+    await expect(panel.locator('ul > li', { hasText: 'project' })).toContainText('choice')
   })
 })
 
@@ -718,7 +716,9 @@ test.describe('Property definitions view usage count @editor @settings', () => {
     return page.getByTestId('settings-panel-properties')
   }
 
-  test('counts live uses, and a trashed one still blocks the delete', async ({ page }) => {
+  test('counts live uses, and says how many blocks keep it from being deleted', async ({
+    page,
+  }) => {
     let panel = await openPropertiesSettings(page)
     await panel.getByLabel('Property key').fill('stage')
     await panel.getByRole('button', { name: 'Create', exact: true }).click()
@@ -741,22 +741,9 @@ test.describe('Property definitions view usage count @editor @settings', () => {
     )
       .getByRole('button', { name: 'Delete property', exact: true })
       .click()
-    await activeAlertDialog(page)
-      .getByRole('button', { name: 'Delete property', exact: true })
-      .click()
-    await expect(
-      page.getByText(
-        /^Can't delete 'stage': 2 block\(s\) still use it\. .* Blocks in the Trash count too/,
-      ),
-    ).toBeVisible()
-    // The refusal is a deliberate `logger.error`; take it out of the global console gate.
-    expect(getConsoleErrors(page).some((error) => error.includes('property.errorDelete'))).toBe(
-      true,
-    )
-    clearConsoleErrors(page)
-    await navigateToView(page, 'Journal')
-    panel = await openPropertiesSettings(page)
-    await expect(panel.getByTestId('property-usage-stage')).toHaveText('1 use')
+    const inUse = page.getByRole('dialog', { name: '“Stage” is in use' })
+    await expect(inUse).toContainText('1 block has it.')
+    await expect(inUse).toContainText('Blocks in the Trash count too.')
   })
 })
 
