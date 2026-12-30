@@ -1,5 +1,6 @@
-//! One command that writes a thousand blocks, and what its derived rows look
-//! like once the materializer says it has settled.
+//! One command that writes more blocks than the background queue holds tasks,
+//! and what its derived rows look like once the materializer says it has
+//! settled.
 //!
 //! Each test runs on the app's split pools (two writers, `init_pools`): the
 //! contention a large fan-out causes is on that pool, and the single test
@@ -10,10 +11,9 @@ use agaric_lib::db::init_pools;
 use std::sync::atomic::Ordering;
 use tempfile::TempDir;
 
-/// The report's batch: past the background queue's capacity. Each case drains
-/// what its writes queue, which grows with the batch, so it stays well under
-/// `MAX_BATCH_BLOCK_IDS`.
-const BATCH: usize = 1000;
+/// As long as the background queue of a [`vault`] is, where the report's
+/// thousand blocks were as many as the app's own holds.
+const BATCH: usize = 100;
 
 struct Vault {
     write: SqlitePool,
@@ -23,7 +23,12 @@ struct Vault {
     _dir: TempDir,
 }
 
+/// A vault whose background queue holds [`BATCH`] tasks.
 async fn vault() -> Vault {
+    pagination::with_lowered_cap(BATCH, new_vault()).await
+}
+
+async fn new_vault() -> Vault {
     let dir = TempDir::new().unwrap();
     let pools = init_pools(&dir.path().join("notes.db")).await.unwrap();
     let mat = Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
@@ -112,10 +117,10 @@ fn all_derived(n: i64, dated: i64) -> Derived {
     }
 }
 
-/// The report's first case: one `create_blocks_batch` of a thousand blocks,
+/// The report's first case: one `create_blocks_batch` as long as the queue,
 /// then one `set_property_batch` dating every block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_batch_of_a_thousand_then_a_date_on_each_is_whole_once_settled() {
+async fn a_batch_then_a_date_on_each_is_whole_once_settled() {
     let vault = vault().await;
     let specs = (0..BATCH)
         .map(|i| content_spec(&vault.page, format!("batch block {i}")))
@@ -135,22 +140,22 @@ async fn a_batch_of_a_thousand_then_a_date_on_each_is_whole_once_settled() {
     )
     .await
     .unwrap();
-    assert_eq!(updated, 1000, "every block of the batch took the date");
+    assert_eq!(updated, 100, "every block of the batch took the date");
 
     settle(&vault.mat).await;
 
     assert_eq!(
         derived(&vault, &ids).await,
-        all_derived(1000, 1000),
+        all_derived(100, 100),
         "a settled queue owes the batch nothing"
     );
 }
 
-/// The report's import: a thousand dated tasks in one Markdown file.
+/// The report's import: dated tasks in one Markdown file.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_import_of_a_thousand_dated_tasks_is_whole_once_settled() {
+async fn an_import_of_dated_tasks_is_whole_once_settled() {
     let vault = vault().await;
-    let md: String = (0..1000)
+    let md: String = (0..BATCH)
         .map(|i| format!("- imported task {i}\n  due_date:: 2026-01-20\n"))
         .collect();
     let result = import_markdown_inner(
@@ -159,13 +164,13 @@ async fn an_import_of_a_thousand_dated_tasks_is_whole_once_settled() {
         &vault.mat,
         vault._dir.path(),
         md,
-        Some("Thousand tasks.md".into()),
+        Some("Tasks.md".into()),
         TEST_SPACE_ID.into(),
         None,
     )
     .await
     .unwrap();
-    assert_eq!(result.blocks_created, 1000, "the import made every task");
+    assert_eq!(result.blocks_created, 100, "the import made every task");
 
     settle(&vault.mat).await;
 
@@ -175,18 +180,18 @@ async fn an_import_of_a_thousand_dated_tasks_is_whole_once_settled() {
     .fetch_all(&vault.read)
     .await
     .unwrap();
-    assert_eq!(ids.len(), 1000, "the fixture's blocks are the import's");
+    assert_eq!(ids.len(), 100, "the fixture's blocks are the import's");
     assert_eq!(
         derived(&vault, &ids).await,
-        all_derived(1000, 1000),
+        all_derived(100, 100),
         "a settled queue owes the import nothing"
     );
 }
 
-/// Replace across a thousand blocks: one `edit_blocks_batch` rewriting every
+/// Replace across a batch: one `edit_blocks_batch` rewriting every
 /// block, after which search finds the new text in each and the old in none.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_replace_across_a_thousand_blocks_is_searchable_once_settled() {
+async fn a_replace_across_a_batch_is_searchable_once_settled() {
     let vault = vault().await;
     let specs = (0..BATCH)
         .map(|i| content_spec(&vault.page, format!("heron sighting {i}")))
@@ -230,7 +235,7 @@ async fn a_replace_across_a_thousand_blocks_is_searchable_once_settled() {
             matching("heron").await,
             vault.mat.metrics().bg_dropped.load(Ordering::Relaxed) - shed_by_fixture,
         ),
-        (1000, 0, 0),
+        (100, 0, 0),
         "the index holds the replaced text of every block, the old text of none, \
          and the replace shed nothing"
     );
@@ -253,7 +258,7 @@ async fn a_replace_across_a_thousand_blocks_is_searchable_once_settled() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "measurement harness; run by the weekly bench-perf-gates lane"]
 async fn measure_dated_batches_back_to_back() {
-    let vault = vault().await;
+    let vault = new_vault().await;
     let mut ids = Vec::new();
     let mut commit_ms = Vec::new();
     let mut refused = Vec::new();

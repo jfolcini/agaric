@@ -146,6 +146,11 @@ export const editor: Record<string, string> = {
   'meeting.summaryAsFile': 'Attach a file',
   'meeting.summaryTextLabel': 'Summary text',
   'meeting.summaryFileLabel': 'Summary file',
+  // Translators: buttons that open the system's file chooser; the "X" beside a chosen file.
+  'meeting.chooseAudio': 'Choose audio…',
+  'meeting.chooseTranscript': 'Choose transcript…',
+  'meeting.chooseSummary': 'Choose summary…',
+  'meeting.removeFile': 'Remove {{filename}}',
   'meeting.create': 'Create meeting',
   // Translators: Toast after creating a meeting; {{title}} = the new page's name, like
   // "Meeting 2026-11-18".
@@ -193,12 +198,10 @@ export const editor: Record<string, string> = {
   // Translators: inserting a template (a page whose blocks are copied in) with the /template
   // command. Toasts, except templatePicker (name of the popup list of templates) and
   // manageTemplates (its last row). templateLoadFailed also shows in the Templates view.
-  // Translators: "template" and "true" are a property name and value typed as is: keep them in
-  // English.
+  // Translators: "Use as template" is pageHeader.saveAsTemplate, word for word.
   'slash.noTemplates':
-    'No templates found. To create one: make a page, open its properties (click the page title area), and add a "template" property set to "true".',
+    'No templates in this space yet. In a page’s menu (⋮), choose Use as template.',
   'slash.templateLoadFailed': 'Failed to load templates',
-  'slash.templateInserted': 'Template inserted',
   'slash.templateInsertFailed': 'Failed to insert template',
   'slash.templatePicker': 'Select template',
   // Translators: last row of the /template picker; opens the Templates view.
@@ -392,9 +395,10 @@ export const editor: Record<string, string> = {
   'editor.brokenRefTooltip': 'Broken ref — target block deleted',
 
   // Translators: footnote numbers in a block's text. footnoteLink = aria-label of the number,
-  // {{number}} = 1, 2, 3…; footnoteMissing = what a tap on a number whose text no block gives shows.
+  // {{number}} = 1, 2, 3…; footnoteBackLink = the same at the note itself; footnoteMissing = what a tap on a number whose text no block gives shows.
   // A footnote reference `[^label]`, shown as its number on the page.
   'editor.footnoteLink': 'Footnote {{number}}',
+  'editor.footnoteBackLink': 'Back to where footnote {{number}} is used',
   'editor.footnoteMissing': 'No block on this page defines this footnote',
 
   // Translators: errors about a block's attached files (toasts), and rename = aria-label of the
@@ -536,9 +540,11 @@ export const editor: Record<string, string> = {
   // Translators: Mermaid diagrams (drawn from text in a "mermaid" code block). label = aria-label
   // of the drawn diagram and the full-screen viewer's title; editSource and showDiagram = the
   // toggle button on a diagram while editing; empty = message in an empty diagram.
-  // Translators: error = heading followed by ": " and a technical message; no colon at the end.
+  // Translators: error and errorOnLine = title of a message, above what the diagram language says;
+  // {{line}} = the line of the diagram's text the mistake is on.
   'mermaid.loading': 'Rendering diagram…',
-  'mermaid.error': 'Diagram error',
+  'mermaid.error': 'This diagram has a mistake',
+  'mermaid.errorOnLine': 'This diagram has a mistake on line {{line}}',
   'mermaid.label': 'Mermaid diagram',
   'mermaid.editSource': 'Edit source',
   'mermaid.showDiagram': 'Show diagram',
@@ -597,8 +603,8 @@ export const editor: Record<string, string> = {
   // Translators: example web address in the field; keep it as is.
   'linkEdit.urlPlaceholder': 'https://...',
 
-  // Translators: an attached image under a block's text. toggleResizeToolbar = its aria-label
-  // (Enter shows its size toolbar); saveFailed = toast.
+  // Translators: an attached image under a block's text. toggleResizeToolbar = the button on it
+  // that opens its size toolbar on touch; saveFailed = toast.
   'attachment.toggleResizeToolbar': 'Toggle resize toolbar',
   // Inline drag-to-resize corner handle.
   'imageResize.saveFailed': 'Could not save image size',

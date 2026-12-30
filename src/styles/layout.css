@@ -478,3 +478,11 @@
     }
   }
 }
+
+/* A hairline at the foot of a list that goes on below: the first layer scrolls with the list, and
+   its end covers the second, which stands still. */
+.goes-on-below {
+  background:
+    linear-gradient(var(--sidebar), var(--sidebar)) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--sidebar-border), var(--sidebar-border)) bottom / 100% 1px no-repeat scroll;
+}

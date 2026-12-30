@@ -1700,8 +1700,7 @@ mod tests {
     /// (the space set is an atomic cut of the map), and every exported
     /// snapshot is internally consistent — it imports cleanly into a
     /// fresh engine and contains its space's seed block.
-    #[test]
-    fn snapshot_all_engines_during_concurrent_writes_2205() {
+    fn snapshot_all_engines_during_concurrent_writes_2205(part: agaric_store::test_support::Part) {
         use std::sync::Barrier;
         use std::thread;
 
@@ -1712,7 +1711,7 @@ mod tests {
 
         // New documents each pass: one set, written to through all the passes,
         // outgrows the exports on an idle box and the test never ends.
-        for _ in 0..20 {
+        for _ in part.of(0..20) {
             let r = LoroEngineRegistry::new();
             for (space, seed) in [(&a, "SEED_A"), (&b, "SEED_B")] {
                 let mut g = r.for_doc(space, "device-1").expect("seed");
@@ -1772,6 +1771,10 @@ mod tests {
             seen.sort();
             assert_eq!(seen, vec![SPACE_A.to_string(), SPACE_B.to_string()]);
         }
+    }
+    agaric_store::in_parts! {
+        snapshot_all_engines_during_concurrent_writes_2205:
+            part_0 part_1 part_2 part_3
     }
 
     /// `clear` during an in-flight `for_doc` operation:

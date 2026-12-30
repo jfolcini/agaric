@@ -149,59 +149,59 @@ describe('extractFileInfo', () => {
 
 describe('isAttachmentAllowed', () => {
   it('accepts image/* subtypes', () => {
-    expect(isAttachmentAllowed('image/png', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('image/jpeg', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('image/svg+xml', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'image/png', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'image/jpeg', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'image/svg+xml', 1024)).toEqual({ ok: true })
   })
 
   it('accepts text/* subtypes', () => {
-    expect(isAttachmentAllowed('text/plain', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('text/markdown', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'text/plain', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'text/markdown', 1024)).toEqual({ ok: true })
   })
 
   it('accepts audio/* subtypes', () => {
-    expect(isAttachmentAllowed('audio/mpeg', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('audio/webm', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'audio/mpeg', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'audio/webm', 1024)).toEqual({ ok: true })
   })
 
   it('accepts the exact application allow-list', () => {
-    expect(isAttachmentAllowed('application/pdf', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('application/json', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('application/zip', 1024)).toEqual({ ok: true })
-    expect(isAttachmentAllowed('application/x-tar', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'application/pdf', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'application/json', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'application/zip', 1024)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'application/x-tar', 1024)).toEqual({ ok: true })
   })
 
   it('rejects disallowed MIME types with a reason', () => {
-    const result = isAttachmentAllowed('application/octet-stream', 1024)
+    const result = isAttachmentAllowed('file', 'application/octet-stream', 1024)
     expect(result.ok).toBe(false)
     expect(result).toEqual({
       ok: false,
       reason: 'blockTree.attachmentTypeNotAllowed',
-      i18nContext: { type: 'application/octet-stream' },
+      i18nContext: { filename: 'file' },
     })
   })
 
   it('rejects other disallowed application subtypes', () => {
-    expect(isAttachmentAllowed('application/x-msdownload', 1024).ok).toBe(false)
-    expect(isAttachmentAllowed('video/mp4', 1024).ok).toBe(false)
+    expect(isAttachmentAllowed('file', 'application/x-msdownload', 1024).ok).toBe(false)
+    expect(isAttachmentAllowed('file', 'video/mp4', 1024).ok).toBe(false)
   })
 
   it('accepts a file exactly at the size cap', () => {
-    expect(isAttachmentAllowed('image/png', MAX_ATTACHMENT_BYTES)).toEqual({ ok: true })
+    expect(isAttachmentAllowed('file', 'image/png', MAX_ATTACHMENT_BYTES)).toEqual({ ok: true })
   })
 
   it('rejects oversize files (over 50 MB) with a reason', () => {
-    const result = isAttachmentAllowed('image/png', MAX_ATTACHMENT_BYTES + 1)
+    const result = isAttachmentAllowed('file', 'image/png', MAX_ATTACHMENT_BYTES + 1)
     expect(result).toMatchObject({ ok: false, reason: 'blockTree.attachmentTooLarge' })
     if (!result.ok) expect(result.i18nContext['size']).toMatch(/MB$/)
   })
 
   it('checks MIME before size (disallowed + oversize reports type reason)', () => {
-    const result = isAttachmentAllowed('video/mp4', MAX_ATTACHMENT_BYTES + 1)
+    const result = isAttachmentAllowed('file', 'video/mp4', MAX_ATTACHMENT_BYTES + 1)
     expect(result).toEqual({
       ok: false,
       reason: 'blockTree.attachmentTypeNotAllowed',
-      i18nContext: { type: 'video/mp4' },
+      i18nContext: { filename: 'file' },
     })
   })
 })

@@ -7,7 +7,7 @@
  */
 
 import type { TFunction } from 'i18next'
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BlockAttachments } from '@/components/editor/BlockAttachments'
@@ -175,7 +175,7 @@ export async function processFileAttachments(
 ): Promise<void> {
   for (const file of files) {
     const info = await extractFileInfo(file)
-    const allowed = isAttachmentAllowed(info.mimeType, info.sizeBytes)
+    const allowed = isAttachmentAllowed(info.filename, info.mimeType, info.sizeBytes)
     if (!allowed.ok) {
       notify.error(t(allowed.reason, allowed.i18nContext))
       continue
@@ -197,7 +197,9 @@ export async function processFileAttachments(
           return false
         // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
         const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
-        chain.insertImage({ src: attachmentRef(row.id), alt: info.filename }).run()
+        // The clipboard calls every picture that: it says nothing of this one.
+        const alt = info.filename === 'image.png' ? '' : info.filename
+        chain.insertImage({ src: attachmentRef(row.id), alt }).run()
         pictureInserted(blockId, row)
         return true
       })
@@ -513,14 +515,22 @@ function EditableBlockInner({
   // A page dragged onto the block at rest from a list (`page-drag.ts`) is linked at its end: a
   // static block has no caret to drop at. On the block the editor is on, `BlockLink` takes the drop
   // where it lands.
+  const [isPageOver, setIsPageOver] = useState(false)
   const handleStaticDragOver = useCallback(
     (e: React.DragEvent) => {
-      if (carriesPage(e.dataTransfer) && takesPageLink(content)) e.preventDefault()
+      if (carriesPage(e.dataTransfer) && takesPageLink(content)) {
+        e.preventDefault()
+        setIsPageOver(true)
+      }
     },
     [content],
   )
+  const handleStaticDragLeave = useCallback((e: React.DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPageOver(false)
+  }, [])
   const handleStaticDrop = useCallback(
     async (e: React.DragEvent) => {
+      setIsPageOver(false)
       const pageId = droppedPageId(e.dataTransfer)
       if (pageId === null || !takesPageLink(content)) return
       e.preventDefault()
@@ -561,7 +571,11 @@ function EditableBlockInner({
   const editing = isFocused && rovingEditor.editor != null && EditorSurface != null
 
   return (
-    <div className={cn('rounded-md', isDragOver && FILE_DROP_RING)} {...fileDrop}>
+    <div
+      className={cn('rounded-md', (isDragOver || isPageOver) && FILE_DROP_RING)}
+      data-drag-over={isPageOver || undefined}
+      {...fileDrop}
+    >
       {editing ? (
         <section
           ref={wrapperRef}
@@ -596,6 +610,7 @@ function EditableBlockInner({
           onSelect={onSelect}
           onMouseDown={keepEditorUntilClick}
           onDragOver={handleStaticDragOver}
+          onDragLeave={handleStaticDragLeave}
           onDrop={handleStaticDrop}
           onRemoveBrokenLink={removeBrokenLink}
         />

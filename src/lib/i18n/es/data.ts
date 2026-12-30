@@ -27,6 +27,10 @@ export const data: Record<string, string> = {
     'Se ha omitido {{count}} archivo que no es una nota, una imagen ni un PDF.',
   'data.importFolderSkipped_other':
     'Se han omitido {{count}} archivos que no son notas, imágenes ni PDF.',
+  'data.importZipSkipped_one':
+    'Esta carpeta contiene un archivo .zip que no se ha leído. Descomprímelo y elige la carpeta que contiene.',
+  'data.importZipSkipped_other':
+    'Esta carpeta contiene {{count}} archivos .zip que no se han leído. Descomprímelos y elige la carpeta que contienen.',
   'data.importLogseqQueriesKept_one':
     '{{count}} consulta de Logseq no tiene equivalente aquí y se ha conservado como bloque de código para rehacerla.',
   'data.importLogseqQueriesKept_other':
@@ -51,6 +55,7 @@ export const data: Record<string, string> = {
     'No se puede importar {{name}}: solo se admiten archivos de bibliografía .bib y .json.',
   'data.importBibliographyEmpty': 'No se puede importar {{name}}: el archivo está vacío.',
   'data.importCancelButton': 'Cancelar',
+  'data.importStopping': 'Deteniendo...',
   'data.importCancelled_one': 'Importación cancelada — {{count}} archivo importado.',
   'data.importCancelled_other': 'Importación cancelada — {{count}} archivos importados.',
   'data.importTargetSpace': 'Importando en: {{name}}',
@@ -70,10 +75,10 @@ export const data: Record<string, string> = {
   'data.importResultSummary_other': 'Se ha importado “{{title}}”: {{count}} bloques',
   'data.importResultProperties_one': '{{count}} propiedad',
   'data.importResultProperties_other': '{{count}} propiedades',
-  'data.importResultFilesTitle_one': '{{count}} archivo',
-  'data.importResultFilesTitle_other': '{{count}} archivos',
-  'data.importResultNotesTitle_one': '{{count}} nota',
-  'data.importResultNotesTitle_other': '{{count}} notas',
+  'data.importResultPages_one': 'Se ha importado {{count}} página',
+  'data.importResultPages_other': 'Se han importado {{count}} páginas',
+  'data.importResultBlocks_one': '{{count}} bloque',
+  'data.importResultBlocks_other': '{{count}} bloques',
   'data.importNoContent': 'No se ha importado ningún contenido.',
   'data.importUpToDate': 'Ya está actualizado',
   'data.importAllFailed_one': 'No se ha podido importar {{count}} archivo.',

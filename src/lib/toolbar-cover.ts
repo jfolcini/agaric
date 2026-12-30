@@ -11,7 +11,7 @@ function editedChipsHeight(): number {
 }
 
 /** The top edge of the message shown at the window's foot, where it comes to rest; `below` without one. */
-function messageTop(below: number): number {
+export function messageTop(below: number): number {
   const toaster = document.querySelector('[data-sonner-toaster][data-y-position="bottom"]')
   const message = toaster?.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]')
   return toaster && message ? toaster.getBoundingClientRect().bottom - message.offsetHeight : below

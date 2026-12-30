@@ -127,6 +127,15 @@ describe('pageFootnotes numbers a page by first reference', () => {
     ])
   })
 
+  it('maps each label to the first block that refers to it', () => {
+    const { references } = pageFootnotes(blocks)
+    expect([...references]).toEqual([
+      ['b', 'B1'],
+      ['a', 'B1'],
+      ['c', 'B2'],
+    ])
+  })
+
   it('does not count a definition’s own marker as a reference', () => {
     const { numbers } = pageFootnotes([
       { id: 'D', content: '[^late]: defined first' },
