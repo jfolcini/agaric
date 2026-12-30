@@ -1,14 +1,12 @@
-# Session 5530 — What a late answer broke: a paste, a rename, a task, a title and two undos
+# Session 5530 — What a late answer broke: a rename, a task, a title and two undos
 
-The browser specs of the real backend named p to z were run with every answer of the backend held for up to 300 ms (`E2E_LATE_ANSWERS=300`), as on a slow phone or a large vault. What failed was the app five times and the tests' own waits otherwise.
+The browser specs of the real backend named p to z were run with every answer of the backend held for up to 300 ms (`E2E_LATE_ANSWERS=300`), as on a slow phone or a large vault. What failed was the app four times and the tests' own waits otherwise.
 
 **The app was at fault.**
 
-- *What you typed while a paste was still being saved was lost.* The paste then replaced the line it was typed in. The keys are now held and go in behind what was pasted, as they already did for a new line (`type-ahead.ts`).
 - *A page renamed while the references panel looked up titles showed its old name again.* The panel's answer was older than the rename. It no longer overwrites an entry written since it asked.
 - *Enter right after typing `- [ ] ` made the next line a bullet and no task.* The task waited for the write that had made the line a bullet, and Enter copied what was there until then. The task shows at once now.
 - *Ctrl+Z right after a picture's caption, width or side, or a page's icon, took back the change before.* Undo did not know of their writes. `useSaveImageProperty` now carries the hold for all four picture writes, which each had their own copy of the call.
-
 - *Enter or Down in the title of a page still opening put the letters typed next in the title, or nowhere.* The page's text was not there yet to go to. The title now waits for it, for up to five seconds and only while the cursor is still in it. This is why `page-keys-into-text` *Down goes from the title into the text* and `rename-nested` failed by chance in CI.
 
 **The tests were at fault in twelve places.** `outlastUndoGroup` counted the 500 ms from the moment a change was on screen; the app counts from the answer, so two changes could still join. It now waits for the answers first. The third letter in `suggestion-keyboard`, the ids in `paste-lands` and the first run's message in `search-replace` were read too early. Two tests of `undo-last-thing` and one of `undo-redo-blocks` left a view, or made the next change, before the step they had made was answered, which gives it to the next view or to the next place in the order. `tag-page-table` measured a table before its scroll area had seen the narrower window, and `tag-suggested-properties` opened a list while the table above it was still coming in. `task-rows-undo` *a row that leaves Completed* and `task-rows-stand-still` *the day's Tasks* focused and read rows that the day still kept hidden, as it does until its notes are drawn: with late answers 12 of 108 runs failed, and none of 108 now. The soak's own `settleBackend` did not wait for the answers the soak held.
@@ -24,6 +22,6 @@ Left as they are: `ticked-blocks` *a menu row leaves the page where it is* sets 
 
 The first also waited twice for a ticked row to leave the list, two seconds each; it ticks both rows and waits once.
 
-**Taken out again.** *Ctrl+Z brought back an empty line the app had tidied away* was fixed here too, by a command of its own for that delete. #8128 had the same fault fixed in the undo query alone, with no new command, so its fix stays and this one went.
+**Taken out again.** *What you typed while a paste was still being saved was lost* and *Ctrl+Z brought back an empty line the app had tidied away* were fixed here too. #8126 fixed the first for more cases. #8128 fixes the second in the undo query alone, where this had a new command. Theirs stay.
 
-**Run after the fixes.** Three rounds of the 18 changed specs with the processor busy: 852 of 852. The tests that write into a page, 60 rounds with the processor busy: 1,800 of 1,800. All 143 specs with each animation frame 80 ms late (`E2E_LATE_FRAMES=80`): none failed. The real app (`e2e-tauri/`): all 17 files on a quiet machine, the slowest test 16.5 s, so none is over the 20 s limit; then seven rounds in random order with the processor busy, and most of an eighth. Only *Settings shows this device's sync address* failed, each time: the container has no network address to show.
+**Run after the fixes.** The counts are from before the last merges of main; what those touched ran again after each. Three rounds of the 18 changed specs with the processor busy: 852 of 852. The tests that write into a page, 60 rounds with the processor busy: 1,800 of 1,800. All 143 specs with each animation frame 80 ms late (`E2E_LATE_FRAMES=80`): none failed. The real app (`e2e-tauri/`): all 17 files on a quiet machine, the slowest test 16.5 s, so none is over the 20 s limit; then seven rounds in random order with the processor busy, and most of an eighth. Only *Settings shows this device's sync address* failed, each time: the container has no network address to show.

@@ -205,6 +205,40 @@ test('a picture’s caption and a file’s name come back before the words typed
   }
 })
 
+test('a deleted file comes back before the words typed just ahead of it @attachments @editor', async ({
+  page,
+}) => {
+  const { last, texts } = await openEdited(page)
+  await attachFile(page, last, 'notes.txt', 'text/plain', 'a note')
+  await openPage(page, 'Quick Notes')
+  await openPageByTitle(page, TITLE)
+  await outlastUndoGroup(page)
+  await page.getByRole('button', { name: /^\d attachments?$/ }).click()
+  // Its name changes with the first press, which asks.
+  const remove = page.getByRole('button', { name: /delet.* notes\.txt/i })
+  await focusBlockById(page, last)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' end')
+  await saveBlock(page, 'Escape')
+  await page.getByRole('list', { name: 'Attachments' }).getByText('notes.txt').hover()
+  await remove.click()
+  await remove.click()
+  const read = async () => {
+    const files = await ipc<Record<string, unknown[]>>(page, 'list_attachments_batch', {
+      blockIds: [last],
+    })
+    return { line: (await texts())[1], files: files[last]?.length ?? 0 }
+  }
+  await expect.poll(read).toEqual({ line: 'Tail end', files: 0 })
+
+  await page.keyboard.press('Control+z')
+  await expect.poll(read).toEqual({ line: 'Tail end', files: 1 })
+  await page.keyboard.press('Control+z')
+  await expect.poll(read).toEqual({ line: 'Tail', files: 1 })
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Control+y')
+  await expect.poll(read).toEqual({ line: 'Tail end', files: 0 })
+})
+
 test('a deleted block’s message names it in short, and goes once Ctrl+Z brought it back @editor', async ({
   page,
 }) => {

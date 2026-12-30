@@ -37,7 +37,7 @@ import type { PageResponse, PageWithMetadataRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { openNewPageDialog } from '@/lib/overlay-events'
-import { buildPageTree, descendantGlob, type PageTreeNode } from '@/lib/page-tree'
+import { buildPageTree, descendantGlob, type PageTreeNode, pathParts } from '@/lib/page-tree'
 import { LIST_PAGES_WITH_METADATA_LIMIT } from '@/lib/safe-limit'
 import { useSpaceStore } from '@/stores/space'
 
@@ -113,7 +113,7 @@ function filterDescendantPages(pages: ReadonlyArray<PageRef>, pageTitle: string)
  * isn't in the tree (e.g. an untitled page with no descendants).
  */
 function descendantNodes(tree: PageTreeNode[], pageTitle: string): PageTreeNode[] {
-  const segments = pageTitle.split('/')
+  const segments = pathParts(pageTitle)
   let current: PageTreeNode[] = tree
   for (const seg of segments) {
     const next = current.find((n) => n.name === seg)

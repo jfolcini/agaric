@@ -14,16 +14,20 @@
  *   - image `src` is clamped to http(s) via the SAME `isValidHttpUrl` — an inline `<img>` with a `javascript:`/`data:`/other-scheme
  *     src is reduced to its alt text rather than emitting `![alt](badsrc)`.
  *
- * This module is imported LAZILY (dynamic `import()`) from the paste handler
- * so Turndown stays out of the main bundle chunk and loads only on the
- * first HTML paste.
+ * Only the lazy editors import this module; code of the main chunk loads it with
+ * `import()`, so Turndown stays out of that chunk.
  */
 
 import type TurndownService from 'turndown'
 import { strikethrough } from 'turndown-plugin-gfm'
 
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
-import type { InlineToMarkdown } from '@/editor/html-to-blocks'
+import {
+  htmlBodyToOutline,
+  type InlineToMarkdown,
+  type OutlineBlock,
+  outlineToDocument,
+} from '@/editor/html-to-blocks'
 import { createMarkdownTurndown } from '@/lib/markdown-turndown'
 
 /**
@@ -87,3 +91,10 @@ export function createInlineTurndown(): {
 
   return { service, inline }
 }
+
+/** The blocks `body`, as a web page writes it, holds. */
+export const htmlToOutline = (body: ParentNode): OutlineBlock[] =>
+  htmlBodyToOutline(body, createInlineTurndown().inline)
+
+/** `body` as Document text. */
+export const htmlToDocument = (body: ParentNode): string => outlineToDocument(htmlToOutline(body))

@@ -6,6 +6,7 @@ import {
   activeMenu,
   answerHeld,
   blurEditors,
+  caretSettled,
   expect,
   focusBlockById,
   holdAnswer,
@@ -242,10 +243,8 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
   }
 
   for (const mode of ['blocks', 'page'] as const) {
-    test(`what is typed while a paste is out follows what it brings, in ${mode} mode`, async ({
-      page,
-    }) => {
-      const title = `Typed meanwhile in ${mode}`
+    test(`what is typed right after a paste goes after it, in ${mode} mode`, async ({ page }) => {
+      const title = `Typed on in ${mode}`
       const { pageId, ids } = await seedPage(page, title, [[0, 'line']])
       if (mode === 'page') {
         await openInPageMode(page, title, 1)
@@ -254,27 +253,163 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         await openPage(page, title)
         await focusBlockById(page, ids[0] as string)
       }
-      await copyElsewhere(page, 'Food\nBread', '<ul><li>Food</li><li>Bread</li></ul>')
+      await copyElsewhere(page, ' of text', '<p> of <b>text</b></p>')
+      await page.keyboard.press('Control+v')
+      await page.keyboard.type(', one')
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([[0, expect.stringMatching(/^line ?of \*\*text(\*\*, one|, one\*\*)$/)]])
+
+      // A page's name is looked up in the backend, by page mode too.
+      await copyElsewhere(page, '- [[Food]]\n  - Bread')
       await holdAnswer(page, 'paste_blocks')
       await page.keyboard.press('Control+v')
-      await expect
-        .poll(() => stored(page, pageId))
-        .toEqual([
-          [0, 'line'],
-          [0, 'Food'],
-          [0, 'Bread'],
-        ])
-      await page.keyboard.type(' and rye')
+      await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      await page.keyboard.type(' and')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('more')
       await answerHeld(page)
       await expect
-        .poll(() => stored(page, pageId))
+        .poll(async () => (await stored(page, pageId)).slice(2))
         .toEqual([
-          [0, 'line'],
-          [0, 'Food'],
-          [0, 'Bread and rye'],
+          [1, 'Bread and'],
+          [1, 'more'],
         ])
     })
   }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    for (const [then, act, [line, last, below]] of [
+      [
+        'an Enter and a double click',
+        async (page: Page) => {
+          await page.keyboard.press('Enter')
+          await page.keyboard.type('def')
+          await page.getByText('below', { exact: true }).dblclick({ position: { x: 10, y: 10 } })
+          await caretSettled(page)
+          await page.keyboard.type('new')
+        },
+        ['line', 'Breadabc def', 'new'],
+      ],
+      [
+        'a click',
+        (page: Page) => page.getByText('below', { exact: true }).click(),
+        ['line', 'Breadabc', 'below'],
+      ],
+      [
+        'a click in the same line',
+        (page: Page) =>
+          page.getByText('line', { exact: true }).click({ position: { x: 5, y: 10 } }),
+        ['line', 'Breadabc', 'below'],
+      ],
+      [
+        'an arrow',
+        async (page: Page) => {
+          await page.keyboard.press('ArrowDown')
+          await caretSettled(page)
+          await page.keyboard.press('End')
+          await page.keyboard.type('X')
+        },
+        ['line', 'Breadabc', 'belowX'],
+      ],
+      [
+        'a search',
+        async (page: Page) => {
+          await page.keyboard.press('Control+f')
+          await page.getByRole('toolbar', { name: /find/i }).getByRole('textbox').fill('low')
+        },
+        ['lineabc', 'Bread', 'below'],
+      ],
+    ] as const) {
+      test(`letters typed right after a paste outlive ${then}, in ${mode} mode`, async ({
+        page,
+      }) => {
+        const title = `Typed and left by ${then} in ${mode}`
+        const { pageId, ids } = await seedPage(page, title, [
+          [0, 'line'],
+          [0, 'below'],
+        ])
+        if (mode === 'page') {
+          await openInPageMode(page, title, 2)
+          await caret(page, 0, 'end')
+        } else {
+          await openPage(page, title)
+          await focusBlockById(page, ids[0] as string)
+        }
+        await copyElsewhere(page, '- [[Food]]\n- Bread')
+        await holdAnswer(page, 'paste_blocks')
+        await page.keyboard.press('Control+v')
+        await expect.poll(async () => (await stored(page, pageId)).length).toBe(4)
+        await page.keyboard.type('abc')
+        await act(page)
+        await answerHeld(page)
+        await expect
+          .poll(async () => (await stored(page, pageId)).map(([, text]) => text))
+          .toEqual([line, expect.stringContaining('[['), last, below])
+      })
+    }
+  }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    for (const leaves of [true, false]) {
+      test(`letters typed right after a pasted divider go under it, ${leaves ? 'left' : 'stayed at'}, in ${mode} mode`, async ({
+        page,
+      }) => {
+        const title = `Divider ${leaves ? 'left' : 'stayed at'} in ${mode}`
+        const { pageId, ids } = await seedPage(page, title, [
+          [0, 'line'],
+          [0, 'below'],
+        ])
+        if (mode === 'page') {
+          await openInPageMode(page, title, 2)
+          await caret(page, 0, 'end')
+        } else {
+          await openPage(page, title)
+          await focusBlockById(page, ids[0] as string)
+        }
+        const texts = async () => (await stored(page, pageId)).map(([, text]) => text)
+        await copyElsewhere(page, '- one\n- ---')
+        await holdAnswer(page, 'paste_blocks')
+        await page.keyboard.press('Control+v')
+        await expect.poll(async () => (await texts()).length).toBe(4)
+        await page.keyboard.type('abc')
+        if (leaves) await page.getByText('below', { exact: true }).click()
+        await answerHeld(page)
+        await expect(page.getByText('abc', { exact: true })).toBeVisible()
+        await blurEditors(page)
+        await expect
+          .poll(async () => (await texts()).join('\n').split(/\n+/))
+          .toEqual(['line', 'one', '---', 'abc', 'below'])
+        if (mode === 'page' || !leaves) return
+        // Written without an editor, and undone by itself.
+        await page.keyboard.press('Control+z')
+        await expect.poll(texts).toEqual(['line', 'one', '---', 'below'])
+        await page.keyboard.press('Control+z')
+        await expect.poll(texts).toEqual(['line', 'below'])
+      })
+    }
+  }
+
+  test('a paste and what is typed after it outlive the page closing before its save answered', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page, 'Pasted and left', [
+      [0, 'line'],
+      [0, 'below'],
+    ])
+    await openInPageMode(page, 'Pasted and left', 2)
+    await caret(page, 0, 'end')
+    await copyElsewhere(page, '- [[Food]]\n- Bread')
+    await holdAnswer(page, 'edit_block')
+    await page.keyboard.type('Q')
+    await page.keyboard.press('Control+v')
+    await page.keyboard.type('abc')
+    await openPage(page, 'Getting Started')
+    await answerHeld(page)
+    await expect
+      .poll(async () => (await stored(page, pageId)).map(([, text]) => text))
+      .toEqual(['lineQ', expect.stringContaining('[['), 'Breadabc', 'below'])
+  })
 
   for (const mode of ['blocks', 'page'] as const) {
     test(`a list pasted again where its last block has moved goes below it, in ${mode} mode`, async ({
@@ -299,6 +434,8 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         .poll(() => stored(page, pageId))
         .toEqual([[0, 'line'], food, [1, 'Bread'], [0, 'mid']])
 
+      // Stored before the page is read again, which is when the caret goes there.
+      await expect(page.locator('[contenteditable="true"]:focus')).toContainText('Bread')
       await page.keyboard.press('Shift+Tab')
       await expect.poll(async () => (await stored(page, pageId))[2]).toEqual([0, 'Bread'])
       await page.keyboard.press('Control+Shift+ArrowDown')

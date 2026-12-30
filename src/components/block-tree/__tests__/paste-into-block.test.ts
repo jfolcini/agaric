@@ -22,7 +22,11 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
-import { pasteIntoBlock, type PasteIntoBlockTarget } from '@/components/block-tree/paste-into-block'
+import {
+  pasteIntoBlock,
+  type PasteIntoBlockTarget,
+  writeAtJoin,
+} from '@/components/block-tree/paste-into-block'
 import { parse } from '@/editor/markdown-serializer'
 import type { MountOptions, RovingEditorHandle } from '@/editor/use-roving-editor'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
@@ -66,8 +70,10 @@ const editors: Editor[] = []
 
 /** The target over a real TipTap editor, whose `mount` loads a block's markdown. */
 function liveTarget(): { target: PasteIntoBlockTarget; handle: RovingEditorHandle } {
+  const element = document.createElement('div')
+  document.body.append(element)
   const editor = new Editor({
-    element: document.createElement('div'),
+    element,
     extensions: [Document, Paragraph, Text, HardBreak],
   })
   editors.push(editor)
@@ -336,26 +342,6 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     expect(textBeforeCaret(handle)).toBe('Hello two\nlines')
   })
 
-  it.each([
-    ['after what was pasted', false, 'Seconddu'],
-    ['where the caret was, if nothing was', true, 'Hello worlddu'],
-  ])('puts what is typed while the paste is out %s', async (_where, refused, expected) => {
-    const { target: live, handle } = liveTarget()
-    handle.mount(ANCHOR, 'Hello world', { cursorPlacement: 'end' })
-    const answer = mockedInvoke.getMockImplementation() as typeof invoke
-    mockedInvoke.mockImplementation(async (cmd, args) => {
-      if (cmd !== 'paste_blocks') return answer(cmd, args)
-      for (const key of ['d', 'u']) fireEvent.keyDown(document.body, { key })
-      if (refused) throw { kind: 'validation', message: 'nothing to paste' } as unknown as Error
-      return answer(cmd, args)
-    })
-
-    await pasteIntoBlock(live, PASTE)
-
-    expect(textBeforeCaret(handle)).toBe(expected)
-    expect(fireEvent.keyDown(document.body, { key: 'o' })).toBe(true)
-  })
-
   it('leaves the caret where it is when the editor left the block during the paste', async () => {
     const { target: live, handle } = liveTarget()
     handle.mount(NEXT, 'elsewhere', { cursorPlacement: 'start' })
@@ -365,6 +351,108 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(ANCHOR)
     expect(handle.activeBlockId).toBe(NEXT)
     expect(textBeforeCaret(handle)).toBe('')
+  })
+
+  /** Presses `key` once `cmd` has answered; a press nobody claimed is typed in the editor, as a browser does. */
+  function pressAfter(cmd: string, key: string, handle: RovingEditorHandle): void {
+    mockedInvoke.mockImplementation(async (called: string, args?: InvokeArgs) => {
+      if (called === cmd && fireEvent.keyDown((handle.editor as Editor).view.dom, { key })) {
+        handle.editor?.commands.insertContent(key)
+      }
+      return dispatch(called, args)
+    })
+  }
+
+  it.each(['paste_blocks', 'load_page_subtree'])(
+    'puts what is typed during %s after what was pasted',
+    async (cmd) => {
+      const { target: live, handle } = liveTarget()
+      pressAfter(cmd, '!', handle)
+
+      await pasteIntoBlock(live, PASTE)
+
+      expect(textBeforeCaret(handle)).toBe('Second!')
+      expect(fireEvent.keyDown((handle.editor as Editor).view.dom, { key: '?' })).toBe(true)
+    },
+  )
+
+  it('puts an Enter pressed first after what was pasted, and takes nothing for a Backspace', async () => {
+    const { target: live, handle } = liveTarget()
+    const heard: string[] = []
+    const { view } = handle.editor as Editor
+    view.dom.addEventListener('keydown', (e) => heard.push(e.key))
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'paste_blocks')
+        for (const key of ['Backspace', 'Enter']) fireEvent.keyDown(view.dom, { key })
+      return dispatch(cmd, args)
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(heard).toEqual(['Enter'])
+    expect(textBeforeCaret(handle)).not.toContain('Hello')
+  })
+
+  it('keeps the keyboard when showing the last pasted block takes it from the editor', async () => {
+    const { target: live, handle } = liveTarget()
+    const { view } = handle.editor as Editor
+    const unsubscribe = useBlockStore.subscribe(() => view.dom.blur())
+
+    await pasteIntoBlock(live, PASTE)
+    unsubscribe()
+
+    expect(document.activeElement).toBe(view.dom)
+  })
+
+  it('leaves what is typed during a refused paste in the block', async () => {
+    const { target: live, handle } = liveTarget()
+    handle.mount(ANCHOR, 'Hello', { cursorPlacement: 'end' })
+    mockedInvoke.mockImplementation(async () => {
+      fireEvent.keyDown((handle.editor as Editor).view.dom, { key: '!' })
+      return Promise.reject({ kind: 'validation', message: 'nothing to paste' })
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe('Hello!')
+  })
+
+  it('leaves what is typed in the block the user went on to during the paste there', async () => {
+    const { target: live, handle } = liveTarget()
+    handle.mount(NEXT, 'elsewhere', { cursorPlacement: 'end' })
+    pressAfter('paste_blocks', '!', handle)
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe('elsewhere!')
+  })
+
+  it('writes what was typed at the end of the paste when the editor has gone on by then', async () => {
+    const { target: live, handle } = liveTarget()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'paste_blocks') {
+        fireEvent.keyDown((handle.editor as Editor).view.dom, { key: '!' })
+        handle.mount(NEXT, 'elsewhere', { cursorPlacement: 'end' })
+      }
+      return dispatch(cmd, args)
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe('elsewhere')
+    await vi.waitFor(async () => expect(await topLevel()).toContain('Second!world'))
+    // The letter is the page's latest change, so nothing here could take the paste back.
+    expect(vi.mocked(toast).mock.calls).toEqual([[t('block.pastedBlocks', { count: 2 })]])
+  })
+
+  it.each([
+    ['text', 'text and more'],
+    ['---', '---\nand more'],
+    ['```\ncode\n```', '```\ncode\n```\nand more'],
+  ])('writes what was typed after %j as text', async (content, expected) => {
+    await pageStore.getState().edit(ANCHOR, content)
+    writeAtJoin(pageStore, ANCHOR, '', content === 'text' ? ' and\nmore' : 'and\nmore')
+    await vi.waitFor(async () => expect(await topLevel()).toContain(expected))
   })
 
   it('leaves the block and the editor alone when the paste is refused', async () => {

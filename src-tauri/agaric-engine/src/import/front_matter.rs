@@ -472,15 +472,8 @@ impl<'a> FrontmatterScan<'a> {
         self.named_a_key |= !spaced;
         self.named_with_spaces |= spaced;
         if is_reserved_line_key(key) && !(self.file && file_reads(key, true)) {
-            // Only its own spelling is the exporter's: `Created at` is a name
-            // another app gave.
-            if spaced {
-                self.keep_as_text(line, raw, "names a property the app keeps for itself");
-                return;
-            }
-            // Exporter-managed key — silently filtered (it is never meant
-            // to round-trip as a user property).
             self.note_unread(format!("`{key}` is kept by the app, not the front matter"));
+            self.keep_as_text(line, raw, RESERVED_NAME);
             return;
         }
         if self.key_lines.contains_key(key) {
@@ -556,6 +549,9 @@ impl<'a> FrontmatterScan<'a> {
     }
 }
 
+/// Why a page property under a reserved key is text.
+pub(super) const RESERVED_NAME: &str = "names a property the app keeps for itself";
+
 /// Why a front matter line whose name no property key can be is text.
 const UNREADABLE_NAME: &str =
     "has a name that is not 1 to 64 of the letters a to z, digits, `-` and `_`";
@@ -584,8 +580,8 @@ fn is_sequence_item(line: &str) -> bool {
 ///
 /// Explicitly REJECTED shapes are kept as text, each with a warning naming it:
 /// stray block-sequence items `- item` with no owning `key:`, inline flow MAPPINGS `{a: b}`, nested maps, and anchors/aliases (`&a`/`*a`,
-/// which fail the `key: value` scalar test). Reserved/exporter-managed keys
-/// (see [`FRONTMATTER_RESERVED_KEYS`]) are silently filtered. Duplicate keys
+/// which fail the `key: value` scalar test), and reserved/exporter-managed keys
+/// (see [`FRONTMATTER_RESERVED_KEYS`]). Duplicate keys
 /// keep the FIRST value, warn, and keep the others as text.
 pub(super) fn parse_frontmatter(
     yaml: &str,

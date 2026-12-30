@@ -54,7 +54,7 @@ export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
  * @internal Exported for testing.
  */
 export function parseUsableHtmlBody(html: string): HTMLElement | null {
-  if (typeof DOMParser === 'undefined') return null
+  if (html === '' || typeof DOMParser === 'undefined') return null
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   if (body.querySelector('*') === null) return null
   if (body.textContent.trim().length === 0) return null
@@ -123,15 +123,6 @@ export function ownCopy(html: string, plain: string): PasteInput | null {
   return { kind: 'blocks', text: copied, cut: cutAs(copied) }
 }
 
-/** `body` as Document text, leaving it as a web page writes it; the converter is loaded on first use. */
-export async function htmlToDocument(body: ParentNode): Promise<string> {
-  const [{ createInlineTurndown }, outline] = await Promise.all([
-    import('@/editor/inline-turndown'),
-    import('@/editor/html-to-blocks'),
-  ])
-  return outline.outlineToDocument(outline.htmlBodyToOutline(body, createInlineTurndown().inline))
-}
-
 /** What the clipboard holds as blocks; null when it holds no text. */
 export async function pastedInput(html: string, plain: string): Promise<PasteInput | null> {
   const own = ownCopy(html, plain)
@@ -139,7 +130,8 @@ export async function pastedInput(html: string, plain: string): Promise<PasteInp
   const body = isBufferCopy(html) ? null : parseUsableHtmlBody(html)
   if (body !== null) {
     try {
-      const text = await htmlToDocument(body)
+      const { htmlToDocument } = await import('@/editor/inline-turndown')
+      const text = htmlToDocument(body)
       if (text !== '') return { kind: 'text', text }
     } catch (err) {
       logger.warn('pastedInput', 'HTML conversion failed; pasting its text', undefined, err)
