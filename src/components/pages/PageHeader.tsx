@@ -74,6 +74,8 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 export interface PageHeaderProps {
   pageId: string
   title: string
+  /** The page is a tag's own. */
+  isTagPage?: boolean | undefined
   /** Opens source mode; the kebab offers "Edit as Markdown" only with it. */
   onEditSource?: (() => void) | undefined
   /** The page-actions kebab, so focus can return to it. */
@@ -114,6 +116,7 @@ const widthOver = (canvas: PageHeaderProps['canvasView']): string | false =>
 export function PageHeader({
   pageId,
   title,
+  isTagPage,
   onEditSource,
   kebabRef,
   editMode,
@@ -214,6 +217,7 @@ export function PageHeader({
   const {
     isTemplate,
     isJournalTemplate,
+    template,
     isSpaceBlock,
     handleToggleTemplate,
     handleToggleJournalTemplate,
@@ -703,6 +707,7 @@ export function PageHeader({
       <PageHeaderMenu
         canRedo={canRedo}
         kebabOpen={kebabOpen}
+        isTagPage={isTagPage}
         isTemplate={isTemplate}
         isJournalTemplate={isJournalTemplate}
         onUndo={handlePageUndo}
@@ -812,8 +817,12 @@ export function PageHeader({
           />
 
           {/* Tag badges row, ending in the Properties chip (#7155 R13) */}
-          {(appliedTags.length > 0 || propertyCount > 0 || showTagPicker || forceTagSection) && (
+          {(appliedTags.length + propertyCount > 0 ||
+            template !== null ||
+            showTagPicker ||
+            forceTagSection) && (
             <PageTagSection
+              template={template}
               appliedTags={appliedTags}
               availableTags={availableTags}
               allTags={allTags}

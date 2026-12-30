@@ -129,8 +129,8 @@ export function TablePicker({
                     data-testid={`table-cell-${r}-${c}`}
                     className={
                       active
-                        ? 'h-5 w-5 rounded-sm border border-ring bg-ring/30 focus-ring-visible'
-                        : 'h-5 w-5 rounded-sm border border-border bg-muted/30 focus-ring-visible'
+                        ? 'size-5 coarse:size-9 rounded-sm border border-ring bg-ring/30 focus-ring-visible'
+                        : 'size-5 coarse:size-9 rounded-sm border border-border bg-muted/30 focus-ring-visible'
                     }
                     onPointerEnter={() => {
                       setRows(r)
