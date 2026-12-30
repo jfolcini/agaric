@@ -3006,7 +3006,7 @@ async fn a_failed_start_is_told_as_a_pause_and_ends_when_a_later_one_works() {
     assert!(start().await.is_none());
     let why = fx.status().await.paused;
     assert!(matches!(why, Some(Pause::NotStarted { .. })), "{why:?}");
-    assert_eq!(*fx.told_paused.lock().unwrap(), [why.clone()]);
+    assert_eq!(*fx.told_paused.lock().unwrap(), std::slice::from_ref(&why));
 
     rename("op_log_away", "op_log").await.unwrap();
     assert!(start().await.is_some());

@@ -10,7 +10,8 @@ Three sessions shared them: this one took what lies outside the editor's writing
 - A page titled with an address is one row, not a folder named `https:`, and one file in an export and in the mirror (R58).
 - A block cut, pasted and then copied, as Markdown too, pastes as a copy (R25).
 - A read that never ends holds up one print, not each later one (R42).
-- After Escape in the welcome, the keys are the app's at once where today has lines and none had the caret; for five seconds they went nowhere (#8095's review).
+- After Escape in the welcome over a journal week, the keys are the app's at once; for five seconds they went nowhere (#8095's review).
+  #8106 did the same for a day that has lines.
 - Files pasted over a page title on Linux say nothing about a block (R22), and the spaces around a pasted address stay outside its link (R57).
 
 ## Decisions and traps
@@ -23,6 +24,7 @@ Three sessions shared them: this one took what lies outside the editor's writing
 - R46: a page that was there already opens with no caret, so handing the letters over would only hold the keys for five seconds.
 - R39: the release-vault generator also runs against older tags, which save one snapshot for each space, so the count cannot be exactly one.
 - R11: the row's own handler prevents the default for Enter and Space alone, so the list remembers a row for no other key.
+- R53: since #8115 an address is looked for in the text without its old link, which only the transaction has, so that one stays.
 - R52 is the maintainer's to decide: a late task dated between a past week and today is in no list of that week.
 - R58: a title is split into its folders by `pathParts` in the frontend and `title_parts` in the backend.
   A plain split on `/` anywhere between them loses an exported title on the way back in, for the import cleans the recorded title again.
@@ -30,4 +32,5 @@ Three sessions shared them: this one took what lies outside the editor's writing
   No spec needs that second one, but without it the code has one condition more and that case leaves the keyboard nowhere.
 - #8088's last note is wrong: a dialog with its own close handler, unmounted while open, lets its block go, for Radix calls the handler then too.
 - R27, R29, R37, R43, R47, R50 and R55 stay as they are; the pull request gives each reason.
+- The mirror's failed start (R5) is told as part 3's `Pause::NotStarted`, and like every pause only where a folder is set.
 - Fourteen findings were fixed already, most in the pull request they were found on.
