@@ -544,7 +544,10 @@ function EditableBlockInner({
   const handleStaticDragOver = useCallback(
     (e: React.DragEvent) => {
       handleDragOver(e)
-      if (carriesPage(e.dataTransfer) && takesPageLink(content)) e.preventDefault()
+      if (carriesPage(e.dataTransfer) && takesPageLink(content)) {
+        e.preventDefault()
+        setIsDragOver(true)
+      }
     },
     [content, handleDragOver],
   )
@@ -554,6 +557,7 @@ function EditableBlockInner({
         await handleFileDrop(e)
         return
       }
+      setIsDragOver(false)
       const pageId = droppedPageId(e.dataTransfer)
       if (pageId === null || !takesPageLink(content)) return
       e.preventDefault()
@@ -595,6 +599,7 @@ function EditableBlockInner({
           ref={wrapperRef}
           id={`editor-${blockId}`}
           className={cn('block-editor rounded-md', isDragOver && FILE_DROP_RING)}
+          data-file-over={isDragOver || undefined}
           data-testid="block-editor"
           data-block-id={blockId}
           onBlur={blurSection}

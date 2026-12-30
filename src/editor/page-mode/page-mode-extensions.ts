@@ -22,6 +22,7 @@
 import type { Extensions } from '@tiptap/core'
 import { Placeholder, type PlaceholderOptions } from '@tiptap/extensions'
 
+import { DropMark } from '@/editor/extensions/drop-mark'
 import { EmojiPicker } from '@/editor/extensions/emoji-picker'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
 import { PropertyPicker } from '@/editor/extensions/property-picker'
@@ -106,6 +107,7 @@ export function pageModeExtensions(options: PageModeExtensionOptions): Extension
     PageBlockFocus,
     PageCollapse.configure({ pageId: options.pageId ?? null }),
     PageDrag,
+    DropMark,
     // Block mode's placeholder, on the empty paragraph the cursor is in.
     Placeholder.configure({
       placeholder: options.placeholder,

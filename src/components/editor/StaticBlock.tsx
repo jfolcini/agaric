@@ -173,6 +173,7 @@ function StaticBlockInner({
         isDragOver && FILE_DROP_RING,
       )}
       data-testid="block-static"
+      data-file-over={isDragOver || undefined}
       data-block-id={blockId}
       // The content runs and mirrors in the direction of its first strong letter.
       dir="auto"
