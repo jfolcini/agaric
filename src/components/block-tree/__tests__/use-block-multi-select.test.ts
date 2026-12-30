@@ -434,24 +434,32 @@ describe('useBlockMultiSelect after the selection changed', () => {
 })
 
 describe('useBlockMultiSelect click elsewhere', () => {
-  /** A view with a row, the bar and room beside them, and a menu outside of it. */
-  function view(): Record<'row' | 'bar' | 'empty' | 'menu', HTMLElement> {
+  /** A view with a row, the bar, a task's checkbox and room beside them, and a menu outside of it. */
+  function view(): Record<'row' | 'bar' | 'task' | 'empty' | 'menu', HTMLElement> {
     document.body.innerHTML = `<div id="main-content"><ul><li data-block-id="BLOCK_1"><i id="row"></i></li></ul>
-      <div class="batch-toolbar"><i id="bar"></i></div><i id="empty"></i></div><i id="menu"></i>`
+      <div class="batch-toolbar"><i id="bar"></i></div>
+      <ul><li><button id="task"></button></li></ul><i id="empty"></i></div><i id="menu"></i>`
     const get = (id: string) => document.getElementById(id) as HTMLElement
-    return { row: get('row'), bar: get('bar'), empty: get('empty'), menu: get('menu') }
+    return {
+      row: get('row'),
+      bar: get('bar'),
+      task: get('task'),
+      empty: get('empty'),
+      menu: get('menu'),
+    }
   }
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('ends the selection, and one on a row, the bar or a menu does not', () => {
+  it('ends the selection, and one on a row, the bar, a task’s checkbox or a menu does not', () => {
     const at = view()
     const params = makeDefaultParams()
     renderHook(() => useBlockMultiSelect(params), { wrapper, container: at.menu })
 
     at.row.click()
     at.bar.click()
+    at.task.click()
     at.menu.click()
     expect(params.clearSelected).not.toHaveBeenCalled()
     at.empty.click()

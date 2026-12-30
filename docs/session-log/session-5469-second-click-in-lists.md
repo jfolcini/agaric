@@ -17,6 +17,7 @@ Traps:
 - The press area's rule sits in `@layer components`. Unlayered, its `position: relative` beat the `absolute` of the *Tasks* rows' checkboxes; `journal-day-edges.spec.ts` caught it.
 - A mouse press on a board card's checkbox never took the focus, so the board no longer moves it; pressed by key, the column the card left has it.
 - `useDuePanelData` is `unread` by day, but the day section keeps plain booleans: `DailyView` keys the section by day, and keying by page blinked when a first block made the page.
+- A click the row's controls let through also reaches what listens on the document: a ticked task ended the selection `Escape` leaves in the notes, and with it the keyboard's place. `use-block-multi-select.ts` leaves a row's button out; `undo-last-thing.spec.ts` caught it.
 - In a phone's double-tap test the clock is stopped, or the second tap comes too late on a slow machine.
 - A checkbox now changes before its write is answered, so a spec reads the stored state with `expect.poll`.
 
