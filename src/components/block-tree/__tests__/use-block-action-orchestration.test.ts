@@ -1,10 +1,15 @@
 import { act, renderHook } from '@testing-library/react'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { Editor } from '@tiptap/react'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { trackShownListStyles } from '@/__tests__/helpers/shown-list-styles'
+import { stepToNextDay, treeHasLines } from '@/components/block-tree/day-edges'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { setSelectionProbe } from '@/editor/pm-selection-probe'
@@ -332,6 +337,77 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
 
       expect(revealNextMounted).not.toHaveBeenCalled()
       expect(params.setFocused).toHaveBeenCalledWith('C')
+    })
+  })
+})
+
+describe('the arrow keys at the edge of a journal day', () => {
+  /** An editor in Monday, and Tuesday's tree, whose lines hear the caret. */
+  function twoDays() {
+    const panel = document.createElement('div')
+    panel.setAttribute('role', 'tabpanel')
+    panel.innerHTML =
+      '<div data-day-page="SUN"></div><div data-day-page="MON"></div><div data-day-page="TUE"></div>'
+    document.body.append(panel)
+    const [sunday, tuesday] = [vi.fn(), vi.fn()]
+    const taken = [treeHasLines('SUN', sunday), treeHasLines('TUE', tuesday)]
+    onTestFinished(() => {
+      panel.remove()
+      for (const take of taken) take()
+    })
+    const editor = new Editor({
+      element: panel.children[1] as HTMLElement,
+      extensions: [Document, Paragraph, Text],
+    })
+    onTestFinished(() => editor.destroy())
+    return { sunday, tuesday, rovingEditor: { ...makeDefaultParams().rovingEditor, editor } }
+  }
+
+  it('go on into the days beside, once what is edited is saved', () => {
+    const { sunday, tuesday, rovingEditor } = twoDays()
+    const params = makeDefaultParams({ focusedBlockId: 'C', rovingEditor })
+    const { result, rerender } = renderHook((over: Partial<typeof params>) =>
+      useBlockActionOrchestration({ ...params, ...over }),
+    )
+    act(() => result.current.handleFocusNext(12))
+    expect(tuesday).toHaveBeenCalledExactlyOnceWith('first', 12)
+    expect(params.handleFlush).toHaveBeenCalledOnce()
+    act(() => result.current.handleFocusPrev(12))
+    expect(sunday).not.toHaveBeenCalled()
+
+    rerender({ focusedBlockId: 'A' })
+    act(() => result.current.handleFocusPrev())
+    expect(sunday).toHaveBeenCalledExactlyOnceWith('last', undefined)
+  })
+
+  it('make a new line first under code that ends the day', async () => {
+    const { tuesday, rovingEditor } = twoDays()
+    vi.mocked(parse).mockReturnValueOnce({ type: 'doc', content: [{ type: 'codeBlock' }] })
+    const params = makeDefaultParams({ focusedBlockId: 'C', rovingEditor })
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+    await act(async () => result.current.handleFocusNext(12))
+    expect(params.createBelow).toHaveBeenCalledOnce()
+    expect(tuesday).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['first', 'A', 'start'],
+    ['last', 'C', 'end'],
+  ] as const)('come in on the %s line', (line, id, cursorPlacement) => {
+    twoDays()
+    pageStore.setState({ rootParentId: 'WED' })
+    const params = makeDefaultParams({ focusedBlockId: null })
+    renderHook(() => useBlockActionOrchestration(params))
+    const panel = document.querySelector('[role="tabpanel"]') as Element
+    panel.insertAdjacentHTML(
+      line === 'first' ? 'beforeend' : 'afterbegin',
+      '<p data-day-page="WED"></p>',
+    )
+    const from = document.querySelector(`[data-day-page="${line === 'first' ? 'TUE' : 'SUN'}"]`)
+    act(() => stepToNextDay(from as Element, line === 'first' ? 1 : -1, undefined, vi.fn()))
+    expect(params.setFocused).toHaveBeenCalledExactlyOnceWith(id)
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith(id, expect.any(String), {
+      cursorPlacement,
     })
   })
 })

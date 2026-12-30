@@ -69,7 +69,15 @@ test('Stream drops the last space’s days when the next space’s fail to load 
   })
   await switchToSpace(page, 'Work')
 
-  await expect(page.getByText('Failed to load calendar')).toBeVisible()
-  await expect(today.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
-  await expect(today.locator('[data-testid="sortable-block"]')).toHaveCount(0)
+  // No day whose page is not known, which would look empty.
+  const unread = page.getByTestId('list-error-state')
+  await expect(unread).toBeVisible()
+  await expect(today).toHaveCount(0)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __clearMockErrors: () => void }).__clearMockErrors()
+  })
+  await unread.getByRole('button', { name: 'Retry' }).click()
+  await expect(today).toBeVisible()
+  await expect(unread).toHaveCount(0)
 })

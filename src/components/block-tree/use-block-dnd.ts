@@ -99,6 +99,8 @@ interface UseBlockDnDParams {
    */
   foldedSiblings?: (blockId: string) => string[]
   scrollContainerRef?: RefObject<HTMLElement | null>
+  /** Moves lines dragged by the grip of one that is no task to the end of another day. */
+  moveToDay?: (ids: string[], day: string) => void
 }
 
 /**
@@ -212,6 +214,7 @@ export function useBlockDnD({
   moveBlocks,
   foldedSiblings,
   scrollContainerRef,
+  moveToDay,
 }: UseBlockDnDParams): UseBlockDnDReturn {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
@@ -254,11 +257,18 @@ export function useBlockDnD({
       fields: RESCHEDULE_FIELDS.filter((field) => task[field] === dayDrag.dataset['day']),
     }))
   }, [activeId, dayDrag, selectedBlockIds, blocks])
-  // Where the day itself takes no drop, it is still where its own tasks came from.
+  // A line that is no task has no date to change: it goes to the day itself, with what is selected.
+  const liftedLines = useMemo((): string[] => {
+    if (!activeId || !dayDrag || !moveToDay || liftedTasks.length > 0) return []
+    const roots = computeSelectionRoots(blocks, selectedBlockIds)
+    return roots.includes(activeId) ? roots : [activeId]
+  }, [activeId, dayDrag, moveToDay, liftedTasks, blocks, selectedBlockIds])
+  // Where the day itself takes no drop, it is still where its own tasks and lines came from.
   const ownDay = liftedTasks.every(({ fields }) => fields.length > 0) && dayDrag?.dataset['day']
   const readDropDay = useDropDay(
-    liftedTasks.length > 0,
+    liftedTasks.length + liftedLines.length > 0,
     dropDayOf(dayDrag)?.dataset['dropDate'] ?? (ownDay || null),
+    liftedLines.length === 0,
   )
   const collisionDetection = useCallback<CollisionDetection>(
     (args) => {
@@ -479,12 +489,20 @@ export function useBlockDnD({
 
       if (day !== null) {
         setDropSettles(false)
-        void moveTasks(liftedTasks, day)
+        if (liftedLines.length > 0) moveToDay?.(liftedLines, day)
+        else void moveTasks(liftedTasks, day)
       }
-      // Released over another day or nothing: no move, so restore the pre-drag focus
-      // (a successful move below restores focus on the dragged block instead).
+      // Released over another day or nothing: no move in here, so restore the pre-drag focus
+      // (a successful move below restores focus on the dragged block instead). Not on a
+      // line that has left.
       if (day !== null || !over) {
-        if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)
+        const edited = preDragFocusedIdRef.current
+        const left =
+          day !== null &&
+          liftedLines.some(
+            (id) => id === edited || getDragDescendants(blocks, id).has(edited ?? ''),
+          )
+        if (edited && !left) setFocused(edited)
         preDragFocusedIdRef.current = null
         return
       }
@@ -611,6 +629,8 @@ export function useBlockDnD({
       foldedSiblings,
       readDropDay,
       liftedTasks,
+      liftedLines,
+      moveToDay,
     ],
   )
 

@@ -1,8 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { Editor } from '@tiptap/react'
 import { format } from 'date-fns'
 import { useMemo } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makePage } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -41,6 +45,7 @@ const todayStr = format(new Date(), 'yyyy-MM-dd')
 function makeOptions(overrides: Partial<Parameters<typeof useJournalAutoCreate>[0]> = {}) {
   return {
     loading: false,
+    failed: false,
     mode: 'daily',
     currentDate: new Date(),
     spaceId: 'SPACE_TEST',
@@ -154,7 +159,7 @@ describe('useJournalAutoCreate', () => {
       })
 
       act(() => {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       })
       // The shortcut probes (`null` = no page) and then bails on the claim.
       await waitFor(() => {
@@ -184,6 +189,7 @@ describe('useJournalAutoCreate', () => {
       const { pageMap, loading, fetchedThisMount } = useCalendarPageDates(range)
       useJournalAutoCreate({
         loading,
+        failed: false,
         mode: 'daily',
         currentDate,
         spaceId,
@@ -437,25 +443,54 @@ describe('useJournalAutoCreate', () => {
     await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(2))
 
     // The shortcut asks about this space, and finds the day claimed in it too.
-    const pressN = () =>
+    const pressEnter = () =>
       act(() => {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       })
-    pressN()
+    pressEnter()
     await waitFor(() => expect(probeCalls()).toHaveLength(1))
     expect(probeCalls()[0]?.[1]).toMatchObject({ scope: { space_id: 'SPACE_OTHER' } })
     await act(async () => {})
     expect(opts.handleAddBlock).toHaveBeenCalledTimes(2)
 
     // Its page deleted, the day can be created again; another day's deletion changes nothing.
-    act(() => result.current('2025-06-15'))
-    pressN()
+    act(() => result.current.forgetAutoCreatedPage('2025-06-15'))
+    pressEnter()
     await waitFor(() => expect(probeCalls()).toHaveLength(2))
     await act(async () => {})
     expect(opts.handleAddBlock).toHaveBeenCalledTimes(2)
-    act(() => result.current(todayStr))
-    pressN()
+    act(() => result.current.forgetAutoCreatedPage(todayStr))
+    pressEnter()
     await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(3))
+  })
+
+  it('leaves the caret of a day it makes to the day, and that of a day it finds to Today', async () => {
+    useJournalStore.setState({ caretInBlankToday: true })
+    journalPageProbe = makePage({ id: 'P_TODAY', content: todayStr })
+    const opts = makeOptions()
+    const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+    await waitFor(() => expect(probeCalls()).toHaveLength(1))
+    await act(async () => {})
+    expect(useJournalStore.getState().caretInBlankToday).toBe(true)
+    rerender({ ...opts, currentDate: new Date(), pageMapFetchedThisMount: true })
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(1))
+    expect(useJournalStore.getState().caretInBlankToday).toBe(false)
+  })
+
+  it('a click adds to a day with a page, and makes a day again that was deleted elsewhere', async () => {
+    const opts = makeOptions({ currentDate: pastDate })
+    const { result, rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+    const click = () =>
+      act(async () => {
+        await result.current.addBlock(pastDateStr)
+      })
+    await click()
+    rerender({ ...opts, pageMap: new Map([[pastDateStr, 'P_PAST']]) })
+    await click()
+    rerender(opts)
+    await click()
+    expect(opts.handleAddBlock).toHaveBeenCalledTimes(3)
+    expect(probeCalls()).toHaveLength(0)
   })
 
   it('n creates the day after its create failed', async () => {
@@ -492,7 +527,7 @@ describe('useJournalAutoCreate', () => {
     await act(async () => fail(false))
 
     act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
     await waitFor(() => expect(probeCalls()).toHaveLength(1))
     await act(async () => {})
@@ -554,19 +589,172 @@ describe('useJournalAutoCreate', () => {
     })
   })
 
-  it('registers n keyboard shortcut in daily mode when no page exists', async () => {
-    const opts = makeOptions({ currentDate: pastDate })
-    renderHook(() => useJournalAutoCreate(opts))
-
-    expect(opts.handleAddBlock).not.toHaveBeenCalled()
-
-    act(() => {
-      const event = new KeyboardEvent('keydown', { key: 'n', bubbles: true })
-      document.dispatchEvent(event)
+  describe('what is typed on an empty day', () => {
+    let editor: Editor
+    beforeEach(() => {
+      const element = document.createElement('div')
+      document.body.append(element)
+      editor = new Editor({ element, extensions: [Document, Paragraph, Text] })
+    })
+    afterEach(() => {
+      editor.destroy()
+      document.body.replaceChildren()
     })
 
-    await waitFor(() => {
-      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr)
+    /** Presses `keys` where the focus is. */
+    const type = (...keys: string[]) =>
+      act(() => {
+        for (const key of keys) fireEvent.keyDown(document.activeElement ?? document.body, { key })
+      })
+    /** The day's line takes the caret. */
+    const caretComes = () => act(async () => editor.view.focus())
+
+    it('starts the day, and is its first line from the first letter on', async () => {
+      const opts = makeOptions({ currentDate: pastDate })
+      renderHook(() => useJournalAutoCreate(opts))
+      type('n', 'o', 'w')
+      await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr))
+      type('!')
+      await caretComes()
+      expect(editor.getText()).toBe('now!')
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+      expect(probeCalls()).toHaveLength(1)
+    })
+
+    it('is kept on today, whose page is made on arrival, until the caret is there', async () => {
+      const opts = makeOptions({ pageMapFetchedThisMount: true })
+      renderHook(() => useJournalAutoCreate(opts))
+      type('h', 'i')
+      await caretComes()
+      expect(editor.getText()).toBe('hi')
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays in a field that had the focus as today was made', () => {
+      const field = document.createElement('input')
+      document.body.append(field)
+      field.focus()
+      renderHook(() => useJournalAutoCreate(makeOptions({ pageMapFetchedThisMount: true })))
+      let taken = true
+      act(() => {
+        taken = !fireEvent.keyDown(field, { key: 'x' })
+      })
+      expect(taken).toBe(false)
+    })
+
+    it('is all there when the days are read only after its first letters', async () => {
+      const opts = makeOptions({ loading: true })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      type('h', 'i')
+      rerender({ ...opts, loading: false, pageMapFetchedThisMount: true })
+      type('!')
+      await caretComes()
+      expect(editor.getText()).toBe('hi!')
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+
+    it('is all there after a click that started the day, and after a second one', async () => {
+      const opts = makeOptions({ currentDate: pastDate })
+      const { result } = renderHook(() => useJournalAutoCreate(opts))
+      const click = () => act(() => void result.current.addBlock(pastDateStr))
+      click()
+      type('h', 'i')
+      click()
+      type('!')
+      await caretComes()
+      expect(editor.getText()).toBe('hi!')
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes nowhere on a day that turns out to have a page', async () => {
+      const opts = makeOptions({ loading: true })
+      renderHook(() => useJournalAutoCreate(opts))
+      journalPageProbe = makePage({ id: 'P_TODAY', content: todayStr })
+      type('W')
+      await act(async () => {})
+      await caretComes()
+      expect(editor.getText()).toBe('')
+      expect(probeCalls()).toHaveLength(1)
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+      expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
+    })
+
+    it('starts nothing while the days cannot be read, and leaves the key', () => {
+      renderHook(() => useJournalAutoCreate(makeOptions({ loading: true, failed: true })))
+      type('x')
+      expect(probeCalls()).toHaveLength(0)
+      expect(fireEvent.keyDown(document.body, { key: 'x' })).toBe(true)
+    })
+
+    it('is written to its day when another day is opened before the caret comes', async () => {
+      const written: unknown[] = []
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          get_journal_page_by_date: () => journalPageProbe,
+          create_block: ({ parentId, content }) => {
+            written.push([parentId, content])
+            return undefined
+          },
+        }),
+      )
+      const opts = makeOptions({
+        currentDate: pastDate,
+        handleAddBlock: vi.fn(async () => {
+          journalPageProbe = makePage({ id: 'P_PAST', content: pastDateStr })
+          return true
+        }),
+      })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      type('n', 'o', 'Enter', 'w')
+      rerender({ ...opts, currentDate: new Date(2025, 5, 16) })
+      await waitFor(() =>
+        expect(written).toEqual([
+          ['P_PAST', 'no'],
+          ['P_PAST', 'w'],
+        ]),
+      )
+      await caretComes()
+      expect(editor.getText()).toBe('')
+    })
+
+    it('is not taken to another day opened meanwhile', async () => {
+      const opts = makeOptions({ currentDate: pastDate })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      type('n')
+      await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalled())
+      rerender({ ...opts, currentDate: new Date(2025, 5, 16) })
+      await caretComes()
+      expect(editor.getText()).toBe('')
+    })
+
+    it.each([
+      ['Space, which scrolls', { key: ' ' }],
+      ['the key that opens the shortcuts', { key: '?', shiftKey: true }],
+      ['a chord', { key: 'x', ctrlKey: true }],
+      ['an arrow', { key: 'ArrowDown' }],
+    ])('does not start with %s', async (_name, init) => {
+      const opts = makeOptions({ currentDate: pastDate })
+      renderHook(() => useJournalAutoCreate(opts))
+      act(() => void fireEvent.keyDown(document.body, init))
+      await act(async () => {})
+      expect(probeCalls()).toHaveLength(0)
+    })
+
+    it('starts nothing on a day the page map has, nor while a menu is open', async () => {
+      const written = makeOptions({
+        currentDate: pastDate,
+        pageMap: new Map([[pastDateStr, 'P_PAST']]),
+      })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: written })
+      type('x')
+      const menu = document.createElement('div')
+      menu.setAttribute('role', 'menu')
+      menu.dataset['state'] = 'open'
+      document.body.append(menu)
+      rerender({ ...written, pageMap: new Map() })
+      type('x')
+      await act(async () => {})
+      expect(probeCalls()).toHaveLength(0)
     })
   })
 
@@ -578,8 +766,8 @@ describe('useJournalAutoCreate', () => {
     // report "no page". The shared autoCreatedRef guard must collapse
     // the two creations into one.
     act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
 
     await waitFor(() => {
@@ -605,7 +793,7 @@ describe('useJournalAutoCreate', () => {
     renderHook(() => useJournalAutoCreate(opts))
 
     // The mount-effect skipped (not today), so handleAddBlock was never
-    // called. Pressing `n` should now route through the probe and
+    // called. A letter should now route through the probe and
     // create the page.
     expect(opts.handleAddBlock).not.toHaveBeenCalled()
 
@@ -647,7 +835,7 @@ describe('useJournalAutoCreate', () => {
     await Promise.resolve()
 
     act(() => {
-      const event = new KeyboardEvent('keydown', { key: 'n', bubbles: true })
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
       document.dispatchEvent(event)
     })
 

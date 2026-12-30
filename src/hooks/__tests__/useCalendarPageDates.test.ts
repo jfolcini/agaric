@@ -482,6 +482,25 @@ describe('useCalendarPageDates', () => {
     )
   })
 
+  it('with showsFailure, says that the days are not known until a retry reads them', async () => {
+    journalPagesResponse = () => Promise.reject(new Error('boom'))
+    const { result } = renderHook(() => useCalendarPageDates({ ...RANGE, showsFailure: true }))
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+
+    journalPagesResponse = () => []
+    act(() => result.current.retry())
+    expect(result.current.loading).toBe(true)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.failed).toBe(false)
+
+    // Days that are known stay when a later read of them fails.
+    journalPagesResponse = () => Promise.reject(new Error('boom'))
+    act(() => invalidateCalendarPageDates())
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledOnce())
+    expect(result.current.failed).toBe(false)
+  })
+
   // The dedupe used to be in-flight ONLY: the slot was dropped the
   // instant the fetch settled, so a SUCCESSIVE subscriber (the calendar
   // dropdown, which unmounts on close and remounts on reopen) paid a fresh

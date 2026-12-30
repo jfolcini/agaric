@@ -18,6 +18,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, addMonths, endOfWeek, format, startOfWeek, subDays } from 'date-fns'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -666,7 +667,7 @@ describe('JournalPage', () => {
     })
 
     it('gives the week a column a day, but not in Focus mode', async () => {
-      const shown = await inPane(1328, 'weekly')
+      const shown = await inPane(1312, 'weekly')
       expect(shown.weekColumns()).toBe(true)
       expect(shown.tasksBeside()).toBe(false)
       toggleFocusMode()
@@ -676,7 +677,7 @@ describe('JournalPage', () => {
     it('has neither in a pane one pixel narrower', async () => {
       expect((await inPane(1199, 'daily')).tasksBeside()).toBe(false)
       cleanup()
-      expect((await inPane(1327, 'weekly')).weekColumns()).toBe(false)
+      expect((await inPane(1311, 'weekly')).weekColumns()).toBe(false)
     })
   })
 
@@ -1137,29 +1138,35 @@ describe('JournalPage', () => {
 
   // ── Error handling ──────────────────────────────────────────────────
 
-  it('shows empty state when page listing fails', async () => {
+  it('says that the days could not be read, and reads them again when asked', async () => {
     // The backend is down for the whole journal load: the range listing, the
     // auto-create probe's page creation and the template lookup that runs
     // alongside it all fail.
     // The positional `mockRejectedValueOnce` this replaces only covered the
     // first invoke; the rest were answered by the previous test's leaked
     // catch-all implementation (`vi.clearAllMocks()` does not reset one).
+    let down = true
     stubJournal({
-      list_journal_pages_in_range: () => Promise.reject(new Error('Failed to load')),
+      list_journal_pages_in_range: () => (down ? Promise.reject(new Error('Failed to load')) : []),
       create_page_in_space: () => Promise.reject(new Error('Failed to load')),
       query_by_property: () => Promise.reject(new Error('Failed to load')),
     })
 
+    const user = userEvent.setup()
     renderJournal()
 
-    // Loading skeleton should disappear (component catches the error and sets loading=false)
-    await waitFor(() => {
-      expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
-    })
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    // Not that nothing is written on it, and no page is started over what may be there.
+    const empty = `Nothing written on ${formatDateDisplay(new Date())}.`
+    expect(screen.queryByText(empty)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
+    expect(mockedInvoke).not.toHaveBeenCalledWith('create_page_in_space', expect.anything())
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
 
-    // Component falls back to empty pageMap, so today's date shows the empty state
-    const todayDisplay = formatDateDisplay(new Date())
-    expect(screen.getByText(`Nothing written on ${todayDisplay}.`)).toBeInTheDocument()
+    down = false
+    await user.click(retry)
+    expect(await screen.findByText(empty)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
   // ── a11y ────────────────────────────────────────────────────────────
@@ -2805,7 +2812,7 @@ describe('JournalPage', () => {
       // Follow-up: the mount-effect is restricted to today so the
       // calendar can't silently spawn empty journal pages for any day the
       // user merely navigates to. Past dates require an explicit
-      // `n`/`Enter` shortcut or the Add block button to backfill.
+      // first letter, Enter or the Add block button to backfill.
       const pastDate = subDays(new Date(), 3)
 
       useJournalStore.setState({ mode: 'daily', currentDate: pastDate })

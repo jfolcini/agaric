@@ -11,7 +11,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -20,6 +20,7 @@ import {
   SWIPE_MIN_DISTANCE,
   YEAR_PICKER_SPAN,
 } from '@/components/ui/calendar'
+import { Popover, PopoverContent } from '@/components/ui/popover'
 import { i18n } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
 
@@ -248,6 +249,51 @@ describe('Calendar', () => {
       await user.click(screen.getByRole('button', { name: 'Mar' }))
 
       expect(onPickerChange.mock.calls).toEqual([['months'], ['years'], [null], ['months'], [null]])
+    })
+
+    it.each([
+      ['June · Choose month', 'Jun', 'Aug', 'Sep', 'Jan', 'Dec'],
+      ['2025 · Choose year', '2025', '2028', '2029', '1975', '2075'],
+    ])(
+      '%s opens on the one shown, and the arrow keys go between them',
+      async (button, shown, downAndLeft, right, first, last) => {
+        vi.useFakeTimers({ shouldAdvanceTime: true, now: JUNE_2025 })
+        onTestFinished(() => {
+          vi.useRealTimers()
+        })
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+        const { container } = render(<Calendar mode="single" defaultMonth={JUNE_2025} />)
+        await user.click(screen.getByRole('button', { name: button }))
+        const pick = (name: string) => screen.getByRole('button', { name })
+        expect(pick(shown)).toHaveFocus()
+        expect(container.querySelectorAll('fieldset button[tabindex="0"]')).toHaveLength(1)
+
+        await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{ArrowLeft}')
+        expect(pick(downAndLeft)).toHaveFocus()
+        await user.keyboard('{ArrowRight}')
+        expect(pick(right)).toHaveFocus()
+        await user.keyboard('{Home}{ArrowLeft}')
+        expect(pick(first)).toHaveFocus()
+        await user.keyboard('{End}{ArrowDown}')
+        expect(pick(last)).toHaveFocus()
+      },
+    )
+
+    it('Escape goes back to the days and to the month’s name, and the popover stays open', async () => {
+      const user = userEvent.setup()
+      render(
+        <Popover defaultOpen>
+          <PopoverContent aria-label="Date">
+            <Calendar mode="single" defaultMonth={JUNE_2025} />
+          </PopoverContent>
+        </Popover>,
+      )
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('group', { name: 'Choose month' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'June · Choose month' })).toHaveFocus()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog', { name: 'Date' })).not.toBeInTheDocument()
     })
 
     it('has no a11y violations with either picker open', async () => {
