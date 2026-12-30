@@ -14,6 +14,7 @@
  * parent re-renders.
  */
 
+import { parseISO } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type React from 'react'
@@ -58,6 +59,7 @@ import {
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
+import { useToday } from '@/hooks/useToday'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { dayFromToday, displayPageTitle, formatShortDay, nextWeekDay } from '@/lib/date-utils'
@@ -290,16 +292,19 @@ export function RowMenu({
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
-  const dayItem = (label: string, day: string): TargetMenuItem => ({
+  // A list can stay on screen past midnight.
+  const day = useToday()
+  const today = parseISO(day)
+  const dayItem = (label: string, date: string): TargetMenuItem => ({
     label,
-    note: formatShortDay(day),
-    onSelect: () => void moveTo(day),
+    note: formatShortDay(date),
+    onSelect: () => void moveTo(date),
   })
   const items: TargetMenuItem[] = task
     ? [
-        dayItem(movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'), dayFromToday(0)),
-        dayItem(t('dateChip.tomorrow'), dayFromToday(1)),
-        dayItem(t('dateChip.nextWeek'), nextWeekDay()),
+        dayItem(movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'), day),
+        dayItem(t('dateChip.tomorrow'), dayFromToday(1, today)),
+        dayItem(t('dateChip.nextWeek'), nextWeekDay(today)),
         { label: t('taskRow.menuPickDate'), onSelect: onPickDate },
         ...(clearDates ? [{ label: t('agenda.noDate'), onSelect: () => void clearDates() }] : []),
         {

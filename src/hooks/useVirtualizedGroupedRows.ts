@@ -224,6 +224,12 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     if (!active?.matches('[data-block-list-item]') || !listRef.current?.contains(active)) return
     const idx = flatToVirtualIndex[focusedIndex]
     if (idx == null) return
+    // Of a row its header draws, the focus has it in view already; the header can be taller than it.
+    if (
+      virtualRows[idx]?.kind === 'group-header' &&
+      listRef.current.querySelector(`[data-index="${idx}"]`)
+    )
+      return
     // The heading of a group's first row comes with it, or Home would leave it above the view.
     const heading = virtualRows[idx - 1]?.kind === 'group-header' ? idx - 1 : null
     const isAbove =
