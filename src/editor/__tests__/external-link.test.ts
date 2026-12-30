@@ -758,6 +758,12 @@ describe('ExternalLink typed addresses (#8020)', () => {
       ['https://b.example'],
     ],
     ['code', '', '<code>x</code>', []],
+    [
+      'a link and then code',
+      '',
+      '<a href="https://b.example">docs</a><code>x</code>',
+      ['docs -> https://b.example'],
+    ],
   ])('follows it where it touches %s', (_, before, after, others) => {
     typedIn('', `<p>${before}<a href="https://a.example">https://a.example</a>${after}</p>`)
     editor.commands.setTextSelection(before ? 21 : 17)
@@ -765,6 +771,22 @@ describe('ExternalLink typed addresses (#8020)', () => {
     blur()
     expect(links()).toHaveLength(others.length + 1)
     expect(links()).toEqual(expect.arrayContaining(['https://a.examplxe', ...others]))
+  })
+
+  const deleteLast = () => editor.commands.deleteRange({ from: 12, to: 13 })
+  it.each([
+    ['typed', () => typeKeys('x'), 13, 'https://a.iox'],
+    ['deleted before the caret', deleteLast, 13, 'https://a.i'],
+    ['deleted after the caret', deleteLast, 12, 'https://a.i'],
+  ])('follows a last letter %s, where another link follows', (_, edit, caret, address) => {
+    typedIn(
+      '',
+      '<p><a href="https://a.io">https://a.io</a><a href="https://b.example">docs</a></p>',
+    )
+    editor.commands.setTextSelection(caret)
+    edit()
+    blur()
+    expect(links()).toEqual([address, 'docs -> https://b.example'])
   })
 
   it('takes the link off an address edited to be none', () => {

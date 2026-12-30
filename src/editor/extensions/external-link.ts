@@ -86,10 +86,10 @@ function runAt(state: EditorState, pos: number, limit: number): Run | null {
 
 const typedKey = new PluginKey<Typed | null>('externalLinkTyped')
 
-/** What the user typed last: up to where, and whether it changed the words of a link that were its address. */
+/** What the user typed last: up to where, and the address it changed, of a link that read as that. */
 interface Typed {
   at: number
-  renames: boolean
+  renames: string | null
 }
 
 /** The address of `run`, but for the punctuation after it, which ends it as when it is read. */
@@ -110,7 +110,7 @@ function clearOfOthers(run: Run, own: { from: number; to: number }, doc: Node): 
   doc.nodesBetween(from, to, (node, pos) => {
     if (!node.marks.some(({ type }) => type.name === 'link' || type.name === 'code')) return
     if (pos >= own.to) to = Math.min(to, pos)
-    else from = Math.max(from, pos + node.nodeSize)
+    else from = pos + node.nodeSize
   })
   return { from, to, text: run.text.slice(from - run.from, to - run.from) }
 }
@@ -127,7 +127,11 @@ function linkTyped(
   const run = runAt(state, pos, limit)
   if (!link || !run) return null
   const tr = state.tr.setMeta(typedKey, null)
-  const old = typed.renames ? getMarkRange(state.doc.resolve(pos), link) : undefined
+  // From the letter before it: at the end of the link, the position itself is that of one after it.
+  const old =
+    typed.renames === null
+      ? undefined
+      : getMarkRange(state.doc.resolve(pos - 1), link, { href: typed.renames })
   if (old) tr.removeMark(old.from, old.to, link)
   const address = addressIn(old ? clearOfOthers(run, old, tr.doc) : run)
   if (!address) return old ? tr : null
@@ -137,13 +141,15 @@ function linkTyped(
   return tr.addMark(from, to, link.create({ href: text }))
 }
 
-/** Whether the caret is in a link that reads as its own address, so an edit there is one of the address. */
-function inOwnAddress({ doc, schema, selection: { $from } }: EditorState): boolean {
+/** The address of the link before the caret, if that is what it reads: an edit there is one of the address. */
+function ownAddress({ doc, schema, selection: { $from } }: EditorState): string | null {
   const { link } = schema.marks
-  const range = link && getMarkRange($from, link)
-  if (!range || $from.pos === range.from) return false
-  const mark = doc.resolve(range.from).nodeAfter?.marks.find(({ type }) => type === link)
-  return mark?.attrs['href'] === doc.textBetween(range.from, range.to)
+  const mark = $from.nodeBefore?.marks.find(({ type }) => type === link)
+  const range = link && mark && getMarkRange(doc.resolve($from.pos - 1), link, mark.attrs)
+  const href: unknown = mark?.attrs['href']
+  return range && typeof href === 'string' && href === doc.textBetween(range.from, range.to)
+    ? href
+    : null
 }
 
 /** Link the address the user just typed, up to `limit`, for an editor about to lose the caret. */
@@ -176,8 +182,8 @@ function typedAddressPlugin(composing: () => boolean): Plugin<Typed | null> {
         if (linkTyped(state, kept)) return kept
         if (!edited) return null
         // In a link, where it was edited: the caret can be past the words that came with the edit.
-        const renames = inOwnAddress(old)
-        const at = renames ? tr.mapping.map(old.selection.from, -1) : state.selection.from
+        const renames = ownAddress(old)
+        const at = renames !== null ? tr.mapping.map(old.selection.from, -1) : state.selection.from
         return { at, renames }
       },
     },
