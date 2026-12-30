@@ -90,6 +90,7 @@ Agents can:
 - read pages, blocks, backlinks, tags, property definitions, the agenda, attachments, the trash and history (`page_history`, `block_history`), search a space (`search`) and run the query builder's queries (`query`);
 - read and edit a whole page as Markdown (`get_page_markdown`, `edit_page_markdown`), as *Edit as Markdown* does: a page changed since the agent read it is refused, so the agent reads it again;
 - write blocks (`append_block`, `append_markdown`, `update_block_content`, `move_blocks`, `delete_block`, `restore_block`), set and delete properties, add and remove tags, set page aliases, create pages and tags, and move a page to another space (`move_page_to_space`);
+- say what an edit of a block was made from (`update_block_content` with `base`, the text the agent read): if you typed in the block, or a sync changed it, after the agent read it, the edit is refused and the agent is given the text the block holds now. An edit without `base` replaces whatever the block holds;
 - apply several writes as one undo (`batch`): if any of them is refused, nothing is written;
 - add to and read the journal (`capture`, `get_journal`, `list_journal`, `journal_for_date`), with dates like `today` read on this device's clock;
 - attach a file from this device (`attach_file`, with the same types and 50 MB cap as the app) and add a meeting page with its recording, transcript and summary (`add_meeting`, as `/meeting` does; see [editor.md](editor.md#file-attachments));
@@ -140,9 +141,11 @@ If a space's contents must not reach an agent, don't give it the space, and don'
 *Recent activity* in Settings → Agent access lists recent tool calls, newest first.
 It stays visible with the switch off, so past agent writes can still be undone.
 Each entry shows the tool, a short summary, the agent's name and how long ago it ran; a failed call's summary is red.
+A call that read a page or wrote to one page alone names it; click the name to open the page, in its own space. A page in the trash is named without a link.
 A successful write has an **Undo** button that reverts that call.
 
 Summaries show counts, dates, property keys and short id prefixes (for example `search — 4 matches`), never your text: no block content, titles, tag names, search queries or text property values.
+The page's name is looked up when the feed is shown and is not kept with the entry.
 
 The feed is local to each device and kept in memory: agent activity isn't synced and doesn't survive a restart.
 For a lasting record, use the History view.

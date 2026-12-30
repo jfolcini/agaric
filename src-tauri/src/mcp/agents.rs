@@ -13,6 +13,7 @@ use sqlx::SqlitePool;
 use super::handler_utils::normalize_ulid_arg;
 use super::tools_rw::is_write_tool;
 use agaric_core::error::AppError;
+use agaric_store::op::OpRef;
 
 /// The longest agent name, in chars. The name is stamped into the
 /// append-only `op_log.origin` as `agent:<name>`, so it stays short.
@@ -376,6 +377,42 @@ impl ConnectedAgent {
             tracing::warn!(target: "mcp", agent_id = %agent.id, error = %err, "could not stamp the agent's last use");
         }
         Ok(agent)
+    }
+
+    /// The page a call was about: the one its `result` names or is, else the
+    /// only one that it wrote to. The pages that its text links, which the call
+    /// makes, do not count beside one that was there; none for several.
+    pub async fn page_of_call(&self, result: &Value, op_refs: &[OpRef]) -> Option<String> {
+        let named = result
+            .get("page_id")
+            .or_else(|| result.pointer("/page/id"))
+            .and_then(Value::as_str);
+        if let Some(page_id) = named {
+            return Some(page_id.to_owned());
+        }
+        if op_refs.is_empty() {
+            return None;
+        }
+        let refs = serde_json::to_string(op_refs).ok()?;
+        let written = sqlx::query!(
+            "SELECT b.page_id AS \"page_id!: String\", \
+                    MAX(o.op_type = 'create_block' AND b.id = b.page_id) AS \"made!: bool\" \
+             FROM json_each(?) j \
+             JOIN op_log o ON o.device_id = j.value ->> 'device_id' AND o.seq = j.value ->> 'seq' \
+             JOIN blocks b ON b.id = o.block_id \
+             WHERE b.page_id IS NOT NULL \
+             GROUP BY b.page_id",
+            refs
+        )
+        .fetch_all(&self.store.reads)
+        .await
+        .unwrap_or_else(|err| {
+            tracing::warn!(target: "mcp", error = %err, "could not read the page of an agent's call");
+            Vec::new()
+        });
+        let (made, held): (Vec<_>, Vec<_>) = written.into_iter().partition(|page| page.made);
+        let mut pages = if held.is_empty() { made } else { held };
+        (pages.len() == 1).then(|| pages.remove(0).page_id)
     }
 }
 

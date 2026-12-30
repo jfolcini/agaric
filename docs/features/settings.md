@@ -16,7 +16,7 @@ A setting that does nothing on this device is not shown.
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
     An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
     Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), look, note text size, note typeface, zoom (desktop), animations, tooltip delay (desktop) and custom CSS (see [appearance.md](appearance.md)).
+  - **Appearance** — theme (the palette's *Toggle theme* changes it too), look, note text size, note typeface, zoom (desktop), animations, tooltip delay (desktop) and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks* (with a keyboard), external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover (desktop).
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
   - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also a test notification, and on a phone the system's permission.
@@ -39,7 +39,7 @@ A setting that does nothing on this device is not shown.
   - **About** — the version with a copy button; *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Guides*, which opens [the guides](../guides/README.md) in the browser, *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
-  - **App health** — one sentence, *Everything is up to date.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
+  - **App health** — one sentence, *No work is waiting.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
     *Details for a bug report*, closed at first, holds the counters: queue depths, work done since the app started, and the writes the sync engine missed.
     Those last two stay at zero; otherwise the sentence says that changes may not reach your other devices, and to run the check.
     A tap, click or Enter on a metric's name explains it.
@@ -50,7 +50,7 @@ Settings reopens on the last-used tab; a phone left on its section list opens th
 ## Diagnostics and bug report
 
 *Report a bug* in Settings › About opens a bug-report dialog that shows the exact Markdown body before it is shared.
-What you wrote is kept when the dialog closes, until you open the issue or press *Cancel*.
+What you wrote is kept when the dialog closes, until you open the issue or press *Cancel* (a phone has only the ×, which keeps it).
 The dialog copies the body, opens a prefilled GitHub issue form, and with *Include diagnostic logs* saves a ZIP of the logs to attach.
 *Redact file paths and device ID* is on by default.
 If one panel fails, it alone is replaced by a card saying your data is safe, with *Retry* and *Report this crash*, which opens the same dialog, prefilled.

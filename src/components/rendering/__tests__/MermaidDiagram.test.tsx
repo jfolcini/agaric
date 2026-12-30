@@ -11,7 +11,7 @@
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { useLook } from '@/hooks/useLook'
@@ -149,6 +149,66 @@ describe('MermaidDiagram', () => {
       expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
     })
     await screen.findByTestId('mermaid-diagram')
+    expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
+  })
+
+  it('keeps the drawing on a theme change until the next is ready, each under its own id', async () => {
+    let finish: (svg: string) => void = () => {}
+    mockedRender.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = (svg) => resolve({ svg, diagramType: 'flowchart', bindFunctions: vi.fn() })
+        }),
+    )
+    const { result } = renderHook(() => useTheme())
+    const { rerender } = render(<MermaidDiagram code="graph TD; A-->B;" />)
+    await act(async () => finish('<svg><text>light</text></svg>'))
+    act(() => {
+      result.current.setTheme('dark')
+    })
+    expect(screen.getByTestId('mermaid-diagram')).toHaveTextContent('light')
+    // Mermaid takes an element with the id it is given off the page.
+    const [first, second] = mockedRender.mock.calls.slice(-2).map(([id]) => id)
+    expect(second).not.toBe(first)
+    await act(async () => finish('<svg><text>dark</text></svg>'))
+    expect(screen.getByTestId('mermaid-diagram')).toHaveTextContent('dark')
+
+    rerender(<MermaidDiagram code="graph TD; C-->D;" />)
+    expect(screen.getByTestId('mermaid-loading')).toBeInTheDocument()
+  })
+
+  it('re-renders when more contrast comes on, which changes the tokens alone', async () => {
+    mockedRender.mockResolvedValue({
+      svg: '<svg><text>X</text></svg>',
+      diagramType: 'flowchart',
+      bindFunctions: vi.fn(),
+    })
+    let moreContrast = false
+    let tell: () => void = () => {}
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('prefers-contrast') && moreContrast,
+          addEventListener: (_: string, listener: () => void) => {
+            if (query.includes('prefers-contrast')) {
+              const before = tell
+              tell = () => {
+                before()
+                listener()
+              }
+            }
+          },
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+    onTestFinished(() => matchMedia.mockRestore())
+    localStorage.setItem('theme-preference', 'dracula')
+    render(<MermaidDiagram code="graph TD; A-->B;" />)
+    await screen.findByTestId('mermaid-diagram')
+    const rendersBefore = mockedRender.mock.calls.length
+
+    moreContrast = true
+    await act(async () => tell())
     expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
   })
 

@@ -25,8 +25,9 @@
  *
  * Returns `{ theme, isDark, look, setTheme }`; `setTheme(value)` sets a specific
  * theme directly (used by the Settings cards, one per option).
- * `cycleThemePreference` (the palette's `toggle-theme` command) cycles
- * through `auto → dark → light` with smart skip (avoids visual no-ops).
+ * `cycleThemePreference` (the palette's `toggle-theme` command) goes between the
+ * last light and the last dark theme that was picked; where that is Light, Dark or
+ * none, through `auto → dark → light` with smart skip (avoids visual no-ops).
  *
  * The preference lives in a MODULE-LEVEL store (localStorage as the
  * source of truth + a shared listener set), consumed via
@@ -134,9 +135,19 @@ function subscribePreference(callback: () => void): () => void {
   }
 }
 
+/** Keep the theme that is left for `cycleThemePreference` to come back to; System is neither side's. */
+function rememberTheme(theme: ThemePreference): void {
+  if (theme === 'light' || theme === 'solarized-light') {
+    writePreference(PREFERENCES.lastLightTheme, theme)
+  } else if (theme !== 'auto') {
+    writePreference(PREFERENCES.lastDarkTheme, theme)
+  }
+}
+
 /** Write the preference to the shared store and notify every instance. */
 function setPreference(next: ThemePreference): void {
   if (getPreferenceSnapshot() === next) return
+  rememberTheme(getPreferenceSnapshot())
   memoryPreference = next
   try {
     localStorage.setItem(STORAGE_KEY, next)
@@ -197,10 +208,26 @@ function shownLook(resolved: ResolvedTheme, look: Look): Look {
   return resolved === 'light' || resolved === 'dark' ? look : 'plain'
 }
 
+/**
+ * With no transition for the change (`motion.css`): text would fade in from the old
+ * theme's colour over a ground that has the new one's.
+ */
 function applyTheme(resolved: ResolvedTheme, look: Look) {
   const root = document.documentElement
-  root.classList.remove(...Object.values(THEME_CLASSES).flat())
-  root.classList.add(...THEME_CLASSES[resolved])
+  const classes = THEME_CLASSES[resolved]
+  const others = Object.values(THEME_CLASSES)
+    .flat()
+    .filter((name) => !classes.includes(name))
+  const has = (name: string): boolean => root.classList.contains(name)
+  // Every view that asks for the theme comes by here when it opens.
+  if (root.dataset['look'] === look && classes.every(has) && !others.some(has)) return
+  root.setAttribute('data-theme-changing', '')
+  // The second frame is the first after one that has painted the new colours.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => root.removeAttribute('data-theme-changing')),
+  )
+  root.classList.remove(...others)
+  root.classList.add(...classes)
   root.setAttribute('data-look', look)
 }
 
@@ -223,7 +250,8 @@ export function applyStoredTheme(): void {
 }
 
 /**
- * Advance the preference one step through `auto → dark → light`, skipping a
+ * Change to the last theme picked of the other side, light or dark. Where that is Light
+ * or Dark, advance one step through `auto → dark → light`, skipping a
  * step that would not change the visible theme. Module-level so the palette
  * (outside the React tree) and every hook instance share one cycle.
  */
@@ -234,6 +262,13 @@ export function cycleThemePreference(): void {
   const prev = getPreferenceSnapshot()
   const sd = getSystemDark()
   const prevDark = isResolvedDark(resolveTheme(prev, sd))
+  const other = prevDark
+    ? readPreference(PREFERENCES.lastLightTheme)
+    : readPreference(PREFERENCES.lastDarkTheme)
+  if (other !== 'light' && other !== 'dark') {
+    setPreference(other)
+    return
+  }
   // Start from prev's position in the classic CYCLE. If prev is outside
   // CYCLE (one of the custom themes), `indexOf` returns -1 which causes
   // `(-1 + 1) % 3 === 0 → 'auto'` — a sensible fallback that re-enters the

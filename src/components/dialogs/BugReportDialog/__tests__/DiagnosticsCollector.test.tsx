@@ -144,7 +144,7 @@ describe('DiagnosticsCollector', () => {
     const pre = screen.getByTestId('bug-report-log-preview-content')
     expect(pre.textContent ?? '').toHaveLength(500)
     expect(
-      screen.getByText(t('bugReport.previewTruncated', { shown: 500, total: long.length })),
+      screen.getByText(t('bugReport.previewTruncated', { shown: '500 B', total: '603 B' })),
     ).toBeInTheDocument()
   })
 

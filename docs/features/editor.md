@@ -432,6 +432,8 @@ Plasma says only that the session is ending, from 6.9 on, and waits for nothing.
 Agaric saves and does not end itself at any of these, so a log-out that is cancelled before the system ends Agaric leaves it running.
 Nothing waits on a Linux desktop whose portal says neither (Xfce, an older Plasma, a bare window manager), after `systemctl poweroff`, or when an installer closes the running app on Windows: a change made in the last moment can be lost there, except for text the autosave above already keeps.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
+In a block another device made, a start that had to rebuild Agaric's state from its last save point shows the restored text before sync can read it: the next sync puts that device's text back in the block, and the start after it writes your words again, beside what the other device wrote meanwhile.
+If you edit that block before the sync, or put the cursor in it between the sync and that start, the restored words are not written again, and an edit made before the sync is lost with them.
 
 ### Text that could not be saved
 
