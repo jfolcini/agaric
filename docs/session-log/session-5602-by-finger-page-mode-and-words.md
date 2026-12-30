@@ -43,7 +43,7 @@ Left out:
 
 ## Page mode and *Edit as Markdown*
 
-- **`[ ] ` becomes the checkbox on its space in page mode**, as `- ` becomes a bullet there and as in block mode. `Ctrl+Z` gives the brackets back and takes the checkbox off; they then stay text. A pasted list's last task, where the caret stays, becomes the checkbox with the paste's save, with its dates. Only a paste does that: text a phone's keyboard composes, and brackets that come to a block's start by Enter, are left alone until the caret leaves. What lists had for undo and redo is now `TakenMarkers`, for both.
+- **`[ ] ` becomes the checkbox on its space in page mode**, as `- ` becomes a bullet there and as in block mode. `Ctrl+Z` gives the brackets back and takes the checkbox off; they then stay text. A pasted list's last task, where the caret stays, becomes the checkbox with the paste's save, with its dates. Only a paste does that: text a phone's keyboard composes, and brackets that come to a block's start by Enter, are left alone until the caret leaves. Undo and redo use `GivenByMarker`, the class block mode's checkbox and the lists use.
 - **The Blocks | Page switch holds until the app closes**, for each page and day, in a map of the module: no setting and no store.
 - **A switch at the top of a page leaves the title where it is**, and scrolling right after the press counts: the place is read again as page mode takes over, and after the save on the way back. A zoomed block is a place with nothing scrolled.
 - **Text is as wide in both modes with a mouse**, so its lines break at the same words.
