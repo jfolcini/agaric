@@ -1669,6 +1669,25 @@ fn parse_depth_clamping_emits_warning() {
 // ------------------------------------------------------------------
 
 /// The SCALAR
+/// A mapping has both braces: a value with one of them is plain text.
+#[test]
+fn a_front_matter_value_with_one_brace_is_a_property() {
+    let mut warns = Vec::new();
+    let (pairs, text) = parse_frontmatter(
+        "open: {draft\nclose: 3} apples}",
+        &mut std::collections::HashMap::new(),
+        &mut warns,
+    );
+    assert_eq!(
+        pairs,
+        [
+            ("open".into(), "{draft".into()),
+            ("close".into(), "3} apples}".into()),
+        ]
+    );
+    assert_eq!((text, warns), (Vec::new(), Vec::new()));
+}
+
 /// de-dup path: a repeated plain-scalar key keeps the FIRST value and
 /// emits an "appears more than once" warning (the scalar path in `front_matter.rs`).
 #[test]
@@ -1691,6 +1710,20 @@ fn parse_frontmatter_duplicate_scalar_key_keeps_first_and_warns_1922() {
         warns[0].contains("appears more than once") && warns[0].contains("keeping the first value"),
         "warning must name the keep-first de-dup semantics; got {warns:?}"
     );
+}
+
+/// The items of a list key written twice are the first list's, as its value is.
+#[test]
+fn a_list_key_written_twice_keeps_the_items_of_the_first() {
+    let mut list_items = std::collections::HashMap::new();
+    let (pairs, text) = parse_frontmatter(
+        "aliases: [\"Beta, Inc\", Oak]\naliases: [Elm]",
+        &mut list_items,
+        &mut Vec::new(),
+    );
+    assert_eq!(pairs, [("aliases".into(), "Beta, Inc, Oak".into())]);
+    assert_eq!(list_items["aliases"], ["Beta, Inc", "Oak"]);
+    assert_eq!(text, ["aliases: Elm"]);
 }
 
 /// The
