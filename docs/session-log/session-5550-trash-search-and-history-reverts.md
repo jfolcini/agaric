@@ -1,4 +1,4 @@
-# Session 5541 — Trash and History, first half of #8054's second heading
+# Session 5550 — Trash and History, first half of #8054's second heading
 
 Asked: the small and medium entries of #8054. This is the first half of "Trash, History", on top of the two pull requests for its first heading: V6-02, V6-07, V6-18, V6-01, V6-14, V6-15, V6-13, J6-10, N4-20. S6-02 was already gone with #8089, E2-08 and V6-19 with #8077.
 
@@ -17,7 +17,17 @@ Asked: the small and medium entries of #8054. This is the first half of "Trash, 
 
 ## Tests
 
-- 33 unit tests fail with the old sources, among them the conformance fixture for the new command, whose expected rows the backend wrote.
+- The new and changed unit tests fail with the old sources, among them the conformance fixture for the new command, whose expected rows the backend wrote.
 - The three new or changed browser tests on the real commands (a page found by a line in it and restored; a revert far down the list and its Undo; Open after Ctrl+Z) passed 20 repeats each with twice as many workers as cores.
 - Tried by hand on the real commands: the first text of a block restored from its history, which then lists three changes.
 - Ran: the Rust tests around the Trash, the fixtures, the bindings and the command list; the unit tests of the changed files; the Trash, History and undo specs on the mock and on the real commands.
+
+## Review
+
+One reviewer read the branch and ran it on the real commands. Everything it found is fixed:
+
+- *Undo* on a revert's message put back the text from before, also over a line written since, and Ctrl+Z did not bring that back. *Go back to here* had the same fault before. The message now goes at the first change made after it, and text still being typed as *Undo* is pressed counts as one.
+- Shift+R with nothing selected restored a row before any key had shown where the cursor is, and one row after another while held.
+- *Load more* jumped once a revert under a filter had pushed the old newest row out of the rows read again, and a screen reader was told that the revert's own rows were loaded.
+- A restore that landed while a comparison was still loading left it empty.
+- Three comments described code that is gone.

@@ -177,9 +177,8 @@ export function HistoryView(): React.ReactElement {
       refetchOnMount: 'always',
       // The op-type filter / space scope switch in place (no remount), so
       // `refetchOnMount` alone doesn't re-hit the backend when returning to a
-      // previously-viewed filter/scope, and `reloadAfterMutation` only resets the
-      // CURRENT key — a cached other-filter view could show pre-mutation pages.
-      // `staleTime: 0` makes re-observing a cached basis refetch in the
+      // previously-viewed filter/scope, whose cached pages can be older than a change
+      // made elsewhere. `staleTime: 0` makes re-observing a cached basis refetch in the
       // background (window/reconnect refetch stay off).
       staleTime: 0,
       // Keep the prior entries visible while an op-type/scope change refetches,

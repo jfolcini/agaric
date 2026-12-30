@@ -8,6 +8,7 @@ import {
   createPageFromPagesView,
   deleteBlockViaContextMenu,
   expect,
+  focusBlockById,
   getConsoleErrors,
   ipc,
   navigateToView,
@@ -258,6 +259,33 @@ test.describe('HistoryView batch revert @pages', () => {
     await message.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect.poll(() => storedText(page, target)).toBe('the edit to revert')
     await expect.poll(top).toBe(before)
+  })
+
+  test('writing after a revert takes its message away, which would undo the writing too', async ({
+    page,
+  }) => {
+    const target = SEED_IDS.BLOCK_GS_1
+    await ipc(page, 'edit_block', { blockId: target, toText: 'the edit to revert' })
+    await navigateToView(page, 'History')
+    await page
+      .locator('[data-history-item]')
+      .filter({ has: page.locator('[data-op-type="edit_block"]') })
+      .filter({ hasText: 'the edit to revert' })
+      .getByRole('checkbox')
+      .click()
+    await page.getByRole('button', { name: /Revert selected/i }).click()
+    await page.getByRole('button', { name: 'Revert', exact: true }).click()
+    const message = page.locator('[data-sonner-toast]').filter({ hasText: '1 change reverted' })
+    await expect(message).toBeVisible()
+
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, target)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and a new sentence')
+    await expect.poll(() => storedText(page, target)).toMatch(/ and a new sentence$/)
+    // Well before it would go by itself.
+    await expect(message).toHaveCount(0, { timeout: 1500 })
+    expect(await storedText(page, target)).toMatch(/ and a new sentence$/)
   })
 
   // Reverting a page's delete is refused once a live page of the space

@@ -125,10 +125,21 @@ describe('HistoryListView live region (#2245)', () => {
     rerender(<Harness entries={all} {...shown} />)
     expect(onRowsAdded).toHaveBeenCalledExactlyOnceWith(2)
     expect(list.scrollTop).toBeGreaterThan(100)
+    expect(screen.getByRole('status')).toHaveTextContent('')
 
     // Only the reload after the revert moves the list, not every later one.
     rerender(<Harness entries={[...all]} {...shown} />)
     expect(onRowsAdded).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays where it is on Load more, once a revert’s reload no longer holds its old newest row', () => {
+    const onRowsAdded = vi.fn()
+    const all = makeEntries(6)
+    const shown = { newestBefore: 'DEVICE01:5', onRowsAdded }
+    const { rerender } = render(<Harness entries={all.slice(4)} {...shown} />)
+    rerender(<Harness entries={all.slice(0, 3)} {...shown} />)
+    rerender(<Harness entries={all} {...shown} />)
+    expect(onRowsAdded).not.toHaveBeenCalled()
   })
 
   it('has no a11y violations', async () => {

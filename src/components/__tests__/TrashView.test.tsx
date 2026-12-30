@@ -3121,7 +3121,7 @@ describe('TrashView  batch toolbar interaction', () => {
     render(<TrashView />)
     await screen.findByText('item 1')
 
-    await user.keyboard('{Shift>}R{/Shift}')
+    await user.keyboard('{Home}{Shift>}R{/Shift}')
     await user.keyboard('{Shift>}{Delete}{/Shift}')
 
     await waitFor(() =>

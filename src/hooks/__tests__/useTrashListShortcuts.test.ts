@@ -9,6 +9,7 @@ import type { RefObject } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { showListCursor } from '@/hooks/useListKeyboardNavigation'
 import { useTrashListShortcuts } from '@/hooks/useTrashListShortcuts'
 import type { BlockRow } from '@/lib/bindings'
 
@@ -46,6 +47,7 @@ function makeOpts(overrides: Partial<Opts> = {}): Opts {
 }
 
 beforeEach(() => {
+  document.documentElement.removeAttribute('data-list-cursor')
   vi.clearAllMocks()
 })
 
@@ -56,7 +58,13 @@ describe('useTrashListShortcuts', () => {
       initialProps: noSel,
     })
 
+    // Until a key moves it the cursor is not painted, and nobody knows which row it is on.
     fireEvent.keyDown(document, { key: 'R', shiftKey: true })
+    expect(noSel.restoreRow).not.toHaveBeenCalled()
+    showListCursor()
+    // Held, the key would restore the rows that move up in its place.
+    fireEvent.keyDown(document, { key: 'R', shiftKey: true })
+    fireEvent.keyDown(document, { key: 'R', shiftKey: true, repeat: true })
     expect(noSel.requestBatchRestore).not.toHaveBeenCalled()
     expect(noSel.restoreRow).toHaveBeenCalledExactlyOnceWith(blocks[1])
 

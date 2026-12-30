@@ -29,7 +29,12 @@ vi.mock('@/lib/bindings', () => ({
 const ok = <T,>(data: T) => ({ status: 'ok' as const, data })
 
 vi.mock('@/lib/notify', () => ({
-  notify: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), undo: vi.fn() }),
+  notify: Object.assign(vi.fn(), {
+    error: vi.fn(),
+    success: vi.fn(),
+    undo: vi.fn(),
+    dismiss: vi.fn(),
+  }),
 }))
 
 const mockNotify = vi.mocked(notify)

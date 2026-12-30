@@ -40,6 +40,7 @@ vi.mock('@/lib/notify', () => ({
     info: vi.fn(),
     warning: vi.fn(),
     undo: vi.fn(),
+    dismiss: vi.fn(),
   }),
 }))
 

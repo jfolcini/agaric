@@ -6,7 +6,7 @@
  * file is independently audited.
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -123,6 +123,29 @@ describe('BlockHistoryItem (extracted sibling)', () => {
     expect(row.className).toContain('focus-ring-visible')
     expect(row.className).not.toContain('focus-visible:ring-2')
     expect(row.className).not.toContain('focus-visible:ring-ring')
+  })
+
+  it('compares again when a restore lands while the comparison is still loading', async () => {
+    let answerFirst: (() => void) | undefined
+    vi.mocked(commands.computeBlockVsCurrentDiff)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerFirst = () => resolve({ status: 'ok', data: [{ tag: 'Equal', value: 'older' }] })
+          }),
+      )
+      .mockResolvedValueOnce({ status: 'ok', data: [{ tag: 'Equal', value: 'restored' }] })
+    const props = defaultProps({ isExpanded: true })
+    const { rerender } = renderInList(props)
+
+    rerender(
+      <ul aria-label="Block history">
+        <BlockHistoryItem {...props} writes={1} />
+      </ul>,
+    )
+    await act(async () => answerFirst?.())
+    expect(await screen.findByText('restored')).toBeInTheDocument()
+    expect(screen.queryByText('older')).not.toBeInTheDocument()
   })
 
   it('has no a11y violations when collapsed (restorable)', async () => {

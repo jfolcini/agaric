@@ -992,7 +992,7 @@ describe('HistoryView', () => {
 
   // A revert can mutate `attachments` directly
   // (`rename_attachment` is now revertible), and `AttachmentList` has no
-  // query key this view's `resetQueries` reaches. `reloadAfterMutation`
+  // query key this view's reload reaches. `reloadAfterMutation`
   // must also bump the cross-tree attachment-invalidation counter so a
   // concurrently-mounted `AttachmentList` picks up the change.
   it('bumps the attachment-invalidation counter after a successful revert', async () => {

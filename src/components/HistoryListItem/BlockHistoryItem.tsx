@@ -120,8 +120,8 @@ export function BlockHistoryItem({
   // when the entry's seq changes (e.g. parent renders a different row
   // into this slot under the same React key — defensive, not expected).
   //
-  // The early-return guards (comparedDiff / comparedLoading /
-  // comparedFailed) are intentionally NOT in the dep array — they are
+  // The early-return guards (comparedDiff / comparedFailed) and
+  // comparedLoading are intentionally NOT in the dep array — they are
   // SET by this effect, and including them creates a self-cancelling
   // loop: `setComparedLoading(true)` schedules a re-render, the effect
   // re-runs because comparedLoading changed, the previous run's
@@ -131,12 +131,12 @@ export function BlockHistoryItem({
   // tests resolve before the cleanup runs and miss this). Closures
   // capture each guard's value at the moment the effect runs, which
   // is the correct semantic for "skip this fetch if we already have
-  // / are loading / failed for this expansion". The cleanup also
+  // it / failed for this expansion"; one still loading is cancelled and asked again. The cleanup also
   // resets `comparedLoading` so a collapse mid-fetch doesn't leave
   // the spinner stuck on subsequent re-expand.
   React.useEffect(() => {
     if (!isExpanded || !isRestorable) return
-    if (comparedDiff != null || comparedLoading || comparedFailed) return
+    if (comparedDiff != null || comparedFailed) return
     let cancelled = false
     // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the `computeBlockVsCurrentDiff` IPC this effect dispatches; the diff comes from the backend, not from props; see #4407
     setComparedLoading(true)
@@ -173,7 +173,7 @@ export function BlockHistoryItem({
       // flag.
       setComparedLoading(false)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the comparedDiff/comparedLoading/comparedFailed guards are set by this effect; listing them cancels its own fetch (see above)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- comparedDiff and comparedFailed are set by this effect; listing them cancels its own fetch (see above)
   }, [isExpanded, isRestorable, blockId, entry.seq, t, retryNonce, writes])
 
   // Clear the failure guard (and any stale diff) and bump the nonce so

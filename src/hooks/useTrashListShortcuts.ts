@@ -12,7 +12,7 @@
 
 import { type RefObject, useEffect } from 'react'
 
-import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
+import { isListCursorShown, pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { chordKey } from '@/lib/keyboard-config/match'
@@ -98,7 +98,7 @@ export function useTrashListShortcuts({
       if (chordKey(e).toLowerCase() === 'r') {
         const row = blocks[focusedIndex]
         if (selectedSize > 0) requestBatchRestore()
-        else if (row) restoreRow(row)
+        else if (row && isListCursorShown() && !e.repeat) restoreRow(row)
         else return
         e.preventDefault()
         return
