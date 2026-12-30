@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { BlockAttachments } from '@/components/editor/BlockAttachments'
 import { BULLET_GLYPH } from '@/components/editor/ListMarker'
 import { ListMarkerProvider } from '@/components/editor/ListMarkerContext'
@@ -26,6 +26,7 @@ import { clearRichContentParseCache } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { _resetAttachmentObjectUrlsForTest } from '@/lib/attachment-object-urls'
 import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
+import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/open-url', () => ({ openUrl: vi.fn() }))
@@ -301,6 +302,23 @@ describe('StaticBlock', () => {
       </TooltipProvider>,
     )
     expect(screen.getByText('Start writing, or type / for commands')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['the only one', 1, 'Start writing, or type / for commands'],
+    ['one of two', 2, ''],
+  ])('an empty block that is %s on its page reads as it should', (_, count, text) => {
+    const store = createPageBlockStore('PAGE_1')
+    store.setState({
+      blocks: ['B1', 'B2'].slice(0, count).map((id) => makeBlock({ id, content: '' })),
+    })
+    render(
+      <PageBlockContext.Provider value={store}>
+        <StaticBlock blockId="B1" content="" onFocus={vi.fn()} />
+      </PageBlockContext.Provider>,
+    )
+    expect(screen.getByTestId('block-static').textContent).toBe(text)
+    expect(document.querySelector('.block-static .block-placeholder')).not.toBeNull()
   })
 
   it('empty block has min-height class for visibility', () => {

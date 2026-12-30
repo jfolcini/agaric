@@ -382,7 +382,7 @@ test.describe('Ticked blocks on two days @editor @journal', () => {
   test('Shift+click and the arrows go on from one day into the next', async ({ page }) => {
     const other = await openWeek(page)
     const rows = await page.evaluate(() =>
-      [...document.querySelectorAll('.block-tree > li')].map((el) =>
+      [...document.querySelectorAll('.block-tree > li[data-block-id]')].map((el) =>
         el.getAttribute('data-block-id'),
       ),
     )
@@ -390,7 +390,7 @@ test.describe('Ticked blocks on two days @editor @journal', () => {
     const between = rows.slice(from, (to as number) + 1) as string[]
     const selected = () =>
       page
-        .locator('.block-tree > li')
+        .locator('.block-tree > li[data-block-id]')
         .filter({ has: selectedCheckboxes(page) })
         .evaluateAll((els) => els.map((el) => el.getAttribute('data-block-id')))
     await tickRow(page, between[0] as string)

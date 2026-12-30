@@ -205,7 +205,6 @@ function EmbeddedRow({
   listOrdinal: number | undefined
   onSetTodo: (blockId: string, state: TodoState) => Promise<void>
 }): React.ReactElement {
-  const { t } = useTranslation()
   const resolvers = useBlockResolvers()
   const content = row.content ?? ''
   // The re-entrancy point. A row that is itself an embed renders another
@@ -288,11 +287,7 @@ function EmbeddedRow({
         listOrdinal={listOrdinal}
         onSetTodo={onSetTodo}
       >
-        {richContent ?? (
-          <span className="block-placeholder text-muted-foreground italic">
-            {t('block.emptyPlaceholder')}
-          </span>
-        )}
+        {richContent ?? <span className="block-placeholder before:content-['\200b']" />}
       </EmbeddedRowBody>
     </div>
   )

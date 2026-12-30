@@ -28,6 +28,7 @@ import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/
 import { parseEmbedToken } from '@/lib/embed-token'
 import { FILE_DROP_RING } from '@/lib/file-drag'
 import { cn } from '@/lib/utils'
+import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 
 export interface StaticBlockProps {
   blockId: string
@@ -60,6 +61,17 @@ export interface StaticBlockProps {
   onRemoveBrokenLink?: ((contentWithoutLink: string) => void | Promise<void>) | undefined
 }
 
+/** An empty block at rest is a blank line, but for the hint in a page that holds nothing else. */
+function EmptyText(): React.ReactElement {
+  const { t } = useTranslation()
+  const isOnly = usePageBlockStoreOptional((s) => s.blocks.length < 2)
+  return (
+    <span className="block-placeholder text-muted-foreground before:content-['\200b'] print:invisible">
+      {isOnly && t('block.emptyPlaceholder')}
+    </span>
+  )
+}
+
 function StaticBlockInner({
   blockId,
   textId,
@@ -79,8 +91,6 @@ function StaticBlockInner({
   onSaveQuery,
   onRemoveBrokenLink,
 }: StaticBlockProps): React.ReactElement {
-  const { t } = useTranslation()
-
   // The block's same-line list marker (bullet / computed ordinal),
   // resolved from ListMarkerContext by id. `'none'` renders nothing.
   const { style: listStyle, ordinal: listOrdinal } = useListMarker(blockId)
@@ -186,11 +196,7 @@ function StaticBlockInner({
       onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
     >
       <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
-      {richContent ?? (
-        <span className="block-placeholder text-muted-foreground">
-          {t('block.emptyPlaceholder')}
-        </span>
-      )}
+      {richContent ?? <EmptyText />}
     </div>
   )
 }

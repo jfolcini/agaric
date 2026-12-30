@@ -271,6 +271,17 @@ export function useBlockRefPeek(
     [clearOpenTimer, scheduleClose],
   )
 
+  // A press on a chip is for the chip or the block's menu, not a pause to read the preview.
+  const handlePointerDown = useCallback(
+    (e: Event) => {
+      if ((e as PointerEvent).pointerType === 'touch') return
+      if ((e.target as Element).closest(CHIP_SELECTOR) === null) return
+      clearOpenTimer()
+      if (chipRef.current !== null) dismiss(false)
+    },
+    [clearOpenTimer, dismiss],
+  )
+
   const handleFocusIn = useCallback(
     (e: Event) => {
       if (chipRef.current === null) return
@@ -417,6 +428,7 @@ export function useBlockRefPeek(
     // enters.
     container.addEventListener('pointerenter', handlePointerEnter, true)
     container.addEventListener('pointerleave', handlePointerLeave, true)
+    container.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('click', handleClick, true)
     window.addEventListener('focusin', handleFocusIn)
     window.addEventListener('keydown', handleKeyDown)
@@ -433,6 +445,7 @@ export function useBlockRefPeek(
     return () => {
       container.removeEventListener('pointerenter', handlePointerEnter, true)
       container.removeEventListener('pointerleave', handlePointerLeave, true)
+      container.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('click', handleClick, true)
       window.removeEventListener('focusin', handleFocusIn)
       window.removeEventListener('keydown', handleKeyDown)
@@ -449,6 +462,7 @@ export function useBlockRefPeek(
     container,
     handlePointerEnter,
     handlePointerLeave,
+    handlePointerDown,
     handleClick,
     handleFocusIn,
     handleKeyDown,
