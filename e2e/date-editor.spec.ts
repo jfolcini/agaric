@@ -11,6 +11,7 @@ import {
   chooseSelectOption,
   expect,
   fingerTap,
+  focusBlockById,
   ipc,
   navigateToView,
   openFiltersSheet,
@@ -22,6 +23,7 @@ import {
   seedLinksTo,
   seedSearchBlocks,
   test,
+  typeSlashCommand,
   ungroupAgenda,
   waitForBoot,
   withTouch,
@@ -305,6 +307,26 @@ test('New meeting takes a typed word as its date @pages @editor @attachments', a
   await typeADate(page).fill('fri')
   await page.keyboard.press('Enter')
   await expect(date).toHaveText('Mar 13')
+})
+
+test('the first date after a start takes the day typed at once after /due @editor', async ({
+  page,
+}) => {
+  const id = await seedBlock(page)
+  await openPage(page, PAGE)
+  // The app loads the date editor once it is idle.
+  await page.waitForLoadState('networkidle')
+  await focusBlockById(page, id)
+  await typeSlashCommand(page, 'due')
+  await expect(page.getByTestId('suggestion-list')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('fri')
+  await expect(activeDialog(page).getByText('Fri, Mar 13, 2026 · Enter')).toBeVisible()
+  await page.keyboard.press('Enter')
+  const stored = () =>
+    ipc<{ content: string; due_date: string | null }>(page, 'get_block', { blockId: id })
+  await expect.poll(async () => (await stored()).due_date).toBe('2026-03-13')
+  expect((await stored()).content.trim()).toBe('Dated block')
 })
 
 test('the second click of a double click picks no date from the editor that opened under it @editor', async ({
