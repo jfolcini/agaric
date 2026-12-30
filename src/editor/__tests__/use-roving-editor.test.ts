@@ -9,7 +9,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { Underline } from '@/editor/extensions/underline'
 import { parse, serialize } from '@/editor/markdown-serializer'
@@ -1319,6 +1319,56 @@ describe('useRovingEditor integration (renderHook)', () => {
     warnSpy.mockRestore()
     result.current.editor?.destroy()
     unmountHook()
+  })
+
+  // The frame after a mount gives the editor the focus.
+  describe('the frame after mount()', () => {
+    const nextFrame = () =>
+      act(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+
+    async function mounted(cursorPlacement: 'end' | undefined, hadFocus: boolean) {
+      const { result } = await setup()
+      const editor = result.current.editor as Editor
+      document.body.append(editor.view.dom)
+      const button = document.createElement('button')
+      document.body.append(button)
+      onTestFinished(() => {
+        button.remove()
+        editor.destroy()
+      })
+      if (hadFocus) editor.view.focus()
+      const mount = () => act(() => result.current.mount('A', 'text', { cursorPlacement }))
+      return { editor, button, mount }
+    }
+
+    for (const cursorPlacement of ['end', undefined] as const) {
+      for (const hadFocus of [true, false]) {
+        const when = `caret ${cursorPlacement ?? 'as it was'}, ${hadFocus ? 'with' : 'without'} the focus before`
+        it(`leaves the focus on a button pressed since: ${when}`, async () => {
+          const { button, mount } = await mounted(cursorPlacement, hadFocus)
+          mount()
+          button.focus()
+          await nextFrame()
+          expect(button).toHaveFocus()
+        })
+
+        it(`takes the focus nothing has: ${when}`, async () => {
+          const { editor, mount } = await mounted(cursorPlacement, hadFocus)
+          mount()
+          ;(document.activeElement as HTMLElement).blur()
+          await nextFrame()
+          expect(editor.view.dom).toHaveFocus()
+        })
+      }
+    }
+
+    it('takes the focus from the menu row that asked for the mount', async () => {
+      const { editor, button, mount } = await mounted('end', false)
+      button.focus()
+      mount()
+      await nextFrame()
+      expect(editor.view.dom).toHaveFocus()
+    })
   })
 
   // DeleteBlockOpts.cursorPlacement is forwarded to mount(); 'end'

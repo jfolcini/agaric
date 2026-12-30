@@ -82,6 +82,7 @@ import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { focusSoon } from '@/editor/focus-soon'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { type HeldSelection, heldIn } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
@@ -1233,26 +1234,21 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         editor.view.dispatch(tr)
       }
       // Honour the caller's cursor-placement hint.
-      const hadFocus = editor.view.hasFocus()
       const placement = opts?.cursorPlacement ?? null
       let equation: number | null = null
-      if (typeof placement !== 'object' || placement === null) editor.commands.focus(placement)
+      if (typeof placement !== 'object' || placement === null) focusSoon(editor, placement)
       else if ('from' in placement || 'anchor' in placement) {
         const { doc } = editor.state
         const span = 'from' in placement ? posOfSpan(doc, placement) : heldIn(doc, placement)
-        if (span === null) editor.commands.focus('end')
-        else editor.chain().focus(span.from).setTextSelection(span).run()
+        focusSoon(editor, span === null ? 'end' : span.from)
+        if (span !== null) editor.commands.setTextSelection(span)
       } else {
         equation = equationAt(editor.state.doc, placement)
-        if (equation === null) editor.commands.focus(posAtTextPoint(editor.state.doc, placement))
-        else editor.chain().setNodeSelection(equation).focus().run()
-      }
-      // `focus()` skips a view that already has focus, but the commit that
-      // shows the new block moves the view's DOM into its row, which drops it.
-      if (hadFocus) {
-        requestAnimationFrame(() => {
-          if (!editor.isDestroyed) editor.view.focus()
-        })
+        if (equation === null) focusSoon(editor, posAtTextPoint(editor.state.doc, placement))
+        else {
+          editor.commands.setNodeSelection(equation)
+          focusSoon(editor)
+        }
       }
       // Once the view is in its row and focused, as its LaTeX field takes that focus.
       if (equation !== null) {
