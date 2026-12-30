@@ -17,8 +17,9 @@ Asked: the small and medium entries of #8054. This is the first half of "Trash, 
 
 ## Tests
 
-- The new and changed unit tests fail with the old sources, among them the conformance fixture for the new command, whose expected rows the backend wrote.
+- 34 unit tests in the changed test files fail with the old sources, ten of them only because a prop has another name. So does the conformance fixture for the new command, whose expected rows the backend wrote.
 - The three new or changed browser tests on the real commands (a page found by a line in it and restored; a revert far down the list and its Undo; Open after Ctrl+Z) passed 20 repeats each with twice as many workers as cores.
+- So did "writing after a revert takes its message away, …" on the real commands and "Shift+Click on the checkboxes …" in History on the mock.
 - Tried by hand on the real commands: the first text of a block restored from its history, which then lists three changes.
 - Ran: the Rust tests around the Trash, the fixtures, the bindings and the command list; the unit tests of the changed files; the Trash, History and undo specs on the mock and on the real commands.
 
