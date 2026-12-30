@@ -69,6 +69,7 @@ import {
 import {
   insertPageLinkAtHeldCaret,
   insertPageLinkInto,
+  takesPageLink,
 } from '@/components/palette/insert-page-link'
 import { ModeChipRow, PaletteFooterHint } from '@/components/palette/ModeChipRow'
 import { type PaletteAction, PaletteActionMenu } from '@/components/palette/PaletteActionMenu'
@@ -91,7 +92,7 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFailedOnce } from '@/hooks/useFailedOnce'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
+import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useStarredPages } from '@/hooks/useStarredPages'
@@ -101,11 +102,12 @@ import { writeText } from '@/lib/clipboard'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocksPartitioned } from '@/lib/ipc-helpers'
-import { getShortcutKeys } from '@/lib/keyboard-config'
+import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { quoteOperatorWords } from '@/lib/search-query/serialize'
 import { requireActiveScope } from '@/lib/space-scope'
 import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
@@ -149,14 +151,6 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Title, Description } = parts
 
-  // Radix attaches its Escape handler at `document` with `capture: true`,
-  // so it fires BEFORE the action menu's React bubble-phase keydown
-  // handler. When the action menu is open we intercept Escape via
-  // Radix's `onEscapeKeyDown` prop and let the menu handle Escape
-  // itself. The ref is the bridge — PaletteBody sets it whenever its
-  // `actionMenu` state changes.
-  const actionMenuOpenRef = useRef(false)
-
   return (
     <Root open={open} onOpenChange={(o: boolean) => (o ? null : closeStore())}>
       <Content
@@ -181,18 +175,12 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
           e.preventDefault()
           ;(e.currentTarget as HTMLElement).querySelector('input')?.focus()
         }}
-        // preventDefault when the action menu owns Escape; the menu's
-        // own keydown handler will close itself, leaving the palette
-        // open.
-        onEscapeKeyDown={(e: KeyboardEvent) => {
-          if (actionMenuOpenRef.current) e.preventDefault()
-        }}
         data-testid="command-palette"
         aria-label={t('palette.dialogLabel')}
       >
         <Title className="sr-only">{t('palette.dialogTitle')}</Title>
         <Description className="sr-only">{t('palette.dialogDescription')}</Description>
-        <PaletteBody onClose={closeStore} actionMenuOpenRef={actionMenuOpenRef} />
+        <PaletteBody onClose={closeStore} />
       </Content>
     </Root>
   )
@@ -204,6 +192,9 @@ const MOVE_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 
 function movesChoice(e: React.KeyboardEvent): boolean {
   return MOVE_KEYS.has(e.key) || (e.ctrlKey && ['j', 'k', 'n', 'p'].includes(e.key))
 }
+
+/** How far Page Up and Page Down go, as in the app's other lists. */
+const PAGE_ROWS = 10
 
 const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
   commands: 'palette.commandsPlaceholder',
@@ -227,12 +218,10 @@ const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
 export function PaletteBody({
   onClose,
   onResultOpened = onClose,
-  actionMenuOpenRef,
 }: {
   onClose: () => void
   /** In place of `onClose`, once a page or a block of it was opened. */
   onResultOpened?: () => void
-  actionMenuOpenRef: React.RefObject<boolean>
 }): React.ReactElement {
   const { t } = useTranslation()
   // The sheet's own contents (recent terms, the escalation button, no key
@@ -410,6 +399,9 @@ export function PaletteBody({
 
   // `[[page]]` autocomplete sub-mode — only active inside `'search'` mode.
   const linkMode = mode === 'search' && isPageLinkMode(query)
+  const linkTarget = reopenHeldCaret !== null || takesPageLink(previousFocusedElement)
+  /** Enter puts a link where the caret was, rather than opening the page. */
+  const insertsLink = linkMode && linkTarget
   const linkQuery = useMemo(() => (linkMode ? pageLinkQuery(query).trim() : ''), [linkMode, query])
   // Text still debounced from the other sub-mode is no query for this one.
   const effectiveQuery =
@@ -470,7 +462,7 @@ export function PaletteBody({
 
     Promise.all([
       searchBlocksPartitioned({
-        query: effectiveQuery,
+        query: quoteOperatorWords(effectiveQuery),
         pageLimit: PAGE_QUERY_LIMIT,
         blockLimit: linkMode ? LINK_MODE_BLOCK_LIMIT : BLOCK_QUERY_LIMIT,
         spaceId,
@@ -691,32 +683,24 @@ export function PaletteBody({
   }
 
   // ── Per-row action menu ──────────────────────────────────
-  // Tab on the focused row opens this menu; mouse users can also
-  // open it via the `…` button rendered at row-right (which also
-  // hosts the bookmark button for recents). The menu closes on Escape,
-  // click-outside, or after selecting an action.
+  // Tab on the lit row opens this menu, and so does a right click or a hold on
+  // any row. It closes on Escape, a click outside, or after selecting an action.
   interface ActionMenuState {
     rowType: ActionMenuRowType
     rowId: string
     /** Bookmarked at open-time; picks the recent-row action's label. */
     bookmarked: boolean
-    /** Row bounding rect at open-time — the menu positions itself below this. */
-    rect: DOMRect
+    row: HTMLElement
   }
   const [actionMenu, setActionMenu] = useState<ActionMenuState | null>(null)
 
-  // Mirror open state into the outer ref so the dialog's
-  // onEscapeKeyDown can preventDefault when the menu owns Escape.
-  useEffect(() => {
-    actionMenuOpenRef.current = actionMenu != null
-  }, [actionMenu, actionMenuOpenRef])
-
-  // Parse a cmdk row's `data-value` like "recent:PAGE_A" or
-  // "page:PAGE_B" into its type + id.
-  function parseRowValue(value: string): { type: string; id: string } | null {
-    const idx = value.indexOf(':')
-    if (idx < 0) return null
-    return { type: value.slice(0, idx), id: value.slice(idx + 1) }
+  /** The page or block a cmdk row's `data-value` names, such as "recent:PAGE_A"; `null` for another row. */
+  function parseRowValue(value = ''): { type: ActionMenuRowType; id: string } | null {
+    const [type, id = ''] = value.split(':', 2)
+    return type === 'recent' || type === 'page' || type === 'block' ? { type, id } : null
+  }
+  function rowAt(target: EventTarget): HTMLElement | null {
+    return (target as Element).closest<HTMLElement>('[cmdk-item]')
   }
 
   // The row Enter runs, `value` of its CommandItem.
@@ -757,35 +741,67 @@ export function PaletteBody({
   function handlePaletteValueChange(value: string): void {
     setChoice(value)
     const parsed = parseRowValue(value)
-    if (parsed && (parsed.type === 'page' || parsed.type === 'recent')) {
+    if (parsed && parsed.type !== 'block') {
       paletteRowPrefetchIntent.schedule(parsed.id)
     } else {
       paletteRowPrefetchIntent.cancel()
     }
   }
 
-  // Extracted out of `handleListKeyDown` to keep the dispatcher under oxlint's
-  // eslint/complexity budget. Returns true if the Tab was consumed (caller
-  // should `return` early).
-  function tryOpenActionMenuOnTab(e: React.KeyboardEvent<HTMLDivElement>): boolean {
-    if (e.key !== 'Tab' || e.shiftKey || actionMenu != null) return false
-    const active = document.querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')
-    if (active == null) return false
-    const parsed = parseRowValue(active.getAttribute('data-value') ?? '')
-    if (parsed == null) return false
-    if (parsed.type !== 'recent' && parsed.type !== 'page' && parsed.type !== 'block') {
-      // No action menu for `more:`, `__escalate__`, `cmd:`, `tag:`, `help:`
-      // rows — their behaviour is already a single action (Enter).
-      return false
-    }
-    e.preventDefault()
+  /** Opens the menu of `row`, and lights it. Returns whether it has one: a command, a tag and the like do not. */
+  function openActionMenu(row: HTMLElement | null): boolean {
+    const parsed = parseRowValue(row?.dataset['value'])
+    if (row === null || parsed === null) return false
+    setChoice(row.dataset['value'] ?? '')
     setActionMenu({
       rowType: parsed.type,
       rowId: parsed.id,
       bookmarked: parsed.type === 'recent' && bookmarkedIds.has(parsed.id),
-      rect: active.getBoundingClientRect(),
+      row,
     })
     return true
+  }
+
+  // Extracted out of `handleListKeyDown` to keep the dispatcher under oxlint's
+  // eslint/complexity budget. Returns true if the Tab was consumed (caller
+  // should `return` early).
+  function tryOpenActionMenuOnTab(e: React.KeyboardEvent<HTMLDivElement>): boolean {
+    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || actionMenu != null) return false
+    if (!openActionMenu(rowOf(choice) ?? null)) return false
+    e.preventDefault()
+    return true
+  }
+
+  // A middle click opens the row's page behind, as Ctrl+click does.
+  const middleClick = delegatedMiddleClickProps((e) => {
+    const row = parseRowValue(rowAt(e.target)?.dataset['value'])
+    return row === null ? undefined : () => runRowAction(row.type, row.id, 'open-new-tab', 'behind')
+  })
+
+  /** The keys the field and cmdk answer otherwise than the list should; true once one is dealt with. */
+  function tryFieldKey(e: React.KeyboardEvent<HTMLDivElement>): boolean {
+    // The text's own, once there is some: cmdk would take them for the list.
+    if ((e.key === 'Home' || e.key === 'End') && query !== '') {
+      e.stopPropagation()
+      return true
+    }
+    if (e.key === 'PageUp' || e.key === 'PageDown') {
+      e.preventDefault()
+      const rows = listRows()
+      const at = rows.findIndex((row) => row.dataset['value'] === choice)
+      const to = at + (e.key === 'PageUp' ? -PAGE_ROWS : PAGE_ROWS)
+      arrowedRef.current = true
+      setChoice(rows.at(Math.min(Math.max(to, 0), rows.length - 1))?.dataset['value'] ?? '')
+      return true
+    }
+    // The key of the list's last row takes the words along, as the row does.
+    if (plainSearch && liveQuery !== '' && matchesShortcutBinding(e.nativeEvent, 'focusSearch')) {
+      e.preventDefault()
+      e.stopPropagation()
+      escalate(liveQuery)
+      return true
+    }
+    return false
   }
 
   // Extracted alongside `tryOpenActionMenuOnTab` so the dispatcher
@@ -818,6 +834,7 @@ export function PaletteBody({
       }
       return
     }
+    if (tryFieldKey(e)) return
     if (movesChoice(e)) arrowedRef.current = true
     if (e.key === 'Backspace') {
       // Backspace on an empty input in commands mode returns to search mode
@@ -849,9 +866,10 @@ export function PaletteBody({
             actionMenu.rowType,
             actionMenu.bookmarked,
             t,
-            !linkMode && !opensNewTab,
-          ),
-    [actionMenu, t, linkMode, opensNewTab],
+            !insertsLink && !opensNewTab,
+            // A touch phone shows no tabs.
+          ).filter(({ id }) => id !== 'open-new-tab' || openInBackgroundTab !== undefined),
+    [actionMenu, t, insertsLink, opensNewTab, openInBackgroundTab],
   )
 
   // Clipboard write with a uniform success/failure toast pair so every
@@ -941,20 +959,25 @@ export function PaletteBody({
     inputRef.current?.focus()
   }
 
+  function runRowAction(
+    rowType: ActionMenuRowType,
+    rowId: string,
+    actionId: string,
+    where: OpenIn,
+  ): void {
+    const run = {
+      recent: handleRecentRowAction,
+      page: handlePageRowAction,
+      block: handleBlockRowAction,
+    }[rowType]
+    run(actionId, rowId, where)
+  }
+
   function handleActionMenuAction(actionId: string): void {
     if (actionMenu == null) return
     const { rowType, rowId } = actionMenu
-    const where = actionId === 'open-new-tab' ? 'behind' : 'here'
     closeActionMenu()
-    if (rowType === 'recent') {
-      handleRecentRowAction(actionId, rowId, where)
-      return
-    }
-    if (rowType === 'page') {
-      handlePageRowAction(actionId, rowId, where)
-      return
-    }
-    handleBlockRowAction(actionId, rowId, where)
+    runRowAction(rowType, rowId, actionId, actionId === 'open-new-tab' ? 'behind' : 'here')
   }
 
   // What an empty search shows stays up until the first answer, and an answer until the next one,
@@ -990,13 +1013,11 @@ export function PaletteBody({
   const isTyped = (title: string | null | undefined) => title?.toLowerCase() === liveQueryLower
   const typed = typedDay(trimmedQuery)
   const tagPage = groups.find((group) => isTyped(tagOfPageTitle(group.pageTitle)))
-  const exact =
-    groups.find((group) => isTyped(group.pageTitle)) ??
-    groups.find((group) => isTyped(group.alias)) ??
-    tagPage ??
-    groups.find((group) => group.pageTitle === typed)
   // A tag with no page of its own has no row among the results.
   const tag = linkMode || tagPage !== undefined ? undefined : tags.find((it) => isTyped(it.name))
+  const named =
+    groups.find((group) => isTyped(group.pageTitle)) ?? groups.find((group) => isTyped(group.alias))
+  const exact = named ?? tagPage ?? groups.find((group) => group.pageTitle === typed)
   const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
   const commandsTyped = useMatchingCommands(trimmedQuery, onClose, escalate, t)
   // Opened to find a page, the palette puts those the text begins a word of before the commands.
@@ -1091,7 +1112,9 @@ export function PaletteBody({
       }}
     >
       {/* In search it names the prefixes to type, for a keyboard; in another mode it is the way back. */}
-      {(namesPrefixes || mode !== 'search') && <ModeChipRow mode={mode} setMode={setMode} t={t} />}
+      {(namesPrefixes || mode !== 'search') && (
+        <ModeChipRow mode={mode} setMode={setMode} links={linkTarget} t={t} />
+      )}
       <div className="relative">
         <CommandInput
           ref={inputRef}
@@ -1125,7 +1148,7 @@ export function PaletteBody({
       <output className="sr-only" aria-live="polite" data-testid="palette-loading-status">
         {loading ? t('palette.searching') : ''}
       </output>
-      {linkMode && (
+      {insertsLink && (
         // A live region, so screen readers announce entering link mode.
         <Alert tone="info" size="sm" className="mx-3 mt-2" data-testid="palette-link-mode-badge">
           {t('palette.linkModeBadge')}
@@ -1148,6 +1171,11 @@ export function PaletteBody({
           arrowedRef.current = false
         }}
         onClickCapture={handleListClickCapture}
+        {...middleClick}
+        // A hold on touch sends one too.
+        onContextMenu={(e) => {
+          if (openActionMenu(rowAt(e.target))) e.preventDefault()
+        }}
         onKeyDown={handleListKeyDown}
       >
         {mode === 'commands' ? (
@@ -1180,9 +1208,19 @@ export function PaletteBody({
             )}
             {exact !== undefined && renderGroups([exact])}
             {matchingRows}
-            {showNoResults && (
+            {showNoLinkMatch && (
+              <div
+                className="px-3 py-3 text-sm text-muted-foreground"
+                data-testid="palette-no-link-match"
+              >
+                {t('palette.noPageMatch', { query: linkQuery })}
+              </div>
+            )}
+            {renderGroups(others.filter((group) => !pagesAbove.includes(group)))}
+            {showsAnswer && named === undefined && (
               // Obsidian's quick switcher offers the query as a new page; the
               // New page dialog every new-page entry point opens takes it from here.
+              // Below what matches, so Enter does not take it by itself.
               <CommandGroup>
                 <CommandItem
                   value="__create_page__"
@@ -1198,15 +1236,6 @@ export function PaletteBody({
                 </CommandItem>
               </CommandGroup>
             )}
-            {showNoLinkMatch && (
-              <div
-                className="px-3 py-3 text-sm text-muted-foreground"
-                data-testid="palette-no-link-match"
-              >
-                {t('palette.noPageMatch', { query: linkQuery })}
-              </div>
-            )}
-            {renderGroups(others.filter((group) => !pagesAbove.includes(group)))}
             {showsAnswer && !phoneLayout && (
               <>
                 <CommandSeparator />
@@ -1235,12 +1264,12 @@ export function PaletteBody({
       {query !== '' && upToDate && mobileEscalation}
       {/* The footer surfaces the open / new-tab / close keyboard chips: not on a phone's search
           sheet, and only where there is a keyboard to press them (`useKeyboardHints`). */}
-      {mode === 'search' && !linkMode && !phoneLayout && keyboardHints && (
+      {mode === 'search' && !insertsLink && !phoneLayout && keyboardHints && (
         <PaletteFooterHint newTab={opensNewTab} t={t} />
       )}
       {actionMenu != null && (
         <PaletteActionMenu
-          anchor={actionMenu.rect}
+          row={actionMenu.row}
           actions={actionMenuActions}
           onAction={handleActionMenuAction}
           onClose={closeActionMenu}

@@ -394,10 +394,18 @@ describe('CommandPalette — empty state', () => {
   })
 
   // The one hint left names every prefix, the [[ link one included.
-  it("names the [[ link prefix in the mode row's hint", () => {
+  it('names the [[ link prefix only where text is being edited', () => {
     render(<CommandPalette />)
     openPalette()
-    expect(screen.getByTestId('palette-mode-row')).toHaveTextContent('[[')
+    const row = screen.getByTestId('palette-mode-row')
+    expect(row).toHaveTextContent('>')
+    expect(row).not.toHaveTextContent('[[')
+    const focused = document.createElement('input')
+    act(() => useCommandPaletteStore.setState({ previousFocusedElement: focused }))
+    expect(row).toHaveTextContent('[[')
+    const checkbox = Object.assign(document.createElement('input'), { type: 'checkbox' })
+    act(() => useCommandPaletteStore.setState({ previousFocusedElement: checkbox }))
+    expect(row).not.toHaveTextContent('[[')
   })
 
   it('runs a Navigate command from the welcome state', async () => {
@@ -467,9 +475,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    // Seed cmdk's aria-selected so the Tab handler can find the row.
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     expect(await screen.findByTestId('palette-action-menu')).toBeInTheDocument()
     expect(screen.getByTestId('palette-action-open')).toBeInTheDocument()
@@ -481,8 +487,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     const menu = await screen.findByTestId('palette-action-menu')
     fireEvent.keyDown(menu, { key: 'Escape' })
@@ -495,8 +500,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedOneTab()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-open-new-tab'))
     expectOpenedBehind('PAGE_R', 'Recent')
@@ -507,8 +511,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-bookmark'))
     await waitFor(() => expect([...held]).toEqual([['PAGE_R', 1]]))
@@ -531,8 +534,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-copy-page-link'))
     // Must be the `[[ULID]]` link form, not the bare ULID (which
@@ -550,8 +552,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     mockedWriteText.mockRejectedValueOnce(unavailable)
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-copy-page-link'))
     await waitFor(() => {
@@ -572,8 +573,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-remove-from-recents'))
     expect(readRecentPagesStore().length).toBe(0)
@@ -586,8 +586,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-reveal-in-pages'))
     expect(useNavigationStore.getState().pendingPageBrowserFilter).toBe('Recent')
@@ -606,8 +605,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     ])
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_J')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_J')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-reveal-in-pages'))
     expect(useNavigationStore.getState().pendingPageBrowserFilter).toBe('2026-10-08')
@@ -635,14 +633,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     const blockRow = await waitFor(() => screen.getByTestId('palette-block-BLOCK_42'), {
       timeout: 2000,
     })
-    // Strip selection off any other row and set it on the block row so
-    // the Tab handler picks the block as the focused target. cmdk
-    // assigns aria-selected to the first item by default; we override
-    // for this test.
-    for (const item of document.querySelectorAll('[cmdk-item]')) {
-      item.setAttribute('aria-selected', 'false')
-    }
-    blockRow.setAttribute('aria-selected', 'true')
+    fireEvent.pointerMove(blockRow)
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-copy-block-link'))
     await waitFor(() => {
@@ -655,16 +646,67 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecents()
     render(<CommandPalette />)
     openPalette()
-    const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
-    recentRow.setAttribute('aria-selected', 'true')
+    await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     const menu = await screen.findByTestId('palette-action-menu')
     // First action is auto-focused on mount.
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByTestId('palette-action-open'))
     })
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByTestId('palette-action-open'), { key: 'ArrowDown' })
+    expect(menu).toContainElement(document.activeElement as HTMLElement)
     expect(document.activeElement).toBe(screen.getByTestId('palette-action-open-new-tab'))
+  })
+
+  it('Enter in the menu runs the action and not the lit row behind it', async () => {
+    seedRecents()
+    seedOneTab()
+    render(<CommandPalette />)
+    openPalette()
+    await screen.findByTestId('palette-recent-PAGE_R')
+    await userEvent.keyboard('{Tab}{End}')
+    expect(screen.getByTestId('palette-action-remove-from-recents')).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByTestId('palette-recent-PAGE_R')).toBeNull()
+    expect(screen.getByTestId('command-palette-input')).toHaveFocus()
+    expect(useTabsStore.getState().tabs[0]?.pageStack.at(-1)?.pageId).toBe('CUR')
+    expect(useCommandPaletteStore.getState().open).toBe(true)
+  })
+
+  it('a right click opens the menu of the row under it, which it lights', async () => {
+    seedRecentPagesStore([
+      { pageId: 'PAGE_R', title: 'Recent', visitedAt: '2026-05-19T00:00:00Z' },
+      { pageId: 'PAGE_S', title: 'Second', visitedAt: '2026-05-18T00:00:00Z' },
+    ])
+    seedOneTab()
+    render(<CommandPalette />)
+    openPalette()
+    const rows = await screen.findAllByTestId(/^palette-recent-PAGE_/)
+    const unlit = rows.find((row) => row.getAttribute('aria-selected') !== 'true')
+    expect(fireEvent.contextMenu(unlit as HTMLElement)).toBe(false)
+    expect(unlit).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(await screen.findByTestId('palette-action-open'))
+    expect(useTabsStore.getState().tabs[0]?.pageStack.at(-1)?.title).toBe(
+      unlit?.dataset['testid'] === 'palette-recent-PAGE_R' ? 'Recent' : 'Second',
+    )
+  })
+
+  it('a hold on a touch phone offers no new tab, which it does not show', async () => {
+    touch = true
+    mockedUseIsMobile.mockReturnValue(true)
+    seedRecents()
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.contextMenu(await screen.findByTestId('palette-recent-PAGE_R'))
+    expect(await screen.findByTestId('palette-action-open')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-action-open-new-tab')).toBeNull()
+  })
+
+  it('leaves a right click on a command, which has no menu, to the browser', () => {
+    render(<CommandPalette />)
+    openPalette()
+    expect(fireEvent.contextMenu(screen.getByTestId('palette-cmd-go-settings'))).toBe(true)
+    expect(screen.queryByTestId('palette-action-menu')).toBeNull()
   })
 })
 
@@ -1027,6 +1069,23 @@ describe('CommandPalette — click semantics', () => {
     },
   )
 
+  it('a middle click on a page or a block opens it behind', async () => {
+    seedOneTab()
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp(
+        [makePageRow('PAGE_A', 'Alpha')],
+        [makeBlockRow('BLOCK_42', 'alpha note', 'PAGE_A')],
+      ),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'alpha' } })
+    const block = await screen.findByTestId('palette-block-BLOCK_42')
+    fireEvent(block, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+    expectOpenedBehind('PAGE_A', 'Alpha')
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
   describe('opened for a new tab (Ctrl+T)', () => {
     /** The palette with one page and one block on screen, over one open tab. */
     async function openForNewTab(newTab = true) {
@@ -1309,7 +1368,8 @@ describe('CommandPalette — [[page]] autocomplete', () => {
     openPalette()
     const input = screen.getByTestId('command-palette-input')
     fireEvent.change(input, { target: { value: '[[a' } })
-    expect(screen.getByTestId('palette-link-mode-badge')).toBeInTheDocument()
+    // With no text being edited there is nowhere to insert a link, so none is promised.
+    expect(screen.queryByTestId('palette-link-mode-badge')).toBeNull()
     await waitFor(() => {
       const calls = mockedSearchBlocksPartitioned.mock.calls
       expect(calls.length).toBeGreaterThan(0)
@@ -1364,8 +1424,7 @@ describe('CommandPalette — [[page]] autocomplete', () => {
     afterEach(() => field.remove())
 
     async function openRowMenu(): Promise<void> {
-      const row = await screen.findByTestId('palette-page-header-PAGE_A')
-      row.setAttribute('aria-selected', 'true')
+      await screen.findByTestId('palette-page-header-PAGE_A')
       fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
       await screen.findByTestId('palette-action-menu')
     }
@@ -1397,6 +1456,10 @@ describe('CommandPalette — [[page]] autocomplete', () => {
       expect(screen.getByTestId('palette-action-open-new-tab')).toHaveTextContent(
         /^Open in new tab$/,
       )
+    })
+
+    it('says that Enter inserts the link', () => {
+      expect(screen.getByTestId('palette-link-mode-badge')).toBeInTheDocument()
     })
 
     it('a plain click still inserts the link and stays on the page', async () => {
@@ -2869,7 +2932,7 @@ describe('CommandPalette — instant local rendering (#2853)', () => {
 
 // Obsidian's quick switcher: a query nothing matches offers to create
 // the page, through the New page dialog every new-page entry point opens.
-describe('CommandPalette — Create page when nothing matches', () => {
+describe('CommandPalette — Create page', () => {
   async function typeQuery(query: string): Promise<void> {
     render(<CommandPalette />)
     openPalette()
@@ -2945,8 +3008,9 @@ describe('CommandPalette — Create page when nothing matches', () => {
     },
   )
 
-  // "pen" is inside "Open", and "tr" is too short: Enter must not run a command.
-  it.each(['Roadmap', 'pen', 'tr'])(
+  // "pen" is inside "Open", and "tr" and the one letter of "C++" are too short: Enter must not run
+  // a command.
+  it.each(['Roadmap', 'pen', 'tr', 'C++'])(
     'offers only Create page for %j, which names no command',
     async (query) => {
       await typeQuery(query)
@@ -3167,7 +3231,24 @@ describe('CommandPalette — Create page when nothing matches', () => {
     },
   )
 
-  it('offers no Create page while the query matches something', async () => {
+  it('stands below the matches, unlit, where no page has that very name', async () => {
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('PAGE_T', 'Travel ideas')], []),
+    )
+    await typeQuery('Travel')
+    const rows = screen.getAllByRole('option').map((row) => row.dataset['testid'])
+    expect(rows.slice(-3)).toEqual([
+      'palette-page-header-PAGE_T',
+      'palette-create-page',
+      'palette-escalation-footer',
+    ])
+    expect(screen.getByTestId('palette-page-header-PAGE_T')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('is not offered for the name of a page there is', async () => {
     mockedSearchBlocksPartitioned.mockResolvedValue(
       partitionedResp([makePageRow('PAGE_R', 'Roadmap')], []),
     )
@@ -3236,6 +3317,53 @@ describe('CommandPalette — the row Enter takes', () => {
     fireEvent.keyDown(input(), { key: 'Enter', ctrlKey: true })
     await answer('recipes', [makePageRow('REC', 'Recipes')])
     expectOpenedBehind('REC', 'Recipes')
+  })
+
+  it('leaves Home and End to the typed text, and to the list in an empty field', async () => {
+    const answer = holdSearches()
+    type('recipes')
+    await answer('recipes', [makePageRow('A', 'Recipes A'), makePageRow('B', 'Recipes B')])
+    const first = lit()
+    expect(first).toEqual(['palette-page-header-A'])
+    expect(fireEvent.keyDown(input(), { key: 'End' })).toBe(true)
+    expect(lit()).toEqual(first)
+    type('')
+    await screen.findByTestId('palette-commands-navigate')
+    fireEvent.keyDown(input(), { key: 'End' })
+    expect(screen.getAllByRole('option').at(-1)).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('goes ten rows with Page Down, and no further than the ends', async () => {
+    const answer = holdSearches()
+    type('recipes')
+    const ids = Array.from({ length: 8 }, (_, i) => `R${i}`)
+    await answer(
+      'recipes',
+      ids.map((id) => makePageRow(id, `Recipes ${id}`)),
+    )
+    const rows = screen.getAllByRole('option')
+    expect(rows).toHaveLength(10)
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'PageDown' })
+    expect(lit()).toEqual(['palette-escalation-footer'])
+    fireEvent.keyDown(input(), { key: 'PageUp' })
+    expect(lit()).toEqual(['palette-page-header-R0'])
+  })
+
+  it('the Search shortcut takes the typed words to Search', () => {
+    type('recipes')
+    fireEvent.keyDown(input(), { key: 'F', ctrlKey: true, shiftKey: true })
+    expect(useCommandPaletteStore.getState()).toMatchObject({
+      open: false,
+      pendingViewQuery: 'recipes',
+    })
+    expect(useNavigationStore.getState().currentView).toBe('search')
+  })
+
+  it('looks for the words not, and, or as words', async () => {
+    type('not today')
+    await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+    expect(mockedSearchBlocksPartitioned.mock.calls[0]?.[0].query).toBe('"not" today')
   })
 
   it('is forgotten when the text changes', async () => {

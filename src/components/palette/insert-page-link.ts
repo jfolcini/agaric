@@ -37,6 +37,16 @@ export function insertPageLinkAtHeldCaret(
   return editor !== null && insertLink(editor, page)
 }
 
+/** Whether the focused element holds text that a link can go into. A checkbox is an `<input>` too. */
+export function takesPageLink(target: HTMLElement | null): boolean {
+  if (target instanceof HTMLInputElement) return target.selectionStart !== null
+  return (
+    target instanceof HTMLTextAreaElement ||
+    target?.isContentEditable === true ||
+    target?.closest('.ProseMirror') != null
+  )
+}
+
 /**
  * Insert a page link into the previously focused element,
  * If any. Three branches (#82):
@@ -61,7 +71,7 @@ export function insertPageLinkInto(
   page: LinkedPage,
   snapshotRange: Range | null,
 ): boolean {
-  if (target == null || !document.body.contains(target)) return false
+  if (target == null || !document.body.contains(target) || !takesPageLink(target)) return false
   const pageTitle = page.title
   const text = `[[${pageTitle}]]`
   target.focus()
