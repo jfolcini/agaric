@@ -1,6 +1,6 @@
 import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -8,6 +8,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useSaveImageProperty } from '@/hooks/useSaveImageProperty'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { scrollParentY } from '@/lib/scroll-parent'
 import { cn } from '@/lib/utils'
 
 /** Width presets for image resize controls. */
@@ -51,12 +52,8 @@ export const IMAGE_ALIGNMENTS = [
 /** Default image alignment when no `image_alignment` property is set. */
 export const DEFAULT_IMAGE_ALIGNMENT: ImageAlignment = 'center'
 
-/** Where the bar stands across its picture. */
-const ALIGNMENT_EDGE: Record<ImageAlignment, string> = {
-  left: 'left-0',
-  center: 'left-1/2 -translate-x-1/2',
-  right: 'right-0',
-}
+/** The room the bar keeps from the edges of what scrolls, in CSS px. */
+const BAR_ROOM = 4
 
 /** Floating toolbar for resizing and aligning images via presets. */
 export function ImageResizeToolbar({
@@ -79,10 +76,23 @@ export function ImageResizeToolbar({
   // arrows in the picture's corner, which it would cover there. The place is chosen once: a smaller
   // size would else take the bar from under the mouse that chose it.
   const [above, setAbove] = useState(useIsTouch())
+  const barRef = useRef<HTMLDivElement>(null)
   const place = useCallback((bar: HTMLDivElement | null) => {
+    barRef.current = bar
     const picture = bar?.parentElement
     if (picture && bar.offsetWidth > picture.clientWidth) setAbove(true)
   }, [])
+  // Over the middle of its picture, but never past the edge of the view, where a small picture at
+  // the side of a phone would have it. After each render: a new size or place moves the picture.
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+    bar.style.transform = ''
+    const { left, right } = bar.getBoundingClientRect()
+    const view = (scrollParentY(bar) ?? document.documentElement).getBoundingClientRect()
+    const shift = Math.max(view.left + BAR_ROOM - left, Math.min(0, view.right - BAR_ROOM - right))
+    if (shift !== 0) bar.style.transform = `translateX(${shift}px)`
+  })
 
   const handleWidth = useCallback(
     (value: string) => {
@@ -116,15 +126,13 @@ export function ImageResizeToolbar({
     <div
       ref={place}
       className={cn(
-        'absolute z-10',
+        'absolute left-1/2 z-10 -translate-x-1/2',
         above ? 'bottom-full pb-2' : 'top-2',
-        // Over a picture narrower than the bar, at the picture's own edge, or it runs off the row.
-        ALIGNMENT_EDGE[above ? currentAlignment : 'center'],
       )}
     >
       <div
-        // Two lines on a phone too narrow for one, less the room a row leaves at its end.
-        className="flex w-max max-w-[calc(100vw-1.75rem)] flex-wrap items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
+        // Two lines on a phone too narrow for one.
+        className="flex w-max max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
         data-testid="image-resize-toolbar"
       >
         <ToggleGroup

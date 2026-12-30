@@ -5,8 +5,8 @@ Asked: every open line of #7338 on pictures, files, sound, the canvas, the graph
 ## What a user sees
 
 - **A file under a block in page mode starts where the block's text does.** It stood 12 px to the right of it.
-- **One size bar on a block with two pictures.** The one that had the focus, as after closing the viewer, kept its bar while the mouse opened the other's. The corner handle and the hint show on the picture under the mouse alone too.
-- **On a phone the size bar is on the screen whole**, at the picture's own edge, and in two lines where the screen is narrower than it.
+- **One size bar on a block with two pictures.** The one that had the focus, as after closing the viewer, kept its bar while the mouse opened the other's.
+- **On a phone the size bar of a small picture is on the screen whole**, in an indented row too, and in two lines where the screen is narrower than it.
 - **A picture named by the clipboard** (`image.jpeg`, `pasted-…`) gets no name of its own as its description, as `image.png` did not.
 - **On a canvas the camera follows the caret** in a card taller than the view, and typing in a card panned away brings it back. Both happened only when the card grew.
 - **Moving a card and deleting it at once are two steps of undo.**
@@ -23,7 +23,10 @@ Asked: every open line of #7338 on pictures, files, sound, the canvas, the graph
 
 ## Left or gone
 
-- The hovered row in One Dark Pro is 1.09:1 on its card, as in Dracula and Solarized Dark; more needs its muted text recoloured, which has 4.64:1 on that fill.
+- The hovered row in One Dark Pro is 1.08:1 on its card, as in Dracula and Solarized Dark. It is half of `--accent`; a lighter one takes the muted text of a selected row, at 4.64:1 now, towards the least that reads.
+- The controls at the end of a row with Literata: the row's checkbox, grip and chevron are measured now, and the priority and date chips stand on a line of their own, with no capitals beside them.
+- That a selected card lies over its neighbours has its browser test in `canvas-render.spec.ts`; jsdom draws no order.
+- `NoMatches` asks `every` of no filters only where it cannot be reached.
 - `notifyUndoNewAction` keeps three of its branches: 33 assertions pin the call's exact arguments. The canvas menu's virtual anchor stays: Radix keys on the object, so a `DOMRect` needs the same object built from it.
 - The view of a pushed-in graph can hold a gap between nodes: the docs say so now.
 - Already gone: the canvas opening on the cards' stored size, a file that made no step of undo, the embedded checkbox (1 px at most now, in both typefaces and the three sizes), the arrows of a narrow picture.
@@ -32,3 +35,11 @@ Asked: every open line of #7338 on pictures, files, sound, the canvas, the graph
 
 - Each new test was red with its part of the change taken out, by `just falsify` or, for the pasted lines, with the old file back.
 - The related unit tests, the print, picture, PDF and gutter specs on the mock, and the canvas and page mode specs on the real commands.
+
+## Review
+
+An independent review of the branch found nine things. Fixed: the size bar ran off the screen in an indented row and in a parent's (it is held inside the view now, wherever the picture is); a pasted `\[` or `$$` that nothing closed took the rest of the paste as a formula; a sentence in `editor.md`, the title of the edited print test, and three claims in this log. Left:
+
+- A list whose items start with numbers pastes unevenly (`- 2 eggs`, `flour`): text cannot tell the bullet from a sign, and a lost sign is worse.
+- What mounts between the filling of the page and the end of the print takes the theme's colours; it needs the print panel open on macOS, and nothing mounts there by itself.
+- A focused picture's bar closes when the mouse leaves the other picture; its button opens it again.

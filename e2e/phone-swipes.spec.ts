@@ -292,18 +292,32 @@ test.describe('a finger on a picture @attachments @editor @mobile', () => {
     await expect(bar).toHaveCount(0)
   })
 
-  for (const [align, width] of [
-    ['left', 412],
-    ['right', 412],
-    ['center', 360],
-    ['right', 360],
+  const [FIRST, SECOND, THIRD] = [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_2, SEED_IDS.BLOCK_GS_3]
+  const ROWS = {
+    'a row': [],
+    'a row with rows under it': [[SECOND, FIRST]],
+    'a row two levels in': [
+      [SECOND, THIRD],
+      [FIRST, SECOND],
+    ],
+  } as const
+  for (const [row, align, width] of [
+    ['a row', 'left', 412],
+    ['a row', 'right', 360],
+    ['a row with rows under it', 'right', 412],
+    ['a row with rows under it', 'center', 360],
+    ['a row two levels in', 'left', 412],
+    ['a row two levels in', 'left', 360],
   ] as const) {
-    test(`a small picture on the ${align} has its size bar whole on a ${width} px screen`, async ({
+    test(`a small picture on the ${align} of ${row} has its size bar whole on a ${width} px screen`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 839 })
+      for (const [blockId, newParentId] of ROWS[row]) {
+        await ipc(page, 'move_block', { blockId, newParentId, newIndex: 0 })
+      }
       await ipc(page, 'set_property', {
-        blockId: SEED_IDS.BLOCK_GS_1,
+        blockId: FIRST,
         key: 'image_alignment',
         value: { value_text: align },
       })

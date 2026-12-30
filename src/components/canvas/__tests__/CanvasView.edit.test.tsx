@@ -643,6 +643,11 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     ['display math in brackets', '\\[\na\n- x\n+ y\n\\]\n- z', '[\na\n- x\n+ y\n]\nz'],
     // The formula between `$$` is read, and has no text.
     ['math on a line of its own', '$$a$$\n\\[b\\]\n- z', '\n[b]\nz'],
+    [
+      'a bracket or dollars that no line closes',
+      '- \\[draft] plan\n- $$ Italian\n- tea\n# eggs',
+      '[draft] plan\n$$ Italian\ntea\neggs',
+    ],
     ['amounts', 'rent\n- 20 EUR\n+ €5\n- tea', 'rent\n- 20 EUR\n+ €5\ntea'],
     ['a callout', '> [!NOTE] Mind\n> - this\n>_<', 'Mind\nthis\n>_<'],
     ['a blank line in a quote', '> one\n>\n> two', 'one\n\ntwo'],

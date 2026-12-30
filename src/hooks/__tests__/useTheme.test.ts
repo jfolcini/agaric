@@ -531,7 +531,7 @@ describe('useTheme', () => {
       expect([shown(), classList.contains('dark')]).toEqual(['spore', true])
     })
 
-    it('is Light, in Plain, from *Print…* to the end of the print, also for what mounts meanwhile', async () => {
+    it('is Light, in Plain, from *Print…* to the end of the print, also for what mounts as the page is filled', async () => {
       localStorage.setItem('agaric:look', 'spore')
       localStorage.setItem('theme-preference', 'dark')
       const { result } = renderHook(() => useTheme())

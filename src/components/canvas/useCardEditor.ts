@@ -98,14 +98,22 @@ function unmarked(line: string): string {
   return line.slice(0, line.length - text.length) + stripBlockMarker(text)
 }
 
-/** What ends the code or display math `line` opens, in a list item too, or null if it opens none. */
-function verbatimEnd(line: string): ((line: string) => boolean) | null {
+/**
+ * What ends the code or display math `line` opens, in a list item too, or null if it opens none.
+ * Math that no line of `rest` ends is a line of text.
+ */
+function verbatimEnd(line: string, rest: readonly string[]): ((line: string) => boolean) | null {
   const fence = documentFenceOpener(line)
   if (fence !== null) return (later) => closesFence(later, fence)
   const text = stripBlockMarker(line.trimStart())
-  if (/^\$\$(?!.*\$\$)/.test(text)) return (later) => later.includes('$$')
-  // As chat assistants write it.
-  if (/^\\\[(?!.*\\\])/.test(text)) return (later) => later.includes('\\]')
+  // The second is how chat assistants write it.
+  for (const [open, close] of [
+    ['$$', '$$'],
+    ['\\[', '\\]'],
+  ] as const) {
+    const ends = (later: string): boolean => later.includes(close)
+    if (text.startsWith(open) && !ends(text.slice(open.length)) && rest.some(ends)) return ends
+  }
   return null
 }
 
@@ -124,7 +132,7 @@ function asLines(text: string): InlineNode[] {
       // A backslash before the next line is the mark of the break between them.
       const words = at < lines.length - 1 ? inner.replace(/(?<!\\)\\$/, '') : inner
       nodes.push(...parseLine(unmarked(words)))
-      const ends = verbatimEnd(inner)
+      const ends = verbatimEnd(inner, lines.slice(at + 1))
       if (ends !== null) verbatim = { ends, quoted: inner !== line }
       continue
     }
