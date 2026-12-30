@@ -14,6 +14,7 @@ export const templates: Record<string, string> = {
   'templates.pageTooltip':
     'Um modelo de página — inseri-lo adiciona os blocos deste conteúdo à página atual.',
   'templates.scopeInfoLabel': 'Sobre o tipo de modelo de {{name}}',
+  'templates.openView': 'Abrir Modelos',
   'templates.navigateLabel': 'Abrir modelo {{name}}',
   'templates.removeTemplateLabel': 'Parar de usar {{name}} como modelo',
   'templates.noSearchResults': 'Nenhum modelo corresponde à sua pesquisa.',
@@ -37,6 +38,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Nome do dia atual (ex.: segunda-feira)',
   'templates.variableMonth': 'Nome do mês atual (ex.: junho)',
   'templates.variableIsoweek': 'Número da semana ISO',
+  'templates.variableCursor': 'Onde o cursor começa',
   'templates.variableRecording':
     'Em um bloco próprio, onde uma nova reunião coloca sua gravação; outras inserções o omitem',
   'templates.variablesMore': '+{{n}} mais',

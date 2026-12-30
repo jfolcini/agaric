@@ -31,6 +31,8 @@ import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { setPageDragData } from '@/lib/page-drag'
 
 export interface TargetMenuItem {
+  /** Where two rows of the menu can have one label. */
+  id?: string
   label: string
   /** Runs once the menu has closed and given the focus back, so it can open something that takes it. */
   onSelect: () => void
@@ -127,21 +129,59 @@ export function NewTabTarget({
   const items = own ?? NO_ITEMS
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
-  const [pick, runPicked] = usePickedItem()
   const openPage = open && (() => open(pageId, title, blockId))
   const newTab = openPage ? [{ label: t('tabs.openInNewTab'), onSelect: openPage }] : NO_ITEMS
   const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
-  const isTouch = useIsTouch()
-  const menuOnRelease = useMenuOnRelease()
-  const target = isTouch && own ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
       <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
-        {target}
+        {children}
       </SheetTarget>
     )
   }
   if (openPage === undefined) return children
+  return (
+    <MenuTarget
+      rows={rows}
+      onRelease={own !== undefined}
+      {...delegatedMiddleClickProps(() => openPage)}
+      {...(dragsPage && {
+        draggable: true,
+        onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
+      })}
+    >
+      {children}
+    </MenuTarget>
+  )
+}
+
+/** `children`, whose hold on touch opens its menu as the finger lets go, where `onRelease` asks. */
+function useMenuOnReleaseOf(children: React.ReactElement, onRelease: boolean): React.ReactElement {
+  const isTouch = useIsTouch()
+  const menuOnRelease = useMenuOnRelease()
+  return isTouch && onRelease ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
+}
+
+export interface MenuTargetProps extends Omit<
+  React.ComponentProps<typeof ContextMenuTrigger>,
+  'asChild' | 'children' | 'onTouchEnd'
+> {
+  rows: readonly TargetMenuItem[]
+  /** On touch, the release of a hold opens the menu: for an element that moving on would drag. */
+  onRelease?: boolean
+  /** One element that takes a ref and event props. */
+  children: React.ReactElement
+}
+
+/** One element with a right-click (on touch, long-press) menu of `rows`. */
+export function MenuTarget({
+  rows,
+  onRelease = false,
+  children,
+  ...trigger
+}: MenuTargetProps): React.ReactElement {
+  const [pick, runPicked] = usePickedItem()
+  const target = useMenuOnReleaseOf(children, onRelease)
   // A long-press opened the menu, so the release is no tap, and an enclosing
   // block must not open its own menu as well.
   const claimRelease = (e: React.TouchEvent) => {
@@ -149,20 +189,12 @@ export function NewTabTarget({
   }
   return (
     <ContextMenu>
-      <ContextMenuTrigger
-        asChild
-        {...delegatedMiddleClickProps(() => openPage)}
-        onTouchEnd={claimRelease}
-        {...(dragsPage && {
-          draggable: true,
-          onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
-        })}
-      >
+      <ContextMenuTrigger asChild {...trigger} onTouchEnd={claimRelease}>
         {target}
       </ContextMenuTrigger>
       <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
         {rows.map((row) => (
-          <ContextMenuItem key={row.label} onSelect={() => pick(row)}>
+          <ContextMenuItem key={row.id ?? row.label} onSelect={() => pick(row)}>
             {row.label}
           </ContextMenuItem>
         ))}
@@ -186,6 +218,7 @@ function SheetTarget({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [pick, runPicked] = usePickedItem()
+  const target = useMenuOnReleaseOf(children, true)
   return (
     <>
       <Slot.Root
@@ -199,7 +232,7 @@ function SheetTarget({
           setOpen(true)
         }}
       >
-        {children}
+        {target}
       </Slot.Root>
       <MenuSheet
         open={open}

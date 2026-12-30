@@ -395,34 +395,46 @@ async fn a_space_s_delete_undone_reaches_the_other_device_7851() {
 
 /// A create, a delete and a restore undone when the other device has trashed
 /// the block since: the later delete stands, as nothing undoes it.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_create_delete_or_restore_undone_in_the_trash_leaves_the_block_there_7851() {
-    for which in ["create", "delete", "restore"] {
-        let n = Notes::new().await;
-        let create = n.a.create_of(&n.block).await;
-        let child = n.a.block(&n.block, "under it").await;
-        let at = n.a.delete(&n.block).await;
-        let delete = n.a.newest_op().await;
-        n.a.restore(&n.block, at).await;
-        let restore = n.a.newest_op().await;
-        settle(&n.a, &n.b).await;
-        let shown = n.shown_on(&n.a).await;
-        let at = n.b.delete(&n.block).await;
-        settle(&n.a, &n.b).await;
+async fn undone_in_the_trash_leaves_it_there(which: &str) {
+    let n = Notes::new().await;
+    let create = n.a.create_of(&n.block).await;
+    let child = n.a.block(&n.block, "under it").await;
+    let at = n.a.delete(&n.block).await;
+    let delete = n.a.newest_op().await;
+    n.a.restore(&n.block, at).await;
+    let restore = n.a.newest_op().await;
+    settle(&n.a, &n.b).await;
+    let shown = n.shown_on(&n.a).await;
+    let at = n.b.delete(&n.block).await;
+    settle(&n.a, &n.b).await;
 
-        n.a.undo(match which {
-            "create" => create,
-            "delete" => delete,
-            _ => restore,
-        })
-        .await;
-        settle(&n.a, &n.b).await;
-        for dev in [&n.a, &n.b] {
-            assert!(dev.trashed(&n.block).await, "{which}, on {}", dev.id);
-            assert!(dev.trashed(&child).await, "{which}, child, on {}", dev.id);
-        }
-        n.both_show(&shown, at, which).await;
-        n.a.mat.shutdown();
-        n.b.mat.shutdown();
+    n.a.undo(match which {
+        "create" => create,
+        "delete" => delete,
+        _ => restore,
+    })
+    .await;
+    settle(&n.a, &n.b).await;
+    for dev in [&n.a, &n.b] {
+        assert!(dev.trashed(&n.block).await, "{which}, on {}", dev.id);
+        assert!(dev.trashed(&child).await, "{which}, child, on {}", dev.id);
     }
+    n.both_show(&shown, at, which).await;
+    n.a.mat.shutdown();
+    n.b.mat.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_create_undone_in_the_trash_leaves_the_block_there_7851() {
+    undone_in_the_trash_leaves_it_there("create").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_undone_in_the_trash_leaves_the_block_there_7851() {
+    undone_in_the_trash_leaves_it_there("delete").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_undone_in_the_trash_leaves_the_block_there_7851() {
+    undone_in_the_trash_leaves_it_there("restore").await;
 }

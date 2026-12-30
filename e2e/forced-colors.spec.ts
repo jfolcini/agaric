@@ -24,6 +24,23 @@ import {
 // Without transitions, so a reading is never a colour on its way to another.
 test.use({ forcedColors: 'active', contextOptions: { reducedMotion: 'reduce' } })
 
+test('the open view keeps the highlight outline in the sidebar where the contrast theme asks for more contrast too @settings @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const row = page
+    .locator('[data-slot="sidebar"]')
+    .getByRole('button', { name: 'Journal', exact: true })
+  await expect(row).toHaveAttribute('data-active', 'true')
+  const alone = await seen(row)
+  expect(alone.outline).toMatch(/^3px /)
+  await page.emulateMedia({ contrast: 'more' })
+  await expect
+    .poll(() => page.evaluate(() => matchMedia('(prefers-contrast: more)').matches))
+    .toBe(true)
+  expect(await seen(row)).toEqual(alone)
+})
+
 /**
  * What is seen of a control: its outline, the borders that have a width, its
  * fill, its glyph. Each colour is laid over the page's own ground first, since

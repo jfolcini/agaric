@@ -57,8 +57,13 @@ use crate::db::ReadPool;
 use ingest::{Ingest, NotIngested};
 use store::{Head, PageState, Shadow, StateDir};
 
-/// How often the mirror looks for pages to write.
-const TICK: Duration = Duration::from_secs(2);
+/// How often the mirror looks for pages to write. A test that waits for a file
+/// waits for a tick.
+const TICK: Duration = Duration::from_millis(if cfg!(any(test, feature = "test-util")) {
+    500
+} else {
+    2_000
+});
 
 /// How often a full pass runs when nothing else asks for one.
 const BACKSTOP: Duration = Duration::from_secs(3600);

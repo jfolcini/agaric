@@ -38,6 +38,7 @@ import { listStyleForBlockType, setListStyle, showListStyle } from '@/lib/list-s
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
+import { detectTouch } from '@/lib/touch'
 import { useBlockStore } from '@/stores/blocks'
 import { clearTaskStates } from '@/stores/page-blocks'
 import { holdUndoWhile } from '@/stores/undo-holds'
@@ -312,8 +313,13 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         duplicate: (ctx) => handleDuplicate(ctx),
         move: (ctx) => ctx.openMoveToPage(ctx.blockId),
         divider: (ctx) => handleDivider(ctx),
-        // Opens the size grid at the caret; the grid inserts the table.
-        table: (ctx) => ctx.openTablePicker(),
+        // Opens the size grid at the caret; the grid inserts the table. A finger
+        // gets the grid's first size at once, as rows and columns are easily added.
+        table: (ctx) => {
+          if (!detectTouch()) return ctx.openTablePicker()
+          const size = { rows: 3, cols: 3, withHeaderRow: true }
+          ctx.rovingEditor.editor?.chain().focus().insertTable(size).run()
+        },
       },
       prefix: [
         // `turn-*` block-type conversions. Disjoint from the other

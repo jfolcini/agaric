@@ -78,10 +78,12 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   The checkbox works the same wherever a task is listed: the *Tasks* and *Completed* panels, the week, the Agenda, a tag's page, *Incoming links*, query results and board cards.
   There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; so does `Ctrl+Z`, there or in any other list or table, as long as it is your newest change.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
-  A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.
+  A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition, whose own number leads back to the block that refers to it first; a reference nothing defines is muted and underlined with dots.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
-- **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts).
-  A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box.
+- **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts); on touch it puts in three rows and three columns at once.
+  A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box and fades out on the side where it goes on.
+  On a phone one of three columns or more keeps them wide enough to read a sentence in, and scrolls.
+  `↑` in its first row and `↓` in its last leave it, from any column.
   A cell holds one line of text only, so `Enter` and `Shift+Enter` go to the cell below, and in the last row to a new one.
   Cells copied from a spreadsheet or a web page and pasted in a cell fill the table from there, adding the rows and columns they need.
   With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
@@ -97,7 +99,7 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **A page, tag or block-ref chip** is outlined when the arrow keys select it, and the next letter replaces it.
   It shows its `[[ ]]`, `#` or `(( ))` beside it while the caret touches it; the chip stays one unit, which Backspace and Delete take whole.
-- **A quote, callout, code block, math and footnote reference** show their syntax the same way, to read only: a quote line's `>`, a callout's `> [!NOTE]`, a code block's fences and language, math's `$` or `$$`.
+- **A quote, callout, code block, math and footnote reference** show their syntax the same way, to read only: a quote line's `>`, a callout's `> [!NOTE]`, a code block's opening fence and language, small in its corner, math's `$` or `$$`.
 - **A marker is one unit.**
   Backspace right after it, or Delete right before it, removes that formatting (or lowers the heading a level) in one undo step, and the arrows cross it in one press: left of a closing marker you type formatted, right of it plain.
 - A link's URL is edited in the link popover (`Ctrl+K`), not in its `](url)`.
@@ -138,8 +140,8 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Leave the block | `Escape` keeps what you typed and selects the block, so the block-selection keys act on it; a second `Escape` clears the selection. An empty block is not selected: leaving tidies it away |
 | Continue a list | `Enter` on a bulleted or numbered block makes the next block the same style, and on a task an unchecked task; `Enter` on an *empty* one leaves the list instead, and on any other empty indented block moves it out a level |
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
-| Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style, on a task its checkbox alone, and the second merges. Under an empty line, just made or there before, it takes that line away, and the block keeps its dates, properties, links and sub-blocks. In block mode a line that is empty but has a date, a property, a tag, a file or a link to it stays, and the block joins it. One `Ctrl+Z` takes back a split or a merge; a checkbox taken off in page mode comes back with the page's undo, after `Escape` |
-| Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is. In blocks, a divider, code, a table and a folded block are never merged in |
+| Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style, on a task its checkbox alone, and the second merges. Under an empty line, just made or there before, it takes that line away, and the block keeps its dates, properties, links and sub-blocks; a heading or a quote with no text is an empty line too, but a block with nothing of its own becomes that heading or quote, and an empty task's checkbox goes to a block of text that has none. An empty line that has a date, a priority, a property, a tag, a file or a link to it stays: the block's text goes into it, or, where the block has one of these too, both stay and the cursor goes to the empty line. *In* an empty line it takes that line away, whatever it has, but of two empty lines one with a date or a priority stays, and in page mode one with anything else of its own too. One `Ctrl+Z` takes back a split or a merge; a checkbox taken off in page mode comes back with the page's undo, after `Escape` |
+| Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is, unless the empty one has a date or the like: then the two are treated as by `Backspace`. In blocks, a divider, code, a table and a folded block are never merged in |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
 | Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream one bar acts on the blocks of every day. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks |
@@ -176,7 +178,9 @@ In an empty block with nothing under it they do nothing, and the clipboard keeps
 
 A drag that starts on text highlights the words it crosses, in one block or over many, and `Ctrl+C` or the system's *Copy* takes exactly those, with the nesting between them.
 Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
-Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight. Other keys leave the blocks alone; in page mode every key acts on it.
+Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight.
+What you type replaces them: a letter, a word composed with an input method or a paste goes where the highlight began, in that same undo step, and the letters after it are typed as anywhere.
+Where the highlight has only an embed, a query or a picture at the end the text would go to, there is no text to type in, and nothing changes; nor does a key in an open menu, a dialog or on a button. Shortcuts and other keys leave the blocks alone; in page mode every key acts on it.
 What is left of the first and the last block becomes one line, with the caret where they join, and the blocks between go to the Trash.
 The first block keeps its task state, dates and properties; the last one's go with it, as when you press `Backspace` at the start of a line.
 What a fold hides, and what follows the highlight under a block that goes, stays and moves up.
@@ -263,12 +267,13 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Enter splits, Backspace and Delete join, `Tab` / `Shift+Tab` indent and outdent with children, and `Ctrl+Alt+1`–`6` make headings, all as in block mode.
   Enter at the end of a block whose sub-lines show starts the first of them.
   In a quote or callout, Enter on an empty last line starts a block after it, and so does a third Enter at the end of a code block.
+  Backspace at the start of a quote or a code block makes it plain text first; the next one joins it.
   With only the caret in a block, `Ctrl+C` and `Ctrl+X` take the block as in block mode, and `Ctrl+A` selects the whole page at once.
   Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes plain lines.
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
-  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line.
+  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does under a table or code.
 - **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
   Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
@@ -474,10 +479,11 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it right after the opening backticks; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
-A line longer than the column wraps, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
+A line longer than the column wraps, `Enter` keeps the indent of the line, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
+Where its source has a mistake, a message names the line, with what the diagram language says about it.
 
 An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
 A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
