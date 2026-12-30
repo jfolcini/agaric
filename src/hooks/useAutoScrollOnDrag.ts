@@ -29,10 +29,16 @@ export const SCROLL_ZONE = 50
 /** Maximum scroll speed in px per animation frame (~900px/s at 60fps). */
 export const MAX_SPEED = 15
 
-/** `covered` px at the start are under something, and as good as the edge. */
-function edgeSpeed(at: number, start: number, end: number, covered = 0): number {
-  const distFromStart = Math.max(at - start - covered, Math.min(at - start, 0))
-  const distFromEnd = end - at
+/** `coveredStart` and `coveredEnd` px at the ends are under something, and as good as the edge. */
+function edgeSpeed(
+  at: number,
+  start: number,
+  end: number,
+  coveredStart = 0,
+  coveredEnd = 0,
+): number {
+  const distFromStart = Math.max(at - start - coveredStart, Math.min(at - start, 0))
+  const distFromEnd = Math.max(end - coveredEnd - at, Math.min(end - at, 0))
   if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
     return -((SCROLL_ZONE - distFromStart) / SCROLL_ZONE) * MAX_SPEED
   }
@@ -42,10 +48,15 @@ function edgeSpeed(at: number, start: number, end: number, covered = 0): number 
   return 0
 }
 
-/** How far to scroll `area` in a frame for a pointer at `y`: the row of recent pages covers its top. */
+/**
+ * How far to scroll `area` in a frame for a pointer at `y`: the row of recent pages covers its top,
+ * a phone's bottom bar its foot.
+ */
 export function edgeSpeedY(area: HTMLElement, y: number): number {
   const { top, bottom } = area.getBoundingClientRect()
-  return edgeSpeed(y, top, bottom, Number.parseFloat(getComputedStyle(area).scrollPaddingTop) || 0)
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(area)
+  const covered = [scrollPaddingTop, scrollPaddingBottom].map((px) => Number.parseFloat(px) || 0)
+  return edgeSpeed(y, top, bottom, ...covered)
 }
 
 /** Runs `scroll` with the pointer's place in every frame of a drag. */
