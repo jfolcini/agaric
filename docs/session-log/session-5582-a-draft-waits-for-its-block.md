@@ -1,4 +1,4 @@
-# Session 5553 — a draft waits for its block
+# Session 5582 — a draft waits for its block
 
 Words typed in a block another device made were lost after a crash, when the next start was a replay boot. Session 5404 has the reproduction.
 
