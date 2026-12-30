@@ -1748,6 +1748,25 @@ async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
     );
 }
 
+/// An accent typed as a letter of its own counts as the index holds it, or the
+/// block is whole in one search and cut in the next.
+#[tokio::test]
+async fn a_block_of_decomposed_letters_is_as_whole_in_every_search() {
+    let (pool, _dir) = test_pool().await;
+    let text = format!("{} kitchen", "e\u{301}".repeat(150));
+    seed_short_term_blocks(&pool, &[&text]).await;
+
+    for whole_word in [false, true] {
+        let toggles = SearchToggles {
+            whole_word,
+            ..SearchToggles::default()
+        };
+        let found = snippets(&pool, "kitchen", toggles).await;
+        let snippet = found[0].as_deref().unwrap();
+        assert!(!snippet.contains('…'), "{whole_word}: {snippet}");
+    }
+}
+
 #[tokio::test]
 async fn a_longer_term_split_by_markup_is_marked_beside_a_short_term() {
     let (pool, _dir) = test_pool().await;

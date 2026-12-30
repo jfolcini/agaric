@@ -55,6 +55,7 @@ use crate::pagination::{PageRequest, PageResponse};
 use crate::search_types::{MatchOffset, SearchBlockRow, SearchScope};
 use agaric_core::error::AppError;
 use agaric_core::error::ValidationCode;
+use agaric_core::text_utils::nfc_normalise;
 use regex::{Regex, RegexBuilder};
 use sqlx::SqlitePool;
 
@@ -816,21 +817,24 @@ const SNIPPET_LEAD_CHARS: usize = 32;
 /// when short, else `…` and [`SNIPPET_WHOLE_CHARS`] letters around the first.
 fn marked_snippet(text: &str, marks: &[(usize, usize)]) -> String {
     let length = text.chars().count();
-    let from = if length <= SNIPPET_WHOLE_CHARS {
-        0
+    // Measured as the index holds it, so a block is whole in every search or in none.
+    let is_whole = nfc_normalise(text).chars().count() <= SNIPPET_WHOLE_CHARS;
+    let taken = if is_whole {
+        length
     } else {
-        let first = marks.first().map_or(0, |mark| mark.0);
-        let before = text.char_indices().take_while(|&(at, _)| at < first);
-        let lead = before.count().saturating_sub(SNIPPET_LEAD_CHARS);
-        lead.min(length - SNIPPET_WHOLE_CHARS)
+        SNIPPET_WHOLE_CHARS.min(length)
     };
+    let first = marks.first().map_or(0, |mark| mark.0);
+    let before = text.char_indices().take_while(|&(at, _)| at < first);
+    let lead = before.count().saturating_sub(SNIPPET_LEAD_CHARS);
+    let from = lead.min(length - taken);
 
     let mut snippet = String::new();
     if from > 0 {
         snippet.push('…');
     }
     let mut open = false;
-    for (at, letter) in text.char_indices().skip(from).take(SNIPPET_WHOLE_CHARS) {
+    for (at, letter) in text.char_indices().skip(from).take(taken) {
         let marked = marks.iter().any(|mark| (mark.0..mark.1).contains(&at));
         if marked != open {
             snippet.push(if marked {
@@ -845,7 +849,7 @@ fn marked_snippet(text: &str, marks: &[(usize, usize)]) -> String {
     if open {
         snippet.push(SNIPPET_HL_CLOSE);
     }
-    if from + SNIPPET_WHOLE_CHARS < length {
+    if from + taken < length {
         snippet.push('…');
     }
     snippet
