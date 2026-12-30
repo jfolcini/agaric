@@ -136,6 +136,20 @@ describe('every heading at once', () => {
     const { from } = ed.state.selection
     foldAllHeadings(ed.view, true)
     expect(ed.state.selection.from).toBe(from)
+
+    foldAllHeadings(ed.view, false)
+    caret(ed, 3, 2)
+    const inPart = ed.state.selection.from
+    foldAllHeadings(ed.view, false)
+    expect(ed.state.selection.from).toBe(inPart)
+  })
+
+  it('leaves a selection of whole blocks as it is', () => {
+    const ed = build(PAGE_ROWS, PAGE)
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 0)))
+    foldAllHeadings(ed.view, true)
+    expect(hidden(ed)).toEqual([B, C, D, E])
+    expect(ed.state.selection).toBeInstanceOf(NodeSelection)
   })
 })
 

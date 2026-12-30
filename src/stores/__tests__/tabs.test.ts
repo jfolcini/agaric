@@ -690,6 +690,11 @@ describe('a tab shown counts its page as opened', () => {
     expect(recents()).toEqual([])
   })
 
+  it('when the tabs beside it close with the open one among them', () => {
+    useTabsStore.getState().closeOtherTabs(1)
+    expect(stamped()).toEqual(['B'])
+  })
+
   it('when the tab over it closes, and not while another view is on screen', () => {
     useTabsStore.getState().closeTab(0)
     expect(stamped()).toEqual(['B'])
@@ -849,5 +854,12 @@ describe('a tab opened in the background', () => {
     switchTab(3)
     openInBackgroundTab('B1', 'B1')
     expect(order()).toEqual(['A', 'A1 renamed', 'A2', 'B', 'B1'])
+
+    // One opened from A1 stays beside it.
+    switchTab(1)
+    openInBackgroundTab('A1x', 'A1x')
+    switchTab(0)
+    openInBackgroundTab('A3', 'A3')
+    expect(order()).toEqual(['A', 'A1 renamed', 'A1x', 'A2', 'A3', 'B', 'B1'])
   })
 })

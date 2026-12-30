@@ -255,8 +255,9 @@ export function foldAllHeadings(
   const tr = state.tr.setMeta(pageCollapseKey, fold ? { fold: headings } : headings)
   const caret = caretIndex(state)
   if (fold && caret !== null) {
-    const [outermost] = collapsedAbove(state.doc, caret, new Set(headings))
-    const index = outermost === undefined ? null : blockIndex(state.doc, outermost)
+    // No block has the id ''.
+    const [outermost = ''] = collapsedAbove(state.doc, caret, new Set(headings))
+    const index = blockIndex(state.doc, outermost)
     if (index !== null) {
       const start = firstTokenPos(state.doc.child(index), startOf(state.doc, index))
       tr.setSelection(TextSelection.near(tr.doc.resolve(start)))

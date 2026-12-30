@@ -114,6 +114,33 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await expect(editor).toHaveText(`${text.slice(0, -1)}q${text.slice(-1)}`)
   })
 
+  test('F6 keeps a new empty line, and the caret in the page’s name', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    const blocks = page.getByTestId('sortable-block')
+    const count = await blocks.count()
+    const editor = await focusBlock(page)
+    await editor.press('End')
+    await editor.press('Enter')
+    await expect(blocks).toHaveCount(count + 1)
+
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    await page.keyboard.press('Shift+F6')
+    await page.keyboard.type('hello')
+    await expect(editor).toHaveText('hello')
+    await expect(blocks).toHaveCount(count + 1)
+
+    const title = page.locator('[aria-label="Page title"]')
+    await title.click()
+    await title.press('End')
+    await page.keyboard.type(' two')
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    await page.keyboard.press('Shift+F6')
+    await page.keyboard.type('Z')
+    await expect(title).toHaveText('Getting Started twoZ')
+  })
+
   test('Ctrl+T makes a page in a new tab when no page has the name', async ({ page }) => {
     await openPage(page, 'Getting Started')
 

@@ -41,8 +41,6 @@ export function usePageBrowserKeyboard({
   // Document-level keydown: skip if user is typing in input/select/textarea
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      // Another control used the key, as a bookmark being moved does the arrows.
-      if (e.defaultPrevented) return
       const target = e.target as HTMLElement
       if (
         target.tagName === 'INPUT' ||
@@ -66,7 +64,6 @@ export function usePageBrowserKeyboard({
   // (e.g. closing the create form) when nothing is selected.
   useEffect(() => {
     function handleSelectionKeys(e: KeyboardEvent) {
-      if (e.defaultPrevented) return
       const target = e.target as HTMLElement
       if (
         target.tagName === 'INPUT' ||

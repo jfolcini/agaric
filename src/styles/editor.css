@@ -934,10 +934,6 @@ mark[data-highlight-color='purple'] {
   @apply text-muted-foreground/60 pointer-events-none select-none;
 }
 
-/* A file goes to the block, not to the place in its text (`FILE_DROP_RING`). */
 .drop-mark {
   background: var(--ring);
-}
-[data-file-over] .drop-mark {
-  display: none;
 }

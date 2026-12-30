@@ -305,7 +305,7 @@ const RAIL_KEY_STEP = 16
 
 const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'div'>) => {
   const { t } = useTranslation()
-  const { toggleSidebar, setSidebarWidth, sidebarWidth, setIsResizing, setOpen, open } =
+  const { isMobile, toggleSidebar, setSidebarWidth, sidebarWidth, setIsResizing, setOpen, open } =
     useSidebar()
   const { onPointerDown } = useSidebarRailDrag({
     open,
@@ -316,15 +316,22 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'div'>) 
     toggleSidebar,
   })
 
+  // A width kept for a larger window shows as half of this one.
+  const widest = Math.floor(window.innerWidth * 0.5)
+  const shown = Math.min(Math.round(sidebarWidth), widest)
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = { ArrowLeft: -RAIL_KEY_STEP, ArrowRight: RAIL_KEY_STEP }[e.key]
     if (e.key === 'Enter') toggleSidebar()
     else if (step === undefined) return
     else if (!open) setOpen(step > 0)
-    else if (step < 0 && sidebarWidth <= SIDEBAR_WIDTH_MIN) setOpen(false)
-    else setSidebarWidth(sidebarWidth + step)
+    else if (step < 0 && shown <= SIDEBAR_WIDTH_MIN) setOpen(false)
+    else if (step < 0 || shown < widest) setSidebarWidth(shown + step)
     e.preventDefault()
   }
+
+  // The narrow window's drawer has one width.
+  if (isMobile) return null
 
   return (
     <div
@@ -335,9 +342,9 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'div'>) 
       role="separator"
       aria-orientation="vertical"
       aria-label={t('sidebar.resize')}
-      aria-valuenow={open ? Math.round(sidebarWidth) : SIDEBAR_WIDTH_ICON_PX}
+      aria-valuenow={open ? shown : SIDEBAR_WIDTH_ICON_PX}
       aria-valuemin={SIDEBAR_WIDTH_ICON_PX}
-      aria-valuemax={Math.floor(window.innerWidth * 0.5)}
+      aria-valuemax={widest}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the window splitter is the one separator ARIA makes focusable, to resize from the keyboard
       tabIndex={0}
       onPointerDown={onPointerDown}

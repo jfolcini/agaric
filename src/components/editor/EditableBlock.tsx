@@ -599,7 +599,6 @@ function EditableBlockInner({
           ref={wrapperRef}
           id={`editor-${blockId}`}
           className={cn('block-editor rounded-md', isDragOver && FILE_DROP_RING)}
-          data-file-over={isDragOver || undefined}
           data-testid="block-editor"
           data-block-id={blockId}
           onBlur={blurSection}
