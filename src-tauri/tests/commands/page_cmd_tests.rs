@@ -9116,7 +9116,7 @@ fn flat_markdown(n: usize) -> String {
 /// purely a lock-release point, never a data-shape change.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
-    use agaric_lib::commands::pages::markdown::IMPORT_CHUNK_BLOCKS;
+    const CHUNK: usize = 20;
 
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -9125,11 +9125,11 @@ async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
 
     // 2.5 chunks' worth of flat top-level blocks → at least 3 chunks, so
     // the import commits + releases the writer lock at least twice mid-way.
-    let n = IMPORT_CHUNK_BLOCKS * 2 + IMPORT_CHUNK_BLOCKS / 2;
+    let n = CHUNK * 2 + CHUNK / 2;
     let n_i64 = i64::try_from(n).unwrap();
     let content = flat_markdown(n);
 
-    let result = import_logseq_inner(
+    let import = import_logseq_inner(
         &pool,
         DEV,
         &mat,
@@ -9138,9 +9138,10 @@ async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
         Some("BigFlat.md".into()),
         TEST_SPACE_ID.into(),
         None,
-    )
-    .await
-    .unwrap();
+    );
+    let result = Box::pin(pagination::with_lowered_cap(CHUNK, import))
+        .await
+        .unwrap();
 
     assert_eq!(result.page_title, "BigFlat");
     assert_eq!(
@@ -9200,117 +9201,74 @@ async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
     mat.shutdown();
 }
 
-/// The core lock-release guard. A progress sink performs ONE read
-/// of the committed content-block count from a *separate pool connection*,
-/// taken at the first `Progress` tick after the first chunk boundary
-/// should have flushed. Under the old single-transaction import the writer
-/// holds an uncommitted transaction for the whole run, so a separate
-/// connection sees ZERO content blocks until the final commit. Under the
-/// chunked import the first chunk has already committed (releasing the
-/// writer lock) by that tick, so the separate reader observes a strictly-
-/// positive, strictly-partial count — proving the lock was released and a
-/// chunk became durable before the import finished.
-///
-/// The read is gated to fire exactly once (an `AtomicBool`) rather than on
-/// every one of the ~`n` ticks: a nested `block_on` read per tick starves
-/// the connection pool (`PoolTimedOut`) and makes the test slow + flaky.
-/// One read at the right moment is both deterministic and cheap.
+/// Counts the committed content blocks once, on a connection of its own, when
+/// the import has written `at` blocks.
+struct CommittedAt {
+    at: u64,
+    reader: SqlitePool,
+    committed: std::sync::Mutex<Option<i64>>,
+}
+
+impl agaric_lib::import::ImportProgressSink for CommittedAt {
+    fn emit(&self, update: agaric_engine::import::ImportProgressUpdate) {
+        use agaric_engine::import::ImportProgressUpdate as U;
+        if !matches!(update, U::Progress { blocks_done, .. } if blocks_done == self.at) {
+            return;
+        }
+        let count = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM blocks WHERE block_type = 'content'",
+        )
+        .fetch_one(&self.reader);
+        let count = tokio::task::block_in_place(|| {
+            tokio::runtime::Handle::current().block_on(count).unwrap()
+        });
+        *self.committed.lock().unwrap() = Some(count);
+    }
+}
+
+/// The core lock-release guard. While the import writes its last block, another
+/// connection sees the whole first chunk and nothing of the second: a chunk
+/// becomes durable, and the writer lock is let go, before the import ends. Under
+/// one transaction for the whole import it would see none.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn import_markdown_commits_chunks_visible_to_separate_reader_662() {
-    use agaric_lib::commands::pages::markdown::IMPORT_CHUNK_BLOCKS;
+    const CHUNK: usize = 20;
 
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     ensure_test_space(&pool).await;
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
 
-    // 1.5 chunks → exactly two chunks. Chunk 1 commits `IMPORT_CHUNK_BLOCKS`
-    // blocks partway through; chunk 2 (the rest) commits only at the very
-    // end. So for the *entire* span chunk 2 is being written, the committed
-    // content-block count sits at exactly `IMPORT_CHUNK_BLOCKS` — a stable,
-    // strictly-partial value a separate reader is guaranteed to observe.
-    // (Kept at the minimum that proves ≥2 chunks — the per-block
-    // O(siblings) cache recompute on the import path makes larger flat
-    // imports slow.)
-    let n = IMPORT_CHUNK_BLOCKS + IMPORT_CHUNK_BLOCKS / 2;
+    // 1.5 chunks → exactly two chunks.
+    let n = CHUNK + CHUNK / 2;
     let n_i64 = i64::try_from(n).unwrap();
-    let chunk_i64 = i64::try_from(IMPORT_CHUNK_BLOCKS).unwrap();
-    let content = flat_markdown(n);
+    let sink = CommittedAt {
+        at: n as u64,
+        reader: pool.clone(),
+        committed: std::sync::Mutex::new(None),
+    };
 
-    // A concurrent poller on a *separate, dedicated* connection (acquired
-    // up front so it never competes with the import's pool connections for
-    // acquisition mid-run — the prior `block_in_place`-per-tick design
-    // starved the pool under parallel test load → flaky `PoolTimedOut`).
-    // It records the max committed `content` count it observes *strictly
-    // below* the total `n`, i.e. while the import has not yet finished. The
-    // poller stops once the import signals completion.
-    let done = std::sync::Arc::new(tokio::sync::Notify::new());
-    let poller_pool = pool.clone();
-    let poller_done = done.clone();
-    let poller = tokio::spawn(async move {
-        let mut conn = poller_pool
-            .acquire()
-            .await
-            .expect("dedicated reader connection should be available");
-        let mut max_partial: i64 = 0;
-        loop {
-            let visible: i64 = sqlx::query_scalar::<_, i64>(
-                "SELECT COUNT(*) FROM blocks WHERE block_type = 'content'",
-            )
-            .fetch_one(&mut *conn)
-            .await
-            .expect("reader count query should succeed");
-            // Only count observations made *before* the import finished
-            // (committed count still < n). Once the final chunk commits the
-            // count reaches n; that is the completed state, not a mid-import
-            // window.
-            if visible > 0 && visible < n_i64 && visible > max_partial {
-                max_partial = visible;
-            }
-            // Stop promptly once the import signals it is done, after one
-            // last read above.
-            tokio::select! {
-                () = poller_done.notified() => break,
-                () = tokio::task::yield_now() => {}
-            }
-        }
-        max_partial
-    });
-
-    let result = import_markdown_with_progress(
+    let import = import_markdown_with_progress(
         &pool,
         DEV,
         &mat,
         _dir.path(),
-        content,
+        flat_markdown(n),
         Some("LockRelease.md".into()),
         TEST_SPACE_ID.into(),
         ImportDialect::Markdown,
         None,
         None,
-        None,
-    )
-    .await
-    .unwrap();
-    assert_eq!(result.blocks_created, n as u64);
-
-    // Signal the poller and collect the max partial count it observed.
-    done.notify_one();
-    let max_partial = poller.await.expect("poller task should not panic");
-
-    // The separate reader observed a whole committed chunk while the
-    // import was still mid-flight: at least one full chunk's worth of
-    // blocks, strictly fewer than the total. Under the old
-    // single-transaction import nothing commits until the very end, so a
-    // separate connection would have seen only 0 then jumped straight to
-    // `n` — `max_partial` would have stayed 0.
-    assert!(
-        max_partial >= chunk_i64,
-        "a separate reader must observe at least the first committed chunk ({chunk_i64} blocks) mid-import — proving the writer lock was released between chunks; saw {max_partial} of {n}"
+        Some(&sink),
     );
-    assert!(
-        max_partial < n_i64,
-        "the observed mid-import count must be strictly partial (chunking, not a whole-import commit); saw {max_partial} of {n}"
+    let result = Box::pin(pagination::with_lowered_cap(CHUNK, import))
+        .await
+        .unwrap();
+    assert_eq!(result.blocks_created, n as u64);
+    assert_eq!(
+        *sink.committed.lock().unwrap(),
+        Some(20),
+        "the first chunk is committed while the second is written"
     );
 
     // Final state is still complete and correct.

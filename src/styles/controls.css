@@ -35,15 +35,18 @@
 
 /* A gutter control's slot: the first line box of a block's text
    (`--block-first-line`) and the `--block-pad` around it (`.ProseMirror`,
-   `.block-static`), so a control centred in it centres on that line. */
+   `.block-static`), so a control centred in it centres on that line, or
+   `--marker-drop` below it. */
 @utility min-h-block-line {
   min-height: calc(var(--block-first-line) + 2 * var(--block-pad));
+  padding-top: calc(2 * var(--marker-drop));
 }
 
 /* The same slot at a fixed height, for a control whose touch hit box is taller
    than the line: the box overflows it evenly and stays centred on the line. */
 @utility h-block-line {
   height: calc(var(--block-first-line) + 2 * var(--block-pad));
+  padding-top: calc(2 * var(--marker-drop));
 }
 
 /* The box around the block being edited: its row's frame (`SortableBlock`), or
@@ -182,6 +185,11 @@
    move from under it. The doubled attribute outranks sonner's own transition. */
 [data-sonner-toaster][data-sonner-toaster] {
   transition: bottom 0s 300ms;
+}
+
+/* Sonner's own 400 ms does not follow the Animations setting. */
+[data-sonner-toaster] [data-sonner-toast][data-sonner-toast] {
+  transition-duration: var(--duration-moderate);
 }
 
 /* An open modal sets `pointer-events: none` on the body: a toast over it would

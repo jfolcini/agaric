@@ -39,6 +39,13 @@ test.describe('Back / Forward history @pages @journal', () => {
     await expect(headerLabel).toHaveText('Pages')
     await forward.click()
     await expect(pageTitle).toHaveText('Getting Started')
+
+    // The list goes past the steps between.
+    await back.click({ button: 'right' })
+    await page.getByRole('menuitem').nth(1).click()
+    await expect(page.getByTestId('journal-header')).toBeVisible()
+    await forward.click({ button: 'right' })
+    await expect(page.getByRole('menuitem')).toHaveText(['Pages', 'Getting Started', 'Settings'])
   })
 
   test('a journal day is a step of its own', async ({ page }) => {

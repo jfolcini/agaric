@@ -87,7 +87,7 @@ tokio::task_local! {
 }
 
 /// Run `f` with [`ensure_batch_within_cap`] and every other user of
-/// [`or_lowered`] refusing past `cap`, so a test of a refusal need not build
+/// [`or_lowered`] stopping at `cap`, so a test of a limit need not build
 /// thousands of ops to reach it. A task `f` spawns keeps the real cap.
 #[cfg(any(test, feature = "test-util"))]
 pub async fn with_lowered_cap<F: Future>(cap: usize, f: F) -> F::Output {

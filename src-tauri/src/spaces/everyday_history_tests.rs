@@ -38,6 +38,7 @@ use super::two_device_move_tests::Device;
 use crate::commands::reconciliation::settled_reconciliation_report;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_store::test_support::Part;
 
 /// splitmix64.
 struct Rng(u64);
@@ -1274,17 +1275,25 @@ fn check(start: &Start, seeds: impl IntoIterator<Item = u64>, moves: bool) {
     );
 }
 
-#[test]
-fn two_devices_lose_nothing_in_everyday_use() {
+fn two_devices_lose_nothing_in_everyday_use(part: Part) {
     let start = started(2);
-    check(&start, 1..10, true);
-    // 188 adds a block under one that is deleted for good elsewhere.
-    check(&start, [188], false);
+    // 188, without moves, adds a block under one that is deleted for good
+    // elsewhere.
+    for seed in part.of((1..10).chain([188])) {
+        check(&start, [seed], seed != 188);
+    }
+}
+agaric_store::in_parts! {
+    two_devices_lose_nothing_in_everyday_use:
+        part_0 part_1 part_2 part_3 part_4
 }
 
-#[test]
-fn three_devices_lose_nothing_in_everyday_use() {
-    check(&started(3), 1..9, true);
+fn three_devices_lose_nothing_in_everyday_use(part: Part) {
+    check(&started(3), part.of(1..9), true);
+}
+agaric_store::in_parts! {
+    three_devices_lose_nothing_in_everyday_use:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7
 }
 
 #[test]

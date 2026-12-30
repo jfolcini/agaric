@@ -1,11 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { HistoryNavButtons, PhoneBackButton } from '@/components/common/HistoryNavButtons'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -40,6 +41,7 @@ beforeEach(async () => {
     tabsBySpace: {},
     activeTabIndexBySpace: {},
   })
+  useJournalStore.setState({ mode: 'daily' })
   useNavigationStore.setState({
     currentView: 'journal',
     currentViewBySpace: {},
@@ -60,6 +62,56 @@ describe('HistoryNavButtons', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Forward' })).toBeDisabled()
+  })
+
+  it('lists the steps on a right click, the nearest first, and goes to the one picked', async () => {
+    const user = userEvent.setup()
+    render(<HistoryNavButtons />)
+    await act(async () => {
+      useJournalStore.setState({ mode: 'agenda' })
+      await Promise.resolve()
+    })
+    await visit('settings')
+    await visit('tags')
+    await openPage('P1')
+    const back = screen.getByRole('button', { name: 'Back' })
+    await user.pointer({ keys: '[MouseRight]', target: back })
+
+    const rows = await screen.findAllByRole('menuitem')
+    expect(rows.slice(0, 3).map((row) => row.textContent)).toEqual(['Tags', 'Settings', 'Agenda'])
+    await user.click(rows[1] as HTMLElement)
+    await waitFor(() => expect(useNavigationStore.getState().currentView).toBe('settings'))
+
+    // Forward still leads to what was stepped over.
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('button', { name: 'Forward' }),
+    })
+    const ahead = await screen.findAllByRole('menuitem')
+    expect(ahead.map((row) => row.textContent)).toEqual(['Tags', 'P1'])
+  })
+
+  it('opens the list when the mouse holds it, and steps back when it does not', async () => {
+    render(<HistoryNavButtons />)
+    await visit('settings')
+    await visit('tags')
+    const back = screen.getByRole('button', { name: 'Back' })
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerDown(back, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(back)
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      fireEvent.pointerDown(back, { button: 0, pointerType: 'mouse' })
+      act(() => {
+        vi.advanceTimersByTime(500)
+      })
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('names the Back and Forward chords', () => {

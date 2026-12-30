@@ -1,4 +1,4 @@
-# Session 5531 — Tables, code, equations and footnotes, second half (#8046)
+# Session 5588 — Tables, code, equations and footnotes, second half (#8046)
 
 The other 15 entries under *Tables, code, equations, footnotes* of #8046. One was gone: `$$x^2$$` typed on one line is a clean formula since #8070.
 

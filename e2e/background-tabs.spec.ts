@@ -314,6 +314,19 @@ test.describe('Background tabs on a touch tablet @pages @mobile', () => {
 
     await expectOnlyOpenInNewTabMenu(page)
   })
+
+  test('a bookmark and a tab open their menus as a hold is let go', async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Bookmark this page' }).click()
+
+    await touchLongPress(page, '[data-testid="sidebar-bookmarks"] [data-sidebar="menu-button"]')
+    await page.getByRole('menuitem', { name: 'Open in new tab' }).tap()
+
+    await touchLongPress(page, '[role="tab"][aria-selected="true"]')
+    await page.getByRole('menuitem', { name: 'Close other tabs' }).tap()
+    await expect(page.getByRole('tablist', { name: 'Editor tabs' })).toHaveCount(0)
+  })
 })
 
 test.describe('Ctrl+click opens a link in a background tab, and Alt+Enter follows it @editor @pages', () => {

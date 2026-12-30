@@ -7,6 +7,8 @@
 export interface ShortcutBinding {
   id: string
   keys: string
+  /** The default on a Mac, where macOS takes `keys` or they type a character. `Control` is `⌃`. */
+  macKeys?: string
   category: string // i18n key
   description: string // i18n key
   condition?: string // i18n key
@@ -228,6 +230,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     // block has children (a leaf has nothing to zoom into).
     id: 'zoomIn',
     keys: 'Alt + .',
+    macKeys: 'Ctrl + Shift + O',
     category: 'keyboard.category.blockTree',
     description: 'keyboard.zoomIn',
     condition: 'keyboard.condition.onFocusedParentBlock',
@@ -531,6 +534,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     // bare-Space collision with text input / scroll.
     id: 'toggleBlockSelectionKbd',
     keys: 'Ctrl + Space',
+    macKeys: 'Ctrl + Shift + Enter',
     category: 'keyboard.category.blockSelection',
     description: 'keyboard.toggleBlockSelectionKbd',
   },
@@ -680,10 +684,10 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.global',
     description: 'keyboard.findInPage',
   },
-  // On macOS Cmd+H hides the app before the page sees it; the matcher takes Ctrl+H there too.
   {
     id: 'replaceInPage',
     keys: 'Ctrl + H',
+    macKeys: 'Ctrl + Alt + F',
     category: 'keyboard.category.global',
     description: 'keyboard.replaceInPage',
   },
@@ -730,6 +734,21 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + Alt + Arrow Right',
     category: 'keyboard.category.global',
     description: 'keyboard.navigateForward',
+  },
+  // On a canvas F6 is its toolbar's (`canvasFocusToolbar`), which hears it first.
+  {
+    id: 'nextPart',
+    keys: 'F6',
+    category: 'keyboard.category.global',
+    description: 'keyboard.nextPart',
+    condition: 'keyboard.condition.desktopOnly',
+  },
+  {
+    id: 'previousPart',
+    keys: 'Shift + F6',
+    category: 'keyboard.category.global',
+    description: 'keyboard.previousPart',
+    condition: 'keyboard.condition.desktopOnly',
   },
   // F3 / Shift+F3 cycle matches in the in-page-find toolbar.
   // The matcher is responsible for actually wiring these (it listens
@@ -1068,6 +1087,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   {
     id: 'nextTab',
     keys: 'Ctrl + Tab',
+    macKeys: 'Control + Tab',
     category: 'keyboard.category.tabs',
     description: 'keyboard.nextTab',
     condition: 'keyboard.condition.desktopOnly',
@@ -1075,6 +1095,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   {
     id: 'previousTab',
     keys: 'Ctrl + Shift + Tab',
+    macKeys: 'Control + Shift + Tab',
     category: 'keyboard.category.tabs',
     description: 'keyboard.previousTab',
     condition: 'keyboard.condition.desktopOnly',
@@ -1226,18 +1247,21 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   {
     id: 'priority1',
     keys: 'Ctrl + Shift + 1',
+    macKeys: 'Ctrl + Alt + Shift + 1',
     category: 'keyboard.category.editorFormatting',
     description: 'keyboard.priority1',
   },
   {
     id: 'priority2',
     keys: 'Ctrl + Shift + 2',
+    macKeys: 'Ctrl + Alt + Shift + 2',
     category: 'keyboard.category.editorFormatting',
     description: 'keyboard.priority2',
   },
   {
     id: 'priority3',
     keys: 'Ctrl + Shift + 3',
+    macKeys: 'Ctrl + Alt + Shift + 3',
     category: 'keyboard.category.editorFormatting',
     description: 'keyboard.priority3',
   },

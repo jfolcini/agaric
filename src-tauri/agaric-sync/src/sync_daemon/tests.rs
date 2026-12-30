@@ -7922,10 +7922,10 @@ async fn issue2593_oversized_op_record_replicates_over_real_socket() {
     let (a, b) = (&devices[0], &devices[1]);
 
     // A holds an op whose serialised payload exceeds OP_LOG_BATCH_INLINE_MAX_BYTES
-    // (~11 MB content > the 10 MB inline frame cap). `append_local_op_at`
-    // bypasses the command-layer 256 KiB content cap — modelling a
-    // sync-applied/imported op — and computes the correct blake3 hash.
-    let big_content = "z".repeat(11_000_000);
+    // from its content alone. `append_local_op_at` bypasses the command-layer
+    // 256 KiB content cap — modelling a sync-applied/imported op — and computes
+    // the correct blake3 hash.
+    let big_content = "z".repeat(crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES);
     let payload = agaric_store::op::OpPayload::CreateBlock(agaric_store::op::CreateBlockPayload {
         block_id: agaric_core::ulid::BlockId::test_id("BIG2593"),
         block_type: "content".into(),
@@ -9792,65 +9792,59 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
 }
 
 // ======================================================================
-// A Loro snapshot past 64 MiB reaches the peer
+// A Loro snapshot reaches the peer whole, though its JSON would not
 // ======================================================================
 
-/// A space whose Loro snapshot is past 64 MiB syncs (see the
-/// `transport::session` module docs for the framing).
+/// A space whose Loro snapshot is within the cap on a frame and past it as JSON
+/// syncs (see the `transport::session` module docs for the framing).
 ///
-/// The responder's engine holds one block of text LZ4 cannot shrink, written
-/// to the engine only: the session exports from the engine, and SQL rows would
-/// add nothing but a materializer pass over the text. Both sides run the
+/// The responder's engine holds a block whose text was replaced: the history
+/// keeps the old text, which LZ4 cannot shrink, and only the new one is written
+/// on the other side. It is written to the engine only: the session exports from
+/// the engine, and SQL rows would add nothing. Both sides run the
 /// production session code over real QUIC (`handle_incoming_sync` against
 /// `run_sync_session`), and the text must land in the initiator's engine and
 /// in its SQL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
+async fn a_snapshot_past_the_frame_cap_as_json_syncs_over_quic_5761() {
     use crate::apply_host::ApplyHost;
     use crate::apply_host::test_support::RecordingApplyHost;
     use crate::sync_protocol::SyncState;
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::shared::LoroState;
+    use agaric_store::pagination::with_lowered_cap;
 
     const RESP_DEV: &str = "RESP5761";
     const INIT_DEV: &str = "INIT5761";
     const BLOCK: &str = "01HZ5761BLKXXXXXXXXXXXXXXX";
-    /// A 64 MiB cap on Loro state, which the snapshot must exceed.
-    const OLD_CAP_LORO_BYTES: usize = 64 * 1024 * 1024;
-    const CONTENT_BYTES: usize = 48 * 1024 * 1024;
+    /// The cap on a frame here, and a text under it that is over it in base64.
+    const CAP: usize = 1024 * 1024;
+    const REPLACED: usize = 900 * 1024;
     let space = DocKey::vault();
     let timeout = std::time::Duration::from_secs(120);
 
-    let content: String = {
-        let mut x: u32 = 0x2545_F491;
-        (0..CONTENT_BYTES)
-            .map(|_| {
-                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                char::from(33 + ((x >> 24) as u8 % 94))
-            })
-            .collect()
-    };
+    let mut x: u32 = 0x2545_F491;
+    let replaced: String = (0..REPLACED)
+        .map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            char::from(33 + ((x >> 24) as u8 % 94))
+        })
+        .collect();
+    let content = "the text the block holds now";
     let resp_state = Arc::new(LoroState::new());
-    resp_state
-        .registry
-        .for_doc(&space, RESP_DEV)
-        .expect("the responder's engine")
-        .engine_mut()
-        .apply_create_block(BLOCK, "content", &content, None, 1)
-        .expect("seed the block");
-    let snapshot_len = resp_state
-        .registry
-        .for_doc(&space, RESP_DEV)
-        .expect("the responder's engine")
-        .engine_mut()
-        .export_snapshot()
-        .expect("export the snapshot")
-        .len();
-    assert!(
-        snapshot_len > OLD_CAP_LORO_BYTES,
-        "premise: the snapshot ({snapshot_len} bytes) must be past the old cap \
-         ({OLD_CAP_LORO_BYTES} bytes)"
-    );
+    {
+        let mut guard = resp_state
+            .registry
+            .for_doc(&space, RESP_DEV)
+            .expect("the responder's engine");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK, "content", &replaced, None, 1)
+            .expect("seed the block");
+        engine
+            .apply_edit_content(BLOCK, 0, replaced.len(), content)
+            .expect("replace its text");
+    }
 
     let (resp_pool, _resp_dir) = test_pool().await;
     let (init_pool, _init_dir) = test_pool().await;
@@ -9862,7 +9856,7 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
 
     let resp_host: Arc<dyn ApplyHost> = Arc::new(RecordingApplyHost::with_loro_state(resp_state));
     let service = Arc::clone(&harness.service);
-    let responder = tokio::spawn(async move {
+    let responder = tokio::spawn(with_lowered_cap(CAP, async move {
         let session = service
             .accept()
             .await
@@ -9881,7 +9875,7 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
             Arc::new(AtomicBool::new(false)),
         )
         .await
-    });
+    }));
 
     let init_state = Arc::new(LoroState::new());
     let init_host: Arc<dyn ApplyHost> =
@@ -9893,16 +9887,19 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
     let mut client = harness.dial().await;
     let initiated = tokio::time::timeout(
         timeout,
-        run_sync_session(
-            &mut orch,
-            &mut client.send,
-            &mut client.recv,
-            &client.conn,
-            &AtomicBool::new(false),
-            &init_pool,
-            &init_host,
-            &sink,
-        ),
+        Box::pin(with_lowered_cap(
+            CAP,
+            run_sync_session(
+                &mut orch,
+                &mut client.send,
+                &mut client.recv,
+                &client.conn,
+                &AtomicBool::new(false),
+                &init_pool,
+                &init_host,
+                &sink,
+            ),
+        )),
     )
     .await
     .expect("the initiator's session timed out");
@@ -9931,17 +9928,14 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
         .fetch_optional(&init_pool)
         .await
         .unwrap();
-    // Compared by hand: a failed `assert_eq!` would print 48 MiB twice.
     for (place, got) in [("engine", in_engine), ("SQL", in_sql)] {
-        let got =
-            got.unwrap_or_else(|| panic!("the block is missing from the initiator's {place}"));
-        assert!(
-            got == content,
-            "the initiator's {place} holds {} bytes that differ from the {} sent",
-            got.len(),
-            content.len()
-        );
+        assert_eq!(got.as_deref(), Some(content), "in the initiator's {place}");
     }
+    let arrived = client.conn.stats().udp_rx.bytes;
+    assert!(
+        arrived > REPLACED as u64,
+        "premise: the snapshot carries the replaced text; {arrived} bytes arrived"
+    );
 }
 
 // ======================================================================
@@ -10638,173 +10632,174 @@ fn device_vv_2141(
 /// reused session helper is wrapped in a `tokio::time::timeout` so a hang
 /// fails fast. Determinism: each session completes synchronously before
 /// the next begins — no sleeps.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
+async fn converge_round_robin_2141(ids: &[&str]) {
     use crate::sync_protocol::SyncState;
     use agaric_store::op::{AddTagPayload, OpPayload, SetPropertyPayload};
 
-    // Run the same scenario for N = 3 and N = 4.
-    for ids in [
-        vec!["DEV2141A", "DEV2141B", "DEV2141C"],
-        vec!["DEV2141W", "DEV2141X", "DEV2141Y", "DEV2141Z"],
-    ] {
-        let n = ids.len();
-        let space = agaric_engine::loro::doc_key::DocKey::vault();
-        let devices = make_n_devices_2141(&ids).await;
+    let n = ids.len();
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
+    let devices = make_n_devices_2141(ids).await;
 
-        // Each device makes a DISTINCT divergent content block. Block ids
-        // are derived from the device index so they are unique + valid
-        // 26-char ULIDs.
-        let mut block_ids: Vec<String> = Vec::with_capacity(n);
-        for (i, dev) in devices.iter().enumerate() {
-            let block_id = format!("01HZ2141BLK{i:0>15}");
-            block_ids.push(block_id.clone());
-            make_local_edit_602(
-                &dev.pool,
-                &dev.mat,
-                &dev.id,
-                &block_id,
-                &format!("edit from {}", dev.id),
-                1_736_942_400_000 + i64::try_from(i).unwrap() * 1_000,
-            )
-            .await;
-        }
-
-        // Richer coverage spread across devices (mirrors the two-device
-        // keystone): device 0 adds a typed property on its block; device 1
-        // adds a tag block + AddTag link on its block.
-        let tag_block = "01HZ2141TAGBLKXXXXXXXXXXXX";
-        apply_local_op_602(
-            &devices[0].pool,
-            &devices[0].mat,
-            &devices[0].id,
-            OpPayload::SetProperty(SetPropertyPayload {
-                block_id: agaric_core::ulid::BlockId::from_trusted(&block_ids[0]),
-                key: "custom_rank".into(),
-                value_text: None,
-                value_num: Some(7.0),
-                value_date: None,
-                value_ref: None,
-                value_bool: None,
-                prior: None,
-                value_list: None,
-            }),
-            1_736_942_500_000,
+    // Each device makes a DISTINCT divergent content block. Block ids
+    // are derived from the device index so they are unique + valid
+    // 26-char ULIDs.
+    let mut block_ids: Vec<String> = Vec::with_capacity(n);
+    for (i, dev) in devices.iter().enumerate() {
+        let block_id = format!("01HZ2141BLK{i:0>15}");
+        block_ids.push(block_id.clone());
+        make_local_edit_602(
+            &dev.pool,
+            &dev.mat,
+            &dev.id,
+            &block_id,
+            &format!("edit from {}", dev.id),
+            1_736_942_400_000 + i64::try_from(i).unwrap() * 1_000,
         )
         .await;
-        apply_local_op_602(
-            &devices[1].pool,
-            &devices[1].mat,
-            &devices[1].id,
-            OpPayload::CreateBlock(agaric_store::op::CreateBlockPayload {
-                block_id: agaric_core::ulid::BlockId::from_trusted(tag_block),
-                block_type: "tag".into(),
-                parent_id: None,
-                position: Some(2),
-                index: None,
-                content: "important".into(),
-                space_id: None,
-            }),
-            1_736_942_500_100,
-        )
-        .await;
-        apply_local_op_602(
-            &devices[1].pool,
-            &devices[1].mat,
-            &devices[1].id,
-            OpPayload::AddTag(AddTagPayload {
-                block_id: agaric_core::ulid::BlockId::from_trusted(&block_ids[1]),
-                tag_id: agaric_core::ulid::BlockId::from_trusted(tag_block),
-            }),
-            1_736_942_500_200,
-        )
-        .await;
+    }
 
-        // Drive pairwise sessions around a ring. Each round runs the
-        // ordered pair (i, i+1 mod n) as initiator→responder. `n` rounds
-        // is more than enough to fully propagate every device's edits all
-        // the way around the ring.
-        for _round in 0..n {
-            for i in 0..n {
-                let init = &devices[i];
-                let resp = &devices[(i + 1) % n];
-                let state = run_session_2141(init, resp).await;
-                assert_eq!(
-                    state,
-                    SyncState::Complete,
-                    "#2141 (N={n}): session {}->{} must complete incrementally \
-                     (ResetRequired would mean an unexpected snapshot fallback)",
-                    init.id,
-                    resp.id,
-                );
-            }
-        }
+    // Richer coverage spread across devices (mirrors the two-device
+    // keystone): device 0 adds a typed property on its block; device 1
+    // adds a tag block + AddTag link on its block.
+    let tag_block = "01HZ2141TAGBLKXXXXXXXXXXXX";
+    apply_local_op_602(
+        &devices[0].pool,
+        &devices[0].mat,
+        &devices[0].id,
+        OpPayload::SetProperty(SetPropertyPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(&block_ids[0]),
+            key: "custom_rank".into(),
+            value_text: None,
+            value_num: Some(7.0),
+            value_date: None,
+            value_ref: None,
+            value_bool: None,
+            prior: None,
+            value_list: None,
+        }),
+        1_736_942_500_000,
+    )
+    .await;
+    apply_local_op_602(
+        &devices[1].pool,
+        &devices[1].mat,
+        &devices[1].id,
+        OpPayload::CreateBlock(agaric_store::op::CreateBlockPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(tag_block),
+            block_type: "tag".into(),
+            parent_id: None,
+            position: Some(2),
+            index: None,
+            content: "important".into(),
+            space_id: None,
+        }),
+        1_736_942_500_100,
+    )
+    .await;
+    apply_local_op_602(
+        &devices[1].pool,
+        &devices[1].mat,
+        &devices[1].id,
+        OpPayload::AddTag(AddTagPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(&block_ids[1]),
+            tag_id: agaric_core::ulid::BlockId::from_trusted(tag_block),
+        }),
+        1_736_942_500_200,
+    )
+    .await;
 
-        // Convergence: every device's DB must hold every device's block.
-        for dev in &devices {
-            for (i, block_id) in block_ids.iter().enumerate() {
-                let row: Option<String> =
-                    sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
-                        .bind(block_id)
-                        .fetch_optional(&dev.pool)
-                        .await
-                        .unwrap();
-                assert_eq!(
-                    row.as_deref(),
-                    Some(format!("edit from {}", devices[i].id).as_str()),
-                    "#2141 (N={n}): device {} must hold block {block_id} \
-                     authored by {}",
-                    dev.id,
-                    devices[i].id,
-                );
-            }
-            // The typed property and tag link must have converged everywhere.
-            let prop: Option<f64> = sqlx::query_scalar(
-                "SELECT value_num FROM block_properties WHERE block_id = ? AND key = 'custom_rank'",
-            )
-            .bind(&block_ids[0])
-            .fetch_optional(&dev.pool)
-            .await
-            .unwrap();
+    // Drive pairwise sessions around a ring. Each round runs the
+    // ordered pair (i, i+1 mod n) as initiator→responder. `n` rounds
+    // is more than enough to fully propagate every device's edits all
+    // the way around the ring.
+    for _round in 0..n {
+        for i in 0..n {
+            let init = &devices[i];
+            let resp = &devices[(i + 1) % n];
+            let state = run_session_2141(init, resp).await;
             assert_eq!(
-                prop,
-                Some(7.0),
-                "#2141 (N={n}): device {} must hold the converged typed property",
-                dev.id,
+                state,
+                SyncState::Complete,
+                "#2141 (N={n}): session {}->{} must complete incrementally \
+                 (ResetRequired would mean an unexpected snapshot fallback)",
+                init.id,
+                resp.id,
             );
-            let tag: Option<String> = sqlx::query_scalar(
-                "SELECT tag_id FROM block_tags WHERE block_id = ? AND tag_id = ?",
-            )
-            .bind(&block_ids[1])
-            .bind(tag_block)
-            .fetch_optional(&dev.pool)
-            .await
-            .unwrap();
-            assert_eq!(
-                tag.as_deref(),
-                Some(tag_block),
-                "#2141 (N={n}): device {} must hold the converged tag link",
-                dev.id,
-            );
-        }
-
-        // Convergence: every engine reached the SAME version vector.
-        let vv0 = device_vv_2141(&devices[0], &space);
-        for dev in &devices[1..] {
-            assert_eq!(
-                device_vv_2141(dev, &space),
-                vv0,
-                "#2141 (N={n}): device {} must converge to the same Loro \
-                 version vector as device {}",
-                dev.id,
-                devices[0].id,
-            );
-        }
-
-        for dev in &devices {
-            dev.flush_and_shutdown().await;
         }
     }
+
+    // Convergence: every device's DB must hold every device's block.
+    for dev in &devices {
+        for (i, block_id) in block_ids.iter().enumerate() {
+            let row: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+                .bind(block_id)
+                .fetch_optional(&dev.pool)
+                .await
+                .unwrap();
+            assert_eq!(
+                row.as_deref(),
+                Some(format!("edit from {}", devices[i].id).as_str()),
+                "#2141 (N={n}): device {} must hold block {block_id} \
+                 authored by {}",
+                dev.id,
+                devices[i].id,
+            );
+        }
+        // The typed property and tag link must have converged everywhere.
+        let prop: Option<f64> = sqlx::query_scalar(
+            "SELECT value_num FROM block_properties WHERE block_id = ? AND key = 'custom_rank'",
+        )
+        .bind(&block_ids[0])
+        .fetch_optional(&dev.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            prop,
+            Some(7.0),
+            "#2141 (N={n}): device {} must hold the converged typed property",
+            dev.id,
+        );
+        let tag: Option<String> =
+            sqlx::query_scalar("SELECT tag_id FROM block_tags WHERE block_id = ? AND tag_id = ?")
+                .bind(&block_ids[1])
+                .bind(tag_block)
+                .fetch_optional(&dev.pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            tag.as_deref(),
+            Some(tag_block),
+            "#2141 (N={n}): device {} must hold the converged tag link",
+            dev.id,
+        );
+    }
+
+    // Convergence: every engine reached the SAME version vector.
+    let vv0 = device_vv_2141(&devices[0], &space);
+    for dev in &devices[1..] {
+        assert_eq!(
+            device_vv_2141(dev, &space),
+            vv0,
+            "#2141 (N={n}): device {} must converge to the same Loro \
+             version vector as device {}",
+            dev.id,
+            devices[0].id,
+        );
+    }
+
+    for dev in &devices {
+        dev.flush_and_shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn issue2141_three_devices_converge_round_robin_over_real_loopback_tls() {
+    converge_round_robin_2141(&["DEV2141A", "DEV2141B", "DEV2141C"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn issue2141_four_devices_converge_round_robin_over_real_loopback_tls() {
+    converge_round_robin_2141(&["DEV2141W", "DEV2141X", "DEV2141Y", "DEV2141Z"]).await;
 }
 
 /// Device B acts as RESPONDER (to A) and INITIATOR (to C)
@@ -14929,7 +14924,9 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
 
     const PAGES: usize = 3;
     const BLOCKS_PER_PAGE: usize = 20;
-    const BATCH_BYTES: usize = 6_000;
+    /// The cap on a frame as well, so the texts repeat a word: what holds them all
+    /// in the engine's snapshot is far shorter than their ops.
+    const BATCH_BYTES: usize = 40_000;
     let devices = make_n_devices_2141(&["DEV5739AA", "DEV5739BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
@@ -14957,7 +14954,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
         let mut ops = vec![create(&page, "page", None, format!("Large vault page {p}"))];
         for i in 0..BLOCKS_PER_PAGE {
             let block = format!("01HZ5739BLK{p:0>3}{i:0>12}");
-            let text = format!("the text of {block}");
+            let text = format!("{block} {}", "word ".repeat(400));
             ops.push(create(&block, "content", Some(&page), text));
         }
         for (payload, at) in ops {
@@ -15109,15 +15106,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
         Arc::new(AtomicBool::new(false)),
     );
 
-    {
-        let sched = host_sched.clone();
-        wait_for(
-            move || sched.may_retry(JOINER),
-            std::time::Duration::from_secs(10),
-            "#6451: the first failure's backoff elapses",
-        )
-        .await;
-    }
+    host_sched.expire_backoff(JOINER);
     session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks).await;
 
     tokio::time::timeout(std::time::Duration::from_secs(40), joiner_task)

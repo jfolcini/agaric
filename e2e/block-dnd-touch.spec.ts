@@ -210,6 +210,9 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
   test("a top-level parent's chevron sits right of the text on the first line, and one tap collapses", async ({
     page,
   }) => {
+    // On the middle of the line in Inter; Literata has its marks lower, on its capitals
+    // (`gutter-alignment.spec.ts`).
+    await page.evaluate(() => document.documentElement.setAttribute('data-note-font', 'inter'))
     await openPageMobile(page, PAGE)
     const ids = await blockIds(page)
     const gs1 = ids[0] as string
