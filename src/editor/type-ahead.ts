@@ -9,8 +9,6 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
-  /** The editor is open: it gets the text now. */
-  giveTo: (view: EditorView) => void
   /** No page opens. */
   drop: () => void
 }
@@ -38,8 +36,8 @@ function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made or of a paste
- * that has yet to land. A soft keyboard names no key, so what it types stays where the focus is.
+ * Keeps what is typed from now on, for the editor of a page that is still being made. A soft
+ * keyboard names no key, so what it types stays where the focus is.
  */
 export function startTypeAhead(): TypeAhead {
   let text = ''
@@ -71,13 +69,10 @@ export function startTypeAhead(): TypeAhead {
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      giveTo(editor.view)
+      const typed = text
+      drop()
+      typeInto(editor.view, typed)
     })
-  }
-  function giveTo(view: EditorView): void {
-    const typed = text
-    drop()
-    typeInto(view, typed)
   }
   function drop(): void {
     text = ''
@@ -94,7 +89,6 @@ export function startTypeAhead(): TypeAhead {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)
     },
-    giveTo,
     drop,
   }
 }

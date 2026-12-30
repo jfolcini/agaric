@@ -14,8 +14,6 @@
  * as the slash commands do), and the toast's actions leave the pasted blocks
  * before they undo and then open the block pasted into again. After the reload
  * the caret goes where a text editor leaves it: at the end of what was pasted.
- * Both mounts replace the document, so what is typed until then is kept, and
- * typed at that caret.
  *
  * A paste of several blocks from elsewhere raises a toast: **Undo** reverts the
  * paste, **Paste as text** reverts it and puts the text into the block as
@@ -25,12 +23,10 @@
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { flushSync } from 'react-dom'
 import type { StoreApi } from 'zustand'
 
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parse } from '@/editor/markdown-serializer'
-import { startTypeAhead } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
@@ -95,15 +91,10 @@ function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after
   const handle = target.rovingEditor()
   const last = ids.at(-1)
   if (last === undefined || handle.activeBlockId !== target.blockId) return
+  if (last !== target.blockId) useBlockStore.getState().setFocused(last)
   const content = target.pageStore.getState().blocksById.get(last)?.content ?? ''
   handle.mount(last, content, { cursorPlacement: 'end' })
   const editor = handle.editor
-  if (last !== target.blockId) {
-    // Now, as a block saves only what is typed once React shows it focused.
-    flushSync(() => useBlockStore.getState().setFocused(last))
-    // As Enter's `focusCreated`: the commit dropped the editor's focus.
-    editor?.view.focus()
-  }
   if (editor === null || after === '') return
   const pos = posBeforeTail(editor.state.doc, inlineSize(editor.schema.nodeFromJSON(parse(after))))
   if (pos !== null) editor.commands.setTextSelection(pos)
@@ -151,24 +142,16 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   const pageId = target.rootParentId
   const editor = target.rovingEditor()
   const baseText = editor.activeBlockId === target.blockId ? editor.getMarkdown() : null
-  const typeAhead = splice && startTypeAhead()
+  await flushActiveDraft()
   let pushed: UndoStackEntry | undefined
-  let ids: string[]
-  try {
-    await flushActiveDraft()
-    ids = await target.pageStore
-      .getState()
-      .pasteBlocks(target.blockId, input, splice, (content) => {
-        if (content !== null) remount(target, content)
-        // Not after the reload, which waits for other writes: their entries land on the paste's.
-        if (pageId !== null) pushed = latestUndoEntry(pageId)
-      })
-    if (splice) caretAtJoin(target, ids, ids.includes(target.blockId) ? splice.after : '')
-    const view = target.rovingEditor().editor?.view
-    if (view) typeAhead?.giveTo(view)
-  } finally {
-    typeAhead?.drop()
-  }
+  const ids = await target.pageStore
+    .getState()
+    .pasteBlocks(target.blockId, input, splice, (content) => {
+      if (content !== null) remount(target, content)
+      // Not after the reload, which waits for other writes: their entries land on the paste's.
+      if (pageId !== null) pushed = latestUndoEntry(pageId)
+    })
+  if (splice) caretAtJoin(target, ids, ids.includes(target.blockId) ? splice.after : '')
   if (ids.length < 2 || pageId == null || input.kind === 'blocks') return
   const entry = pushed
   const message = t('block.pastedBlocks', { count: ids.length })

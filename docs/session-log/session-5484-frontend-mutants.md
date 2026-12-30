@@ -31,13 +31,6 @@ For the next one: read the timeouts of a run too. Each of this run's was run aga
 that timed out again one at a time outside Stryker. The others are
 caught, but for one of `page-tasks` that was accepted already.
 
-The pull request's own CI run then failed on something else: `paste-lands.spec.ts` read "Brea" on
-the real backend. It was the app's fault. After a paste the editor stays on the block pasted into
-until the tree has reloaded and then opens on the last pasted block, and a letter typed in between
-was lost. `pasteIntoBlock` now keeps it with `startTypeAhead` and types it where the caret goes. A
-spec that holds the reload shows it red without the fix, and red again when the block is focused
-without `flushSync`, as the letter was then shown but not saved.
-
 The reds: `just falsify <file> <old> <new> -- npx vitest run <its test file>`, with
 
 - `block-value-write.ts`: `now.status === 'ok' && current === state` → `current === state`

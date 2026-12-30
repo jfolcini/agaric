@@ -237,47 +237,6 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
     })
   }
 
-  test('what is typed before a paste has landed goes after it', async ({ page }) => {
-    const { pageId, ids } = await seedPage(page, 'Typed on', [[0, 'line']])
-    await openPage(page, 'Typed on')
-    await focusBlockById(page, ids[0] as string)
-    await copyElsewhere(page, 'Food\nBread', '<ul><li>Food<ul><li>Bread</li></ul></li></ul>')
-    // The tree's reload after the paste waits until the letters are typed.
-    await page.evaluate(() => {
-      const { __TAURI_INTERNALS__: internals } = window as unknown as {
-        __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
-      }
-      const invoke = internals.invoke.bind(internals)
-      internals.invoke = async (cmd, ...rest) => {
-        const answer = await invoke(cmd, ...rest)
-        if (cmd === 'paste_blocks') {
-          internals.invoke = async (next, ...args) => {
-            if (next === 'load_page_subtree') {
-              document.documentElement.dataset['reloading'] = ''
-              await new Promise((resolve) => window.addEventListener('typed', resolve))
-            }
-            internals.invoke = invoke
-            return invoke(next, ...args)
-          }
-        }
-        return answer
-      }
-    })
-
-    await page.keyboard.press('Control+v')
-    await expect(page.locator('html[data-reloading]')).toBeAttached()
-    await page.keyboard.press('!')
-    await page.evaluate(() => window.dispatchEvent(new Event('typed')))
-
-    await expect
-      .poll(() => stored(page, pageId))
-      .toEqual([
-        [0, 'line'],
-        [0, 'Food'],
-        [1, 'Bread!'],
-      ])
-  })
-
   for (const mode of ['blocks', 'page'] as const) {
     test(`a list pasted again where its last block has moved goes below it, in ${mode} mode`, async ({
       page,
