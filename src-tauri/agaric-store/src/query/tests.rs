@@ -1628,9 +1628,9 @@ async fn group_by_date_bucket_week_is_keyed_by_its_first_day() {
         "2027-01-03",
         "2027-01-04",
     ] {
-        let day_end: chrono::NaiveDateTime = format!("{day}T23:59:59").parse().unwrap();
-        let last_second = day_end.and_local_timezone(chrono::Local).unwrap();
-        let created = u64::try_from(last_second.timestamp_millis()).unwrap();
+        let midnight: chrono::NaiveDateTime = format!("{day}T00:00:00").parse().unwrap();
+        let midnight = midnight.and_local_timezone(chrono::Local).unwrap();
+        let created = u64::try_from(midnight.timestamp_millis()).unwrap();
         let id = ulid::Ulid::from_parts(created, 0).to_string();
         insert_block(&pool, &id, Some(SPACE), "content", None, Some(day), None).await;
     }
