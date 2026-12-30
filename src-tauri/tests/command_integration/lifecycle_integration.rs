@@ -1,5 +1,6 @@
 use super::common::*;
 use agaric_store::op_log;
+use agaric_store::test_support::Part;
 use std::collections::HashSet;
 
 // ======================================================================
@@ -1639,12 +1640,22 @@ async fn random_command_6522(
 /// finds nothing to change. Delete and restore no longer run that rebuild, so
 /// a path that leaves a trashed row's ids stale, and a restore that brings
 /// such a row back, shows here.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn random_command_sequences_leave_nothing_for_the_page_id_rebuild_6522() {
-    const SEEDS: u64 = 12;
+fn random_command_sequences_leave_nothing_for_the_page_id_rebuild_6522(part: Part) {
+    tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(random_command_sequences_6522(part));
+}
+agaric_store::in_parts! {
+    random_command_sequences_leave_nothing_for_the_page_id_rebuild_6522:
+        part_0 part_1 part_2 part_3
+}
+
+async fn random_command_sequences_6522(part: Part) {
+    /// Each part's own, together reaching every shape.
+    const SEEDS: [[u64; 3]; 4] = [[7, 3, 1], [24, 2, 5], [53, 18, 4], [54, 6, 8]];
     const STEPS: usize = 40;
     let mut cov = Coverage6522::default();
-    for seed in 1..=SEEDS {
+    for seed in SEEDS[part.number as usize] {
         let (pool, _dir) = test_pool().await;
         let mat = test_materializer(&pool);
         let spaces = vec![
