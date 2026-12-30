@@ -598,8 +598,8 @@ function PageModeDocument({
       command: (item: PickerItem) => void
       /** `/attach`'s file: attached, as block mode's `/attach` attaches it, never put in the text. */
       attachPicked: (id: string, files: File[]) => void
-      /** The block menu's Turn into: a slash command, run on the block once it is saved. */
-      turnInto: (id: string, item: PickerItem) => void
+      /** The block menu's and the toolbar's Turn into: a slash command, run on the blocks once saved. */
+      turnInto: (ids: string[], item: PickerItem) => void
       /** The block menu's priority cycle on a selection, once its blocks are saved. */
       cyclePriorities: (ids: string[]) => void
       /** The toolbar's date buttons on a selection: the picker, once its blocks are saved. */
@@ -839,7 +839,7 @@ function PageModeDocument({
     setDatePickerOpen(true)
   })
   const createPage = useEffectEvent((title: string) => resolve.onCreatePage(title))
-  const runCommand = useEffectEvent((id: string, item: PickerItem) => slash.run(id, item))
+  const runCommand = useEffectEvent((ids: string[], item: PickerItem) => slash.run(ids, item))
 
   // The on-screen keyboard opening shrinks the window over the line being edited
   // (block mode: `useScrollIntoViewOnFocus`).
@@ -1126,11 +1126,12 @@ function PageModeDocument({
     }
     // Pastes on their way through `paste_blocks`, each kept on the range it was pasted over.
     const onBlockPath = new Set<BlockPathPaste>()
-    const runAfterSave = (id: string, item: PickerItem): void => {
-      void afterSave(id, async () => {
+    const runAfterSave = (ids: string[], item: PickerItem): void => {
+      void afterSaveAll(ids, async (saved) => {
         running = true
         try {
-          await runCommand(id, item)
+          // One undo entry for what it writes to several.
+          await holdUndoWhile(pageId, () => runCommand(saved, item))
         } finally {
           running = false
         }
@@ -1284,10 +1285,10 @@ function PageModeDocument({
         const id = cursorBlock()
         if (id === null) return
         if (runsAtOnce(item.id)) {
-          void runCommand(id, item)
+          void runCommand([id], item)
           return
         }
-        runAfterSave(id, item)
+        runAfterSave([id], item)
       },
       turnInto: runAfterSave,
       openMoveToPage: setMovingIds,

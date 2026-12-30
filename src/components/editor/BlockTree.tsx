@@ -44,7 +44,7 @@ import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
 import { moveToPickedPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
-import { BlockActionsProvider } from '@/components/block-tree/use-block-actions'
+import { type BlockActions, BlockActionsProvider } from '@/components/block-tree/use-block-actions'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
 import { useBlockCollapse } from '@/components/block-tree/use-block-collapse'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
@@ -75,7 +75,7 @@ import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block
 import { type HeldZoom, useBlockZoom } from '@/components/block-tree/use-block-zoom'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useFindReveal } from '@/components/block-tree/use-find-reveal'
-import { useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
+import { onTickedBlocks, useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
 import { BlockListRenderer } from '@/components/editor/BlockListRenderer'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { BlockZoomBar } from '@/components/editor/BlockZoomBar'
@@ -171,6 +171,27 @@ const SELECTION_MOVED_KEYS: Record<SelectionMoveKind, string> = {
   dedent: 'announce.blockDedented',
   up: 'announce.blockMovedUp',
   down: 'announce.blockMovedDown',
+}
+
+/** The block menu's rows on a selection: each tree of a journal view acts on its own ticked blocks. */
+const ON_SELECTION: Pick<
+  BlockActions,
+  | 'onBatchDelete'
+  | 'onBatchMove'
+  | 'onBatchCyclePriority'
+  | 'onBatchCycleTodo'
+  | 'onBatchTurnInto'
+  | 'onBatchToggleCollapse'
+> = {
+  onBatchDelete: () => onTickedBlocks((tree) => tree.onDelete()),
+  onBatchMove: (_, kind) =>
+    onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onMove(ids, kind))),
+  onBatchCyclePriority: () =>
+    onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onCyclePriority(ids))),
+  onBatchCycleTodo: () => onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onCycleTodo(ids))),
+  onBatchTurnInto: (_, ...into) =>
+    onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onTurnInto(ids, ...into))),
+  onBatchToggleCollapse: (_, fold) => onTickedBlocks((tree, ids) => tree.onFold(ids, fold)),
 }
 
 /**
@@ -1561,6 +1582,7 @@ export function BlockTree({
     onMove: moveSelection,
     onCycleTodo: cycleSelectionTodo,
     onSetPriority: handleBatchSetPriority,
+    onCyclePriority: cycleSelectionPriority,
     onTurnInto: turnBlocksInto,
     onFold: foldSelection,
     onDelete: handleBatchDelete,
@@ -1685,9 +1707,6 @@ export function BlockTree({
     (blockId: string) => void handleDuplicate(blockId),
     [handleDuplicate],
   )
-  // Bulk-delete the active multi-selection from the long-press / right-click
-  // context menu (batch delete + undo toast).
-  const handleBatchDeleteAction = useCallback(() => void handleBatchDelete(), [handleBatchDelete])
   // A row's own delete, by swipe or menu. A deleted block left in the selection would keep the page
   // in selection mode, where a tap ticks a row, with no bar to end it.
   const handleDeleteRow = useCallback(
@@ -1724,15 +1743,10 @@ export function BlockTree({
     onSelect: handleSelect,
     onTurnInto: handleTurnInto,
     onDuplicate: handleDuplicateAction,
-    onBatchDelete: handleBatchDeleteAction,
-    onBatchMove: moveSelection,
+    ...ON_SELECTION,
     onMoveToPage: openMoveToPage,
     onCopy: handleCopy,
     onPaste: pasteFromClipboard,
-    onBatchCyclePriority: cycleSelectionPriority,
-    onBatchCycleTodo: cycleSelectionTodo,
-    onBatchTurnInto: turnBlocksInto,
-    onBatchToggleCollapse: foldSelection,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,
     resolveBlockStatus: resolve.resolveBlockStatus,

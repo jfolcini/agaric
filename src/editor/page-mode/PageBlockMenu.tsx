@@ -73,7 +73,7 @@ export interface PageBlockMenuActions {
   /** Run a slash item at the caret. */
   command: (item: PickerItem) => void
   /** Run slash item `turn-*` or `callout-*` on a block, once it is saved. */
-  turnInto: (id: string, item: PickerItem) => void
+  turnInto: (ids: string[], item: PickerItem) => void
 }
 
 export interface PageBlockMenuProps {
@@ -346,7 +346,7 @@ function menuActions(
     onTurnInto: (id, blockType, calloutType) => {
       const itemId = calloutType === undefined ? `turn-${blockType}` : `callout-${calloutType}`
       const item = [...TURN_INTO_COMMANDS, ...CALLOUT_COMMANDS].find((c) => c.id === itemId)
-      if (item !== undefined) actions.current.turnInto(id, item)
+      if (item !== undefined) actions.current.turnInto([id], item)
     },
     ...(takesEmoji(blockText(editor, menu.blockId).read())
       ? {

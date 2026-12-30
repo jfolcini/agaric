@@ -62,8 +62,8 @@ export interface PageToolbarActions {
   openDatesPicker: (ids: string[], mode: 'due' | 'schedule') => void
   openDateLinkPicker: () => void
   openPropertyDrawer: (id: string) => void
-  /** Run a slash item on block `id`, once it is saved. */
-  turnInto: (id: string, item: PickerItem) => void
+  /** Run a slash item on blocks `ids`, once they are saved. */
+  turnInto: (ids: string[], item: PickerItem) => void
   /** Run a slash item on the caret's block. */
   command: (item: PickerItem) => void
 }
@@ -91,8 +91,7 @@ export function pageToolbarCommands(
 ): Partial<Record<BlockCommandName, BlockCommandHandler>> {
   const onSelected = (itemId: string): void => {
     const item = ITEMS.get(itemId)
-    if (item === undefined) return
-    for (const id of selectedBlockIds(editor.state)) actions.current.turnInto(id, item)
+    if (item !== undefined) actions.current.turnInto(selectedBlockIds(editor.state), item)
   }
   const onCaret = (itemId: string) => (): void => {
     const item = ITEMS.get(itemId)

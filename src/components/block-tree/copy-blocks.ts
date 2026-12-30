@@ -99,14 +99,14 @@ export async function copyBlocks(rootsByPage: string[][], withChildren = true): 
 }
 
 /**
- * Copy one page's `roots` as text in one form: no formatting, or Markdown for
+ * Copy each page's `roots` as text in one form: no formatting, or Markdown for
  * other apps. Whether there was anything to copy.
  */
 export async function copyBlocksAs(
-  roots: string[],
+  rootsByPage: string[][],
   form: 'plainText' | 'markdown',
 ): Promise<boolean> {
-  const text = await documentTextOf([roots])
+  const text = await documentTextOf(rootsByPage)
   if (text.trim() === '') return false
   const { markdownOf, plainTextOf } = await import('@/editor/block-clipboard')
   await writeText(form === 'markdown' ? markdownOf(text) : plainTextOf(text))

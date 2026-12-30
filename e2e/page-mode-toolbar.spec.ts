@@ -210,6 +210,29 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
     await page.screenshot({ path: 'test-results/page-mode-toolbar.png' })
   })
 
+  test('Turn into on several lines is one step to undo, and leaves them selected', async ({
+    page,
+  }) => {
+    const { pageId } = await seed(page, ['one', 'two', 'three'])
+    await openViaPalette(page, TITLE)
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
+    await select(page, 0, 2)
+    await turnInto(page, 'Heading 2')
+    await expect.poll(() => contents(page, pageId)).toEqual(['## one', '## two', '## three'])
+    await expect(page.locator(EDITOR)).toBeFocused()
+    expect(await page.evaluate(() => getSelection()?.toString().split(/\n+/))).toEqual([
+      'one',
+      'two',
+      'three',
+    ])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => contents(page, pageId)).toEqual(['one', 'two', 'three'])
+  })
+
   test('the heading chords make each heading level and clear a list style, which stay', async ({
     page,
   }) => {

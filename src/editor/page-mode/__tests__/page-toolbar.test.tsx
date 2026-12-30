@@ -139,9 +139,8 @@ describe('PageToolbar', () => {
     const { actions, editor: ed } = mount()
     select(ed, 0, 1)
     turnInto(t('contextMenu.turnIntoType.h1'))
-    expect(vi.mocked(actions.turnInto).mock.calls.map(([id, item]) => [id, item.id])).toEqual([
-      [A, 'turn-h1'],
-      [B, 'turn-h1'],
+    expect(vi.mocked(actions.turnInto).mock.calls.map(([ids, item]) => [ids, item.id])).toEqual([
+      [[A, B], 'turn-h1'],
     ])
   })
 

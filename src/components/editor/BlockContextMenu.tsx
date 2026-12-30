@@ -40,16 +40,17 @@ import {
   Trash2,
   ZoomIn,
 } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import type { StoreApi } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 
 import {
-  copiedRoots,
   copyBlockLink,
   copyBlocks,
   copyBlocksAs,
+  selectionByPage,
 } from '@/components/block-tree/copy-blocks'
 import { focusCursorRow } from '@/components/block-tree/use-ticked-block-keys'
 import {
@@ -88,7 +89,13 @@ import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
 import { isAllowedUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
-import { usePageBlockStoreOptional } from '@/stores/page-blocks'
+import {
+  forEachPageStore,
+  PageBlockContext,
+  type PageBlockState,
+  storeOwnsBlock,
+  usePageBlockStoreOptional,
+} from '@/stores/page-blocks'
 
 // Re-export the public type from its leaf module so external code keeps
 // importing it from `@/components/editor/BlockContextMenu` unchanged.
@@ -120,7 +127,10 @@ interface MenuGroupContext {
   onClose: () => void
   actions: BlockContextMenuProps['actions']
   isBulk: boolean
+  /** The selected blocks the menu acts on, those of the journal's other days last; `null` for its one block. */
   bulkIds: string[] | null
+  /** Those of `bulkIds` that are on this page. */
+  ownIds: string[]
   dispatch: (
     action: ((blockId: string) => void | Promise<unknown>) | undefined,
     batch?: (ids: string[]) => void | Promise<void>,
@@ -145,7 +155,7 @@ interface MenuGroupContext {
    * `PageBlockStoreProvider` (isolated tests), which gates those items off.
    */
   blocks: FlatBlock[]
-  rootParentId: string | null
+  pageStore: StoreApi<PageBlockState> | null
   activeBlockType: BlockTypeToken | undefined
   turnIntoOpen: boolean
   setTurnIntoOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -215,7 +225,7 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
  * for the keyboard.
  */
 function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
-  const { t, dispatch, handleAction, isBulk, actions, moveArrangeGroupId } = ctx
+  const { t, dispatch, handleAction, isBulk, bulkIds, ownIds, actions, moveArrangeGroupId } = ctx
   const {
     onIndent,
     onDedent,
@@ -274,7 +284,11 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       id: 'moveToPage',
       label: t('contextMenu.moveToPage'),
       icon: <FileOutput />,
-      action: onMoveToPage ? () => dispatch((id) => onMoveToPage([id]), onMoveToPage) : undefined,
+      // Of blocks on several days, each day's bar moves its own.
+      action:
+        onMoveToPage && ownIds.length >= (bulkIds?.length ?? 0)
+          ? () => dispatch((id) => onMoveToPage([id]), onMoveToPage)
+          : undefined,
       indented: true,
       disclosureId: moveArrangeGroupId,
       disclosureLabel,
@@ -618,7 +632,7 @@ function runCopy(
  * block, so a selection has none.
  */
 function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, actions, handleAction } = ctx
+  const { t, blockId, blocks, bulkIds, ownIds, actions, handleAction } = ctx
   const { onCopy, onPaste } = actions
   const ids = bulkIds ?? [blockId]
   const content = blocks.find((block) => block.id === blockId)?.content ?? ''
@@ -641,7 +655,7 @@ function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
       id: 'paste',
       label: t('pageHeader.paste'),
       icon: <ClipboardPaste />,
-      action: onPaste && (() => handleAction(() => onPaste(ids.at(-1) ?? blockId))),
+      action: onPaste && (() => handleAction(() => onPaste(ownIds.at(-1) ?? blockId))),
       shortcut: shortcutHint('pasteBlocks'),
     },
     {
@@ -659,7 +673,8 @@ function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
 
 /** *Copy as*: a disclosure with the other forms a copy can take. */
 function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, pageRefId, copyAsOpen, setCopyAsOpen, copyAsGroupId } = ctx
+  const { t, blockId, blocks, bulkIds, pageStore, pageRefId } = ctx
+  const { copyAsOpen, setCopyAsOpen, copyAsGroupId } = ctx
   const label = t('contextMenu.copyAs')
   const row = (
     id: BlockMenuActionId,
@@ -678,7 +693,10 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
   // With no page store above the menu there is no block to read, only its reference.
   const onPage = blocks.some((block) => block.id === blockId)
   const hasChildren = blocks.some((block) => block.parent_id === blockId)
-  const roots = () => copiedRoots({ blocks, rootParentId: ctx.rootParentId }, bulkIds ?? [blockId])
+  const roots = () =>
+    pageStore === null
+      ? []
+      : selectionByPage(pageStore, bulkIds ?? [blockId]).map((page) => page.roots)
   const rows = [
     row(
       'copyBlockRef',
@@ -882,6 +900,15 @@ function buildMenuGroups(ctx: MenuGroupContext): MenuItem[][] {
   )
 }
 
+/** Those of `ids` on a page that is mounted: a selection outlives the journal days it was made on. */
+function onScreen(ids: readonly string[]): string[] {
+  const shown = new Set<string>()
+  forEachPageStore((_, store) => {
+    for (const id of ids) if (storeOwnsBlock(store, id)) shown.add(id)
+  })
+  return [...shown]
+}
+
 export function BlockContextMenu({
   blockId,
   position,
@@ -931,7 +958,7 @@ export function BlockContextMenu({
   // isolation by tests, with no `PageBlockStoreProvider` above it: there the
   // fallback store reports an empty page and those rows gate themselves off.
   const blocks = usePageBlockStoreOptional((s) => s.blocks)
-  const rootParentId = usePageBlockStoreOptional((s) => s.rootParentId)
+  const pageStore = useContext(PageBlockContext)
   const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   // The "Turn into" group is collapsed by default; expanding reveals
@@ -1101,15 +1128,19 @@ export function BlockContextMenu({
 
   // "bulk" mode: the menu was opened on a block that is part of an
   // active multi-selection of >1 block. In that case Delete / TODO / Priority /
-  // Move apply to EVERY selected block this page holds, Move once on the
-  // selection's roots. Single-block behaviour
+  // Move apply to EVERY selected block on screen, those of the journal's other days
+  // too, Move once on the selection's roots. Single-block behaviour
   // (no selection, or a selection that does not contain the right-clicked
   // block) is unchanged.
-  const bulkIds =
-    ownedSelectedIds.length > 1 && ownedSelectedIds.includes(blockId) ? ownedSelectedIds : null
+  const ownIds = ownedSelectedIds.includes(blockId) ? ownedSelectedIds : []
+  const allIds =
+    ownIds.length > 0 && selectedBlockIdsProp === undefined
+      ? [...new Set([...ownIds, ...onScreen(selectedBlockIds)])]
+      : ownIds
+  const bulkIds = allIds.length > 1 ? allIds : null
   const isBulk = bulkIds !== null
   const canSelect = useIsTouch() && !selectedBlockIds.includes(blockId)
-  const readAloudRow = useReadAloudRow(blockId, bulkIds, blocks, onClose)
+  const readAloudRow = useReadAloudRow(blockId, bulkIds && ownIds, blocks, onClose)
 
   const handleAction = useCallback(
     (action: ((blockId: string) => void | Promise<unknown>) | undefined) => {
@@ -1183,6 +1214,7 @@ export function BlockContextMenu({
     actions,
     isBulk,
     bulkIds,
+    ownIds,
     dispatch,
     handleAction,
     handleBulkAction,
@@ -1195,7 +1227,7 @@ export function BlockContextMenu({
     hasSidePane,
     pageRefId,
     blocks,
-    rootParentId,
+    pageStore,
     activeBlockType,
     turnIntoOpen,
     setTurnIntoOpen,
@@ -1212,7 +1244,8 @@ export function BlockContextMenu({
     actionIds,
     canSelect,
     // Menus that name their rows by `actionIds` (page mode's, the buffer's) do not offer it.
-    readAloudRow: actionIds === undefined ? readAloudRow : null,
+    // It reads one page.
+    readAloudRow: actionIds === undefined && ownIds.length === allIds.length ? readAloudRow : null,
   })
 
   // Only actionable items participate in keyboard roving focus; the active
@@ -1220,6 +1253,8 @@ export function BlockContextMenu({
   const visibleItems = groups.flat().filter((item) => item.action !== undefined)
 
   // ── Keyboard navigation ──────────────────────────────────────────
+  // Where the keys start: opened at *Turn into*, on the first type under its toggle.
+  const firstRow = opensTurnInto ? visibleItems.findIndex((item) => item.id === 'turnInto') + 1 : 0
   // `resetKey`: opening a disclosure adds rows below its toggle, so the cursor
   // keeps its index instead of jumping back to the first row.
   const keyboardHints = useKeyboardHints()
@@ -1235,7 +1270,12 @@ export function BlockContextMenu({
   })
   const [openedByKeyboard] = useState(() => keyboardUsedLast)
   // Until a key moves onto the rows, a pointer-opened menu keeps focus itself.
-  const rowsEntered = useRef(openedByKeyboard)
+  const rowsEntered = useRef(false)
+
+  // ── Focus item on focusedIndex change ────────────────────────────
+  useEffect(() => {
+    if (rowsEntered.current) itemRefs.current[focusedIndex]?.focus()
+  }, [focusedIndex])
 
   // ── Focus the menu on mount, and again if the item set changed under focus ──
   // Items are conditional (zoom-in only when `hasChildren`, history only when
@@ -1244,14 +1284,9 @@ export function BlockContextMenu({
   // the top, away from the rows just revealed.
   useEffect(() => {
     if (menuRef.current?.contains(document.activeElement)) return
-    if (openedByKeyboard) itemRefs.current[0]?.focus()
+    if (openedByKeyboard) itemRefs.current[firstRow]?.focus()
     else menuRef.current?.focus()
-  }, [visibleItems.length, openedByKeyboard])
-
-  // ── Focus item on focusedIndex change ────────────────────────────
-  useEffect(() => {
-    if (rowsEntered.current) itemRefs.current[focusedIndex]?.focus()
-  }, [focusedIndex])
+  }, [visibleItems.length, openedByKeyboard, firstRow])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // WAI-ARIA menu pattern: Tab (and Shift+Tab) in an open menu dismisses
