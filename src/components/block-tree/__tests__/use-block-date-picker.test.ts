@@ -602,7 +602,11 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
 // page, looked up by title only when the day has no journal page.
 describe('useBlockDatePicker handleDatePick — the block left before its date page is there', () => {
   // The one editor of the tree, on BLOCK_1 with the caret after "Call Ann".
-  function pickOn(content: string, split: { before: string; after: string } | null) {
+  function pickOn(
+    content: string,
+    split: { before: string; after: string } | null,
+    selected = false,
+  ) {
     pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', content })] })
     const page = deferred<string>()
     stubDatePickerInvoke({
@@ -618,10 +622,11 @@ describe('useBlockDatePicker handleDatePick — the block left before its date p
       unknown
     >
     insertBlockLink.mockReturnValue(chain)
+    const selection = { empty: !selected }
     const rovingEditor = {
-      editor: { chain: () => chain },
+      editor: { chain: () => chain, state: { selection } },
       activeBlockId: 'BLOCK_1' as string | null,
-      splitAtCaret: () => split && { ...split, atStart: false },
+      splitAtCaret: vi.fn(() => split && { ...split, atStart: false }),
     }
     const { result } = renderHook(
       () =>
@@ -660,13 +665,22 @@ describe('useBlockDatePicker handleDatePick — the block left before its date p
   })
 
   it('writes it after the text when that has changed since', async () => {
-    const { rovingEditor, arrive, stored } = pickOn('Call Ann about the car', {
+    const { rovingEditor, arrive, stored } = pickOn('Call Ann about the car ', {
       before: 'Call Ann ',
       after: 'about it',
     })
     rovingEditor.activeBlockId = null
     await arrive()
     expect(stored()).toBe('Call Ann about the car [[DATE_PAGE_1]]')
+  })
+
+  it('leaves selected words alone until the link replaces them', async () => {
+    const { rovingEditor, arrive, stored } = pickOn('Call Ann', { before: '', after: ' Ann' }, true)
+    // The split deletes what is selected, and a page that cannot be made puts nothing there.
+    expect(rovingEditor.splitAtCaret).not.toHaveBeenCalled()
+    rovingEditor.activeBlockId = null
+    await arrive()
+    expect(stored()).toBe('Call Ann [[DATE_PAGE_1]]')
   })
 
   it('says so when the block is gone', async () => {

@@ -196,7 +196,7 @@ async function linkInStore(
   const linked =
     caret !== null && caret.before + caret.after === text
       ? caret.before + link + caret.after
-      : `${text} ${link}`
+      : `${text.trimEnd()} ${link}`
   await edit(blockId, linked, { baseText: text })
 }
 
@@ -212,7 +212,10 @@ async function linkInStore(
 async function handleDateMode(ctx: DatePickContext): Promise<void> {
   const { blockId, rovingEditor } = ctx
   try {
-    const caret = rovingEditor.splitAtCaret?.() ?? null
+    // The split deletes selected text, which has to stay until the link replaces it.
+    const caret = rovingEditor.editor?.state.selection.empty
+      ? (rovingEditor.splitAtCaret?.() ?? null)
+      : null
     // Date pages must own a `space` property to surface
     // in PageBrowser. The legacy `createBlock({ blockType: 'page' })`
     // path leaks pages without `space`, so route through the atomic
@@ -237,7 +240,8 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
       ctx.registerCreatedPage({ id: newPageId, title: ctx.dateStr })
     }
 
-    if (blockId !== null && rovingEditor.activeBlockId !== blockId) {
+    const { activeBlockId } = rovingEditor
+    if (blockId !== null && activeBlockId !== undefined && activeBlockId !== blockId) {
       await linkInStore(ctx, blockId, caret, datePageId)
       return
     }
