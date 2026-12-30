@@ -144,6 +144,22 @@ describe('PageToolbar', () => {
     ])
   })
 
+  it('a list or plain text key after Ctrl+A over the page turns every block into it', () => {
+    const { actions, editor: ed } = mount()
+    act(() => void ed.commands.selectAll())
+    for (const [key, code, shiftKey, altKey] of [
+      ['*', 'Digit8', true, false],
+      ['0', 'Digit0', false, true],
+    ] as const) {
+      const event = new KeyboardEvent('keydown', { key, code, ctrlKey: true, shiftKey, altKey })
+      ed.view.someProp('handleKeyDown', (handle) => handle(ed.view, event))
+    }
+    expect(vi.mocked(actions.turnInto).mock.calls.map(([ids, item]) => [ids, item.id])).toEqual([
+      [[A, B, C], 'turn-bullet-list'],
+      [[A, B, C], 'turn-paragraph'],
+    ])
+  })
+
   it('Turn into shows the caret block list style', () => {
     const { lists, editor: ed } = mount()
     act(() => {

@@ -63,6 +63,7 @@ import { parse, serialize } from '@/editor/markdown-serializer'
 import {
   hiddenBlocks,
   isCollapsed,
+  pageCollapseKey,
   unfoldLanded,
   withSections,
 } from '@/editor/page-mode/page-collapse'
@@ -476,9 +477,10 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
  * paragraph's or heading's text to the text there, and a list or quote it
  * opens with whole, as ProseMirror's join does. After the blocks a collapsed
  * block hides, it joins that block, as block mode's merge does, and they stay
- * under it, unseen and unchanged. The block crosses them as a copy, since
- * ProseMirror has no move step, so an undo after a peer's edit to its text
- * loses that edit; moving the hidden blocks instead would put the loss on them.
+ * under it, unchanged; one that brings blocks of its own unfolds it, so they
+ * stay in view. The block crosses them as a copy, since ProseMirror has no move
+ * step, so an undo after a peer's edit to its text loses that edit; moving the
+ * hidden blocks instead would put the loss on them.
  */
 export const joinBackward: Command = (state, dispatch, view) => {
   const { $from, empty } = state.selection
@@ -502,6 +504,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
   tr.delete(startOf(tr.doc, index), startOf(tr.doc, index + 1))
   const at = startOf(tr.doc, above + 1)
   tr.insert(at, block)
+  if (subtreeEnd(state.doc, index) > index + 1) tr.setMeta(pageCollapseKey, [blockIdOf(line)])
   const moved = EditorState.create({
     doc: tr.doc,
     selection: TextSelection.create(tr.doc, firstTokenPos(block, at)),

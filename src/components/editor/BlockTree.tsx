@@ -1124,15 +1124,13 @@ export function BlockTree({
   // The slash commands write through the host page store, so on a foreign block
   // the IPC commits while the optimistic update no-ops (a write with no UI
   // trace until reload) and the undo entry is filed under the wrong page: they
-  // register a no-op, as the inert keymap below does. A typed checkbox or list
-  // marker writes through the block's own store (`typedBlock`).
-  const whenOwned = <A extends unknown[]>(fn: (...args: A) => void): ((...args: A) => void) =>
-    ownsRovingBlock ? fn : () => {}
+  // only say why nothing happens. A typed checkbox or list marker writes
+  // through the block's own store (`typedBlock`).
   dispatch.on('flush', handleFlush)
-  dispatch.on(
-    'slashCommand',
-    whenOwned((item) => void handleSlashCommand(item)),
-  )
+  dispatch.on('slashCommand', (item) => {
+    if (ownsRovingBlock) void handleSlashCommand(item)
+    else notify.info(t('embed.editHint'))
+  })
   dispatch.on('checkbox', handleCheckboxSyntax)
   dispatch.on('listStyle', handleListStyleSyntax)
   // No `propertySelect` handler is registered: the `::` picker inserts the
@@ -1422,7 +1420,15 @@ export function BlockTree({
       [moveBlocks, pageStore],
     ),
     splitOff,
-    mergeInto,
+    // The sub-blocks a joined block brings would be hidden under a folded one.
+    mergeInto: useCallback(
+      (...args: Parameters<typeof mergeInto>) => {
+        const [blockId, intoId] = args
+        if (hasChildrenSet.has(blockId)) expandBlock(intoId)
+        return mergeInto(...args)
+      },
+      [mergeInto, hasChildrenSet, expandBlock],
+    ),
     indent: useMemo(() => landing((id: string) => indentOver(id, 'in')), [landing, indentOver]),
     dedent: useMemo(() => landing((id: string) => indentOver(id, 'out')), [landing, indentOver]),
     moveUp: useMemo(() => landing((id: string) => moveOver(id, -1)), [landing, moveOver]),

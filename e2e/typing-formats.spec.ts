@@ -447,6 +447,18 @@ for (const mode of MODES) {
         await page.keyboard.press('Escape')
         await expect.poll(() => kinds(page, pageId)).toEqual([plain('\\[\\] is empty')])
       })
+
+      test('Ctrl+Z after [] on a bullet gives the bullet back', async ({ page }) => {
+        const pageId = await editEmpty(page, mode)
+        await page.keyboard.type('- milk', PACE)
+        await page.keyboard.press('Home')
+        await expect.poll(() => kinds(page, pageId)).toEqual([bullet('milk')])
+        await page.keyboard.type('[] ', PACE)
+        await expect.poll(() => kinds(page, pageId)).toEqual([task('milk')])
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Escape')
+        await expect.poll(() => kinds(page, pageId)).toEqual([bullet('\\[\\] milk')])
+      })
     }
 
     test('- [ ] is a task and Enter goes on with a task', async ({ page }) => {

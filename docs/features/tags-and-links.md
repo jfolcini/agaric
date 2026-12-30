@@ -201,7 +201,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 
 ### Current limitations
 
-- **No restructuring in place**: only a row's text is editable, and its list or task state by typing their marker, inside an embed; use **Open source** for anything else.
+- **No restructuring in place**: only a row's text is editable, and its list or task state by typing their marker, inside an embed; use **Open source** for anything else, as the message says when you pick a slash command there.
 - **Arrow keys do not enter an embed**: Down from the row above lands on the row below it.
   The edit toggle gets you in, and a click moves between rows.
 - **Collapse applies to the whole container**, not to branches inside it, and never touches the source page's own collapsed state.

@@ -30,6 +30,15 @@ export interface FitDefinition {
   multiple?: boolean | undefined
 }
 
+/** What a property's value is chosen from. */
+export interface PropertyChoices {
+  values: string[]
+  /** The key holds a list of them. */
+  multiple: boolean
+}
+
+export const NO_CHOICES: PropertyChoices = { values: [], multiple: false }
+
 /** Mirrors `UNCOUNTED_PROPERTY_KEYS` (`src-tauri/src/commands/properties.rs`). */
 export const UNCOUNTED_PROPERTY_KEYS: ReadonlySet<string> = new Set(['space', 'is_space'])
 

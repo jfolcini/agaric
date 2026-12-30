@@ -593,6 +593,29 @@ for (const mode of MODES) {
       await expectStored(page, pageId, ['Call the |harbour', '>at noonPay the dues'])
     })
 
+    for (const key of ['Delete', 'Backspace']) {
+      test(`${key} that joins a line with sub-lines to a folded one unfolds it, so they stay in view`, async ({
+        page,
+      }) => {
+        const { pageId, ids } = await open(page, mode, [
+          [0, 'Call the '],
+          [1, 'at noon'],
+          [0, 'harbour'],
+          [1, 'about the boat'],
+        ])
+        const row = mode === 'Page' ? 'data-page-block-id' : 'data-block-id'
+        const folded = page.locator(`[${row}="${ids[0]}"]`).first()
+        await folded.hover()
+        await folded.getByTestId('collapse-toggle').click()
+        await expect(page.getByText('at noon')).toBeHidden()
+        await edit(page, mode, ids, key === 'Delete' ? 0 : 2, key === 'Delete' ? 'end' : 0)
+        await page.keyboard.press(key)
+        await expectStored(page, pageId, ['Call the harbour', '>at noon', '>about the boat'])
+        await expect(page.getByText('about the boat')).toBeVisible()
+        await expect(page.getByText('at noon')).toBeVisible()
+      })
+    }
+
     test('Enter on an empty indented line moves it out a level at a time', async ({ page }) => {
       const { pageId, ids } = await open(page, mode, [
         [0, 'Groceries'],

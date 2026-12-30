@@ -3099,6 +3099,19 @@ describe('inline variant dispatch', () => {
 // These assertions target the two failure modes (unclosed bracket, unclosed
 // paren) and the nesting / escape behaviors.
 describe('external link scan edge cases', () => {
+  it.each(['[a `[` b](https://x.y)', '[a `]` b](https://x.y)', '[``a`[`` `\\` b](https://x.y)'])(
+    'a bracket in the code of its text is no bracket of the link: %s',
+    (md) => {
+      const nodes = parse(md).content?.[0]?.content as TextNode[]
+      expect(nodes.every(({ marks }) => marks?.some(({ type }) => type === 'link'))).toBe(true)
+      expect(serialize(parse(md))).toBe(md)
+    },
+  )
+
+  it('a lone backtick in its text is a letter', () => {
+    expect(serialize(parse('[a ` b](https://x.y)'))).toBe('[a \\` b](https://x.y)')
+  })
+
   it('returns a plain-text paragraph when ] has no following ( (missing url)', () => {
     const result = parse('[label] trailing')
     // No link match — every char is literal text after escape handling.

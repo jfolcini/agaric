@@ -7,9 +7,14 @@ import { isMac } from '@/lib/platform'
 const isShortcut = (e: KeyboardEvent): boolean =>
   !isMac() || getCurrentShortcuts().some(({ id }) => matchesShortcutBinding(e, id))
 
+/** Whether an input method has the key. In WebKit it can carry the letter it types. */
+const isComposed = (e: KeyboardEvent): boolean =>
+  // oxlint-disable-next-line typescript/no-deprecated -- WebKit's first key of a word comes before `isComposing` and is marked only by keyCode 229
+  e.isComposing || e.keyCode === 229
+
 /** The character `e` types, null for a shortcut or a key that types none. */
 export function typedBy(e: KeyboardEvent): string | null {
-  if (e.key.length !== 1) return null
+  if (e.key.length !== 1 || isComposed(e)) return null
   if (e.getModifierState('AltGraph')) return e.key
   return e.ctrlKey || e.metaKey || (e.altKey && isShortcut(e)) ? null : e.key
 }
@@ -73,7 +78,7 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
     typed(e.data)
   }
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (box === null && !MAY_COMPOSE.test(e.key)) stop()
+    if (box === null && !isComposed(e) && !MAY_COMPOSE.test(e.key)) stop()
   }
   // A word being composed is kept, as the browser keeps one in a text that is left.
   const onLeave = (): void => (box === null ? stop() : onEnd())

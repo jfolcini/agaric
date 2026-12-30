@@ -112,10 +112,11 @@ async function seedThreeHolders(page: Page): Promise<void> {
   await settleBackend(page)
 }
 
-/** Type :: to open the property picker and wait for the popup. */
+/** Type :: on a new line to open the property picker and wait for the popup. */
 async function openPropertyPicker(page: import('@playwright/test').Page) {
   await page.keyboard.press('End')
-  await page.keyboard.type(' ::', { delay: 30 })
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('::', { delay: 30 })
   const popup = page.locator('[data-testid="suggestion-popup"]')
   await expect(popup).toBeVisible()
   return popup

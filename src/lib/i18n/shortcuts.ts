@@ -80,6 +80,8 @@ export const shortcuts: Record<string, string> = {
   // Settings › Keyboard. atLink is a condition: when the text cursor is on a link.
   'keyboard.moveToPreviousBlock': 'Move to previous block',
   'keyboard.moveToNextBlock': 'Move to next block',
+  'keyboard.scrollPage': 'Scroll a page, the caret with it',
+  'keyboard.goToPageEdge': 'Go to the block’s start / end, then to the page’s',
   'keyboard.followLink': 'Follow the link',
   'keyboard.condition.atLink': 'At a page link or block reference',
 

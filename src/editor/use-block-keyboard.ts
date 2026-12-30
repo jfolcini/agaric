@@ -59,7 +59,7 @@ export function isSuggestionPopupVisible(): boolean {
 export function pickerHasChoice(editor: Editor): boolean {
   return (
     editor.view.dom.getAttribute('aria-expanded') === 'true' ||
-    (editor.storage?.slashCommand?.isPickerOpen(editor) ?? false)
+    (editor.storage.slashCommand?.isPickerOpen(editor) ?? false)
   )
 }
 
@@ -779,15 +779,14 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   {
     match: (e, ctx) => {
       const edge = pageEdge(e)
-      if (edge === null) return false
+      if (edge === null || isSuggestionPopupVisible()) return false
       if (ctx.onBlockAtom) return edge === 'first' ? ctx.onFirstLine : ctx.onLastLine
       return edge === 'first' ? ctx.atStart : ctx.atEnd
     },
     handle: (e, cb) => {
-      const edge = pageEdge(e)
-      if (edge === null || cb.onFocusEdge === undefined) return
+      if (cb.onFocusEdge === undefined) return
       e.preventDefault()
-      cb.onFocusEdge(edge)
+      cb.onFocusEdge(e.key === 'Home' || e.key === 'ArrowUp' ? 'first' : 'last')
     },
   },
   // Backspace on empty block → delete block (unless sole remaining block).
@@ -842,6 +841,28 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   },
 ]
 
+/** The chords that move or copy the block. */
+const BLOCK_CHORDS = [
+  'moveBlockUp',
+  'moveBlockDown',
+  'indentBlock',
+  'dedentBlock',
+  'duplicateBlock',
+  'copyBlocks',
+  'cutBlocks',
+]
+
+/**
+ * Whether `event` waits for the *Turn into* list to close: what that is typed in stands in the
+ * block until then, and would be moved or copied with it.
+ */
+const isHeldByOpenMenu = (event: KeyboardEvent, editor: Editor): boolean =>
+  BLOCK_CHORDS.some((id) => matchesShortcutBinding(event, id)) &&
+  editor.storage.slashCommand?.isPickerOpen(editor) === true
+
+const isHeldArrow = (e: KeyboardEvent): boolean =>
+  e.repeat && e.key.startsWith('Arrow') && isPlain(e)
+
 const isVertical = (e: KeyEvent): boolean =>
   (e.key === 'ArrowUp' || e.key === 'ArrowDown') && isPlain(e)
 
@@ -861,10 +882,6 @@ function useArrowRun() {
   const start = useCallback((editor: Editor) => {
     x.current ??= editor.view.coordsAtPos(editor.state.selection.head).left
   }, [])
-  const isBehind = useCallback(
-    (e: KeyboardEvent) => e.repeat && stepping.current && e.key.startsWith('Arrow') && isPlain(e),
-    [],
-  )
   const step = useCallback(
     (focus: (caretX?: number) => void) => (caretX?: number) => {
       stepping.current = true
@@ -877,11 +894,19 @@ function useArrowRun() {
   )
 
   useEffect(() => {
+    // A visit to the page's title, whose arrows go to the text's start.
+    const endOutside = ({ target }: KeyboardEvent) => {
+      if (target instanceof Element && target.closest('.ProseMirror') === null) end()
+    }
     document.addEventListener('pointerdown', end, true)
-    return () => document.removeEventListener('pointerdown', end, true)
+    document.addEventListener('keydown', endOutside, true)
+    return () => {
+      document.removeEventListener('pointerdown', end, true)
+      document.removeEventListener('keydown', endOutside, true)
+    }
   }, [end])
 
-  return useMemo(() => ({ end, start, isBehind, step }), [end, start, isBehind, step])
+  return useMemo(() => ({ end, start, stepping, step }), [end, start, step])
 }
 
 export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboardCallbacks): void {
@@ -941,7 +966,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       // Before the rules below read the caret.
       readDomSelection(editor.view)
 
-      if (run.isBehind(event)) {
+      if (run.stepping.current && isHeldArrow(event)) {
         event.preventDefault()
         event.stopPropagation()
         return
@@ -950,6 +975,11 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
 
       if (isShownPopupsKey(event, editor)) return
       if (isOpenPickersPick(event, editor)) return
+      if (isHeldByOpenMenu(event, editor)) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
 
       // Tab now indents/dedents blocks. Two reasons to let Tab pass
       // through to the browser/ProseMirror untouched:

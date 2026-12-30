@@ -20,7 +20,7 @@ import {
   setCustomShortcut,
 } from '@/lib/keyboard-config'
 import type { ShortcutBinding } from '@/lib/keyboard-config/catalog'
-import { shortcutMatches } from '@/lib/keyboard-config/filter'
+import { shortcutMatcher } from '@/lib/keyboard-config/filter'
 import { shortcutText } from '@/lib/keyboard-config/format'
 import { fillKeyCode } from '@/lib/keyboard-config/match'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
@@ -356,8 +356,8 @@ describe('the defaults a Mac has of its own', () => {
 
   it('are found by the keys as typed, and clash with a key set to the same press', () => {
     const nextTab = getCurrentShortcuts().find((s) => s.id === 'nextTab')
-    expect(shortcutMatches(nextTab as ShortcutBinding, '⌃Tab', t)).toBe(true)
-    expect(shortcutMatches(nextTab as ShortcutBinding, '/', t)).toBe(false)
+    expect(shortcutMatcher('⌃Tab', t)(nextTab as ShortcutBinding)).toBe(true)
+    expect(shortcutMatcher('/', t)(nextTab as ShortcutBinding)).toBe(false)
     expect(editableKeys('Control + Shift + Tab')).toBe('⌃ + ⇧ + Tab')
     setCustomShortcut('reopenClosedTab', '⌃Tab')
     expect(findConflicts().flatMap((c) => c.ids)).toContain('nextTab')

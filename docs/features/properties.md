@@ -181,7 +181,7 @@ A property change shows at once everywhere: the *Tasks* and *Completed* panels, 
 
 ## Inline syntax (`::`)
 
-Type `::` inside a block to open the property picker.
+Type `::` at the start of a line in a block to open the property picker.
 Pick a property key, or *Create* for a new one (this inserts the text `key::` plus a trailing space), then type its value.
 Once the key and its space are in, a property with fixed choices offers them in a list; it narrows as you type, and closes on a text none of them holds.
 When the block is saved (on blur, or when focus moves to another block), any line that is *exactly* `key:: value` becomes a property and the line is removed from the block's text.

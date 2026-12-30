@@ -69,6 +69,19 @@ describe('HighlightColorPicker', () => {
     expect(saved(e)).toBe('a ==🟢claim== here')
   })
 
+  it.each([
+    ['colours the word', 'a claim here', 'a ==🔴claim== here'],
+    ['recolours the whole highlight', '==🟢a claim== here', '==🔴a claim== here'],
+  ])('with only the caret in a word, %s and leaves the caret', async (_, content, expected) => {
+    const e = editorWith(content)
+    select(e, 4, 4)
+    render(<HighlightColorPicker editor={e} />)
+
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Red highlight' }))
+    expect(saved(e)).toBe(expected)
+    expect(e.state.selection.toJSON()).toEqual({ type: 'text', anchor: 5, head: 5 })
+  })
+
   it('turns a coloured highlight back to the default one', async () => {
     const user = userEvent.setup()
     const e = editorWith('==🔵note==')

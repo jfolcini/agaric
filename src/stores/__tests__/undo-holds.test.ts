@@ -267,6 +267,7 @@ function enterInATask(page: PageStore): Promise<void> {
       ...page.getState(),
       focusedBlockId: FIRST,
       collapsedVisible: blocks as unknown as MountedBlocks,
+      revealLast: () => null,
       rovingEditor: rovingEditor as unknown as RovingEditorHandle,
       listStyleOf: () => 'none',
       setFocused: vi.fn(),

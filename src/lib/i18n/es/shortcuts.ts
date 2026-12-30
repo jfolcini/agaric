@@ -50,6 +50,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.hasSelection': 'Cuando hay elementos seleccionados',
   'keyboard.moveToPreviousBlock': 'Ir al bloque anterior',
   'keyboard.moveToNextBlock': 'Ir al bloque siguiente',
+  'keyboard.scrollPage': 'Desplazar una página, con el cursor',
+  'keyboard.goToPageEdge': 'Ir al principio / final del bloque y luego de la página',
   'keyboard.followLink': 'Seguir el enlace',
   'keyboard.condition.atLink': 'En un enlace a página o una referencia a bloque',
   'keyboard.saveBlockAndClose': 'Guardar el bloque y añadir uno nuevo debajo',

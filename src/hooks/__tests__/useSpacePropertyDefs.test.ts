@@ -12,6 +12,7 @@ import { propertyChoices, useSpacePropertyDefs } from '@/hooks/useSpacePropertyD
 import type { PageResponse, PropertyDefinition } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
+import { NO_CHOICES } from '@/lib/property-fit'
 import { useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/logger', () => ({
@@ -107,19 +108,24 @@ describe('propertyChoices', () => {
 
   it("answers a key's values in any spelling once the call has loaded them", async () => {
     propertyChoices('stage', 'SPACE_2')
-    await waitFor(() => expect(propertyChoices('Stage', 'SPACE_2')).toEqual(['Idea', 'Done']))
-    expect(propertyChoices('note', 'SPACE_2')).toEqual([])
-    expect(propertyChoices('other', 'SPACE_2')).toEqual([])
+    await waitFor(() =>
+      expect(propertyChoices('Stage', 'SPACE_2')).toEqual({
+        values: ['Idea', 'Done'],
+        multiple: false,
+      }),
+    )
+    expect(propertyChoices('note', 'SPACE_2')).toEqual(NO_CHOICES)
+    expect(propertyChoices('other', 'SPACE_2')).toEqual(NO_CHOICES)
     expect(callsOf('list_property_defs')).toBe(1)
   })
 
   it('answers none without a space, or when the definitions fail to load', async () => {
-    expect(propertyChoices('stage', null)).toEqual([])
+    expect(propertyChoices('stage', null)).toEqual(NO_CHOICES)
     mockedInvoke.mockImplementation(
       mockInvokeCommands({ list_property_defs: () => Promise.reject(new Error('defs failed')) }),
     )
     propertyChoices('stage', 'SPACE_3')
     await waitFor(() => expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1))
-    expect(propertyChoices('stage', 'SPACE_3')).toEqual([])
+    expect(propertyChoices('stage', 'SPACE_3')).toEqual(NO_CHOICES)
   })
 })
