@@ -158,12 +158,11 @@ function revealDecorations(state: EditorState, statusOf: ChipStatus): Decoration
       key: `md-reveal-syntax:${m.text}:${m.side}`,
     }),
   )
-  // The node's element draws them (`.md-reveal-block-syntax` in index.css): no text in the DOM.
+  // The node's element draws them (`.md-reveal-block-syntax` in editor.css): no text in the DOM.
   const blocks = revealedBlockSyntax(state).map((b) =>
     Decoration.node(b.from, b.to, {
       class: 'md-reveal-block-syntax',
       'data-reveal-open': b.open,
-      'data-reveal-close': b.close,
     }),
   )
   return DecorationSet.create(state.doc, [

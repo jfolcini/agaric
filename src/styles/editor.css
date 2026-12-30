@@ -741,32 +741,24 @@
   @apply text-muted-foreground select-none;
 }
 
-/* #5691 — a code block's fences and display math's `$$`, drawn by the block's
-   own element on lines of their own outside its box. Generated content is no
+/* #5691 — a code block's opening fence and display math's `$$`, drawn by the block's
+   own element, small in the padding of its corner: opening it moves nothing. Generated content is no
    text in the DOM: no caret goes in it, and reading the editor's text skips it.
    The second `content` keeps it from screen readers where alt text is known. */
 .ProseMirror .md-reveal-block-syntax {
   position: relative;
-  margin-block: calc(var(--agaric-font-size, 1rem) * 1.25);
-}
-/* The code's own size and line (`text-block-sm`), which the margins above make room for. */
-.ProseMirror .md-reveal-block-syntax::before,
-.ProseMirror .md-reveal-block-syntax::after {
-  @apply text-muted-foreground font-mono text-block-sm;
-  position: absolute;
-  left: 0;
-  white-space: pre;
-  pointer-events: none;
 }
 .ProseMirror .md-reveal-block-syntax::before {
-  bottom: 100%;
+  @apply text-muted-foreground font-mono;
+  position: absolute;
+  top: 1px;
+  right: 0.5rem;
+  font-size: 0.625rem;
+  line-height: 1;
+  white-space: pre;
+  pointer-events: none;
   content: attr(data-reveal-open);
   content: attr(data-reveal-open) / '';
-}
-.ProseMirror .md-reveal-block-syntax::after {
-  top: 100%;
-  content: attr(data-reveal-close);
-  content: attr(data-reveal-close) / '';
 }
 
 /* Inline code inside the editor — visible background so the user
@@ -782,6 +774,60 @@
    whether you're editing it or reading it. */
 .ProseMirror .tableWrapper {
   @apply my-1 overflow-x-auto;
+}
+/* An empty cell is a line high, as it is while edited. */
+.markdown-table :is(td, th):empty::before {
+  content: '\200b';
+}
+/* A table wider than its box fades out on each side where it goes on. The scroll position
+   drives the fade, so one that fits has none, nor has an engine without scroll timelines. */
+@property --table-fade-left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --table-fade-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .markdown-table,
+  .ProseMirror .tableWrapper {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--table-fade-left),
+      #000 calc(100% - var(--table-fade-right)),
+      transparent
+    );
+    animation: table-fade linear;
+    animation-timeline: scroll(self x);
+  }
+}
+@keyframes table-fade {
+  from {
+    --table-fade-right: 2rem;
+  }
+  10%,
+  90% {
+    --table-fade-left: 2rem;
+    --table-fade-right: 2rem;
+  }
+  to {
+    --table-fade-left: 2rem;
+  }
+}
+/* On a phone the columns of a table of three or more keep a width a sentence can be read in,
+   and the table scrolls. */
+@media (width < 40rem) {
+  :is(.markdown-table, .ProseMirror .tableWrapper) > table:has(tr > :nth-child(3)) {
+    width: max-content;
+
+    & :is(td, th) {
+      max-width: 14rem;
+    }
+  }
 }
 /* The static table's look (`renderTableBlock`): the code block's corners, a
    frame in the border token and lighter rules between cells (#7040). Cells
