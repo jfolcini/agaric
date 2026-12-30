@@ -203,7 +203,7 @@ export function ToolbarFrame({
         ) : (
           <Popover open={overflowPopoverOpen} onOpenChange={setOverflowPopoverOpen}>
             <PopoverAnchor asChild>{moreButton}</PopoverAnchor>
-            <MenuPopoverContent align="end" {...overflowMenuProps}>
+            <MenuPopoverContent align="end" aria-label={t('toolbar.more')} {...overflowMenuProps}>
               {overflowRows}
             </MenuPopoverContent>
           </Popover>

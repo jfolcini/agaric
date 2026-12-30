@@ -15,6 +15,7 @@ import { makePageHeading } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { clearGraphCache, GraphView } from '@/components/graph/GraphView'
 import { __resetAnnouncerForTests } from '@/lib/announcer'
+import { runBackChain } from '@/lib/back-chain'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -324,6 +325,16 @@ describe('GraphView — a selection the graph loses, and clearing it (#5435)', (
       'var(--graph-accent)',
     ])
     expect(escape.defaultPrevented).toBe(true)
+  })
+
+  it("Android's Back clears the selection first, and leaves the graph only then", async () => {
+    const container = await renderGraph()
+    fireEvent.click(node(container, 'Alpha'))
+
+    act(() => expect(runBackChain()).toBe(true))
+    expect(container.querySelectorAll('g.node[aria-selected="true"]')).toHaveLength(0)
+
+    expect(runBackChain()).toBe(false)
   })
 
   it('Escape with nothing selected leaves the key alone', async () => {

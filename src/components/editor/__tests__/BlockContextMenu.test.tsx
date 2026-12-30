@@ -482,6 +482,18 @@ describe('BlockContextMenu', () => {
     expect(items[1]).toHaveFocus()
   })
 
+  it('a letter moves focus to the next item that starts with it, and the arrows go on from there', () => {
+    renderMenu({ onTurnInto: vi.fn() })
+    const menu = screen.getByRole('menu')
+    fireEvent.keyDown(menu, { key: 't' })
+    // The row's name ends in its shortcut.
+    const turnInto = screen.getByRole('menuitem', { name: /^Turn into/ })
+    expect(turnInto).toHaveFocus()
+    const items = screen.getAllByRole('menuitem')
+    fireEvent.keyDown(turnInto, { key: 'ArrowDown' })
+    expect(items[items.indexOf(turnInto) + 1]).toHaveFocus()
+  })
+
   it('ArrowUp moves focus to previous item (wraps)', () => {
     renderMenu()
 
@@ -900,7 +912,7 @@ describe('BlockContextMenu', () => {
     for (const item of items) {
       expect(item.className).toContain('focus-ring-visible')
       expect(item.className).toContain('focus-visible:-outline-offset-3')
-      expect(item.className).not.toContain('focus-visible:outline-none')
+      expect(item).not.toHaveClass('focus-visible:outline-none')
       expect(item.className).not.toContain('focus-visible:bg-accent')
     }
   })

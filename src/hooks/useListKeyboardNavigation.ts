@@ -410,18 +410,31 @@ const TYPES_TEXT =
   'input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]'
 
 /**
- * The arrow keys, Home and End of a menu made of `PopoverMenuItem` or `menuitem` rows: the focus moves
- * among the rows that can be pressed, and wraps. For the `onKeyDown` of the box the rows are
- * in. It leaves a text field its keys, and a key the menu has already answered.
+ * The next of a menu's rows, after `current` and round again, whose words start with the letter
+ * pressed. An accent makes no difference: `a` finds *Ändern*.
+ */
+function rowByLetter(
+  e: React.KeyboardEvent,
+  rows: readonly HTMLElement[],
+  current: number,
+): HTMLElement | undefined {
+  if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey) return undefined
+  return [...rows.slice(current + 1), ...rows.slice(0, current + 1)].find((row) => {
+    const [first = ''] = row.textContent.trim()
+    return first.localeCompare(e.key, undefined, { sensitivity: 'base' }) === 0
+  })
+}
+
+/**
+ * The arrow keys, Home, End and the first letters of a menu made of `PopoverMenuItem` or `menuitem`
+ * rows: the focus moves among the rows that can be pressed, and wraps. For the `onKeyDown` of the
+ * box the rows are in. It leaves a text field its keys, and a key the menu has already answered.
  */
 export function moveMenuFocus(e: React.KeyboardEvent<HTMLElement>): void {
-  if (!MENU_KEYS.has(e.key) || e.defaultPrevented || !(e.target instanceof Element)) return
+  if (e.defaultPrevented || !(e.target instanceof Element)) return
   // A menu opened from this one is outside it in the DOM, and its keys bubble here through React.
   if (!e.currentTarget.contains(e.target) || e.target.closest(TYPES_TEXT)) return
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>(MENU_ROW)]
-  if (rows.length === 0) return
-  e.preventDefault()
-  e.stopPropagation()
   const { target } = e
   // The row with the focus, else the one before the button that has it; -1 is before the first.
   const at = rows.findLastIndex((row) => row === target || isBefore(row, target))
@@ -431,10 +444,12 @@ export function moveMenuFocus(e: React.KeyboardEvent<HTMLElement>): void {
     Home: 0,
     End: -1,
   }[e.key]
-  rows.at(next ?? 0)?.focus()
+  const row = next === undefined ? rowByLetter(e, rows, at) : rows.at(next)
+  if (row === undefined) return
+  e.preventDefault()
+  e.stopPropagation()
+  row.focus()
 }
-
-const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 
 const TABLE_ROW = 'tr[data-query-result]'
 
