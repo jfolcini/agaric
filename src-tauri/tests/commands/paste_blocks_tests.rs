@@ -631,6 +631,30 @@ async fn a_paste_of_purged_cut_blocks_copies_the_text() {
     assert_eq!(lines(&pool, &page).await, ["anchor", "a"]);
 }
 
+/// One of two cut blocks was put back from the Trash since: both are pasted as
+/// copies, and the one put back stays where it is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paste_of_cut_blocks_leaves_one_put_back_where_it_is() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let from = dup_page(&pool, &mat, "From").await;
+    let a = dup_child(&pool, &mat, &from, "a").await;
+    let b = dup_child(&pool, &mat, &from, "b").await;
+    let to = dup_page(&pool, &mat, "To").await;
+    let anchor = dup_child(&pool, &mat, &to, "anchor").await;
+    settle(&mat).await;
+    cut(&pool, &mat, &[&a, &b]).await;
+    restore_blocks_by_ids_inner(&pool, DEV, &mat, vec![a.clone()])
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    paste(&pool, &mat, &anchor, cut_input("a\n\nb\n", &[&a, &b])).await;
+
+    assert_eq!(lines(&pool, &to).await, ["anchor", "a", "b"]);
+    assert_eq!(lines(&pool, &from).await, ["a"]);
+}
+
 /// A new page took the name of the deleted one the cut came from: that page
 /// stays in the Trash, so its name is nobody's to refuse.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
