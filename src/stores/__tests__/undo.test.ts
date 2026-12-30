@@ -1249,6 +1249,21 @@ describe('useUndoStore', () => {
         }
       })
 
+      it('an entry keeps its name as what has its key joins it, and loses it to another change', () => {
+        const { onNewAction } = useUndoStore.getState()
+        const names = () =>
+          useUndoStore
+            .getState()
+            .pages.get('page1')
+            ?.undoStack.map((entry) => entry.name)
+        onNewAction('page1', [ref(1)], 'edit:A', { merge: false, name: 'newCard' })
+        onNewAction('page1', [ref(2)], 'edit:A')
+        expect(names()).toEqual(['newCard'])
+
+        onNewAction('page1', [ref(3)])
+        expect(names()).toEqual([undefined])
+      })
+
       it('a DIFFERENT coalesceKey (another block) does NOT merge across the window gap', () => {
         vi.useFakeTimers()
         try {

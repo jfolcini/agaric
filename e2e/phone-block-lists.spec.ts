@@ -122,6 +122,8 @@ test.describe('Block lists on a phone (#5928) @editor @journal @mobile', () => {
     await expect(emptyDays).toHaveCount(6)
     const taskless = emptyDays.filter({ hasNot: page.getByTestId('day-task') })
     await expect(taskless.first()).toBeVisible()
+    // The week's tasks come in one read, those of the days and those without one.
+    await expect(page.locator('[data-slot="below-notes"]').last()).not.toBeEmpty()
     for (const day of await taskless.all()) {
       await day.scrollIntoViewIfNeeded()
       await expect(day.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()

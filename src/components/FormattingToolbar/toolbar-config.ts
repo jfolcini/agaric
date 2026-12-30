@@ -104,6 +104,29 @@ export interface ToolbarButtonConfig {
 
 // ── Factory functions ───────────────────────────────────────────────────
 
+/** Each mark and its key in `markToggleState` for whether it can be toggled. */
+const MARKS = {
+  bold: 'canBold',
+  italic: 'canItalic',
+  code: 'canCode',
+  strike: 'canStrike',
+  highlight: 'canHighlight',
+  underline: 'canUnderline',
+}
+
+/**
+ * What `createMarkToggles`' buttons show at the selection: each mark on or off, and whether its
+ * toggle does anything there, as in code only code does. All off for an editor not there yet.
+ */
+export function markToggleState(editor: Editor | null): Record<string, boolean> {
+  return Object.fromEntries(
+    Object.entries(MARKS).flatMap(([mark, can]) => [
+      [mark, editor?.isActive(mark) ?? false],
+      [can, editor?.can().toggleMark(mark) ?? false],
+    ]),
+  )
+}
+
 export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
   return [
     {
@@ -111,6 +134,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       label: 'toolbar.bold',
       tip: 'toolbar.boldTip',
       activeKey: 'bold',
+      disabledWhenFalse: 'canBold',
       action: () => editor.chain().focus().toggleBold().run(),
     },
     {
@@ -118,6 +142,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       label: 'toolbar.italic',
       tip: 'toolbar.italicTip',
       activeKey: 'italic',
+      disabledWhenFalse: 'canItalic',
       action: () => editor.chain().focus().toggleItalic().run(),
     },
     {
@@ -125,15 +150,10 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       label: 'toolbar.code',
       tip: 'toolbar.codeTip',
       activeKey: 'code',
+      disabledWhenFalse: 'canCode',
       action: () => editor.chain().focus().toggleCode().run(),
     },
     {
-      // Strike is excluded from the mark set inside inline `code` /
-      // `codeBlock` (schema exclusion), so toggling it there is a silent
-      // no-op. Gate on `can()` rather than hardcoding codeBlock/code checks:
-      // it covers both contexts and stays correct if schema exclusions
-      // change. Shared by SelectionBubbleMenu + FormatMenu, so both grey out
-      // consistently from this one definition.
       icon: Strikethrough,
       label: 'toolbar.strikethrough',
       tip: 'toolbar.strikethroughTip',
@@ -146,6 +166,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       label: 'toolbar.highlight',
       tip: 'toolbar.highlightTip',
       activeKey: 'highlight',
+      disabledWhenFalse: 'canHighlight',
       action: () => editor.chain().focus().toggleHighlight().run(),
     },
     {
@@ -155,6 +176,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       label: 'toolbar.underline',
       tip: 'toolbar.underlineTip',
       activeKey: 'underline',
+      disabledWhenFalse: 'canUnderline',
       action: () => editor.chain().focus().toggleUnderline().run(),
     },
   ]

@@ -578,22 +578,60 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     expect(storedBlocks(pageId)).toEqual(['Alphafirst\nsecond\nthird', 'Beta'])
   })
 
-  it('pasted Markdown blocks are lines of the card’s text, their marks read', async () => {
+  it('pasted Markdown blocks are lines of the card’s text without the signs of a block, their marks read', async () => {
     const { pageId, alpha } = await openBoard()
     const editor = await editWithKey(alpha)
     act(() => void editor.commands.selectAll())
 
-    paste(editor, '# Title\n\n- one **bold**\n  - nested')
+    paste(
+      editor,
+      '# Title\n\n- one **bold**\n  - nested\n- [x] done\n> quoted\n2. second\n```\n- code\n```\n- last',
+    )
     press(editor, { key: 'Escape' })
     await landed()
 
     const [first, ...rest] = storedBlocks(pageId)
     expect(rest).toEqual(['Beta'])
-    // The markers are escaped and the blank line is a break: read again, each line is text of
-    // this block, not a heading, a list or a second paragraph.
-    expect(first).toBe('\\# Title\\\n\\\n\\- one **bold**\n  \\- nested')
+    // The blank line is a break: read again, each line is text of this block, not a second
+    // paragraph. A number says something as text, and a sign in code is code.
+    expect(first).toBe(
+      'Title\\\n\\\none **bold**\n  nested\n\\[x\\] done\nquoted\n2\\. second\n\\`\\`\\`\n\\- code\n\\`\\`\\`\nlast',
+    )
     expect(dispatch('get_block', { blockId: alpha })).toMatchObject({ parent_id: pageId })
     expect(cardOf(alpha).querySelector('strong')?.textContent).toBe('bold')
+  })
+
+  it.each([
+    [
+      'code in a list item',
+      '- ```sh\n  # install\n  ```\n- after',
+      '```sh\n  # install\n  ```\nafter',
+    ],
+    [
+      'a fence in a longer one',
+      '````\n```\n# a\n```\n- b\n````\n# c',
+      '````\n```\n# a\n```\n- b\n````\nc',
+    ],
+    ['tildes in backticks', '```\n~~~\n# a\n```\n# b', '```\n~~~\n# a\n```\nb'],
+    ['display math', '$$\n- x\n+ y\n$$\n- z', '$$\n- x\n+ y\n$$\nz'],
+    [
+      'code in a quote',
+      '> ```py\n> def f():\n>     return 1\n>\n> - x\n> ```\n> # after',
+      '```py\ndef f():\n    return 1\n\n- x\n```\nafter',
+    ],
+    ['code that starts a line with >', '```\n> - a\n```\n- b', '```\n> - a\n```\nb'],
+    ['display math in a quote', '> $$\n> - x\n> $$\n# after', '$$\n- x\n$$\nafter'],
+    ['display math in a numbered item', '1. $$\n   - x\n   $$\n- b', '1. $$\n   - x\n   $$\nb'],
+    ['a callout', '> [!NOTE] Mind\n> - this\n>_<', 'Mind\nthis\n>_<'],
+    ['a blank line in a quote', '> one\n>\n> two', 'one\n\ntwo'],
+  ])('pasted %s keeps the signs that are its own', async (_what, pasted, shown) => {
+    const { alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.selectAll())
+
+    paste(editor, pasted)
+
+    expect(editor.getText({ blockSeparator: '\n' })).toBe(shown)
   })
 
   it('a pasted HTML list is lines of the card’s text too', async () => {
@@ -605,7 +643,7 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     press(editor, { key: 'Escape' })
     await landed()
 
-    expect(storedBlocks(pageId)).toEqual(['Alpha- one\n\\- two', 'Beta'])
+    expect(storedBlocks(pageId)).toEqual(['Alphaone\ntwo', 'Beta'])
   })
 
   it('pasted HTML stays in its card when the editor moves on at once', async () => {
@@ -618,7 +656,7 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     press(editor, { key: 'Escape' })
     await landed()
 
-    expect(storedBlocks(pageId)).toEqual(['Alpha- one\n\\- two', 'Beta'])
+    expect(storedBlocks(pageId)).toEqual(['Alphaone\ntwo', 'Beta'])
   })
 
   it.each([

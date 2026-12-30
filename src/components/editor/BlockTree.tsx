@@ -1272,6 +1272,8 @@ export function BlockTree({
   const {
     handleFocusPrev,
     handleFocusNext,
+    handlePageStep,
+    handleFocusEdge,
     handleDeleteBlock,
     handleIndent: handleIndentKey,
     handleDedent: handleDedentKey,
@@ -1307,6 +1309,10 @@ export function BlockTree({
       revealIndex(zoomedVisible.length + MOUNT_LIMIT_STEP - 1)
       return next
     }, [uncappedZoomedVisible, zoomedVisible.length, revealIndex]),
+    revealLast: useCallback(() => {
+      revealIndex(uncappedZoomedVisible.length - 1)
+      return uncappedZoomedVisible.at(-1) ?? null
+    }, [uncappedZoomedVisible, revealIndex]),
     rovingEditor,
     listStyleOf,
     setFocused,
@@ -1360,11 +1366,12 @@ export function BlockTree({
       (id: string) => collapsedIds.has(id) && foldableSet.has(id),
       [collapsedIds, foldableSet],
     ),
-    // Enter at a folded heading's end opens its section: under one with children
-    // the new block is the first of them, so none of them moves under it.
+    // Enter at the end of a block whose children show opens the first of them, right
+    // under the caret, as in page mode. A folded heading's section opens (`handleEnter`),
+    // so its children show too.
     firstChildOnEnter: useCallback(
-      (id: string) => isFoldedHeading(id) && hasChildrenSet.has(id),
-      [isFoldedHeading, hasChildrenSet],
+      (id: string) => hasChildrenSet.has(id) && (!collapsedIds.has(id) || isFoldedHeading(id)),
+      [collapsedIds, isFoldedHeading, hasChildrenSet],
     ),
     preserveEmptyBlockIds,
     discardDraft: handleDiscardDraft,
@@ -1503,6 +1510,8 @@ export function BlockTree({
       ? {
           onFocusPrev: handleFocusPrev,
           onFocusNext: handleFocusNext,
+          onPageStep: handlePageStep,
+          onFocusEdge: handleFocusEdge,
           onSelectWithNeighbour: handleSelectWithNeighbour,
           onDeleteBlock: handleDeleteBlock,
           onIndent: handleIndentKey,
@@ -1586,6 +1595,7 @@ export function BlockTree({
         zoomedBlockId,
         spaceId,
         remove: removeLeftEmpty,
+        whenEditsSettle: pageStore.getState().whenEditsSettle,
         readBlocks: () => pageStore.getState().blocks,
         isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
         // A click away and straight back during the metadata probe must not

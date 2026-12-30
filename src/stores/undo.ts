@@ -108,6 +108,8 @@ export interface UndoStackEntry {
   redone?: true
   /** Written from outside its page: a list, a table, a dialog. */
   offPage?: boolean | undefined
+  /** What its message calls it (`undo.op.*`), where its ops alone do not say: a card's move. */
+  name?: string | undefined
 }
 
 interface PageUndoState {
@@ -143,6 +145,8 @@ export interface HistoryStep extends UndoResult {
   blockIds: string[]
   /** Changes in the step. Several of one kind on one block, as typing saves them, are one. */
   changeCount: number
+  /** The whole step's name, where its entry has one. */
+  name?: string | undefined
 }
 
 /** What a write of a property is called where that says more: a tick writes its time too. */
@@ -155,7 +159,7 @@ const PROPERTY_CHANGES: Readonly<Record<string, string>> = {
   priority: 'set_priority',
 }
 
-function historyStep(results: UndoResult[], changeType: string): HistoryStep {
+function historyStep(results: UndoResult[], changeType: string, name?: string): HistoryStep {
   const [first] = results as [UndoResult]
   const propertyChange = (r: UndoResult) => PROPERTY_CHANGES[r.property_key ?? '']
   // A reopened task's completion time goes with its state, and is a delete.
@@ -168,6 +172,7 @@ function historyStep(results: UndoResult[], changeType: string): HistoryStep {
     changeType: propertyChange(first) ?? changeType,
     blockIds,
     changeCount: changes.size,
+    name,
   }
 }
 
@@ -223,13 +228,14 @@ interface UndoStore {
    * no-op and is ignored. `coalesceKey` groups same-key actions, and
    * `holdUndoWhile` the writes of one action, regardless of time; `merge: false`
    * never joins the top entry, so a paste's toast Undo does not take the typing
-   * flushed just before it. `offPage` marks a write from outside the page.
+   * flushed just before it. `offPage` marks a write from outside the page, and `name`
+   * is what the messages of its undo and redo call it (`undo.op.*`, `redo.op.*`).
    */
   onNewAction: (
     pageId: string,
     opRefs?: OpRef[],
     coalesceKey?: string,
-    opts?: { merge?: boolean; offPage?: boolean },
+    opts?: { merge?: boolean; offPage?: boolean; name?: string },
   ) => void
 
   /**
@@ -378,6 +384,9 @@ const undoInProgressEntry = new Map<string, UndoStackEntry>()
 
 /** By the ref a redo reverses: the other pages its step wrote to (`holdUndoWhile`). */
 const redoOtherPages = new WeakMap<OpRef, readonly string[]>()
+
+/** By the ref a redo reverses: what its step's message calls it. */
+const redoName = new WeakMap<OpRef, string>()
 
 /** By the ref a redo reverses: when its change was undone, in epoch ms. */
 const undoneAt = new WeakMap<OpRef, number>()
@@ -595,8 +604,10 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       }))
     markUndone(refs)
 
+    const { name } = entry
+    if (name !== undefined) for (const r of results) redoName.set(r.new_op_ref, name)
     const changeType = (results[0] as UndoResult).reversed_op_type
-    return historyStep(results, entry.redone ? redoneChange(changeType) : changeType)
+    return historyStep(results, entry.redone ? redoneChange(changeType) : changeType, name)
   }
 
   /**
@@ -680,6 +691,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         if (pageState.redoStack.length === 0) return null
         const { visitStart } = pageState
         const otherPages = redoOtherPages.get(pageState.redoStack[0] as OpRef) ?? []
+        const name = redoName.get(pageState.redoStack[0] as OpRef)
 
         const groupSize =
           pageState.redoGroupSizes.length > 0 ? (pageState.redoGroupSizes.at(-1) as number) : 1
@@ -716,13 +728,13 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           return { ...current, redoGroupSizes }
         })
         const refs = results.map((result) => result.new_op_ref)
-        const entry: UndoStackEntry = { refs, at: Date.now(), redone: true }
+        const entry: UndoStackEntry = { refs, at: Date.now(), redone: true, name }
         for (const id of oldest ? [pageId, ...otherPages] : []) {
           const visit = id === pageId ? visitStart : get().pages.get(id)?.visitStart
           updateVisit(id, visit, (page) => ({ ...page, undoStack: [entry, ...page.undoStack] }))
         }
 
-        return oldest ? historyStep(results, redoneChange(oldest.new_op_type)) : null
+        return oldest ? historyStep(results, redoneChange(oldest.new_op_type), name) : null
       }),
 
     canRedo: (pageId: string) => {
@@ -766,7 +778,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
       }).then((result) => result !== null),
 
-    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true, offPage } = {}) => {
+    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true, offPage, name } = {}) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
 
@@ -812,9 +824,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
                 ? { refs: [...top.refs, ...opRefs], at: now, coalesceKey }
                 : { refs: null, at: now, coalesceKey }
             merged.offPage = offPage || top.offPage
+            // A new card's text is part of the new card; another change is not.
+            if (sameKeyGroup) merged.name = top.name
             undoStack = [merged, ...base.undoStack.slice(1)]
           } else {
-            const pushed = { refs: opRefs ?? null, at: now, coalesceKey, offPage }
+            const pushed = { refs: opRefs ?? null, at: now, coalesceKey, offPage, name }
             undoStack = [pushed, ...base.undoStack].slice(0, MAX_UNDO_STACK)
           }
           if (action) action.entry = undoStack[0]

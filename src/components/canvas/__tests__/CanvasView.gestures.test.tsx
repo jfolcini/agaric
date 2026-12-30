@@ -637,7 +637,7 @@ describe('CanvasView delete', () => {
       await waitFor(() => expect(cardEls().map((el) => el.textContent)).toEqual(['Beta']))
       expect(selected()).toEqual([])
       expect([alpha, beta, gamma].map(isLive)).toEqual([false, true, false])
-      expect(undoStack(pageId)).toHaveLength(1)
+      expect(undoStack(pageId)).toMatchObject([{ name: 'deleteBlock' }])
       await act(async () => {
         await useUndoStore.getState().undo(pageId)
       })

@@ -84,6 +84,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.heading4': 'Encabezado 4',
   'keyboard.heading5': 'Encabezado 5',
   'keyboard.heading6': 'Encabezado 6',
+  'keyboard.numberedList': 'Lista numerada',
+  'keyboard.bulletList': 'Lista con viñetas',
   'keyboard.tagPicker': 'Selector de etiquetas',
   'keyboard.blockLinkPicker': 'Selector de enlaces a páginas',
   'keyboard.blockRefPicker': 'Selector de referencias a bloques',
