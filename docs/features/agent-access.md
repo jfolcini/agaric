@@ -140,9 +140,11 @@ If a space's contents must not reach an agent, don't give it the space, and don'
 *Recent activity* in Settings → Agent access lists recent tool calls, newest first.
 It stays visible with the switch off, so past agent writes can still be undone.
 Each entry shows the tool, a short summary, the agent's name and how long ago it ran; a failed call's summary is red.
+A call that read or wrote one page names it; click the name to open the page, in its own space.
 A successful write has an **Undo** button that reverts that call.
 
 Summaries show counts, dates, property keys and short id prefixes (for example `search — 4 matches`), never your text: no block content, titles, tag names, search queries or text property values.
+The page's name is looked up when the feed is shown and is not kept with the entry.
 
 The feed is local to each device and kept in memory: agent activity isn't synced and doesn't survive a restart.
 For a lasting record, use the History view.

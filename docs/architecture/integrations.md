@@ -82,8 +82,9 @@ Task-locals carry the agent identity through every IPC. The name is the agent's,
 contract is explicit: summaries may contain structural counts, dates, property keys,
 number/date/bool property values, and eight-character ULID/reference prefixes. They never contain block
 content, page titles, tag display names, search query strings, or `value_text`. Each entry also
-carries the tool name, operation references, and an `Ok`/`Err` result (errors are clipped); the
-feed is per-device, not persisted, and bounded so old entries roll off.
+carries the tool name, operation references, the id of the page the call read or wrote
+(`ConnectedAgent::page_of_call`; the feed looks its title up when shown), and an `Ok`/`Err` result
+(errors are clipped); the feed is per-device, not persisted, and bounded so old entries roll off.
 
 ### Session revert
 
