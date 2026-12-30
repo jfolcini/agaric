@@ -1,4 +1,4 @@
-# Session 5530 — Tables, code, equations and footnotes, first half (#8046)
+# Session 5555 — Tables, code, equations and footnotes, first half (#8046)
 
 The first 16 entries under *Tables, code, equations, footnotes* of #8046. One was gone: the down arrow into code lands on its first line since #8066 took the scroll box off code at rest.
 
