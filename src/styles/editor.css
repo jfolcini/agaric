@@ -194,7 +194,8 @@
    padding, and the chips row takes that space below itself. Static and
    editing boxes alike, so focus does not move the chips. */
 .block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror),
-.embed-row-text:has(+ .block-metadata-row) {
+.embed-row-text:has(+ .block-metadata-row),
+.embed-row-editing:has(+ .block-metadata-row) .ProseMirror {
   padding-bottom: 0;
 }
 .block-tree .block-metadata-row {
@@ -434,12 +435,21 @@
   overflow-wrap: break-word;
   word-break: break-word;
 }
+/* A divider is in the middle of its row, which is as high as a line of text. */
+.sortable-block .block-static:has(> hr) {
+  display: grid;
+  align-content: center;
+  min-height: calc(var(--block-first-line) + 2 * var(--block-pad));
+}
 
 /* Breaking anywhere lets a table's column shrink to one letter to make room for
    a longer one, so a table breaks between words only: its columns hold their
    longest word, and it scrolls in its own box where they do not fit. */
 :is(.block-static, .ProseMirror) :is(table, th, td) {
   word-break: normal;
+}
+:is(.block-static, .ProseMirror) :is(th, td) {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Each paragraph of block text runs, and with `text-align: start` aligns, in
@@ -700,6 +710,11 @@
 .ProseMirror pre {
   @apply bg-muted rounded-md px-3 py-2 text-block-sm font-mono;
   margin: 0;
+}
+/* Room for the Copy button of a code block at rest (`renderCodeBlock`), kept while it is edited
+   so that opening it moves no line. */
+.block-tree :is(.block-static, .ProseMirror) pre {
+  padding-inline-end: 2.25rem;
 }
 .ProseMirror pre code {
   @apply bg-transparent p-0 text-block-sm font-mono;

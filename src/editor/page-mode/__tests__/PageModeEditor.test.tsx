@@ -6,6 +6,7 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { ReactRenderer } from '@tiptap/react'
@@ -3275,7 +3276,7 @@ describe('PageModeEditor properties (#5743)', () => {
       container
         .querySelector(`[data-page-block-id="${ids[0]}"] .repeat-indicator`)
         ?.getAttribute('aria-label'),
-    ).toBe(t('block.repeats', { value: 'every 1 week' }))
+    ).toBe(t('block.repeats', { value: 'weekly' }))
     // The rule has its chip; the stamps the task's state wrote are the app's.
     expect(chips(container, ids[0] as string)).toEqual([])
     expect(
@@ -3286,6 +3287,18 @@ describe('PageModeEditor properties (#5743)', () => {
     expect(onBlocked).not.toHaveBeenCalled()
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+
+  it('the repeat chip opens the block’s properties on the rule', async () => {
+    const user = userEvent.setup()
+    const { pageId, ids } = seedPage(['water plants', 'plain'])
+    setProp(ids[0] as string, 'repeat', '+1w')
+    const { container } = renderPageMode(pageId)
+    await editorIn(container)
+    await user.click(await screen.findByRole('button', { name: 'Repeats weekly' }))
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'repeat value' })).toHaveFocus()
     })
   })
 
@@ -5039,6 +5052,32 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     expect(docTexts(editor)).toEqual(['first', '{{query tag:work}}', embedOf(SEED_IDS.BLOCK_GS_1)])
     expect(onBlocked).not.toHaveBeenCalled()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('a Ctrl+click on an embed’s Open source opens it in a tab behind this one', async () => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [], label: '' }],
+      activeTabIndex: 0,
+      tabsBySpace: {},
+      activeTabIndexBySpace: {},
+    })
+    const source = seedPage(['a note'], 'Source page')
+    const { pageId, ids } = seedPage(['first', embedOf(source.ids[0] as string)])
+    const onNavigateToPage = vi.fn()
+    const { container } = renderPageMode(pageId, { onNavigateToPage })
+    await editorIn(container)
+
+    const open = await inBlock(container, ids[1] as string).findByRole('button', {
+      name: t('embed.openSource'),
+    })
+    await act(async () => {
+      fireEvent.click(open, { ctrlKey: true })
+    })
+
+    await waitFor(() => {
+      expect(useTabsStore.getState().tabs[1]?.pageStack).toMatchObject([{ pageId: source.pageId }])
+    })
+    expect(onNavigateToPage).not.toHaveBeenCalled()
   })
 
   it('an embedded block’s link names its page, as block mode’s tree resolves it', async () => {

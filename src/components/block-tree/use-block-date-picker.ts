@@ -10,6 +10,7 @@ import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { formatFullDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -53,16 +54,25 @@ export interface UseBlockDatePickerReturn {
   setDatePickerMode: (mode: DatePickerMode) => void
   /**
    * Open the picker for these blocks instead of the focused one (a date chip, page mode's
-   * `/due`, its selected lines).
+   * `/due`, its selected lines), beside `anchor` where one is given; pressed again, that closes it.
    */
-  openDatePickerFor: (blockIds: string | string[], mode: DatePickerMode, word?: string) => void
+  openDatePickerFor: (
+    blockIds: string | string[],
+    mode: DatePickerMode,
+    anchor?: HTMLElement,
+    word?: string,
+  ) => void
+  /** What the open picker stands beside: the chip it was opened from. */
+  datePickerAnchor: HTMLElement | null
+  /** Set the due date of `blockId`, or clear it with `null`, without the picker. */
+  setDueDate: (blockId: string, date: string | null) => Promise<void>
   handleDatePick: (d: Date) => Promise<void>
   /** The day the picker opens on, as its command was typed. */
   datePickerWord: string | undefined
   /** The due or scheduled date the open picker edits, if its one block has one. */
   datePickerValue: string | null
-  /** The picker is open for several blocks, which have no one date. */
-  datePickerForSeveral: boolean
+  /** How many blocks the picker is open for, when that is several: they have no one date. */
+  datePickerCount: number | undefined
   /** Remove the date the open picker edits, and close it. */
   clearPickerDate: () => Promise<void>
 }
@@ -126,6 +136,19 @@ type DateWriteContext = Pick<
   'blockId' | 'moreIds' | 'rootParentId' | 'pageStore' | 't'
 >
 
+/** Tell a screen reader the day that was set, in words, or that there is none now. */
+function announceDate(
+  t: TFn,
+  key: 'announce.dueDateSet' | 'announce.scheduledDateSet',
+  date: string | null,
+): void {
+  announce(
+    date === null
+      ? t('announce.dateCleared')
+      : t(key, { date: formatFullDate(new Date(`${date}T00:00`)) }),
+  )
+}
+
 /** Set the block's due date, or clear it with `null`. */
 async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise<void> {
   const { blockId } = ctx
@@ -140,7 +163,7 @@ async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise
     },
     commit: () => {
       notifyUndo(ctx.rootParentId)
-      if (date === null) announce(ctx.t('announce.dateCleared'))
+      announceDate(ctx.t, 'announce.dueDateSet', date)
     },
   }))
 }
@@ -183,11 +206,7 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
     },
     commit: () => {
       notifyUndo(ctx.rootParentId)
-      announce(
-        date === null
-          ? ctx.t('announce.dateCleared')
-          : ctx.t('announce.scheduledDateSet', { date }),
-      )
+      announceDate(ctx.t, 'announce.scheduledDateSet', date)
     },
   }))
 }
@@ -285,8 +304,7 @@ async function writeDate(
   }
   const ids = [blockId, ...moreIds]
   if (!(await setColumnOnBlocks(pageStore, rootParentId, ids, column, () => date))) return
-  if (date === null) announce(t('announce.dateCleared'))
-  else if (mode === 'schedule') announce(t('announce.scheduledDateSet', { date }))
+  announceDate(t, mode === 'due' ? 'announce.dueDateSet' : 'announce.scheduledDateSet', date)
 }
 
 const MODE_HANDLERS: Record<DatePickerMode, DatePickHandler> = {
@@ -326,24 +344,31 @@ export function useBlockDatePicker({
   // for, which need not be the focused one. Every other opener acts on
   // the focused block, so any other open or close drops them.
   const [openedFor, setOpenedFor] = useState<string[]>([])
+  const [datePickerAnchor, setAnchor] = useState<HTMLElement | null>(null)
   const datePickerCursorPos = useRef<number | undefined>(undefined)
 
   const [datePickerWord, setWord] = useState<string>()
 
   const setDatePickerOpen = useCallback((open: boolean, word?: string) => {
     setOpenedFor([])
+    setAnchor(null)
     setWord(word)
     setOpen(open)
   }, [])
 
   const openDatePickerFor = useCallback(
-    (blockIds: string | string[], mode: DatePickerMode, word?: string) => {
+    (blockIds: string | string[], mode: DatePickerMode, anchor?: HTMLElement, word?: string) => {
+      if (anchor !== undefined && anchor === datePickerAnchor) {
+        setDatePickerOpen(false)
+        return
+      }
       setOpenedFor(typeof blockIds === 'string' ? [blockIds] : blockIds)
+      setAnchor(anchor ?? null)
       setDatePickerMode(mode)
       setWord(word)
       setOpen(true)
     },
-    [],
+    [datePickerAnchor, setDatePickerOpen],
   )
 
   // Invariant — `handleDatePick` reads the editor through this ref, so it is not
@@ -391,10 +416,16 @@ export function useBlockDatePicker({
     ],
   )
 
+  const setDueDate = useCallback(
+    (blockId: string, date: string | null) =>
+      writeDueDate({ blockId, moreIds: [], rootParentId, pageStore, t: tRef.current }, date),
+    [rootParentId, pageStore],
+  )
+
   const dateMode = datePickerMode === 'due' || datePickerMode === 'schedule' ? datePickerMode : null
-  const datePickerForSeveral = moreIds.length > 0
+  const datePickerCount = moreIds.length > 0 ? openedFor.length : undefined
   const datePickerValue = useStore(pageStore, (s) =>
-    datePickerOpen && dateMode !== null && pickerBlockId !== null && !datePickerForSeveral
+    datePickerOpen && dateMode !== null && pickerBlockId !== null && datePickerCount === undefined
       ? (s.blocksById.get(pickerBlockId)?.[BLOCK_DATES[dateMode].column] ?? null)
       : null,
   )
@@ -416,10 +447,12 @@ export function useBlockDatePicker({
     setDatePickerOpen,
     setDatePickerMode,
     openDatePickerFor,
+    datePickerAnchor,
+    setDueDate,
     handleDatePick,
     datePickerWord,
     datePickerValue,
-    datePickerForSeveral,
+    datePickerCount,
     clearPickerDate,
   }
 }

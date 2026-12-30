@@ -420,6 +420,15 @@ test.describe('code at rest @editor', () => {
       return range.getBoundingClientRect().right - el.getBoundingClientRect().right
     })
     expect(cut).toBeLessThanOrEqual(0)
+    // Copy takes its place beside the code, not over it.
+    await row.hover()
+    const copy = await row.getByRole('button', { name: 'Copy code', exact: true }).boundingBox()
+    const textEnd = await row.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el.querySelector('pre code') as Node)
+      return Math.max(...Array.from(range.getClientRects(), (rect) => rect.right))
+    })
+    expect(copy?.x).toBeGreaterThanOrEqual(textEnd)
   })
 })
 

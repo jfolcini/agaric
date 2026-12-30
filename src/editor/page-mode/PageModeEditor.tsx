@@ -168,7 +168,11 @@ import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLast } from '@/hooks/useLast'
-import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import {
+  delegatedLinkClickProps,
+  type LinkClickProps,
+  useOpenLinkInNewTab,
+} from '@/hooks/useOpenInBackgroundTab'
 import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
@@ -605,6 +609,7 @@ function PageModeDocument({
   const actions = useRef<
     PageTaskActions & {
       pick: (step: () => Promise<void>, readAgain: boolean) => void
+      setDueDate: (id: string, date: string | null) => void
       setListStyle: (id: string, style: ListStyle) => void
       clearLists: (ids: string[]) => Promise<OpRef[]>
       command: (item: PickerItem) => void
@@ -632,6 +637,7 @@ function PageModeDocument({
     setPriorities: () => {},
     duplicate: () => {},
     openDatePicker: () => {},
+    setDueDate: () => {},
     openDatesPicker: () => {},
     openDateLinkPicker: () => {},
     openPropertyDrawer: () => {},
@@ -682,7 +688,7 @@ function PageModeDocument({
     t: translate,
   })
   const openLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
-  const linkClick = useMemo(
+  const linkClick = useMemo<Partial<LinkClickProps>>(
     () => (openLinkInNewTab ? delegatedLinkClickProps(openLinkInNewTab) : {}),
     [openLinkInNewTab],
   )
@@ -734,10 +740,11 @@ function PageModeDocument({
         setPriorities: (ids: string[], level: '1' | '2' | '3') =>
           actions.current.setPriorities(ids, level),
         duplicate: (ids: string[]) => actions.current.duplicate(ids),
-        openDatePicker: (id: string, mode: 'due' | 'schedule') =>
-          actions.current.openDatePicker(id, mode),
+        openDatePicker: (id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) =>
+          actions.current.openDatePicker(id, mode, anchor),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
-        openPropertyDrawer: (id: string) => actions.current.openPropertyDrawer(id),
+        openPropertyDrawer: (id: string, key?: string) =>
+          actions.current.openPropertyDrawer(id, key),
         openHistory: (id: string) => actions.current.openHistory(id),
         propertiesEdited: () => actions.current.propertiesEdited(),
         attachmentsChanged: () => actions.current.attachmentsChanged(),
@@ -808,10 +815,12 @@ function PageModeDocument({
     setDatePickerOpen,
     setDatePickerMode,
     openDatePickerFor,
+    datePickerAnchor,
+    setDueDate,
     handleDatePick,
     datePickerWord,
     datePickerValue,
-    datePickerForSeveral,
+    datePickerCount,
     clearPickerDate,
   } = datePicker
   const slash = usePageSlashCommands({
@@ -847,8 +856,10 @@ function PageModeDocument({
   const cyclePriority = useEffectEvent((id: string, next?: PriorityStep) =>
     handleTogglePriority(id, next),
   )
-  const openDatePicker = useEffectEvent((ids: string | string[], mode: 'due' | 'schedule') =>
-    openDatePickerFor(ids, mode),
+  const setBlockDueDate = useEffectEvent(setDueDate)
+  const openDatePicker = useEffectEvent(
+    (ids: string | string[], mode: 'due' | 'schedule', anchor?: HTMLElement) =>
+      openDatePickerFor(ids, mode, anchor),
   )
   const openDateLinkPicker = useEffectEvent(() => {
     setDatePickerMode('date')
@@ -1189,6 +1200,7 @@ function PageModeDocument({
         })
       },
       openDatePicker,
+      setDueDate: (id, date) => void afterSave(id, () => setBlockDueDate(id, date)),
       openDatesPicker: (ids, mode) =>
         void afterSaveAll(ids, (saved) => {
           openDatePicker(saved, mode)
@@ -1196,9 +1208,10 @@ function PageModeDocument({
         }),
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.
-      openPropertyDrawer: (id) =>
+      openPropertyDrawer: (id, key) =>
         void afterSave(id, () => {
           setDrawerBlockId(id)
+          setDrawerKey(key)
           return Promise.resolve()
         }),
       openHistory: (id) =>
@@ -1568,8 +1581,11 @@ function PageModeDocument({
           (`page-mode-frame`); a phone's runs to the screen's sides. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a tap under the text writes on at its end, as one further down does (`WriteBelow`); the keyboard has the text itself */}
       <div
+        // On the frame, not on the text: an embed's clicks come up beside its element (`ReactRenderer`).
+        {...linkClick}
         // A tap's own: a mouse may start a sweep over the text here.
         onMouseDown={(e) => {
+          linkClick.onMouseDown?.(e)
           const target = e.target as Element
           if (!isTouch || target.closest(`[${SURFACE}], button`) !== null) return
           // A tap in an overlay a block opened arrives here through the React tree.
@@ -1600,7 +1616,6 @@ function PageModeDocument({
             onFocus={() => setEditing(true)}
             onBlur={(e) => leave(e.relatedTarget as Element | null)}
             {...{ [SURFACE]: '' }}
-            {...linkClick}
           />
         </BlockResolversProvider>
         <div
@@ -1633,8 +1648,9 @@ function PageModeDocument({
           <BlockDatePicker
             mode={datePickerMode}
             value={datePickerValue}
+            anchor={datePickerAnchor}
+            count={datePickerCount}
             word={datePickerWord}
-            clearable={datePickerForSeveral}
             onSelect={(day) => {
               if (day === undefined) return
               // Closes now: the pick waits its turn behind the saves, and

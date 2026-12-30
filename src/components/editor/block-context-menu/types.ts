@@ -20,6 +20,7 @@ export const BLOCK_MENU_ACTION_IDS = [
   'cut',
   'copy',
   'paste',
+  'copyPageLink',
   'copyLink',
   'copyAs',
   'copyBlockRef',
@@ -87,14 +88,14 @@ export interface BlockContextMenuProps {
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
    * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
-   * `onBatchMove`, `onBatchCycleTodo`, `onBatchTurnInto`, `onBatchToggleCollapse`, `onMoveToPage`, `onCopy`, `onPaste`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
+   * `onBatchMove`, `onBatchCycleTodo`, `onBatchTurnInto`, `onBatchToggleCollapse`, `onMoveToPage`, `onCopy`, `onPaste`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, `onSetDueDate`, and `onSelect`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined
   isCollapsed?: boolean | undefined
   todoState?: (string | null) | undefined
   priority?: (string | null) | undefined
-  /** Due date in YYYY-MM-DD format (for future use). */
+  /** Due date, YYYY-MM-DD: with one, *Due date* offers *No date*. */
   dueDate?: (string | null) | undefined
   /** URL of external link under cursor (for Copy URL action). */
   linkUrl?: string | undefined
@@ -142,6 +143,8 @@ export interface MenuItem {
   tone?: 'destructive'
   /** The row's shortcut, in the catalog's `Ctrl + K` format, drawn by `Kbd`. */
   shortcut?: string
+  /** What the label leaves out, faint at the row's end: the day *Next week* is. */
+  note?: string
   /** When the shortcut applies, after it: "(when empty)". */
   shortcutNote?: string
   /** #264 — marks the active block type inside the "Turn into" group. */

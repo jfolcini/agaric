@@ -28,6 +28,7 @@ const Checkbox = ({
           'focus-ring-visible touch-hit-area',
           'disabled:cursor-not-allowed disabled:opacity-50',
           'data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground',
+          'enabled:hover:data-[state=unchecked]:bg-accent enabled:hover:data-[state=checked]:bg-primary/90',
           'coarse:size-5',
           className,
         )}

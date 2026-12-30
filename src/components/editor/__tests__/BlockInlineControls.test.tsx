@@ -501,12 +501,10 @@ describe('BlockMetadataRow', () => {
     expect(onToggle.mock.calls.map(([id, next]) => [id, next?.('3')])).toEqual([['BLOCK_1', '1']])
   })
 
-  // The priority badge is a toggle button; it must expose its
-  // set/unset state via aria-pressed (it only renders when a priority is set,
-  // so it is always pressed, but the toggle semantics must be explicit for AT).
-  it('exposes aria-pressed=true on the priority badge (#976)', () => {
+  // A press steps to the next level: "pressed" said of it would never change.
+  it('the priority badge is a plain button, not a toggle (#8049)', () => {
     renderMetadata(makeMetaProps({ priority: '1' }))
-    expect(screen.getByTestId('priority-badge')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('priority-badge')).not.toHaveAttribute('aria-pressed')
   })
 
   it("a finished or cancelled task's past due date does not look overdue", () => {
@@ -542,9 +540,10 @@ describe('BlockMetadataRow', () => {
     const onOpenDatePicker = vi.fn()
 
     renderMetadata(makeMetaProps({ ...dates, onOpenDatePicker }))
-    await user.click(screen.getByRole('button', { name }))
+    const chip = screen.getByRole('button', { name })
+    await user.click(chip)
 
-    expect(onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_1', mode)
+    expect(onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_1', mode, chip)
   })
 
   it('renders repeat indicator when repeat property exists', () => {
@@ -557,29 +556,37 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByTestId('repeat-icon')).toBeInTheDocument()
   })
 
-  it('renders the repeat indicator as a non-interactive status span', () => {
-    const { container } = renderMetadata(
-      makeMetaProps({
-        properties: [{ key: 'repeat', value: 'weekly' }],
-      }),
-    )
+  it('opens the properties on the rule from the repeat chip', async () => {
+    const user = userEvent.setup()
+    const onShowProperties = vi.fn()
+    const props = makeMetaProps({ properties: [{ key: 'repeat', value: 'weekly' }] })
+    renderMetadata({ ...props, onShowProperties })
+    await user.click(screen.getByRole('button', { name: 'Repeats weekly' }))
+    expect(onShowProperties).toHaveBeenCalledExactlyOnceWith(props.blockId, 'repeat')
+  })
 
-    // It must NOT be a <button> (no click target, screen readers should not
-    // announce "button"). It is rendered as an <output>, a status.
-    const indicator = container.querySelector('.repeat-indicator') as HTMLElement
-    expect(indicator).toBeInTheDocument()
-    expect(indicator.tagName).toBe('OUTPUT')
-    expect(indicator).toHaveRole('status')
-    expect(indicator.getAttribute('aria-label')).toContain('weekly')
+  it.each([
+    ['in an embed', { readOnly: true, onShowProperties: vi.fn() }],
+    ['where no properties open', {}],
+  ])('is the repeat rule as text %s, and no status that is announced', (_, overrides) => {
+    const { container } = renderMetadata({
+      ...makeMetaProps({ properties: [{ key: 'repeat', value: 'weekly' }] }),
+      ...overrides,
+    })
+    const chip = container.querySelector('.repeat-indicator')
+    expect(chip?.querySelector('.sr-only')).toHaveTextContent('Repeats weekly')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   // A screen reader reads the rule the chip shows, never its raw syntax.
   it.each(['+1w', '.+3d', '++monthly'])(
     'names the repeat chip by the rule it shows (%s)',
     (rule) => {
-      const { container } = renderMetadata(
-        makeMetaProps({ properties: [{ key: 'repeat', value: rule }] }),
-      )
+      const { container } = renderMetadata({
+        ...makeMetaProps({ properties: [{ key: 'repeat', value: rule }] }),
+        onShowProperties: vi.fn(),
+      })
       const indicator = container.querySelector('.repeat-indicator') as HTMLElement
       expect(indicator.textContent).not.toBe(rule)
       expect(indicator.getAttribute('aria-label')).toBe(
@@ -1126,7 +1133,7 @@ describe('BlockInlineControls focus retention (#1498)', () => {
     const btn = screen.getByRole('button', { name: /due/i })
     fireMouseDownAndAssertPrevented(btn)
     await user.click(btn)
-    expect(onOpenDatePicker).toHaveBeenCalledWith('BLOCK_1', 'due')
+    expect(onOpenDatePicker).toHaveBeenCalledWith('BLOCK_1', 'due', expect.any(HTMLElement))
   })
 })
 

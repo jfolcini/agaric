@@ -7,6 +7,7 @@
 import { fireEvent } from '@testing-library/react'
 import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { CellSelection } from '@tiptap/pm/tables'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
@@ -2018,5 +2019,133 @@ describe('ArrowUp', () => {
     vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
     caret(ed, 0, 1)
     expect(press(ed, 'ArrowUp')).toBe(false)
+  })
+})
+
+describe('Shift+Down and Shift+Up with a table on the way', () => {
+  const SMALL_TABLE = '| h | i |\n| --- | --- |\n| a | b |'
+  const extend = (key: string) => press(editor as Editor, key, { shiftKey: true })
+  /** The selection's ends, each as its block and its offset in it. */
+  const ends = () => {
+    const { $anchor, $head } = (editor as Editor).state.selection
+    return [$anchor, $head].map((at) => [at.index(0), at.parentOffset])
+  }
+
+  it('take the table whole, from the line before and from inside it', () => {
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'below'],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 2)
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()).toEqual([
+      [0, 2],
+      [2, 0],
+    ])
+    // In the first cell, where a drag can leave it.
+    const { doc, tr } = editor.state
+    editor.view.dispatch(
+      tr.setSelection(TextSelection.create(doc, posIn(editor, 0, 2), startOf(doc, 1) + 5)),
+    )
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()[1]).toEqual([2, 0])
+    caret(editor, 2, 3)
+    expect(extend('ArrowUp')).toBe(true)
+    expect(ends()).toEqual([
+      [2, 3],
+      [0, 5],
+    ])
+  })
+
+  it('to the end of a table that ends the page', () => {
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 0)
+    expect(extend('ArrowDown')).toBe(true)
+    expect(editor.state.selection.$head.parent.textContent).toBe('b')
+    expect(editor.state.selection.$head.parentOffset).toBe(1)
+  })
+
+  it('keep the line and its place where a table’s last cell is empty, and pass tables in a row at once', () => {
+    const EMPTY_END = '| h | i |\n| --- | --- |\n| a |  |'
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, EMPTY_END],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 2)
+    for (let times = 0; times < 2; times += 1) {
+      expect(extend('ArrowDown')).toBe(true)
+      expect(ends()[0]).toEqual([0, 2])
+      expect(editor.state.selection.$head.parent.textContent).toBe('a')
+    }
+
+    editor.destroy()
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, EMPTY_END],
+      [C, 0, SMALL_TABLE],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 2)
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()[0]).toEqual([0, 2])
+    expect(editor.state.selection.$head.parent.textContent).toBe('b')
+  })
+
+  it.each([SMALL_TABLE, '| h | i |\n| --- | --- |\n| a |  |', '| h | i |\n| --- | --- |\n|  |  |'])(
+    'take all cells of a table that starts the page, from the start of the line below: %j',
+    (table) => {
+      editor = openPage([
+        [A, 0, table],
+        [B, 0, 'below'],
+      ])
+      vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+      caret(editor, 1, 0)
+      expect(extend('ArrowUp')).toBe(true)
+      const { selection } = editor.state
+      expect(selection).toBeInstanceOf(CellSelection)
+      expect((selection as CellSelection).isColSelection()).toBe(true)
+      expect((selection as CellSelection).isRowSelection()).toBe(true)
+    },
+  )
+
+  it('take two tables that start the page, from the start of the line below', () => {
+    editor = openPage([
+      [A, 0, SMALL_TABLE],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'below'],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 2, 0)
+    expect(extend('ArrowUp')).toBe(true)
+    const { $from, $to } = editor.state.selection
+    expect([$from, $to].map((at) => [at.index(0), at.parent.textContent])).toEqual([
+      [0, 'h'],
+      [1, 'b'],
+    ])
+  })
+
+  it('are the browser’s where everything is selected', () => {
+    editor = openPage([[A, 0, 'above']])
+    editor.commands.selectAll()
+    expect(extend('ArrowDown')).toBe(false)
+    expect(extend('ArrowUp')).toBe(false)
+  })
+
+  it('are the browser’s away from a table', () => {
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, 'middle'],
+      [C, 0, SMALL_TABLE],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 0)
+    expect(extend('ArrowDown')).toBe(false)
   })
 })

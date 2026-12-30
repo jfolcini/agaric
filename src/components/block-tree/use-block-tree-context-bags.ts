@@ -37,6 +37,7 @@ export interface UseBlockTreeContextBagsParams {
   onShowHistory: BlockActions['onShowHistory']
   onShowProperties: BlockActions['onShowProperties']
   onOpenDatePicker?: BlockActions['onOpenDatePicker']
+  onSetDueDate?: BlockActions['onSetDueDate']
   onInsertEmoji?: BlockActions['onInsertEmoji']
   onZoomIn: BlockActions['onZoomIn']
   onSelect: BlockActions['onSelect']
@@ -86,6 +87,7 @@ export function useBlockTreeContextBags({
   onShowHistory,
   onShowProperties,
   onOpenDatePicker,
+  onSetDueDate,
   onInsertEmoji,
   onZoomIn,
   onSelect,
@@ -122,6 +124,7 @@ export function useBlockTreeContextBags({
       onShowHistory,
       onShowProperties,
       onOpenDatePicker,
+      onSetDueDate,
       onInsertEmoji,
       onZoomIn,
       onSelect,
@@ -153,6 +156,7 @@ export function useBlockTreeContextBags({
       onShowHistory,
       onShowProperties,
       onOpenDatePicker,
+      onSetDueDate,
       onInsertEmoji,
       onZoomIn,
       onSelect,

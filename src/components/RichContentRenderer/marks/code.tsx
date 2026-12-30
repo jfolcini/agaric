@@ -1,8 +1,12 @@
+import { Copy } from 'lucide-react'
 import type React from 'react'
 import { Fragment, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { renderMermaidBlock } from '@/components/RichContentRenderer/marks/mermaid'
+import { IconButton } from '@/components/ui/icon-button'
 import type { CodeBlockNode } from '@/editor/types'
+import { copyCode } from '@/lib/copy-code'
 
 // `curatedLowlight` bundles highlight.js grammars (~51 kB chunk). It is
 // imported DYNAMICALLY inside the idle-time highlight upgrade below, not
@@ -344,18 +348,49 @@ function HighlightedCode({ code, language, keyPrefix }: HighlightedCodeProps): R
   return <>{code}</>
 }
 
-export function renderCodeBlock(block: CodeBlockNode, key: string): React.ReactElement {
+/** Copies the code, without opening the block it is in for editing. */
+function CopyCodeButton({ code }: { readonly code: string }): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <IconButton
+      variant="ghost"
+      size="icon-xs"
+      tooltip={t('pageMode.codeCopy')}
+      ariaLabel={t('pageMode.codeCopy')}
+      className="absolute top-1.5 right-1.5 text-muted-foreground not-coarse:opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 coarse:top-0 coarse:right-0 print:hidden"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        copyCode(code)
+      }}
+    >
+      <Copy />
+    </IconButton>
+  )
+}
+
+/** A code block, with a Copy button where the content is `interactive`. */
+export function renderCodeBlock(
+  block: CodeBlockNode,
+  key: string,
+  interactive = false,
+): React.ReactElement {
   const code = block.content?.[0]?.text ?? ''
   const language = block.attrs?.language ?? ''
   if (language === 'mermaid') return renderMermaidBlock(code, key)
   return (
     // Code runs left to right in a right-to-left block too.
-    <div key={key} dir="ltr" className="bg-muted rounded-md text-block-sm font-mono">
+    <div
+      key={key}
+      dir="ltr"
+      className="group/code relative bg-muted rounded-md text-block-sm font-mono"
+    >
       <pre className="px-3 py-2 whitespace-pre-wrap wrap-anywhere">
         <code className={language ? `language-${language} hljs` : 'hljs'}>
           <HighlightedCode code={code} language={language} keyPrefix={`${key}-code`} />
         </code>
       </pre>
+      {interactive && <CopyCodeButton code={code} />}
     </div>
   )
 }

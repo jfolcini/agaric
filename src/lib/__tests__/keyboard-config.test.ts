@@ -47,7 +47,7 @@ afterEach(() => {
 
 describe('keyboard-config', () => {
   /** Actions with no default key, for a user to set one: `Ctrl+Shift+←/→` selects words. */
-  const KEYLESS = new Set(['indentBlock', 'dedentBlock'])
+  const KEYLESS = new Set(['indentBlock', 'dedentBlock', 'setDueDate'])
 
   it('an action without a key is on no chord and conflicts with nothing, until one is set', () => {
     expect(DEFAULT_SHORTCUTS.filter((s) => s.keys === '').map((s) => s.id)).toEqual([...KEYLESS])

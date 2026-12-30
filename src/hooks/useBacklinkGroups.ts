@@ -70,7 +70,7 @@ export interface UseBacklinkGroupsResult {
    * The POST-filter `COUNT(DISTINCT bl.source_id)` the backend
    * already returns next to `total_count`. It equals `totalCount` when no
    * filter is active (the backend reuses the pre-filter count in that case),
-   * so "Showing N of M backlinks" only diverges once a filter narrows the set.
+   * so "Showing N of M links" only diverges once a filter narrows the set.
    * Without it the call site would pass `filteredCount={totalCount}`, making
    * that line self-identical forever.
    *

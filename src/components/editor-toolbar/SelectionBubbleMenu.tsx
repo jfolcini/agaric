@@ -19,6 +19,7 @@
 
 import type { Rect } from '@floating-ui/dom'
 import { getMarkRange, posToDOMRect } from '@tiptap/core'
+import type { Selection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
@@ -64,12 +65,22 @@ const BUBBLE_GAP = 8
  * the view (block mode's view bar, page mode's sticky bar) and would cover a bubble opened above
  * a line just under it. A toolbar pinned to the bottom on touch is no bound.
  */
-function belowEditingToolbar(): Rect {
+export function belowEditingToolbar(): Rect {
   const bottoms = [...document.querySelectorAll('.formatting-toolbar:not([data-pinned])')].map(
     (bar) => bar.getBoundingClientRect().bottom,
   )
   const top = Math.min(window.innerHeight, Math.max(0, ...bottoms))
   return { x: 0, y: top, width: window.innerWidth, height: window.innerHeight - top }
+}
+
+/** A `((ref))` or `#tag` chip alone, which takes no web address. */
+function isReferenceChip({ $from, to }: Selection): boolean {
+  const chip = $from.nodeAfter
+  return (
+    chip !== null &&
+    ['block_ref', 'tag_ref'].includes(chip.type.name) &&
+    $from.pos + chip.nodeSize === to
+  )
 }
 
 /** Resolve the link mark range around the cursor, or undefined if not inside a link. */
@@ -248,6 +259,7 @@ export function SelectionBubbleMenu({
     if (!dom) return
 
     const handler = (e: Event) => {
+      if (isReferenceChip(editor.state.selection)) return
       // Probe for a link mark via getMarkRange — works even when the cursor
       // is at a mark boundary (where editor.isActive('link') can be false).
       openLinkPopover(

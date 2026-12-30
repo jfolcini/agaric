@@ -248,7 +248,7 @@ export function TaskMarkerButton({
             // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
             // pushed the text away and hung the box below its line.
             className={cn(
-              'task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area',
+              'task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area hover:[&>.task-checkbox]:inset-shadow-[0_0_0_1em_color-mix(in_oklch,var(--foreground)_10%,transparent)]',
               ticked && 'task-ticked',
             )}
             onAnimationEnd={(e) => {
