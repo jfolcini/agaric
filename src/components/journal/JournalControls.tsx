@@ -173,7 +173,7 @@ export function JournalControls(): React.ReactElement {
         ]
   }
 
-  /** The week's range where a touch phone has no room for it: its days, or two numeric dates. */
+  /** The week's range; its days or two numeric dates where a narrow bar has no room for it. */
   function getWeekTexts(): { text: string; className: string }[] {
     const range = getShortDate()
     const either = (text: string, long: string, short: string) => [
@@ -184,16 +184,20 @@ export function JournalControls(): React.ReactElement {
     if (isSameMonth(start, end)) {
       return either(
         `${start.getDate()}–${end.getDate()}`,
-        'coarse:max-[360px]:hidden',
-        'hidden coarse:max-[360px]:inline',
+        'max-[360px]:hidden',
+        'hidden max-[360px]:inline',
       )
     }
     const numeric = dateFormatter({ day: 'numeric', month: 'numeric' })
     const text = `${numeric.format(start)}–${numeric.format(end)}`
-    // A range over two years names both of them, which no phone's bar has room for.
+    // A range over two years names both of them, which no bar as narrow has room for.
     return isSameYear(start, end)
-      ? either(text, 'coarse:max-[412px]:hidden', 'hidden coarse:max-[412px]:inline')
-      : either(text, 'coarse:max-sm:hidden', 'hidden coarse:max-sm:inline')
+      ? either(
+          text,
+          'max-[360px]:hidden coarse:max-[412px]:hidden coarse:md:max-[820px]:hidden',
+          'hidden max-[360px]:inline coarse:max-[412px]:inline coarse:md:max-[820px]:inline',
+        )
+      : either(text, 'max-sm:hidden', 'hidden max-sm:inline')
   }
 
   /** The date's texts, of which each width shows one. */
@@ -249,7 +253,7 @@ export function JournalControls(): React.ReactElement {
     // and below 360 px the arrows and the date give way
     // (`phone-top-bar.spec.ts` holds it in every language).
     <div
-      className="flex min-w-0 flex-1 items-center gap-2 max-sm:gap-1 coarse:max-sm:gap-0"
+      className="flex min-w-0 flex-1 items-center gap-2 max-lg:gap-1 max-[420px]:gap-0 coarse:max-sm:gap-0"
       data-testid="journal-header"
     >
       {/* Mode switcher: tabs from lg up; below it one menu button, because the
@@ -304,7 +308,7 @@ export function JournalControls(): React.ReactElement {
         onOpenChange={setCalendarOpen}
         sheetTitle={t('journal.datePickerLabel')}
       >
-        <div className="flex min-w-0 items-center gap-1 coarse:max-sm:gap-0">
+        <div className="flex min-w-0 items-center gap-1 max-[420px]:gap-0 coarse:max-sm:gap-0">
           {/* Surface the current configurable bindings so users discover the
             shortcuts without opening the KeyboardShortcuts sheet. */}
           {!hidesDateNav && (
@@ -339,9 +343,10 @@ export function JournalControls(): React.ReactElement {
                   className="min-w-0 shrink gap-1 text-sm font-medium max-sm:px-0! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
                   aria-label={`${getFullDate()} · ${t('journal.openCalendar')}`}
                 >
-                  <CalendarIcon className="max-sm:hidden" aria-hidden="true" />
+                  {/* A touch tablet has no room for it beside the sidebar. */}
+                  <CalendarIcon className="max-sm:hidden coarse:max-lg:hidden" aria-hidden="true" />
                   <span
-                    className="truncate text-center coarse:max-[360px]:text-xs lg:min-w-14"
+                    className="truncate text-center max-[360px]:text-xs lg:min-w-14"
                     data-testid="date-display"
                   >
                     {dateTexts.map(({ text, className }) => (
@@ -379,7 +384,7 @@ export function JournalControls(): React.ReactElement {
                 variant="outline"
                 size="xs"
                 className={cn(
-                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  'md:max-lg:px-2! max-[420px]:px-1! max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
                   onToday && 'text-muted-foreground',
                 )}
                 aria-current={onToday ? 'date' : undefined}

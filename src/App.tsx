@@ -394,7 +394,7 @@ function headerContentClass(isJournalView: boolean): string {
   return cn(
     '@container flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2',
     // A touch phone's journal has no room between its targets, nor before the first.
-    isJournalView && 'max-sm:gap-1 coarse:max-sm:-ml-1 coarse:max-sm:gap-0',
+    isJournalView && 'max-lg:gap-1 coarse:max-sm:-ml-1 coarse:max-sm:gap-0',
   )
 }
 
@@ -413,7 +413,7 @@ function AppHeader({ children }: { children: ReactNode }): ReactElement {
       data-slot="app-header"
       hidden={phone && short && typing}
       className={cn(
-        'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:gap-1',
+        'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-lg:gap-1',
         // Room for the 44 px touch targets, which end 4 px from the edge with their icons
         // further in; a mouse window has none.
         phone && 'min-h-(--phone-header-h) py-1.5 pr-1',

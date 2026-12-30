@@ -83,6 +83,8 @@ export function HistoryNavButtons(): React.ReactElement {
         shortcut={forwardKeys}
         disabled={!canStep(history, 1)}
         onClick={navigateForward}
+        // The journal's date needs the room in a window as narrow.
+        className="max-[380px]:hidden"
       >
         <ArrowRight />
       </IconButton>
