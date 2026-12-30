@@ -79,19 +79,19 @@ export function unknownKeyWords(
   input: string,
   { filters }: SearchQueryAST,
 ): { source: string; error: string; span: [number, number] }[] {
-  return tokenize(input, true).flatMap((tok) => {
-    // The parentheses of a group stand on its words.
-    const word = tok.text.replace(/^\(+/, '').replace(/\)+$/, '')
+  const tokens = tokenize(input, true)
+  // Only an `OR`, or a `NOT` before them, makes parentheses a group; elsewhere they are text.
+  const grouped = tokens.some(
+    (tok, i) =>
+      isOrWord(tok) || (tok.text.toUpperCase() === 'NOT' && tokens[i + 1]?.text.startsWith('(')),
+  )
+  return tokens.flatMap((tok) => {
+    const word = grouped ? tok.text.replace(/^\(+/, '').replace(/\)+$/, '') : tok.text
     const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(word) : null
     const [start, end] = tok.span
     if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []
-    return [
-      {
-        source: word,
-        error: unknownKeyError(unk.key),
-        span: [tok.text.indexOf(word) + start, end],
-      },
-    ]
+    const span: [number, number] = [tok.text.indexOf(word) + start, end]
+    return [{ source: word, error: unknownKeyError(unk.key), span }]
   })
 }
 
