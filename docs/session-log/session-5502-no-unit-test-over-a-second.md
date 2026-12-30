@@ -20,15 +20,17 @@ Seconds per test, before and after, from two runs of the whole suite on one quie
 | `PageBlockMenu`: Properties, then History | 1.05 | 0.64, 0.64 | divided; both load on demand, so only a run of it alone showed it |
 | `spore-print`: a colour for each weekday | 0.8 | 0.19 | grains; one busier run had it at 1.04 |
 
-A divided random test runs as many cases as before, over its parts. The slowest test is now under 0.9 seconds, also when it runs alone.
+A divided random test runs as many cases as before, over its parts. No test takes over 0.85 seconds in the whole run. Alone, where a test also loads what an earlier one would have, the slowest takes 0.92; the 223 that took over 0.3 in the whole run were each run by themselves.
 
 **Six that failed by chance**, found by each test alone, by a repeat under load and by one fast-check seed. The app was not at fault:
 
 - Two in `App` took a lazy chunk for loaded that an earlier test had loaded. One in `CommandPalette` relied on an earlier test for Android's one question about the speech engine.
 - `PairingDialog`, "waits for no backend event": three other tests of the file held the last `cancel_pairing` and never answered it. `pairing-mutations` gives such a call up after 15 seconds and warns, so in a slow run the warning came in this test. They now answer it. To find such a stray, shorten `PAIRING_MUTATION_TIMEOUT_MS` and log each warning with the test it comes in; a red run alone names only the victim.
-- `markdown-reveal.property` failed on `main` with seed -1054363961. The editor links an address just typed once the caret has left it, and forgets the address on a transaction that edits nothing. The property gave the plain editor a selection where the arrow had done nothing in the revealing one, and none where the arrow had left the address. Both cases stand as examples beside it.
+- `markdown-reveal.property` failed on `main` with seed -1054363961. The editor links an address just typed once the caret has left it, and forgets the address on a transaction that edits nothing. The property gave the plain editor a selection where the arrow had done nothing in the revealing one, and none where the arrow had left the address. Both cases stand as examples beside it. The seed session 5488 noted is the second of them, and passes.
 
 - `PageBlockMenu`, "Insert emoji": the menu takes the Escape until it has closed, and the test waited for that with `queryByRole('menu')`, which finds nothing once the dialog over it hides the page. It asks with `hidden: true` now.
+
+**One fault of the app**, next to that seed: a letter typed in a bare URL that touches another link, or code, took the link off once the caret left it. `linkTyped` took the whole run without spaces for the address, so it met the other link and gave up, with the edited one already off. The run now ends at its neighbours. The property cannot show it, as both its editors do the same; `external-link.test.ts` does. A link whose edited text is no address any more still goes, as it is meant to.
 
 Traps:
 
