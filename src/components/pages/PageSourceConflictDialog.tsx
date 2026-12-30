@@ -96,13 +96,13 @@ export function PageSourceConflictDialog({
               ))}
             </ul>
           )}
+          <p id={mergeHintId} className="mt-4 text-sm text-muted-foreground">
+            {t('pageSource.mergeHint')}
+          </p>
+          <p id={overwriteWarningId} className="mt-4 text-sm text-muted-foreground">
+            {t('pageSource.overwriteWarning')}
+          </p>
         </Body>
-        <p id={mergeHintId} className="text-sm text-muted-foreground">
-          {t('pageSource.mergeHint')}
-        </p>
-        <p id={overwriteWarningId} className="text-sm text-muted-foreground">
-          {t('pageSource.overwriteWarning')}
-        </p>
         <Footer>
           <Button variant="destructive" onClick={onOverwrite} aria-describedby={overwriteWarningId}>
             {t('pageSource.overwrite')}

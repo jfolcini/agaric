@@ -261,7 +261,7 @@ export const block: Record<string, string> = {
     'Noch keine Blöcke. Klicke unten auf + Block hinzufügen, um mit dem Schreiben zu beginnen.',
   'blockTree.emptyPageHint': 'Tippe / für Befehle',
   'blockTree.emptyPage': 'Erster Block wird erstellt…',
-  'blockTree.emptyZoom': 'In diesem Block sind keine Blöcke sichtbar.',
+  'blockTree.emptyZoom': 'In diesem Block ist noch nichts.',
   'blockTree.emptyZoomHint': 'Beende den Zoom, um zur Seite zurückzukehren.',
   'blockTree.treeLabel': 'Blockbaum',
   'blockTree.createFirstBlockFailed': 'Erster Block konnte nicht erstellt werden',
@@ -299,6 +299,8 @@ export const block: Record<string, string> = {
   'blockContext.delete': 'Löschen',
   'blockContext.deleteConfirmTitle_one': '{{count}} Block in den Papierkorb verschieben?',
   'blockContext.deleteConfirmTitle_other': '{{count}} Blöcke in den Papierkorb verschieben?',
+  'blockContext.deleteConfirmInside_one': '{{count}} Block darin kommt mit.',
+  'blockContext.deleteConfirmInside_other': '{{count}} Blöcke darin kommen mit.',
   'task.noneState': 'keinen Status',
   'block.repeatStatus': 'Wiederholt sich {{value}}',
 }

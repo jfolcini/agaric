@@ -55,9 +55,9 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.priority3ToClear': 'Priority 3 → Clear',
   'contextMenu.setPriority1': 'Set priority 1',
 
-  // Translators: block context menu items. "Properties..." opens the BlockPropertyDrawer (side
+  // Translators: block context menu items. "Properties…" opens the BlockPropertyDrawer (side
   // panel of the block's typed fields); "Zoom in" shows only this block and its children.
-  'contextMenu.properties': 'Properties...',
+  'contextMenu.properties': 'Properties…',
   'contextMenu.zoomIn': 'Zoom in',
   'contextMenu.duplicate': 'Duplicate',
 

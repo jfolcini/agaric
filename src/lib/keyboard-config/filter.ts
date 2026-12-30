@@ -9,8 +9,7 @@ const withoutSpaces = (text: string): string => text.toLowerCase().replaceAll(' 
 /**
  * Whether a shortcut's action, keys, category or *Customized* badge holds the typed text. The
  * keys are found as shown (`Strg+K` in German) and in every spelling the field that sets them
- * takes: `Ctrl+K`, `ctrl k`, `⌘K`. *dedent* finds Outdent,
- * as other apps call it.
+ * takes: `Ctrl+K`, `ctrl k`, `⌘K`.
  */
 export function shortcutMatches(
   shortcut: Pick<ShortcutBinding, 'description' | 'keys' | 'category'> & { isCustom?: boolean },
@@ -30,8 +29,7 @@ export function shortcutMatches(
     normalizeBinding(shortcut.keys),
     localKeys(shortcut.keys, t),
   ].map(withoutSpaces)
-  const texts: string[] = [t(shortcut.description), t(shortcut.category)]
-  if (shortcut.description === 'keyboard.dedentBlock') texts.push('dedent block')
+  const texts = [t(shortcut.description), t(shortcut.category)]
   if (shortcut.isCustom) texts.push(t('keyboard.settings.customized'))
   return (
     texts.some((text) => text.toLowerCase().includes(needle)) ||

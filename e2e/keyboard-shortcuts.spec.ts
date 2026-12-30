@@ -621,7 +621,7 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
     await filter.fill('indent block')
     await expect(rows('Indent block')).toHaveCount(2)
     await expect(rows('Indent block').filter({ hasText: /^Tab/ })).toHaveCount(1)
-    await filter.fill('dedent block')
+    await filter.fill('outdent block')
     await expect(rows('Outdent block').filter({ hasText: /^Shift\+?Tab/ })).toHaveCount(1)
     for (const description of [
       'Paste as plain text',

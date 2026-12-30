@@ -382,9 +382,20 @@ describe('BlockGutterControls multi-select checkbox (B1, #217)', () => {
     renderWithTooltip(<BlockGutterControls blockId="B1" onSelect={vi.fn()} isSelected />)
     const checkbox = screen.getByTestId('block-select-checkbox')
     expect(checkbox).toBeChecked()
-    // When selected it is always visible (feedback), not opacity-0.
-    expect(checkbox.className).toContain('opacity-100')
-    expect(checkbox.className).not.toContain('opacity-0')
+    // When selected it is visible (feedback), not opacity-0.
+    expect(checkbox).toHaveClass('opacity-100')
+    expect(checkbox).not.toHaveClass('opacity-0')
+  })
+
+  it.each([
+    ['Escape', true, () => useBlockStore.getState().setSelected(['B1'])],
+    ['Ctrl+click', false, () => useBlockStore.getState().toggleSelected('B1')],
+  ])('one block selected by %s: its box gives way to the cursor’s ring: %s', (_, gives, select) => {
+    useBlockStore.getState().clearSelected()
+    act(select)
+    renderWithTooltip(<BlockGutterControls blockId="B1" onSelect={vi.fn()} isSelected />)
+    const { classList } = screen.getByTestId('block-select-checkbox')
+    expect(classList.contains('key-led:group-focus/row:opacity-0')).toBe(gives)
   })
 
   // Touch has no hover: while something is selected, every row shows its checkbox.
