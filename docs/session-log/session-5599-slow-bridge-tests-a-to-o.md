@@ -47,7 +47,7 @@ Seconds, alone on the same machine:
 | `insert-emoji`: the title, page mode | 6.5, 6.0 | 4.1 and 2.9, 4.9 |
 | `in-page-replace`: a long page | 6.5 | 4.0 and 3.7 |
 
-`back-to-your-place` and `canvas-launch`, changed on `main` meanwhile, had three at 6 seconds and are divided as well. The slowest of the share now takes 5.7 (`advanced-query-group`, cards dragged between groups).
+`back-to-your-place` and `canvas-launch`, changed on `main` meanwhile, had three at 6 seconds and are divided as well. The slowest of the share now takes 5.7 (`advanced-query-group`, a group that shows all its blocks).
 
 Reds: each changed test with a fault planted in what it covers. For the *Cut*: the test in `copy-blocks` with zero-delay timers held for half a second, and "keeps nothing from an editor that has the focus again as the layer closes", both on the code before.
 
