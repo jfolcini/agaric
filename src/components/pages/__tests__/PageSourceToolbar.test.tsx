@@ -26,7 +26,7 @@ import type { PageBuffer } from '@/lib/bindings'
 import { convertBlockContent } from '@/lib/block-type-convert'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { properties, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useNavigationStore } from '@/stores/navigation'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -300,6 +300,31 @@ describe('toolbar actions at the cursor', () => {
     expect(lineOf(ed, 'Welcome')).toEqual([WELCOME, GS1])
     await user.click(button(t('toolbar.redo')))
     expect(lineOf(ed, 'Welcome')).toEqual([`- [ ] ${WELCOME_TEXT}`, GS1])
+  })
+
+  it('Toggle TODO keeps a property beyond a to z, and text that only looks like one', async () => {
+    dispatch('edit_block', { blockId: GS1, toText: 'table\nGröße:: 6\nLänge:: 7' })
+    const at = { key: 'Größe', value_num: null, value_date: null, value_ref: null }
+    properties.set(GS1, new Map([['Größe', { ...at, value_text: '5', value_bool: null }]]))
+    const { onClose } = renderEditor()
+    const ed = await loadedEditor()
+    caretAfter(ed, 'table')
+
+    await userEvent.setup().click(button(t('toolbar.todoToggle')))
+    const from = lines(ed).findIndex(([text]) => text === '- [ ] table')
+    expect(lines(ed).slice(from, from + 4)).toEqual([
+      ['- [ ] table', GS1],
+      ['  \\Größe:: 6', null],
+      ['  Länge:: 7', null],
+      ['  Größe:: 5', null],
+    ])
+
+    await saveAndClose(onClose)
+    expect(dispatch('get_block', { blockId: GS1 })).toMatchObject({
+      content: 'table\nGröße:: 6\nLänge:: 7',
+      todo_state: 'TODO',
+    })
+    expect(properties.get(GS1)?.get('Größe')?.['value_text']).toBe('5')
   })
 
   it('Cycle priority writes the block’s priority:: line, which the badge shows and the save keeps', async () => {

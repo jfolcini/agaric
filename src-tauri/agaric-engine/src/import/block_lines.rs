@@ -318,6 +318,7 @@ struct Scan<'a> {
     /// The lines that carry a block's id when the ids travel beside a source
     /// buffer's text; `None` when they are written in it as anchors.
     id_lines: Option<&'a std::collections::HashSet<usize>>,
+    names: &'a PropertyNames,
 }
 
 /// Scan already-normalized, frontmatter-free markdown into blocks, collecting
@@ -334,10 +335,14 @@ struct Scan<'a> {
 /// and nothing inside it is a bullet, a heading or a property.
 pub(super) fn parse_block_lines(
     normalized: &str,
-    mode: ParseMode,
-    (foreign, file): (bool, bool),
+    Reading {
+        mode,
+        foreign,
+        file,
+        id_lines,
+        names,
+    }: Reading<'_>,
     kept_refs: &std::collections::HashSet<String>,
-    id_lines: Option<&std::collections::HashSet<usize>>,
 ) -> (Vec<ParsedBlock>, Vec<bool>, LossyCounts) {
     let mut scan = Scan {
         mode,
@@ -354,6 +359,7 @@ pub(super) fn parse_block_lines(
         in_logbook: false,
         line: 0,
         id_lines,
+        names,
     };
     for (index, line) in normalized.lines().enumerate() {
         let trimmed = line.trim_start();
@@ -750,16 +756,18 @@ impl<'a> Scan<'a> {
     }
 
     /// The key and value of `trimmed` when it is a `key:: value` line `mode`
-    /// reads as a property: the key is one `op::validate_set_property` accepts
-    /// (`^[A-Za-z0-9_-]{1,64}$`, I-Core-10), so a `:: ` mid-sentence is
+    /// reads as a property ([`split_property_line`]), so a `:: ` mid-sentence is
     /// content. In a buffer or a paste a line the save would not store — a
     /// reserved key, or no block at or left of its indentation — is what the
     /// user typed: content. An import reads it as a property and drops it with a
     /// warning. A line with no value (`key::`, `key:: `) clears the property
     /// in the page's own buffer; anywhere else it is text, as the
     /// block editor reads it.
-    fn property_line<'l>(&self, trimmed: &'l str, indent: usize) -> Option<(&'l str, &'l str)> {
-        let (key, value) = split_property_line(trimmed)?;
+    fn property_line<'l>(&self, trimmed: &'l str, indent: usize) -> Option<(&'l str, &'l str)>
+    where
+        'a: 'l,
+    {
+        let (key, value) = split_property_line(trimmed, self.names)?;
         let stored = !self.reserved(key) && self.owner_at(indent).is_some();
         if value.trim().is_empty() {
             let clears = self.mode != ParseMode::Import && !self.foreign && stored;
@@ -791,7 +799,7 @@ impl<'a> Scan<'a> {
     /// a source buffer). The value may be quoted, as every writer quotes one
     /// its line cannot carry ([`read_source_property_value`]).
     fn attach_property(&mut self, key: &str, value: &str, indent: usize) {
-        let key = key.trim().to_string();
+        let key = key.to_string();
         let value = read_source_property_value(value);
         // A reserved body property is dropped, never written, and the
         // surrounding good content imports, as the frontmatter path does.
@@ -942,10 +950,11 @@ fn indent_columns(line: &str) -> usize {
 /// renderer backslash-escapes such a line and `unescape_continuation` reverses
 /// it. Leading whitespace and backslashes are looked past, so the
 /// escape is injective: `\- x` is escaped again rather than losing its
-/// backslash on the way back.
-pub(super) fn continuation_line_is_ambiguous(line: &str) -> bool {
+/// backslash on the way back. `names` is [`reads_as_property`]'s.
+pub(super) fn continuation_line_is_ambiguous(line: &str, names: Option<&PropertyNames>) -> bool {
     let body = line.trim_start_matches(|c: char| c.is_whitespace() || c == '\\');
-    is_bullet_line(body) || heading_level(body).is_some() || line_is_property_shaped(body)
+    let escaped = line.trim_start().starts_with('\\');
+    is_bullet_line(body) || heading_level(body).is_some() || reads_as_property(body, escaped, names)
 }
 
 /// `true` when `line`, a continuation line, reads as a `SCHEDULED:` /
@@ -972,11 +981,12 @@ pub fn needs_blank_line_escape(line: &str) -> bool {
 /// would read as blank ([`needs_blank_line_escape`]), as a list item or a
 /// property (`continuation_line_is_ambiguous`), or as a heading, a fence or
 /// a thematic break, each of which starts a block of its own. Injective as
-/// `continuation_line_is_ambiguous` is.
-pub fn needs_document_line_escape(line: &str) -> bool {
+/// `continuation_line_is_ambiguous` is. `names` are the space's, or `None` for
+/// the reader's question, whether an escape before `line` is one.
+pub fn needs_document_line_escape(line: &str, names: Option<&PropertyNames>) -> bool {
     let body = line.trim_start_matches(|c: char| c.is_whitespace() || c == '\\');
     needs_blank_line_escape(line)
-        || continuation_line_is_ambiguous(line)
+        || continuation_line_is_ambiguous(line, names)
         || fence_run(body).is_some()
         || opens_one_line_block(body)
 }
@@ -1006,12 +1016,13 @@ fn opens_one_line_block(body: &str) -> bool {
 /// (`opens_one_line_block`) that lines follow. It looks past a leading run
 /// of backslashes, as [`needs_list_marker_escape`] does, so the escape is
 /// injective: past one, a heading or a break is escaped, followed or not.
-pub fn needs_bare_line_escape(text: &str, followed: bool) -> bool {
+/// `names` is [`needs_document_line_escape`]'s.
+pub fn needs_bare_line_escape(text: &str, followed: bool, names: Option<&PropertyNames>) -> bool {
     let body = text.trim_start_matches('\\');
     body.is_empty()
         || body.starts_with(char::is_whitespace)
         || is_bullet_line(body)
-        || line_is_property_shaped(body)
+        || reads_as_property(body, body.len() < text.len(), names)
         || (opens_one_line_block(body) && (followed || body.len() < text.len()))
 }
 
@@ -1019,7 +1030,7 @@ pub fn needs_bare_line_escape(text: &str, followed: bool) -> bool {
 /// [`needs_bare_line_escape`] asks for, if any, removed.
 fn unescape_bare_line(text: &str) -> &str {
     text.strip_prefix('\\')
-        .filter(|rest| needs_bare_line_escape(rest, true))
+        .filter(|rest| needs_bare_line_escape(rest, true, None))
         .unwrap_or(text)
 }
 
@@ -1035,9 +1046,9 @@ fn unescape_continuation(text: &str, mode: ParseMode) -> &str {
         Some(rest)
             if match mode {
                 ParseMode::Import => {
-                    continuation_line_is_ambiguous(rest) || needs_planning_line_escape(rest)
+                    continuation_line_is_ambiguous(rest, None) || needs_planning_line_escape(rest)
                 }
-                ParseMode::Document => needs_document_line_escape(rest),
+                ParseMode::Document => needs_document_line_escape(rest, None),
             } =>
         {
             rest

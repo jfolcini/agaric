@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { summaryName } from '@/components/AdvancedQuery/AggregateSummary'
 import {
   Select,
   SelectContent,
@@ -15,18 +16,7 @@ import type { AggregateSpec, GroupSort } from '@/lib/bindings'
 
 const COUNT = '__count__'
 
-/** A summary by name, as `Sum (estimate)`. */
-function summaryName({ op, target }: AggregateSpec, t: TFunction): string {
-  const name =
-    target == null
-      ? t('advancedQuery.aggregate.target.none')
-      : target.type === 'Column'
-        ? t(`advancedQuery.aggregate.target.${target.name}`)
-        : target.key || t('advancedQuery.aggregate.target.property')
-  return `${t(`advancedQuery.aggregate.op.${op}`)} (${name})`
-}
-
-/** `sort` as text, as `Sum (estimate) ↓`; its absence is the count, most first. */
+/** `sort` as text, as `Sum of Estimate ↓`; its absence is the count, most first. */
 export function groupSortText(
   sort: GroupSort | null | undefined,
   aggregates: readonly AggregateSpec[],

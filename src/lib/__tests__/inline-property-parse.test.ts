@@ -18,6 +18,8 @@ import {
   knownSpelling,
   INLINE_PROPERTY_RESERVED_KEYS,
   isInlinePropertyKey,
+  isPropertyKeyShaped,
+  knownPropertyKey,
   parseInlineProperties,
   stripPropertyLines,
   typedPropertyKey,
@@ -563,6 +565,27 @@ describe('knownSpelling', () => {
     expect(knownSpelling('READ-BY', keys)).toBe('READ-BY')
     expect(knownSpelling('other', keys)).toBe('other')
     expect(knownSpelling('team', [...keys, 'Team'])).toBe('Team')
+  })
+})
+
+describe('a property name beyond a to z', () => {
+  it('has the shape of a key, and is none to make a property under', () => {
+    for (const key of ['Größe', 'Gro\u0308ße', '大きさ', 'a-b_9']) {
+      expect(isPropertyKeyShaped(key)).toBe(true)
+    }
+    for (const key of ['', 'two words', 'a.b', '🎵', 'ü'.repeat(65)]) {
+      expect(isPropertyKeyShaped(key)).toBe(false)
+    }
+    expect(isInlinePropertyKey('Größe')).toBe(false)
+  })
+
+  it('names the one the space has in either Unicode form, and no other', () => {
+    expect(knownPropertyKey('Gro\u0308ße', ['Größe'])).toBe('Größe')
+    expect(knownPropertyKey('Größe', ['Gro\u0308ße', 'Größe'])).toBe('Größe')
+    expect(knownPropertyKey('Länge', ['Größe'])).toBeNull()
+    expect(knownPropertyKey('status', [])).toBe('status')
+    expect(knownSpelling('Gro\u0308ße', ['Größe'])).toBe('Größe')
+    expect(knownSpelling('größe', ['Größe'])).toBe('größe')
   })
 })
 

@@ -101,12 +101,6 @@ function enumerateUndoGroup(
   return group
 }
 
-/** The parent a move or a create names. */
-interface MockParents {
-  new_parent_id?: string | null
-  parent_id?: string | null
-}
-
 /** The create or the delete of a blank line come and gone, as `enumerate_undo_group_in_tx` leaves out. */
 function isTidiedBlankLineOp(entry: MockOpLogEntry, since: number): boolean {
   const comesOrGoes = (o: MockOpLogEntry) =>
@@ -122,7 +116,10 @@ function isTidiedBlankLineOp(entry: MockOpLogEntry, since: number): boolean {
     !opLog.some((o) => {
       const recent = new Date(o.created_at).getTime() >= since
       if (opBlockId(o) === id) return !recent || !comesOrGoes(o)
-      const { new_parent_id: to, parent_id: under } = JSON.parse(o.payload) as MockParents
+      const { new_parent_id: to, parent_id: under } = JSON.parse(o.payload) as {
+        new_parent_id?: string
+        parent_id?: string
+      }
       return recent && (to ?? under) === id
     })
   )

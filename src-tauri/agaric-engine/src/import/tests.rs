@@ -648,7 +648,7 @@ fn task_fields_cut_multi_byte_text_on_char_boundaries() {
 /// text are cut on char boundaries.
 #[test]
 fn front_matter_with_multi_byte_text_is_cut_on_char_boundaries() {
-    let out = read_pasted_text("---\ntitle: 日本\n---\n- é");
+    let out = read_pasted_text("---\ntitle: 日本\n---\n- é", PropertyNames::NONE);
     let contents: Vec<_> = out.blocks.iter().map(|b| b.content.as_str()).collect();
     assert_eq!(contents, ["é"]);
     assert_eq!(
@@ -733,7 +733,10 @@ fn text_between_two_rules_at_the_top_of_a_file_is_imported() {
 
 #[test]
 fn text_between_two_rules_at_the_top_of_a_paste_is_pasted() {
-    let pasted = read_pasted_text("---\njust a divider line\n---\n\n- Body block");
+    let pasted = read_pasted_text(
+        "---\njust a divider line\n---\n\n- Body block",
+        PropertyNames::NONE,
+    );
 
     let contents: Vec<&str> = pasted.blocks.iter().map(|b| b.content.as_str()).collect();
     assert_eq!(
@@ -780,7 +783,7 @@ fn a_fence_of_spaced_names_is_front_matter_only_where_nothing_is_lost() {
     assert_eq!(read.frontmatter, []);
     assert!(kept(&read.blocks), "{:?}", read.blocks);
 
-    let pasted = read_pasted_text("---\nNote to self: call\n---\nBody");
+    let pasted = read_pasted_text("---\nNote to self: call\n---\nBody", PropertyNames::NONE);
     assert!(kept(&pasted.blocks), "{:?}", pasted.blocks);
     assert_eq!(pasted.warnings, Vec::<String>::new());
 }
@@ -1263,6 +1266,7 @@ fn strip_frontmatter_after_heading_excises_fence_keeps_heading_1432() {
     let mut warns: Vec<String> = Vec::new();
     let body = strip_frontmatter(
         "# My Title\n\n---\ncategory: notes\n---\n\n- body\n",
+        PropertyNames::NONE,
         &mut fm,
         &mut list_items,
         &mut Vec::new(),
@@ -1293,6 +1297,7 @@ fn parse_frontmatter_value_with_colon_splits_on_first_only_1432() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         "homepage: https://example.com/path\nstart: 09:00",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1322,6 +1327,7 @@ fn parse_frontmatter_quoted_value_is_unquoted_1432() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         "title: \"Quoted Value\"\nnickname: 'single quoted'",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1344,7 +1350,14 @@ fn strip_frontmatter_unclosed_fence_is_content_1432() {
         std::collections::HashMap::new();
     let mut warns: Vec<String> = Vec::new();
     let input = "---\ncategory: notes\n- a bullet with no closing fence";
-    let body = strip_frontmatter(input, &mut fm, &mut list_items, &mut Vec::new(), &mut warns);
+    let body = strip_frontmatter(
+        input,
+        PropertyNames::NONE,
+        &mut fm,
+        &mut list_items,
+        &mut Vec::new(),
+        &mut warns,
+    );
     assert!(
         fm.is_empty(),
         "an unclosed fence must yield no frontmatter; got {fm:?}"
@@ -1368,8 +1381,12 @@ fn parse_frontmatter_flow_sequence_is_preserved_as_joined_scalar_1917() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let (pairs, _) =
-        parse_frontmatter("tags: [a, b]\ncategory: notes", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter(
+        "tags: [a, b]\ncategory: notes",
+        PropertyNames::NONE,
+        &mut list_items,
+        &mut warns,
+    );
     assert_eq!(
         pairs,
         vec![
@@ -1402,6 +1419,7 @@ fn parse_frontmatter_flow_sequence_quoted_items_split_top_level_only_1917() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         r#"aliases: [Alpha, "Beta, Inc", Gamma]"#,
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1439,7 +1457,7 @@ fn parse_frontmatter_flow_sequence_quote_opens_only_at_an_items_start() {
     ];
     for (yaml, items) in cases {
         let mut list_items = std::collections::HashMap::new();
-        parse_frontmatter(yaml, &mut list_items, &mut Vec::new());
+        parse_frontmatter(yaml, PropertyNames::NONE, &mut list_items, &mut Vec::new());
         assert_eq!(list_items["aliases"], items, "{yaml}");
     }
 }
@@ -1453,6 +1471,7 @@ fn parse_frontmatter_block_sequence_is_preserved_as_joined_scalar_1917() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         "aliases:\n  - First\n  - Second\ncategory: notes",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1482,8 +1501,12 @@ fn parse_frontmatter_flow_mapping_is_kept_as_text_with_warning_1917() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let (pairs, text) =
-        parse_frontmatter("meta: {a: 1}\ncategory: notes", &mut list_items, &mut warns);
+    let (pairs, text) = parse_frontmatter(
+        "meta: {a: 1}\ncategory: notes",
+        PropertyNames::NONE,
+        &mut list_items,
+        &mut warns,
+    );
     assert_eq!(
         pairs,
         vec![("category".to_string(), "notes".to_string())],
@@ -1509,6 +1532,7 @@ fn parse_frontmatter_literal_block_scalar_captured_no_invalid_1590() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         "summary: |\n  first line\n  second line\ncategory: notes",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1536,6 +1560,7 @@ fn parse_frontmatter_folded_block_scalar_captured_no_invalid_1590() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         "desc: >\n  one\n  two\n  three",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1559,6 +1584,7 @@ fn parse_frontmatter_block_scalar_chomping_indicators_1590() {
         std::collections::HashMap::new();
     let (pairs, _) = parse_frontmatter(
         "lit: |-\n  alpha\n  beta\nfold: >+\n  gamma\n  delta",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1585,6 +1611,7 @@ fn parse_frontmatter_invalid_non_indented_line_still_warns_1590() {
         std::collections::HashMap::new();
     let (pairs, text) = parse_frontmatter(
         "category: notes\nthis is not yaml",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1608,6 +1635,7 @@ fn a_hash_line_of_an_entry_kept_as_text_is_kept_with_it() {
     let mut warns = Vec::new();
     let (pairs, text) = parse_frontmatter(
         "# comment\nGröße: |\n  first\n  # heading\n\n  last\ncategory: notes",
+        PropertyNames::NONE,
         &mut list_items,
         &mut warns,
     );
@@ -1622,7 +1650,12 @@ fn parse_frontmatter_plain_scalars_unaffected_by_block_handling_1590() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let (pairs, _) = parse_frontmatter("title: Hello\nstatus: draft", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter(
+        "title: Hello\nstatus: draft",
+        PropertyNames::NONE,
+        &mut list_items,
+        &mut warns,
+    );
     assert_eq!(
         pairs,
         vec![
@@ -1675,6 +1708,7 @@ fn a_front_matter_value_with_one_brace_is_a_property() {
     let mut warns = Vec::new();
     let (pairs, text) = parse_frontmatter(
         "open: {draft\nclose: 3} apples}",
+        PropertyNames::NONE,
         &mut std::collections::HashMap::new(),
         &mut warns,
     );
@@ -1696,7 +1730,12 @@ fn parse_frontmatter_duplicate_scalar_key_keeps_first_and_warns_1922() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let (pairs, _) = parse_frontmatter("title: A\ntitle: B", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter(
+        "title: A\ntitle: B",
+        PropertyNames::NONE,
+        &mut list_items,
+        &mut warns,
+    );
     assert_eq!(
         pairs,
         vec![("title".to_string(), "A".to_string())],
@@ -1719,6 +1758,7 @@ fn a_list_key_written_twice_keeps_the_items_of_the_first() {
     let mut list_items = std::collections::HashMap::new();
     let (pairs, text) = parse_frontmatter(
         "aliases: [\"Beta, Inc\", Oak]\naliases: [Elm]",
+        PropertyNames::NONE,
         &mut list_items,
         &mut Vec::new(),
     );
@@ -1735,7 +1775,12 @@ fn parse_frontmatter_duplicate_block_scalar_key_keeps_first_and_warns_1922() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let (pairs, _) = parse_frontmatter("note: |\n  x\nnote: |\n  y", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter(
+        "note: |\n  x\nnote: |\n  y",
+        PropertyNames::NONE,
+        &mut list_items,
+        &mut warns,
+    );
     assert_eq!(
         pairs,
         vec![("note".to_string(), "x".to_string())],

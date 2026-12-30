@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE keys(key) AS (\n                   SELECT MIN(key) FROM block_properties\n                   UNION ALL\n                   SELECT (SELECT MIN(p.key) FROM block_properties p WHERE p.key > keys.key)\n                   FROM keys WHERE keys.key IS NOT NULL\n               )\n               SELECT key AS \"key!: String\" FROM property_definitions\n               WHERE space_id IS ?1 AND key GLOB '*[^ -~]*'\n               UNION\n               SELECT key FROM keys\n               WHERE key GLOB '*[^ -~]*' AND EXISTS (\n                   SELECT 1 FROM block_properties p JOIN blocks b ON b.id = p.block_id\n                   WHERE p.key = keys.key AND b.space_id IS ?1\n               )",
+  "describe": {
+    "columns": [
+      {
+        "name": "key!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "df60c65571dab96fc02e67ec84e10bb14338682c131cdaadf46e0480b49d0f0e"
+}

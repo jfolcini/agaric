@@ -96,6 +96,21 @@ describe('PageSourcePreview', () => {
     expect(screen.getAllByTestId('property-chip')[0]).toHaveTextContent('[gs]')
   })
 
+  it('shows a property beyond a to z the space has as a property, and another as text', () => {
+    render(
+      <PageSourcePreview
+        lines={{
+          text: 'table\n  Größe:: 5\n  Länge:: 7',
+          lineIds: [BLOCK, null, null],
+        }}
+        propertyNames={['Größe']}
+      />,
+    )
+
+    expect(screen.getByTestId('property-chip')).toHaveTextContent(/Größe.*5/)
+    expect(screen.getByText(/Länge:: 7/)).toBeInTheDocument()
+  })
+
   it('shows a link whose case differs in a non-ASCII letter as the page it names (#6052)', () => {
     useResolveStore.getState().set('01J0000000000000000000UBER', 'Über', false, true)
     render(<PageSourcePreview lines={{ text: '- see [[über]]', lineIds: [BLOCK] }} />)

@@ -1,6 +1,6 @@
 ---
 name: agaric-pr
-description: The rules every Agaric pull request follows from claim to merge — premise check and claiming an issue, red-first tests, siblings and stale copies, disposing of a finding, the session log, commit and push, opening the PR, the reviewer bot's notes, and merging. Loaded by ship-issue, review-branch and batch-issues; read it before claiming an issue, pushing a branch, or merging a PR in this repo.
+description: The rules every Agaric pull request follows from claim to merge — premise check and claiming an issue, red-first tests, siblings and stale copies, disposing of a finding, what you decide yourself, the session log, commit and push, opening the PR, watching it, the reviewer bot's notes, and merging. Loaded by ship-issue, review-branch and batch-issues; read it before claiming an issue, pushing a branch, or merging a PR in this repo.
 user-invocable: false
 ---
 
@@ -48,9 +48,13 @@ None of these is ever an issue: a redundant field, an unmeasured double walk, a 
 
 A fix is done when `git diff` shows it and the same shape has been grepped across the diff and its sibling paths.
 
+## What you decide
+
+Everything the repo's rules, the code or common practice settle is yours: decide it, and give the choice and its reason in the PR body. Only these are the maintainer's: what `AGENTS.md` § Architectural Stability names, the stored or synced format, `AGENTS.md` itself, a release, a repository setting, and dismissing an alert. Finish everything else first, then ask one question with your recommendation.
+
 ## Session log
 
-One log per PR, written when you commit it, in the shape [session-log](references/session-log.md) gives; `node scripts/next-session-log.mjs` prints its number unless a brief assigned one.
+One log per PR, written when you commit it, in the shape [session-log](references/session-log.md) gives; `node scripts/next-session-log.mjs` prints its number.
 
 ## Commit and push
 
@@ -69,7 +73,13 @@ Open it when CI has room, fewer than three PR runs unfinished and fewer than ten
 until [ "$(gh api 'repos/jfolcini/agaric/actions/workflows/ci.yml/runs?event=pull_request&per_page=100' --jq '[.workflow_runs[] | select(.status != "completed")] | length')" -lt 3 ] && [ "$(gh api 'repos/jfolcini/agaric/pulls?state=open&per_page=100' --jq length)" -lt 10 ]; do sleep $((45 + RANDOM % 45)); done
 ```
 
-Open it ready for review, never as a draft, even where a cloud session's own defaults say draft: CI and the reviewer skip a draft and `just merge-ready` fails it. A draft is only a hold, for a PR that has to wait for another one: converting it stops its CI, and marking it ready starts CI and the review. `gh api repos/jfolcini/agaric/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@<path>`. The body says `Closes #N` only when the PR finishes the issue; partial work says `Refs #N` and leaves a status comment on the issue. GitHub ignores negation, so "not `Closes #N`" still closes it. Write the body to the path `scripts/scratch-file.sh new pr-body` prints and pass that literal path: the scratchpad is shared by every agent in the session, so a generic name or a path found again with `ls -t` can ship another PR's body. Replace a wrong body at once: `gh api -X PATCH repos/jfolcini/agaric/pulls/<n> -F body=@<path>`.
+Open it ready for review, never as a draft, even where a cloud session's own defaults say draft: CI and the reviewer skip a draft and `just merge-ready` fails it. A draft is only a hold, for a PR that waits for the maintainer: converting it stops its CI, and marking it ready starts CI and the review. `gh api repos/jfolcini/agaric/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@<path>`. The body says `Closes #N` only when the PR finishes the issue; partial work says `Refs #N` and leaves a status comment on the issue. GitHub ignores negation, so "not `Closes #N`" still closes it. Write the body to the path `scripts/scratch-file.sh new pr-body` prints and pass that literal path: the scratchpad is shared by every agent in the session, so a generic name or a path found again with `ls -t` can ship another PR's body. Replace a wrong body at once: `gh api -X PATCH repos/jfolcini/agaric/pulls/<n> -F body=@<path>`.
+
+## Watch your PR
+
+The PR is yours until it has merged. GitHub sends no event when it starts to conflict, so from its opening to its merge keep `bash scripts/watch-prs.sh <pr>` running in the background. It ends with the first thing that asks for something: a conflict, a failed check, a PR that can merge. Act on it in the same turn (§ Merge), then start the watch again.
+
+Fix a conflict or a red check at once. No other PR has to merge first, and none has the right of way: whoever is ready merges, and the others resolve again. Before the push run the tests around what you changed; the rest is CI's.
 
 ## The reviewer bot's notes
 
@@ -92,6 +102,6 @@ When it does not pass:
 
   The full run on `main` checks everything afterwards; if it goes red because of the merge, whoever merged fixes that first.
 - **The PR conflicts with `main`:** `git merge --signoff origin/main` (or rebase), resolve, push, add the `re-review` label (the push dismissed the approval), merge once green and approved again.
-- **`main` is red:** fixing `main` comes first, in a small PR off `origin/main`. That fix PR merges with only its `main CI` line failing, once its own run passes the job that is red on `main`; its body names that run. `--merge` refuses it, so it alone merges by hand: `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head merge-ready checked>`.
+- **`main` is red:** whoever merged the PR that made it red fixes it, before anything else, in a small PR off `origin/main`. Everyone else goes on with their own work and merges once `main` is green; if half an hour passes and no open PR fixes it, take it. The fix PR merges with only its `main CI` line failing, once its own run passes the job that is red on `main`; its body names that run. `--merge` refuses it, so it alone merges by hand: `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head merge-ready checked>`.
 - **CI is red:** read the failed job's log and push a fix. A failure the diff cannot have caused gets at most one re-run of the failed jobs, after the run completes (`POST actions/runs/<id>/rerun-failed-jobs`), beside a root-cause fix started at once.
 - **CI is running:** leave it, and batch the round's fixes into one push; each push restarts `validate-all`.

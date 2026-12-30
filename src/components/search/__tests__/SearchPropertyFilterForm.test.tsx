@@ -42,7 +42,7 @@ describe('SearchPropertyFilterForm — adding a token', () => {
   it('accepts a value containing whitespace (#152) — serialiser wraps it in quotes', async () => {
     const user = userEvent.setup()
     const { onAddFilter } = setup()
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     await user.type(valueInput(), 'in progress')
     expect(addButton()).toBeEnabled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -58,7 +58,7 @@ describe('SearchPropertyFilterForm — adding a token', () => {
   it('rejects a value containing `"` — Add disabled + inline error (#152)', async () => {
     const user = userEvent.setup()
     const { onAddFilter } = setup()
-    await pickKey(user, 'note')
+    await pickKey(user, 'Note')
     await user.type(valueInput(), 'a"b')
     expect(addButton()).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent(t('search.filterHelper.propValueInvalid'))
@@ -71,7 +71,7 @@ describe('SearchPropertyFilterForm — adding a token', () => {
     const user = userEvent.setup()
     const { onAddFilter } = setup()
     expect(addButton()).toBeDisabled()
-    await pickKey(user, 'area')
+    await pickKey(user, 'Area')
     await user.type(valueInput(), 'work')
     expect(addButton()).toBeEnabled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -87,7 +87,7 @@ describe('SearchPropertyFilterForm — adding a token', () => {
   it('allows a `=` inside the value (parser splits on the first `=`)', async () => {
     const user = userEvent.setup()
     const { onAddFilter } = setup()
-    await pickKey(user, 'eq')
+    await pickKey(user, 'Eq')
     await user.type(valueInput(), 'a=b')
     expect(addButton()).toBeEnabled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

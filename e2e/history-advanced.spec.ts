@@ -230,6 +230,7 @@ const OP_TYPE_OPTIONS = [
   ['Edit', 'edit_block'],
   ['Create', 'create_block'],
   ['Delete', 'delete_block'],
+  ['Restore', 'restore_block'],
   ['Move', 'move_block'],
   ['Add tag', 'add_tag'],
   ['Remove tag', 'remove_tag'],
@@ -244,7 +245,6 @@ const OP_TYPE_OPTIONS = [
   ['Add attachment', 'add_attachment'],
   ['Remove attachment', 'delete_attachment'],
   ['Rename attachment', 'rename_attachment'],
-  ['Restore', 'restore_block'],
 ] as const
 
 /** Append at least one op of every type in `OP_TYPE_OPTIONS` to Personal, through the real commands. */
@@ -319,33 +319,38 @@ async function appendOneOpOfEachType(page: Page): Promise<void> {
   await settleBackend(page)
 }
 
-test('each op type option lists only that type, and All types brings the others back @pages', async ({
-  page,
-}) => {
-  await waitForBoot(page)
-  await appendOneOpOfEachType(page)
-  await navigateToView(page, 'History')
+for (const [name, options] of [
+  ['a block, its tags and its aliases', OP_TYPE_OPTIONS.slice(0, 9)],
+  ['properties and attachments', OP_TYPE_OPTIONS.slice(9)],
+] as const) {
+  test(`each op type option of ${name} lists only that type, and All types brings the others back @pages`, async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await appendOneOpOfEachType(page)
+    await navigateToView(page, 'History')
 
-  const badges = '[data-history-item] [data-testid="history-type-badge"]'
-  const pick = (label: string) => chooseSelectOption(page, 'Filter by operation type', label)
-  for (const [label, opType] of OP_TYPE_OPTIONS) {
-    await test.step(label, async () => {
-      await pick(label)
-      await expect(page.locator(`${badges}:not([data-op-type="${opType}"])`)).toHaveCount(0)
-      await expect(page.locator(badges).first()).toHaveAttribute('data-op-type', opType)
-    })
-  }
+    const badges = '[data-history-item] [data-testid="history-type-badge"]'
+    const pick = (label: string) => chooseSelectOption(page, 'Filter by operation type', label)
+    for (const [label, opType] of options) {
+      await test.step(label, async () => {
+        await pick(label)
+        await expect(page.locator(`${badges}:not([data-op-type="${opType}"])`)).toHaveCount(0)
+        await expect(page.locator(badges).first()).toHaveAttribute('data-op-type', opType)
+      })
+    }
 
-  // The list is virtualized, so only its newest rows are read: the last ops appended.
-  await pick('All types')
-  for (const [i, opType] of [
-    'delete_attachment',
-    'add_attachment',
-    'rename_attachment',
-  ].entries()) {
-    await expect(page.locator(badges).nth(i)).toHaveAttribute('data-op-type', opType)
-  }
-})
+    // The list is virtualized, so only its newest rows are read: the last ops appended.
+    await pick('All types')
+    for (const [i, opType] of [
+      'delete_attachment',
+      'add_attachment',
+      'rename_attachment',
+    ].entries()) {
+      await expect(page.locator(badges).nth(i)).toHaveAttribute('data-op-type', opType)
+    }
+  })
+}
 
 test(
   'Retry after a failed load lists the history @pages',

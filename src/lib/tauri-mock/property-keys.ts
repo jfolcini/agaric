@@ -13,6 +13,7 @@
 
 import type { AppError, PropertyMergeCounts } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { isInlinePropertyKey, isPropertyKeyShaped } from '@/lib/inline-property-parse'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import { coerce, type Held, isList } from '@/lib/tauri-mock/coerce'
@@ -77,17 +78,51 @@ export function refuseBuiltinKey(key: string): void {
   }
 }
 
+/** `refused_definition_key` (`commands/properties.rs`). */
+const refusedDefinitionKey = () =>
+  validation(
+    'property definition key must contain only alphanumeric, underscore, or hyphen characters',
+  )
+
 /** The key half of `validate_property_def_shape`. */
 export function refusePropertyKeyShape(key: string): void {
   refuseBuiltinKey(key)
-  if (key.length === 0 || key.length > 64) {
+  const length = Array.from(key).length
+  if (length === 0 || length > 64) {
     throw validation('property definition key must be 1-64 characters')
   }
-  if (!/^[A-Za-z0-9_-]+$/.test(key)) {
-    throw validation(
-      'property definition key must contain only alphanumeric, underscore, or hyphen characters',
-    )
+  if (!isPropertyKeyShaped(key)) throw refusedDefinitionKey()
+}
+
+/**
+ * `PropertyNames::of_space`: the names beyond a to z `spaceId` has, those it
+ * declares and those a block of it, Trash included, holds a value under.
+ */
+export function propertyNamesOf(spaceId: string | null): string[] {
+  const names = new Set(spaceId === null ? [] : spacePropertyDefs(spaceId).keys())
+  for (const [blockId, held] of properties) {
+    const b = blocks.get(blockId)
+    if (b === undefined || spaceOf(b) !== spaceId) continue
+    for (const key of held.keys()) if (holdsValue(held, key)) names.add(key)
   }
+  return [...names].filter((name) => !isInlinePropertyKey(name)).toSorted(compareUtf8Bytes)
+}
+
+/** `may_be_written`: a plain key, or a name the space has in this very spelling. */
+const mayBeWritten = (spaceId: string | null, key: string): boolean =>
+  isInlinePropertyKey(key) || propertyNamesOf(spaceId).includes(key)
+
+/** `refuse_new_definition_key`. */
+export function refuseNewDefinitionKey(spaceId: string, key: string): void {
+  if (!mayBeWritten(spaceId, key)) throw refusedDefinitionKey()
+}
+
+/** `refuse_new_property_name` (`block_ops.rs`), after `validate_set_property`'s own check. */
+export function refuseNewPropertyName(spaceId: string | null, key: string): void {
+  if (isPropertyKeyShaped(key) && mayBeWritten(spaceId, key)) return
+  throw validation(
+    `property key must contain only alphanumeric characters, hyphens, and underscores, got '${key}'`,
+  )
 }
 
 /**
@@ -270,6 +305,7 @@ export function renamePropertyKey(spaceId: string, oldKey: string, newKey: strin
   refuseInternalKey(oldKey)
   userDef(spaceId, oldKey)
   refuseTakenKey(spaceId, newKey)
+  refuseNewDefinitionKey(spaceId, newKey)
   const op = pushOp('rename_property_key', {
     space_id: spaceId,
     old_key: oldKey,

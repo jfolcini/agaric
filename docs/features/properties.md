@@ -189,7 +189,7 @@ Inline lines follow the same rules as imported files:
 
 - The whole line (after trimming) must be `key:: value`, a space or a tab after the `::`.
   A `::`-plus-space appearing mid-sentence, or `::` without a following space (`std::vector`), never matches.
-- Keys are 1–64 characters of the letters a to z, digits, `-` and `_`.
+- Keys are 1–64 characters of the letters a to z, digits, `-` and `_`; one with [letters beyond a to z](#names-with-letters-beyond-a-to-z) only where the space has it already.
   A key names the built-in key or definition it matches ignoring case and treating `-` and `_` alike, and is stored in that spelling: `Priority::` sets the priority, `due-date::` the due date.
   There are no aliases: `due::` is its own key, not `due_date`.
   A key that matches two definitions this way is kept as typed.
@@ -210,6 +210,24 @@ Inline lines follow the same rules as imported files:
 
 Several property lines in one block (soft line breaks via Shift+Enter) each become a property.
 Pasted multi-paragraph content is split into separate blocks before saving and is not read for property lines; imported files are.
+
+## Names with letters beyond a to z
+
+A new property's name keeps to the letters a to z, digits, `-` and `_`: the app, an import and an AI agent refuse any other (`Größe`, `状态`).
+A later release will let you make one, once your devices can all handle it; from version 1.2.0 on, a property that comes from such a device works like any other.
+Its value can be set, changed and cleared, with history, undo and redo; the next occurrence of a repeating task and a duplicated block keep it; filters, queries and boards find it; Edit as Markdown, the Markdown mirror, a paste and an import read its line.
+
+- A space has such a name once it declares it or a block of it, one in the Trash included, holds a value under it.
+  There the name may also go on other blocks, and a name a block holds may be declared.
+  Once the last value of a name with no definition is cleared, the space has it no longer, and only undo brings it back.
+  In a space that has not, a line `Größe:: 5` is text, whatever file or page it came from.
+- A letter such as `ö` can be stored as one sign or as an `o` and a mark.
+  A name typed, read from a file or given by an agent in either form is the name the space has.
+  Should a space have received both forms, they are two properties.
+  A query or filter you type by hand compares the name exactly, as it does for case.
+- Case, and `-` for `_`, count in such a name: `größe` is not `Größe`.
+- A line of a block's text that only looks like such a property gets a `\` in front in Edit as Markdown and in the mirror, if the space has the name.
+- Version 1.1.2 and older show such a property but cannot change it, and keep no record of its changes in the history.
 
 ## Where to manage definitions
 
@@ -243,7 +261,7 @@ History lists it as *Property option renamed*, `key: old → new`.
 
 **Rename**, a new *Name* in the sheet, moves a definition and every value under it to a new key, and every tag that lists the key ([Properties for tagged blocks](tags-and-links.md)) lists the new one.
 The new key must be free in that space: not a built-in, not a key the app keeps for itself (`template`, `accent_color`, …; those are never renamed either), not declared, and not held by any block.
-Spaces in a name you type, for a new property or a renamed one, become hyphens (`Reading time` is `Reading-time`), and a name with any other sign a key cannot hold is refused under the field.
+Spaces in a name you type, for a new property or a renamed one, become hyphens (`Reading time` is `Reading-time`), and a name with any other sign a key cannot hold is refused under the field, as is a new one with [letters beyond a to z](#names-with-letters-beyond-a-to-z).
 A name that differs from a property's only in case, spaces, `-` or `_` is that property (`Due Date` is `due_date`), not a second one.
 **Merge into…** folds one definition into another of the same type: each value moves to the target key, a block that already holds the target keeps its own value and loses the merged one, and a select target gains the merged key's options it lacks; the merged definition goes away, and a tag that lists it lists the target.
 Undoing a merge restores each moved value as it was before the merge, so an edit made to it since is lost.

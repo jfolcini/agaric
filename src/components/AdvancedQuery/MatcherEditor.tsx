@@ -36,9 +36,11 @@ import {
   type BuilderGroupNode,
   type BuilderPath,
   builderTreeToFilterExpr,
+  filterExprToBuilderTree,
   makeEmptyRoot,
   removeNodeFromTree,
   setGroupOpInTree,
+  setLeafInTree,
   toggleNegateInTree,
 } from '@/stores/advancedQuery'
 
@@ -52,6 +54,7 @@ export interface MatcherBuilderProps {
   path: BuilderPath
   depth: number
   onAddLeaf: (path: BuilderPath, primitive: FilterPrimitive) => void
+  onSetLeaf: (path: BuilderPath, primitive: FilterPrimitive) => void
   onAddGroup: (path: BuilderPath) => void
   onRemoveNode: (path: BuilderPath) => void
   onSetGroupOp: (path: BuilderPath, op: 'And' | 'Or') => void
@@ -59,6 +62,8 @@ export interface MatcherBuilderProps {
 }
 
 export interface MatcherEditorProps {
+  /** The matcher to change; none to make one. */
+  initial?: FilterExpr | undefined
   /** *Add*: hands back the compiled matcher so the parent emits the leaf. */
   onApply: (matcher: FilterExpr) => void
   /**
@@ -69,19 +74,30 @@ export interface MatcherEditorProps {
   renderBuilder: (props: MatcherBuilderProps) => React.ReactNode
 }
 
-export function MatcherEditor({ onApply, renderBuilder }: MatcherEditorProps): React.ReactElement {
+export function MatcherEditor({
+  initial,
+  onApply,
+  renderBuilder,
+}: MatcherEditorProps): React.ReactElement {
   const { t } = useTranslation()
-  // Local, self-contained matcher tree. Seeded with a root `And` group whose id
-  // is 0 (children start at the local counter's first issue, 1).
-  const [tree, setTree] = useState<BuilderGroupNode>(() => makeEmptyRoot(0))
-  // Local monotonic id counter, independent of the global store's `nextAddId`
-  // (matcher node ids only need uniqueness WITHIN this sub-tree; they compile
-  // away). Starts at 0; each add issues `++`.
-  const nextId = useRef(0)
+  // Local, self-contained matcher tree, and its own id counter: a node's id
+  // only needs to be unique within it, and compiles away.
+  const [{ root, issued }] = useState(() => {
+    let id = 0
+    return {
+      root: initial ? filterExprToBuilderTree(initial, () => ++id) : makeEmptyRoot(0),
+      issued: id,
+    }
+  })
+  const [tree, setTree] = useState<BuilderGroupNode>(root)
+  const nextId = useRef(issued)
 
   const handleAddLeaf = useCallback((path: BuilderPath, primitive: FilterPrimitive) => {
     nextId.current += 1
     setTree((prev) => addLeafToTree(prev, path, primitive, nextId.current))
+  }, [])
+  const handleSetLeaf = useCallback((path: BuilderPath, primitive: FilterPrimitive) => {
+    setTree((prev) => setLeafInTree(prev, path, primitive))
   }, [])
   const handleAddGroup = useCallback((path: BuilderPath) => {
     nextId.current += 1
@@ -123,6 +139,7 @@ export function MatcherEditor({ onApply, renderBuilder }: MatcherEditorProps): R
         path: [],
         depth: 0,
         onAddLeaf: handleAddLeaf,
+        onSetLeaf: handleSetLeaf,
         onAddGroup: handleAddGroup,
         onRemoveNode: handleRemoveNode,
         onSetGroupOp: handleSetGroupOp,
@@ -140,7 +157,7 @@ export function MatcherEditor({ onApply, renderBuilder }: MatcherEditorProps): R
         onClick={handleApply}
         disabled={!canApply}
       >
-        {t('filters.add')}
+        {t(initial ? 'action.save' : 'filters.add')}
       </Button>
     </div>
   )

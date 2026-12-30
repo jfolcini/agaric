@@ -65,7 +65,6 @@ test.describe('Query filters on another block @search @editor', () => {
 
     await result.getByRole('button', { name: 'Edit query' }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByTestId('expression-preview')).toContainText(text)
     await dialog.getByRole('button', { name: 'Remove condition' }).first().click()
     await dialog.getByRole('button', { name: 'Update query' }).click()
     await expect(items).toHaveCount(3)

@@ -88,7 +88,7 @@ export function NewTaggedPage({
         <Plus className="size-4 shrink-0" aria-hidden="true" />
         <input
           type="text"
-          className="h-full min-w-0 flex-1 rounded-sm bg-transparent px-1 text-foreground outline-none placeholder:text-muted-foreground focus-ring-visible"
+          className="h-full min-w-0 flex-1 rounded-sm bg-transparent px-1 text-foreground outline-none placeholder:text-muted-foreground focus-ring-visible focus-visible:-outline-offset-3"
           placeholder={t('taggedItems.new')}
           aria-label={t('taggedItems.newPage', { name: tagName })}
           aria-invalid={createError !== null}

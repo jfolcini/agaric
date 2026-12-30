@@ -82,7 +82,7 @@ const page = (rows: ActiveBlockRow[], over: Partial<AdvancedQueryResponse> = {})
   ...over,
 })
 
-function renderBoard(onNavigate?: (pageId: string) => void) {
+function renderBoard(onNavigate?: (pageId: string) => void, fields: readonly string[] = []) {
   return render(
     <QueryBoard
       columns={STATE_COLUMNS}
@@ -90,6 +90,7 @@ function renderBoard(onNavigate?: (pageId: string) => void) {
       fulltext=""
       sort={[]}
       aggregates={[]}
+      fields={fields}
       onNavigate={onNavigate}
     />,
   )
@@ -241,6 +242,26 @@ describe('QueryBoard', () => {
     expect(checkboxes('TODO').map((c) => c.tabIndex)).toEqual([-1, 0])
   })
 
+  it('says the chosen fields on a card and in its name, with the property’s own words', async () => {
+    serveColumns({ TODO: () => page([row('T1', { todo_state: 'TODO' })]) })
+    const serve = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'get_batch_properties') {
+        return {
+          T1: [
+            makePropertyRow({ key: 'story_points', value_num: 5 }),
+            makePropertyRow({ key: 'client', value_text: 'Ann' }),
+          ],
+        }
+      }
+      return await serve?.(cmd, args)
+    })
+    renderBoard(vi.fn(), ['story_points'])
+    expect(await within(column('TODO')).findByText('Story Points: 5')).toBeInTheDocument()
+    expect(cards('TODO')[0]).toHaveAccessibleName(/Story Points: 5/)
+    expect(screen.queryByText(/Ann/)).not.toBeInTheDocument()
+  })
+
   it('loads the next page of one column from its own cursor', async () => {
     serveColumns({
       TODO: (request) =>
@@ -312,7 +333,14 @@ describe('QueryBoard', () => {
 
     const renderSelectBoard = () =>
       render(
-        <QueryBoard columns={columns} filter={BASE_FILTER} fulltext="" sort={[]} aggregates={[]} />,
+        <QueryBoard
+          columns={columns}
+          filter={BASE_FILTER}
+          fulltext=""
+          sort={[]}
+          aggregates={[]}
+          fields={[]}
+        />,
       )
 
     it('has no column for values outside the options when there are none', async () => {
@@ -441,7 +469,14 @@ describe('QueryBoard', () => {
 
     const renderColumns = (columns: BoardColumn[]) =>
       render(
-        <QueryBoard columns={columns} filter={BASE_FILTER} fulltext="" sort={[]} aggregates={[]} />,
+        <QueryBoard
+          columns={columns}
+          filter={BASE_FILTER}
+          fulltext=""
+          sort={[]}
+          aggregates={[]}
+          fields={[]}
+        />,
       )
 
     const ids = (name: string) => cards(name).map((c) => c.getAttribute('data-block-id'))

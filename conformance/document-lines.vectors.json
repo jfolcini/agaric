@@ -553,6 +553,35 @@
       "lineIds": [
         "01J00000000000000000000000",
         null,
+        null,
+        null,
+        null,
+        "01J00000000000000000000001",
+        null
+      ],
+      "name": "9: a name beyond a to z is a property line in the space that has it, else text",
+      "text": "a\n\\Größe:: 6\nLänge:: 7\n  Größe:: 5\n\nLänge:: 8\n",
+      "tree": [
+        {
+          "content": "a\nGröße:: 6\nLänge:: 7",
+          "depth": 0,
+          "id": "01J00000000000000000000000",
+          "properties": {
+            "Größe": "5"
+          }
+        },
+        {
+          "content": "Länge:: 8",
+          "depth": 0,
+          "id": "01J00000000000000000000001",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "lineIds": [
+        "01J00000000000000000000000",
+        null,
         "01J00000000000000000000001",
         null,
         "01J00000000000000000000002",
@@ -1186,7 +1215,8 @@
       ]
     }
   ],
-  "description": "#5691 — Edit as Markdown's Document dialect, one case per hard case of the line-split format: the tree, each block under its id, the text a page holding it is written as, and the id each line of that text carries; under `typed`, text typed with no blank line between blocks and the tree it reads as, ids aside; and under `pasted`, text pasted from outside and the tree a paste reads it as (#6190). Authored by `markdown_document_tests.rs` with CONFORMANCE_UPDATE=1; never hand-edit.",
+  "description": "#5691 — Edit as Markdown's Document dialect, one case per hard case of the line-split format: the tree, each block under its id, the text a page holding it is written as, and the id each line of that text carries; under `typed`, text typed with no blank line between blocks and the tree it reads as, ids aside; and under `pasted`, text pasted from outside and the tree a paste reads it as (#6190). The space has the property `names`. Authored by `markdown_document_tests.rs` with CONFORMANCE_UPDATE=1; never hand-edit.",
+  "names": ["Größe"],
   "pasted": [
     {
       "name": "D2: `-` and `*` make bulleted blocks and `1.` a numbered one; D4: `+` a plain child",
@@ -1237,6 +1267,20 @@
           "depth": 0,
           "properties": {
             "todo_state": "DONE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a name beyond a to z is read in either Unicode form, if the space has it",
+      "text": "- a\n  Größe:: 5\n  Länge:: 7\n",
+      "tree": [
+        {
+          "content": "a\nLänge:: 7",
+          "depth": 0,
+          "properties": {
+            "Größe": "5",
+            "listStyle": "bullet"
           }
         }
       ]

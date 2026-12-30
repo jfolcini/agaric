@@ -17,6 +17,7 @@
 use std::collections::HashMap;
 
 use agaric_engine::import::{self, ParseOutput, ParsedBlock};
+use agaric_store::property_names::PropertyNames;
 
 /// `new`, a page's render with the id of the block starting on each of its
 /// lines, written over `old`, the file as it stands with its own line ids:
@@ -29,19 +30,21 @@ use agaric_engine::import::{self, ParseOutput, ParsedBlock};
 /// it is written only once it or the front matter changed, and the render's
 /// front matter with it. Returns the text and its line ids. When the result
 /// would not read back as the render does, block for block, but for those kept
-/// by `base`, it is the render.
+/// by `base`, it is the render. `names` are those of the page's space.
 pub fn splice(
     old: &str,
     old_ids: &[Option<String>],
     base: Option<(&str, &[Option<String>])>,
     new: &str,
     new_ids: &[Option<String>],
+    names: &PropertyNames,
 ) -> (String, Vec<Option<String>>) {
     let rendered = || (new.to_owned(), new_ids.to_vec());
-    let (Some(old), Some(new)) = (Laid::of(old, old_ids), Laid::of(new, new_ids)) else {
+    let (Some(old), Some(new)) = (Laid::of(old, old_ids, names), Laid::of(new, new_ids, names))
+    else {
         return rendered();
     };
-    let base = base.and_then(|(text, ids)| Laid::of(text, ids));
+    let base = base.and_then(|(text, ids)| Laid::of(text, ids, names));
     let base_by_id = base.as_ref().map_or_else(HashMap::new, Laid::by_id);
     // Whether the render of `segment`, a block of `new`, is what `base` held.
     let unchanged = |segment: &Segment| {
@@ -102,7 +105,7 @@ pub fn splice(
     if crlf {
         text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     }
-    match Laid::of(&text, &ids) {
+    match Laid::of(&text, &ids, names) {
         Some(written) if written.reads_as(&new, front_unchanged, in_front, &unchanged) => {
             (text, ids)
         }
@@ -133,12 +136,12 @@ struct Segment {
 impl<'a> Laid<'a> {
     /// `None` when the ids are not one per line or a block has no line, so
     /// nothing can be kept from the text.
-    fn of(text: &'a str, line_ids: &[Option<String>]) -> Option<Self> {
+    fn of(text: &'a str, line_ids: &[Option<String>], names: &PropertyNames) -> Option<Self> {
         let lines: Vec<&str> = text.split('\n').collect();
         if line_ids.len() != lines.len() {
             return None;
         }
-        let mut parsed = import::parse_document_outline(text);
+        let mut parsed = import::parse_document_outline_of(text, names);
         let starts: Vec<usize> = parsed
             .blocks
             .iter()

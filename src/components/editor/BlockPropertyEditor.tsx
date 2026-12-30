@@ -16,6 +16,8 @@ import { type RefPage, RefPageList } from '@/components/properties/RefPageList'
 import { useReferenceClasses } from '@/components/properties/use-reference-classes'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { usePropertyKeysCache } from '@/hooks/usePropertyKeysCache'
+import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -23,7 +25,7 @@ import { formatDatetimeForDisplay, isCanonicalDatetime } from '@/lib/datetime-va
 import type { UiCopy } from '@/lib/i18n'
 import {
   foldPropertyKey,
-  isInlinePropertyKey,
+  knownPropertyKey,
   knownSpelling,
   typedPropertyKey,
 } from '@/lib/inline-property-parse'
@@ -340,10 +342,19 @@ export function BlockPropertyEditor({
   useEffect(() => {
     if (editingKey) renamedRef.current = null
   }, [editingKey])
+  const { data: declared = [] } = useSpacePropertyDefList(editingKey !== null)
+  const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  const held = usePropertyKeysCache(editingKey !== null ? currentSpaceId : null)
   /** Why the name typed for a key is none, if it is none. */
   const refusedName = (text: string): UiCopy | null => {
     const name = typedPropertyKey(text)
-    return name === '' || isInlinePropertyKey(name) ? null : t('propertiesView.keySigns')
+    if (name === '') return null
+    const inUse = [
+      ...(editingKey ? [editingKey.oldKey] : []),
+      ...declared.map((d) => d.key),
+      ...held,
+    ]
+    return knownPropertyKey(name, inUse) === null ? t('propertiesView.keySigns') : null
   }
 
   /**
@@ -353,10 +364,11 @@ export function BlockPropertyEditor({
   const keyNamed = async (typed: string, oldKey: string): Promise<string> => {
     if (spaceId === null || foldPropertyKey(typed) === foldPropertyKey(oldKey)) return typed
     const defs = await listAllPropertyDefs(spaceId)
-    return knownSpelling(
+    const spelled = knownSpelling(
       typed,
       defs.map((def) => def.key),
     )
+    return knownPropertyKey(spelled, held) ?? spelled
   }
 
   const renameKey = (text: string): Promise<UiCopy | null> =>

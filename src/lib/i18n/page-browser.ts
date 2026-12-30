@@ -326,6 +326,8 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.summaryLastEditedRange': 'edited {{start}}…{{end}}',
   'pageBrowser.filter.summarySpace': 'this space',
   'pageBrowser.filter.summaryPriority': 'priority {{priority}}',
+  'pageBrowser.filter.summaryPriorityExclude': 'priority not: {{values}}',
+  'pageBrowser.filter.summaryPriorityNone': 'none',
   'pageBrowser.filter.summaryUnknown': 'filter',
 
   // A11y: live-region announcements + facet descriptions
@@ -455,13 +457,15 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.summaryScheduledPrefix': 'scheduled',
 
   // Translators: Date filter chip text. {{prefix}} = "due" or "scheduled" (the two words above);
-  // {{date}}, {{from}}, {{to}} = dates as YYYY-MM-DD. Keep the symbols < > ≤ ≥ = and the "…" range.
+  // {{date}}, {{from}}, {{to}} = dates as YYYY-MM-DD; {{word}} = a day by name ("this week"). Keep
+  // the symbols < > ≤ ≥ = and the "…" range.
   'pageBrowser.filter.summaryDateIsNull': '{{prefix}} unset',
   'pageBrowser.filter.summaryDateBefore': '{{prefix}} < {{date}}',
   'pageBrowser.filter.summaryDateAfter': '{{prefix}} > {{date}}',
   'pageBrowser.filter.summaryDateOnOrBefore': '{{prefix}} ≤ {{date}}',
   'pageBrowser.filter.summaryDateOnOrAfter': '{{prefix}} ≥ {{date}}',
   'pageBrowser.filter.summaryDateOn': '{{prefix}} = {{date}}',
+  'pageBrowser.filter.summaryDateWord': '{{prefix}}: {{word}}',
   'pageBrowser.filter.summaryDateBetween': '{{prefix}} {{from}}…{{to}}',
 
   // Translators: Created filter chip text, lowercase. {{date}}, {{after}}, {{before}} = dates as

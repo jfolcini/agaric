@@ -581,8 +581,8 @@ async fn ingest_accepts_valid_set_property() {
 }
 
 /// A hash-valid remote SetProperty with an INVALID key (special chars,
-/// outside the `[A-Za-z0-9_-]` alphabet `validate_set_property` enforces)
-/// must be REJECTED — mirrors the local `validate_set_property` reject.
+/// outside the alphabet `validate_set_property` enforces) must be REJECTED —
+/// mirrors the local `validate_set_property` reject.
 #[tokio::test]
 async fn ingest_rejects_set_property_invalid_key() {
     let (pool, _dir) = test_pool().await;

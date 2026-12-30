@@ -126,17 +126,36 @@ export interface SearchSeed {
   priority?: string
   due?: string | number
   scheduled?: string | number
-  props?: Record<string, string>
+  /** By key: text, a number, or the value itself where it is of another type. */
+  props?: Record<string, string | number | { value_date: string }>
   tagIds?: string[]
 }
 
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+let idsMade = 0
+
 /**
- * Create each block through the mock IPC; returns their ids in order. Then settles the
- * backend, so the real one has indexed them before the first search.
+ * `count` new block ids that sort in this order. The backend's own are random within a
+ * millisecond, so two blocks of one batch could list the wrong way round.
+ */
+export function orderedIds(count: number): string[] {
+  let time = ''
+  for (let ms = Date.now(); time.length < 10; ms = Math.floor(ms / 32)) {
+    time = CROCKFORD.charAt(ms % 32) + time
+  }
+  return Array.from({ length: count }, () => time + String(++idsMade).padStart(16, '0'))
+}
+
+/**
+ * Create the blocks in one write, a cache rebuild for each being most of a long seed's time;
+ * returns their ids in order. Then settles the backend, so the real one has indexed them before
+ * the first search.
  */
 export async function seedSearchBlocks(page: Page, seeds: SearchSeed[]): Promise<string[]> {
-  const created = await page.evaluate(
-    async ({ list, spaceId }) => {
+  if (seeds.length === 0) return []
+  const created = orderedIds(seeds.length)
+  await page.evaluate(
+    async ({ list, ids }) => {
       const { invoke } = (
         window as unknown as {
           __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
@@ -148,31 +167,40 @@ export async function seedSearchBlocks(page: Page, seeds: SearchSeed[]): Promise
         t.setDate(t.getDate() + d)
         return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
       }
-      const ids: string[] = []
-      for (const s of list) {
-        const { id } = (await invoke('create_block', {
+      await invoke('create_blocks_batch', {
+        specs: list.map((s, i) => ({
+          blockId: ids[i],
           blockType: 'content',
           content: s.content,
           parentId: s.parentId ?? '00000000000000000000PAGE04',
-          index: null,
-          scope: { kind: 'active', space_id: spaceId },
-          blockId: null,
-        })) as { id: string }
-        if (s.todo) await invoke('set_todo_state', { blockId: id, state: s.todo })
-        if (s.priority) await invoke('set_priority', { blockId: id, level: s.priority })
-        if (s.due !== undefined) await invoke('set_due_date', { blockId: id, date: isoDate(s.due) })
-        if (s.scheduled !== undefined) {
-          await invoke('set_scheduled_date', { blockId: id, date: isoDate(s.scheduled) })
-        }
-        for (const [key, value] of Object.entries(s.props ?? {})) {
-          await invoke('set_property', { blockId: id, key, value: { value_text: value } })
-        }
-        for (const tagId of s.tagIds ?? []) await invoke('add_tag', { blockId: id, tagId })
-        ids.push(id)
+          position: null,
+          properties: {
+            ...(s.priority && { priority: s.priority }),
+            ...(s.due !== undefined && { due_date: isoDate(s.due) }),
+            ...(s.scheduled !== undefined && { scheduled_date: isoDate(s.scheduled) }),
+          },
+          typedProperties: Object.fromEntries(
+            Object.entries(s.props ?? {}).map(([key, value]) => [
+              key,
+              typeof value === 'string'
+                ? { value_text: value }
+                : typeof value === 'number'
+                  ? { value_num: value }
+                  : value,
+            ]),
+          ),
+        })),
+      })
+      // A state set as the app sets it, which stamps when the task was made and finished.
+      for (const state of new Set(list.flatMap(({ todo }) => todo ?? []))) {
+        const blockIds = ids.filter((_, i) => list[i]?.todo === state)
+        await invoke('set_todo_state_batch', { blockIds, state })
       }
-      return ids
+      for (const [i, { tagIds = [] }] of list.entries()) {
+        for (const tagId of tagIds) await invoke('add_tag', { blockId: ids[i], tagId })
+      }
     },
-    { list: seeds, spaceId: SEED_IDS.SPACE_PERSONAL },
+    { list: seeds, ids: created },
   )
   await settleBackend(page)
   return created

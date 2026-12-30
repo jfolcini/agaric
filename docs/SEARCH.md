@@ -34,6 +34,7 @@ The palette has no filter chips and no toggles.
   A row of Settings is one of the three when no more than two others match, and opens Settings at that row: `backup` finds *Settings › Daily snapshot*.
   A page or tag named exactly as you typed comes before them, so `Enter` opens the page, or lists what has the tag.
   Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
+- **Saved views**: a saved view of [Advanced query](features/query.md) is found by its name, below the commands, and `Enter` opens it.
 - **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`, `25.12.`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches. Among those alike, the pages you opened recently come first.
   The letters that match are marked in the title.
@@ -273,7 +274,7 @@ A range takes two numbers (`prop:rating=3..5`) or two dates (`prop:finished=2026
 `today` is a date read on the day the query runs, alone (`prop:finished=today`, `prop:review<=today`) or as an end of a range (`prop:review=today..2026-12-31`); `prop:when="today"` is the word, and so is `today` after `~=` or `^=`.
 A page name the space does not have matches nothing in the search box, and is an error in a query block.
 Task state, priority and dates have their own tokens (`state:`, `priority:`, `due:`, `scheduled:`).
-Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ.
+Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ, and so do the two Unicode forms of a letter such as `ö`.
 
 ### Glob matching
 
@@ -308,8 +309,8 @@ Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` d
 
 ### Behavioural error states
 
-- `path:[unclosed` → `InvalidGlob: unbalanced bracket`.
-- `path:{a,{b,c}}` → `InvalidGlob: brace nesting not supported`.
+- `path:[unclosed` → `unbalanced bracket`.
+- `path:{a,{b,c}}` → `brace nesting not supported`.
 - `tag:` (no value) → `tag: value required`.
 - `foo:bar` (unknown prefix) → `unknown filter key 'foo:'`.
 - `due:tomorrowish` → `unknown date 'tomorrowish'`.

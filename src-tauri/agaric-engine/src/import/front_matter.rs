@@ -16,6 +16,7 @@ use agaric_core::text_utils::strip_yaml_quotes;
 /// so is one whose text names no key.
 pub(super) fn strip_frontmatter<'a>(
     normalized: &'a str,
+    names: &PropertyNames,
     frontmatter: &mut Vec<(String, String)>,
     list_items: &mut std::collections::HashMap<String, Vec<String>>,
     text: &mut Vec<String>,
@@ -31,8 +32,8 @@ pub(super) fn strip_frontmatter<'a>(
                        text: &mut Vec<String>,
                        warnings: &mut Vec<String>|
      -> Option<usize> {
-        let (yaml, consumed) = foreign_front_matter_fence(slice, true)?;
-        let (pairs, unread) = parse_frontmatter(yaml, list_items, warnings);
+        let (yaml, consumed) = foreign_front_matter_fence(slice, true, names)?;
+        let (pairs, unread) = parse_frontmatter(yaml, names, list_items, warnings);
         frontmatter.extend(pairs);
         text.extend(unread);
         Some(consumed)
@@ -118,10 +119,14 @@ pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
 /// unread and none names a key. A name with spaces may be the start of a
 /// sentence, so it counts as a key only when every line is read and
 /// `spaced_names` says so: a paste, which drops front matter, does not.
-pub fn foreign_front_matter_fence(slice: &str, spaced_names: bool) -> Option<(&str, usize)> {
+pub fn foreign_front_matter_fence<'a>(
+    slice: &'a str,
+    spaced_names: bool,
+    names: &PropertyNames,
+) -> Option<(&'a str, usize)> {
     let (yaml, len) = front_matter_fence(slice)?;
     let (mut list_items, mut warnings) = (std::collections::HashMap::new(), Vec::new());
-    let scan = scan_frontmatter(yaml, &mut list_items, &mut warnings, true);
+    let scan = scan_frontmatter(yaml, names, &mut list_items, &mut warnings, true);
     let all_read = scan.unread.is_none() && (spaced_names || !scan.named_with_spaces);
     (scan.named_a_key || all_read).then_some((yaml, len))
 }
@@ -303,6 +308,7 @@ pub(super) struct FrontmatterScan<'a> {
     named_with_spaces: bool,
     /// A file's front matter, which reads the [`FILE_KEYS`].
     file: bool,
+    names: &'a PropertyNames,
 }
 
 impl<'a> FrontmatterScan<'a> {
@@ -310,6 +316,7 @@ impl<'a> FrontmatterScan<'a> {
         list_items: &'a mut std::collections::HashMap<String, Vec<String>>,
         warnings: &'a mut Vec<String>,
         file: bool,
+        names: &'a PropertyNames,
     ) -> Self {
         Self {
             pairs: Vec::new(),
@@ -326,6 +333,7 @@ impl<'a> FrontmatterScan<'a> {
             named_a_key: false,
             named_with_spaces: false,
             file,
+            names,
         }
     }
 
@@ -465,10 +473,10 @@ impl<'a> FrontmatterScan<'a> {
             "tag" => "tags",
             key => key,
         };
-        if !is_property_key(key) {
+        let Some(key) = self.names.key(key) else {
             self.keep_as_text(line, raw, UNREADABLE_NAME);
             return;
-        }
+        };
         self.named_a_key |= !spaced;
         self.named_with_spaces |= spaced;
         if is_reserved_line_key(key) && !(self.file && file_reads(key, true)) {
@@ -585,10 +593,11 @@ fn is_sequence_item(line: &str) -> bool {
 /// keep the FIRST value, warn, and keep the others as text.
 pub(super) fn parse_frontmatter(
     yaml: &str,
+    names: &PropertyNames,
     list_items: &mut std::collections::HashMap<String, Vec<String>>,
     warnings: &mut Vec<String>,
 ) -> (Vec<(String, String)>, Vec<String>) {
-    let scan = scan_frontmatter(yaml, list_items, warnings, true);
+    let scan = scan_frontmatter(yaml, names, list_items, warnings, true);
     (scan.pairs, scan.text)
 }
 
@@ -597,11 +606,12 @@ pub(super) fn parse_frontmatter(
 /// front matter, a buffer's otherwise.
 pub(super) fn scan_frontmatter<'a>(
     yaml: &str,
+    names: &'a PropertyNames,
     list_items: &'a mut std::collections::HashMap<String, Vec<String>>,
     warnings: &'a mut Vec<String>,
     file: bool,
 ) -> FrontmatterScan<'a> {
-    let mut scan = FrontmatterScan::new(list_items, warnings, file);
+    let mut scan = FrontmatterScan::new(list_items, warnings, file, names);
     for (index, raw) in yaml.lines().enumerate() {
         scan.line = index;
         if scan.absorb_block_scalar_line(raw) {

@@ -272,7 +272,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     await user.type(screen.getByLabelText('Value'), 'done')
     await user.click(screen.getByRole('button', { name: 'Add' }))
 
@@ -291,7 +291,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     await user.selectOptions(screen.getByLabelText('Comparison'), 'Ne')
     await user.type(screen.getByLabelText('Value'), 'done')
     await user.click(screen.getByRole('button', { name: 'Add' }))
@@ -312,7 +312,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     await user.selectOptions(screen.getByLabelText('Comparison'), 'Exists')
     // Value input is gone for Exists.
     expect(screen.queryByLabelText('Value')).not.toBeInTheDocument()
@@ -336,7 +336,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     await user.selectOptions(screen.getByLabelText('Comparison'), 'NotExists')
     expect(screen.queryByLabelText('Value')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add' }))
@@ -402,7 +402,7 @@ describe('AddFilterPopover', () => {
     await user.type(screen.getByLabelText('Value'), 'done')
     expect(apply).toBeDisabled()
 
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     expect(apply).toBeEnabled()
   })
 
@@ -413,7 +413,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     const apply = screen.getByRole('button', { name: 'Add' })
     // Default op is Eq → value still required.
     expect(apply).toBeDisabled()
@@ -428,7 +428,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await pickKey(user, 'status')
+    await pickKey(user, 'Status')
     await user.type(screen.getByLabelText('Value'), ' done {Enter}')
 
     expect(onAddFilter).toHaveBeenCalledWith({
@@ -683,7 +683,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'estimate')
+      await pickKey(user, 'Estimate')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -716,7 +716,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'status')
+      await pickKey(user, 'Status')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       const expectedOps = ['Eq', 'Ne', 'Contains', 'StartsWith', 'Exists', 'NotExists']
@@ -729,7 +729,7 @@ describe('AddFilterPopover', () => {
       expect(select.querySelector('option[value="Gte"]')).toBeNull()
 
       // A name only blocks hold, with no definition, behaves identically.
-      await pickKey(user, 'loose')
+      await pickKey(user, 'Loose')
       await waitFor(() => {
         expect(Array.from(select.options).map((o) => o.value)).toEqual(expectedOps)
       })
@@ -745,7 +745,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'deadline')
+      await pickKey(user, 'Deadline')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toContain('Lte'))
@@ -779,7 +779,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'owner')
+      await pickKey(user, 'Owner')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -828,7 +828,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'status')
+      await pickKey(user, 'Status')
 
       // Pick a Text-ONLY operator.
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
@@ -840,7 +840,7 @@ describe('AddFilterPopover', () => {
 
       // Now retype the key as a `number`-declared one. `Contains` is not in the
       // Num tier, so it must not survive.
-      await pickKey(user, 'estimate')
+      await pickKey(user, 'Estimate')
       await waitFor(() => {
         expect(Array.from(select.options).map((o) => o.value)).toEqual([
           'Eq',
@@ -886,7 +886,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'estimate')
+      await pickKey(user, 'Estimate')
 
       // A DECLARED number key: numeric value control, and a complete operand.
       await waitFor(() => {
@@ -896,7 +896,7 @@ describe('AddFilterPopover', () => {
       expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 
       // Retype it as a DECLARED date key — another tier, another control.
-      await pickKey(user, 'deadline')
+      await pickKey(user, 'Deadline')
       await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Value' })).toHaveTextContent(
           t('taskRow.menuPickDate'),
@@ -919,7 +919,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'archived')
+      await pickKey(user, 'Archived')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -950,7 +950,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'estimate')
+      await pickKey(user, 'Estimate')
 
       await waitFor(() => {
         expect(screen.getByLabelText('Value')).toHaveAttribute('type', 'number')
@@ -980,7 +980,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'archived')
+      await pickKey(user, 'Archived')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -1000,7 +1000,7 @@ describe('AddFilterPopover', () => {
       // Empty state: key untyped, default Eq/Text.
       expect(await axe(document.body)).toHaveNoViolations()
 
-      await pickKey(user, 'estimate')
+      await pickKey(user, 'Estimate')
       await waitFor(() => {
         const select = screen.getByLabelText('Comparison') as HTMLSelectElement
         expect(Array.from(select.options).map((o) => o.value)).toContain('Lt')
@@ -1025,7 +1025,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await pickKey(user, 'owner')
+      await pickKey(user, 'Owner')
       // The rejected load recovers to the picker's empty state without crashing.
       await screen.findByText('No matching pages')
       expect(await axe(document.body)).toHaveNoViolations()
@@ -1220,7 +1220,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText(row))
       if (by.type === 'Property') {
         expect(screen.queryByText('Apply it')).not.toBeInTheDocument()
-        await pickKey(user, 'author')
+        await pickKey(user, 'Author')
       }
       await user.click(await screen.findByText('Apply it'))
       expect(onAddFilter).toHaveBeenCalledWith({ type: 'Related', by, matcher })
