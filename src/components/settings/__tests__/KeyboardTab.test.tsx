@@ -563,6 +563,7 @@ describe('KeyboardTab', () => {
     await user.type(input, 'Strg+Bild auf')
     await user.click(screen.getByTestId('quick-capture-shortcut-save'))
     await waitFor(() => expect(loadQuickCaptureShortcut()).toBe('Ctrl+PageUp'))
+    expect(await screen.findByText('Strg+Bild auf')).toBeInTheDocument()
   })
 
   it('shows format hint below the input while editing', async () => {

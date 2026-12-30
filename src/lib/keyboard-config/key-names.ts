@@ -31,10 +31,10 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
 const renameKeys = (keys: string, rename: (name: string) => string): string =>
   keys.replace(/[^\s+/](?:[^+/]*[^\s+/])?/g, rename)
 
-/** A binding, or one key of it, in the app's language. */
+/** A binding, or one key of it, in the app's language; an accelerator's `PageUp` is `Page Up`. */
 export function localKeys(keys: string, t: TFunction): string {
   return renameKeys(keys, (name) => {
-    const key = KEY_NAMES[name]
+    const key = KEY_NAMES[name] ?? KEY_NAMES[name.replace(/(?<=[a-z])(?=[A-Z])/, ' ')]
     return key === undefined ? name : t(key)
   })
 }
