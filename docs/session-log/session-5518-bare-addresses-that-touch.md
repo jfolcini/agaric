@@ -7,7 +7,7 @@
 - Where the arrow had moved nothing, it still set the plain editor's caret, which made that editor forget the address typed (seed -1054363961).
 - Where the arrow had left the address, the revealing editor changed the link, and the test took that for an edit of the key's own. It pressed the key in the plain editor, which does not move a caret there (seeds -1071734096 and -1071446576).
 
-So the lost link that the seeds report is the right outcome: `hxttps://a.io` is no address. The three cases stand beside the property, red before.
+So the lost link that the seeds report is the right outcome: `hxttps://a.io` is no address. The three cases stand beside the property, red before. #8111 came first with the second of the two; its version still fails the first case.
 
 **The app's fault, next to it.** The property cannot show it, as both its editors do the same; `external-link.test.ts` does.
 

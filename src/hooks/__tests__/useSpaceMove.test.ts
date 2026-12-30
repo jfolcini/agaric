@@ -81,8 +81,7 @@ describe('useSpaceMove', () => {
 
     const { result } = renderHook(() => useSpaceMove())
     const moving = result.current.requestMove({ ...request, onMoved: () => {} })
-    // The pages can be gone from the view before the move is answered.
-    for (let i = 0; i < 100 && allUndoHolds().length === 0; i++) await Promise.resolve()
+    // From the press on: the preview has yet to answer.
     expect(allUndoHolds()).toHaveLength(1)
     expect(newestInView('undo')).toBe('PAGE2')
     await act(() => allUndoHolds()[0])

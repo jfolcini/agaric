@@ -22,8 +22,10 @@ export const DIALOG_CONTENT_BASE =
 // own muted text. A closed scrim takes no taps while it fades out, so a tap
 // meant for the view below reaches it; `!` beats the `pointer-events: auto`
 // Radix sets on the overlay inline.
+// It leaves with its dialog, at the same pace: asked for again between the two,
+// the dialog would get a new scrim above it and take no press.
 export const OVERLAY_SCRIM_CLASS =
-  'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:!pointer-events-none data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/20 dark:bg-black/70'
+  'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:!pointer-events-none data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 duration-moderate bg-black/20 dark:bg-black/70'
 
 // Radix ScrollArea's Viewport wraps its children in an inner
 // `<div style="min-width:100%; display:table">`. `display:table` shrink-wraps

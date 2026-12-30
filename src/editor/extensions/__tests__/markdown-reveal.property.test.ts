@@ -275,7 +275,7 @@ function apply(revealing: Editor, plain: Editor, op: Op): void {
   // A bare URL's exit at the block end is an edit the plain editor's own key makes too.
   if (!revealing.state.doc.eq(before.doc) && pressKey(plain, op.key)) return
   // Otherwise the arrow moved only the caret, or its side of a marker: copy that. Leaving an address
-  // just typed links it, in both.
+  // links one just typed, and takes the link off words that are none any more, in both editors.
   copyCaret(revealing, plain)
 }
 
