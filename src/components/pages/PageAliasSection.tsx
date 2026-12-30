@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -5,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { Input } from '@/components/ui/input'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 
 export interface PageAliasSectionProps {
   aliases: string[]
@@ -17,6 +19,8 @@ export interface PageAliasSectionProps {
   /** Adds what is typed first. */
   onStopEditing: () => void
   onCancelEditing: () => void
+  /** Takes the focus as editing ends with no alias, which leaves no *Edit*. */
+  returnFocusRef: React.RefObject<HTMLElement | null>
 }
 
 export function PageAliasSection({
@@ -29,9 +33,12 @@ export function PageAliasSection({
   onStartEditing,
   onStopEditing,
   onCancelEditing,
+  returnFocusRef,
 }: PageAliasSectionProps) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
+  const editRef = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
 
   // It mounts only when the user asks to add an alias, and the kebab row or
   // Edit button that asked is gone by then. Focused in an effect, not with
@@ -39,7 +46,10 @@ export function PageAliasSection({
   // holds during the commit that mounts this input, and takes the focus back.
   useEffect(() => {
     if (editingAliases) inputRef.current?.focus()
-  }, [editingAliases])
+    else if (wasEditing.current && focusIsFree())
+      (editRef.current ?? returnFocusRef.current)?.focus()
+    wasEditing.current = editingAliases
+  }, [editingAliases, returnFocusRef])
 
   if (aliases.length === 0 && !editingAliases) return null
 
@@ -94,6 +104,7 @@ export function PageAliasSection({
         </form>
       ) : (
         <Button
+          ref={editRef}
           variant="ghost"
           size="xs"
           className="gap-1 text-muted-foreground"

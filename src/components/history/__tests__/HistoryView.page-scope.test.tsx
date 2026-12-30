@@ -156,7 +156,7 @@ describe('HistoryView scoped to a page', () => {
     render(<HistoryView />)
     await screen.findByText('alpha edit')
 
-    await user.click(screen.getByRole('button', { name: t('history.restoreToHereLabel') }))
+    await user.click(screen.getByRole('button', { name: /^Go back to here / }))
     await user.click(screen.getByRole('button', { name: t('history.restoreButton') }))
 
     await waitFor(() => {

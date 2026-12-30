@@ -430,7 +430,7 @@ export function LinkedReferences({
                 // APG composite alternative: aria-activedescendant on the
                 // focusable container + aria-current on the active row.
                 aria-activedescendant={focusedBlockId ? linkedRowDomId(focusedBlockId) : undefined}
-                className="linked-references-list focus-ring-visible"
+                className="linked-references-list focus-ring-visible aria-[activedescendant]:focus-visible:outline-none"
               >
                 <BacklinkGroupRenderer
                   groups={groups}

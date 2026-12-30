@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -18,7 +18,7 @@ const ORPHAN: PageFilterWithKey = { type: 'Orphan', _addId: 2 }
 function renderFilters(props: Partial<PageFiltersProps> = {}) {
   const calls = { onAddFilter: vi.fn(), onRemoveFilter: vi.fn(), onClearAll: vi.fn() }
   const view = render(
-    <PageFilters place="body" hasPages filters={[JOURNAL]} {...calls} {...props} />,
+    <PageFilters place="body" hasPages loading={false} filters={[JOURNAL]} {...calls} {...props} />,
   )
   return { ...view, ...calls }
 }
@@ -44,13 +44,16 @@ describe('PageFilters', () => {
     expect(renderFilters({ place: 'header' }).container).toBeEmptyDOMElement()
   })
 
-  it('off a phone is absent without a page and without a filter', () => {
+  it('off a phone is absent without a page and without a filter, but stays while the list reloads', () => {
     device.touch = false
     const none = renderFilters({ hasPages: false, filters: [] })
     expect(none.container).toBeEmptyDOMElement()
     none.unmount()
     renderFilters({ hasPages: false })
     expect(pills()).toEqual(['Exclude journal pages'])
+    cleanup()
+    renderFilters({ hasPages: false, loading: true, filters: [] })
+    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
   })
 
   // The list is empty while it reloads after the last filter went.
@@ -62,9 +65,11 @@ describe('PageFilters', () => {
       onRemoveFilter: vi.fn(),
       onClearAll: vi.fn(),
     }
-    const { rerender } = render(<PageFilters {...props} hasPages filters={[STUB]} />)
+    const { rerender } = render(
+      <PageFilters {...props} hasPages loading={false} filters={[STUB]} />,
+    )
     await user.click(screen.getByRole('button', { name: 'Filters, 1 active' }))
-    rerender(<PageFilters {...props} hasPages={false} filters={[]} />)
+    rerender(<PageFilters {...props} hasPages={false} loading filters={[]} />)
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
   })
 

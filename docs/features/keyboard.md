@@ -52,6 +52,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it; at the end of a block whose sub-items show, add the first of them (fold it, or `Shift+Tab` after, for a block at its own level) |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
+| `Alt+F10` | Go to the bubble over the selected text, else to the formatting bar; `Escape` goes back to the text |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
 | `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position, also over a shorter line on the way. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below; so do `Ctrl+←` / `Ctrl+→` (`Option` on macOS), which move by word |
 | `Page Up` / `Page Down` | Scroll a page, the caret going along |
@@ -232,6 +233,7 @@ The global shortcuts follow Obsidian's.
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
 | `Space` | Toggle selection on the focused row (Pages, Trash, History) |
+| `Shift+F10` or the Menu key | Open the menu of the row the arrow keys are on (Pages view) |
 | `Enter` | Revert the selected entries, asking first (History view) |
 | `Shift+Click` | Select from the row picked last to this one, in place of what was selected |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |

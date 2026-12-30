@@ -226,6 +226,24 @@ describe('TabBar', () => {
       expect(useTabsStore.getState().tabs[0]?.label).toBe('Page 1')
     })
 
+    it('gives the focus to the tab now shown, though its place is that of the closed one', async () => {
+      useNavigationStore.setState({ currentView: 'page-editor' })
+      useTabsStore.setState({
+        tabs: ['P1', 'P2', 'P3'].map((id) => ({
+          id,
+          pageStack: [{ pageId: id, title: id }],
+          label: id,
+        })),
+        activeTabIndex: 1,
+      })
+      const user = userEvent.setup()
+      render(<TabBar />)
+
+      screen.getByRole('tab', { name: 'P2' }).focus()
+      await user.keyboard('{Delete}')
+      expect(screen.getByRole('tab', { name: 'P3' })).toHaveFocus()
+    })
+
     // The `closeTabOnFocus` binding is `Delete / Backspace`. The Delete
     // alternative is covered above; this pins the Backspace alternative so the
     // catalog's second key never silently rots.
