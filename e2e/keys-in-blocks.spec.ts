@@ -4,9 +4,11 @@ import type { Page } from '@playwright/test'
 
 import {
   activeSuggestionPopup,
+  answerHeld,
   caretSettled,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   openPage,
   openPageInNewTab,
@@ -652,6 +654,26 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await expectStored(page, pageId, ['one', 'two'])
     })
   }
+
+  test('the line a look inside made is off the page before the backend has answered', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await expect(page.locator('.ProseMirror-focused')).toBeVisible()
+    const lines = page.getByTestId('sortable-block')
+    await expect(lines).toHaveCount(1)
+    await holdAnswer(page, 'undo_ops')
+    await page.getByRole('button', { name: 'Exit zoom' }).first().click()
+    await expect(lines).toHaveText(['one', 'two'])
+    await answerHeld(page)
+    await expectStored(page, pageId, ['one', 'two'])
+  })
 
   test('words erased from the first line of a look inside a line come back with one Ctrl+Z', async ({
     page,

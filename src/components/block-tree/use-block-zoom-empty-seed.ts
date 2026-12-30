@@ -35,6 +35,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { watchPressElsewhere } from '@/components/block-tree/watch-press-elsewhere'
 import { unwrap } from '@/lib/app-error'
+import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -44,7 +45,6 @@ import { getDragDescendants } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
-import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
@@ -69,6 +69,12 @@ function hasChildrenInState(blocks: FlatBlock[], zoomRootId: string): boolean {
   return getDragDescendants(blocks, zoomRootId).size > 0
 }
 
+/** The newest entry of the page's undo history. */
+function lastChange(pageStore: ReturnType<typeof usePageBlockStoreApi>): object | undefined {
+  const { rootParentId } = pageStore.getState()
+  return useUndoStore.getState().pages.get(rootParentId ?? '')?.undoStack[0]
+}
+
 /**
  * Runs the empty-zoom seed effect. Returns what removes a line left empty, a seed or not.
  */
@@ -83,13 +89,15 @@ export function useBlockZoomEmptySeed({
   const inFlightRootsRef = useRef(new Set<string>())
   /** Each zoom root's seed, as what deletes it if it was left empty. */
   const seedsRef = useRef(new Map<string, () => void>())
-  /** What takes each seed back, by its id. */
-  const takeBacksRef = useRef(
-    new Map<string, (options?: DeleteBlockOptions) => ReturnType<PageBlockState['remove']>>(),
-  )
+  /** What made each seed, and the page's last change before it. */
+  const madeRef = useRef(new Map<string, { refs: OpRef[]; before: object | undefined }>())
   const removeLeftEmpty: PageBlockState['remove'] = useCallback(
-    (id, options) =>
-      takeBacksRef.current.get(id)?.(options) ?? pageStore.getState().remove(id, options),
+    (id, options) => {
+      const made = madeRef.current.get(id)
+      // Once something was written since, it can be in the seed.
+      const madeBy = made && made.before === lastChange(pageStore) ? made.refs : undefined
+      return pageStore.getState().remove(id, { ...options, madeBy })
+    },
     [pageStore],
   )
   const currentContextRef = useRef<{
@@ -180,25 +188,7 @@ export function useBlockZoomEmptySeed({
           blocks.splice(rootIdx + 1, 0, newBlock)
           return { blocks }
         })
-        // Taken back rather than deleted: with nothing else to undo, Ctrl+Z would bring back the
-        // line a delete took. Not once something was written since, which can be in it.
-        const page = current.rootParentId ?? ''
-        const lastChange = () => useUndoStore.getState().pages.get(page)?.undoStack[0]
-        const before = lastChange()
-        const takeBack = async (options: DeleteBlockOptions | undefined) => {
-          const typing = `edit:${result.id}`
-          const { discard } = useUndoStore.getState()
-          if (lastChange() !== before || !(await discard(page, typing, result.op_refs)))
-            return pageStore.getState().remove(result.id, options)
-          pageStore.setState((s) => ({ blocks: s.blocks.filter((b) => b.id !== result.id) }))
-          return []
-        }
-        // One at a time: the caret leaving the seed and the zoom ending can both ask for it.
-        let taking: ReturnType<typeof takeBack> | undefined
-        takeBacksRef.current.set(result.id, (options) => {
-          taking ??= takeBack(options).finally(() => (taking = undefined))
-          return taking
-        })
+        madeRef.current.set(result.id, { refs: result.op_refs, before: lastChange(pageStore) })
         const dropIfEmpty = async () => {
           for (const blockId of [result.id, zoomedBlockId]) {
             await deleteBlockIfLeakedEmpty({
