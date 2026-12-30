@@ -555,6 +555,8 @@ function EditableBlockInner({
       const caret = textPointAtClick(e.currentTarget, content, e.clientX, e.clientY)
       const data = draggedWords(e) ?? dropped
       flushSync(() => handleFocus(blockId, caret ?? undefined))
+      // A divider or a formula opens selected, and a paste would replace it.
+      if (!editor.state.selection.empty) editor.commands.createParagraphNear()
       editor.view.focus()
       pasteData(editor.view.dom, data)
     },

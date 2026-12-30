@@ -351,22 +351,29 @@ async function dragBefore(page: Page, from: { x: number; y: number }, word: stri
   await page.mouse.up()
 }
 
+/** Something to drag at the window's bottom left: outside the editor, it is another window to it. */
+const addDragSource = (page: Page, html: string, text: string): Promise<void> =>
+  page.evaluate(
+    (forms) => {
+      const source = Object.assign(document.createElement('div'), { draggable: true })
+      source.style.cssText = 'position:fixed;inset:auto auto 0 0;width:40px;height:40px;z-index:99'
+      source.addEventListener('dragstart', ({ dataTransfer }) => {
+        for (const [type, data] of forms) dataTransfer?.setData(type as string, data as string)
+      })
+      document.body.append(source)
+    },
+    [
+      ['text/html', html],
+      ['text/plain', text],
+    ],
+  )
+
 test.describe('Text dragged into a page is pasted where it is let go (#8047) @editor @pages', () => {
   for (const mode of ['block', 'page'] as const)
     test(`from another window, with its link, in ${mode} mode`, async ({ page }) => {
       const pageId = await writeAfter(page, mode, 'Read this today', 'Read ')
       if (mode === 'block') await blurEditors(page)
-      // Outside the editor, it is another window to it.
-      await page.evaluate(() => {
-        const source = Object.assign(document.createElement('div'), { draggable: true })
-        source.style.cssText =
-          'position:fixed;inset:auto auto 0 0;width:40px;height:40px;z-index:99'
-        source.addEventListener('dragstart', ({ dataTransfer }) => {
-          dataTransfer?.setData('text/html', '<a href="https://a.example/">the news</a>')
-          dataTransfer?.setData('text/plain', 'the news')
-        })
-        document.body.append(source)
-      })
+      await addDragSource(page, '<a href="https://a.example/">the news</a>', 'the news')
       const { height } = page.viewportSize() ?? { height: 0 }
 
       await dragBefore(page, { x: 20, y: height - 20 }, 'this')
@@ -375,6 +382,29 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
       await expect.poll(() => backendTexts(page, pageId)).toEqual([`Read ${link}this today`])
       await page.keyboard.type(' and ')
       await expect.poll(() => backendTexts(page, pageId)).toEqual([`Read ${link} and this today`])
+    })
+
+  for (const [what, content] of [
+    ['a divider', '---'],
+    ['a formula', '$$\nx^2\n$$'],
+  ] as const)
+    test(`on ${what}, which stays`, async ({ page }) => {
+      const { pageId, ids } = await seedPage(page, `Dropped on ${what}`, [
+        [0, content],
+        [0, 'after'],
+      ])
+      await openPageByTitle(page, `Dropped on ${what}`)
+      await addDragSource(page, '', 'dropped\n\ntoo')
+
+      await page
+        .locator('[draggable="true"]:not(main *)')
+        .last()
+        .dragTo(page.locator(`[data-testid="block-static"][data-block-id="${ids[0]}"]`))
+      await blurEditors(page)
+
+      await expect
+        .poll(() => backendTexts(page, pageId))
+        .toEqual([content, 'dropped', 'too', 'after'])
     })
 
   test('a word dragged out of the line being written moves to the line at rest', async ({
