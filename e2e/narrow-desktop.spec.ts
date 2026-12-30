@@ -79,6 +79,8 @@ test('Pages keeps search, count, sort, Saved views and New page on one row @page
     header.getByRole('button', { name: 'Saved views' }),
     header.getByRole('button', { name: 'New page', exact: true }),
   ]
+  // It takes its room once the pages are counted.
+  await expect(header.getByTestId('page-browser-count')).toHaveText(/\d/)
   const centre = (box: { y: number; height: number }) => box.y + box.height / 2
   let search: { x: number; y: number; width: number; height: number } | null = null
   let previousRight = -Infinity

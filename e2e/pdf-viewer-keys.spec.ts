@@ -261,7 +261,8 @@ test.describe('Closing the PDF reader keeps what was marked in it @attachments',
 
     await page.keyboard.press('Escape')
     await question(page).getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByRole('dialog')).toBeHidden()
+    // Not by its role, which the question over it takes away while the save goes on.
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0)
     const rows = await ipc<Array<{ filename: string }>>(page, 'list_attachments', {
       blockId: BLOCK_GS_1,
     })

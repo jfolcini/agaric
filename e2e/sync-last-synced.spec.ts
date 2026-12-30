@@ -40,6 +40,8 @@ test('the last synced time counts up in the sidebar and in Settings @sync @journ
     .getByRole('definition')
   await expect(cardLastSynced).toHaveText('--')
   await pauseClock(page)
+  // The jump to the pause starts the scheduled sync, whose channel is not the press's.
+  await expect(syncButton(page)).toHaveAttribute('aria-disabled', 'false')
 
   await keepSyncChannels(page)
   await syncButton(page).click()

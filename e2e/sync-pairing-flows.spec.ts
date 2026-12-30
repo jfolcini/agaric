@@ -149,6 +149,8 @@ async function openPairNewDevice(
   await page.getByRole('button', { name: /pair new device/i }).click()
   const dialog = activeDialog(page)
   await expect(dialog.getByText('Pair device')).toBeVisible()
+  // The code is this device's answer to the opening, which a clock stopped before it would cut off.
+  await expect(dialog.getByTestId('pairing-qr-code')).toBeVisible()
   return dialog
 }
 

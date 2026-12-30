@@ -216,6 +216,7 @@ export const syncHandlers = {
     // can pair against it afterwards. The mock's stand-in for that armed
     // marker is the answer still to come, so cancel must stop it too.
     clearTimeout(pendingPairing.timer)
+    pendingPairing.timer = undefined
   },
 
   start_sync: (args) => {

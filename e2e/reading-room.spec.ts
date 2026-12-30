@@ -144,8 +144,18 @@ test.describe('room above headings @editor @pages', () => {
     ])
     await openPageByTitle(page, TITLE)
     const item = (n: number) => page.locator(`li[data-block-id="${ids[n]}"]`)
-    // From the row above the heading to the row below it.
-    const pitch = async () => (await box(item(3))).y - (await box(item(1))).y
+    // From the row above the heading to the row below it, read at once: the page may still move.
+    const pitch = () =>
+      page.evaluate(
+        ([above, below]) => {
+          const top = (id: string) =>
+            document.querySelector(`li[data-block-id="${id}"]`)?.getBoundingClientRect().top ??
+            Number.NaN
+          return top(below) - top(above)
+        },
+        [ids[1] as string, ids[3] as string] as const,
+      )
+    await expect(item(3)).toBeVisible()
     const shown = await pitch()
     await item(ids.length - 1).scrollIntoViewIfNeeded()
     await expect(item(2)).toHaveAttribute('data-placeholder', '')
