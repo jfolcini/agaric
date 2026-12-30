@@ -146,7 +146,7 @@
          engine reading the older rule to make block-ref chips sit at a
          different height from every sibling chip, and the declaration was
          buying nothing to offset that. */
-  max-width: 20rem;
+  max-width: min(20rem, 100%);
 }
 /* The `…` marker for a clipped title.
    It CANNOT live on `.block-ref-chip` itself: that rule is `inline-flex`, and
@@ -180,6 +180,8 @@
    transient, so it has to sit below focus in weight, not just in thickness. */
 .ref-chip-anchor {
   outline: 1px solid color-mix(in oklab, var(--ring) 55%, transparent);
+  /* Drawn inside the chip: the row clips what lies outside its text. */
+  outline-offset: -1px;
 }
 @media (prefers-contrast: more) {
   /* Opaque and doubled so the hairline does not vanish for the users who asked
@@ -187,6 +189,7 @@
      opacity here is byte-for-byte what #5076 removed. */
   .ref-chip-anchor {
     outline: 2px solid currentColor;
+    outline-offset: -2px;
   }
 }
 

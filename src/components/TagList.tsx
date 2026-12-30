@@ -25,7 +25,7 @@ import { TagRowMenu } from '@/components/TagList/TagRowMenu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ViewListScrollArea } from '@/components/ui/scroll-area'
 import { SearchInput } from '@/components/ui/search-input'
 import {
   Select,
@@ -387,7 +387,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col space-y-4">
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -442,14 +442,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       >
         {() =>
           rows.length > 0 && (
-            <ScrollArea
-              className={listCardVariants()}
-              viewportRef={listRef}
-              // The cap lives on the viewport, the element that scrolls: a
-              // `max-height` on the Root leaves the viewport growing to its
-              // content, which renders every row (see PageBrowser).
-              viewportClassName="max-h-[calc(100dvh-200px)]"
-            >
+            <ViewListScrollArea className={listCardVariants()} viewportRef={listRef}>
               <ul className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
                 {virtualizer.getVirtualItems().map((virtualRow) => {
                   const { tag, depth, label } = rowAt(rows, virtualRow.index)
@@ -511,7 +504,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                   )
                 })}
               </ul>
-            </ScrollArea>
+            </ViewListScrollArea>
           )
         }
       </ListViewState>

@@ -31,7 +31,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import type { TFunction } from 'i18next'
 import type React from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
 import type { MoveToPageRequest } from '@/components/block-tree/MoveToPageDialog'
@@ -54,10 +54,11 @@ import { insertDivider } from '@/editor/page-mode/page-divider'
 import { blockDocJson } from '@/editor/page-mode/page-document'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { ALL_SLASH_COMMANDS } from '@/lib/slash-commands'
 import type { PageBlockState } from '@/stores/page-blocks'
 
-const BlockTablePicker = lazy(() =>
+const BlockTablePicker = lazyPart(() =>
   import('@/components/block-tree/BlockTablePicker').then((m) => ({
     default: m.BlockTablePicker,
   })),

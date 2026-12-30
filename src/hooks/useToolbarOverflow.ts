@@ -14,6 +14,7 @@
  *    `getBoundingClientRect`.
  *  - `items`: the flat ordered list of `ToolbarItem`s (buttons +
  *    separators).
+ *  - `overflowTriggerWidth` and `gap`: what the bar draws beside the items.
  *
  * Outputs:
  *  - `visible`: items that fit inline. Separators are auto-included
@@ -40,12 +41,8 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 /** Approximate width of the overflow trigger (`MoreHorizontal`) button. */
 export const OVERFLOW_TRIGGER_WIDTH_PX = 28
 
-/**
- * Reserve added to popover-trigger items (heading, code block) to absorb
- * width drift caused by the variable inner badge (level number /
- * Language label).
- */
-export const POPOVER_TRIGGER_VARIABLE_RESERVE_PX = 24
+/** The same button on touch, as tall and wide as a finger needs (`--touch-target`). */
+export const TOUCH_OVERFLOW_TRIGGER_WIDTH_PX = 44
 
 export interface ToolbarItemBase {
   /** Stable identifier — used as React key + sentinel data attribute. */
@@ -59,7 +56,6 @@ export interface ToolbarItemBase {
 export type ToolbarItem =
   | (ToolbarItemBase & {
       kind: 'button'
-      isPopoverTrigger?: boolean
       /** In the overflow menu whatever the width. */
       inMore?: boolean
     })
@@ -85,13 +81,15 @@ function readSentinelWidths(sentinel: HTMLElement): Map<string, number> {
 /**
  * Compute which items fit inside `containerWidth` after dropping the
  * lowest-priority items first. Separators are kept only when both
- * surrounding groups still have a visible button.
+ * surrounding groups still have a visible button. `gap` is the space between
+ * two items of the bar, its trigger included.
  */
 export function computeOverflow<T extends ToolbarItem>(
   items: readonly T[],
   containerWidth: number,
   itemWidths: Map<string, number>,
   overflowTriggerWidth: number,
+  gap = 0,
 ): UseToolbarOverflowResult<T> {
   const forced = new Set(
     items.flatMap((item) => (item.kind === 'button' && item.inMore === true ? [item.key] : [])),
@@ -102,13 +100,7 @@ export function computeOverflow<T extends ToolbarItem>(
   }
 
   // ── Helpers ───────────────────────────────────────────────────────
-  const widthOf = (item: T): number => {
-    const base = itemWidths.get(item.key) ?? 0
-    if (item.kind === 'button' && item.isPopoverTrigger) {
-      return base + POPOVER_TRIGGER_VARIABLE_RESERVE_PX
-    }
-    return base
-  }
+  const widthOf = (item: T): number => (itemWidths.get(item.key) ?? 0) + gap
 
   /** Count of kept (non-dropped) buttons across the whole list. */
   const countKeptButtons = (droppedKeys: Set<string>): number => {
@@ -153,7 +145,7 @@ export function computeOverflow<T extends ToolbarItem>(
 
   // First pass: do all items fit without an overflow trigger?
   const allButtonsKept = countKeptButtons(forced)
-  if (forced.size === 0 && totalKeptWidth(forced, allButtonsKept) <= containerWidth) {
+  if (forced.size === 0 && totalKeptWidth(forced, allButtonsKept) - gap <= containerWidth) {
     return { visible: items.slice(), overflowed: [] }
   }
 
@@ -214,6 +206,7 @@ export function useToolbarOverflow<T extends ToolbarItem>(
   sentinelRef: RefObject<HTMLElement | null>,
   items: readonly T[],
   overflowTriggerWidth: number = OVERFLOW_TRIGGER_WIDTH_PX,
+  gap = 0,
 ): UseToolbarOverflowResult<T> {
   const [containerWidth, setContainerWidth] = useState(0)
   const [itemWidths, setItemWidths] = useState<Map<string, number>>(() => new Map())
@@ -266,7 +259,7 @@ export function useToolbarOverflow<T extends ToolbarItem>(
   }, [items, sentinelRef])
 
   return useMemo(
-    () => computeOverflow(items, containerWidth, itemWidths, overflowTriggerWidth),
-    [items, containerWidth, itemWidths, overflowTriggerWidth],
+    () => computeOverflow(items, containerWidth, itemWidths, overflowTriggerWidth, gap),
+    [items, containerWidth, itemWidths, overflowTriggerWidth, gap],
   )
 }

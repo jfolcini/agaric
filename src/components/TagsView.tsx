@@ -21,7 +21,7 @@ export interface TagsViewProps {
 export function TagsView({ onTagClick }: TagsViewProps): ReactElement {
   const { t } = useTranslation()
   return (
-    <div className="mx-auto w-full max-w-list space-y-4">
+    <div className="mx-auto flex w-full max-w-list flex-1 flex-col space-y-4">
       <FeaturePageHeader title={t('sidebar.tags')} />
       <TagList onTagClick={onTagClick} />
     </div>

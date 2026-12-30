@@ -10,7 +10,7 @@ const Textarea = ({ ref, className, ...props }: React.ComponentProps<'textarea'>
     className={cn(
       'flex min-h-[80px] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm coarse:text-base shadow-xs transition-[color,box-shadow] outline-hidden placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 contrast-more:dark:bg-transparent',
       SHARED_INPUT_CLASSES,
-      'coarse:min-h-[120px]',
+      'coarse:min-h-[120px] coarse:resize-none',
       className,
     )}
     {...props}

@@ -213,7 +213,8 @@ test.describe('New page dialog (desktop) @pages @editor @mobile @search @setting
   test('what is typed in the palette opened over the new page goes there @mock-only', async ({
     page,
   }) => {
-    await setMockLatency(page, 150)
+    // Once the page's first line is being edited, Ctrl+K is its link instead.
+    await setMockLatency(page, 600)
     await page.keyboard.press('Control+n')
     await expect(titleInput(page)).toBeFocused()
     await page.keyboard.type('Weekend trip')
