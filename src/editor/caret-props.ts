@@ -7,7 +7,12 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
 import { onLineOfText } from '@/editor/click-caret'
-import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
+import {
+  caretRoom,
+  caretRoomBelow,
+  pinnedToolbarCover,
+  viewToolbarCover,
+} from '@/lib/toolbar-cover'
 
 /** The height of a press on `view`, moved onto the line of text nearest to it. */
 export function pressedLine(view: EditorView, event: MouseEvent): number {
@@ -48,7 +53,7 @@ export const CARET_PROPS = {
     right: 0,
     left: 0,
     get bottom() {
-      return pinnedToolbarCover() + caretRoom().threshold
+      return pinnedToolbarCover() + caretRoomBelow().threshold
     },
   },
   scrollMargin: {
@@ -58,7 +63,7 @@ export const CARET_PROPS = {
     right: 5,
     left: 5,
     get bottom() {
-      return pinnedToolbarCover() + caretRoom().margin
+      return pinnedToolbarCover() + caretRoomBelow().margin
     },
   },
 } satisfies EditorProps

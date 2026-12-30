@@ -58,3 +58,14 @@ export function caretRoom(): { threshold: number; margin: number } {
   const most = halfTheRoom()
   return { threshold: Math.min(24, most), margin: Math.min(48, most) }
 }
+
+/** `caretRoom` at the foot: in Focus mode a third of the window, so what is written stands clear of the edge. */
+export function caretRoomBelow(): { threshold: number; margin: number } {
+  const { threshold, margin } = caretRoom()
+  const { documentElement: root } = document
+  if (root.hasAttribute('data-pointer') || root.querySelector('[data-focus-mode]') === null) {
+    return { threshold, margin }
+  }
+  const third = Math.min(window.innerHeight / 3, halfTheRoom())
+  return { threshold: Math.max(threshold, third), margin: Math.max(margin, third) }
+}

@@ -37,6 +37,7 @@ The keyboard reaches the edge with `Tab`: `←` / `→` move it, and `Enter` fol
 In the journal it works on Day, Week and Stream.
 The sidebar, the top bar, the tabs, the recent pages, the formatting toolbar, the buttons beside the title and everything under the notes (tasks, sub-pages, references, page details, a tag's lists) go; the column of a day's tasks goes too, and a wide Week is the list, which holds the notes.
 An open side pane stays, find in page floats over the notes, and the place in the text and the caret stay where they were.
+The line you write in keeps a third of the window under it, at the end of the page too.
 
 `F11` again, also while you type, *Exit Focus mode* at the top right, or `Escape` once nothing nearer takes it ([keyboard.md](keyboard.md#global-navigation)) leave it, and so does `Ctrl+B`.
 Links, Back / Forward and switching tabs keep it on; another view, such as Settings, turns it off, and so does a restart.

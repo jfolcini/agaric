@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
+import {
+  caretRoom,
+  caretRoomBelow,
+  pinnedToolbarCover,
+  viewToolbarCover,
+} from '@/lib/toolbar-cover'
 
 /**
  * jsdom lays nothing out: the toolbar is 45 px at the window's foot, a row of chips 24 px, and a
@@ -109,5 +114,22 @@ describe('caretRoom', () => {
     vi.stubGlobal('innerHeight', height)
     expect(caretRoom()).toEqual(room)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('caretRoomBelow', () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-pointer')
+    vi.unstubAllGlobals()
+  })
+
+  it('is a third of the window in Focus mode, and never after a press', () => {
+    vi.stubGlobal('innerHeight', 900)
+    layOut('<div></div>')
+    expect(caretRoomBelow()).toEqual({ threshold: 24, margin: 48 })
+    layOut('<div data-focus-mode="true"></div>')
+    expect(caretRoomBelow()).toEqual({ threshold: 300, margin: 300 })
+    document.documentElement.setAttribute('data-pointer', '')
+    expect(caretRoomBelow()).toEqual({ threshold: 0, margin: 5 })
   })
 })
