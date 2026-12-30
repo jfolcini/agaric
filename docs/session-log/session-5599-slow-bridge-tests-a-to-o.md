@@ -23,9 +23,9 @@ Seconds, alone on the same machine:
 |---|---|---|
 | `batch-toolbar-actions`: past the batch cap | 121.1 | 4.7 and 3.0 |
 | `agenda-every-task`: an overdue task among many | 22.7 | 3.1 |
-| `copy-blocks`: a few hundred blocks cut and pasted | 22.7 | 4.9, 4.4 and 3.5 |
-| `copy-blocks`: a picture and a divider stay | 9.3 | 4.7, 3.8 and 3.6 |
-| `copy-blocks`: two days, each keeps its rest | 6.2 | 4.9 or less each |
+| `copy-blocks`: a few hundred blocks cut and pasted | 22.7 | 4.9, 4.7 and 3.8 |
+| `copy-blocks`: a picture and a divider stay | 9.3 | 4.9, 4.6 and 3.8 |
+| `copy-blocks`: two days, each keeps its rest | 6.2 | 5.4 or less each |
 | `mirror-structure`: the five tests | 20.7, 13.1, 8.9, 8.5, 8.5 | 3.2, 2.9, 2.0, 1.7, 1.9 |
 | `mirror-read-back`: the five over 6 | 13.0, 11.3, 9.4, 8.6, 8.6 | 3.0, 2.1, 3.1, 2.1, 3.2 |
 | `mirror-inbound`, `mirror-new-file`, `mirror-spaces`, `mirror-adopt` | 12.8, 8.8, 8.7, 6.6 | 2.5, 2.3, 1.9, 3.3 |
@@ -33,8 +33,8 @@ Seconds, alone on the same machine:
 | `drag-task-dates`: a finger in the Agenda and in Day | 18.6 | 4.7, 3.6, 4.3 and 5.1 |
 | `drag-task-dates`: a finger in Week | 9.0 | 4.8 and 4.1 |
 | `drag-task-dates`: No date, the next day, the calendar | 7.4 | 4.7 or less each |
-| `graph-view`: fitted again as the window changes | 17.3 | 4.1 and 3.9 |
-| `graph-view`: the first settle, a hovered node | 9.1, 7.8 | 3.8, 2.9 |
+| `graph-view`: fitted again as the window changes | 17.3 | 4.3 and 4.3 |
+| `graph-view`: the first settle, a hovered node | 9.1, 7.8 | 4.1, 3.1 |
 | `graph-restore`: on the main thread, on the worker | 10.5, 7.9 | 4.6, 4.7 |
 | `advanced-query-saved-views`: a table and its copy | 15.1 | 4.9, 4.5 and 2.9 |
 | `advanced-query-saved-views`: the life of a view | 12.1 | 4.2 or less each |
