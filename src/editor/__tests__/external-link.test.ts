@@ -789,6 +789,36 @@ describe('ExternalLink typed addresses (#8020)', () => {
     expect(links()).toEqual([address, 'docs -> https://b.example'])
   })
 
+  it('leaves the address alone when a space follows it', () => {
+    typedIn('', '<p>Link:<a href="https://a.io">https://a.io</a></p>')
+    editor.commands.setTextSelection(18)
+    typeKeys(' ')
+    blur()
+    expect(links()).toEqual(['https://a.io'])
+  })
+
+  it('leaves the address alone when the link between it and a word goes', () => {
+    typedIn(
+      '',
+      '<p><a href="https://a.io">https://a.io</a><a href="https://b.example">docs</a>word</p>',
+    )
+    editor.commands.setTextSelection({ from: 13, to: 17 })
+    editor.commands.deleteSelection()
+    blur()
+    expect(links()).toEqual(['https://a.io'])
+  })
+
+  it('leaves the link before an address that is deleted', () => {
+    typedIn(
+      '',
+      '<p><a href="https://b.example">docs</a><a href="https://a.io">https://a.io</a></p>',
+    )
+    editor.commands.setTextSelection(17)
+    editor.commands.deleteRange({ from: 5, to: 17 })
+    blur()
+    expect(links()).toEqual(['docs -> https://b.example'])
+  })
+
   it('takes the link off an address edited to be none', () => {
     typedIn('https://a')
     blur()

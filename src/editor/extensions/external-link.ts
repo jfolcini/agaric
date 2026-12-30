@@ -132,6 +132,8 @@ function linkTyped(
     typed.renames === null
       ? undefined
       : getMarkRange(state.doc.resolve(pos - 1), link, { href: typed.renames })
+  // What changed was beside the address.
+  if (old && state.doc.textBetween(old.from, old.to) === typed.renames) return null
   if (old) tr.removeMark(old.from, old.to, link)
   const address = addressIn(old ? clearOfOthers(run, old, tr.doc) : run)
   if (!address) return old ? tr : null
