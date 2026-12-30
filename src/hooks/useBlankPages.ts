@@ -2,9 +2,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
-import { blankPages } from '@/lib/blank-pages'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
+import { blankPages } from '@/stores/blank-pages'
 import { useSpaceStore } from '@/stores/space'
 
 const NONE: ReadonlySet<string> = new Set()

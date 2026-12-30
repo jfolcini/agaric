@@ -33,11 +33,11 @@ import { samePageMap, useCalendarPageDatesEpoch } from '@/hooks/useCalendarPageD
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { blankPages } from '@/lib/blank-pages'
 import { journalPageMap } from '@/lib/calendar-page-dates-cache'
 import { formatDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { blankPages } from '@/stores/blank-pages'
 import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
 

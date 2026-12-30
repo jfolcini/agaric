@@ -29,9 +29,9 @@ import { formatDate } from '@/lib/date-utils'
 // `{ status: 'ok', data }` envelope `unwrap` expects.
 const listJournalPagesInRange = vi.hoisted(() => vi.fn())
 const blankPages = vi.hoisted(() =>
-  vi.fn<typeof import('@/lib/blank-pages').blankPages>(async () => new Set()),
+  vi.fn<typeof import('@/stores/blank-pages').blankPages>(async () => new Set()),
 )
-vi.mock('@/lib/blank-pages', () => ({ blankPages }))
+vi.mock('@/stores/blank-pages', () => ({ blankPages }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {

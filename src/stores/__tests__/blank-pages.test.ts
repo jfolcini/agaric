@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { AttachmentRow } from '@/lib/bindings'
-import { blankPages } from '@/lib/blank-pages'
+import { blankPages } from '@/stores/blank-pages'
 
 const line = (content: string | null, todo_state: string | null = null) =>
   makeBlockRow({ id: 'LINE', content, todo_state })
