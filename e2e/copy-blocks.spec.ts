@@ -1330,7 +1330,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       const { pageId, before } = await over(page)
       const words = await highlighted(page)
       await compose(page, '')
-      // It comes back a tick later: an input method may start the next word with the same key.
+      // The app waits a task for a next syllable before it gives the highlight back.
       await expect.poll(() => highlighted(page)).toBe(words)
       for (const key of ['Shift', 'Control+Shift+k', 'Alt+x'])
         await test.step(key, async () => {
