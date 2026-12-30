@@ -1098,6 +1098,22 @@ describe('Backspace and Delete next to a collapsed block', () => {
     expect(ed.state.selection.from).toBe(posIn(ed, 0, 2))
   })
 
+  it('an empty collapsed block that takes in one with blocks of its own unfolds too', () => {
+    const ed = build([[A, 0, ''], ...ROWS.slice(1)])
+    caret(ed, 0, 0)
+    toggle(ed, A)
+    caret(ed, 2, 0)
+
+    expect(press(ed, 'Backspace')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'c'],
+      [B, 1, 'b'],
+      [D, 1, 'd'],
+    ])
+    expect(hidden(ed)).toEqual([])
+  })
+
   it('on an empty block it takes the block away and leaves the cursor at the end of the collapsed block, which stays collapsed', () => {
     const ed = build([
       [A, 0, 'ab'],

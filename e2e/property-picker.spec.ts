@@ -336,7 +336,7 @@ test.describe('Property pickers — the active space only @editor @search @space
 
       await expect(
         page.locator('[data-testid="suggestion-list"] [data-testid="suggestion-item"]'),
-      ).toHaveText(['zzhere', 'zzmood'])
+      ).toHaveText(['zzhere', 'zzmood', 'Create zz'])
     })
 
     test(`a property with fixed choices offers them after its colons, in ${mode}`, async ({

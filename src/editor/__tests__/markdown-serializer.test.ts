@@ -3108,6 +3108,11 @@ describe('external link scan edge cases', () => {
     },
   )
 
+  it('a footnote label holds no backtick, or code after it would make the reference a link', () => {
+    const nodes = parse('see [^a`b] here').content?.[0]?.content ?? []
+    expect(nodes.map(({ type }) => type)).toEqual(['text'])
+  })
+
   it('a lone backtick in its text is a letter', () => {
     expect(serialize(parse('[a ` b](https://x.y)'))).toBe('[a \\` b](https://x.y)')
   })

@@ -18,8 +18,8 @@ What changed for the user:
 - A block that takes in one with sub-blocks while folded unfolds, in both modes, for Delete and
   Backspace. Page mode pinned the opposite in three tests; they were edited.
 - A link whose text has code with a lone bracket keeps its address (`scanBalancedClose` skips code).
-  A footnote's label cannot hold a backtick any more: `[^` then a code span with a bracket reads as a
-  link's text, and the round-trip property found it.
+  A footnote's label cannot hold a backtick any more: a reference labelled with one, then code with
+  a bracket, reads as a link's text. A stored ``[^a`b]`` is plain text from now on.
 - A slash command picked in an unlocked embed says why nothing happens. Running it there would need
   every handler to act on another page's store.
 
@@ -39,3 +39,12 @@ Fixed before this session, checked in the app: Ctrl+O then Escape on a new block
 Tab over code lines, `/code` with a link, Ctrl+K on a reference, bold around code, *Turn into* on a
 bullet, Ctrl+Shift+L, *Duplicate* in page mode, a property at the end of a list item, the first
 sub-item joined into a dated line, four quick Backspaces, `- ` and the checkbox in an embed.
+
+The review found the fold missed in two places: a heading's section in block mode (`hasChildrenSet`
+knows children only, `foldableSet` sections too), and an empty folded line in page mode, which joins
+by a path of its own. Both got a test, red first. It also found the footnote rule untested, and two
+browser tests that expected the `::` list without its *Create* row.
+
+Ran: the 38,291 related vitest tests; typecheck, lint and the hooks; on the mock 161 browser tests
+and on the real commands 406, of the specs around the change. The whole lanes are CI's. Each new test
+was red before its fix, or by `just falsify` where the code came first.

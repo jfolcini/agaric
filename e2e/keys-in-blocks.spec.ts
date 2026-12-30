@@ -616,6 +616,26 @@ for (const mode of MODES) {
       })
     }
 
+    test('Delete that joins a section to a folded heading unfolds it, so the section stays in view', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, mode, [
+        [0, '# Harbour'],
+        [0, 'the boat'],
+        [0, '# Dues'],
+        [0, 'paid in May'],
+      ])
+      const row = mode === 'Page' ? 'data-page-block-id' : 'data-block-id'
+      const folded = page.locator(`[${row}="${ids[0]}"]`).first()
+      await folded.hover()
+      await folded.getByTestId('collapse-toggle').click()
+      await expect(page.getByText('the boat')).toBeHidden()
+      await edit(page, mode, ids, 0, 'end')
+      await page.keyboard.press('Delete')
+      await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      await expect(page.getByText('paid in May')).toBeVisible()
+    })
+
     test('Enter on an empty indented line moves it out a level at a time', async ({ page }) => {
       const { pageId, ids } = await open(page, mode, [
         [0, 'Groceries'],

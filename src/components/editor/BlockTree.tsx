@@ -1420,14 +1420,14 @@ export function BlockTree({
       [moveBlocks, pageStore],
     ),
     splitOff,
-    // The sub-blocks a joined block brings would be hidden under a folded one.
+    // The sub-blocks or section a joined block brings would be hidden under a folded one.
     mergeInto: useCallback(
       (...args: Parameters<typeof mergeInto>) => {
         const [blockId, intoId] = args
-        if (hasChildrenSet.has(blockId)) expandBlock(intoId)
+        if (foldableSet.has(blockId)) expandBlock(intoId)
         return mergeInto(...args)
       },
-      [mergeInto, hasChildrenSet, expandBlock],
+      [mergeInto, foldableSet, expandBlock],
     ),
     indent: useMemo(() => landing((id: string) => indentOver(id, 'in')), [landing, indentOver]),
     dedent: useMemo(() => landing((id: string) => indentOver(id, 'out')), [landing, indentOver]),

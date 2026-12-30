@@ -492,8 +492,11 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
+  const brings = above !== index - 1 && subtreeEnd(state.doc, index) > index + 1
+  const unfolds = (joined: Transaction): Transaction =>
+    brings && joined.docChanged ? joined.setMeta(pageCollapseKey, [blockIdOf(line)]) : joined
   if (joinsEmpty(state, line, $from.node(1))) {
-    dispatch?.(joinEmptyLine(state, above, index).scrollIntoView())
+    dispatch?.(unfolds(joinEmptyLine(state, above, index)).scrollIntoView())
     return true
   }
   const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
@@ -504,7 +507,6 @@ export const joinBackward: Command = (state, dispatch, view) => {
   tr.delete(startOf(tr.doc, index), startOf(tr.doc, index + 1))
   const at = startOf(tr.doc, above + 1)
   tr.insert(at, block)
-  if (subtreeEnd(state.doc, index) > index + 1) tr.setMeta(pageCollapseKey, [blockIdOf(line)])
   const moved = EditorState.create({
     doc: tr.doc,
     selection: TextSelection.create(tr.doc, firstTokenPos(block, at)),
@@ -515,7 +517,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
       ((joined) => {
         for (const step of joined.steps) tr.step(step)
         tr.setSelection(TextSelection.create(tr.doc, joined.selection.from))
-        dispatch(tr.scrollIntoView())
+        dispatch(unfolds(tr).scrollIntoView())
       }),
   )
 }
