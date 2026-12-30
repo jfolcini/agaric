@@ -22,6 +22,7 @@ Traps:
 - In a phone's double-tap test the clock is stopped, or the second tap comes too late on a slow machine.
 - A checkbox now changes before its write is answered, so a spec reads the stored state with `expect.poll`.
 - With the page's clock stopped, a list's last answer can wait for a timer: let the clock run again before counting its rows.
+- An index set while rendering is lost to an update React skipped before it: the clamp that changes nothing stays queued, and the next urgent render replays it over the new index. With `rowKeys` there is no clamp. The board's test failed 2 times in 20 of it, only under load and with tracing off.
 
 Each browser test here ran 20 times with four workers and three busy loops on four cores, with no failure. *A row that leaves its list hands the focus to the next* waited out six holds: it is four tests now, each with the clock moved on, 30 s before and under 2 s each after.
 

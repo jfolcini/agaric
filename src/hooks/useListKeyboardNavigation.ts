@@ -323,14 +323,18 @@ export function useListKeyboardNavigation(
   useLayoutEffect(() => {
     hasResetKeyRef.current = hasResetKey
   })
+  const hasRowKeys = rowKeys !== undefined
   useEffect(() => {
+    // Its row is in the list already. A clamp still queued when the next rows render would be
+    // applied to the index from before them, over the one that followed the row.
+    if (hasRowKeys) return
     if (hasResetKeyRef.current) {
       // Clamp into [0, itemCount - 1]; an empty list parks focus at 0.
       setFocusedIndex((prev) => (itemCount === 0 ? 0 : Math.min(prev, itemCount - 1)))
     } else {
       setFocusedIndex(0)
     }
-  }, [itemCount])
+  }, [itemCount, hasRowKeys])
 
   function handleKeyDown(e: React.KeyboardEvent | KeyboardEvent): boolean {
     if (itemCount === 0) return false

@@ -17,6 +17,7 @@
  */
 
 import { act, fireEvent, renderHook } from '@testing-library/react'
+import { flushSync } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
@@ -524,6 +525,20 @@ describe('useListKeyboardNavigation', () => {
       act(() => result.current.setFocusedIndex(2))
       rerender({ rows: now })
       expect(now[result.current.focusedIndex]).toBe(expected)
+    })
+
+    it('through two reads that come one right after the other', () => {
+      const { result, rerender } = renderHook(
+        ({ rowKeys }) =>
+          useListKeyboardNavigation({ itemCount: rowKeys.length, rowKeys, resetKey: 'q' }),
+        { initialProps: { rowKeys: ['A', 'B', 'C', 'D'] } },
+      )
+      act(() => result.current.setFocusedIndex(2))
+      act(() => {
+        flushSync(() => rerender({ rowKeys: ['B', 'C', 'D'] }))
+        flushSync(() => rerender({ rowKeys: ['C', 'D'] }))
+      })
+      expect(result.current.focusedIndex).toBe(0)
     })
 
     it('but one not moved yet stays on the first row, where Tab enters the list', () => {
