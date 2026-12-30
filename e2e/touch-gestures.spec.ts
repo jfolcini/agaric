@@ -9,7 +9,7 @@
  *       the "Move & arrange" disclosure — `useBlockTouchLongPress`.
  *   (b) zoom into a block via the context-menu "Zoom in" item (the inline zoom
  *       bullet was removed 2026-06-20; zoom is menu-only now).
- *   (c) swipe-left-to-delete past the 200 px auto-delete threshold fires the
+ *   (c) swipe-left-to-delete past 60 % of the row fires the
  *       delete + the Gmail-style "Undo" toast — `useBlockSwipeActions` +
  *       `SortableBlock`'s `handleSwipeDelete`.
  *   (d) History and Delete (moved off the gutter, 2026-06-20) are reachable
@@ -128,7 +128,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await expect(page.getByRole('navigation', { name: /zoom breadcrumbs/i })).toBeVisible()
   })
 
-  // (c) — a long left swipe past the 200 px auto-delete threshold deletes the
+  // (c) — a long left swipe past 60 % of the row deletes the
   // block and shows the recoverable "Undo" toast.
   test('swipe-left past the threshold deletes the block and shows the Undo toast', async ({
     page,
@@ -139,8 +139,8 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     const before = await childIds(page, pageId)
     expect(before).toContain(gs1)
 
-    // 220 px left swipe > AUTO_DELETE_THRESHOLD (200) → immediate delete.
-    await touchSwipe(page, `[data-testid="sortable-block"][data-block-id="${gs1}"]`, -220)
+    // Past AUTO_DELETE_SHARE of this phone's row.
+    await touchSwipe(page, `[data-testid="sortable-block"][data-block-id="${gs1}"]`, -260)
 
     // The Gmail-style undo toast ("Deleted …" + "Undo") is the recoverability net.
     const toasts = page.getByLabel('Notifications F8')
@@ -167,7 +167,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await touchSwipe(page, row, -80)
     await expect.poll(() => parentOf(page, gs2)).toBe(pageId)
 
-    // Past OUTDENT_MAX and short of AUTO_DELETE_THRESHOLD: Delete is revealed.
+    // Past OUTDENT_MAX and short of a delete: Delete is revealed.
     await touchSwipe(page, row, -150)
     await page
       .getByTestId('swipe-delete-action')

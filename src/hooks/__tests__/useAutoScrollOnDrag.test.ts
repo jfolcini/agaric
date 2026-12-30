@@ -12,12 +12,13 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import {
   edgeSpeedY,
   MAX_SPEED,
+  REDUCED_SPEED,
   SCROLL_ZONE,
   useAutoScrollOnDrag,
   useAutoScrollUnderPointer,
@@ -423,72 +424,35 @@ describe('useAutoScrollOnDrag', () => {
     expect(() => act(() => flushRAF(1))).not.toThrow()
   })
 
-  // 13. Reduced-motion suppresses the RAF loop entirely
-  it('skips the RAF loop when prefers-reduced-motion: reduce is set', () => {
-    const originalMatchMedia = window.matchMedia
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === '(prefers-reduced-motion: reduce)',
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    })) as typeof window.matchMedia
-
-    try {
-      const container = makeContainer({ top: 100, bottom: 600 })
-      const ref = { current: container }
-
-      renderHook(() => useAutoScrollOnDrag(ref, true))
-
-      // No RAF should have been queued under reduced motion — the effect
-      // bails out before requesting the first frame.
-      expect(rafCallbacks.size).toBe(0)
-
-      // Pointer entering the edge zone must not cause a scroll either:
-      // there's no loop to react to it.
-      act(() => firePointerMove(105))
-      const initialScrollTop = container.scrollTop
-      act(() => flushRAF(1))
-      expect(container.scrollTop).toBe(initialScrollTop)
-    } finally {
-      window.matchMedia = originalMatchMedia
-    }
-  })
-
-  // 14. The app's own Animations=Off preference suppresses the loop too
-  it('skips the RAF loop when the motion preference is "off" and the OS is not', () => {
-    const originalMatchMedia = window.matchMedia
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    })) as typeof window.matchMedia
-    localStorage.setItem('agaric-motion', 'off')
-
-    try {
-      const container = makeContainer({ top: 100, bottom: 600 })
-      const ref = { current: container }
-
-      renderHook(() => useAutoScrollOnDrag(ref, true))
-
-      expect(rafCallbacks.size).toBe(0)
-
-      act(() => firePointerMove(105))
-      const initialScrollTop = container.scrollTop
-      act(() => flushRAF(1))
-      expect(container.scrollTop).toBe(initialScrollTop)
-    } finally {
+  // 13. A finger has no wheel: reduced motion slows the scroll, and does not take it away.
+  it.each([
+    ['the system asks for it', true, 'system'],
+    ['Animations is off', false, 'off'],
+  ])('scrolls at one slow speed, however near the edge, where %s', (_, matches, motion) => {
+    const media = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation(
+        (query) =>
+          ({ matches: matches && query === '(prefers-reduced-motion: reduce)' }) as MediaQueryList,
+      )
+    localStorage.setItem('agaric-motion', motion)
+    onTestFinished(() => {
       localStorage.clear()
-      window.matchMedia = originalMatchMedia
-    }
+      media.mockRestore()
+    })
+    const container = makeContainer({ top: 100, bottom: 600 })
+    renderHook(() => useAutoScrollOnDrag({ current: container }, true))
+    const start = container.scrollTop
+
+    act(() => firePointerMove(599))
+    act(() => flushRAF(1))
+    expect(container.scrollTop).toBe(start + REDUCED_SPEED)
+    act(() => firePointerMove(560))
+    act(() => flushRAF(1))
+    expect(container.scrollTop).toBe(start + 2 * REDUCED_SPEED)
+    act(() => firePointerMove(101))
+    act(() => flushRAF(1))
+    expect(container.scrollTop).toBe(start + REDUCED_SPEED)
   })
 })
 

@@ -9,6 +9,7 @@
 import type { Editor } from '@tiptap/react'
 import { describe, expect, it } from 'vitest'
 
+import { BLOCK_MENU_ITEMS } from '@/components/FormattingToolbar/BlockMenuButton'
 import { buildToolbarItems } from '@/components/FormattingToolbar/items'
 import {
   createHistoryButtons,
@@ -30,8 +31,8 @@ const BUTTON_PX = 44
 const SEPARATOR_PX = 5
 
 /** The bar's items; on touch with Indent and Outdent, as `FormattingToolbar` builds it there. */
-function items(touch: boolean, blockCommands = true) {
-  const indent = touch ? createIndentButtons(noop, noop) : []
+function items(touch: boolean, blockCommands = true, blockMenu = false) {
+  const indent = touch ? createIndentButtons(noop, noop, blockMenu) : []
   return buildToolbarItems(
     {
       refsAndBlocks: createRefsAndBlocks(editor),
@@ -45,8 +46,7 @@ function items(touch: boolean, blockCommands = true) {
 }
 
 /** The keys left on the bar at `width` px of content box. */
-function onBar(touch: boolean, width: number): Set<string> {
-  const all = items(touch)
+function onBar(touch: boolean, width: number, all = items(touch)): Set<string> {
   const widths = new Map(
     all.map((item) => [item.key, item.kind === 'separator' ? SEPARATOR_PX : BUTTON_PX]),
   )
@@ -58,9 +58,9 @@ function onBar(touch: boolean, width: number): Set<string> {
 const WIDTHS = Array.from({ length: 1200 }, (_, i) => i + 1)
 
 /** `keeper` is on the bar at every width `dropped` is: it is never folded into More first. */
-function outlives(touch: boolean, keeper: string, dropped: string): void {
+function outlives(touch: boolean, keeper: string, dropped: string, all = items(touch)): void {
   for (const width of WIDTHS) {
-    const bar = onBar(touch, width)
+    const bar = onBar(touch, width, all)
     if (bar.has(dropped)) expect(bar.has(keeper), `${keeper} at ${width} px`).toBe(true)
   }
 }
@@ -171,6 +171,13 @@ describe('the toolbar under width pressure', () => {
   it('on touch, Toggle TODO outlives Indent and Outdent', () => {
     outlives(true, 'toolbar.todoToggle', 'toolbar.indent')
     outlives(true, 'toolbar.todoToggle', 'toolbar.outdent')
+  })
+
+  // Page mode's bar (`FormattingToolbar`'s `blockMenu`), whose menu sets the task state too.
+  it('beside Block actions, Indent and Outdent outlive Toggle TODO', () => {
+    const shown = [...items(true, true, true), ...BLOCK_MENU_ITEMS]
+    outlives(true, 'toolbar.indent', 'toolbar.todoToggle', shown)
+    outlives(true, 'toolbar.outdent', 'toolbar.todoToggle', shown)
   })
 
   it('with a fine pointer, Undo and Redo outlive Toggle TODO', () => {

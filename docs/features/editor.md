@@ -147,7 +147,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. The caret goes on in the block after them, or the one before. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
-| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it, and so does a tap anywhere else. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
+| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe, past more than half the row, deletes it. Any swipe on a row showing *Delete* only closes it, and so does a tap anywhere else. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it. It stays closed where it lands, or open if you were writing in it, and what was selected stays selected |
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty. A heading with nothing indented under it has no zoom: its section stands beside it |
 
@@ -182,7 +182,7 @@ A block is left out when the highlight only touches its edge: from the end of on
 `Ctrl+X` removes nothing when the clipboard refuses the copy, and what it cut pastes as new blocks.
 Words highlighted in an embed are copied as they read.
 A drag that starts beside the text selects whole blocks.
-Either drag scrolls on near the top or bottom of the view.
+Either drag scrolls on near the top or bottom of the view, slowly and evenly where animations are off.
 On touch, *Select* in the block menu starts a selection.
 
 A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.
@@ -281,12 +281,12 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into*, the task button and the priority button act on every block the selection touches.
   `/duplicate`, `/template` and `/meeting` are not offered.
-- **Grip and chevron**: pointing at a block shows its grip and fold chevron.
+- **Grip and chevron**: pointing at a block shows its grip and fold chevron; on touch the chevron always shows.
   Drag the grip to move the block and its children, or every selected block when it is one of several, which stay selected; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
   *Insert emoji…* puts one where you right-clicked, or at the cursor from the keyboard.
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them, except *Turn into*, which converts the block you clicked.
   Collapsing is shared with block mode.
-- **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.
+- **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection. *Indent* and *Outdent* stay on it before the task button, whose states that menu has too.
   A hold on a link, a chip or an image opens the menu too; one on the text selects a word.
   A tap under the text puts the cursor at its end.
 - **Changes from other devices** arrive block by block while the page is open; text you were typing into a block deleted elsewhere is kept as a new block, with a notice.

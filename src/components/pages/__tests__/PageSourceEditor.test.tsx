@@ -49,6 +49,8 @@ vi.mock('@/components/pages/PageSourceToolbar', () => ({ PageSourceToolbar: () =
 
 const mockUsePhoneLayout = vi.hoisted(() => vi.fn(() => false))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: mockUsePhoneLayout }))
+const mockUseKeyboardHints = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@/hooks/useKeyboardHints', () => ({ useKeyboardHints: mockUseKeyboardHints }))
 
 // The real diff, counted: the Changes view's laziness is how often it runs.
 vi.mock('@/lib/line-diff', async (importOriginal) => {
@@ -317,6 +319,16 @@ describe('PageSourceEditor loading', () => {
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
     })
+  })
+
+  it('where no keyboard has shown itself, the hint names no key of one', async () => {
+    mockUseKeyboardHints.mockReturnValue(false)
+    onTestFinished(() => void mockUseKeyboardHints.mockReturnValue(true))
+    renderEditor()
+
+    const box = await loadedEditor()
+    expect(box).toHaveAccessibleDescription(t('pageSource.hintTouch'))
+    expect(box).not.toHaveAccessibleDescription(/Shift|Escape/)
   })
 
   it('with no draft restored, is described by the hint alone', async () => {
@@ -1792,6 +1804,14 @@ describe('PageSourceConflictDialog', () => {
     const merge = within(footer).getByRole('button', { name: t('pageSource.merge') })
     expect(merge).toHaveFocus()
     expect(merge).toHaveAccessibleDescription(t('pageSource.mergeHint'))
+    // Beside the list they would take its room on a short screen.
+    const body = dialog.querySelector('[data-slot="dialog-body"]') as HTMLElement
+    const list = within(body).getByRole('list')
+    for (const key of ['pageSource.mergeHint', 'pageSource.overwriteWarning']) {
+      expect(list.compareDocumentPosition(within(body).getByText(t(key)))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    }
     await user.click(merge)
     expect(onMerge).toHaveBeenCalledOnce()
   })

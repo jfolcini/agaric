@@ -27,7 +27,6 @@ import { PageGrip } from '@/editor/page-mode/page-gutter'
 import { blockIdOf } from '@/editor/token-ids'
 import { edgeSpeedY } from '@/hooks/useAutoScrollOnDrag'
 import { DROP_LINE_CLASS } from '@/lib/drop-line'
-import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
 import { MOUSE_DRAG_ACTIVATION_DISTANCE } from '@/lib/touch-press'
 import { MAX_BLOCK_DEPTH, projectDepth, type TreeItem } from '@/lib/tree-utils'
@@ -211,7 +210,7 @@ class DragController {
     this.bar.setAttribute('aria-hidden', 'true')
     this.bar.setAttribute('data-testid', 'page-drop-indicator')
     document.body.append(this.bar)
-    if (!shouldReduceMotion()) this.frame = requestAnimationFrame(this.scroll)
+    this.frame = requestAnimationFrame(this.scroll)
   }
 
   /** Work out where the drop lands from the pointer, and show it. */

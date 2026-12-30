@@ -39,6 +39,9 @@ import {
 import { marksTextBar } from '@/lib/mark-above'
 import { cn } from '@/lib/utils'
 
+/** First in More: on a phone Undo is the row most wanted there. */
+const FIRST_IN_MORE: ReadonlySet<string> = new Set(['toolbar.undo', 'toolbar.redo'])
+
 export interface ToolbarFrameProps {
   /** The editor the bar acts on: More gives it the focus back. */
   editor: Editor
@@ -148,6 +151,7 @@ export function ToolbarFrame({
        */}
       {overflowed
         .filter((item) => item.kind !== 'separator')
+        .toSorted((a, b) => Number(FIRST_IN_MORE.has(b.key)) - Number(FIRST_IN_MORE.has(a.key)))
         .map((item, i, buttons) => {
           const prev = buttons[i - 1]
           const showDivider = prev != null && item.group !== prev.group

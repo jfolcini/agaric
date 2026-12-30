@@ -291,25 +291,28 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
 /**
  * Indent and Outdent, on touch only: a phone's keyboard has no Tab, and
  * indenting is an outliner's most frequent structural action. Ranked just below
- * the TODO toggle (80), so a bar with room for only some of them keeps TODO.
+ * the TODO toggle (80), so a bar with room for only some of them keeps TODO, but
+ * above it beside a Block actions button, whose menu holds the task states.
  */
 export function createIndentButtons(
   onIndent: () => void,
   onOutdent: () => void,
+  hasBlockMenu = false,
 ): ToolbarButtonConfig[] {
+  const priority = hasBlockMenu ? 82 : 78
   return [
     {
       icon: IndentIncrease,
       label: 'toolbar.indent',
       tip: 'toolbar.indentTip',
-      priority: 78,
+      priority,
       action: onIndent,
     },
     {
       icon: IndentDecrease,
       label: 'toolbar.outdent',
       tip: 'toolbar.outdentTip',
-      priority: 78,
+      priority,
       action: onOutdent,
     },
   ]
@@ -373,7 +376,7 @@ export function createTaskButtons(): ToolbarButtonConfig[] {
 /**
  * Undo and Redo never leave the bar with a fine pointer. On touch they
  * give way to the TODO toggle, the page link and the tag (60), and to Indent and
- * Outdent: the bar holds a handful of 44 px buttons, and More still has them.
+ * Outdent: the bar holds a handful of 44 px buttons, and More starts with them.
  */
 export function createHistoryButtons(editor: Editor, touch = false): ToolbarButtonConfig[] {
   const priority = touch ? 55 : 100

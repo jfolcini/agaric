@@ -115,9 +115,12 @@ export interface BlockMetadataRowProps {
 export const COLLAPSE_TOGGLE_BASE =
   'collapse-toggle pointer-events-auto flex w-[calc(1rem-var(--chevron-clearance))] flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition-opacity focus-ring-visible active:scale-95 touch-hit-area'
 
-/** An expanded parent's chevron on a fine pointer: hidden at rest (see `BlockCollapseControl`). */
+/**
+ * An expanded parent's chevron on a fine pointer: hidden at rest (see `BlockCollapseControl`).
+ * Touch has no hover, so page mode's shows there all the time, as block mode's does.
+ */
 export const COLLAPSE_TOGGLE_HIDDEN_AT_REST =
-  'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [.block-active_&]:opacity-100 [.block-active_&]:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto'
+  'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [.block-active_&]:opacity-100 [.block-active_&]:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto coarse:opacity-100 coarse:pointer-events-auto'
 
 export interface BlockCollapseControlProps {
   blockId: string

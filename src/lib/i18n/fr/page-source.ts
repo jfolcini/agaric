@@ -8,6 +8,8 @@ export const pageSource: Record<string, string> = {
   'pageSource.edit': 'Modifier en Markdown',
   'pageSource.editorLabel': 'Source Markdown',
   'pageSource.blockMenuTip': 'Actions pour le bloc sous le curseur',
+  'pageSource.hintTouch':
+    'Une ligne vide sépare les blocs\u00A0; les éléments de liste n’en ont pas besoin. «\u00A0Nouvelle ligne\u00A0», dans la barre d’outils, commence une nouvelle ligne dans le même bloc. Supprimer les lignes d’un bloc le supprime, et joindre deux blocs supprime le second.',
   'pageSource.hint':
     'Une ligne vide sépare les blocs\u00A0; les éléments de liste n’en ont pas besoin. Enter commence un nouveau bloc et Shift+Enter une nouvelle ligne dans le même bloc. Chaque bloc garde son identifiant pendant que vous le modifiez, et un bloc coupé puis collé est déplacé. Supprimer les lignes d’un bloc le supprime, et joindre deux blocs supprime le second. Escape quitte l’éditeur, en demandant d’abord confirmation si vous l’avez modifié.',
   'pageSource.draftRestored': 'Vos modifications non enregistrées ont été restaurées.',

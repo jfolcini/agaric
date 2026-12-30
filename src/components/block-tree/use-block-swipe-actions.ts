@@ -5,8 +5,9 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 /** Minimum leftward drag to reveal the delete button (px). */
 export const REVEAL_THRESHOLD = 80
 
-/** Leftward drag distance that triggers an auto-delete (px). */
+/** Leftward drag distance that triggers an auto-delete (px), and on a wide row its share of the width. */
 export const AUTO_DELETE_THRESHOLD = 200
+export const AUTO_DELETE_SHARE = 0.6
 
 /** Maximum vertical movement before the gesture is cancelled (px). */
 export const VERTICAL_CANCEL_THRESHOLD = 10
@@ -38,8 +39,8 @@ export const OUTDENT_THRESHOLD = 60
  * delete affordance:
  *   indent  : dx ≥ +60 (right)
  *   outdent : −60 ≥ dx > −110 (short left)
- *   reveal  : −110 ≥ dx > −200 (left, shows delete button)
- *   delete  : dx ≤ −200 (long left)
+ *   reveal  : −110 ≥ dx ≥ −deleteAt (left, shows delete button)
+ *   delete  : dx < −deleteAt (long left)
  *
  * 110 sits roughly midway between the outdent floor (60) and the reveal
  * threshold (80)… — note 110 > REVEAL_THRESHOLD (80), so when the structural
@@ -55,6 +56,8 @@ interface SwipeState {
   swiping: boolean
   /** The gesture began with the Delete button revealed, so it only closes it. */
   closing: boolean
+  /** How far left this row is swiped before the release deletes it (px). */
+  deleteAt: number
 }
 
 /**
@@ -87,7 +90,7 @@ interface SwipeOptions {
  *
  * Delete ladder (always available):
  * - Swipe left > 80 px → reveals a delete button behind the content
- * - Swipe left > 200 px → auto-confirms deletion (and `thresholdCrossed`
+ * - Swipe left > {@link AUTO_DELETE_THRESHOLD} px and {@link AUTO_DELETE_SHARE} of the row → auto-confirms deletion (and `thresholdCrossed`
  *   flips to `true` mid-drag so callers can render a progressive cue —
  *   colour change + `t('block.swipe.releaseToDelete')` label — before the gesture
  * Actually fires;).
@@ -131,6 +134,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     currentX: 0,
     swiping: false,
     closing: false,
+    deleteAt: AUTO_DELETE_THRESHOLD,
   })
 
   // Only active on coarse pointer devices (touch screens). useIsTouch
@@ -150,6 +154,10 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
         currentX: touch.clientX,
         swiping: false,
         closing: isRevealed,
+        deleteAt: Math.max(
+          AUTO_DELETE_THRESHOLD,
+          e.currentTarget.getBoundingClientRect().width * AUTO_DELETE_SHARE,
+        ),
       }
     },
     [isTouch, isRevealed],
@@ -194,12 +202,13 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
       if (dx < -10) {
         stateRef.current.swiping = true
         stateRef.current.currentX = touch.clientX
-        setTranslateX(Math.max(dx, -AUTO_DELETE_THRESHOLD)) // Clamp to max swipe distance
+        const { deleteAt } = stateRef.current
+        setTranslateX(Math.max(dx, -deleteAt)) // Clamp to max swipe distance
         // Track the auto-delete threshold against the raw delta
         // (translateX is clamped, so it would always equal the threshold
         // once reached — we need the unclamped value to flip back if the
         // user drags partway back without lifting their finger).
-        setThresholdCrossed(dx < -AUTO_DELETE_THRESHOLD)
+        setThresholdCrossed(dx < -deleteAt)
         // Classify the left swipe against the SAME bands touchEnd
         // dispatches on, so the overlay shows the destructive delete backdrop
         // ONLY in the delete band — the outdent band gets its own neutral cue
@@ -254,7 +263,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     // REVEAL_THRESHOLD behaviour (backward compatible).
     const revealFloor = onOutdent ? OUTDENT_MAX : REVEAL_THRESHOLD
 
-    if (dx < -AUTO_DELETE_THRESHOLD) {
+    if (dx < -stateRef.current.deleteAt) {
       // Full swipe — auto-delete
       onDelete()
       setTranslateX(0)

@@ -135,6 +135,8 @@ describe('the chevron', () => {
     expect(fold).toHaveAttribute('aria-expanded', 'true')
     expect(fold).toHaveAttribute('aria-label', t('block.collapseChildren'))
     expect(fold).toHaveAttribute('aria-keyshortcuts', 'Control+.')
+    // Hidden at rest, but not where there is no pointer to show it.
+    expect(fold).toHaveClass('opacity-0', 'coarse:opacity-100', 'coarse:pointer-events-auto')
     expect(fold).not.toHaveAttribute('title')
     expect(blockEl(container, A).querySelector('.page-block-content')?.contains(fold)).toBe(false)
     for (const id of [B, C]) {

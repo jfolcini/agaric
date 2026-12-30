@@ -1531,7 +1531,7 @@ function PageModeDocument({
         }}
         className={cn(
           'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',
-          isTouch && phoneLayout && '-mr-(--block-hang) rounded-none border-x-0',
+          isTouch && phoneLayout && '-mr-(--block-hang) rounded-none border-x-0 border-t-0',
         )}
         data-editing={editing || undefined}
       >
