@@ -213,7 +213,7 @@ test.describe('a task is a list kind, exclusive with bulleted and numbered @edit
       .click({ button: 'right' })
     const menu = activeMenu(page)
     await menu.getByRole('menuitem', { name: /Turn into/ }).click()
-    await menu.getByRole('menuitem', { name: 'Bullet list', exact: true }).click()
+    await menu.getByRole('menuitem', { name: /^Bullet list/ }).click()
     await expect.poll(() => todos(page, ids)).toEqual(['TODO', null, 'TODO', null, null, null])
 
     await openViaPalette(page, 'Getting Started')

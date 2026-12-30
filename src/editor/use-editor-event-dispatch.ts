@@ -51,8 +51,8 @@ import type { TodoState } from '@/lib/task-states'
 export interface EditorEventHandlers {
   /** Execute a selected slash command. */
   slashCommand: (item: PickerItem) => void
-  /** Persist the state of a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`) typed at the block's start. */
-  checkbox: (state: TodoState) => void
+  /** Persist the state of a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`) typed at the block's start; `null` is its undo. */
+  checkbox: (state: TodoState | null) => void
   /** Persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
   listStyle: (style: ListStyle) => void
   /** What makes the block below the focused one; null for a block another page's store owns. */

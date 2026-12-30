@@ -12,7 +12,6 @@
 import { useCallback } from 'react'
 
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
-import { logger } from '@/lib/logger'
 
 interface UseFocusedBlockActionsParams {
   focusedBlockId: string | null
@@ -69,13 +68,7 @@ export function useFocusedBlockActions({
   const handleTurnIntoFocused = useCallback(() => {
     const { editor } = rovingEditor
     if (!focusedBlockId || !editor) return
-    // Imported on use: a static import would put the editor stack on BlockTree's
-    // startup graph. A live editor means that chunk is already loaded.
-    void import('@/editor/extensions/slash-command')
-      .then(({ openSlashPicker }) => openSlashPicker(editor, 'turn'))
-      .catch((err: unknown) => {
-        logger.warn('useFocusedBlockActions', 'Turn into picker failed to open', undefined, err)
-      })
+    editor.storage.slashCommand?.openPicker(editor, 'turn')
   }, [focusedBlockId, rovingEditor])
 
   return {

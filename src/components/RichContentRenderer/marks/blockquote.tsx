@@ -7,6 +7,7 @@ import {
   type RenderContext,
 } from '@/components/RichContentRenderer/context'
 import { renderInlineContent } from '@/components/RichContentRenderer/marks/inline'
+import { renderParagraph } from '@/components/RichContentRenderer/marks/task'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import type { BlockLevelNode, BlockquoteNode } from '@/editor/types'
 import { calloutLabel, calloutStyle } from '@/lib/callout-style'
@@ -39,7 +40,7 @@ function renderBlockquoteChild(
 ): React.ReactNode {
   if (child.type === 'paragraph') {
     const inlined = child.content ? renderInlineContent(child.content, `${key}-i`, ctx) : []
-    return <p key={key}>{inlined}</p>
+    return renderParagraph(child.attrs?.todoState, inlined, key)
   }
   if (child.type === 'heading') {
     const HTag = `h${child.attrs.level}` as keyof React.JSX.IntrinsicElements

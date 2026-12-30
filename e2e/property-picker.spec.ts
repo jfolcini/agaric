@@ -5,6 +5,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
+  focusBlockById,
   ipc,
   openPage,
   openSearchView,
@@ -13,6 +14,14 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import {
+  PAGE_EDITOR,
+  backendBlocks,
+  caret,
+  modeSwitch,
+  openPageByTitle,
+  seedPage,
+} from './page-mode'
 
 /**
  * E2E tests for the :: property picker.
@@ -327,6 +336,71 @@ test.describe('Property pickers — the active space only @editor @search @space
       await expect(
         page.locator('[data-testid="suggestion-list"] [data-testid="suggestion-item"]'),
       ).toHaveText(['zzhere', 'zzmood'])
+    })
+
+    test(`a property with fixed choices offers them after its colons, in ${mode}`, async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      await ipc(page, 'create_property_def', {
+        key: 'zzstage',
+        valueType: 'select',
+        options: JSON.stringify(['to read', 'reading', 'read']),
+        multiple: false,
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+      })
+      const { pageId, ids } = await seedPage(page, 'Choices', [
+        [0, ''],
+        [0, 'next'],
+      ])
+      await openPageByTitle(page, 'Choices')
+      if (mode === 'Blocks') {
+        await focusBlockById(page, ids[0] as string)
+      } else {
+        await modeSwitch(page, 'Page').click()
+        await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(2)
+        await caret(page, 0, 'end')
+      }
+      const rows = page.locator('[data-testid="suggestion-list"] [data-testid="suggestion-item"]')
+
+      // The key from its own list, whose close leaves the next list announced; no block holds it yet.
+      await page.keyboard.type('::zzsta', { delay: 30 })
+      await expect(rows).toHaveText(['zzstage', 'Create zzsta'])
+      await page.keyboard.press('Enter')
+      await expect(rows).toHaveText(['to read', 'reading', 'read'])
+      const editor = page.locator('.ProseMirror-focused')
+      await expect(editor).toHaveAttribute('role', 'combobox')
+      await expect(editor).toHaveAttribute('aria-controls', /./)
+
+      // The whole value in other letters first, then the one it begins.
+      await page.keyboard.type('READ', { delay: 30 })
+      await expect(rows).toHaveText(['read', 'reading', 'to read'])
+      await page.keyboard.type('i', { delay: 30 })
+      await expect(rows).toHaveText(['reading'])
+      await page.keyboard.press('Enter')
+      await expect(rows).toHaveCount(0)
+      await page.keyboard.press('ArrowDown')
+
+      await expect
+        .poll(async () => (await storedProperties(page, ids[0] as string))['zzstage'])
+        .toBe('reading')
+
+      // Escape closes the list and leaves the caret in the line, where the value is typed on.
+      await page.keyboard.press('End')
+      await page.keyboard.press('Shift+Enter')
+      await page.keyboard.type('zzstage:: ', { delay: 30 })
+      await expect(rows).toHaveCount(3)
+      await page.keyboard.press('Escape')
+      await expect(rows).toHaveCount(0)
+      await page.keyboard.type('to read')
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowUp')
+      await expect
+        .poll(async () => (await storedProperties(page, ids[1] as string))['zzstage'])
+        .toBe('to read')
+      await expect
+        .poll(async () => (await backendBlocks(page, pageId)).map(({ text }) => text))
+        .toEqual(['', 'next'])
     })
   }
 

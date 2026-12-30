@@ -9,6 +9,7 @@ import { renderInlineContent } from '@/components/RichContentRenderer/marks/inli
 import { renderMathBlock } from '@/components/RichContentRenderer/marks/math'
 import { renderOrderedListBlock } from '@/components/RichContentRenderer/marks/orderedList'
 import { renderTableBlock } from '@/components/RichContentRenderer/marks/table'
+import { TaskLineCheckbox } from '@/components/RichContentRenderer/marks/task'
 import type {
   BlockLevelNode,
   BulletListNode,
@@ -125,7 +126,13 @@ export function renderBlock(
       return renderMathBlock(block, key)
     }
     case 'paragraph': {
-      return block.content ? renderInlineContent(block.content, key, ctx) : null
+      const state = block.attrs?.todoState
+      const text = block.content ? renderInlineContent(block.content, key, ctx) : null
+      if (state === undefined) return text
+      return [
+        <TaskLineCheckbox key={`${key}-task`} state={state} className="me-2" />,
+        ...(text ?? []),
+      ]
     }
     default: {
       return exhaustiveBlockFallback(block, null)
