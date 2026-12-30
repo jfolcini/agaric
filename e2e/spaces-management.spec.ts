@@ -552,10 +552,10 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
   })
 })
 
-// "Start in space" is a device preference read by the first space
+// "Space at startup" is a device preference read by the first space
 // reconcile after boot. A reload re-seeds the mock, so the second space is the
 // seeded Work, not one made with the create form.
-test.describe('Spaces — open on launch @spaces', () => {
+test.describe('Spaces — space at startup @spaces', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -566,7 +566,7 @@ test.describe('Spaces — open on launch @spaces', () => {
 
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'General')
-    const openOnLaunch = page.getByRole('combobox', { name: 'Start in space', exact: true })
+    const openOnLaunch = page.getByRole('combobox', { name: 'Space at startup', exact: true })
     await expect(openOnLaunch).toContainText('Last used')
     await openOnLaunch.click()
     await page.getByRole('option', { name: 'Work', exact: true }).click()

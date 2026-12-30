@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use agaric_core::text_case::spellings;
 use agaric_core::text_utils::without_accent;
 
 use super::metadata_filter::{DatePredicate as MetaDatePredicate, MetadataPredicates};
@@ -72,7 +73,7 @@ pub(crate) fn shown_text_contains(terms: &[String], first_param: usize) -> (Stri
             .replace('_', "\\_");
         let like = first_param + patterns.len();
         patterns.push(format!("%{escaped}%"));
-        holds_term.push(match glob_spellings(term) {
+        holds_term.push(match glob_spellings(term, true) {
             Some(glob) => {
                 patterns.push(glob);
                 format!(
@@ -114,30 +115,22 @@ static ACCENTED_FORMS: LazyLock<HashMap<char, String>> = LazyLock::new(|| {
     runs.into_iter().map(|(c, runs)| (c, class(runs))).collect()
 });
 
-/// The `GLOB` pattern for a text holding `term` in any spelling the index
-/// reads as the same letters, or `None` when `LIKE` alone finds them all.
-fn glob_spellings(term: &str) -> Option<String> {
+/// The `GLOB` pattern for a text holding `term` in any case of its letters
+/// and, with `accents`, in any spelling the index reads as the same letters,
+/// or `None` when `LIKE` alone finds them all.
+pub(crate) fn glob_spellings(term: &str, accents: bool) -> Option<String> {
     let mut beyond_like = false;
     let mut pattern = String::from("*");
     for c in term.chars() {
-        let mut class = String::from(c);
-        if c.is_ascii_alphabetic() {
-            class = format!("{}{}", c.to_ascii_lowercase(), c.to_ascii_uppercase());
-            if let Some(accented) = ACCENTED_FORMS.get(&c.to_ascii_lowercase()) {
-                class.push_str(accented);
-                beyond_like = true;
-            }
-        } else if !c.is_ascii() {
-            for case in [c.to_lowercase().to_string(), c.to_uppercase().to_string()] {
-                // `ß` uppercases to two letters, which are no spelling of it.
-                if case.chars().count() == 1 && !class.contains(&case) {
-                    class.push_str(&case);
-                    beyond_like = true;
-                }
-            }
+        let mut class = spellings(c);
+        let cased = class.chars().count() > 1;
+        beyond_like |= cased && !c.is_ascii();
+        if accents && let Some(accented) = ACCENTED_FORMS.get(&c.to_ascii_lowercase()) {
+            class.push_str(accented);
+            beyond_like = true;
         }
         // Outside a class only `*`, `?` and `[` are special, inside one `^`.
-        if class.chars().count() > 1 || matches!(c, '*' | '?' | '[') {
+        if cased || matches!(c, '*' | '?' | '[') {
             pattern.push_str(&format!("[{class}]"));
         } else {
             pattern.push(c);
@@ -784,7 +777,7 @@ mod tests {
     /// are the same, but the scan is slower.
     #[test]
     fn glob_spellings_writes_neighbouring_letters_as_ranges() {
-        assert_eq!(glob_spellings("z1").as_deref(), Some("*[zZŹ-žẐ-ẕ]1*"));
+        assert_eq!(glob_spellings("z1", true).as_deref(), Some("*[zZŹ-žẐ-ẕ]1*"));
     }
 
     #[test]
@@ -947,7 +940,7 @@ mod tests {
         assert!(
             routed
                 .sql()
-                .contains("key = ?6 AND ((value_text = ?7 COLLATE NOCASE"),
+                .contains("key = ?6 AND ((value_text = ?7 COLLATE IGNORE_CASE"),
             "Text compiles to a single value_text column match, got: {}",
             routed.sql()
         );
@@ -1055,7 +1048,7 @@ mod tests {
         };
         let routed_val = projection_property_fragment(&pf_val, true);
         assert!(
-            routed_val.sql().contains("NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?6 AND ((value_text = ?7 COLLATE NOCASE AND (value_text = ?8 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND (li.value = ?9 COLLATE NOCASE AND (li.value = ?10 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))))))"),
+            routed_val.sql().contains("NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?6 AND ((value_text = ?7 COLLATE IGNORE_CASE AND (value_text = ?8 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND (li.value = ?9 COLLATE IGNORE_CASE AND (li.value = ?10 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))))))"),
             "excluded non-empty → Ne (single typed column), got: {}",
             routed_val.sql()
         );
@@ -1433,7 +1426,7 @@ mod tests {
             "(b.todo_state IS NULL OR b.todo_state NOT IN (?16))",
             "(b.priority IN (?17))",
             "(b.priority IS NOT NULL AND b.priority NOT IN (?18))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?19 AND ((value_text = ?20 COLLATE NOCASE AND (value_text = ?21 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND (li.value = ?22 COLLATE NOCASE AND (li.value = ?23 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))))))",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?19 AND ((value_text = ?20 COLLATE IGNORE_CASE AND (value_text = ?21 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND (li.value = ?22 COLLATE IGNORE_CASE AND (li.value = ?23 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))))))",
             "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?24 AND (value_num = ?25 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type IN ('integer', 'real') AND li.value = ?26)))",
             "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?27 AND (value_date = ?28 OR value_text = ?29 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?30)))",
             "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?31)",

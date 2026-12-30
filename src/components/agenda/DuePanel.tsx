@@ -50,6 +50,7 @@ import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { DROP_DAY_CLASS, NO_DATE } from '@/hooks/useDropDay'
 import { useDuePanelData } from '@/hooks/useDuePanelData'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { useListScroller } from '@/hooks/useListScroller'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
@@ -379,6 +380,7 @@ export function DuePanel({
       {...(listDay !== null && { 'data-drop-date': listDay })}
       ref={listRef}
       onKeyDown={(e) => {
+        if (pressesFocusedControl(e.nativeEvent, listRef.current)) return
         if (navHandleKeyDown(e)) e.preventDefault()
       }}
     >

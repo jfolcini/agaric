@@ -25,6 +25,7 @@ describe('plain words', () => {
     expect(keysOf(/^(?:yes\b|no$)/i)).toEqual([
       'graph.filter.no',
       'graph.filter.yes',
+      'pageProperty.booleanType',
       'property.booleanFalse',
       'property.booleanTrue',
     ])

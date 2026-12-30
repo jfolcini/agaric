@@ -339,7 +339,7 @@ test.describe('Block-level undo/redo @editor', () => {
     await setTodoFromMenu(page, gs3)
     await expect(marker).toBeVisible()
 
-    await pageHistory(page, 'Control+z', 'Undid property change')
+    await pageHistory(page, 'Control+z', 'Undid task state change')
     await expect.poll(() => storedTodo(page, gs3)).toBeNull()
     await expect(marker).toHaveCount(0)
 
@@ -354,10 +354,10 @@ test.describe('Block-level undo/redo @editor', () => {
     const gs3 = SEED_IDS.BLOCK_GS_3
     const marker = row(page, gs3).getByTestId('task-marker')
     await setTodoFromMenu(page, gs3)
-    await pageHistory(page, 'Control+z', 'Undid property change')
+    await pageHistory(page, 'Control+z', 'Undid task state change')
     await expect.poll(() => storedTodo(page, gs3)).toBeNull()
 
-    await pageHistory(page, 'Control+y', 'Redid property change')
+    await pageHistory(page, 'Control+y', 'Redid task state change')
     await expect.poll(() => storedTodo(page, gs3)).toBe('TODO')
     await expect(marker).toBeVisible()
 

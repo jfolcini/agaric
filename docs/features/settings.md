@@ -3,13 +3,14 @@
 Tabbed configuration view.
 On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls, and the open section's name heads its panel.
 A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
+`Ctrl+,` (`⌘,` on macOS) opens Settings from anywhere in the app.
 *Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
 Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
 Settings are rows, with the label and one sentence on what changes for you on the left and the control on the right (stacked on a phone); an ⓘ holds what more there is to know.
 A setting that does nothing on this device is not shown.
 
 - **Workspace**
-  - **General** — language, *Start with* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), *Start in space* (the space: last used or one space), launch at login and *Keep running when I close the window* (desktop); under *Journal*, week start, journal date format, the space's journal template, *Hide empty days in the stream* and day headers.
+  - **General** — language, *View at startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), *Space at startup* (the space: last used or one space), launch at login and *Keep running when I close the window* (desktop); under *Journal*, week start, journal date format, the space's journal template, *Hide empty days in the stream* and day headers.
     The journal date format changes how journal pages are named everywhere a title is shown.
     The page is still stored and searched as `YYYY-MM-DD`, and a link already in a block's text keeps the title it was written with.
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
@@ -19,9 +20,10 @@ A setting that does nothing on this device is not shown.
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks* (with a keyboard), external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover (desktop).
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
   - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also a test notification, and on a phone the system's permission.
+    If the stored setting cannot be read, the tab says so with *Retry*, and the switch and the time stay off until it is.
   - **Spaces** — create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The space switcher's *Manage spaces…* opens it.
-  - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
+  - **Properties** — the properties of the space picked in *Properties in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
 - **Integrations**
   - **Agent access** (not on Android) — one switch for the MCP socket, which shows its path and connections while it is on, and the agents, each with its token, mode and spaces.
     The agent activity feed, with its revert controls, is a separate card, shown whether or not access is on (see [agent-access.md](agent-access.md)).

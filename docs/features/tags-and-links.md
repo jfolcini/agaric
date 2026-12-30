@@ -43,8 +43,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: *Fields and bulk edit* on a tag's page names the properties its blocks should have, like Logseq's classes.
   The section is closed at first and then stays as you leave it, on every tag's page of this device.
-  Add a key from the space's definitions, or create one there, and it shows as a removable chip with its *Default* beside it; each change offers Undo.
+  Add a property of the space, or create one there, and it shows as a removable chip with its *Default* beside it; each change offers Undo.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
+  A page with the tag shows the listed properties it has a value for under its title, as the chips a block has; a click on one opens the page's Properties.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages, saved views and query blocks are offered nothing.
@@ -271,7 +272,7 @@ Numbers go by size, dates by time, options in the order of the property, a page 
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
 A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
 Its *Filter…* asks what fits the column: a text contains, is or starts with something; a number compares or lies between two; a date is on, before, after or between days, or in a named stretch such as *this week*; a select, a state or a priority is any or none of the options picked; a checkbox is checked or not; a page is or is not the one picked; and any column has a value or is empty.
-A text *is* another, or *is not*, whatever the case of the letters a to z, as *contains* reads them: `dune` finds *Dune*, but `école` does not find *École*; the options of a select are told apart by case.
+A text *is* another, or *is not*, whatever the case of its letters, as *contains* reads them: `école` finds *École*, but `ecole` does not; the options of a select are told apart by case.
 *None of*, *is not*, *≠* and *is not checked* also keep the rows with no value, and several values match when one of them does.
 Each filter stands as a chip above the table, where its × takes it away, and a row has to pass them all, over the whole result.
 The sort and the filters are saved in the block, as its columns are.

@@ -1391,18 +1391,22 @@ describe('DeviceManagement', () => {
       })
     })
 
-    it('shows manual IP hint text', async () => {
+    it('says where an address is set once there is a device to set it on', async () => {
+      let peers: PeerRef[] = []
       mockInvokeByCommand({
         get_device_id: () => mockDeviceId,
-        list_peer_refs: () => [],
+        list_peer_refs: () => peers,
       })
+      const hint = () => screen.queryByText(t('status.manualIpHint'))
 
-      const { container } = render(<DeviceManagement />)
+      const { unmount } = render(<DeviceManagement />)
+      expect(await screen.findByText(t('device.noPairedDevices'))).toBeInTheDocument()
+      expect(hint()).toBeNull()
+      unmount()
 
-      await screen.findByText(mockDeviceId)
-      const hint = container.querySelector('.manual-ip-hint')
-      expect(hint).toBeTruthy()
-      expect(hint?.textContent).toContain('set its address below')
+      peers = [makePeerRef({ peer_id: 'peer-1' })]
+      render(<DeviceManagement />)
+      expect(await screen.findByText(t('status.manualIpHint'))).toBeInTheDocument()
     })
   })
 

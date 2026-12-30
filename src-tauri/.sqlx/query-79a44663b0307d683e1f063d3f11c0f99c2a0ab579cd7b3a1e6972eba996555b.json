@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT MIN(COALESCE(due_date, scheduled_date), COALESCE(scheduled_date, due_date))\n                       AS \"day?: String\" FROM blocks WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "day?: String",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "79a44663b0307d683e1f063d3f11c0f99c2a0ab579cd7b3a1e6972eba996555b"
+}

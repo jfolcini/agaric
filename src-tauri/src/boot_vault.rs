@@ -181,11 +181,13 @@ pub(crate) fn recover_and_bootstrap(
         }
     }
     // Boot-fatal too: it leaves the vault as it was and says what is wrong.
-    tauri::async_runtime::block_on(agaric_engine::loro::snapshot::convert::convert_saved_docs(
-        &pools.write,
-        &loro_state.registry,
-        device_id,
-    ))?;
+    let converted = tauri::async_runtime::block_on(
+        agaric_engine::loro::snapshot::convert::convert_saved_docs(
+            &pools.write,
+            &loro_state.registry,
+            device_id,
+        ),
+    )?;
     let started = std::time::Instant::now();
     // Boot-fatal, like the epoch load above. Going on without the vault's
     // document would let the first save overwrite the snapshot this build cannot
@@ -247,7 +249,27 @@ pub(crate) fn recover_and_bootstrap(
 
     bootstrap_spaces_and_sweep(pools, device_id, materializer)?;
 
+    delete_space_docs(pools, converted);
+
     Ok(report)
+}
+
+/// Delete the documents the spaces had, unless this start `converted` them:
+/// they are the only other copy until a start has opened the vault from its
+/// own document. Best-effort: the next start tries again.
+fn delete_space_docs(pools: &db::DbPools, converted: bool) {
+    if converted {
+        return;
+    }
+    match tauri::async_runtime::block_on(agaric_engine::loro::snapshot::convert::delete_space_docs(
+        &pools.write,
+    )) {
+        Ok(0) => {}
+        Ok(rows) => tracing::info!(rows, "loro: deleted the documents the spaces had (#7967)"),
+        Err(e) => {
+            tracing::warn!(error = %e, "loro: the documents the spaces had are not deleted");
+        }
+    }
 }
 
 /// Boot-phase 5b — the per-space bootstrap (boot-fatal), then the two

@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activeAlertDialog,
   activePopover,
   clearConsoleErrors,
   closePageProperties,
@@ -225,9 +224,9 @@ test.describe('Page Properties table @editor', () => {
     // Create a new `budget` definition from the same picker.
     await page.getByRole('button', { name: 'Add property', exact: true }).click()
     const picker = activePopover(page)
-    await picker.getByRole('textbox', { name: 'Search definitions' }).fill('budget')
+    await picker.getByRole('textbox', { name: 'Find or create a property' }).fill('budget')
     await picker.getByRole('button', { name: /^Create "budget"/ }).click()
-    await picker.getByRole('button', { name: 'Create definition', exact: true }).click()
+    await picker.getByRole('button', { name: 'Create property', exact: true }).click()
     const budget = page.getByRole('textbox', { name: 'budget value', exact: true })
     await budget.fill('1200')
     await budget.press('Enter')
@@ -257,9 +256,13 @@ test.describe('Page Properties table @editor', () => {
 
     // Delete `budget`.
     await page.getByRole('button', { name: 'Delete property budget', exact: true }).click()
-    const confirm = activeAlertDialog(page)
-    await expect(confirm.getByText('Delete the property “Budget” from this page?')).toBeVisible()
-    await confirm.getByRole('button', { name: 'Delete property', exact: true }).click()
+    await expect(budget).toHaveCount(0)
+    // Undo is pressed over the open dialog, which stays open and shows the value again (#8050).
+    await toasts(page, '“Budget” deleted')
+      .getByRole('button', { name: 'Undo', exact: true })
+      .click()
+    await expect(budget).toHaveValue('1200')
+    await page.getByRole('button', { name: 'Delete property budget', exact: true }).click()
     await expect(budget).toHaveCount(0)
     await expect.poll(() => storedProperties(page, QUICK_NOTES)).toEqual({ reviewer: 'Bea' })
 
@@ -331,7 +334,7 @@ test.describe('Select definition options and in-use delete @editor', () => {
     expect(await storedProperties(page, MTG_1)).toMatchObject({ project: 'alpha' })
   })
 
-  test('deleting a definition a block still uses is refused and the definition stays', async ({
+  test('a definition a block still uses is not deleted: it says how many have it', async ({
     page,
   }) => {
     await (
@@ -339,21 +342,15 @@ test.describe('Select definition options and in-use delete @editor', () => {
     )
       .getByRole('button', { name: 'Delete property', exact: true })
       .click()
-    const confirm = activeAlertDialog(page)
-    await expect(confirm.getByText('Delete the property “Project”?')).toBeVisible()
-    await confirm.getByRole('button', { name: 'Delete property', exact: true }).click()
+    const inUse = page.getByRole('dialog', { name: '“Project” is in use' })
+    await expect(inUse).toContainText('2 blocks have it.')
+    await expect(inUse.getByRole('button', { name: 'Merge into another property…' })).toBeVisible()
+    await inUse.getByRole('button', { name: 'Close', exact: true }).first().click()
+    await expect(inUse).toBeHidden()
 
-    await expect(
-      toasts(
-        page,
-        "Can't delete 'project': 2 block(s) still use it. Remove the property from them first.",
-      ),
-    ).toBeVisible()
     await expect(projectRow(page)).toBeVisible()
     expect(await storedOptions(page, 'project')).toEqual(['alpha', 'beta', 'gamma'])
     expect(await storedProperties(page, MTG_1)).toMatchObject({ project: 'alpha' })
-
-    expectLoggedThenClear(page, 'property.errorDelete')
   })
 })
 

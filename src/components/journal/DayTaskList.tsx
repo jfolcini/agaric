@@ -16,6 +16,7 @@ import { BlockListItem } from '@/components/editor/BlockListItem'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { taskRowKeys } from '@/lib/agenda-projection'
 import type { ActiveProjectedAgendaEntry } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -78,6 +79,7 @@ export function DayTaskList({
     <div
       ref={listRef}
       onKeyDown={(e) => {
+        if (pressesFocusedControl(e.nativeEvent, listRef.current)) return
         if (handleKeyDown(e)) e.preventDefault()
       }}
     >

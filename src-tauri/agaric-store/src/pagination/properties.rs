@@ -5,6 +5,7 @@ use crate::filters::datetime_operand::LocalDay;
 use crate::filters::primitive::text_is;
 use crate::op::is_reserved_property_key;
 use agaric_core::error::AppError;
+use agaric_core::text_case::spellings;
 
 /// Query blocks by property key and optional value, with cursor pagination.
 ///
@@ -112,6 +113,7 @@ pub async fn query_by_property(
     let (value_day, range_days) = local_days(key, value_date, value_date_range);
     let filters = PropertyFilters {
         value_text,
+        case_ranges: value_text.map(case_ranges).unwrap_or_default(),
         value_date,
         value_day,
         range_days,
@@ -140,6 +142,8 @@ pub async fn query_by_property(
 /// Every filter [`query_by_property`] was given, prepared once.
 struct PropertyFilters<'a> {
     value_text: Option<&'a str>,
+    /// Where the case variants of `value_text` lie ([`case_ranges`]).
+    case_ranges: Vec<(String, String)>,
     value_date: Option<&'a str>,
     /// `value_date` as a day each row reads by its form.
     value_day: Option<LocalDay>,
@@ -314,13 +318,29 @@ fn query_by_property_sql<'a>(
     Ok((sql, binds))
 }
 
-/// The byte ranges every ASCII-case variant of a text lies in, one per case of
-/// its first letter: `idx_block_props_key_text` seeks them, where the `NOCASE`
-/// comparison that decides would read every row of the key.
-const CASE_VARIANTS: &str = "(bp.value_text BETWEEN upper(?) \
-     AND upper(substr(?, 1, 1)) || lower(substr(?, 2)) \
-     OR bp.value_text BETWEEN lower(substr(?, 1, 1)) || upper(substr(?, 2)) \
-     AND lower(?))";
+/// The byte ranges every case variant of `text` lies in, both ends included,
+/// one per case of its first letter: `idx_block_props_key_text` seeks them,
+/// where the comparison that decides ([`text_is`]) would read every row of the
+/// key.
+fn case_ranges(text: &str) -> Vec<(String, String)> {
+    let mut letters = text.chars();
+    let Some(first) = letters.next() else {
+        return vec![(String::new(), String::new())];
+    };
+    // Bytes order as code points do, so the least and the greatest spelling of
+    // each letter bound them all.
+    let (low, high): (String, String) = letters
+        .map(|c| {
+            let spelled = spellings(c);
+            let least = spelled.chars().min().unwrap_or(c);
+            (least, spelled.chars().max().unwrap_or(c))
+        })
+        .unzip();
+    spellings(first)
+        .chars()
+        .map(|first| (format!("{first}{low}"), format!("{first}{high}")))
+        .collect()
+}
 
 /// The value predicates of [`query_by_property_sql`]. Unless
 /// `range_may_drive`, a range is written on `+col` so its index cannot drive
@@ -348,8 +368,12 @@ fn push_value_predicates<'a>(
         if text_col == "bp.value_text" && matches!(filters.sql_op, "=" | "!=") {
             let is = text_is(text_col, "?", "b.space_id", "bp.key");
             if filters.sql_op == "=" {
-                sql.push_str(&format!(" AND {CASE_VARIANTS} AND {is}"));
-                binds.extend([value; 8]);
+                let ranges = vec!["bp.value_text BETWEEN ? AND ?"; filters.case_ranges.len()];
+                sql.push_str(&format!(" AND ({}) AND {is}", ranges.join(" OR ")));
+                for (low, high) in &filters.case_ranges {
+                    binds.extend([low.as_str(), high.as_str()]);
+                }
+                binds.extend([value; 2]);
             } else {
                 sql.push_str(&format!(" AND ({text_col} IS NULL OR NOT {is})"));
                 binds.extend([value; 2]);
