@@ -301,10 +301,13 @@ export function TabBar(): React.ReactElement | null {
   }
 
   /** Close a tab by its key or its menu, which leaves the focus on the strip. */
-  function closeAndStay(i: number) {
-    closeTab(i)
+  function closeAndStay(close: () => void) {
+    close()
     requestAnimationFrame(() => {
-      if (focusIsFree()) tabRefs.current[useTabsStore.getState().activeTabIndex]?.focus()
+      if (!focusIsFree()) return
+      // One tab has no strip.
+      const tab = tabRefs.current[useTabsStore.getState().activeTabIndex]
+      ;(tab ?? document.getElementById('main-content'))?.focus()
     })
   }
 
@@ -326,7 +329,7 @@ export function TabBar(): React.ReactElement | null {
       .map((k) => k.trim().toLowerCase())
     if (closeKeys.includes(e.key.toLowerCase())) {
       e.preventDefault()
-      closeAndStay(i)
+      closeAndStay(() => closeTab(i))
       return
     }
 
@@ -419,13 +422,16 @@ export function TabBar(): React.ReactElement | null {
                     heldWidth={held.tabs[tab.id]}
                     onClose={() => closeUnderPointer(i)}
                     menu={[
-                      { label: t('tabs.close'), onSelect: () => closeAndStay(i) },
-                      { label: t('tabs.closeOthers'), onSelect: () => closeOtherTabs(i) },
+                      { label: t('tabs.close'), onSelect: () => closeAndStay(() => closeTab(i)) },
+                      {
+                        label: t('tabs.closeOthers'),
+                        onSelect: () => closeAndStay(() => closeOtherTabs(i)),
+                      },
                       ...(i < tabs.length - 1
                         ? [
                             {
                               label: t('tabs.closeToTheRight'),
-                              onSelect: () => closeOtherTabs(i, 'right'),
+                              onSelect: () => closeAndStay(() => closeOtherTabs(i, 'right')),
                             },
                           ]
                         : []),

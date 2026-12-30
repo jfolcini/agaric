@@ -98,7 +98,7 @@ test.describe('A page dragged into the editor becomes a link (#5691) @editor @pa
       bookmark(page, 'Projects'),
       box.x + 20,
       box.y + box.height / 2,
-      page.locator('[data-file-over]'),
+      page.locator('[data-drag-over]'),
     )
 
     await expect(

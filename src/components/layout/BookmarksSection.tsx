@@ -123,6 +123,11 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
           tooltip={fullTitle}
           {...attributes}
           {...listeners}
+          onKeyDown={(e) => {
+            listeners?.['onKeyDown']?.(e)
+            // dnd-kit hears the arrows after the view's own list does.
+            if (isDragging) e.preventDefault()
+          }}
           isActive={isOpen}
           aria-current={isOpen ? 'page' : undefined}
           onClick={(e) => onOpen(e, pageId, title)}
