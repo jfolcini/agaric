@@ -49,7 +49,7 @@ import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
-import { cleanPath } from '@/lib/page-tree'
+import { cleanPath, pathParts } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
@@ -128,8 +128,8 @@ export function PageHeader({
 
   // --- Breadcrumb navigation for namespaced pages ---
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
-    if (!title.includes('/')) return []
-    const segments = title.split('/')
+    const segments = pathParts(title)
+    if (segments.length === 1) return []
     return segments.map((segment, i) => ({
       id: `${i}-${segment}`,
       label: segment,
@@ -279,14 +279,24 @@ export function PageHeader({
       window.dispatchEvent(new Event('afterprint'))
       return
     }
+    let printed = false
+    const onPrinted = () => {
+      printed = true
+    }
+    window.addEventListener('beforeprint', onPrinted)
     try {
       // On macOS Tauri replaces `window.print` with a command call, whose promise can reject.
-      await (window.print() as unknown)
+      const asked = window.print() as unknown
+      if (asked instanceof Promise) await asked
+      // WebKitGTK tells of no print the reader cancels.
+      else if (!printed) window.dispatchEvent(new Event('afterprint'))
     } catch (err) {
       logger.warn('PageHeader', 'print failed', { pageId }, err)
       notify.error(t('pageHeader.printFailed'))
       // No print dialog came, so none will close and let the filled-in rows go.
       window.dispatchEvent(new Event('afterprint'))
+    } finally {
+      window.removeEventListener('beforeprint', onPrinted)
     }
   }, [pageId, t])
 

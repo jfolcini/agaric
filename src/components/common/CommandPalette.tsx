@@ -459,11 +459,12 @@ export function PaletteBody({
     }
     const nothing = { ...NO_ANSWER, query: effectiveQuery, linkMode }
     // `spaceIsReady` can be true with no space, and `searchBlocksPartitioned` rejects that scope.
+    const gen = searchGen.next()
     if (currentSpaceId == null) {
       setAnswer(nothing)
+      setLoading(false)
       return
     }
-    const gen = searchGen.next()
     setLoading(true)
 
     const spaceId = currentSpaceId
@@ -1007,15 +1008,6 @@ export function PaletteBody({
           [pageTitle, alias].some((name) => wordsBegin(trimmedQuery, name)),
         )
       : []
-  // The better match, which the tags can bring in after the answer.
-  const best =
-    exact !== undefined
-      ? `page:${exact.pageId}`
-      : tag !== undefined
-        ? `tag:${tag.tag_id}`
-        : day !== null
-          ? `day:${day}`
-          : null
   // cmdk keeps its choice when rows come in above it, and is left with none when several rows go at
   // once, so the first row takes it, unless the arrow keys chose one that is still there.
   const takeAnswer = useEffectEvent(() => {
@@ -1034,7 +1026,8 @@ export function PaletteBody({
   })
   // Reopened while it still leaves, the palette is the same one with other recent pages.
   const firstRecent = recents[0]?.id
-  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, best, firstRecent, mode])
+  // `tags` can bring in a better match after the answer.
+  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, tags, firstRecent, mode])
 
   const renderGroups = (shown: typeof groups) => (
     <SearchModeGroups

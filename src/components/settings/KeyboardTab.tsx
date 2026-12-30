@@ -33,6 +33,7 @@ import {
   setCustomShortcut,
 } from '@/lib/keyboard-config'
 import { shortcutMatches } from '@/lib/keyboard-config/filter'
+import { storedKeys } from '@/lib/keyboard-config/key-names'
 // Imported from the submodule (not the barrel) so the validator is
 // the SAME tokenizer the matcher parses with; a separate one would accept
 // formats (`Ctrl+E`/`Cmd + K`) the matcher saves dead.
@@ -46,7 +47,9 @@ export function KeyboardTab(): React.ReactElement {
   // comment below).
   const [, setVersion] = useState(0)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // As typed, in the app's language; `editedKeys` is what it stands for.
   const [editValue, setEditValue] = useState('')
+  const editedKeys = storedKeys(editValue, t)
   const [confirmResetAll, setConfirmResetAll] = useState(false)
   const [filter, setFilter] = useState('')
 
@@ -75,20 +78,20 @@ export function KeyboardTab(): React.ReactElement {
   // Same rationale as `shortcuts` above — computed plainly, not memoized. The
   // keys being typed count as set, so a taken key says so before it is saved.
   const conflicts = findConflicts(
-    shortcuts.map((s) => (s.id === editingId ? { ...s, keys: normalizeBinding(editValue) } : s)),
+    shortcuts.map((s) => (s.id === editingId ? { ...s, keys: normalizeBinding(editedKeys) } : s)),
   )
   const customCount = shortcuts.filter((s) => s.isCustom).length
 
   // Validate the in-progress edit value (only meaningful while editing).
   const validationError = useMemo<BindingValidationError | null>(() => {
     if (!editingId) return null
-    return validateBindingInput(editValue)
-  }, [editingId, editValue])
+    return validateBindingInput(editedKeys)
+  }, [editingId, editedKeys])
 
-  const startEdit = useCallback((id: string, currentKeys: string) => {
+  const startEdit = (id: string, currentKeys: string): void => {
     setEditingId(id)
-    setEditValue(editableKeys(currentKeys))
-  }, [])
+    setEditValue(editableKeys(currentKeys, t))
+  }
 
   const cancelEdit = useCallback(() => {
     setEditingId(null)
@@ -97,26 +100,26 @@ export function KeyboardTab(): React.ReactElement {
 
   const saveEdit = useCallback(() => {
     if (!editingId) return
-    const trimmed = editValue.trim()
+    const trimmed = editedKeys.trim()
     if (validateBindingInput(trimmed)) return
     setCustomShortcut(editingId, trimmed)
     setEditingId(null)
     setEditValue('')
     setVersion((v) => v + 1)
-  }, [editingId, editValue])
+  }, [editingId, editedKeys])
 
   const handleReset = useCallback((id: string) => {
     resetShortcut(id)
     setVersion((v) => v + 1)
   }, [])
 
-  const handleResetAll = useCallback(() => {
+  const handleResetAll = (): void => {
     resetAllShortcuts()
     setConfirmResetAll(false)
     setEditingId(null)
     setEditValue('')
     setVersion((v) => v + 1)
-  }, [])
+  }
 
   const getConflictsForId = useCallback(
     (id: string) => {
@@ -223,7 +226,7 @@ export function KeyboardTab(): React.ReactElement {
                                       e.preventDefault()
                                       // Nor does the app act on what is being set.
                                       e.stopPropagation()
-                                      setEditValue(editableKeys(pressed))
+                                      setEditValue(editableKeys(pressed, t))
                                     } else if (e.key === 'Enter') {
                                       e.preventDefault()
                                       saveEdit()
@@ -262,7 +265,7 @@ export function KeyboardTab(): React.ReactElement {
                               )}
                               <p className="text-xs text-muted-foreground mt-1">
                                 {t('keyboard.settings.formatHint', {
-                                  keys: editableKeys('Ctrl + Shift + E'),
+                                  keys: editableKeys('Ctrl + Shift + E', t),
                                 })}
                               </p>
                             </>

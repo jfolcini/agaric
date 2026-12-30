@@ -44,10 +44,8 @@ const transcript = {
 const props = {
   blockId: 'B1',
   imageWidth: '100',
-  imageHovered: false,
   imageAlignment: 'center' as const,
   imageCaption: '',
-  onImageHoveredChange: vi.fn(),
   onImageWidthChange: vi.fn(),
   onImageAlignmentChange: vi.fn(),
   onImageCaptionChange: vi.fn(),

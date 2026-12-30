@@ -220,7 +220,7 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     ['a numpad digit', LINUX, { key: '7', code: 'Numpad7' }, null],
     ['a French digit', LINUX, { key: '2', code: 'Digit2', shiftKey: true }, 'Ctrl+Shift+2'],
     ['a German Z', LINUX, { key: 'Z', code: 'KeyY', shiftKey: true }, 'Ctrl+Shift+Z'],
-    ['an arrow', LINUX, { key: 'ArrowUp', code: 'ArrowUp', altKey: true }, 'Ctrl+Alt+ArrowUp'],
+    ['an arrow', LINUX, { key: 'ArrowUp', code: 'ArrowUp', altKey: true }, 'Ctrl+Alt+Arrow Up'],
     ['a German Z on a Mac', MAC, { key: 'Z', code: 'KeyY', shiftKey: true }, null],
     ['an O on a Mac', MAC, { key: 'O', code: 'KeyO', shiftKey: true }, 'Ctrl+Shift+O'],
   ])('%s: only keys the system hands over as pressed', (_, ua, press, chord) => {
@@ -241,6 +241,19 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
 
     fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
     expect(screen.queryByText(/^That key works only inside Agaric/)).toBeNull()
+  })
+
+  it('a pressed arrow is stored as the system takes it, without the space its name shows', async () => {
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    fireEvent.keyDown(screen.getByTestId('quick-capture-shortcut-input'), {
+      key: 'ArrowUp',
+      code: 'ArrowUp',
+      ctrlKey: true,
+      altKey: true,
+    })
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-save'))
+    await waitFor(() => expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+ArrowUp'))
   })
 
   it('surfaces notify.error when the chord fails to register (IPC error path)', async () => {

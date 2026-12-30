@@ -258,6 +258,21 @@ describe('PageBlockStore', () => {
         }
       })
 
+      it('undoes the ops that made the block, and deletes it only when that is refused', async () => {
+        const madeBy: OpRef[] = [{ device_id: 'dev1', seq: 3 }]
+        for (const [undo, sent] of [
+          [() => [], ['undo_ops']],
+          [() => Promise.reject(new Error('refused')), ['undo_ops', 'delete_block']],
+        ] as const) {
+          mockedInvoke.mockClear()
+          store.setState({ blocks: [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })] })
+          stubInvoke(mockedInvoke, { undo_ops: undo, delete_block: () => deleteResp('A') })
+          await store.getState().remove('A', { undoable: false, madeBy })
+          expect(mockedInvoke.mock.calls.map(([command]) => command)).toEqual(sent)
+          expect(store.getState().blocks.map((b) => b.id)).toEqual(['B'])
+        }
+      })
+
       it('remove with { undoable: true } notifies the undo store (explicit opt-in)', async () => {
         store.setState({ blocks: [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })] })
         stubDelete()

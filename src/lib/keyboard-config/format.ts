@@ -1,4 +1,7 @@
-import { t } from '@/lib/i18n'
+import type { TFunction } from 'i18next'
+
+import { t as translate } from '@/lib/i18n'
+import { localKeys } from '@/lib/keyboard-config/key-names'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMac } from '@/lib/platform'
 
@@ -18,12 +21,17 @@ const MAC_MODIFIER_GLYPHS: Record<string, string> = {
   Shift: '⇧',
 }
 
-/** One alternative (`Ctrl + Shift + Arrow Up`) as this platform writes it. */
-export function formatChord(chord: string): string {
+/** One alternative (`Ctrl + Shift + Arrow Up`) as this platform and the app's language write it. */
+export function formatChord(chord: string, t: TFunction = translate): string {
   const mac = isMac()
   return chord
     .split(' + ')
-    .map((token) => ARROW_GLYPHS[token] ?? (mac ? MAC_MODIFIER_GLYPHS[token] : undefined) ?? token)
+    .map(
+      (token) =>
+        ARROW_GLYPHS[token] ??
+        (mac ? MAC_MODIFIER_GLYPHS[token] : undefined) ??
+        localKeys(token, t),
+    )
     .join(mac ? '' : '+')
 }
 
@@ -33,11 +41,13 @@ export function formatChord(chord: string): string {
  */
 export function shortcutText(shortcutId: string): string {
   const chord = getShortcutKeys(shortcutId).split(' / ')[0]
-  return chord ? formatChord(chord) : t('keyboard.settings.noKey')
+  return chord ? formatChord(chord) : translate('keyboard.settings.noKey')
 }
 
 /** Keys as the field that sets them holds them: in names to type, the modifiers as a Mac's keys show them. */
-export function editableKeys(keys: string): string {
-  if (!isMac()) return keys
-  return keys.replace(/\b(?:Ctrl|Alt|Shift)\b/g, (name) => MAC_MODIFIER_GLYPHS[name] ?? name)
+export function editableKeys(keys: string, t: TFunction = translate): string {
+  const shown = isMac()
+    ? keys.replace(/\b(?:Ctrl|Alt|Shift)\b/g, (name) => MAC_MODIFIER_GLYPHS[name] ?? name)
+    : keys
+  return localKeys(shown, t)
 }

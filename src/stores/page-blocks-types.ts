@@ -25,6 +25,11 @@ export type { FlatBlock }
 export interface DeleteBlockOptions {
   /** Default `true`; `false` is housekeeping. */
   undoable?: boolean
+  /**
+   * The ops that made the block, which are undone instead of a delete: a Ctrl+Z with nothing else
+   * to undo takes the newest op of the visit, and would bring back a block a delete took.
+   */
+  madeBy?: OpRef[] | undefined
 }
 
 /**

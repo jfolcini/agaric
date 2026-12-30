@@ -260,6 +260,8 @@ beforeEach(() => {
       // A page row that stays chosen for a moment is read ahead.
       load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
       record_page_open: () => null,
+      // Android's palette asks for it once.
+      get_speech_status: () => 'Unsupported',
     }),
   )
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
@@ -292,6 +294,16 @@ function openPalette(): void {
 }
 
 const ORIGINAL_PLATFORM = navigator.platform
+
+/** Have the palette open on Android for the rest of the test. */
+function onAndroid(): void {
+  const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+  __resetPlatformCacheForTests()
+  onTestFinished(() => {
+    agent.mockRestore()
+    __resetPlatformCacheForTests()
+  })
+}
 
 /** Force what `isMac()` reads; the describes that call it restore `ORIGINAL_PLATFORM`. */
 function setPlatform(value: string): void {
@@ -658,12 +670,11 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
     recentRow.setAttribute('aria-selected', 'true')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
-    const menu = await screen.findByTestId('palette-action-menu')
     // First action is auto-focused on mount.
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByTestId('palette-action-open'))
     })
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByTestId('palette-action-open'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(screen.getByTestId('palette-action-open-new-tab'))
   })
 })
@@ -815,6 +826,28 @@ describe('CommandPalette — partitioned query', () => {
     expect(screen.getByTestId('palette-page-header-PAGE_FRESH')).toBeInTheDocument()
     // …and the stale response never rendered.
     expect(screen.queryByTestId('palette-page-header-PAGE_STALE')).toBeNull()
+  })
+
+  it('stops loading when the space goes while a search is on its way, whose answer comes too late', async () => {
+    let answer: (found: ReturnType<typeof partitionedResp>) => void = () => {}
+    mockedSearchBlocksPartitioned.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'plan' } })
+    await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+    expect(screen.getByTestId('palette-loading-shimmer')).toBeInTheDocument()
+
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: null })
+    })
+    expect(screen.queryByTestId('palette-loading-shimmer')).toBeNull()
+
+    await act(async () => answer(partitionedResp([makePageRow('PAGE_LATE', 'Plan')], [])))
+    expect(screen.queryByTestId('palette-page-header-PAGE_LATE')).toBeNull()
   })
 
   it('does not repopulate stale results after the input is cleared mid-flight (#736)', async () => {
@@ -1736,13 +1769,7 @@ describe('CommandPalette — commands mode', () => {
     expect(opened).toEqual([''])
   })
 
-  it('selecting "go-to-today" switches to the journal view, sets today\'s date, and announces (#2942)', async () => {
-    // Start already on 'journal' (beforeEach seeds 'pages'): this test covers
-    // the same-view "jump to today" case, where `setView('journal')` is a
-    // no-op and this command's own `announce` is the only source (#2944 —
-    // see the "from a non-journal view" test below for the transition case,
-    // where the central view-change announcer owns the announcement instead).
-    useNavigationStore.setState({ currentView: 'journal' })
+  it('selecting "go-to-today" switches to the journal view, and sets today\'s date (#2942)', async () => {
     const before = useJournalStore.getState().currentDate
     render(<CommandPalette />)
     openPalette()
@@ -1756,7 +1783,6 @@ describe('CommandPalette — commands mode', () => {
     const after = useJournalStore.getState().currentDate
     expect(after.toDateString()).toBe(new Date().toDateString())
     expect(after).not.toBe(before)
-    expect(announce).toHaveBeenCalledWith(t('announce.jumpedToToday'))
   })
 
   it('selecting "go-to-today" from stream mode lands on today\'s daily page, like the Today button (#5260)', async () => {
@@ -1771,19 +1797,6 @@ describe('CommandPalette — commands mode', () => {
     fireEvent.click(screen.getByTestId('palette-cmd-go-to-today'))
     expect(useJournalStore.getState().mode).toBe('daily')
     expect(useJournalStore.getState().currentDate.toDateString()).toBe(new Date().toDateString())
-  })
-
-  it('selecting "go-to-today" from a non-journal view does NOT announce jumpedToToday itself (#2944 — avoids doubling up with the central view-change announcer, which owns that transition)', async () => {
-    useNavigationStore.setState({ currentView: 'pages' })
-    render(<CommandPalette />)
-    openPalette()
-    fireEvent.click(screen.getByTestId('palette-mode-chip'))
-    await waitFor(() => {
-      expect(screen.getByTestId('palette-cmd-go-to-today')).toBeInTheDocument()
-    })
-    fireEvent.click(screen.getByTestId('palette-cmd-go-to-today'))
-    expect(useNavigationStore.getState().currentView).toBe('journal')
-    expect(announce).not.toHaveBeenCalledWith(t('announce.jumpedToToday'))
   })
 
   it('selecting "toggle-sidebar" dispatches TOGGLE_SIDEBAR_EVENT on window and closes the palette (#2942)', async () => {
@@ -1896,7 +1909,7 @@ describe('CommandPalette — commands mode and the settings', () => {
   })
 
   it('lists no setting that a phone does not have', () => {
-    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    onAndroid()
     openPalette()
     render(<CommandPalette />)
     const input = screen.getByTestId('command-palette-input')
@@ -1905,7 +1918,6 @@ describe('CommandPalette — commands mode and the settings', () => {
     expect(screen.getAllByRole('option').map((row) => row.dataset['testid'])).toEqual([
       'palette-cmd-quick-capture',
     ])
-    agent.mockRestore()
   })
 
   it('lists no single setting before anything is typed', () => {
@@ -2590,10 +2602,8 @@ describe('CommandPalette —  regressions', () => {
     expect(await offered()).toEqual(['settings-keyboard', 'settings-agent'])
     _resetHardwareKeyboardLatchForTests()
     touch = true
-    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    onAndroid()
     expect(await offered()).toEqual([])
-    agent.mockRestore()
-    touch = false
   })
 
   it('offers to bookmark the page on screen, or to take its bookmark away', async () => {

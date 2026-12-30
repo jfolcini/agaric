@@ -401,6 +401,35 @@ describe('PageHeader Print… (#6558)', () => {
     }
   })
 
+  it.each([
+    ['is not told of, as when it is cancelled on Linux', () => {}, 1],
+    ['is told of', () => void window.dispatchEvent(new Event('beforeprint')), 0],
+    ['is on its way, as on macOS', () => Promise.resolve(), 0],
+  ])('lets the filled-in page go itself only when a print %s', async (_case, print, times) => {
+    const printed = vi.fn(print)
+    vi.stubGlobal('print', printed)
+    const letGo = vi.fn()
+    window.addEventListener('afterprint', letGo)
+    const watching = vi.spyOn(window, 'removeEventListener')
+    try {
+      const user = userEvent.setup()
+      renderHeader()
+      await openMenu(user)
+
+      await user.click(screen.getByRole('menuitem', { name: t('pageHeader.print') }))
+
+      await waitFor(() => {
+        expect(watching).toHaveBeenCalledWith('beforeprint', expect.any(Function))
+      })
+      expect(printed).toHaveBeenCalledOnce()
+      expect(letGo).toHaveBeenCalledTimes(times)
+    } finally {
+      watching.mockRestore()
+      window.removeEventListener('afterprint', letGo)
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('says so and lets the filled-in page go when the print command rejects, as it can on macOS', async () => {
     vi.stubGlobal('print', () => Promise.reject(new Error('not allowed')))
     const letGo = vi.fn()

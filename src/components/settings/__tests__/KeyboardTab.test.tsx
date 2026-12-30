@@ -17,7 +17,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -26,7 +26,9 @@ import { axe } from 'vitest-axe'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { KeyboardTab } from '@/components/settings/KeyboardTab'
 import { t } from '@/lib/i18n'
+import { setLocale } from '@/lib/i18n/set-locale'
 import type { ShortcutBinding } from '@/lib/keyboard-config'
+import { loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 
 const mockGetCurrentShortcuts = vi.fn()
 const mockSetCustomShortcut = vi.fn()
@@ -394,6 +396,25 @@ describe('KeyboardTab', () => {
     expect(mockSetCustomShortcut).toHaveBeenCalledExactlyOnceWith('prevBlock', 'F7')
   })
 
+  it('an action without a key opens with no error, and still says what is wrong with one typed', async () => {
+    const user = userEvent.setup()
+    mockGetCurrentShortcuts.mockReturnValue(
+      MOCK_SHORTCUTS.map((s) => (s.id === 'indentBlock' ? Object.assign({}, s, { keys: '' }) : s)),
+    )
+    render(<KeyboardTab />)
+    await user.click(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.indentBlock') }),
+      }),
+    )
+    const input = screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))
+    expect(input).toHaveValue('')
+    expect(input).not.toHaveAttribute('aria-invalid')
+
+    await user.type(input, 'Ctrl')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('modifier-only binding (e.g. "Ctrl + Shift") disables Save and shows inline error', async () => {
     const user = userEvent.setup()
     render(<KeyboardTab />)
@@ -531,6 +552,45 @@ describe('KeyboardTab', () => {
     expect(row.children[1]).toHaveAttribute('data-testid', 'kbd-keys-column')
     expect(row.children[1]).toHaveTextContent('Ctrl+Shift+→')
     expect(row.children[2]).toContainElement(reset)
+  })
+
+  it('is edited, searched and saved in the key names of the app’s language', async () => {
+    onTestFinished(() => act(() => setLocale('en')))
+    await setLocale('de')
+    const user = userEvent.setup()
+    render(<KeyboardTab />)
+    const search = screen.getByRole('textbox', { name: t('keyboard.filterLabel') })
+    await user.type(search, 'strg+umschalt')
+    await user.click(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.indentBlock') }),
+      }),
+    )
+    const input = screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))
+    expect(input).toHaveValue('Strg + Umschalt + Pfeil rechts')
+
+    await user.clear(input)
+    await user.type(input, 'strg + Bild auf / Ctrl + Entf{Enter}')
+    expect(mockSetCustomShortcut).toHaveBeenCalledWith(
+      'indentBlock',
+      'Ctrl + Page Up / Ctrl + Delete',
+    )
+  })
+
+  it('takes the quick-capture chord in the key names of the app’s language', async () => {
+    onTestFinished(() => act(() => setLocale('en')))
+    await setLocale('de')
+    const user = userEvent.setup()
+    localStorage.setItem('agaric:quickCaptureShortcut', 'Ctrl+Shift+N')
+    render(<KeyboardTab />)
+    await user.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    expect(input).toHaveValue('Strg+Umschalt+N')
+    await user.clear(input)
+    await user.type(input, 'Strg+Bild auf')
+    await user.click(screen.getByTestId('quick-capture-shortcut-save'))
+    await waitFor(() => expect(loadQuickCaptureShortcut()).toBe('Ctrl+PageUp'))
+    expect(await screen.findByText('Strg+Bild auf')).toBeInTheDocument()
   })
 
   it('shows format hint below the input while editing', async () => {

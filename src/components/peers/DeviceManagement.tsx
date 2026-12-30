@@ -168,13 +168,11 @@ export function DeviceManagement(): React.ReactElement {
     module: 'DeviceManagement',
     errorLogMessage: 'Failed to unpair device',
     onSuccess: (_result, { peerId }) => {
-      setPeers((prev) => {
-        const next = prev.filter((p) => p.peer_id !== peerId)
-        // Mirror the removal into the shared store so the sidebar
-        // dot flips back to "no peers" the moment the last device unpairs.
-        useSyncStore.getState().setPeers(next.map(mapPeerRefToInfo))
-        return next
-      })
+      setPeers((prev) => prev.filter((p) => p.peer_id !== peerId))
+      // Mirror the removal into the shared store so the sidebar
+      // dot flips back to "no peers" the moment the last device unpairs.
+      const shared = useSyncStore.getState()
+      shared.setPeers(shared.peers.filter((p) => p.peerId !== peerId))
       setUnpairPeerId(null)
     },
     onError: () => {

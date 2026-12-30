@@ -405,21 +405,21 @@ export const editor: Record<string, string> = {
   'attachments.openFileDialogFailed': 'Could not open file picker',
 
   // Translators: PDF viewer dialog (opened by clicking an attached PDF). Page buttons'
-  // aria-labels, screen-reader description, loading and error messages ({{error}} = a technical
-  // error text) and the page counter ({{current}} = page shown, {{total}} = number of pages).
+  // aria-labels, screen-reader description, loading message, what stands in place of a PDF that
+  // cannot be read (a Download button is below it) and the page counter ({{current}} = page shown, {{total}} = number of pages).
   'pdfViewer.previousPageLabel': 'Previous page',
   'pdfViewer.nextPageLabel': 'Next page',
   'pdfViewer.description': 'PDF viewer for {{filename}}',
   'pdfViewer.loading': 'Loading PDF...',
-  'pdfViewer.error': 'Error: {{error}}',
-  'pdfViewer.initFailed': 'Failed to open the PDF viewer',
-  'pdfViewer.loadFailed': 'Failed to load PDF',
+  'pdfViewer.cannotShow': 'This PDF cannot be shown here.',
   'pdfViewer.pageIndicator': 'Page {{current}} / {{total}}',
   // Translators: fitWidth = button, the page as wide as the viewer. find = button that opens the
   // viewer's search field, and the field's own label and placeholder; closeFind = its close button.
   'pdfViewer.fitWidth': 'Fit width',
   'pdfViewer.find': 'Find in PDF',
   'pdfViewer.closeFind': 'Close search',
+  // Translators: button in a dark theme that shows the PDF light on dark; pressed while it does.
+  'pdfViewer.darkPages': 'Dark pages',
 
   // Translators: PDF viewer toolbar for marking up the PDF. highlight, comment and save are short
   // button texts, each with a longer aria-label (…Label); saving, saved and saveFailed are toasts.
@@ -503,11 +503,9 @@ export const editor: Record<string, string> = {
   'link.issueState.prClosed': 'Closed pull request',
 
   // Translators: full-screen image viewer (lightbox). description = screen-reader text,
-  // {{filename}} = the image's description or file name; openExternal = button that opens the
-  // image in another app; previous and next = aria-labels; counter = position among the
-  // images being browsed ({{current}} of {{total}}).
+  // {{filename}} = the image's description or file name; previous and next = aria-labels;
+  // counter = position among the images being browsed ({{current}} of {{total}}).
   'lightbox.description': 'Fullscreen preview of {{filename}}',
-  'lightbox.openExternal': 'Open externally',
   'lightbox.previous': 'Previous image',
   'lightbox.next': 'Next image',
   'lightbox.counter': '{{current}} of {{total}}',

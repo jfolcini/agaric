@@ -45,6 +45,7 @@ import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { localKeys, storedKeys } from '@/lib/keyboard-config/key-names'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
@@ -76,10 +77,10 @@ export function QuickCaptureRow(): React.ReactElement | null {
   )
 
   const handleEdit = useCallback(() => {
-    setDraft(shortcut)
+    setDraft(localKeys(shortcut, t))
     setRefused(false)
     setEditing(true)
-  }, [shortcut])
+  }, [shortcut, t])
 
   const handleCancel = useCallback(() => {
     setDraft('')
@@ -147,7 +148,8 @@ export function QuickCaptureRow(): React.ReactElement | null {
       setPending(false)
     }
   }
-  const handleSave = () => save(draft.trim())
+  // An accelerator has no spaces: `Ctrl+PageUp`.
+  const handleSave = () => save(storedKeys(draft, t).replaceAll(' ', ''))
 
   // Capability gate, NOT a width gate: hide the row wherever the
   // global-shortcut plugin can't register the chord. `isMobilePlatform()`
@@ -184,7 +186,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
                     // Nor does the app act on what is being set.
                     e.stopPropagation()
                     setRefused(pressed === '')
-                    if (pressed !== '') setDraft(pressed)
+                    if (pressed !== '') setDraft(localKeys(pressed, t))
                   } else if (e.key === 'Enter') {
                     e.preventDefault()
                     void handleSave()
@@ -228,7 +230,9 @@ export function QuickCaptureRow(): React.ReactElement | null {
               </FieldError>
             )}
             <p className="text-xs text-muted-foreground">
-              {t('keyboard.settings.formatHint', { keys: defaultQuickCaptureShortcut() })}
+              {t('keyboard.settings.formatHint', {
+                keys: localKeys(defaultQuickCaptureShortcut(), t),
+              })}
             </p>
           </div>
         ) : (

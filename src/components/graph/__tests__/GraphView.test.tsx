@@ -187,6 +187,8 @@ vi.mock('d3-zoom', async (importOriginal) => ({
   zoom: vi.fn(() => ({
     extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
+    constrain: vi.fn().mockReturnThis(),
+    interpolate: vi.fn().mockReturnThis(),
     wheelDelta: vi.fn().mockReturnThis(),
     filter: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
@@ -924,7 +926,8 @@ describe('GraphView', () => {
     })
   })
 
-  it('SVG has tabindex for keyboard focus', async () => {
+  // The nodes hold the one tab stop: a stop on the drawing before them answered to no arrow.
+  it('the drawing is no tab stop of its own while it has nodes', async () => {
     const pagesResponse = {
       items: [
         makePageHeading({ id: 'page-1', content: 'Page One' }),
@@ -952,7 +955,7 @@ describe('GraphView', () => {
     })
 
     const svg = screen.getByTestId('graph-svg')
-    expect(svg).toHaveAttribute('tabindex', '0')
+    expect(svg).toHaveAttribute('tabindex', '-1')
   })
 
   // Bare `h-full` on an inline SVG does not resolve against a
@@ -2107,32 +2110,41 @@ describe('GraphView', () => {
     // full graph painted with the simulation still running. Now the SVG
     // stays mounted (so the filter bar remains usable) but the empty-state
     // overlay surfaces, and the simulation is torn down by the hook.
-    it('shows the no-matches overlay when filters exclude every page (#746)', async () => {
-      forceEmptyFilter = true
-      mockedInvoke.mockImplementation(
-        mockInvokeCommands({
-          list_all_pages_in_space: () => [
-            makePageHeading({ id: 'page-1', content: 'Page One' }),
-            makePageHeading({ id: 'page-2', content: 'Page Two' }),
-          ],
-          list_page_links: () => linksOf([]),
-          list_all_tags_in_space: () => [],
-          list_template_page_ids_in_space: () => [],
-        }),
-      )
+    it.each([
+      { filters: [{ type: 'status', values: ['TODO'] }], message: 'graph.noMatches' },
+      // The user set none: the graph starts out leaving the journal's days out.
+      { filters: undefined, message: 'graph.onlyJournal' },
+    ])(
+      'says $message over the empty graph when filters exclude every page (#746)',
+      async ({ filters, message }) => {
+        forceEmptyFilter = true
+        if (filters)
+          localStorage.setItem('agaric:graph-filters:SPACE_TEST', JSON.stringify(filters))
+        mockedInvoke.mockImplementation(
+          mockInvokeCommands({
+            list_all_pages_in_space: () => [
+              makePageHeading({ id: 'page-1', content: 'Page One' }),
+              makePageHeading({ id: 'page-2', content: 'Page Two' }),
+            ],
+            list_page_links: () => linksOf([]),
+            list_all_tags_in_space: () => [],
+            list_template_page_ids_in_space: () => [],
+          }),
+        )
 
-      render(<GraphView />)
+        render(<GraphView />)
 
-      // The graph chrome stays mounted (filter bar still usable to widen).
-      await waitFor(() => {
-        expect(screen.getByTestId('graph-view')).toBeInTheDocument()
-      })
-      // The no-matches overlay is shown with the localized message.
-      expect(screen.getByTestId('graph-no-matches')).toBeInTheDocument()
-      expect(
-        screen.getByRole('heading', { level: 2, name: t('graph.noMatches') }),
-      ).toBeInTheDocument()
-    })
+        // The graph chrome stays mounted (filter bar still usable to widen).
+        await waitFor(() => {
+          expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        })
+        // The no-matches overlay is shown with the localized message.
+        expect(screen.getByTestId('graph-no-matches')).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 2, name: t(message) })).toBeVisible()
+        // With no node to hold it, the tab stop is the drawing's, for the zoom keys.
+        expect(screen.getByTestId('graph-svg')).toHaveAttribute('tabindex', '0')
+      },
+    )
 
     it('does not show the no-matches overlay when pages do match', async () => {
       forceEmptyFilter = false

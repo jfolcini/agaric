@@ -39,7 +39,7 @@ import { unwrap, validationCode } from '@/lib/app-error'
 import type { ListSeparator, PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
-import { selectOptionsJson, VALUE_TYPES, valueTypeLabel } from '@/lib/property-utils'
+import { selectOptionsJson, VALUE_TYPES, valueTypeLabel, valueTypeName } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
@@ -246,7 +246,7 @@ export function ChangePropertyType({
         <SelectContent>
           {VALUE_TYPES.map((type) => (
             <SelectItem key={type} value={type}>
-              {type}
+              {valueTypeName(type, t)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -308,7 +308,7 @@ export function ChangePropertyType({
               <p>
                 {t('propertiesView.typeChangeUnfit', {
                   count: shown.counts.unfit,
-                  type: shown.target.valueType,
+                  type: valueTypeName(shown.target.valueType, t),
                 })}
               </p>
             )}

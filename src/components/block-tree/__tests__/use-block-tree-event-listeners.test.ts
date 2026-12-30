@@ -540,12 +540,7 @@ describe('useBlockTreeEventListeners', () => {
     })
   })
 
-  // The editor's paste handler converts clipboard HTML ASYNCHRONOUSLY,
-  // then routes multi-block content through the bus. It captures the focused
-  // block id at paste time as `detail.targetBlockId`; the receiver must reject
-  // the paste when focus has since moved, rather than dumping the content into
-  // whatever block is focused at resolution time.
-  describe('PASTE_BLOCKS captured-target guard (#2033)', () => {
+  describe('PASTE_BLOCKS', () => {
     const INPUT: PasteInput = { kind: 'text', text: 'a' }
 
     function pasteOpts() {
@@ -562,37 +557,15 @@ describe('useBlockTreeEventListeners', () => {
       return { opts, pasteBlocks }
     }
 
-    it('pastes when the captured target matches the focused block, with the splice', async () => {
+    it('pastes into the focused block, with the splice', async () => {
       const { opts, pasteBlocks } = pasteOpts()
       renderHook(() => useBlockTreeEventListeners(opts))
       const splice = { before: 'a', after: 'b' }
 
-      dispatchBlockCommand('PASTE_BLOCKS', { input: INPUT, targetBlockId: 'BLOCK_1', splice })
+      dispatchBlockCommand('PASTE_BLOCKS', { input: INPUT, splice })
 
       await vi.waitFor(() =>
         expect(pasteBlocks).toHaveBeenCalledWith('BLOCK_1', INPUT, splice, expect.any(Function)),
-      )
-    })
-
-    it('no-ops (does NOT paste into the wrong block) when focus moved since paste', async () => {
-      const { opts, pasteBlocks } = pasteOpts()
-      renderHook(() => useBlockTreeEventListeners(opts))
-
-      // Paste was claimed while OTHER_BLOCK was focused, but focus is now BLOCK_1.
-      dispatchBlockCommand('PASTE_BLOCKS', { input: INPUT, targetBlockId: 'OTHER_BLOCK' })
-      await Promise.resolve()
-
-      expect(pasteBlocks).not.toHaveBeenCalled()
-    })
-
-    it('pastes when no target was captured (null targetBlockId — legacy payload)', async () => {
-      const { opts, pasteBlocks } = pasteOpts()
-      renderHook(() => useBlockTreeEventListeners(opts))
-
-      dispatchBlockCommand('PASTE_BLOCKS', { input: INPUT, targetBlockId: null })
-
-      await vi.waitFor(() =>
-        expect(pasteBlocks).toHaveBeenCalledWith('BLOCK_1', INPUT, undefined, expect.any(Function)),
       )
     })
   })

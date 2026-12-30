@@ -88,6 +88,7 @@ function RowDateChipInner({
           ref={editorRef}
           align="start"
           className="w-auto"
+          aria-label={t('dateChip.editDate')}
           data-testid={`${kind}-date-popover`}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}

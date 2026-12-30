@@ -253,7 +253,6 @@ describe('a task state set on one block', () => {
     const { result } = renderHook(() =>
       useCheckboxSyntax({
         focusedBlockId: 'BLOCK_1',
-        rootParentId: 'PAGE_1',
         pageStore: newStore(),
         t,
       }),
