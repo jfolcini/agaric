@@ -392,6 +392,21 @@ describe('Up and Down with the text of a cell selected', () => {
   })
 })
 
+describe('Shift+arrows with cells selected', () => {
+  it('take in the next cell, and at the edge of the table keep the selection', () => {
+    const ed = setup()
+    caretInCell(ed, 'fig')
+    ed.commands.setTextSelection(ed.state.selection.from + 'fig'.length)
+    expect(key(ed, 'ArrowRight', { shiftKey: true })).toBe(true)
+    key(ed, 'ArrowRight', { shiftKey: true })
+    const cells = ed.state.selection.toJSON()
+    expect(cells.type).toBe('cell')
+    for (const past of ['ArrowRight', 'ArrowDown'])
+      expect(key(ed, past, { shiftKey: true })).toBe(true)
+    expect(ed.state.selection.toJSON()).toEqual(cells)
+  })
+})
+
 describe('cells pasted in a cell', () => {
   const clipboard = (html: string, text: string) =>
     Object.assign(new Event('paste'), {

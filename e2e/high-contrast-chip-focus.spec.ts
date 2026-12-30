@@ -147,3 +147,18 @@ test.describe('High-contrast focus on reference chips @editor @settings', () => 
     await expect.poll(async () => (await paintOf(chip)).outlineColor).toBe(ring)
   })
 })
+
+test('under more contrast the open view has a line round its row in the sidebar @settings @pages', async ({
+  page,
+}) => {
+  const row = page
+    .locator('[data-slot="sidebar"]')
+    .getByRole('button', { name: 'Journal', exact: true })
+  await waitForBoot(page)
+  await expect(row).toHaveAttribute('data-active', 'true')
+  expect((await paintOf(row)).outlineStyle).toBe('none')
+  await page.emulateMedia({ contrast: 'more' })
+  await expect.poll(async () => (await paintOf(row)).outlineWidth).toBe('1px')
+  const ink = await row.evaluate((el) => getComputedStyle(el).color)
+  expect(await paintOf(row)).toMatchObject({ outlineStyle: 'solid', outlineColor: ink })
+})

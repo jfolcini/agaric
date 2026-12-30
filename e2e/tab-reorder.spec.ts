@@ -127,6 +127,21 @@ test.describe('Tab strip: middle click and reorder (#5691) @pages', () => {
     await expect(tabs(page).last()).toHaveAttribute('aria-selected', 'true')
   })
 
+  test('a right click offers to close the other tabs, and each can be reopened in its place', async ({
+    page,
+  }) => {
+    await tabs(page).nth(1).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Close tabs to the right' }).click()
+    await expect(tabs(page)).toHaveText(['Getting Started', 'Quick Notes'])
+    await tabs(page).nth(1).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Close other tabs' }).click()
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    for (const _ of [1, 2]) await page.keyboard.press('Control+Shift+T')
+    await expect(tabs(page)).toHaveText(['Getting Started', 'Quick Notes', 'Projects'])
+  })
+
   test('a drag moves a tab, and the order holds across views and a reload', async ({ page }) => {
     await dragAlongStrip(page, tabs(page).nth(0), tabs(page).nth(2))
 

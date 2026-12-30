@@ -28,8 +28,11 @@ const SWATCHES = [
 export function HighlightColorPicker({
   editor,
   onPick,
+  disabled = false,
 }: {
   editor: Editor
+  /** The selection takes no highlight, as in code. */
+  disabled?: boolean
   /** Runs after a swatch is pressed: a popover closes itself. */
   onPick?: (() => void) | undefined
 }): React.ReactElement {
@@ -48,10 +51,13 @@ export function HighlightColorPicker({
   return (
     <div
       data-testid="highlight-color-picker"
+      // On touch the circles stand 44 px apart, so each target fills its own cell.
+      className="coarse:p-2 coarse:[&_[role=radiogroup]>div]:gap-4"
       // A press leaves the focus, and a phone's keyboard, with the editor.
       onPointerDown={(e) => e.preventDefault()}
     >
       <ColorSwatchPicker
+        disabled={disabled}
         aria-label={t('toolbar.highlightColor')}
         swatches={SWATCHES.map(({ value, label, color }) => ({ value, label: t(label), color }))}
         value={current}

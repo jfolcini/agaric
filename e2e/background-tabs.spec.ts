@@ -91,6 +91,8 @@ async function queryTablePageName(page: Page): Promise<Locator> {
   await saveBlock(page)
   const pageName = page.locator('[data-testid="query-result"] table').getByRole('link').first()
   await expect(pageName).toBeVisible()
+  // The last of the columns that come after the rows and move the page names aside.
+  await expect(page.getByRole('columnheader', { name: 'Project' })).toBeVisible()
   return pageName
 }
 
@@ -308,6 +310,19 @@ test.describe('Background tabs on a touch tablet @pages @mobile', () => {
 
     await expectOnlyOpenInNewTabMenu(page)
   })
+
+  test('a bookmark and a tab open their menus as a hold is let go', async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Bookmark this page' }).click()
+
+    await touchLongPress(page, '[data-testid="sidebar-bookmarks"] [data-sidebar="menu-button"]')
+    await page.getByRole('menuitem', { name: 'Open in new tab' }).tap()
+
+    await touchLongPress(page, '[role="tab"][aria-selected="true"]')
+    await page.getByRole('menuitem', { name: 'Close other tabs' }).tap()
+    await expect(page.getByRole('tablist', { name: 'Editor tabs' })).toHaveCount(0)
+  })
 })
 
 test.describe('Ctrl+click opens a link in a background tab, and Alt+Enter follows it @editor @pages', () => {
@@ -376,7 +391,7 @@ test.describe('Ctrl+click opens a link in a background tab, and Alt+Enter follow
   test('Alt+Enter with the caret right after a link in a block follows it', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await focusBlockById(page, LINK_BLOCK)
-    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.press('End')
     for (const _ of ' for tips.') await page.keyboard.press('ArrowLeft')
     // The editor has taken the caret's move once it draws the link's syntax beside it.
     await expect(page.getByTestId('md-reveal-chip-marker')).toHaveText(['[[', ']]'])

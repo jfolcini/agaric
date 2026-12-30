@@ -10,11 +10,12 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makePageHeading } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import {
   __resetImportRunnerForTests,
   announceRun,
-  goToImportedPage,
+  viewImported,
   importAlone,
   runImport,
   type RunOptions,
@@ -100,9 +101,11 @@ beforeEach(() => {
   mockLinkImportAnchors.mockReset()
   useSpaceStore.setState({ currentSpaceId: 'SPACE' })
   useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
-  // A run that imported a page refills the resolve store: the space's tags and
-  // the imported pages.
+  // A run that imported a page refills the resolve store: the space's pages and tags.
   stubInvoke(vi.mocked(invoke), {
+    list_all_pages_in_space: () => [
+      makePageHeading({ id: 'PAGE_LINKED', content: 'Made by a link' }),
+    ],
     list_all_tags_in_space: () => [
       { tag_id: 'TAG_IMPORTED', name: 'imported-tag', usage_count: 1, updated_at: '2025-01-01' },
     ],
@@ -134,7 +137,6 @@ describe('useImportRunner', () => {
       outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('ok.md'), unit('bad.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -146,11 +148,12 @@ describe('useImportRunner', () => {
       imported: [],
       pagesUpdated: 0,
       upToDate: false,
+      nothing: false,
       succeededFiles: 1,
       failedFiles: [{ name: 'bad.md', reason: 'bad' }],
       cancelled: false,
       stopped: null,
-      navTitle: 'ok',
+      view: { title: 'ok' },
     })
 
     // IPC shape: (content, path, spaceId, dialect, onProgress fn, vaultFiles, vaultNotes,
@@ -180,14 +183,13 @@ describe('useImportRunner', () => {
     expect(result.current.currentFileIndex).toBeNull()
     expect(result.current.importResult).toMatchObject({
       pageTitle: null,
-      notes: false,
       importedCount: 1,
       cancelled: false,
       blocksCreated: 3,
       propertiesSet: 2,
-      warnings: ['w1'],
+      warnings: ['ok.md: w1'],
       failures: [{ name: 'bad.md', reason: 'bad' }],
-      navTitle: 'ok',
+      view: { title: 'ok' },
     })
     expect(useUndoStore.getState().passedOver).toBe(true)
   })
@@ -219,6 +221,7 @@ describe('useImportRunner', () => {
         created.push([args, mockImportMarkdown.mock.calls.length])
         throw new Error('in use')
       },
+      list_all_pages_in_space: () => [],
       list_all_tags_in_space: () => [],
       batch_resolve: () => [],
       get_batch_properties: () => ({}),
@@ -227,7 +230,10 @@ describe('useImportRunner', () => {
       ...unit(name),
       load: async () => ({
         ...(await unit(name).load()),
-        dateKeys: ['due-date', 'met-on'],
+        typedKeys: [
+          { key: 'due-date', type: 'date' },
+          { key: 'met-on', type: 'date' },
+        ],
         warnings: [`${name} read otherwise`],
       }),
     })
@@ -237,7 +243,6 @@ describe('useImportRunner', () => {
       await run({
         activeSpaceId: 'SPACE',
         units: [dated('a.md'), dated('b.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -250,20 +255,50 @@ describe('useImportRunner', () => {
       importedCount: 2,
       warnings: [
         'a.md read otherwise',
-        'from the backend',
+        'a.md: from the backend',
         'b.md read otherwise',
-        'from the backend',
+        'b.md: from the backend',
       ],
     })
     expect(mockLoggerWarn).toHaveBeenCalledWith(
       'DataSettingsTab',
-      'an imported date property was not declared',
+      'an imported property was not declared',
       { key: 'met-on' },
       expect.anything(),
     )
   })
 
-  it('seeds initial warnings/failures and reports notes-based single-unit title', async () => {
+  it('declares a key of page references as one that takes several', async () => {
+    const created: unknown[] = []
+    stubInvoke(vi.mocked(invoke), {
+      list_property_defs: () => ({
+        items: [],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+      create_property_def: (args: unknown) => {
+        created.push(args)
+        throw new Error('in use')
+      },
+    })
+    mockImportMarkdown.mockRejectedValue(new Error('not reached for its result'))
+    const owned: ImportUnit = {
+      ...unit('a.md'),
+      load: async () => ({
+        ...(await unit('a.md').load()),
+        typedKeys: [{ key: 'owner', type: 'ref' }],
+      }),
+    }
+
+    await run({ activeSpaceId: 'SPACE', units: [owned], loggerFailLabel: 'file import failed' })
+
+    expect(created).toEqual([
+      expect.objectContaining({ key: 'owner', valueType: 'ref', multiple: true }),
+    ])
+  })
+
+  it('seeds initial warnings/failures and titles a run of one unit by its page', async () => {
     mockImportMarkdown.mockResolvedValueOnce({
       page_title: 'Note',
       blocks_created: 5,
@@ -281,7 +316,6 @@ describe('useImportRunner', () => {
       outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('Note.md')],
-        notes: true,
         loggerFailLabel: 'enex note failed',
         initialWarnings: ['skipped 1 encrypted item'],
         initialFailures: [{ name: 'broken.enex', reason: 'not valid' }],
@@ -293,7 +327,6 @@ describe('useImportRunner', () => {
     expect(result.current.importResult).toMatchObject({
       // Single unit ⇒ pageTitle is the imported title (not the placeholder).
       pageTitle: 'Note',
-      notes: true,
       importedCount: 1,
       cancelled: false,
       blocksCreated: 5,
@@ -333,7 +366,6 @@ describe('useImportRunner', () => {
     await run({
       activeSpaceId: 'SPACE',
       units: [unit('P.md')],
-      notes: false,
       loggerFailLabel: 'file import failed',
     })
     scanned([])
@@ -366,7 +398,7 @@ describe('useImportRunner', () => {
   it('opens no page when none holds the imported title any more, and logs a failed lookup', async () => {
     const navigateToPage = vi.fn()
     useTabsStore.setState({ navigateToPage })
-    await goToImportedPage('Renamed', 'SPACE')
+    await viewImported({ title: 'Renamed' }, 'SPACE')
     expect(navigateToPage).not.toHaveBeenCalled()
     expect(mockLoggerError).not.toHaveBeenCalled()
 
@@ -374,7 +406,7 @@ describe('useImportRunner', () => {
       status: 'error',
       error: { kind: 'database', message: 'locked' },
     })
-    await goToImportedPage('Plan', 'SPACE')
+    await viewImported({ title: 'Plan' }, 'SPACE')
     expect(navigateToPage).not.toHaveBeenCalled()
     expect(mockLoggerError).toHaveBeenCalledExactlyOnceWith(
       'DataSettingsTab',
@@ -409,7 +441,6 @@ describe('useImportRunner', () => {
       await run({
         activeSpaceId: 'SPACE',
         units: [unit('2026-06-15.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -420,7 +451,7 @@ describe('useImportRunner', () => {
   // A `#tag` chip names its tag only through the resolve store
   // (`use-block-resolve.ts`), so an imported tag read as a raw ULID until the
   // store was refilled.
-  it('refills the resolve store after a run that imported a page, naming its tags', async () => {
+  it('refills the resolve store after a run that imported a page, naming its tags and the pages links made', async () => {
     mockImportMarkdown.mockResolvedValueOnce({
       page_title: 'Tagged',
       blocks_created: 1,
@@ -436,7 +467,6 @@ describe('useImportRunner', () => {
       await run({
         activeSpaceId: 'SPACE',
         units: [unit('Tagged.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -444,6 +474,7 @@ describe('useImportRunner', () => {
     await waitFor(() => {
       expect(useResolveStore.getState().resolveTitle('TAG_IMPORTED')).toBe('imported-tag')
     })
+    expect(useResolveStore.getState().resolveTitle('PAGE_LINKED')).toBe('Made by a link')
   })
 
   it("folds the blocks a Logseq page folded in that page's collapse layout", async () => {
@@ -473,7 +504,6 @@ describe('useImportRunner', () => {
       await run({
         activeSpaceId: 'SPACE',
         units: [unit('Atlas.md'), unit('Plain.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -511,7 +541,6 @@ describe('useImportRunner', () => {
       outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('a.md'), unit('b.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
@@ -563,7 +592,6 @@ describe('useImportRunner', () => {
               finalWarnings: () => ['skipped-S2'],
             },
           ],
-          notes: false,
           loggerFailLabel: 'file import failed',
         })
       })
@@ -576,13 +604,13 @@ describe('useImportRunner', () => {
         ['S1', [], ['D_S1']],
         ['S2', [], ['D_S2']],
       ])
-      expect(outcome).toMatchObject({ succeededFiles: 2, totalBlocks: 4, navTitle: null })
+      expect(outcome).toMatchObject({ succeededFiles: 2, totalBlocks: 4, view: null })
       expect(result.current.importResult).toMatchObject({
         pageTitle: null,
         importedCount: 2,
         blocksCreated: 4,
-        warnings: ['skipped-S1', 'skipped-S2', 'seed-S2', 'w-S1', 'w-S2'],
-        navTitle: null,
+        warnings: ['skipped-S1', 'skipped-S2', 'seed-S2', 'a.md: w-S1', 'b.md: w-S2'],
+        view: null,
       })
     })
 
@@ -599,7 +627,6 @@ describe('useImportRunner', () => {
             { spaceId: 'S1', units: [unit('a.md')] },
             { spaceId: 'S2', units: [unit('b.md')] },
           ],
-          notes: false,
           loggerFailLabel: 'file import failed',
         })
       })
@@ -640,14 +667,13 @@ describe('useImportRunner', () => {
       await run({
         activeSpaceId: 'SPACE',
         units: [unit('A.md'), unit('B.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
     })
 
     expect(mockLinkImportAnchors).toHaveBeenCalledTimes(1)
     expect(mockLinkImportAnchors).toHaveBeenCalledWith('SPACE', [anchorA, anchorB], ['BLOCK_A2'])
-    expect(result.current.importResult?.warnings).toEqual(['wa', '1 anchor dropped'])
+    expect(result.current.importResult?.warnings).toEqual(['A.md: wa', '1 anchor dropped'])
   })
 
   it('leaves the links out when no note deferred one, and reports a failed linking', async () => {
@@ -668,7 +694,6 @@ describe('useImportRunner', () => {
         await run({
           activeSpaceId: 'SPACE',
           units: [unit('A.md')],
-          notes: false,
           loggerFailLabel: 'file import failed',
         })
       })
@@ -720,7 +745,6 @@ describe('useImportRunner', () => {
       runPromise = run({
         activeSpaceId: 'SPACE',
         units: [unit('big.md')],
-        notes: false,
         loggerFailLabel: 'file import failed',
       })
       // Let the unit's async load resolve, then park on the pending promise.
