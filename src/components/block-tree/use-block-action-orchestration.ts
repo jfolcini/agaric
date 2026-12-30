@@ -3,8 +3,9 @@ import type { RefObject } from 'react'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
+import { scrollPage } from '@/components/block-tree/page-step'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
-import { textPointAtLine } from '@/editor/click-caret'
+import { onLineOfText, textPointAtLine } from '@/editor/click-caret'
 import { shouldSplitOnBlur } from '@/editor/content-delta'
 import { type HeldSelection, holdSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
@@ -232,6 +233,8 @@ export interface UseBlockActionOrchestrationParams {
    * `MountedBlocks` brand gate intact. Optional: callers with no cap omit it.
    */
   revealNextMounted?: () => FlatBlock | null
+  /** Mount every row past the mount cap and return the last: where Ctrl+End goes. */
+  revealLast?: () => FlatBlock | null
   rovingEditor: Pick<
     RovingEditorHandle,
     | 'editor'
@@ -297,7 +300,7 @@ export interface UseBlockActionOrchestrationParams {
   isFoldedParent?: ((blockId: string) => boolean) | undefined
   /**
    * Whether Enter at the end of `blockId` creates the first of the blocks under
-   * it (a folded heading's) instead of the block after them.
+   * it (they show, or it is a folded heading) instead of the block after them.
    */
   firstChildOnEnter?: ((blockId: string) => boolean) | undefined
   /**
@@ -321,6 +324,8 @@ export interface UseBlockActionOrchestrationParams {
 export interface UseBlockActionOrchestrationReturn {
   handleFocusPrev: (caretX?: number) => void
   handleFocusNext: (caretX?: number) => void
+  handlePageStep: (direction: 1 | -1) => void
+  handleFocusEdge: (edge: 'first' | 'last') => void
   handleDeleteBlock: (opts?: DeleteBlockOpts) => void
   handleIndent: () => void
   handleDedent: () => void
@@ -355,6 +360,7 @@ export function useBlockActionOrchestration({
   collapsedVisible,
   blocks,
   revealNextMounted,
+  revealLast,
   rovingEditor,
   listStyleOf,
   setFocused,
@@ -567,6 +573,39 @@ export function useBlockActionOrchestration({
       focusNeighbour(nextBlock, caretX, 'first')
     },
     [collapsedVisible, focusedBlockId, revealNextMounted, focusNeighbour],
+  )
+
+  const handleFocusEdge = useCallback(
+    (edge: 'first' | 'last') => {
+      const block =
+        edge === 'first' ? collapsedVisible[0] : (revealLast?.() ?? collapsedVisible.at(-1))
+      if (block && block.id !== focusedBlockId) focusNeighbour(block, undefined, edge)
+    },
+    [collapsedVisible, focusedBlockId, revealLast, focusNeighbour],
+  )
+
+  const handlePageStep = useCallback(
+    (direction: 1 | -1) => {
+      const { editor } = rovingEditorRef.current
+      if (!editor) return
+      const { view } = editor
+      const { left: x, top, bottom } = view.coordsAtPos(editor.state.selection.head)
+      const y = (top + bottom) / 2
+      const rowIds = collapsedVisible.map((b) => b.id)
+      const id = scrollPage(view.dom, { x, y }, direction, rowIds)
+      const block = collapsedVisible.find((b) => b.id === id)
+      if (!block) return
+      if (id !== focusedBlockId) {
+        // The row may have been a placeholder: the caret's line is read once the editor is in it.
+        flushSync(() => focusNeighbour(block, undefined, 'first'))
+      }
+      const at = view.posAtCoords({ left: x, top: onLineOfText(view.dom, y) })
+      // A divider or equation is selected whole, and has no line to put the caret in.
+      if (at && !('node' in editor.state.selection)) editor.commands.setTextSelection(at.pos)
+      // As Enter's `focusCreated`: the commit dropped the editor's focus, and the next key with it.
+      view.focus()
+    },
+    [collapsedVisible, focusedBlockId, focusNeighbour],
   )
 
   const handleDeleteBlock = useCallback(
@@ -1474,6 +1513,8 @@ export function useBlockActionOrchestration({
   return {
     handleFocusPrev,
     handleFocusNext,
+    handlePageStep,
+    handleFocusEdge,
     handleDeleteBlock,
     handleIndent,
     handleDedent,

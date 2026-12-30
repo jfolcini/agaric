@@ -278,20 +278,10 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  // Word/line-wise modifiers (Ctrl/Alt+Arrow, Cmd+Arrow) at a boundary
-  // must defer to native caret motion, not jump to the adjacent block.
-  describe('Ctrl/Meta/Alt+Arrow at a boundary does not navigate (#921)', () => {
-    it('Ctrl+ArrowRight at end does NOT focus the next block', () => {
-      const editor = makeEditor({ from: 19, to: 19, selectionEmpty: true, docSize: 20 })
-      const cbs = makeCallbacks()
-      const event = makeEvent('ArrowRight', { ctrlKey: true })
-
-      handleBlockKeyDown(event, editor, cbs)
-
-      expect(event.preventDefault).not.toHaveBeenCalled()
-      expect(cbs._calls['onFocusNext']).toBeUndefined()
-    })
-
+  // Line-wise modifiers (Cmd+Arrow, Alt+ArrowUp) at a boundary must defer to native
+  // caret motion, not jump to the adjacent block. Word-wise ones leave (`by word` in
+  // use-block-keyboard-lines.test.ts).
+  describe('Meta/Alt+Arrow at a boundary does not navigate (#921)', () => {
     it('Meta+ArrowLeft at start does NOT focus the previous block', () => {
       const editor = makeEditor({ from: 1, to: 1, selectionEmpty: true })
       const cbs = makeCallbacks()
@@ -2316,6 +2306,24 @@ describe('#5689 — a revealed Markdown marker beside the caret keeps its keys i
       expect(callbacks._calls['onFocusNext']).toBe(1)
     } finally {
       cleanup()
+    }
+  })
+
+  it('Ctrl+ArrowLeft and Ctrl+ArrowRight leave the block over a marker', () => {
+    for (const [key, call] of [
+      ['ArrowLeft', 'onFocusPrev'],
+      ['ArrowRight', 'onFocusNext'],
+    ] as const) {
+      const { editor, callbacks, cleanup } = setup({ boldLast: key === 'ArrowRight' })
+      try {
+        editor.commands.setTextSelection(
+          key === 'ArrowLeft' ? 1 : editor.state.doc.content.size - 1,
+        )
+        handleBlockKeyDown(makeEvent(key, { ctrlKey: true }), editor, callbacks)
+        expect(callbacks._calls[call]).toBe(1)
+      } finally {
+        cleanup()
+      }
     }
   })
 
