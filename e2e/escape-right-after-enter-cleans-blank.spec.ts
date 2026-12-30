@@ -1,5 +1,14 @@
 // @real-backend
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  focusBlock,
+  holdAnswer,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * Escape pressed right after Enter leaves no blank block behind.
@@ -69,4 +78,26 @@ test('Escape during the create of the block Enter made drops that blank block @e
   await navigateToView(page, 'Journal')
   await expect(rows.filter({ hasText: TEXT })).toHaveCount(1)
   await expect(rows).toHaveCount(1)
+})
+
+test('a blank line still being cleaned up goes from its page opened again meanwhile @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  const rows = page.getByTestId('sortable-block')
+  const before = await rows.count()
+  await focusBlock(page, before - 1)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveCount(before + 1)
+
+  // The last thing the cleanup asks before it deletes the line.
+  await holdAnswer(page, 'list_attachments')
+  await page.keyboard.press('Escape')
+  await openPage(page, 'Getting Started')
+  await expect(rows).toHaveCount(before + 1)
+
+  await answerHeld(page)
+  await expect(rows).toHaveCount(before)
 })

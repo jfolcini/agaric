@@ -122,6 +122,8 @@ async function tickAway(page: Page, rows: Locator, left: number): Promise<void> 
 /** From the first row on: two tasks leave, and the focus stays in the list. */
 async function tickTwo(page: Page, rows: Locator): Promise<void> {
   await expect(rows).toHaveCount(3)
+  // A day keeps its lists hidden until its notes are drawn.
+  await expect(rows.first()).toBeVisible()
   await rows.first().focus()
   for (const left of [2, 1]) {
     await page.keyboard.press('Tab')
@@ -362,25 +364,28 @@ test('a query row of a task on the same page is one step of that page’s undo @
   await expect.poll(() => stateOf(page, id)).toBe('DOING')
 })
 
-test('a query list row ticks by keyboard, its table by mouse, and the menu names the state @search @editor', async ({
-  page,
-}) => {
+/** A task, and Getting Started with `query` as its first block. */
+async function seedUnderQuery(page: Page, query: string): Promise<string> {
   const [id] = (await seedSearchBlocks(page, [
     { content: TASK, todo: 'TODO', props: { project: 'alpha' } },
   ])) as [string]
-  const query = async (text: string) => {
-    await openPage(page, 'Getting Started')
-    await focusBlock(page)
-    await page.keyboard.press('ControlOrMeta+a')
-    await page.keyboard.type(text, { delay: 20 })
-    await saveBlock(page)
-  }
-  const reads = async (row: Locator, state: string) => {
-    await expect(row.getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeVisible()
-    await expect.poll(() => stateOf(page, id)).toBe(state)
-  }
+  await openPage(page, 'Getting Started')
+  await focusBlock(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type(query, { delay: 20 })
+  await saveBlock(page)
+  return id
+}
 
-  await query('{{query type:property key:project}}')
+async function expectState(page: Page, id: string, row: Locator, state: string): Promise<void> {
+  await expect(row.getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeVisible()
+  await expect.poll(() => stateOf(page, id)).toBe(state)
+}
+
+test('a query list row ticks by keyboard, and Undo takes it back @search @editor', async ({
+  page,
+}) => {
+  const id = await seedUnderQuery(page, '{{query type:property key:project}}')
   const rows = page.getByTestId('query-result-item')
   const row = rows.filter({ hasText: TASK })
   await rows.first().focus()
@@ -390,19 +395,23 @@ test('a query list row ticks by keyboard, its table by mouse, and the menu names
   await page.keyboard.press('Tab')
   await expect(row.getByTestId('task-marker')).toBeFocused()
   await page.keyboard.press('Space')
-  await reads(row, 'DONE')
+  await expectState(page, id, row, 'DONE')
   await undo(page, `Done: “${TASK}”`)
-  await reads(row, 'TODO')
+  await expectState(page, id, row, 'TODO')
+})
 
-  await query('{{query type:property key:project table:true}}')
+test('a query table row takes a state from its menu by mouse, and keeps it @search @editor', async ({
+  page,
+}) => {
+  const id = await seedUnderQuery(page, '{{query type:property key:project table:true}}')
   const tableRow = page.getByTestId('query-result').getByRole('row').filter({ hasText: TASK })
   await tableRow.getByTestId('task-marker').click({ button: 'right' })
   await stateMenu(page).getByRole('button', { name: 'DOING' }).click()
   await expect(toast(page, `${TASK}: DOING`)).toBeVisible()
-  await reads(tableRow, 'DOING')
+  await expectState(page, id, tableRow, 'DOING')
 
   await reopenPage(page, 'Getting Started')
-  await reads(tableRow, 'DOING')
+  await expectState(page, id, tableRow, 'DOING')
 })
 
 test('a board card’s checkbox moves it to the column of its state, and Undo brings it back @search', async ({

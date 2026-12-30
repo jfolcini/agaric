@@ -64,6 +64,8 @@ async function offerEffortOnWork(page: Page): Promise<Locator> {
     .getByRole('button', { name: /^Effort/ })
     .click()
   await expect(section.getByRole('button', { name: 'Remove effort', exact: true })).toBeVisible()
+  // The tag's first field brings in its table above the section, which pushes an open list off the screen.
+  await expect(page.getByTestId('tagged-table')).toBeVisible()
   return section
 }
 

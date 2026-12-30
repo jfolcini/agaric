@@ -20,6 +20,7 @@ import { axe } from 'vitest-axe'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import { BuiltinDateFields } from '@/components/properties/BuiltinDateFields'
 import { dayFromToday, formatCompactDate } from '@/lib/date-utils'
+import { t } from '@/lib/i18n'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -168,6 +169,29 @@ describe('BuiltinDateFields', () => {
 
     expect(onSaveDate.mock.calls).toEqual([['due_date', dayFromToday(1)]])
   })
+
+  it.each([
+    ['Due value', { dueDate: '2026-06-15' }, { dueDate: '2026-06-16' }],
+    ['Scheduled value', { scheduledDate: '2026-06-15' }, { scheduledDate: '2026-06-16' }],
+  ])(
+    'the date editor of %s stays open, with its text, when the day picked before is saved',
+    async (name, before, after) => {
+      const user = userEvent.setup()
+      const props = {
+        dueDate: null,
+        scheduledDate: null,
+        hasCustomProperties: false,
+        onSaveDate: vi.fn(),
+        onClearDate: vi.fn(),
+      }
+      const { rerender } = render(<BuiltinDateFields {...props} {...before} />)
+      await user.click(screen.getByRole('button', { name }))
+      const typed = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+      await user.type(typed, '2026-07')
+      rerender(<BuiltinDateFields {...props} {...after} />)
+      expect(screen.getByRole('textbox', { name: t('dateChip.inputLabel') })).toHaveValue('2026-07')
+    },
+  )
 
   it('renders icons for date fields', () => {
     render(
