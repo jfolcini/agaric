@@ -455,7 +455,9 @@ export function AgendaResults({
           the focused row. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable */}
       <div
-        className="agenda-results space-y-2"
+        // The virtualizer keeps the view in place as it measures the rows above it. The browser's own
+        // anchoring did so too, and moved a button away under the pointer.
+        className="agenda-results space-y-2 [overflow-anchor:none]"
         ref={listRef}
         onKeyDown={(e) => {
           if (navHandleKeyDown(e)) e.preventDefault()
