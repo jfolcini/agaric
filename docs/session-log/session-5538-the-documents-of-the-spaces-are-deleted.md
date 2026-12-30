@@ -8,7 +8,7 @@
 
 **What it deletes.** `delete_space_docs` is one statement, so one transaction: the rows of `loro_doc_state` under another key than `VAULT`, and none unless the `VAULT` row exists. That condition is in the SQL because it is the issue's own ("a start that finds the vault's own document"), and the function is public. The issue also names `loro_doc_delta`. A converted vault has no such rows of a space: the conversion folds them into the snapshots in its transaction, or the replay boot before it deletes them, in 1.1.1 as at head. The two-device test counts them on 1.1.0's files, thirteen and seven before the first start and none after it, so there is no statement for them.
 
-**Real files.** `tests/fixtures/spaces-vault/` gained 1.1.0's two-device pair (`late/`, from the tag; `peer.db.gz` has delta rows and no snapshot), its attachment, and `converted-by-1.1.1/`: 1.1.0's vault after the tag 1.1.1 started and closed it, built in a worktree (the README there has the program). Seven tests in `upgrade_vault_tests`, each through `boot`:
+**Real files.** `tests/fixtures/spaces-vault/` gained 1.1.0's two-device pair (`late/`, from the tag; `peer.db.gz` has delta rows and no snapshot), its attachment, and `converted-by-1.1.1/`: 1.1.0's vault after the tag 1.1.1 started and closed it, built in a worktree (the README there has the program). Eight tests in `upgrade_vault_tests` (the last line below is two), each through `boot`:
 
 - 1.1.0 straight to head: three documents after the first start, one after the second; every row of the user tables and the op log as after the first; the blocks equal what 1.1.1 made of the same vault; the attachment reads; an edit goes through the engine and a third start has it.
 - Converted by 1.1.1: one document after the first start, blocks as 1.1.1 left them.
@@ -20,11 +20,13 @@
 
 **Reds** (`just falsify`, the command `cargo nextest run -p agaric --no-fail-fast -E 'test(/^upgrade_vault_tests::/)'`):
 
-- `if converted {` to `if true {` in `boot_vault.rs`, so no start deletes: the seven new tests but the third fail on `saved_docs == ["VAULT"]`.
+- `if converted {` to `if true {` in `boot_vault.rs`, so no start deletes: seven of the eight new tests fail, all but the third, on `saved_docs == ["VAULT"]`.
 - `delete_space_docs(pools, converted);` to `delete_space_docs(pools, false);` there, so the converting start deletes too: four fail on the three documents that start keeps.
-- `space_id != ?1` to `space_id = ?1` in the DELETE: eleven fail, the third new test among them (`left: []`).
+- `space_id != ?1` to `space_id = ?1` in the DELETE: ten fail, the third new test among them (`left: []`).
 - The `EXISTS` clause removed, with `-p agaric-engine -E 'test(/convert::tests::the_documents_of_the_spaces_go/)'`: `left: 2, right: 0`, a vault that is not converted lost both documents.
 
 **Edited tests.** `two_upgraded_devices_keep_the_work_the_last_release_had_not_saved` keeps its assertions; they moved into `both_hold_the_late_work`, which the 1.1.0 pair runs too. No assertion changed.
 
 **Ran.** `just clippy`; the pre-push verify, whose `cargo doc` caught a link in a module comment that does not resolve; `just test-be-related` (7380 passed: `agaric-engine` and every crate that depends on it); `just e2e-related` picks no Playwright spec and the whole Bridge and WebdriverIO lanes, which are CI's.
+
+**Review.** A fresh reviewer re-ran the four reds, the gates and the related suite, traced every reader of the old rows and every path that could delete a vault's only documents, and found neither. Its one finding was three wrong counts in this file, corrected above before the pull request opened.
