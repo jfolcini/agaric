@@ -1215,7 +1215,9 @@ describe('the hovered and the open row show on their ground', () => {
   )('$label — --$fill on --$ground', ({ c: { theme, highContrast }, fill, ground }) => {
     // A row of a list wears half the fill (`listRowVariants`), which a dark ground swallows
     // sooner. Solarized Light's sidebar has the faintest of the light ones.
-    const least = highContrast ? 1.24 : theme.dark ? 1.14 : 1.08
+    // More contrast is no step back from the theme's own fill; a look then shows Plain's.
+    const own = theme.linkHue === undefined ? tokenRatio(theme, false, fill, ground) : 0
+    const least = highContrast ? Math.max(1.24, own) : theme.dark ? 1.14 : 1.08
     expect(tokenRatio(theme, highContrast, fill, ground)).toBeGreaterThanOrEqual(least)
   })
 })

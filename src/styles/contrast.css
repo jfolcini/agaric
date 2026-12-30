@@ -22,9 +22,13 @@
     --accent-foreground: var(--foreground);
     --sidebar-accent: color-mix(in oklab, var(--foreground) 12%, var(--sidebar));
   }
-  [data-slot='sidebar-menu-button'][data-active='true']:not(:focus-visible) {
-    outline: 1px solid var(--foreground);
-    outline-offset: -1px;
+  /* A contrast theme of Windows asks for more contrast too, and has its own line
+   * (`preferences.css`). */
+  @media (forced-colors: none) {
+    [data-slot='sidebar-menu-button'][data-active='true']:not(:focus-visible) {
+      outline: 1px solid var(--foreground);
+      outline-offset: -1px;
+    }
   }
 
   /* Text goes to the default theme's ink, or its near-white, in every theme. */
@@ -41,6 +45,8 @@
     --syntax-type: var(--alert-warning-foreground);
   }
   .dark {
+    /* A dark theme's own fill already stands further off than the 12 % above. */
+    --sidebar-accent: color-mix(in oklab, var(--foreground) 19%, var(--sidebar));
     /* Lighter than the themes', for the menu row under the cursor. */
     --destructive: oklch(0.84 0.1 22);
     --foreground: oklch(0.98 0.004 70);
