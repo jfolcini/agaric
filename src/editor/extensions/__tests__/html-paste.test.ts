@@ -380,11 +380,31 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
           files.push(`${name} ${size}`)
       })
       htmlToOutline.mockReturnValue([{ content: 'x', depth: 0 }])
+      let read = ''
+      htmlToOutline.mockImplementation((body: ParentNode) => {
+        read = (body as HTMLElement).innerHTML
+        return [{ content: 'x', depth: 0 }]
+      })
       const others = '<img src="file:///clip.png"><img src="data:image/png;base64,AAAA">'
 
       paste(editor, 'x', `<p>x</p>${others}${PICTURE}`)
 
       expect(files).toEqual(['image.png 180'])
+      expect(read).not.toContain('base64')
+    })
+
+    it('go in alone, without the words that describe one', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      const files: string[] = []
+      editor.view.dom.addEventListener('paste', (event) => {
+        for (const { name } of (event as ClipboardEvent).clipboardData?.files ?? [])
+          files.push(name)
+      })
+
+      expect(paste(editor, 'logo', PICTURE.replace('<img', '<img alt="logo"'))).toBe(true)
+
+      expect(files).toEqual(['image.png'])
+      expect(editor.getText()).toBe('Hello world')
     })
 
     it('go to the block path with the blocks they came with', async () => {

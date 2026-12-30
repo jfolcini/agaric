@@ -76,22 +76,42 @@ export function pastedFiles(data: DataTransfer): File[] {
 /** Below this many base64 characters a picture is a dot that spaces or counts, not one to see. */
 const TINY_PICTURE = 200
 
-/** The pictures `html` of another program holds in itself (`data:`), as files to attach. */
-export function picturesIn(html: string): File[] {
-  if (!html.includes('data:image/') || html.includes('data-pm-slice')) return []
+/** The picture an address of `type` and base64 `data` holds; null for a dot and what does not read. */
+function pictureOf(type: string, data: string): File | null {
+  if (data.length < TINY_PICTURE) return null
+  try {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+    return new File([bytes], `image.${type.slice('image/'.length)}`, { type })
+  } catch (err) {
+    logger.warn('pastedInput', 'unreadable picture in pasted HTML', { type }, err)
+    return null
+  }
+}
+
+/**
+ * A clipboard of another program without the pictures its HTML holds in itself (`data:`), whose
+ * bytes no text should hold, and those as files to attach. The plain text of a picture alone is what
+ * describes it, and goes with it.
+ */
+export function takePictures(
+  html: string,
+  plain: string,
+): { html: string; plain: string; pictures: File[] } {
+  if (!html.includes('data:image/') || html.includes('data-pm-slice'))
+    return { html, plain, pictures: [] }
   const { body } = new DOMParser().parseFromString(html, 'text/html')
-  return Array.from(body.querySelectorAll('img')).flatMap((img) => {
-    const [, type, data = ''] =
+  const pictures: File[] = []
+  for (const img of body.querySelectorAll('img[src^="data:"]')) {
+    const [, type, data] =
       /^data:(image\/(?:png|jpeg|gif|webp));base64,(.*)$/s.exec(img.getAttribute('src') ?? '') ?? []
-    if (type === undefined || data.length < TINY_PICTURE) return []
-    try {
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-      return [new File([bytes], `image.${type.slice('image/'.length)}`, { type })]
-    } catch (err) {
-      logger.warn('pastedInput', 'unreadable picture in pasted HTML', { type }, err)
-      return []
-    }
-  })
+    img.removeAttribute('src')
+    const picture = type && data ? pictureOf(type, data) : null
+    if (picture === null) continue
+    img.removeAttribute('alt')
+    pictures.push(picture)
+  }
+  const isPicture = pictures.length > 0 && body.textContent.trim() === ''
+  return { html: body.innerHTML, plain: isPicture ? '' : plain, pictures }
 }
 
 /** Paste `data` in the editor `dom`, as a key press with it on the clipboard does. */

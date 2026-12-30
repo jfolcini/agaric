@@ -103,7 +103,7 @@ import {
   type PastedBlocksInput,
   parseUsableHtmlBody,
   pasteFiles,
-  picturesIn,
+  takePictures,
 } from '@/editor/pasted-input'
 import { asLinesOf, outsideText } from '@/editor/pasted-text'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
@@ -556,10 +556,10 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     }
     /** Paste what `html` from outside holds, its own pictures after it; false where that is nothing. */
     const pasteHtml = (view: EditorView, html: string, plain: string): boolean => {
-      const body = outsideHtml(html)
-      const pictures = picturesIn(html)
-      if (body === null && (pictures.length === 0 || plain !== '')) return false
-      if (body !== null) pasteConverted(view, html, body, plain)
+      const { html: rest, pictures } = takePictures(html, plain)
+      const body = outsideHtml(rest)
+      if (body === null && pictures.length === 0) return false
+      if (body !== null) pasteConverted(view, rest, body, plain)
       pasteFiles(view.dom, pictures)
       return true
     }

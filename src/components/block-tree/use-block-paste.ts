@@ -22,7 +22,8 @@ import type { StoreApi } from 'zustand'
 
 import { reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
 import type { BlockCopy } from '@/components/block-tree/use-block-copy'
-import { pastedInput } from '@/editor/pasted-input'
+import { processFileAttachments } from '@/components/editor/EditableBlock'
+import { pastedFiles, pastedInput, takePictures } from '@/editor/pasted-input'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
@@ -44,9 +45,10 @@ const PASTE_EVENT_WAIT_MS = 100
 interface ClipboardContent {
   html: string
   plain: string
+  files: File[]
 }
 
-/** The clipboard's HTML and text, or its text alone where the web view gives no more. */
+/** The clipboard's HTML and text, or a picture, or its text alone where the web view gives no more. */
 export async function readClipboard(): Promise<ClipboardContent> {
   try {
     const items = await navigator.clipboard.read()
@@ -55,11 +57,17 @@ export async function readClipboard(): Promise<ClipboardContent> {
       return item === undefined ? '' : (await item.getType(type)).text()
     }
     const [html, plain] = await Promise.all([read('text/html'), read('text/plain')])
-    if (html !== '' || plain !== '') return { html, plain }
+    if (html !== '' || plain !== '') return { html, plain, files: [] }
+    for (const item of items) {
+      const type = item.types.find((candidate) => candidate.startsWith('image/'))
+      if (type === undefined) continue
+      const name = `image.${type.slice('image/'.length)}`
+      return { html, plain, files: [new File([await item.getType(type)], name, { type })] }
+    }
   } catch (err) {
     logger.debug('block-clipboard', 'clipboard.read unavailable; reading text', { err })
   }
-  return { html: '', plain: await readText() }
+  return { html: '', plain: await readText(), files: [] }
 }
 
 /** Bring `ids` into view, the first of them last, so that one shows if not all fit. */
@@ -77,10 +85,15 @@ async function undoPaste(pageId: string, entry: UndoStackEntry): Promise<void> {
   else notify(t('block.pasteUndoStale'))
 }
 
-/** Paste `clipboard` below `anchorId`, or in its place if it is empty, and select what it made. */
+/**
+ * Paste `clipboard` below `anchorId`, or in its place if it is empty, and select what it made. Its
+ * files, and the pictures its HTML holds, are attached to the last block of it.
+ */
 async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promise<void> {
-  const input = await pastedInput(clipboard.html, clipboard.plain)
-  if (input === null) return
+  const { html, plain, pictures } = takePictures(clipboard.html, clipboard.plain)
+  const files = [...clipboard.files, ...pictures]
+  const input = await pastedInput(html, plain)
+  if (input === null && files.length === 0) return
   let store: StoreApi<PageBlockState> | undefined
   forEachPageStore((_pageId, candidate) => {
     if (storeOwnsBlock(candidate, anchorId)) store = candidate
@@ -88,15 +101,30 @@ async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promis
   if (store === undefined) return
   const editing = useBlockStore.getState().focusedBlockId
   await flushActiveDraft()
-  const { blocksById, pasteBlocks, rootParentId: pageId } = store.getState()
-  const splice = blocksById.get(anchorId)?.content === '' ? { before: '', after: '' } : undefined
+  const { blocksById, createBelow, pasteBlocks, rootParentId: pageId } = store.getState()
+  const isEmpty = blocksById.get(anchorId)?.content === ''
+  const attach = (blockId: string) =>
+    processFileAttachments(files, pageId, blockId, t, { editor: null, activeBlockId: null })
+  if (input === null) {
+    const id = isEmpty ? anchorId : await createBelow(anchorId)
+    if (id === null) return
+    await attach(id)
+    if (useBlockStore.getState().focusedBlockId !== editing) return
+    useBlockStore.getState().setSelected([id])
+    scrollToPasted([id])
+    return
+  }
+  const splice = isEmpty ? { before: '', after: '' } : undefined
   let entry: UndoStackEntry | undefined
   const ids = await pasteBlocks(anchorId, input, splice, () => {
     // Not after the reload, which waits for other writes: their entries land on the paste's.
     if (pageId !== null) entry = latestUndoEntry(pageId)
   })
-  if (ids.length === 0) return
-  if (pageId !== null && entry !== undefined) {
+  const last = ids.at(-1)
+  if (last === undefined) return
+  await attach(last)
+  // Attached files are steps of their own, on top of the paste's.
+  if (pageId !== null && entry !== undefined && files.length === 0) {
     const pasted = entry
     offerUndo(t('block.pastedBlocks', { count: ids.length }), pasted.refs ?? [], () => {
       void undoPaste(pageId, pasted)
@@ -125,7 +153,7 @@ export async function pasteFromClipboard(anchorId: string): Promise<void> {
 }
 
 /** `clipboard`, for an editor's paste. */
-function asDataTransfer({ html, plain }: ClipboardContent, files: readonly File[]): DataTransfer {
+function asDataTransfer({ html, plain, files }: ClipboardContent): DataTransfer {
   const data = new DataTransfer()
   if (html !== '') data.setData('text/html', html)
   if (plain !== '') data.setData('text/plain', plain)
@@ -175,8 +203,8 @@ export function useBlockPaste(
         const pasteInstead = async () => {
           await copyInFlight()
           const clipboard = await readClipboard()
-          if (clipboard.html === '' && clipboard.plain === '') return
-          await pasteOver(null)?.(asDataTransfer(clipboard, []))
+          if (clipboard.html === '' && clipboard.plain === '' && clipboard.files.length === 0) return
+          await pasteOver(null)?.(asDataTransfer(clipboard))
         }
         readInstead = setTimeout(
           () => void pasteInstead().catch(reportPasteFailure),
@@ -210,17 +238,20 @@ export function useBlockPaste(
       const clipboard = {
         html: e.clipboardData?.getData('text/html') ?? '',
         plain: e.clipboardData?.getData('text/plain') ?? '',
+        files: e.clipboardData === null ? [] : pastedFiles(e.clipboardData),
       }
-      const files = [...(e.clipboardData?.files ?? [])]
+      const isEmpty =
+        clipboard.html === '' && clipboard.plain === '' && clipboard.files.length === 0
+      if (isEmpty) return
       const over = isPageCovered() ? null : pasteOver(e.target)
-      if (over !== null && (clipboard.html !== '' || clipboard.plain !== '' || files.length > 0)) {
+      if (over !== null) {
         e.preventDefault()
         if (copyInFlight() !== null) return
         clearTimeout(readInstead)
-        void over(asDataTransfer(clipboard, files)).catch(reportPasteFailure)
+        void over(asDataTransfer(clipboard)).catch(reportPasteFailure)
         return
       }
-      if (selected === null || (clipboard.html === '' && clipboard.plain === '')) return
+      if (selected === null) return
       const anchor = anchorOf(selected)
       if (anchor === undefined) return
       e.preventDefault()

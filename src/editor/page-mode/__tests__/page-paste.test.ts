@@ -708,6 +708,24 @@ describe('pasting Markdown text in page mode', () => {
     expect(files).toEqual(['mail image.png image/png 180'])
   })
 
+  it.each([
+    ['in a line', '<p>before <img alt="x" src="SRC"></p>', 'before x', 'before'],
+    ['alone, with what describes it', '<img alt="logo" src="SRC">', 'logo', ''],
+  ])('leaves no bytes of a picture %s in the text', (_, html, plain, text) => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    const files: string[] = []
+    ed.view.dom.addEventListener('paste', (event) => {
+      for (const file of (event as ClipboardEvent).clipboardData?.files ?? []) files.push(file.name)
+    })
+
+    pasteHtml(ed, html.replace('SRC', `data:image/png;base64,${'AAAA'.repeat(60)}`), plain)
+
+    expect(files).toEqual(['image.png'])
+    expect(JSON.stringify(ed.getJSON())).not.toContain('base64')
+    expect(ed.state.doc.textContent.trim()).toBe(text)
+  })
+
   it('reads one numbered line as its numbered block, as block mode does (#6190)', () => {
     const { editor: ed, lists } = openWithLists([[A, 0, '']])
     caret(ed, 0, 0)

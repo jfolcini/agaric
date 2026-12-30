@@ -91,10 +91,14 @@ function setup(selected: string[], rootId: string | null = null) {
 const SOURCE = '- alpha\n  - alpha-child\n- beta\n'
 
 /** The web view's own paste, on a page with no editor focused. */
-function pasteEvent(data: Record<string, string>, target: Element = document.body): Event {
+function pasteEvent(
+  data: Record<string, string>,
+  target: Element = document.body,
+  files: File[] = [],
+): Event {
   const event = new Event('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'clipboardData', {
-    value: { getData: (type: string) => data[type] ?? '' },
+    value: { getData: (type: string) => data[type] ?? '', files },
   })
   target.dispatchEvent(event)
   return event
@@ -474,6 +478,72 @@ describe('useBlockPaste', () => {
     setup([])
 
     expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(false)
+  })
+
+  describe('pictures', () => {
+    /** The blocks files were attached to, each with a file's name. */
+    function stubAttach() {
+      const attached: unknown[] = []
+      stubInvoke(mockedInvoke, {
+        add_attachment_with_bytes: (args) => {
+          const { blockId, filename } = args as { blockId: string; filename: string }
+          attached.push([blockId, filename])
+          return {
+            id: `ATT_${filename}`,
+            block_id: blockId,
+            filename,
+            mime_type: 'image/png',
+            size_bytes: 1,
+            fs_path: '',
+            created_at: 0,
+            op_refs: [],
+          }
+        },
+      })
+      return attached
+    }
+
+    it('a page holds in itself go to the last block pasted', async () => {
+      const { pageStore } = setup(['A'])
+      const attached = stubAttach()
+      pageStore.__pasteBlocks.mockResolvedValue(['N1', 'N2'])
+      const picture = `<img alt="x" src="data:image/png;base64,${'AAAA'.repeat(60)}">`
+
+      pasteEvent({ 'text/html': `<p>one</p>${picture}<p>two</p>`, 'text/plain': 'one two' })
+
+      await waitFor(() => expect(attached).toEqual([['N2', 'image.png']]))
+      expect(pageStore.__pasteBlocks.mock.calls[0]?.[1]).toEqual({
+        kind: 'text',
+        text: 'one\n\ntwo\n',
+      })
+    })
+
+    it('alone get a block of their own', async () => {
+      const { pageStore } = setup([])
+      const attached = stubAttach()
+      const createBelow = vi.fn().mockResolvedValue('NEW')
+      pageStore.setState({ createBelow })
+
+      const file = new File(['x'], 'leaf.png', { type: 'image/png' })
+      expect(pasteEvent({}, document.body, [file]).defaultPrevented).toBe(true)
+
+      await waitFor(() => expect(attached).toEqual([['NEW', 'leaf.png']]))
+      expect(createBelow).toHaveBeenCalledExactlyOnceWith('B')
+      await waitFor(() => expect(useBlockStore.getState().selectedBlockIds).toEqual(['NEW']))
+    })
+
+    it('the menu reads from the clipboard are attached', async () => {
+      setup(['A'])
+      const attached = stubAttach()
+      mountedStores[0]?.setState({ createBelow: vi.fn().mockResolvedValue('NEW') })
+      mockClipboardRead.mockResolvedValue([
+        new ClipboardItem({ 'image/png': new Blob(['x'], { type: 'image/png' }) }),
+      ])
+
+      await pasteFromClipboard('A')
+
+      expect(attached).toEqual([['NEW', 'image.png']])
+    })
   })
 
   it('leaves both keys to the editor while a block is being edited', () => {

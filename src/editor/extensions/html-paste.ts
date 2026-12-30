@@ -68,7 +68,7 @@ import { type OutlineBlock, outlineLine, outlineToDocument } from '@/editor/html
 import { htmlToOutline } from '@/editor/inline-turndown'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
-import { ownCopy, parseUsableHtmlBody, pasteFiles, picturesIn } from '@/editor/pasted-input'
+import { ownCopy, parseUsableHtmlBody, pasteFiles, takePictures } from '@/editor/pasted-input'
 import { outsideText } from '@/editor/pasted-text'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
@@ -450,13 +450,8 @@ function pasteWithoutHtml(
   view: EditorView,
   clipboard: DataTransfer,
   own: PasteInput | null,
-  pictures: readonly File[],
 ): boolean {
   const plainText = clipboard.getData('text/plain')
-  if (plainText === '' && pictures.length > 0) {
-    pasteFiles(view.dom, pictures)
-    return true
-  }
   const source = own === null ? textSource(clipboard) : 'ours'
   const text = own?.text ?? (source === 'text' ? outsideText(plainText) : plainText)
   if (isTaskPasteLine(text, view.state)) return false
@@ -518,12 +513,12 @@ export const HtmlPaste = Extension.create({
 
             // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks.
-            const body = own === null ? parseUsableHtmlBody(html) : null
+            const { html: rest, pictures } = takePictures(own === null ? html : '', plainText)
+            const body = parseUsableHtmlBody(rest)
 
-            const pictures = own === null ? picturesIn(html) : []
-            if (!body) return pasteWithoutHtml(view, clipboard, own, pictures)
-
-            convertAndInsert(view, body, plainText, inside, pictures)
+            if (body) convertAndInsert(view, body, plainText, inside, pictures)
+            else if (pictures.length > 0) pasteFiles(view.dom, pictures)
+            else return pasteWithoutHtml(view, clipboard, own)
             return true
           },
         },
