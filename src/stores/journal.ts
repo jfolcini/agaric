@@ -13,6 +13,7 @@ import {
   isBefore,
   isSameMonth,
   isWithinInterval,
+  startOfDay,
 } from 'date-fns'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -120,7 +121,9 @@ const ADD_PERIOD: Partial<Record<JournalMode, (date: Date, amount: number) => Da
  * the agenda and the stream, which show no date to step from.
  */
 export function journalStep(mode: JournalMode, date: Date, delta: -1 | 1): Date | null {
-  const inside = delta < 0 ? isAfter(date, MIN_JOURNAL_DATE) : isBefore(date, getMaxJournalDate())
+  const day = startOfDay(date)
+  const inside =
+    delta < 0 ? isAfter(day, MIN_JOURNAL_DATE) : isBefore(day, startOfDay(getMaxJournalDate()))
   return inside ? (ADD_PERIOD[mode]?.(date, delta) ?? null) : null
 }
 

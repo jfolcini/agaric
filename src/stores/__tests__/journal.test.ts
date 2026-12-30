@@ -14,7 +14,7 @@
 import { format } from 'date-fns'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getMaxJournalDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
+import { MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { type JournalMode, parseISODate, useJournalStore } from '@/stores/journal'
 
 beforeEach(() => {
@@ -211,10 +211,18 @@ describe('journal store', () => {
       expect(stepped(mode, from, 1)).toBe('2025-01-15')
     })
 
-    it('stops at the ends of the journal', () => {
-      const last = getMaxJournalDate()
-      expect(stepped('monthly', last, 1)).toBe(format(last, 'yyyy-MM-dd'))
-      expect(stepped('daily', MIN_JOURNAL_DATE, -1)).toBe(format(MIN_JOURNAL_DATE, 'yyyy-MM-dd'))
+    it('stops on the first and the last day of the journal, at any hour', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(new Date(2026, 5, 10, 12))
+        expect(stepped('monthly', new Date(2027, 5, 10, 9), 1)).toBe('2027-06-10')
+        expect(stepped('daily', new Date(2027, 5, 9, 15), 1)).toBe('2027-06-10')
+        const noon = new Date(MIN_JOURNAL_DATE)
+        noon.setHours(12)
+        expect(stepped('daily', noon, -1)).toBe(format(MIN_JOURNAL_DATE, 'yyyy-MM-dd'))
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 
