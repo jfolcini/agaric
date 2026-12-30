@@ -3,7 +3,7 @@
  * The group-by picker offers `GroupKey::Property` and
  * `GroupKey::DateBucket`.
  *
- * The backend labels a bucket by its value (`(none)` for the seed, which has
+ * The backend labels a bucket by its value (`none` for the seed, which has
  * no `status` and no due dates). So the first test asserts that a grouped
  * result renders for a property key and that the date-bucket controls work;
  * real bucket labels are pinned by the engine tests (`agaric-store/src/query/tests.rs`)
@@ -43,7 +43,7 @@ test('group by a property key and by a date bucket from the picker @search', asy
     'Date',
   ])
   await page.getByRole('option', { name: 'Property', exact: true }).click()
-  await chooseSelectOption(page, 'Property key to group by', 'status')
+  await chooseSelectOption(page, 'Property key to group by', 'Status')
 
   const section = page.getByTestId('advanced-query-group-section')
   await expect(section.first()).toBeVisible()
@@ -108,22 +108,17 @@ test(
     await scopeTo(page, 'grpword', 6)
     await chooseSelectOption(page, 'Group by', 'State')
     // `gcount DESC, gkey ASC`; grouped mode's total counts the buckets.
-    await expect
-      .poll(() => groupHeaders(page))
-      .toEqual(['TODO | 3 blocks', 'DOING | 2 blocks', 'DONE | 1 block'])
+    const counted = ['TODO | 3 blocks', 'DOING | 2 blocks', 'DONE | 1 block']
+    await expect.poll(() => groupHeaders(page)).toEqual(counted)
     await expect(page.getByTestId('advanced-query-total')).toHaveText('3 groups')
 
     await page.getByRole('button', { name: 'Add summary', exact: true }).click()
-    const counted = [
-      'TODO | 3 blocks | Count: 3',
-      'DOING | 2 blocks | Count: 2',
-      'DONE | 1 block | Count: 1',
-    ]
     const global = page
       .getByTestId('advanced-query-aggregate-summary')
       .getByTestId('advanced-query-aggregate-chip')
-    await expect.poll(() => groupHeaders(page)).toEqual(counted)
     await expect(global).toHaveText(['Count: 6'])
+    // A group's own count is beside its name already.
+    expect(await groupHeaders(page)).toEqual(counted)
 
     await navigateToView(page, 'Journal')
     await navigateToView(page, 'Advanced query')
@@ -168,7 +163,7 @@ test(
     )
     await scopeTo(page, 'lstword', 3)
     await chooseSelectOption(page, 'Group by', 'Property')
-    await chooseSelectOption(page, 'Property key to group by', 'authors')
+    await chooseSelectOption(page, 'Property key to group by', 'Authors')
     // Block two's repeated Ann counts once.
     const groups = ['Ann | 2 blocks', 'Bob | 1 block', 'Cy | 1 block']
     await expect.poll(() => groupHeaders(page)).toEqual(groups)

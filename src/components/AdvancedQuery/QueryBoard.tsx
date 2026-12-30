@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next'
 
 import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
 import type { BoardColumn } from '@/components/AdvancedQuery/board-columns'
+import { useCardFields } from '@/components/AdvancedQuery/use-card-fields'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { PageIcon } from '@/components/common/PageIcon'
@@ -44,6 +45,7 @@ import {
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
 import { QueryResultTarget } from '@/components/query/QueryResultTarget'
+import { useRowProperties } from '@/components/query/use-row-properties'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -61,10 +63,12 @@ import {
   useKeepListFocus,
   useListKeyboardNavigation,
 } from '@/hooks/useListKeyboardNavigation'
-import type { AggregateSpec, BlockRow, FilterExpr, SortKey } from '@/lib/bindings'
+import type { AggregateSpec, BlockRow, FilterExpr, PropertyRow, SortKey } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
+
+const NO_PROPERTIES: readonly PropertyRow[] = []
 
 /** What every column of one board shares: the query, minus the column's value. */
 interface BoardQuery {
@@ -72,6 +76,8 @@ interface BoardQuery {
   fulltext: string
   sort: SortKey[]
   aggregates: AggregateSpec[]
+  /** The property keys a card shows under its text (`cardFieldKeys`). */
+  fields: readonly string[]
   onNavigate?: ((pageId: string, title?: string) => void) | undefined
 }
 
@@ -90,6 +96,59 @@ interface CardDrag {
   block: BlockRow
   from: BoardColumn
   title: string
+  face: CardFaceProps
+}
+
+/** What a card says. */
+interface CardFaceProps {
+  block: BlockRow
+  title: string
+  displayMarkdown: string | null
+  pageTitle: string | null
+  /** Its fields, each as `Name: value`. */
+  fields: readonly string[]
+}
+
+/** A card's words and marks, on the board and under the pointer that carries it. */
+function CardFace({
+  block,
+  title,
+  displayMarkdown,
+  pageTitle,
+  fields,
+  textId,
+}: CardFaceProps & { textId?: string }): React.ReactElement {
+  return (
+    <>
+      <span id={textId} className="line-clamp-3 font-note">
+        <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
+        {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
+      </span>
+      {(pageTitle || fields.length > 0 || hasTaskMarks(block)) && (
+        <span className="flex max-w-full flex-wrap items-center gap-1.5">
+          {/* Pictures: the card is one button. */}
+          <TaskRowMarks
+            task={null}
+            taskState={block.todo_state}
+            priority={block.priority}
+            dueDate={block.due_date}
+            scheduledDate={block.scheduled_date}
+          />
+          {fields.map((field) => (
+            <span key={field} className="min-w-0 truncate text-xs text-muted-foreground">
+              {field}
+            </span>
+          ))}
+          {pageTitle && (
+            <span className="min-w-0 truncate text-xs text-muted-foreground">
+              <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
+              {pageTitle}
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  )
 }
 
 function MoveCardMenu({
@@ -146,6 +205,8 @@ function BoardCard({
   displayMarkdown,
   pageTitle,
   pageTitles,
+  fieldKeys,
+  properties,
   tabIndex,
   targets,
   onNavigate,
@@ -157,6 +218,9 @@ function BoardCard({
   displayMarkdown: string | null
   pageTitle: string | null
   pageTitles: Map<string, string>
+  fieldKeys: readonly string[]
+  /** The block's properties, for `fieldKeys`. */
+  properties: readonly PropertyRow[]
   tabIndex: number
   targets: MoveTarget[]
   onNavigate: BoardQuery['onNavigate']
@@ -165,7 +229,9 @@ function BoardCard({
   const block = { ...result, ...usePressedRow(result.id) }
   const textId = useId()
   const markNames = useTaskMarkNames()
-  const drag: CardDrag = { block, from: column, title }
+  const fields = useCardFields(fieldKeys, properties)
+  const face = { block, title, displayMarkdown, pageTitle, fields }
+  const drag: CardDrag = { block, from: column, title, face }
   // dnd-kit's `attributes` are left off: they describe a keyboard pick-up this
   // board does not offer and would take over the roving tab index.
   const { setNodeRef, listeners, isDragging } = useDraggable({
@@ -200,8 +266,8 @@ function BoardCard({
           data-board-card
           data-block-id={block.id}
           tabIndex={tabIndex}
-          // The name carries what the card shows: the state, the text, the marks, the page.
-          aria-label={[block.todo_state, title, ...markNames(block), pageTitle]
+          // The name carries what the card shows: the state, the text, the marks, the fields, the page.
+          aria-label={[block.todo_state, title, ...markNames(block), ...fields, pageTitle]
             .filter(Boolean)
             .join(' ')}
           onClick={() => {
@@ -209,28 +275,7 @@ function BoardCard({
           }}
           {...listeners}
         >
-          <span id={textId} className="line-clamp-3 font-note">
-            <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
-            {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
-          </span>
-          {(pageTitle || hasTaskMarks(block)) && (
-            <span className="flex max-w-full flex-wrap items-center gap-1.5">
-              {/* Pictures: the card is one button. */}
-              <TaskRowMarks
-                task={null}
-                taskState={block.todo_state}
-                priority={block.priority}
-                dueDate={block.due_date}
-                scheduledDate={block.scheduled_date}
-              />
-              {pageTitle && (
-                <span className="min-w-0 truncate text-xs text-muted-foreground">
-                  <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
-                  {pageTitle}
-                </span>
-              )}
-            </span>
-          )}
+          <CardFace {...face} textId={textId} />
         </button>
       </QueryResultTarget>
       <MoveCardMenu targets={targets} tabIndex={tabIndex} onMove={onMove} />
@@ -242,6 +287,8 @@ function QueryBoardCards({
   column,
   label,
   results,
+  updatedAt,
+  fields,
   pageTitles,
   targets,
   onNavigate,
@@ -250,12 +297,16 @@ function QueryBoardCards({
   column: BoardColumn
   label: string
   results: BlockRow[]
+  /** When `results` were last read. */
+  updatedAt: number
+  fields: readonly string[]
   pageTitles: Map<string, string>
   targets: MoveTarget[]
   onNavigate: BoardQuery['onNavigate']
   onMove: (block: BlockRow, target: MoveTarget) => void
 }): React.ReactElement {
   const resolveRefTitle = useRefTitleResolver()
+  const { propertyRows } = useRowProperties(results, fields.length > 0, updatedAt)
   const listRef = useRef<HTMLUListElement>(null)
   const { focusedIndex, handleKeyDown } = useListKeyboardNavigation({
     itemCount: results.length,
@@ -304,6 +355,8 @@ function QueryBoardCards({
             displayMarkdown={displayMarkdown}
             pageTitle={pageTitle || null}
             pageTitles={pageTitles}
+            fieldKeys={fields}
+            properties={propertyRows[block.id] ?? NO_PROPERTIES}
             tabIndex={index === focusedIndex ? 0 : -1}
             targets={targets}
             onNavigate={onNavigate}
@@ -324,6 +377,7 @@ function QueryBoardColumn({
   fulltext,
   sort,
   aggregates,
+  fields,
   onNavigate,
 }: BoardQuery & {
   column: BoardColumn
@@ -354,6 +408,7 @@ function QueryBoardColumn({
     loadingMore,
     totalCount,
     pageTitles,
+    resultsUpdatedAt,
     handleLoadMore,
     fetchResults,
   } = useAdvancedQuery({ filters: [], filterExpr, fulltext, sort, aggregates })
@@ -367,8 +422,9 @@ function QueryBoardColumn({
     <section
       ref={setNodeRef}
       className={cn(
-        'flex w-72 max-w-[85vw] shrink-0 flex-col gap-2 rounded-lg bg-muted/50 p-2 focus-ring-visible',
-        isDropTarget && 'bg-ring/5 ring-2 ring-ring',
+        'flex w-72 max-w-[85vw] shrink-0 flex-col gap-2 rounded-lg bg-muted/50 p-2 focus-ring-visible dark:bg-muted/25',
+        // Inset: the scroller cuts off what stands out at the top.
+        isDropTarget && 'bg-ring/5 ring-2 ring-ring ring-inset dark:bg-ring/5',
       )}
       aria-label={label}
       data-testid="query-board-column"
@@ -384,6 +440,7 @@ function QueryBoardColumn({
           <AggregateSummary
             results={aggregateResults}
             specs={aggregates}
+            counted
             label={t('advancedQuery.aggregate.summaryLabel')}
           />
         )}
@@ -423,6 +480,8 @@ function QueryBoardColumn({
             column={column}
             label={label}
             results={results}
+            updatedAt={resultsUpdatedAt}
+            fields={fields}
             pageTitles={pageTitles}
             targets={targets}
             onNavigate={onNavigate}
@@ -511,7 +570,7 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
       )}
     >
       <ScrollArea orientation="horizontal" data-testid="query-board" viewportRef={viewportRef}>
-        <div ref={boardRef} className="flex min-h-[50vh] items-stretch gap-3 pb-3">
+        <div ref={boardRef} className="flex min-h-[50vh] items-stretch gap-3 pb-3 select-none">
           {labelled.map(({ column, label }) => (
             <QueryBoardColumn
               key={column.id}
@@ -530,11 +589,11 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div
-            className="pointer-events-none line-clamp-3 w-72 max-w-[85vw] rounded-lg border bg-card p-3 text-sm shadow-(--shadow-overlay)"
+            className="pointer-events-none flex w-68 max-w-[80vw] flex-col gap-y-1 rounded-lg border bg-card p-3 text-sm shadow-(--shadow-overlay)"
             data-testid="query-board-drag-overlay"
             aria-hidden="true"
           >
-            {dragged.title}
+            <CardFace {...dragged.face} />
           </div>
         )}
       </DragOverlay>

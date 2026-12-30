@@ -2,11 +2,17 @@ import type React from 'react'
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { TargetMenuItem } from '@/components/common/NewTabTarget'
 import { PageIcon } from '@/components/common/PageIcon'
 import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
-import { ColumnDrag, ColumnHeadings, type TableColumn } from '@/components/query/ColumnHeadings'
+import {
+  ColumnDrag,
+  ColumnHeadings,
+  columnKey,
+  type TableColumn,
+} from '@/components/query/ColumnHeadings'
 import { QueryCheckboxCell } from '@/components/query/QueryCheckboxCell'
 import {
   QueryResultRowContent,
@@ -64,6 +70,8 @@ export interface QueryResultTableProps {
   roomy?: boolean | undefined
   /** Open a row from its title, instead of `onNavigate` with the row's page. */
   onOpen?: ((block: BlockRow) => void) | undefined
+  /** What the menu of a row's title offers beside what every result's does. */
+  rowItems?: ((block: BlockRow) => TargetMenuItem[]) | undefined
   /** Told when a cell's editor opens and when it is gone. Stable. */
   onEditing?: ((editing: boolean) => void) | undefined
   /** Stands after the last heading. */
@@ -117,6 +125,7 @@ export function QueryResultTable({
   propertyRows,
   roomy = false,
   onOpen,
+  rowItems,
   onEditing,
   headEnd,
   lastRow,
@@ -141,6 +150,11 @@ export function QueryResultTable({
   const pageOf = ({ block, pageTitle }: (typeof rows)[number]) =>
     pageTitle && block.parent_id && block.page_id ? { id: block.page_id, title: pageTitle } : null
   const showPage = rows.some((row) => pageOf(row) !== null)
+  /** A number stands at the right of its column, where its digits line up with the others'. */
+  const isNumber = (col: TableColumn): boolean => {
+    const def = defs?.get(columnKey(col))
+    return def?.value_type === 'number' && !def.multiple
+  }
   const cellClass = cn('px-3 py-1.5 coarse:h-(--touch-target)', roomy && 'h-10')
   return (
     <ColumnDrag columns={columns.slice(1)} onColumns={onColumns}>
@@ -156,6 +170,7 @@ export function QueryResultTable({
             <tr className="whitespace-nowrap border-b border-muted-foreground/20">
               <ColumnHeadings
                 columns={columns}
+                isNumber={isNumber}
                 sort={sort}
                 onSort={onSort}
                 onColumns={onColumns}
@@ -184,6 +199,7 @@ export function QueryResultTable({
                       key={col.key}
                       className={cn(
                         cellClass,
+                        isNumber(col) && 'text-right [&_:is(button,input)]:text-right',
                         col.key === 'content'
                           ? 'table-title-column'
                           : 'relative transition-colors hover:has-[button:hover]:bg-muted/60',
@@ -204,7 +220,11 @@ export function QueryResultTable({
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <QueryResultTarget block={block} pageTitle={row.pageTitle ?? title}>
+                            <QueryResultTarget
+                              block={block}
+                              pageTitle={row.pageTitle ?? title}
+                              items={rowItems?.(block)}
+                            >
                               <button
                                 type="button"
                                 id={`${tableId}${block.id}`}
@@ -222,7 +242,9 @@ export function QueryResultTable({
                                 }}
                               >
                                 {/* Inside, for a clipped button would clip its press area too. */}
-                                <span className="block truncate">
+                                <span
+                                  className={roomy ? 'line-clamp-2 break-words' : 'block truncate'}
+                                >
                                   <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
                                   {displayMarkdown !== null ? (
                                     <QueryResultRowContent content={displayMarkdown} />

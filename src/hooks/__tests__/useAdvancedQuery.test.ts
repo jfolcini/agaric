@@ -89,6 +89,20 @@ describe('useAdvancedQuery — D2 inputs', () => {
     })
   })
 
+  it('asks for the days a word names, which the engine does not read', async () => {
+    const filterExpr: FilterExpr = {
+      type: 'Leaf',
+      primitive: { type: 'DueDate', predicate: { type: 'On', date: 'this-week' } },
+    }
+    renderHook(() => useAdvancedQuery({ filters: [], filterExpr }))
+    await waitFor(() => expect(mockedRun).toHaveBeenCalled())
+    const day = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+    expect(mockedRun.mock.calls[0]?.[0].filter).toEqual({
+      type: 'Leaf',
+      primitive: { type: 'DueDate', predicate: { type: 'Between', from: day, to: day } },
+    })
+  })
+
   it('threads fulltext / sort / aggregates into the request', async () => {
     const sort: SortKey[] = [{ source: { type: 'Relevance' } }]
     const aggregates: AggregateSpec[] = [{ op: 'count', target: null }]

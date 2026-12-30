@@ -1574,6 +1574,19 @@ const EMBED_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
 }
 
 /**
+ * `query_collapsed:<pageKey>` — the ids of the blocks whose `{{query …}}` results are
+ * folded, one entry per page as `embedCollapse` is and for its reasons.
+ */
+const QUERY_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
+  key: 'query_collapsed',
+  scope: 'page',
+  version: 1,
+  defaultValue: [] as string[],
+  parse: parseStringArray,
+  serialize: jsonSerialize<string[]>,
+}
+
+/**
  * Marks an entry of `image_collapsed` as a digest rather than a raw `src`.
  * `migrate` below needs to tell the two apart, and it cannot do that by shape:
  * a relative src like `logo` is indistinguishable from bare base36.
@@ -1968,6 +1981,7 @@ export const PREFERENCES = {
   recentCommandsSlash: RECENT_COMMANDS_SLASH_PREFERENCE,
   blockCollapse: BLOCK_COLLAPSE_PREFERENCE,
   embedCollapse: EMBED_COLLAPSE_PREFERENCE,
+  queryCollapse: QUERY_COLLAPSE_PREFERENCE,
   imageCollapse: IMAGE_COLLAPSE_PREFERENCE,
   pageSourceDraft: PAGE_SOURCE_DRAFT_PREFERENCE,
   editMode: EDIT_MODE_PREFERENCE,

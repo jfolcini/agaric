@@ -26,6 +26,7 @@ import { queryClient } from '@/lib/query-client'
 import { queryMatches, readQueryFilters, readQuerySort } from '@/lib/query-result-columns'
 import { compileQueryText, isLegacyQueryText } from '@/lib/query-text'
 import { type PropertyFilter, parseQueryExpression } from '@/lib/query-utils'
+import { withRelativeRead } from '@/lib/relative-filter'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
@@ -43,7 +44,11 @@ interface UseQueryExecutionResult {
   results: BlockRow[]
   loading: boolean
   error: string | null
+  /** Whether `error` is about what the query says, which another try leaves as it is. */
+  errorInText: boolean
   hasMore: boolean
+  /** How many blocks match in all; undefined where the query engine did not count them. */
+  total: number | undefined
   loadingMore: boolean
   pageTitles: Map<string, string>
   /** Whether a heading can sort the results: not those of older query text the engine cannot run. */
@@ -61,6 +66,8 @@ export interface QueryFetchResult {
   hasMore: boolean
   /** Whether the query engine ran it, which is what sorts. */
   sortable?: boolean
+  /** How many blocks match in all, which the engine counts with the first page. */
+  total?: number | null
 }
 
 /** #5415 — with no active space nothing is dispatched; every helper resolves to this. */
@@ -257,6 +264,7 @@ export async function fetchRichInlineQuery(
     nextCursor: response.nextCursor,
     hasMore: response.hasMore,
     sortable: true,
+    total: response.totalCount,
   }
 }
 
@@ -287,7 +295,11 @@ export async function fetchTextInlineQuery(
     const message =
       compiled.problems.length === 0
         ? t('query.expressionEmpty')
-        : compiled.problems.map((problem) => t('query.text.problem', { ...problem })).join('; ')
+        : compiled.problems
+            .map((problem) =>
+              t('query.text.problem', { token: problem.token, message: problem.message }),
+            )
+            .join('; ')
     throw new QueryValidationError(message)
   }
   return await fetchRichInlineQuery(
@@ -316,7 +328,10 @@ export async function resolveInlineQuery(
   const structured = decodeInlineQueryPayload(expression)
   if (structured) {
     return await fetchRichInlineQuery(
-      withColumnFilters(structured.filter, structured.filters ?? []),
+      withColumnFilters(
+        withRelativeRead(structured.filter, new Date(), pageId ?? undefined),
+        structured.filters ?? [],
+      ),
       pageCursor,
       spaceId,
       structured.sort,
@@ -336,7 +351,10 @@ export async function resolveInlineQuery(
   })
   if (resolved.filterExpr != null) {
     return await fetchRichInlineQuery(
-      withColumnFilters(resolved.filterExpr, readQueryFilters(expression)),
+      withColumnFilters(
+        withRelativeRead(resolved.filterExpr, new Date(), pageId ?? undefined),
+        readQueryFilters(expression),
+      ),
       pageCursor,
       spaceId,
       readQuerySort(expression),
@@ -368,6 +386,7 @@ interface QueryPage {
   nextCursor: string | null
   hasMore: boolean
   sortable: boolean
+  total?: number | null | undefined
   titles: Map<string, string>
 }
 
@@ -432,6 +451,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
             nextCursor: result.nextCursor,
             hasMore: result.hasMore,
             sortable: result.sortable === true,
+            total: result.total,
             titles,
           }
         } catch (e) {
@@ -478,6 +498,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   //   - backend errors → surfaced only on the INITIAL load (no pages yet);
   //     a failed `fetchNextPage` (load-more) does NOT surface as `error`.
   let error: UiCopy | null = null
+  const errorInText = expression.trim() === '' || queryError instanceof QueryValidationError
   if (expression.trim() === '') {
     error = t('query.expressionEmpty')
   } else if (queryError != null) {
@@ -500,7 +521,9 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     results,
     loading: isLoading,
     error,
+    errorInText,
     hasMore: hasNextPage,
+    total: data?.pages[0]?.total ?? undefined,
     loadingMore: isFetchingNextPage,
     pageTitles,
     // Until the answer says otherwise, so its filters stay in reach while it loads, and when it fails.

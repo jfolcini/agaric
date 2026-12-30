@@ -491,16 +491,16 @@ describe('PageBrowser', () => {
       await screen.findByText('Apple')
 
       const chip = screen.getByRole('group', {
-        name: t('pageBrowser.filter.filterGroup', { label: 'owner = Roadmap' }),
+        name: t('pageBrowser.filter.filterGroup', { label: 'Owner = Roadmap' }),
       })
       await user.click(
         within(chip).getByRole('button', {
-          name: t('pageBrowser.filter.removeFilter', { label: 'owner = Roadmap' }),
+          name: t('pageBrowser.filter.removeFilter', { label: 'Owner = Roadmap' }),
         }),
       )
       await waitFor(() =>
         expect(screen.getByTestId('filter-announcement')).toHaveTextContent(
-          t('pageBrowser.filter.announceRemoved', { label: 'owner = Roadmap' }),
+          t('pageBrowser.filter.announceRemoved', { label: 'Owner = Roadmap' }),
         ),
       )
     })

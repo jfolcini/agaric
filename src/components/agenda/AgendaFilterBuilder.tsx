@@ -33,6 +33,7 @@ import {
   DIMENSION_OPTIONS,
   dimensionLabel,
 } from '@/lib/filter-dimension-metadata'
+import { formatPropertyName } from '@/lib/property-utils'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -40,18 +41,18 @@ import {
 
 /**
  * Format a property filter's values for human-readable pill display.
- * Parses the colon-separated "key:value" format into "key = value",
- * or just "key" when no value is present.
+ * Parses the colon-separated "key:value" format into "Key = value",
+ * or just "Key" when no value is present, as the picker names it.
  */
-function formatPropertyPill(values: string[]): string {
+function formatPropertyPill(values: string[], t: TFunction): string {
   if (values.length === 0) return ''
   const first = values[0]
   if (!first) return ''
   const colonIdx = first.indexOf(':')
-  const key = colonIdx > 0 ? first.slice(0, colonIdx) : first
+  const name = formatPropertyName(colonIdx > 0 ? first.slice(0, colonIdx) : first, t)
   const value = colonIdx > 0 ? first.slice(colonIdx + 1) : ''
-  if (value) return `${key} = ${value}`
-  return key
+  if (value) return `${name} = ${value}`
+  return name
 }
 
 /** What a choice is called: a priority as its badge calls it. */
@@ -385,7 +386,7 @@ export function AgendaFilterBuilder({
                 const filter = ensureAddId(rawFilter)
                 const isProperty = filter.dimension === 'property'
                 const pillLabel = isProperty
-                  ? formatPropertyPill(filter.values)
+                  ? formatPropertyPill(filter.values, t)
                   : choicePill(filter)
 
                 // A valued property chip is subsumed (and inert) when a

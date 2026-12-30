@@ -162,7 +162,16 @@ fn walk_spec_refs<F: FnMut(RefKind, &mut String)>(spec: &mut InlineQuerySpec, f:
     }
 }
 
+/// What a page field holds for the page its query is on (`THIS_PAGE` in
+/// `property-value.ts`): a word, not a page of that name.
+const THIS_PAGE: &str = "this-page";
+
 fn walk_primitive<F: FnMut(RefKind, &mut String)>(p: &mut FilterPrimitive, f: &mut F) {
+    let mut page = |id: &mut String| {
+        if id != THIS_PAGE {
+            f(RefKind::Page, id);
+        }
+    };
     match p {
         // Tag identity fields carry a TAG ULID.
         FilterPrimitive::Tag { tag }
@@ -170,13 +179,13 @@ fn walk_primitive<F: FnMut(RefKind, &mut String)>(p: &mut FilterPrimitive, f: &m
         | FilterPrimitive::TagUnder { tag } => f(RefKind::Tag, tag),
         // Structural / relational fields carry a BLOCK ULID (a page, in the
         // common case) — routed through the page-title map.
-        FilterPrimitive::ChildOf { parent } => f(RefKind::Page, parent),
-        FilterPrimitive::LinksTo { target } => f(RefKind::Page, target),
-        FilterPrimitive::LinkedFrom { source } => f(RefKind::Page, source),
+        FilterPrimitive::ChildOf { parent } => page(parent),
+        FilterPrimitive::LinksTo { target } => page(target),
+        FilterPrimitive::LinkedFrom { source } => page(source),
         // A `HasProperty` predicate whose value is a `Ref` carries a block ref.
         FilterPrimitive::HasProperty { predicate, .. } => {
             if let Some(PropertyValue::Ref { value }) = predicate_value_mut(predicate) {
-                f(RefKind::Page, value);
+                page(value);
             }
         }
         // Every other primitive carries no cross-vault ULID ref of its own (globs,
@@ -752,6 +761,37 @@ mod tests {
                 predicate,
             },
         }
+    }
+
+    /// *This page* names no page: an import of it makes none, and finds the new one.
+    #[test]
+    fn this_page_is_a_word_through_export_and_import() {
+        let this_page = || THIS_PAGE.to_string();
+        let value = PropertyValue::Ref { value: this_page() };
+        let stored = stored_v2(FilterExpr::And {
+            children: vec![
+                FilterExpr::Leaf {
+                    primitive: FilterPrimitive::LinksTo {
+                        target: this_page(),
+                    },
+                },
+                FilterExpr::Leaf {
+                    primitive: FilterPrimitive::LinkedFrom {
+                        source: this_page(),
+                    },
+                },
+                property_leaf("owner", PropertyPredicate::Eq { value }),
+            ],
+        });
+        let exported = rewrite_inline_queries_for_export(&stored, &HashMap::new(), &HashMap::new());
+        let blocks = agaric_engine::import::parse_pasted_text(&exported);
+        assert_eq!(query_page_names(&blocks), Vec::<String>::new());
+        // A page of that name in the vault is not the one meant.
+        let pages = HashMap::from([(this_page(), PAGE_ULID.to_string())]);
+        assert_eq!(
+            rewrite_inline_queries_for_import(&blocks[0].content, &pages, &HashMap::new()),
+            stored
+        );
     }
 
     /// The page a property filter holds goes out by its title and comes back as

@@ -190,7 +190,10 @@ test.describe('Advanced query block facets @search', () => {
     await navigateToView(page, 'Advanced query')
     await expectRows(page, ['notebook'])
     await openQueryForm(page)
-    await root(page).getByTestId('filter-group-leaf').getByRole('button', { name: 'NOT' }).click()
+    await root(page)
+      .getByTestId('filter-group-leaf')
+      .getByRole('button', { name: 'NOT', exact: true })
+      .click()
     await expectRows(page, ['alpha', 'beta', 'gamma', 'delta', 'epsilon'])
     await removeLeaf(page, 'path: Zephyrine Note*')
   })
@@ -223,8 +226,8 @@ test.describe('Advanced query block facets @search', () => {
     { row: 'Linked from a page that…', chip: 'linked from a page that', found: 'notebook' },
     {
       row: 'Property is a page that…',
-      property: 'client',
-      chip: 'client is a page that',
+      property: 'Client',
+      chip: 'Client is a page that',
       found: 'epsilon',
     },
   ]) {

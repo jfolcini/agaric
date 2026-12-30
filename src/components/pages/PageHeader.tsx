@@ -889,6 +889,7 @@ export function PageHeader({
             onStartEditing={startEditingAliases}
             onStopEditing={stopEditingAliases}
             onCancelEditing={cancelEditingAliases}
+            returnFocusRef={kebab}
           />
 
           {/* Tag badges row, ending in the Properties chip (#7155 R13) */}

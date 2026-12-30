@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { Pencil, Search } from 'lucide-react'
 import type React from 'react'
 import { Fragment, Suspense, useCallback, useId, useMemo, useState } from 'react'
@@ -25,6 +26,7 @@ import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { withoutKeys } from '@/lib/column-sort'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { lazyPart } from '@/lib/lazy-with-preload'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import {
   queryMatches,
   readQueryColumns,
@@ -44,6 +46,7 @@ import {
   tokenSource,
 } from '@/lib/search-query'
 import { chipPageId } from '@/lib/search-query/compile-filter'
+import { useBlockStore } from '@/stores/blocks'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -253,6 +256,66 @@ function useTableView(
     : { headings: { sort }, filters: [], setFilters }
 }
 
+/** Whether the query of `blockId` is folded, kept on this device with its page's other folds. */
+function useQueryFold(
+  pageId: string | null | undefined,
+  blockId: string | undefined,
+): [boolean, (folded: boolean) => void] {
+  const key = pageId || null
+  const kept = (): string[] => (key ? readPreference(PREFERENCES.queryCollapse, key) : [])
+  const [folded, setFolded] = useState(() => blockId !== undefined && kept().includes(blockId))
+  return [
+    folded,
+    (next) => {
+      setFolded(next)
+      if (blockId === undefined || key === null) return
+      // Read again: the page's other query blocks share the entry.
+      const others = kept().filter((id) => id !== blockId)
+      writePreference(PREFERENCES.queryCollapse, next ? [...others, blockId] : others, key)
+    },
+  ]
+}
+
+/**
+ * How many results there are. While more pages are left the loaded ones are not
+ * the total (#1743), so the count says that they are the first.
+ */
+function countText(t: TFunction, count: number, hasMore: boolean): string {
+  return t(hasMore ? 'query.resultCountPartial' : 'query.resultCount', { count })
+}
+
+/** Why the query did not run, and what may help: another try, or for an error in its text to edit it. */
+function QueryError({
+  error,
+  inText,
+  onRetry,
+  retrying,
+  onEdit,
+}: {
+  error: string
+  inText: boolean
+  onRetry: () => void
+  retrying: boolean
+  onEdit: (() => void) | undefined
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const label = t(inText ? 'queryBuilder.editButton' : 'action.retry')
+  const press = inText ? onEdit : onRetry
+  return (
+    <div
+      className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-destructive"
+      role="alert"
+    >
+      <span>{error}</span>
+      {press && (
+        <Button variant="outline" size="sm" onClick={press} loading={retrying}>
+          {label}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export interface QueryResultProps {
   /** The raw query expression, e.g. "type:tag expr:project" */
   expression: string
@@ -278,16 +341,18 @@ export function QueryResult({
   onSave,
 }: QueryResultProps): React.ReactElement {
   const { t } = useTranslation()
-  const [collapsed, setCollapsed] = useState(false)
   const headerId = useId()
   const [builderOpen, setBuilderOpen] = useState(false)
 
   const pageId = usePageBlockStoreOptional((s) => s.rootParentId)
+  const [collapsed, setCollapsed] = useQueryFold(pageId, blockId)
   const {
     results: found,
     loading,
     error,
+    errorInText,
     hasMore,
+    total,
     loadingMore,
     pageTitles,
     sortable,
@@ -333,6 +398,13 @@ export function QueryResult({
         : Promise.resolve(false),
     [blockId, editPageBlock, held, onSave],
   )
+
+  // The form cannot hold a search text that does not read, so that opens as the block's text.
+  const editQuery = (id: string): void => {
+    const empty = readQueryText(expression).source.trim() === ''
+    if (empty || isLegacyQueryText(expression)) setBuilderOpen(true)
+    else useBlockStore.getState().setFocused(id)
+  }
 
   const { headings, filters, setFilters } = useTableView(expression, sortable, writeExpression)
 
@@ -413,14 +485,7 @@ export function QueryResult({
           <Search className="h-3 w-3 shrink-0" />
           <QueryExpressionPills expression={expression} />
           <span className="shrink-0 tabular-nums">
-            {loading
-              ? '...'
-              : // #1743 — when more pages remain unloaded, the loaded-so-far
-                // count is not the true total; label it as partial so it is not
-                // mistaken for the final count (cf. AdvancedQueryView total).
-                hasMore
-                ? t('query.resultCountPartial', { count: results.length })
-                : t('query.resultCount', { count: results.length })}
+            {loading ? '...' : error === null && countText(t, results.length, hasMore)}
           </span>
         </div>
         <Button
@@ -463,21 +528,13 @@ export function QueryResult({
             </div>
           )}
           {error && (
-            <div
-              className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-destructive"
-              role="alert"
-            >
-              <span>{error}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchResults}
-                aria-label={t('action.retry')}
-                loading={loading || loadingMore}
-              >
-                {t('action.retry')}
-              </Button>
-            </div>
+            <QueryError
+              error={error}
+              inText={errorInText}
+              onRetry={fetchResults}
+              retrying={loading || loadingMore}
+              onEdit={blockId ? () => editQuery(blockId) : undefined}
+            />
           )}
           {ready && !table && results.length === 0 && noResults}
           {ready && !table && results.length > 0 && (
@@ -510,6 +567,8 @@ export function QueryResult({
               loading={loadingMore}
               onLoadMore={handleLoadMore}
               className="mx-3 my-2"
+              loadedCount={results.length}
+              totalCount={total}
             />
           )}
         </div>

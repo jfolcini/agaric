@@ -130,10 +130,12 @@ describe('a filter on another block, typed', () => {
     )
   })
 
-  it('a relative day inside keeps the text from the builder, as one outside does', () => {
-    expect(compileQueryTextWithTags('on-page:(due:today)', [])).toMatchObject({ textOnly: true })
-    expect(compileQueryTextWithTags('on-page:(state:TODO)', [])).toMatchObject({ textOnly: false })
-    expect(compileQueryTextWithTags('NOT on-page:(due:today)', [])).toMatchObject({
+  it('an edited: day inside keeps the text from the builder, as one outside does', () => {
+    expect(compileQueryTextWithTags('on-page:(edited:2026-01-05)', [])).toMatchObject({
+      textOnly: true,
+    })
+    expect(compileQueryTextWithTags('on-page:(due:today)', [])).toMatchObject({ textOnly: false })
+    expect(compileQueryTextWithTags('NOT on-page:(edited:2026-01-05)', [])).toMatchObject({
       textOnly: true,
     })
   })

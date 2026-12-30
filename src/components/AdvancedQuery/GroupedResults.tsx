@@ -22,6 +22,7 @@ import { listCardVariants } from '@/components/ui/list-item'
 import { groupKeys, useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useToday } from '@/hooks/useToday'
 import type {
+  AggregateSpec,
   BlockRow,
   FilterExpr,
   GroupKey,
@@ -42,6 +43,8 @@ export interface GroupedQuery {
 
 export interface GroupedResultsProps {
   query: GroupedQuery
+  /** The summaries asked for, in the order of each group's results. */
+  aggregates: AggregateSpec[]
   /** The group buckets to render. */
   groups: QueryGroup[]
   /**
@@ -73,7 +76,7 @@ function headerLabel(
 ): string {
   const keyType = groupedBy?.type
   // The engine maps the NULL/absent bucket (via COALESCE) to the literal `"none"`.
-  if (key === 'none') return t('advancedQuery.group.noneKey')
+  if (key === 'none') return t('advancedQuery.board.noValue')
   // Tag/Page: render the resolved title, falling back to the raw id when it
   // could not be resolved (e.g. a foreign-space or deleted target).
   if (keyType === 'Tag' || keyType === 'Page') return displayPageTitle(pageTitles.get(key) ?? key)
@@ -172,6 +175,7 @@ function GroupSection({
   keys: [key, ...inner],
   within,
   query,
+  aggregates,
   pageTitles,
   today,
   onNavigate,
@@ -182,6 +186,7 @@ function GroupSection({
   /** The groups `group` is inside of, from the outside in. */
   within: InGroup[]
   query: GroupedQuery
+  aggregates: AggregateSpec[]
   pageTitles: Map<string, string>
   today: string
   onNavigate?: ((pageId: string) => void) | undefined
@@ -207,6 +212,8 @@ function GroupSection({
         {group.aggregates != null && group.aggregates.length > 0 && (
           <AggregateSummary
             results={group.aggregates}
+            specs={aggregates}
+            counted
             label={t('advancedQuery.aggregate.summaryLabel')}
             testId="advanced-query-group-aggregates"
           />
@@ -230,6 +237,7 @@ function GroupSection({
                 keys={inner}
                 within={path}
                 query={query}
+                aggregates={aggregates}
                 pageTitles={pageTitles}
                 today={today}
                 onNavigate={onNavigate}
@@ -249,6 +257,7 @@ function GroupSection({
 
 export function GroupedResults({
   query,
+  aggregates,
   groups,
   groupBy,
   pageTitles,
@@ -273,6 +282,7 @@ export function GroupedResults({
           keys={keys}
           within={[]}
           query={query}
+          aggregates={aggregates}
           pageTitles={pageTitles}
           today={today}
           onNavigate={onNavigate}

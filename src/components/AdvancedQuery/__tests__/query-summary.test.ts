@@ -68,7 +68,7 @@ describe('builderLeafLabel', () => {
     [{ type: 'Page' }, 'on a page that: tag: work'],
     [{ type: 'LinksTo' }, 'links to a page that: tag: work'],
     [{ type: 'LinkedFrom' }, 'linked from a page that: tag: work'],
-    [{ type: 'Property', key: 'author' }, 'author is a page that: tag: work'],
+    [{ type: 'Property', key: 'author' }, 'Author is a page that: tag: work'],
     [{ type: 'Below' }, 'has below: tag: work'],
   ] as Array<[Relation, string]>)('names the relation %j', (by, words) => {
     const matcher: FilterExpr = { type: 'Leaf', primitive: { type: 'Tag', tag: 'TAG_A' } }
@@ -152,7 +152,7 @@ describe('querySummary', () => {
     ]
     expect(
       querySummary(group('And', [leaf('TAG_A')]), { ...CONTROLS, sort }, t, label, columnLabel),
-    ).toBe('tag: work · sorted by rating ↓, Property ↑')
+    ).toBe('tag: work · sorted by Rating ↓, Property ↑')
   })
 
   it('names a grouping by its key, and a property grouping by the property', () => {
@@ -165,7 +165,7 @@ describe('querySummary', () => {
         columnLabel,
       )
     expect(by({ type: 'BlockType' })).toBe('tag: work · grouped by Block type')
-    expect(by({ type: 'Property', key: 'status' })).toBe('tag: work · grouped by status')
+    expect(by({ type: 'Property', key: 'status' })).toBe('tag: work · grouped by Status')
     expect(by({ type: 'Property', key: '' })).toBe('tag: work · grouped by Property')
   })
 
@@ -181,7 +181,7 @@ describe('querySummary', () => {
     }
     const filter = group('And', [leaf('TAG_A')])
     expect(querySummary(filter, controls, t, label, columnLabel)).toBe(
-      'tag: work · grouped by Page › State · groups sorted by Sum (estimate) ↓',
+      'tag: work · grouped by Page › State · groups sorted by Sum of Estimate ↓',
     )
     expect(querySummary(filter, { ...controls, view: 'board' }, t, label, columnLabel)).toBe(
       'tag: work · grouped by Page',

@@ -2,18 +2,20 @@
  * AggregateSummary — renders a row of aggregate-result chips.
  *
  * Used both for the FLAT-mode global summary bar and for the per-group chips in
- * grouped mode. Each chip pairs the requested operator label with its computed
+ * grouped mode. Each chip pairs the summary's name (`summaryName`) with its computed
  * value: `count` reads `count`, the fold operators (`sum`/`avg`/`min`/`max`)
  * read `value`. A `null` fold result (empty / all-non-numeric set) renders as an
  * em-dash so the chip is never blank.
  */
 
+import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import type { AggregateResult, AggregateSpec, AggregateTarget } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
+import { formatPropertyName } from '@/lib/property-utils'
 
 /** Format one aggregate result's numeric value as a display string. */
 function formatAggregateValue(result: AggregateResult): string {
@@ -28,6 +30,19 @@ function formatAggregateValue(result: AggregateResult): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(result.value)
+}
+
+/** A summary by name, as `Sum of Cost`; the count of every row is `Count` alone. */
+export function summaryName({ op, target }: AggregateSpec, t: TFunction): string {
+  const word = t(`advancedQuery.aggregate.op.${op}`)
+  if (target == null) return word
+  const name =
+    target.type === 'Column'
+      ? t(`advancedQuery.aggregate.target.${target.name}`)
+      : target.key === ''
+        ? t('advancedQuery.aggregate.target.property')
+        : formatPropertyName(target.key, t)
+  return t('advancedQuery.aggregate.named', { op: word, name })
 }
 
 /** Structural equality for `AggregateTarget` — `Column` compares `name`, `Property` compares `key`. */
@@ -51,16 +66,16 @@ function targetsEqual(
  * target within the same `AdvancedQueryRequest.aggregates` — `AggregateResult`
  * carries no `target` of its own (results are positional, matched back to the
  * request by index), so `specs` (the request, same order as `results`) is
- * required to find it. Returns `null` — render nothing extra — when `specs`
- * wasn't supplied, the result is `count` itself, has no target, or no sibling
+ * required to find it. Returns `null` — render nothing extra — when
+ * the specs are not the results', the result is `count` itself, has no target, or no sibling
  * `Count` over that same target was requested.
  */
 function contributingCount(
-  specs: ReadonlyArray<AggregateSpec> | undefined,
+  specs: ReadonlyArray<AggregateSpec>,
   results: ReadonlyArray<AggregateResult>,
   index: number,
 ): number | null {
-  if (!specs || specs.length !== results.length) return null
+  if (specs.length !== results.length) return null
   const spec = specs[index]
   if (!spec || spec.op === 'count' || spec.target == null) return null
   const siblingIndex = specs.findIndex(
@@ -75,13 +90,12 @@ export interface AggregateSummaryProps {
   results: AggregateResult[]
   /**
    * The request specs that produced `results`, in the SAME order.
-   * Optional — omit it (as the per-group chips in `GroupedResults`
-   * still do) to render exactly as before, with no contributing-count
-   * suffix. When supplied and its length matches `results`, a fold-op chip
-   * (`sum`/`avg`/`min`/`max`) whose target has a sibling `Count` request
-   * over the same target renders that count alongside its value.
+   * A fold-op chip (`sum`/`avg`/`min`/`max`) whose target has a sibling `Count`
+   * request over the same target renders that count alongside its value.
    */
-  specs?: AggregateSpec[]
+  specs: AggregateSpec[]
+  /** Whether the number of rows stands beside it, which a count of every row would repeat. */
+  counted?: boolean
   /** Accessible label for the summary container. */
   label: string
   /** Test id forwarded to the container (defaults to `advanced-query-aggregate-summary`). */
@@ -91,11 +105,17 @@ export interface AggregateSummaryProps {
 export function AggregateSummary({
   results,
   specs,
+  counted = false,
   label,
   testId = 'advanced-query-aggregate-summary',
 }: AggregateSummaryProps): React.ReactElement | null {
   const { t } = useTranslation()
-  if (results.length === 0) return null
+  const shown = results.flatMap((result, index) => {
+    const spec = specs[index]
+    if (counted && result.op === 'count' && spec?.target == null) return []
+    return [{ result, index, name: summaryName(spec ?? { op: result.op, target: null }, t) }]
+  })
+  if (shown.length === 0) return null
   return (
     <div
       className="flex flex-wrap items-center gap-1.5"
@@ -104,16 +124,11 @@ export function AggregateSummary({
       aria-label={label}
       data-testid={testId}
     >
-      {results.map((result, index) => {
+      {shown.map(({ result, index, name }) => {
         const n = contributingCount(specs, results, index)
         return (
-          <Badge
-            key={`${result.op}:${result.value ?? ''}:${result.count ?? ''}`}
-            tone="default"
-            size="sm"
-            data-testid="advanced-query-aggregate-chip"
-          >
-            {t(`advancedQuery.aggregate.op.${result.op}`)}: {formatAggregateValue(result)}
+          <Badge key={index} tone="secondary" size="sm" data-testid="advanced-query-aggregate-chip">
+            {name}: {formatAggregateValue(result)}
             {n != null && ` ${t('advancedQuery.aggregate.contributingCount', { n })}`}
           </Badge>
         )

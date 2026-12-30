@@ -31,7 +31,7 @@ import { useTranslation } from 'react-i18next'
 import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColorPicker'
 import { LinkEditPopover } from '@/components/editor-toolbar/LinkEditPopover'
-import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
+import { toolbarMenuClose, toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
 import {
   bubbleMenuClass,
   createMarkToggles,
@@ -494,6 +494,7 @@ export function SelectionBubbleMenu({
           className="w-auto p-1"
           aria-label={t('toolbar.highlightColor')}
           data-editor-portal
+          {...toolbarMenuClose(editor, colorPopoverOpen)}
         >
           <HighlightColorPicker editor={editor} onPick={() => setColorPopoverOpen(false)} />
         </PopoverContent>

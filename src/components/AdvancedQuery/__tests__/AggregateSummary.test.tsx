@@ -16,16 +16,25 @@ import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
 import type { AggregateResult, AggregateSpec } from '@/lib/bindings'
 
 describe('AggregateSummary', () => {
-  it('renders each result chip with no specs supplied (unchanged legacy behaviour)', () => {
+  it('names the count of every row `Count` alone', () => {
     const results: AggregateResult[] = [{ op: 'count', value: null, count: 6 }]
-    render(<AggregateSummary results={results} label="Aggregate summary" />)
+    render(
+      <AggregateSummary
+        results={results}
+        specs={[{ op: 'count', target: null }]}
+        label="Aggregate summary"
+      />,
+    )
     expect(screen.getByTestId('advanced-query-aggregate-chip')).toHaveTextContent('Count: 6')
   })
 
   it('renders a null fold result as an em-dash', () => {
     const results: AggregateResult[] = [{ op: 'sum', value: null, count: null }]
-    render(<AggregateSummary results={results} label="Aggregate summary" />)
-    expect(screen.getByTestId('advanced-query-aggregate-chip')).toHaveTextContent('Sum: —')
+    const specs: AggregateSpec[] = [{ op: 'sum', target: { type: 'Property', key: 'unit_cost' } }]
+    render(<AggregateSummary results={results} specs={specs} label="Aggregate summary" />)
+    expect(screen.getByTestId('advanced-query-aggregate-chip')).toHaveTextContent(
+      'Sum of Unit Cost: —',
+    )
   })
 
   // A sum + a sibling count-over-the-same-Property-target
@@ -41,9 +50,9 @@ describe('AggregateSummary', () => {
     ]
     render(<AggregateSummary results={results} specs={specs} label="Aggregate summary" />)
     const chips = screen.getAllByTestId('advanced-query-aggregate-chip')
-    expect(chips[0]).toHaveTextContent('Sum: 16 (n=3)')
+    expect(chips[0]).toHaveTextContent('Sum of Estimate: 16 (n=3)')
     // The Count chip itself is unaffected (it is the source, not a fold).
-    expect(chips[1]).toHaveTextContent('Count: 3')
+    expect(chips[1]).toHaveTextContent('Count of Estimate: 3')
     expect(chips[1]).not.toHaveTextContent('(n=')
   })
 
@@ -51,7 +60,9 @@ describe('AggregateSummary', () => {
     const specs: AggregateSpec[] = [{ op: 'sum', target: { type: 'Property', key: 'estimate' } }]
     const results: AggregateResult[] = [{ op: 'sum', value: 16, count: null }]
     render(<AggregateSummary results={results} specs={specs} label="Aggregate summary" />)
-    expect(screen.getByTestId('advanced-query-aggregate-chip')).toHaveTextContent('Sum: 16')
+    expect(screen.getByTestId('advanced-query-aggregate-chip')).toHaveTextContent(
+      'Sum of Estimate: 16',
+    )
     expect(screen.getByTestId('advanced-query-aggregate-chip')).not.toHaveTextContent('(n=')
   })
 
@@ -66,7 +77,7 @@ describe('AggregateSummary', () => {
     ]
     render(<AggregateSummary results={results} specs={specs} label="Aggregate summary" />)
     const chips = screen.getAllByTestId('advanced-query-aggregate-chip')
-    expect(chips[0]).toHaveTextContent('Sum: 16')
+    expect(chips[0]).toHaveTextContent('Sum of Estimate: 16')
     expect(chips[0]).not.toHaveTextContent('(n=')
   })
 
@@ -81,7 +92,7 @@ describe('AggregateSummary', () => {
     ]
     render(<AggregateSummary results={results} specs={specs} label="Aggregate summary" />)
     const chips = screen.getAllByTestId('advanced-query-aggregate-chip')
-    expect(chips[0]).toHaveTextContent('Sum: 4')
+    expect(chips[0]).toHaveTextContent('Sum of Priority: 4')
     expect(chips[0]).not.toHaveTextContent('(n=')
   })
 
