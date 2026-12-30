@@ -17,9 +17,11 @@
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { formatDate } from '@/lib/date-utils'
+import { t } from '@/lib/i18n'
 
 // `useStreamDates` calls `commands.listJournalPagesInRange`
 // from `@/lib/bindings` directly. The spy sees the real wire arguments
@@ -191,6 +193,49 @@ describe('useStreamDates', () => {
     },
   )
 
+  it('ends the days where the read ones do when older ones cannot be read, and reads them on retry', async () => {
+    const { result } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    act(() => result.current.loadOlder())
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
+    expect(toast.error).not.toHaveBeenCalled()
+
+    act(() => result.current.retry())
+    expect(result.current.loadingOlder).toBe(true)
+    await waitFor(() => expect(result.current.failed).toBe(false))
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
+    expect(listJournalPagesInRange.mock.calls.map(([start, end]) => [start, end])).toEqual([
+      ['2026-06-07', '2026-06-20'],
+      ['2026-05-24', '2026-06-06'],
+      ['2026-05-24', '2026-06-06'],
+    ])
+  })
+
+  it('shows no day at all when the first read fails', async () => {
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    const { result } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current).toMatchObject({ failed: true, dates: [] })
+  })
+
+  it('keeps every read day, and says so in a toast, when reading them again fails', async () => {
+    const { result } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    act(() => invalidateCalendarPageDates())
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(t('journal.loadCalendarFailed'), {
+        id: 'journal-load-calendar-failed',
+      }),
+    )
+    expect(result.current.failed).toBe(false)
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
+  })
+
   it('the growth after a failed one fetches the days that one missed too', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
     const { result } = renderHook(() => useStreamDates(false))
@@ -314,6 +359,7 @@ describe('useStreamDates', () => {
       rerender()
       await waitFor(() => expect(result.current.loading).toBe(false))
       expect([...result.current.pageMap]).toEqual([])
+      expect(result.current).toMatchObject({ failed: true, dates: [] })
     })
 
     it('fetches the whole window on the way back, though the window grew meanwhile', async () => {

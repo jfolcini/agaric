@@ -160,6 +160,19 @@ describe('WeeklyView', () => {
     expect(screen.getByTestId('day-section-2025-01-19')).toBeInTheDocument() // Sun
   })
 
+  it.each([
+    ['a week within one year', FIXED_DATE, 'Mon, Jan 13', 'Sun, Jan 19'],
+    ['a week across New Year', new Date(2025, 0, 1), 'Mon, Dec 30, 2024', 'Sun, Jan 5, 2025'],
+  ])('names the year of a day only where it says something: %s', (_, currentDate, first, last) => {
+    useJournalStore.setState({ currentDate })
+    render(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={vi.fn()} />)
+
+    const names = screen
+      .getAllByTestId(/^day-section-/)
+      .map((day) => day.getAttribute('aria-label'))
+    expect([names[0], names.at(-1)]).toEqual([`Journal for ${first}`, `Journal for ${last}`])
+  })
+
   it('gives today headingLevel="h2" and other days "h3"', () => {
     // Set currentDate to today so the "today" check in the component matches
     const today = new Date()
@@ -322,7 +335,7 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
       task('In Tuesday’s notes', '2025-01-16', 'page-2025-01-14'),
     ]
     renderWeek()
-    const list = screen.getByRole('list', { name: 'Tasks for Thu, Jan 16, 2025' })
+    const list = screen.getByRole('list', { name: 'Tasks for Thu, Jan 16' })
     expect(screen.getByTestId('day-section-2025-01-16')).toContainElement(list)
     expect(rowsIn(list)).toHaveLength(2)
     // The other six days have none.

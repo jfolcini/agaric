@@ -6069,7 +6069,14 @@ export type ValidationCode =
  *  Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
  *  message's *Undo* can take it for done, not for a failure.
  */
-"AlreadyReversed";
+"AlreadyReversed" | 
+/**
+ *  A property name that is empty, longer than 64 characters, or holds
+ *  anything but ASCII letters, digits, `-` and `_`
+ *  (`validate_property_def_shape`, `validate_set_property`). Coded so the
+ *  person who typed it reads what a name can hold, in their language.
+ */
+"InvalidPropertyName";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

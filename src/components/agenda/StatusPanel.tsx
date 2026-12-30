@@ -22,6 +22,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Alert } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -289,9 +290,9 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
     data: status,
     loading,
     error,
+    refetch,
   } = usePollingQuery<StatusInfo>(queryFn, {
     intervalMs: 5000,
-    errorMessage: t('status.loadFailed'),
   })
 
   const fgErrors = status?.fg_errors ?? 0
@@ -312,7 +313,13 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
           />
         )}
 
-        {error && <p className="status-panel-error text-sm text-destructive">{error}</p>}
+        {error && (
+          <ListErrorState
+            error={t('status.loadFailed')}
+            onRetry={() => void refetch({ force: true })}
+            testId="status-panel-error"
+          />
+        )}
 
         {status && (missed > 0 || !hasErrors) && (
           <output className="block font-medium" data-testid="status-sentence">

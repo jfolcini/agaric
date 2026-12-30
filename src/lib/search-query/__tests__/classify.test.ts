@@ -171,12 +171,12 @@ describe('classify / parse', () => {
     if (bare?.kind === 'invalid') expect(bare.error).toContain('#')
   })
 
-  it('flags malformed glob as invalid with InvalidGlob: prefix', () => {
+  it('flags malformed glob as invalid, with the reason alone', () => {
     const ast = parse('path:[unclosed')
     expect(ast.filters).toHaveLength(1)
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toMatch(/^InvalidGlob:/)
+      expect(tok.error).toBe('unbalanced bracket')
       expect(tok.error).toContain('unbalanced bracket')
     } else {
       throw new Error('expected invalid token')
@@ -427,7 +427,7 @@ describe('classify / parse', () => {
     const ast = parse('due:tomorrowish')
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toMatch(/^InvalidDateFilter:/)
+      expect(tok.error).toBe(t('searchQuery.unknownDate', { value: 'tomorrowish' }))
     } else {
       throw new Error('expected invalid token')
     }
@@ -437,7 +437,9 @@ describe('classify / parse', () => {
     const ast = parse('due:>=2026-13-99')
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toMatch(/^InvalidDateFilter:/)
+      expect(tok.error).toBe(
+        t('searchQuery.dateExpectedAfterOperator', { op: '>=', rest: '2026-13-99' }),
+      )
     } else {
       throw new Error('expected invalid token')
     }
@@ -451,7 +453,7 @@ describe('classify / parse', () => {
     for (const query of ['due:2026-02-30', 'scheduled:>=2026-04-31']) {
       const tok = parse(query).filters[0]
       if (tok && tok.kind === 'invalid') {
-        expect(tok.error).toMatch(/^InvalidDateFilter:/)
+        expect(tok.error).not.toContain('InvalidDateFilter')
       } else {
         throw new Error(`expected invalid token for '${query}'`)
       }
@@ -474,7 +476,7 @@ describe('classify / parse', () => {
       {
         kind: 'invalid',
         source: `edited:${value}`,
-        error: `InvalidDateFilter: ${t('searchQuery.unknownEdited', { value })}`,
+        error: t('searchQuery.unknownEdited', { value }),
       },
     ])
   })
@@ -634,7 +636,7 @@ describe('classify / parse', () => {
     const ast = parse('path:"Meeting [unclosed"')
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toContain('InvalidGlob')
+      expect(tok.error).toBe('unbalanced bracket')
     } else {
       throw new Error('expected invalid token')
     }

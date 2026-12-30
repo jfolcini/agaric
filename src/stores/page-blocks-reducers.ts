@@ -179,6 +179,9 @@ interface ReducerDeps {
   holdLoads: PageBlockState['holdLoads']
 }
 
+/** A paste that takes longer says that it is at work. */
+const PASTE_NOTICE_DELAY_MS = 300
+
 export function createReducers({
   set,
   get,
@@ -1299,6 +1302,10 @@ export function createReducers({
       const below = caretEnds ? pasteAgainBelow(input.text, anchorBlockId, blocks) : null
       // The pickers hear of created names in the space the paste was made in.
       const spaceId = useSpaceStore.getState().currentSpaceId
+      let working: string | number | undefined
+      const slow = setTimeout(() => {
+        working = notify.loading(i18n.t('block.pasting'))
+      }, PASTE_NOTICE_DELAY_MS)
       try {
         const resp = await retryOnPoolBusy(() =>
           commands
@@ -1329,6 +1336,9 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to paste blocks', { anchorBlockId }, err)
         notify.error(i18n.t('error.pasteBlocksFailed'))
         return []
+      } finally {
+        clearTimeout(slow)
+        if (working !== undefined) notify.dismiss(working)
       }
     },
 

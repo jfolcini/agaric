@@ -36,7 +36,6 @@ import {
   PROP_OPERATOR,
   type PropOp,
 } from '@/lib/search-query/types'
-import { prefixed, ValidationCode } from '@/lib/search-query/validation-codes'
 import { isTodoState } from '@/lib/task-states'
 
 let registered = false
@@ -278,7 +277,7 @@ export function ensureRegistered(): void {
       error:
         value === ''
           ? t('searchQuery.valueRequired', { prefix: 'edited:' })
-          : prefixed(ValidationCode.InvalidDateFilter, t('searchQuery.unknownEdited', { value })),
+          : t('searchQuery.unknownEdited', { value }),
       span,
     }
   })
@@ -301,9 +300,7 @@ export function ensureRegistered(): void {
  * - range, both days included: `2026-01-01..2026-01-31`
  *
  * Validation is strict: an unknown bucket keyword or an unparseable
- * date yields an `invalid` chip whose error text carries the shared
- * `InvalidDateFilter: ` display label (mirrors `InvalidGlob` / `InvalidRegex`;
- * display copy only — IPC errors carry a structured code).
+ * date yields an `invalid` chip whose error text says what was not understood.
  */
 function parseDateToken(
   value: string,
@@ -353,7 +350,7 @@ function parseDateToken(
   }
   const read = readDays(value)
   return typeof read === 'string'
-    ? invalid(`${kind}:${value}`, prefixed(ValidationCode.InvalidDateFilter, read), span)
+    ? invalid(`${kind}:${value}`, read, span)
     : { kind, raw: value, value: read, span }
 }
 
@@ -405,7 +402,7 @@ function parseCreatedToken(value: string, span: [number, number]): FilterToken {
   if (value === '') return invalid(source, t('searchQuery.valueRequired', { prefix: source }), span)
   const read = readDays(value)
   return typeof read === 'string'
-    ? invalid(source, prefixed(ValidationCode.InvalidDateFilter, read), span)
+    ? invalid(source, read, span)
     : { kind: 'created', raw: value, value: createdDays(read), span }
 }
 

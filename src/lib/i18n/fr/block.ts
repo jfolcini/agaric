@@ -105,6 +105,7 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Coller en tant que texte',
   'block.pasteUndoStale':
     'La page a changé après le collage\u00A0; il n’est donc plus possible de l’annuler ici',
+  'block.pasting': 'Collage en cours…',
   'moveToPage.title': 'Déplacer vers une page',
   'moveToPage.description': 'Choisissez la page où déplacer les blocs. Ils vont à la fin.',
   'moveToPage.searchPlaceholder': 'Rechercher des pages…',

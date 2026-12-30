@@ -41,7 +41,11 @@ import { PAGINATION_LIMIT } from '@/lib/constants'
 import { t as i18nT } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
+import { paginationLimit } from '@/lib/safe-limit'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
+
+/** The most rows `list_pages_with_metadata` gives in one call (`MCP_PAGE_LIMIT_CAP`). */
+const SEARCH_PAGE_SIZE = paginationLimit(100)
 
 /**
  * Wrap a paginating IPC call so that a v2 cursor
@@ -88,6 +92,8 @@ interface UsePageBrowserDataParams {
   wireFilters: FilterPrimitive[]
   /** Stable serialisation of `wireFilters` — the query-basis reset trigger. */
   wireFiltersKey: string
+  /** The search field holds text, which only the pages read so far are searched for. */
+  searching: boolean
 }
 
 interface UsePageBrowserDataResult {
@@ -126,6 +132,7 @@ export function usePageBrowserData({
   sortOption,
   wireFilters,
   wireFiltersKey,
+  searching,
 }: UsePageBrowserDataParams): UsePageBrowserDataResult {
   // The query key IS the (space, sort, filters) tuple — the stale-guard.
   // `wireFilters` is `useMemo`'d on `[filters]`, so its identity only changes on
@@ -137,8 +144,11 @@ export function usePageBrowserData({
     [currentSpaceId, sortOption, wireFilters],
   )
   const queryKeyRef = useRef(queryKey)
+  // Not part of the key: how many rows a call brings changes none of them.
+  const searchingRef = useRef(searching)
   useLayoutEffect(() => {
     queryKeyRef.current = queryKey
+    searchingRef.current = searching
   })
 
   const {
@@ -177,7 +187,7 @@ export function usePageBrowserData({
                   filters: wireFilters,
                 } as Parameters<typeof commands.listPagesWithMetadata>[0],
                 c ?? null,
-                PAGINATION_LIMIT,
+                searchingRef.current ? SEARCH_PAGE_SIZE : PAGINATION_LIMIT,
               )
               .then(unwrap),
           pageParam,

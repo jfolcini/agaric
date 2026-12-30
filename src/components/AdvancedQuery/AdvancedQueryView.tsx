@@ -277,6 +277,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
           <div className="flex flex-col gap-2">
             <FilterGroup
               node={builder}
+              hasText={controls.fulltext.trim() !== ''}
               path={[]}
               depth={0}
               onAddLeaf={handleAddLeaf}

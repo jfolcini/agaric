@@ -58,6 +58,7 @@ export const tags: Record<string, string> = {
   'tags.pageTitleTaken':
     'Uma etiqueta e a sua página de notas são renomeadas juntas, e outra página ou etiqueta já tem esse nome. Renomeie-a ou exclua-a primeiro.',
   'tags.addFailed': 'Não foi possível adicionar a etiqueta',
+  'tags.removeFailed': 'Não foi possível remover a etiqueta',
   'tags.deleteFailed': 'Não foi possível excluir a etiqueta',
   'tags.createFailed': 'Não foi possível criar a etiqueta',
   'tagList.deleteTagLabel': 'Excluir etiqueta',

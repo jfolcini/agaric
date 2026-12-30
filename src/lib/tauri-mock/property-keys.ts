@@ -66,6 +66,10 @@ function validation(message: string): Error & AppError {
   return rejection({ kind: 'validation', message })
 }
 
+function invalidName(message: string): Error & AppError {
+  return rejection({ kind: 'validation', code: 'InvalidPropertyName', message })
+}
+
 /** `refuse_builtin_definition_write` (`commands/properties.rs`). */
 export function refuseBuiltinKey(key: string): void {
   if (NON_DELETABLE_PROPERTIES.has(key)) {
@@ -81,10 +85,10 @@ export function refuseBuiltinKey(key: string): void {
 export function refusePropertyKeyShape(key: string): void {
   refuseBuiltinKey(key)
   if (key.length === 0 || key.length > 64) {
-    throw validation('property definition key must be 1-64 characters')
+    throw invalidName('property definition key must be 1-64 characters')
   }
   if (!/^[A-Za-z0-9_-]+$/.test(key)) {
-    throw validation(
+    throw invalidName(
       'property definition key must contain only alphanumeric, underscore, or hyphen characters',
     )
   }

@@ -67,6 +67,10 @@ export interface UseStreamDatesResult {
   reachedEnd: boolean
   /** Reveal another batch of older days. */
   loadOlder: () => void
+  /** The days past `dates` could not be read. `dates` then ends where the read ones do. */
+  failed: boolean
+  /** Ask for them again. */
+  retry: () => void
 }
 
 /**
@@ -114,6 +118,10 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
   const [pageMap, setPageMap] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  // How many days had been read when the ones past them could not be: such a day may have a page.
+  const [readBeforeFailure, setReadBeforeFailure] = useState<number | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const mountedRef = useRef(true)
   // Distinguish the first fetch (full-screen skeleton) from a grow fetch
   // (older-batch spinner) without re-running the effect on the flag.
@@ -140,6 +148,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       firstFetchRef.current = true
       loadedRef.current = null
       setPageMap(new Map())
+      setReadBeforeFailure(null)
     }
     const isFirst = firstFetchRef.current
     const windowKey = `${currentSpaceId}|${startDate}|${endDate}`
@@ -155,6 +164,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       // oxlint-disable-next-line react/set-state-in-effect -- empties the journal page map when no space is active, since `listJournalPagesInRange` is required-active and never runs; see #4407
       setPageMap(new Map())
       loadedRef.current = null
+      setReadBeforeFailure(null)
       setLoading(false)
       setLoadingOlder(false)
       firstFetchRef.current = false
@@ -178,6 +188,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
         if (cancelled || !mountedRef.current) return
         const map = journalPageMap(rows)
         loadedRef.current = { basis, oldestOffset }
+        setReadBeforeFailure(null)
         batchDaysRef.current =
           growOnly && map.size === 0 ? batchDaysRef.current * 2 : STREAM_BATCH_DAYS
         if (growOnly) {
@@ -189,7 +200,11 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       .catch((err) => {
         if (cancelled || !mountedRef.current) return
         logger.warn('useStreamDates', 'stream page-dates fetch failed', undefined, err)
-        notify.error(t('journal.loadCalendarFailed'), { id: 'journal-load-calendar-failed' })
+        fetchedWindowRef.current = null
+        const daysRead = loaded == null ? 0 : loaded.oldestOffset + 1
+        if (daysRead <= oldestOffset) setReadBeforeFailure(daysRead)
+        // Every day shown was read once, so they stay, and only a message says that they may be old.
+        else notify.error(t('journal.loadCalendarFailed'), { id: 'journal-load-calendar-failed' })
       })
       .finally(() => {
         if (cancelled || !mountedRef.current) return
@@ -202,7 +217,12 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       cancelled = true
       mountedRef.current = false
     }
-  }, [t, currentSpaceId, startDate, endDate, epoch, today, oldestOffset])
+  }, [t, currentSpaceId, startDate, endDate, epoch, today, oldestOffset, attempt])
 
-  return { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder }
+  const failed = readBeforeFailure !== null
+  const shown = useMemo(
+    () => (readBeforeFailure === null ? dates : dates.slice(0, readBeforeFailure)),
+    [dates, readBeforeFailure],
+  )
+  return { dates: shown, pageMap, loading, loadingOlder, reachedEnd, loadOlder, failed, retry }
 }

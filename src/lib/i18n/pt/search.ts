@@ -220,7 +220,7 @@ export const search: Record<string, string> = {
   'search.history.enable': 'Ativar o histórico de pesquisa',
   'search.history.disabledNotice': 'O histórico de pesquisa está desativado',
   'search.filterGroupLabel': 'Filtro: {{value}}',
-  'search.invalidRegex': '{{message}}',
+  'search.invalidRegex': 'Este padrão não é válido: {{message}}',
   'search.statusError': 'A pesquisa falhou',
   'search.errorTitle': 'A pesquisa falhou',
   'search.errorBody': 'Algo deu errado ao executar sua pesquisa. Tente novamente.',

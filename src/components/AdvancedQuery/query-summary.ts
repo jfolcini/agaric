@@ -119,10 +119,11 @@ export function querySummary(
   columnFilterLabel: (filter: ColumnFilter) => string,
 ): string {
   const parts = controls.columnFilters.map(columnFilterLabel)
-  // An empty builder says that every block matches, which a heading's filter makes untrue.
-  const saysAll = builder.children.length === 0 && builder.op === 'And' && !builder.negated
-  if (parts.length === 0 || !saysAll) parts.unshift(filterText(builder, t, leafLabel))
   const text = controls.fulltext.trim()
+  // An empty builder says that every block matches, which a heading's filter or a text makes untrue.
+  const saysAll = builder.children.length === 0 && builder.op === 'And' && !builder.negated
+  if ((parts.length === 0 && text === '') || !saysAll)
+    parts.unshift(filterText(builder, t, leafLabel))
   if (text !== '') parts.push(t('advancedQuery.summary.text', { text }))
   if (controls.sort.length > 0) {
     const keys = controls.sort.map((key) => sortText(key, t)).join(', ')

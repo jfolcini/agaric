@@ -84,4 +84,6 @@ export const errors: Record<string, string> = {
   'errorCode.moveTooDeep':
     'Los bloques quedarían anidados a demasiada profundidad, así que no se ha movido nada.',
   'errorCode.alreadyReversed': 'Eso ya está deshecho.',
+  'errorCode.invalidPropertyName':
+    'El nombre de una propiedad puede contener las letras de la a a la z, cifras, - y _, y tiene como máximo 64 caracteres.',
 }

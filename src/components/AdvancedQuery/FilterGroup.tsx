@@ -59,6 +59,8 @@ interface FilterGroupProps extends FilterGroupCallbacks {
   node: BuilderGroupNode
   /** This node's path from the root (the root group is `[]`). */
   path: BuilderPath
+  /** A text is searched for too, so an empty root does not match every block. */
+  hasText?: boolean
   /** Nesting depth (0 = root). Drives the visual indent and the root affordances. */
   depth: number
 }
@@ -181,6 +183,7 @@ function NegateToggle({
 export function FilterGroup({
   node,
   path,
+  hasText = false,
   depth,
   onAddLeaf,
   onAddGroup,
@@ -229,15 +232,17 @@ export function FilterGroup({
 
       {/* Children — leaves and nested groups, intermixed in order. */}
       {node.children.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground" data-testid="filter-group-empty">
-          {t(
-            path.length > 0
-              ? 'advancedQuery.builder.emptyGroup'
-              : node.op === 'And'
-                ? 'advancedQuery.builder.emptyGroupAnd'
-                : 'advancedQuery.builder.emptyGroupOr',
-          )}
-        </p>
+        hasText && node.op === 'And' ? null : (
+          <p className="px-1 text-xs text-muted-foreground" data-testid="filter-group-empty">
+            {t(
+              path.length > 0
+                ? 'advancedQuery.builder.emptyGroup'
+                : node.op === 'And'
+                  ? 'advancedQuery.builder.emptyGroupAnd'
+                  : 'advancedQuery.builder.emptyGroupOr',
+            )}
+          </p>
+        )
       ) : (
         <ul className="flex flex-col gap-2 list-none m-0 p-0">
           {node.children.map((child: BuilderNode, index) => {

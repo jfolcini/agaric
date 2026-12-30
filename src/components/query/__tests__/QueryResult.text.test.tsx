@@ -122,7 +122,7 @@ describe('QueryResult in the search syntax', () => {
         t('query.text.problem', {
           token: 'due:<2026-0',
           column: 12,
-          message: `InvalidDateFilter: ${t('searchQuery.dateExpectedAfterOperator', { op: '<', rest: '2026-0' })}`,
+          message: t('searchQuery.dateExpectedAfterOperator', { op: '<', rest: '2026-0' }),
         }),
       ].join('; '),
     )

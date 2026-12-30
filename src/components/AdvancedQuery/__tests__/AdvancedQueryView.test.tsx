@@ -165,6 +165,11 @@ describe('AdvancedQueryView', () => {
 
     expect(screen.getByText(t('advancedQuery.description'))).toBeInTheDocument()
     expect(builder().getByText(t('advancedQuery.builder.emptyGroupAnd'))).toBeInTheDocument()
+
+    // A text narrows it, so not every block matches.
+    act(() => useAdvancedQueryStore.getState().setFulltext(SPACE_ID, 'roadmap'))
+    expect(builder().queryByText(t('advancedQuery.builder.emptyGroupAnd'))).not.toBeInTheDocument()
+    expect(screen.getByTestId('advanced-query-summary')).toHaveTextContent(/^text “roadmap”$/)
   })
 
   it('opens a query that has run on its results, the form folded under its summary (#7040)', async () => {

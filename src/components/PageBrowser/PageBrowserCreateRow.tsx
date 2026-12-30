@@ -1,5 +1,5 @@
 /**
- * PageBrowserCreateRow — `Create page "query"`, offered above the Pages
+ * PageBrowserCreateRow — `Create page "query"`, offered beside the Pages
  * results while the search text names no page. It opens the New page
  * dialog pre-filled, where the similar-name check runs over the whole space;
  * this row only sees the loaded rows and the alias the view resolved.
@@ -16,6 +16,8 @@ import { openNewPageDialog } from '@/lib/overlay-events'
 interface PageBrowserCreateRowProps {
   /** `newPageName`: nothing is offered without one. */
   name: string | null
+  /** The other of the row's two places has it. */
+  hidden: boolean
 }
 
 /** The name a page can be created with from the search text, or null when it names a page. */
@@ -33,9 +35,10 @@ export function newPageName(
 
 export function PageBrowserCreateRow({
   name,
+  hidden,
 }: PageBrowserCreateRowProps): React.ReactElement | null {
   const { t } = useTranslation()
-  if (name === null) return null
+  if (name === null || hidden) return null
   return (
     <Button
       variant="outline"

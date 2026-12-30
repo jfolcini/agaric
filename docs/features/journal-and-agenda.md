@@ -12,7 +12,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day, whose name stays at the top as you scroll. |
 | **Month** | A calendar grid; clicking a day, one of the months beside it too, opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
-| **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. |
+| **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. Where days cannot be read, a card with *Retry* stands in their place. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
@@ -24,6 +24,7 @@ The Day view is titled by its weekday, over its date in the *Journal date format
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
 Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
 The Week view is titled by its range and the Month view by its month.
+The days in Week's list leave the year out, unless the week crosses New Year or you chose a date format in Settings.
 On a phone the top bar names the date instead, *Wed 25* in this month and *Tue, Oct 13*, or *Oct 13* where that does not fit, in another; it has the day's bookmark and ⋮ too, and on a narrow phone the bookmark is the first row of ⋮.
 A window as narrow says *Wed, Nov 25*.
 In every look but Plain each day has a picture at its top right (see [appearance.md](appearance.md#look)).

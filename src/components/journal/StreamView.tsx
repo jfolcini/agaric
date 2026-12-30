@@ -44,6 +44,7 @@ import type React from 'react'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ListErrorState } from '@/components/common/ListViewState'
 import { DaySection } from '@/components/journal/DaySection'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -83,7 +84,7 @@ export function StreamView({
   const { t } = useTranslation()
   const { journalDateFormat } = useJournalDateFormat()
   const [hideEmptyDays] = usePreference(PREFERENCES.streamHideEmptyDays)
-  const { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder } =
+  const { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder, failed, retry } =
     useStreamDates(hideEmptyDays)
   const [dayHeaders] = usePreference(PREFERENCES.streamDayHeaders)
 
@@ -142,7 +143,7 @@ export function StreamView({
   })
 
   useEffect(() => {
-    if (loading || reachedEnd) return
+    if (loading || reachedEnd || failed) return
     const el = sentinelRef.current
     if (!el) return
     if (typeof IntersectionObserver === 'undefined') return
@@ -159,7 +160,7 @@ export function StreamView({
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [loading, loadingOlder, reachedEnd, dates.length])
+  }, [loading, loadingOlder, reachedEnd, failed, dates.length])
 
   if (loading) {
     return (
@@ -210,7 +211,9 @@ export function StreamView({
         </div>
       )}
 
-      {reachedEnd && (
+      {failed && !loadingOlder && <ListErrorState onRetry={retry} testId="stream-error" />}
+
+      {reachedEnd && !failed && (
         <p className="py-4 text-center text-xs text-muted-foreground" data-testid="stream-end">
           {t('journal.streamReachedStart')}
         </p>

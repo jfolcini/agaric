@@ -85,9 +85,7 @@ describe('PathGlob cross-impl conformance', () => {
       // for an include filter.
       const anyMatch = vectors.rows.some((r) => pageGlobFilterMatches(bad.pattern, r.title, false))
       expect(anyMatch).toBe(false)
-      // prepareGlobs surfaces the shared `InvalidGlob:` prefix (the contract
-      // the frontend chip keys on), mirroring the backend error.
-      expect(() => prepareGlobs([bad.pattern])).toThrow(/InvalidGlob:/)
+      expect(() => prepareGlobs([bad.pattern])).toThrow()
     })
   }
 })

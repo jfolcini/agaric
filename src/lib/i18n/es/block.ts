@@ -104,6 +104,7 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Pegar como texto',
   'block.pasteUndoStale':
     'La página ha cambiado después de pegar, así que ya no se puede deshacer aquí',
+  'block.pasting': 'Pegando…',
   'moveToPage.title': 'Mover a una página',
   'moveToPage.description': 'Elige la página a la que mover los bloques. Van al final.',
   'moveToPage.searchPlaceholder': 'Buscar páginas…',

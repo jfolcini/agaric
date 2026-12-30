@@ -343,12 +343,15 @@ describe('StatusPanel', () => {
 
     render(<StatusPanel />)
 
-    // Should show error message
-    await waitFor(() => {
-      expect(screen.getByText('Failed to load status')).toBeInTheDocument()
-    })
+    const card = await screen.findByRole('alert')
+    expect(card).toHaveTextContent('Failed to load status')
     // Metrics should not render since status is still null
     expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
+
+    stubInvoke({ get_status: () => mockStatus })
+    fireEvent.click(within(card).getByRole('button', { name: t('action.retry') }))
+    expect(await screen.findByTestId('status-sentence')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows error alongside status when poll fails after initial success', async () => {

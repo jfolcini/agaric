@@ -7,29 +7,23 @@
  * tells us the same thing.
  *
  * Validation surface intentionally narrow:
- *   - unbalanced `[` → `InvalidGlob: unbalanced bracket`
- *   - nested `{` → `InvalidGlob: brace nesting not supported`
- *   - escape characters (`\{`, `\}`, `\[`, `\]`) → `InvalidGlob: escapes not supported`
- *
- * The `InvalidGlob: ` label on these messages is chip **display
- * copy** built from the shared `ValidationCode` constant; nothing parses it
- * back out. Backend rejections carry the code as a structured field instead.
+ *   - unbalanced `[` → `unbalanced bracket`
+ *   - nested `{` → `brace nesting not supported`
+ *   - escape characters (`\{`, `\}`, `\[`, `\]`) → `escapes not supported`
  *
  * Empty values are surfaced separately by the caller (the prefix
  * parser) as the more user-friendly "path: value required".
  */
 
-import { prefixed, ValidationCode } from '@/lib/search-query/validation-codes'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 
 export interface GlobValidationError {
-  /** `InvalidGlob: …` — chip display copy labelled with the shared code. */
+  /** What is wrong with the pattern, for the chip. */
   message: string
 }
 
-/** Build an `InvalidGlob: <reason>` error from the shared code. */
 function globError(reason: string): GlobValidationError {
-  return { message: prefixed(ValidationCode.InvalidGlob, reason) }
+  return { message: reason }
 }
 
 /** Returns `null` for OK, otherwise a typed error. */
@@ -207,8 +201,7 @@ const UTF8 = new TextEncoder()
  * commas; each non-empty trimmed sub-entry is length-checked, validated
  * (`validateGlob`), brace-expanded, substring-wrapped, then ASCII-lowercased.
  *
- * Throws an {@link Error} whose message carries the shared `InvalidGlob: `
- * display label on a malformed pattern (the backend rejects the same inputs
+ * Throws an {@link Error} on a malformed pattern (the backend rejects the same inputs
  * with an `InvalidGlob`-coded `AppError::Validation`). An
  * all-whitespace input yields `[]` (the caller treats that as "no
  * constraint").
@@ -220,12 +213,7 @@ export function prepareGlobs(entries: string[]): string[] {
       const trimmed = raw.trim()
       if (trimmed.length === 0) continue
       if (UTF8.encode(trimmed).length > MAX_GLOB_LEN) {
-        throw new Error(
-          prefixed(
-            ValidationCode.InvalidGlob,
-            `pattern length ${UTF8.encode(trimmed).length} exceeds cap ${MAX_GLOB_LEN}`,
-          ),
-        )
+        throw new Error(`pattern length ${UTF8.encode(trimmed).length} exceeds cap ${MAX_GLOB_LEN}`)
       }
       const invalid = validateGlob(trimmed)
       if (invalid) throw new Error(invalid.message)
@@ -235,9 +223,7 @@ export function prepareGlobs(entries: string[]): string[] {
       }
     }
     if (out.length > EXPANSION_CAP) {
-      throw new Error(
-        prefixed(ValidationCode.InvalidGlob, `expansion exceeded cap ${EXPANSION_CAP}`),
-      )
+      throw new Error(`expansion exceeded cap ${EXPANSION_CAP}`)
     }
   }
   return out

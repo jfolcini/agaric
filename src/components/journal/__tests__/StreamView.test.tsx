@@ -18,7 +18,7 @@
  *    protected from eviction.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -34,6 +34,8 @@ const mockStream = vi.hoisted(() => ({
   loadingOlder: false,
   reachedEnd: false,
   loadOlder: vi.fn(),
+  failed: false,
+  retry: vi.fn(),
 }))
 
 vi.mock('@/hooks/useStreamDates', async (importOriginal) => {
@@ -168,6 +170,7 @@ beforeEach(() => {
   mockStream.loading = false
   mockStream.loadingOlder = false
   mockStream.reachedEnd = false
+  mockStream.failed = false
   renderCounts.clear()
 })
 
@@ -330,6 +333,16 @@ describe('StreamView', () => {
     render(<StreamView onPageCreated={vi.fn()} />)
     expect(screen.getByTestId('stream-loading')).toBeInTheDocument()
     expect(screen.queryByTestId(/^day-section-/)).not.toBeInTheDocument()
+  })
+
+  it('shows a card with Retry in the place of days it could not read, and asks for no more', () => {
+    Object.assign(mockStream, { failed: true, reachedEnd: true })
+    render(<StreamView onPageCreated={vi.fn()} />)
+
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
+    expect(mockStream.retry).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('stream-end')).not.toBeInTheDocument()
+    expect(lastObserverCallback).toBeNull()
   })
 
   it('shows the reached-start footer and no sentinel at the horizon', () => {

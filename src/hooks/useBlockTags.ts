@@ -194,7 +194,7 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
         })
       } catch (error) {
         logger.error('useBlockTags', 'Failed to remove tag', { blockId, tagId }, error)
-        notify.error(i18n.t('tags.deleteFailed'))
+        notify.error(i18n.t('tags.removeFailed'))
       }
     },
     [blockId, pageStore],

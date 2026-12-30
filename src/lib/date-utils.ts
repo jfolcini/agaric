@@ -83,6 +83,11 @@ export function formatDateDisplay(d: Date): string {
   }).format(d)
 }
 
+/** A day named beside its week or year: "Mon, Jan 15". */
+export function formatDayWithoutYear(date: Date): string {
+  return dateFormatter({ weekday: 'short', month: 'short', day: 'numeric' }).format(date)
+}
+
 /** A day in full, its weekday first: "Wednesday, November 25, 2026". */
 export function formatFullDate(date: Date): string {
   return dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(

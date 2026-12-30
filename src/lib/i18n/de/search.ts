@@ -222,7 +222,7 @@ export const search: Record<string, string> = {
   'search.history.enable': 'Suchverlauf aktivieren',
   'search.history.disabledNotice': 'Der Suchverlauf ist ausgeschaltet',
   'search.filterGroupLabel': 'Filter: {{value}}',
-  'search.invalidRegex': '{{message}}',
+  'search.invalidRegex': 'Dieses Muster ist ungültig: {{message}}',
   'search.statusError': 'Suche fehlgeschlagen',
   'search.errorTitle': 'Suche fehlgeschlagen',
   'search.errorBody': 'Beim Ausführen deiner Suche ist etwas schiefgelaufen. Versuche es erneut.',

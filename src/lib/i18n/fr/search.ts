@@ -225,7 +225,7 @@ export const search: Record<string, string> = {
   'search.history.enable': 'Activer l’historique de recherche',
   'search.history.disabledNotice': 'L’historique de recherche est désactivé',
   'search.filterGroupLabel': 'Filtre\u00A0: {{value}}',
-  'search.invalidRegex': '{{message}}',
+  'search.invalidRegex': 'Ce motif n’est pas valide\u00A0: {{message}}',
   'search.statusError': 'Échec de la recherche',
   'search.errorTitle': 'Échec de la recherche',
   'search.errorBody': 'Un problème est survenu lors de la recherche. Réessayez.',

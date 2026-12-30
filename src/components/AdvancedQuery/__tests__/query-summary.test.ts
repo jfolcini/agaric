@@ -104,6 +104,14 @@ describe('querySummary', () => {
     )
   })
 
+  it('names the text alone when it is all that narrows the query', () => {
+    const summary = (builder: BuilderGroupNode) =>
+      querySummary(builder, { ...CONTROLS, fulltext: ' roadmap ' }, t, label, columnLabel)
+    expect(summary(group('And', []))).toBe('text “roadmap”')
+    expect(summary(group('And', [leaf('TAG_A')]))).toBe('tag: work · text “roadmap”')
+    expect(summary(group('Or', []))).toContain(t('advancedQuery.builder.emptyGroupOr'))
+  })
+
   it('joins conditions by the group combinator, a nested group in parentheses', () => {
     const tree = group('And', [
       leaf('TAG_A'),

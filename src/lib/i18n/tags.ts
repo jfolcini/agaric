@@ -108,9 +108,10 @@ export const tags: Record<string, string> = {
   'tags.pageTitleTaken':
     'A tag and its notes page are renamed together, and another page or tag already has that name. Rename or delete it first.',
 
-  // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // Translators: Error toasts: adding a tag to a block failed; taking a tag off a block, which
+  // leaves the tag itself, failed; deleting a tag in the Tags view failed; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
+  'tags.removeFailed': "Couldn't remove the tag",
   'tags.deleteFailed': 'Failed to delete tag',
   'tags.createFailed': 'Failed to create tag',
 

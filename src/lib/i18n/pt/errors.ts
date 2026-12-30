@@ -77,4 +77,6 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself': 'Um bloco não pode ir para uma página que está abaixo dele.',
   'errorCode.moveTooDeep': 'Os blocos ficariam aninhados fundo demais, então nada foi movido.',
   'errorCode.alreadyReversed': 'Isso já foi desfeito.',
+  'errorCode.invalidPropertyName':
+    'O nome de uma propriedade pode conter as letras de a a z, números, - e _, e tem no máximo 64 caracteres.',
 }
