@@ -655,7 +655,8 @@ export const PageKeys = Extension.create<PageKeysOptions>({
               if (!event.isComposing && event.keyCode !== 229) readDomSelection(view)
               // True skips ProseMirror's handling, keymaps included, and keeps the key's default:
               // a key on a chip is the chip's, but Escape leaves the text from there too.
-              return !view.hasFocus() && event.key !== 'Escape'
+              const onChip = !view.hasFocus() && event.target !== view.dom
+              return onChip && event.key !== 'Escape'
             },
           },
           // A letter over a selected divider or image goes on a line under it.

@@ -165,6 +165,11 @@ describe('keepTypedDuringPaste', () => {
     ['an arrow to another line', () => press('ArrowDown')],
     ['Escape', () => press('Escape')],
     ['an undo', () => [fireEvent.keyDown(editor.view.dom, { key: 'z', ctrlKey: true })]],
+    ['an accent', () => press('Dead')],
+    [
+      'a composed letter',
+      () => [fireEvent.keyDown(editor.view.dom, { key: 'a', isComposing: true })],
+    ],
     ['a press', () => [fireEvent.pointerDown(editor.view.dom)]],
     ['the focus going', () => [field.focus()]],
   ])('%s puts what was typed where it was typed, and ends it', (_, act) => {

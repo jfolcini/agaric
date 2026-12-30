@@ -105,9 +105,6 @@ export function startTypeAhead(): TypeAhead {
   }
 }
 
-/** Part of a key yet to come, or of one that names no letter: an on-screen keyboard's, an accent's. */
-const NO_KEY_YET = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|Dead|Process|Unidentified)$/
-
 /**
  * Keeps what is typed in `view` until the paste just made there has landed, as only then the caret
  * is at its end. Any other key, a press, and the focus going put it where it was typed and end this, so
@@ -117,7 +114,7 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
   let text = ''
   const end = (): string => {
     window.removeEventListener('keydown', onKeyDown, true)
-    window.removeEventListener('pointerdown', place, true)
+    window.removeEventListener('pointerdown', onPress, true)
     window.removeEventListener('blur', onBlur, true)
     const typed = text
     text = ''
@@ -125,8 +122,14 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
   }
   const place = (): void => typeInto(view, end())
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (!view.dom.contains(e.target as Node) || e.isComposing || NO_KEY_YET.test(e.key)) return
-    const plain = !(e.ctrlKey || e.metaKey || e.altKey) || e.getModifierState('AltGraph')
+    if (
+      !view.dom.contains(e.target as Node) ||
+      /^(Shift|Control|Alt|AltGraph|Meta|CapsLock)$/.test(e.key)
+    )
+      return
+    const chord = (e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph')
+    // A letter still being composed, by an accent or an input method, goes in by itself.
+    const plain = !chord && !e.isComposing
     if (plain && e.key.length === 1) text += e.key
     else if (plain && e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
     else if (plain && e.key === 'Backspace') text = text.slice(0, -1)
@@ -137,11 +140,16 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
     e.preventDefault()
     e.stopImmediatePropagation()
   }
+  const onPress = (e: PointerEvent): void => {
+    // What is pressed gets the click, also when the lines put in move it from under the pointer.
+    if (text !== '') (e.target as Element).setPointerCapture(e.pointerId)
+    place()
+  }
   const onBlur = (e: FocusEvent): void => {
     if (e.target === view.dom) place()
   }
   window.addEventListener('keydown', onKeyDown, true)
-  window.addEventListener('pointerdown', place, true)
+  window.addEventListener('pointerdown', onPress, true)
   // Before the editor's own, which saves what it holds.
   window.addEventListener('blur', onBlur, true)
   return end
