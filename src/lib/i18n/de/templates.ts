@@ -15,6 +15,7 @@ export const templates: Record<string, string> = {
   'templates.pageTooltip':
     'Eine Seitenvorlage – beim Einfügen werden die Blöcke dieses Inhalts zur aktuellen Seite hinzugefügt.',
   'templates.scopeInfoLabel': 'Über den Vorlagentyp von {{name}}',
+  'templates.openView': 'Vorlagen öffnen',
   'templates.navigateLabel': 'Vorlage {{name}} öffnen',
   'templates.removeTemplateLabel': '{{name}} nicht mehr als Vorlage verwenden',
   'templates.noSearchResults': 'Keine Vorlagen entsprechen deiner Suche.',
@@ -38,6 +39,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Name des aktuellen Wochentags (z. B. Montag)',
   'templates.variableMonth': 'Name des aktuellen Monats (z. B. Juni)',
   'templates.variableIsoweek': 'ISO-Kalenderwoche',
+  'templates.variableCursor': 'Wo die Schreibmarke beginnt',
   'templates.variableRecording':
     'Allein in einem Block: Dort fügt ein neues Meeting seine Aufnahme ein; beim sonstigen Einfügen wird er weggelassen',
   'templates.variablesMore': '+{{n}} weitere',

@@ -394,6 +394,29 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  /* A drag over the notes' text stops at their edge: beside a row, the pointer is on that row's
+     start or end, not on what stands there. The pane cuts off what is over the sidebar. */
+  .block-drag-highlighting [data-slot='sidebar-container'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .block-drag-highlighting .block-tree > li {
+    position: relative;
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      z-index: 1;
+      width: 100vw;
+    }
+    &::before {
+      right: 100%;
+    }
+    &::after {
+      left: 100%;
+    }
+  }
   /* The bar comes over the rows at the foot, so not until the release: the drag may go on to them. */
   .block-drag-selecting .batch-toolbar {
     visibility: hidden;
@@ -477,4 +500,12 @@
       outline-offset: 2px;
     }
   }
+}
+
+/* A hairline at the foot of a list that goes on below: the first layer scrolls with the list, and
+   its end covers the second, which stands still. */
+.goes-on-below {
+  background:
+    linear-gradient(var(--sidebar), var(--sidebar)) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--sidebar-border), var(--sidebar-border)) bottom / 100% 1px no-repeat scroll;
 }

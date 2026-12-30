@@ -379,6 +379,35 @@ test.describe('Ticked blocks on two days @editor @journal', () => {
     expect((await stored(page, other)).content).toBe(OTHER)
   })
 
+  test('Shift+click and the arrows go on from one day into the next', async ({ page }) => {
+    const other = await openWeek(page)
+    const rows = await page.evaluate(() =>
+      [...document.querySelectorAll('.block-tree > li[data-block-id]')].map((el) =>
+        el.getAttribute('data-block-id'),
+      ),
+    )
+    const [from, to] = [rows.indexOf(TODAY), rows.indexOf(other)].toSorted((a, b) => a - b)
+    const between = rows.slice(from, (to as number) + 1) as string[]
+    const selected = () =>
+      page
+        .locator('.block-tree > li[data-block-id]')
+        .filter({ has: selectedCheckboxes(page) })
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-block-id')))
+    await tickRow(page, between[0] as string)
+    await row(page, between.at(-1) as string)
+      .locator('.block-static')
+      .click({ modifiers: ['Shift'] })
+    await expect.poll(selected).toEqual(between)
+
+    // Down over the edge of the first day, a block at a time.
+    await page.keyboard.press('Escape')
+    await tickRow(page, between[0] as string)
+    for (let i = 1; i < between.length; i += 1) await page.keyboard.press('Shift+ArrowDown')
+    await expect.poll(selected).toEqual(between)
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(selected).toEqual(between.slice(-2, -1))
+  })
+
   test('a key acts on both days as one step', async ({ page }) => {
     const other = await openWeek(page)
     const both = async () => [await stored(page, TODAY), await stored(page, other)]

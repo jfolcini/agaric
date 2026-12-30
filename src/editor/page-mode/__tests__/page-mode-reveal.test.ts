@@ -454,13 +454,13 @@ describe('MarkdownReveal beside chips in page mode', () => {
 })
 
 describe('MarkdownReveal for quotes and code blocks in page mode (#5691)', () => {
-  /** The construct syntax drawn, in document order, as the user reads it: widgets, and a block's lines above and below it. */
+  /** The construct syntax drawn, in document order, as the user reads it: widgets, and a block's opening line. */
   function syntax(ed: Editor): string[] {
     return [
       ...ed.view.dom.querySelectorAll('.md-reveal-syntax-marker, .md-reveal-block-syntax'),
     ].flatMap((el) =>
       el.classList.contains('md-reveal-block-syntax')
-        ? [el.getAttribute('data-reveal-open') ?? '', el.getAttribute('data-reveal-close') ?? '']
+        ? [el.getAttribute('data-reveal-open') ?? '']
         : [el.textContent ?? ''],
     )
   }
@@ -479,7 +479,7 @@ describe('MarkdownReveal for quotes and code blocks in page mode (#5691)', () =>
     expect(syntax(ed)).toEqual(['> [!TIP] '])
     expect(ed.state.selection.from).toBe(inNote)
     caret(ed, 1, 2)
-    expect(syntax(ed)).toEqual(['```js', '```'])
+    expect(syntax(ed)).toEqual(['```js'])
     caret(ed, 2, 2)
     expect(syntax(ed)).toEqual([])
     ed.view.dispatch(

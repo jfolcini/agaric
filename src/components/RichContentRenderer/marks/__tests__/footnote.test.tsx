@@ -104,6 +104,17 @@ describe('footnotes in the static view (#6033)', () => {
     expect(onNavigate).toHaveBeenLastCalledWith('DB')
   })
 
+  it('a click on a definition’s number goes back to the block that refers to it first', async () => {
+    const user = userEvent.setup()
+    const { onNavigate } = renderPage([...BLOCKS, makeBlock({ id: 'DX', content: '[^x]: alone' })])
+    await user.click(
+      within(row('DB')).getByRole('link', { name: t('editor.footnoteBackLink', { number: 1 }) }),
+    )
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('B1')
+    // Nothing on the page refers to this one.
+    expect(within(row('DX')).queryByRole('link')).toBeNull()
+  })
+
   it('Space follows a reference as Enter does', async () => {
     const user = userEvent.setup()
     const { onNavigate } = renderPage()
