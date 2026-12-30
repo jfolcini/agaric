@@ -39,14 +39,18 @@ export const VALUE_TYPES = [
   'url',
 ] as const
 
+/** A type's name in the app's language; one a newer version added is its own name. */
+export function valueTypeName(type: string, t: TFunction): string {
+  return t(`pageProperty.${type}Type`, { defaultValue: type })
+}
+
 /** A definition's type as the definitions show it: `select`, or `select · several values` for a list. */
 export function valueTypeLabel(
   def: { value_type: string; multiple?: boolean | undefined },
   t: TFunction,
 ): string {
-  return def.multiple === true
-    ? t('properties.severalValuesType', { type: def.value_type })
-    : def.value_type
+  const type = valueTypeName(def.value_type, t)
+  return def.multiple === true ? t('properties.severalValuesType', { type }) : type
 }
 
 /**

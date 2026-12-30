@@ -125,13 +125,13 @@ function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
 }
 
 /**
- * `onOpenAutoFocus` of a menu whose rows act on the text. Opened by a press it
- * leaves the focus there, so a mark set at an empty caret stays, and the arrow
- * keys go from the text to the rows; opened by a key it takes the focus.
+ * Whether a menu of the toolbar takes the focus as it opens: not from the text, whose caret keeps a
+ * mark set for what is typed next, but from the button a key pressed, or no key would reach its rows.
+ * While the text has it, the up and down arrows go to the rows.
  */
-export function toolbarMenuOpen(editor: Editor): (e: Event) => void {
+export function toolbarMenuFocus(editor: Editor): (e: Event) => void {
   return (e) => {
-    if ('pointer' in document.documentElement.dataset) e.preventDefault()
+    if (editor.view.hasFocus()) e.preventDefault()
     arrowsGoTo(e.currentTarget as HTMLElement, editor)
   }
 }

@@ -16,7 +16,7 @@ export function rememberCopy(copy: CopiedForms, plainOnly = false): void {
   lastCopy = { ...copy, plainOnly }
 }
 
-/** Our last copy, null where the clipboard was written as text since. */
+/** Our last copy, null where the clipboard was written as text since, other than by *Copy as*. */
 export const lastCopied = (): CopiedForms | null => lastCopy
 
 const sameText = (a: string, b: string): boolean =>
