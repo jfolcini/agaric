@@ -112,11 +112,11 @@ test('the first Agenda and the first calendar after a start are there at once @j
   page,
 }) => {
   // Once idle, the app loads ahead what a first use would wait for.
-  const parts = ['JournalCalendarDropdown', 'AgendaFilterBuilder'].map((part) =>
-    page.waitForResponse((response) => response.url().includes(part)),
-  )
+  const loaded: string[] = []
+  page.on('response', (response) => loaded.push(response.url()))
   await waitForBoot(page)
-  await Promise.all(parts)
+  for (const part of ['JournalCalendarDropdown', 'AgendaFilterBuilder'])
+    await expect.poll(() => loaded.some((url) => url.includes(part)), part).toBe(true)
   await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())))
   const calendar = page.getByRole('button', { name: /Open calendar picker/ })
   expect(await inFirstFrame(calendar, '[data-testid="calendar-legend"]')).toBe(true)

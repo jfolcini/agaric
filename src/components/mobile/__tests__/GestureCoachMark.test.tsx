@@ -11,6 +11,7 @@ import { axe } from 'vitest-axe'
 import { GestureCoachMark } from '@/components/mobile/GestureCoachMark'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useBlockStore } from '@/stores/blocks'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => true) }))
 
@@ -90,6 +91,37 @@ describe('GestureCoachMark', () => {
         <GestureCoachMark />
       </>,
     )
+    wait()
+    expect(queryCard()).toBeInTheDocument()
+  })
+
+  it('does not come between a menu and what the menu opens', () => {
+    const { rerender } = renderCard(<div role="menu" />)
+    const show = (behind: ReactNode) =>
+      rerender(
+        <>
+          {behind}
+          <GestureCoachMark />
+        </>,
+      )
+
+    show(null)
+    // Half a second: one look falls in it, whenever the menu closed.
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    show(<div role="alertdialog" aria-label="Delete page?" />)
+    wait()
+
+    expect(queryCard()).not.toBeInTheDocument()
+  })
+
+  it('waits for the search from the moment it is asked for, before its sheet is there', () => {
+    act(() => useSearchSheetStore.getState().open$('in-page'))
+    renderCard()
+    expect(queryCard()).not.toBeInTheDocument()
+
+    act(() => useSearchSheetStore.getState().close())
     wait()
     expect(queryCard()).toBeInTheDocument()
   })

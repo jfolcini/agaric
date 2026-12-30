@@ -15,6 +15,7 @@ import {
   ipc,
   navigateToView,
   openSettingsTab,
+  pauseClock,
   reopenPage,
   submitSearch,
   test,
@@ -58,7 +59,7 @@ test.describe('page mode keeps what is typed (#5691) @editor @pages', () => {
 
   test('typing that never pauses is saved while it goes on', async ({ page }) => {
     await caret(page, 0, 'end')
-    await page.clock.pauseAt(Date.now() + 60_000)
+    await pauseClock(page)
 
     // A key every 500 ms: the save's pause (700 ms) never comes.
     for (const key of ' typing on') {
@@ -85,7 +86,7 @@ test.describe('page mode keeps what is typed (#5691) @editor @pages', () => {
   ] as const) {
     test(`the window ${name} saves the text typed just before, with no pause`, async ({ page }) => {
       await caret(page, 1, 'end')
-      await page.clock.pauseAt(Date.now() + 60_000)
+      await pauseClock(page)
       await page.keyboard.type(' unsaved')
       expect((await backendTexts(page, seeded.pageId))[1]).toBe('beta')
 
