@@ -702,7 +702,7 @@ export function TrashView(): React.ReactElement {
           </Button>
           {/*  sub-fix 6: surface Shift+Click range-select hint inside the toolbar. */}
           <span
-            className="hidden text-xs text-muted-foreground sm:inline"
+            className="hidden text-xs text-muted-foreground sm:not-coarse:inline"
             data-testid="trash-batch-hint"
           >
             {t('trash.batchHint')}

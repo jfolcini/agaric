@@ -812,3 +812,58 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
     await expect(toolbar.getByTestId('image-align-left')).toBeChecked()
   })
 })
+
+test.describe('A toolbar menu and the keys @editor', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await focusBlock(page)
+  })
+
+  const button = (page: Page) => page.getByRole('button', { name: 'Turn into', exact: true })
+  const menu = (page: Page) => page.getByRole('dialog', { name: 'Turn into' })
+
+  test('opened by a key it takes the focus, and its row acts on the text', async ({ page }) => {
+    await button(page).focus()
+    await page.keyboard.press('Enter')
+    const rows = menu(page).locator('[role^="menuitem"]')
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(1)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(menu(page)).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+    await expect(page.getByTestId('block-editor').getByRole('heading', { level: 1 })).toBeVisible()
+  })
+
+  test('opened by the mouse it leaves the caret, and the next arrow goes to its rows', async ({
+    page,
+  }) => {
+    await button(page).click()
+    await expect(menu(page)).toBeVisible()
+    const editor = page.getByRole('textbox', { name: 'Block editor' })
+    await expect(editor).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu(page).locator('[role^="menuitem"]').first()).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu(page)).toHaveCount(0)
+    await expect(editor).toBeFocused()
+  })
+
+  test('open while a page is linked, it leaves the arrows to the list of pages', async ({
+    page,
+  }) => {
+    await page.keyboard.press('End')
+    await page.getByRole('button', { name: 'Format', exact: true }).click()
+    const format = page.getByRole('dialog', { name: 'Format' })
+    await format.getByRole('button', { name: 'Bold' }).click()
+    await page.keyboard.type(' [[Pro')
+    const options = page.getByTestId('suggestion-popup').getByRole('option')
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+    await expect(options).toHaveCount(2)
+    await page.keyboard.press('ArrowDown')
+    await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('combobox', { name: 'Block editor' })).toBeFocused()
+    await expect(format).toBeVisible()
+  })
+})

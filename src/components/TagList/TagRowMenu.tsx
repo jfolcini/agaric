@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { Separator } from '@/components/ui/separator'
 import { accentTokenSwatches } from '@/lib/tag-colors'
 
 export type TagMenuShown = 'menu' | 'colors' | null
@@ -107,7 +108,8 @@ export function TagRowMenu({
               <Pencil aria-hidden="true" />
               {t('tagList.renameTagLabel')}
             </PopoverMenuItem>
-            <PopoverMenuItem role="menuitem" onClick={() => closeThen(onDelete)}>
+            <Separator className="my-1" />
+            <PopoverMenuItem role="menuitem" tone="destructive" onClick={() => closeThen(onDelete)}>
               <Trash2 aria-hidden="true" />
               {t('tagList.deleteTagLabel')}
             </PopoverMenuItem>

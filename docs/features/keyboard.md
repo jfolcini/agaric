@@ -47,11 +47,13 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 
 | Shortcut | Action |
 | --- | --- |
-| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it |
+| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it; at the end of a block whose sub-items show, add the first of them (fold it, or `Shift+Tab` after, for a block at its own level) |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
-| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below |
+| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position, also over a shorter line on the way. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below; so do `Ctrl+←` / `Ctrl+→` (`Option` on macOS), which move by word |
+| `Page Up` / `Page Down` | Scroll a page, the caret going along |
+| `Ctrl+Home` / `Ctrl+End` | Go to the block's start / end, and from there to the page's; in page mode, to the page's at once. On macOS `⌘↑` / `⌘↓` |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |
 | `Shift+Enter` | Soft line break inside the current block |
 | `Backspace` (at block start) | Merge into the previous block; on a list block or a task, take its marker or checkbox off first |
@@ -153,7 +155,7 @@ The global shortcuts follow Obsidian's.
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
 | `↓` / `↑` (in the Search view) | From the box to the first result / from the first result back to the box |
-| `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
+| `Ctrl+K` | Open the command palette (outside the editor), or close it; the header's *Go to…* button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search with matching pages before commands, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
@@ -166,7 +168,9 @@ The global shortcuts follow Obsidian's.
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
-| `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
+| `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` or a middle click on it does |
+| `Tab` (in the command palette) | Open the menu of the highlighted page or block, as a right click on it does |
+| `Page Up` / `Page Down` (in the command palette) | Move ten rows up or down |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |

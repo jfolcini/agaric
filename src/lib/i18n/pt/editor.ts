@@ -100,9 +100,8 @@ export const editor: Record<string, string> = {
   'slash.effortSet': 'Esforço definido como {{value}}',
   'slash.effortFailed': 'Não foi possível definir o esforço',
   'slash.noTemplates':
-    'Nenhum modelo encontrado. Para criar um: crie uma página, abra as propriedades dela (clique na área do título da página) e adicione uma propriedade "template" com o valor "true".',
+    'Ainda não há modelos neste espaço. No menu de uma página (⋮), escolha “Usar como modelo”.',
   'slash.templateLoadFailed': 'Não foi possível carregar os modelos',
-  'slash.templateInserted': 'Modelo inserido',
   'slash.templateInsertFailed': 'Não foi possível inserir o modelo',
   'slash.templatePicker': 'Selecionar modelo',
   'slash.manageTemplates': 'Gerenciar modelos…',

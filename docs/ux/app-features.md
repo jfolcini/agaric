@@ -25,7 +25,8 @@
   A property's name is a plain muted label, never a bordered chip, and a date field at rest reads as the date chips do ("Nov 25"), showing the ISO date to edit on focus.
   Blur-to-save semantics (`unsavedField`: Enter leaves the field, Escape first puts the stored value back, then closes the surface); add via `AddPropertyPopover`, after which the added row has the caret.
 - **Kebab menu.**
-  `PageHeaderMenu` is the canonical placement for page-level actions, in separated groups: Add (alias, tag, properties, icon), View (outline, history, graph, new tab), Template, Edit (undo, redo, editing mode, Edit as Markdown, move to space), then an *Export* submenu (copy link, Markdown, save file, print) that opens in place on a desktop and drills in on a phone's sheet, and Delete alone at the bottom.
+  `PageHeaderMenu` is the canonical placement for page-level actions, in separated groups: Add (alias, tag, properties, icon), View (outline, history, graph, new tab), Template, Edit (undo, redo, editing mode, Edit as Markdown, move to space), then *Export* (copy link, Markdown, save file, print), and Delete alone at the bottom.
+  *Move to space* and *Export* hold rows of their own, which open in place on a desktop and drill in on a phone's sheet.
   Don't sprinkle these actions elsewhere.
 - **GraphView.** d3-force in a Web Worker (fallback to main thread).
   Keyboard nav + reduced-motion checks both honoured.

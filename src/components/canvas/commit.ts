@@ -103,6 +103,17 @@ type GestureFailed =
   | 'canvas.connectorLabelFailed'
   | 'canvas.disconnectFailed'
 
+/** What the messages of undo and redo call each kind of gesture (`undo.op.*`). */
+const UNDO_NAME: Readonly<Record<GestureFailed, string>> = {
+  'canvas.moveFailed': 'moveBlock',
+  'canvas.resizeFailed': 'resizeCard',
+  'canvas.connectFailed': 'connectCards',
+  'canvas.styleFailed': 'styleCard',
+  'canvas.connectorStyleFailed': 'styleConnector',
+  'canvas.connectorLabelFailed': 'labelConnector',
+  'canvas.disconnectFailed': 'deleteConnector',
+}
+
 /**
  * End `gesture`, sending what it changed as one write; resolves the write's op refs, none when it
  * changed nothing, or null when the write was refused, which toasts `failed`.
@@ -148,7 +159,10 @@ export async function commitGesture(
   try {
     const refs = await sendGesture(store, gesture, failed)
     if (refs === null || refs.length === 0) return false
-    useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+    useUndoStore.getState().onNewAction(pageId, refs, undefined, {
+      merge: false,
+      name: UNDO_NAME[failed],
+    })
     return true
   } finally {
     recorded()

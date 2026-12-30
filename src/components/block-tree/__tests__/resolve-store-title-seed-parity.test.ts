@@ -657,6 +657,16 @@ const DECLARED_WRITERS: Record<
     kind: 'seed',
     note: '#5075 — a bookmark the resolve cache has never held is looked up on demand, so its title is a fetched row and goes through the gate',
   },
+  'src/components/settings/JournalTemplateRow.tsx': {
+    writes: 1,
+    kind: 'echo',
+    note: 'journal template just created',
+  },
+  'src/components/templates/TemplatesView.tsx': {
+    writes: 1,
+    kind: 'echo',
+    note: 'template page just created',
+  },
   'src/hooks/useBacklinkResolution.ts': {
     writes: 1,
     kind: 'seed',

@@ -281,7 +281,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <button type="button" onClick={onClick}>
               Target page
@@ -331,6 +331,28 @@ describe('NewTabTarget', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('names the element at the top of its sheet, and draws the row that deletes red, below a line', async () => {
+      window.innerWidth = 500
+      render(
+        <NewTabTarget
+          pageId="TARGET"
+          title="Target page"
+          items={[
+            { icon: null, label: 'Tomorrow', onSelect: onItem },
+            { icon: null, label: 'Delete', onSelect: onItem, destructive: true },
+          ]}
+        >
+          <button type="button">Row</button>
+        </NewTabTarget>,
+      )
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Row' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Block actions' })
+      expect(within(sheet).getByText('Target page')).toBeInTheDocument()
+      const row = within(sheet).getByRole('button', { name: 'Delete' })
+      expect(row).toHaveClass('text-destructive')
+      expect(row.previousElementSibling).toHaveAttribute('data-slot', 'separator')
+    })
+
     it('offers them below its page with `newTabFirst`, in a sheet named by `menuTitle`', async () => {
       window.innerWidth = 500
       touch = false
@@ -338,7 +360,7 @@ describe('NewTabTarget', () => {
         <NewTabTarget
           pageId="TARGET"
           title="Target page"
-          items={[{ label: 'Delete', tone: 'destructive', onSelect: onItem }]}
+          items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           newTabFirst
           menuTitle="Page actions"
         >
@@ -348,11 +370,7 @@ describe('NewTabTarget', () => {
       fireEvent.contextMenu(screen.getByRole('button', { name: 'Target page' }))
       const sheet = await screen.findByRole('dialog', { name: 'Page actions' })
       const rows = within(sheet).getAllByRole('button')
-      expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Delete'])
-      // What the menu is about stands above its rows; the one that deletes is red.
-      const [name] = within(sheet).getAllByText('Target page')
-      expect(name).toBeVisible()
-      expect(rows.map((row) => row.classList.contains('text-destructive'))).toEqual([false, true])
+      expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Tomorrow'])
     })
 
     it('has them alone on what is no page', async () => {
@@ -360,7 +378,7 @@ describe('NewTabTarget', () => {
         <NewTabTarget
           pageId={null}
           title="Money"
-          items={[{ label: 'Rename', onSelect: onItem }]}
+          items={[{ icon: null, label: 'Rename', onSelect: onItem }]}
           menuTitle="Folder actions"
         >
           <button type="button">Money</button>
@@ -409,7 +427,7 @@ describe('NewTabTarget', () => {
             <NewTabTarget
               pageId="TARGET"
               title="Target page"
-              items={[{ label: 'Tomorrow', onSelect: onItem }]}
+              items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
             >
               <button type="button">Target page</button>
             </NewTabTarget>
@@ -437,7 +455,7 @@ describe('NewTabTarget', () => {
             <NewTabTarget
               pageId="TARGET"
               title="Target page"
-              items={[{ label: 'Tomorrow', onSelect: onItem }]}
+              items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
             >
               <button type="button">Target page</button>
             </NewTabTarget>,
@@ -496,7 +514,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>
               <NewTabTarget pageId="LINK" title="Link">
@@ -522,7 +540,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>{createPortal(<input aria-label="Date" />, document.body)}</div>
           </NewTabTarget>,
@@ -538,7 +556,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>
               <button
@@ -573,7 +591,7 @@ describe('NewTabTarget', () => {
         <NewTabTarget
           pageId="TARGET"
           title="Target page"
-          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
         >
           <div>{createPortal(<input aria-label="Type a date" />, document.body)}</div>
         </NewTabTarget>,

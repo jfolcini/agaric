@@ -26,7 +26,12 @@ import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
 
 export type PageBlockMetadataProps = Omit<
   BlockMetadataRowProps,
-  'attachmentCount' | 'showAttachments' | 'onToggleAttachments' | 'onEditProp' | 'onEditKey'
+  | 'attachmentCount'
+  | 'showAttachments'
+  | 'onToggleAttachments'
+  | 'onEditProp'
+  | 'onEditKey'
+  | 'onPropertyWritten'
 > & {
   attachments: AttachmentRow[]
   /** The attachments the block's text draws as pictures (`inlineImageIds`). */
@@ -101,6 +106,7 @@ export function PageBlockMetadata({
         onToggleAttachments={() => setShowAttachments((shown) => !shown)}
         onEditProp={setEditingProp}
         onEditKey={setEditingKey}
+        onPropertyWritten={onEdited}
       />
       {showAttachments && attachments.length > 0 && (
         <div className="mt-1 ml-5 border-l-2 border-border/30 pl-3">

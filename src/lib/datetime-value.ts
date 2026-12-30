@@ -6,7 +6,7 @@
  * identical.
  */
 
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatCompactDate, formatFullDate, formatNearDay } from '@/lib/date-utils'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 
 const CANONICAL = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})Z$/
@@ -112,6 +112,21 @@ export function formatCompactDatetime(value: string): string {
   if (!isCanonicalDatetime(value)) return formatCompactDate(value)
   const { date, time } = datetimeToLocalParts(value)
   return `${formatCompactDate(date)} ${time}`
+}
+
+/**
+ * A stored date or datetime as a due date's chip says it, "Tomorrow" or "Dec 1 09:30", and in
+ * full; any other text as it is, with nothing more to say.
+ */
+export function nearDateWords(value: string, today: string): { text: string; full?: string } {
+  const { date, time } = isCanonicalDatetime(value)
+    ? datetimeToLocalParts(value)
+    : { date: value, time: '' }
+  if (!isIsoDate(date)) return { text: value }
+  return {
+    text: `${formatNearDay(date, today)} ${time}`.trim(),
+    full: `${formatFullDate(localDate(date, 12, 0))} ${time}`.trim(),
+  }
 }
 
 /**

@@ -6,7 +6,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -294,6 +294,57 @@ describe('ListEditor', () => {
     await user.type(addInput(), 'first{Enter}')
 
     await waitFor(() => expect(writtenList()).toEqual(['first']))
+  })
+
+  // As a `key:: value` line is read (#8050 J6-27).
+  it('takes the commas of a text list as ends of items', async () => {
+    const user = userEvent.setup()
+    stubInvoke({ set_property: () => written })
+    renderList(listDef('text'), ['alpha'])
+
+    await user.type(addInput(), 'beta, alpha, gamma, beta{Enter}')
+    await waitFor(() => expect(writtenList()).toEqual(['alpha', 'beta', 'gamma']))
+  })
+
+  it('keeps the commas of an address', async () => {
+    const user = userEvent.setup()
+    stubInvoke({ set_property: () => written })
+    renderList(listDef('url'), [])
+
+    await user.type(addInput(), 'https://example.com/a,b{Enter}')
+    await waitFor(() => expect(writtenList()).toEqual(['https://example.com/a,b']))
+  })
+
+  it('Backspace takes the last item only once the field is empty', async () => {
+    const user = userEvent.setup()
+    stubInvoke({ set_property: () => written })
+    renderList(listDef('text'), ['alpha', 'beta'])
+
+    await user.type(addInput(), 'g{Backspace}')
+    expect(writtenList()).toBeUndefined()
+    await user.keyboard('{Backspace}')
+    await waitFor(() => expect(writtenList()).toEqual(['alpha']))
+  })
+
+  it('Backspace leaves the only item, with which the property and the field would go', async () => {
+    const user = userEvent.setup()
+    stubInvoke({ set_property: () => written })
+    renderList(listDef('text'), ['alpha'])
+
+    await user.type(addInput(), '{Backspace}beta{Enter}')
+    await waitFor(() => expect(writtenList()).toEqual(['alpha', 'beta']))
+    expect(vi.mocked(invoke).mock.calls.map(([cmd]) => cmd)).toEqual(['set_property'])
+  })
+
+  it('adds nothing on the Enter that ends an input-method word', async () => {
+    stubInvoke({ set_property: () => written })
+    renderList(listDef('text'), ['alpha'])
+
+    fireEvent.change(addInput(), { target: { value: 'にほん' } })
+    fireEvent.keyDown(addInput(), { key: 'Enter', keyCode: 229 })
+    await act(async () => {})
+    expect(addInput()).toHaveValue('にほん')
+    expect(writtenList()).toBeUndefined()
   })
 
   it('a number list adds a number', async () => {

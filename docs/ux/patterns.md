@@ -3,7 +3,8 @@
 - **Button hierarchy.**
   `outline` for the primary action.
   `ghost` for secondary / icon-only.
-  `destructive` (red) only for what nothing in the app brings back, such as deleting from the Trash; used for more, it teaches the user to ignore the colour.
+  A `destructive` (red) button only for what nothing in the app brings back, such as deleting from the Trash; used for more, it teaches the user to ignore the colour.
+  In a menu the row that deletes is always red, last and below a line, so the hand does not land on it: there the colour marks the row among the others, not the loss.
   A dialog that asks first follows four rules:
   1. The title asks the question and names the thing: *Move “Trip ideas” to the Trash?*
   2. The text says only what the title does not, normally whether it can be undone.

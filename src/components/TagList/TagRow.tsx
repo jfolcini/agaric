@@ -3,7 +3,7 @@
  * tab behind, and a right click (on touch a hold) opens its menu, which holds what its ⋮ does.
  */
 
-import { Tag } from 'lucide-react'
+import { Paintbrush, Pencil, Tag, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -49,9 +49,18 @@ export function TagRow({
       pageId={tag.tag_id}
       title={tagName}
       items={[
-        { label: t('tagList.colorTagLabel'), onSelect: () => setShown('colors') },
-        { label: t('tagList.renameTagLabel'), onSelect: onRename },
-        { label: t('tagList.deleteTagLabel'), tone: 'destructive', onSelect: onDelete },
+        {
+          icon: <Paintbrush />,
+          label: t('tagList.colorTagLabel'),
+          onSelect: () => setShown('colors'),
+        },
+        { icon: <Pencil />, label: t('tagList.renameTagLabel'), onSelect: onRename },
+        {
+          icon: <Trash2 />,
+          label: t('tagList.deleteTagLabel'),
+          destructive: true,
+          onSelect: onDelete,
+        },
       ]}
       newTabFirst
       menuTitle={t('tagList.tagActions', { name: tagName })}

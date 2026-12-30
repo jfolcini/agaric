@@ -124,7 +124,7 @@ test.describe('Focus mode @editor @pages', () => {
     await expect(recents(page)).toBeVisible()
     await focusBlockById(page, GS_1)
     await expect(textBar(page)).toBeVisible()
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
     await page.keyboard.type(' one')
 
     await enter(page)

@@ -27,6 +27,7 @@ import { Circle, Diamond, Ellipsis, Square } from 'lucide-react'
 import type React from 'react'
 import {
   useCallback,
+  useEffect,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -47,7 +48,7 @@ import { Button } from '@/components/ui/button'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
-import { Popover, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -85,8 +86,11 @@ export function focusToolbar(surface: Element | null): boolean {
 
 /** What the canvas's own Shift+F10 asks of the toolbar. */
 export interface ToolbarHandle {
-  /** Open the menu; `caret` is the right-clicked place in the card's text. */
-  openMenu: (caret?: TextPoint | null) => void
+  /**
+   * Open the menu, at its button or where a right click asked for it (`at`); `caret` is the
+   * right-clicked place in the card's text.
+   */
+  openMenu: (caret?: TextPoint | null, at?: { clientX: number; clientY: number }) => void
 }
 
 export interface SelectionToolbarProps {
@@ -103,6 +107,8 @@ export interface SelectionToolbarProps {
   openInOutline?: ((id: string) => void) | undefined
   /** Send the selected cards to the Trash. */
   removeSelected: () => void
+  /** On a touch screen: have taps add cards to the selection. */
+  selectMore?: (() => void) | undefined
   /** On a touch phone: offer only the outline, where the card is edited. */
   viewOnly?: boolean
   ref?: React.Ref<ToolbarHandle>
@@ -282,6 +288,17 @@ export function Frame({
 }: FrameProps): React.ReactElement {
   const reach = dotReach(useIsTouch())
   const placeRef = usePlacement(store, viewportRef, around, (dots ? reach : 0) + GAP)
+  // The toolbar lies over the canvas, not in it: the wheel goes on to it. Not in React, whose wheel
+  // listeners cannot keep the webview from zooming itself.
+  useEffect(() => {
+    const el = placeRef.current
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault()
+      viewportRef.current?.dispatchEvent(new WheelEvent('wheel', e))
+    }
+    el?.addEventListener('wheel', onWheel, { passive: false })
+    return () => el?.removeEventListener('wheel', onWheel)
+  }, [placeRef, viewportRef])
   return (
     <div
       ref={placeRef}
@@ -328,13 +345,20 @@ function Toolbar({
   insertEmoji,
   openInOutline,
   removeSelected,
+  selectMore,
   ref,
 }: SelectionToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [caret, setCaret] = useState<TextPoint | null>(null)
-  const openMenu = (at: TextPoint | null = null): void => {
-    setCaret(at)
+  // What the menu opens at in place of its button.
+  const [place, setPlace] = useState<{ current: { getBoundingClientRect: () => DOMRect } } | null>(
+    null,
+  )
+  const openMenu: ToolbarHandle['openMenu'] = (point = null, at) => {
+    setCaret(point)
+    const rect = at && new DOMRect(at.clientX, at.clientY, 0, 0)
+    setPlace(rect ? { current: { getBoundingClientRect: () => rect } } : null)
     setOpen(true)
   }
   useImperativeHandle(ref, () => ({ openMenu }))
@@ -395,7 +419,9 @@ function Toolbar({
             <Ellipsis aria-hidden />
           </IconButton>
         </PopoverTrigger>
+        {place && <PopoverAnchor virtualRef={place} />}
         <CardMenu
+          align={place ? 'start' : 'end'}
           only={only === '' ? undefined : only}
           store={store}
           pageId={pageId}
@@ -406,6 +432,7 @@ function Toolbar({
           insertEmoji={(id) => insertEmoji(id, caret)}
           openInOutline={openInOutline}
           removeSelected={removeSelected}
+          selectMore={selectMore}
         />
       </Popover>
     </Frame>
@@ -414,12 +441,20 @@ function Toolbar({
 
 interface CardMenuProps extends Pick<
   SelectionToolbarProps,
-  'store' | 'pageId' | 'announcer' | 'viewportRef' | 'editText' | 'openInOutline' | 'removeSelected'
+  | 'store'
+  | 'pageId'
+  | 'announcer'
+  | 'viewportRef'
+  | 'editText'
+  | 'openInOutline'
+  | 'removeSelected'
+  | 'selectMore'
 > {
   /** The selected card, when only one is. */
   only: string | undefined
   insertEmoji: (id: string) => void
   close: () => void
+  align: 'start' | 'end'
 }
 
 /**
@@ -438,6 +473,8 @@ function CardMenu({
   insertEmoji,
   openInOutline,
   removeSelected,
+  align,
+  selectMore,
 }: CardMenuProps): React.ReactElement {
   const { t } = useTranslation()
   const focusMoved = useRef(false)
@@ -461,7 +498,7 @@ function CardMenu({
   }
   return (
     <MenuPopoverContent
-      align="end"
+      align={align}
       className={list === null ? 'w-48' : 'w-64'}
       aria-label={t('canvas.moreActions')}
       onPointerDownOutside={() => {
@@ -529,10 +566,22 @@ function CardMenu({
               </li>
             </>
           )}
+          {selectMore && (
+            <li>
+              <PopoverMenuItem onClick={choose(selectMore)}>
+                {t('canvas.selectMore')}
+              </PopoverMenuItem>
+            </li>
+          )}
           <li>
             {/* Its blocks' children go with it, which a canvas never shows. A visible line rather
                 than a tooltip: a tooltip opened by focus would take the menu's first Escape. */}
-            <PopoverMenuItem onClick={choose(removeSelected)} aria-describedby={deleteHintId}>
+            {only !== undefined && <Separator className="my-1" />}
+            <PopoverMenuItem
+              tone="destructive"
+              onClick={choose(removeSelected)}
+              aria-describedby={deleteHintId}
+            >
               {t('action.delete')}
             </PopoverMenuItem>
             <p id={deleteHintId} className="m-0 px-2 pb-1 text-xs text-muted-foreground">
