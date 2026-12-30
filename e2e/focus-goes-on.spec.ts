@@ -36,6 +36,18 @@ test('a block deleted from its menu leaves the arrow keys at the block before it
   await expect(rows.nth(1)).toHaveAttribute('data-block-id', third ?? '')
 })
 
+test('so do several blocks deleted from the menu @editor', async ({ page }) => {
+  await openPage(page, 'Getting Started')
+  const rows = page.getByTestId('block-tree').getByRole('listitem')
+  const count = await rows.count()
+  await rows.nth(1).click({ modifiers: ['ControlOrMeta'] })
+  await rows.nth(2).click({ modifiers: ['ControlOrMeta'] })
+  await rows.nth(2).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Delete/ }).press('Enter')
+  await expect(rows).toHaveCount(count - 2)
+  await expect(rows.first()).toBeFocused()
+})
+
 test('Delete closes one tab after another @pages', async ({ page }) => {
   await openPage(page, 'Getting Started')
   await openPageInNewTab(page, 'Projects')
