@@ -1836,6 +1836,31 @@ const PDF_PAGES_PREFERENCE: PreferenceDefinition<ReadonlyArray<readonly [string,
   serialize: jsonSerialize,
 }
 
+/**
+ * `agaric:pictures:sizes` — the width and height of each attached picture, in px, by attachment id
+ * (`src/lib/picture-sizes.ts`, which bounds it).
+ */
+const PICTURE_SIZES_PREFERENCE: PreferenceDefinition<
+  ReadonlyArray<readonly [string, number, number]>
+> = {
+  key: 'agaric:pictures:sizes',
+  scope: 'device',
+  version: 1,
+  defaultValue: [],
+  parse: (raw) => {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (entry): entry is [string, number, number] =>
+        Array.isArray(entry) &&
+        typeof entry[0] === 'string' &&
+        Number.isInteger(entry[1]) &&
+        Number.isInteger(entry[2]),
+    )
+  },
+  serialize: jsonSerialize,
+}
+
 /** `agaric:pdf:darkPages` — whether the PDF reader shows its pages light on dark in a dark theme. */
 const PDF_DARK_PAGES_PREFERENCE: PreferenceDefinition<boolean> = {
   key: 'agaric:pdf:darkPages',
@@ -1924,6 +1949,7 @@ export const PREFERENCES = {
   startupView: STARTUP_VIEW_PREFERENCE,
   pdfPages: PDF_PAGES_PREFERENCE,
   pdfDarkPages: PDF_DARK_PAGES_PREFERENCE,
+  pictureSizes: PICTURE_SIZES_PREFERENCE,
   agendaGroupBy: AGENDA_GROUP_BY_PREFERENCE,
   agendaSortBy: AGENDA_SORT_BY_PREFERENCE,
   agendaOldDefaultDropped: AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE,

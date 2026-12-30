@@ -119,6 +119,8 @@ test.describe('Block metadata row layout, desktop (#5332) @editor @mobile', () =
   })
 
   test('on a wrapped block, the leading controls stay on the FIRST line', async ({ page }) => {
+    // In Literata they stand on its letters, below the line's middle (`gutter-alignment`).
+    await page.evaluate(() => document.documentElement.setAttribute('data-note-font', 'inter'))
     const row = taskRow(page)
     await focusBlockById(page, (await row.getAttribute('data-block-id')) ?? '')
     await replaceEditorText(page, LONG_TEXT)

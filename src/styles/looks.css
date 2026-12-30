@@ -4,6 +4,7 @@
  * comes later and wins. A colour neither block names is Light's or Dark's own. */
 :root:where([data-look='spore']) {
   --font-note: var(--font-literata);
+  --marker-drop: var(--literata-marker-drop);
   /* Not `none`, which would void the ring it shares a `box-shadow` with. */
   --elevation-resting: 0 0 #0000;
   --graph-node: oklch(0.6 0.04 65);
@@ -288,12 +289,14 @@
 /* A picked typeface is the titles' too, whatever face the look has for them. */
 :root:where([data-note-font]) {
   --font-title: var(--font-note);
+  --marker-drop: 0px;
 }
 :root:where([data-note-font='inter']) {
   --font-note: var(--font-sans);
 }
 :root:where([data-note-font='literata']) {
   --font-note: var(--font-literata);
+  --marker-drop: var(--literata-marker-drop);
 }
 :root:where([data-note-font='hyperlegible']) {
   --font-note: var(--font-hyperlegible);
@@ -313,9 +316,10 @@
     --primary-foreground: var(--background);
     --ring: var(--accent-ink);
     --icon: var(--accent-ink);
-    --accent: color-mix(in oklab, var(--accent-seed) 12%, var(--background));
+    /* From the ink, or amber would hardly show on a light page. */
+    --accent: color-mix(in oklab, var(--accent-ink) 8%, var(--background));
     --accent-foreground: var(--foreground);
-    --sidebar-accent: color-mix(in oklab, var(--accent-seed) 12%, var(--sidebar));
+    --sidebar-accent: color-mix(in oklab, var(--accent-ink) 8%, var(--sidebar));
     --block-ref: color-mix(in oklab, var(--accent-seed) 16%, var(--background));
     --block-ref-foreground: var(--accent-ink);
   }
@@ -324,6 +328,11 @@
     /* Over the popover, the lightest surface, or the keyboard's row in a menu
      * would not show. */
     --accent: color-mix(in oklab, var(--accent-seed) 10%, var(--popover));
+  }
+  /* A dark sidebar, Fly agaric's red one by day too. */
+  .dark:where([data-accent]),
+  :root:where([data-look='fly-agaric'][data-accent]) {
+    --sidebar-accent: color-mix(in oklab, var(--accent-seed) 12%, var(--sidebar));
   }
   /* Its muted text has less room. */
   .theme-one-dark-pro:where([data-accent]) {

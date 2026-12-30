@@ -691,12 +691,9 @@ test.describe('Inline controls — gutter (#1170) @editor @attachments', () => {
 //
 // Reachability: the toolbar mounts inside `AttachmentRenderer` once a block has
 // an image attachment whose bytes have been read into an object URL, and only
-// while the image wrapper is hovered/focused. The attachment's bytes are zeros,
-// not a PNG, but `URL.createObjectURL` still yields a valid URL, so the
-// `image-resize-wrapper` mounts (the <img> simply won't decode). A width/alignment
+// while the image wrapper is hovered/focused. A width/alignment
 // preset updates StaticBlock state, which re-renders the toolbar with
-// `aria-checked=true` on the chosen segment — the assertion we use here (it does
-// not depend on the image decoding). The byte read is also
+// `aria-checked=true` on the chosen segment. The byte read is also
 // gated by an IntersectionObserver, and GS_1 is the first block (in view), so
 // the wrapper should mount. If this group proves flaky in a real run it can be
 // skipped; it is the most harness-dependent of the five.
@@ -734,7 +731,7 @@ test('the mouse gets from a picture to its size bar, wide or narrow @editor @att
 test.describe('Image resize / align toolbar (#1170) @editor @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-    await attachFile(page, BLOCK_GS_1, 'diagram.png', 'image/png', new Uint8Array(12345))
+    await attachFile(page, BLOCK_GS_1, 'diagram.png', 'image/png', await drawnPng(page, 600, 300))
     await openPage(page, 'Getting Started')
   })
 

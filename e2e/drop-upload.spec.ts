@@ -156,7 +156,7 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
     await expect(
       toast(
         page,
-        'application/x-msdownload cannot be attached — allowed: images, audio, text, PDF, JSON, ZIP, TAR',
+        'setup.exe cannot be attached. Images, audio, text, PDF, JSON, ZIP and tar files can.',
       ),
     ).toBeVisible()
   })

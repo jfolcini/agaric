@@ -37,11 +37,20 @@ import {
   type LogseqGraph,
   logseqAliases,
   logseqGraph,
+  logseqPropertyLines,
+  logseqReferences,
+  logseqRefKeys,
   logseqTagPages,
   logseqTitleProperty,
 } from '@/lib/logseq-import'
 import { logseqTagNames, translateLogseqQueries } from '@/lib/logseq-query'
-import { isNotionExport, notionToMarkdown, stripNotionIds } from '@/lib/notion-import'
+import {
+  isNotionExport,
+  type NotionPick,
+  notionPick,
+  notionToMarkdown,
+  stripNotionIds,
+} from '@/lib/notion-import'
 import { type OrgLinkTargets, type OrgPage, orgToMarkdown } from '@/lib/org-import'
 import { cleanPath } from '@/lib/page-tree'
 import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
@@ -84,6 +93,11 @@ export interface VaultEntry {
   base64?: (() => Promise<string>) | undefined
 }
 
+/** `entry`'s path below the picked folder, or its name in a pick of files. */
+function pickedPath(entry: VaultEntry): string {
+  return vaultRelativePath(entry.webkitRelativePath) || entry.name
+}
+
 /** `entry`'s bytes as base64: read by its own reader, or as the `Blob` it is. */
 function entryBase64(entry: VaultEntry): Promise<string> {
   if (entry instanceof Blob) return blobToBase64(entry)
@@ -109,7 +123,7 @@ async function readNote(entry: VaultEntry): Promise<{ text: string; warnings: st
   const bytes = base64ToBytes(await entryBase64(entry))
   const utf16 = utf16Label(bytes)
   if (utf16 !== null) return { text: new TextDecoder(utf16).decode(bytes), warnings: [] }
-  const name = vaultRelativePath(entry.webkitRelativePath) || entry.name
+  const name = pickedPath(entry)
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(bytes)
     return { text, warnings: [] }
@@ -592,9 +606,17 @@ export interface ImportUnit {
     vaultNotes: string[] | null
     /** What was read of the source other than as it was written. */
     warnings?: string[]
-    /** The keys of the note's properties that hold dates, which a space without them gets as dates. */
-    dateKeys?: string[]
+    /** The keys of the note's properties a space without them gets with a type. */
+    typedKeys?: TypedKey[]
+    /** The vault-relative paths of the picked folder's other files the note took in. */
+    attached?: string[]
   }>
+}
+
+/** A property key and the type its values say it has. */
+export interface TypedKey {
+  key: string
+  type: 'date' | 'ref'
 }
 
 /**
@@ -642,14 +664,16 @@ export function isNotionPick(files: readonly VaultEntry[]): boolean {
  * nor hidden (`.obsidian/`, `.DS_Store`), nor a Logseq graph's `config.edn`
  * (read for its titles). A Notion export's database tables
  * are counted apart, as `databases`, since each row of one is also a page of
- * the export; Notion writes each as `X.csv` and again as `X_all.csv`.
+ * the export; Notion writes each as `X.csv` and again as `X_all.csv`. So are
+ * `.zip` files, as `zips`: an export as it was downloaded.
  */
 export function skippedFiles(
   files: readonly VaultEntry[],
   notion: boolean,
   attached: ReadonlySet<string>,
-): { other: number; databases: number } {
+): { other: number; databases: number; zips: number } {
   let other = 0
+  let zips = 0
   const databases = new Set<string>()
   for (const file of files) {
     const path = file.webkitRelativePath || file.name
@@ -658,9 +682,10 @@ export function skippedFiles(
     if (vaultRelativePath(path) === LOGSEQ_CONFIG) continue
     if (notion && file.name.toLowerCase().endsWith('.csv')) {
       databases.add(path.replace(/_all\.csv$/i, '.csv'))
-    } else other++
+    } else if (file.name.toLowerCase().endsWith('.zip')) zips++
+    else other++
   }
-  return { other, databases: databases.size }
+  return { other, databases: databases.size, zips }
 }
 
 /**
@@ -673,9 +698,29 @@ export function skippedFiles(
  * Notion export's ids leave every segment.
  */
 function importPath(file: VaultEntry, extension: string, notion: boolean): string {
-  const path = vaultRelativePath(file.webkitRelativePath) || file.name
+  const path = pickedPath(file)
   const md = `${path.slice(0, path.length - extension.length)}.md`
   return notion ? stripNotionIds(md) : md
+}
+
+/** `path` below the folder `from` as it is below `to`; one outside `from` as it is. */
+function movedPath(path: string, from: string, to: string): string {
+  if (from === to || !path.startsWith(`${from}/`)) return path
+  return to === '' ? path.slice(from.length + 1) : `${to}${path.slice(from.length)}`
+}
+
+/** A note's first heading, after any front matter: group 1 is all before it, group 2 its text. */
+const FIRST_HEADING_RE = /^((?:---\r?\n(?:.*\r?\n)*?---\r?\n)?\s*)# (.+?)[ \t]*(?=\r?\n|$)/
+
+/**
+ * `content` with a first heading that repeats the file name of the note at
+ * `path` as the note's whole title, the heading the backend leaves out.
+ */
+function wholeTitleHeading(content: string, path: string): string {
+  const title = pathTitle(path)
+  return content.replace(FIRST_HEADING_RE, (all, before: string, heading: string) =>
+    heading === basename(title) ? `${before}# ${title}` : all,
+  )
 }
 
 /** `path` with its file name replaced by `title`, if any, as an Org `#+TITLE` names the page. */
@@ -698,6 +743,10 @@ interface NamedNotes {
   tagPages: ReadonlyMap<string, string>
   /** The title of the page each alias of a graph names, by the alias lowercased. */
   aliases: ReadonlyMap<string, string>
+  /** The property keys a graph's notes give nothing but links ({@link logseqRefKeys}). */
+  refKeys: ReadonlySet<string>
+  /** A Notion export's pages, by their paths in it. */
+  pages: NotionPick | null
 }
 
 /**
@@ -730,20 +779,39 @@ async function nameNotes(
   logseq: boolean,
   notion: boolean,
 ): Promise<NamedNotes> {
-  const relPaths = notes.map(({ file }) => vaultRelativePath(file.webkitRelativePath))
+  const relPaths = notes.map(({ file }) => pickedPath(file))
   const config = logseq
     ? files.find((file) => vaultRelativePath(file.webkitRelativePath) === LOGSEQ_CONFIG)
     : undefined
   const graph = logseq ? logseqGraph((await config?.text()) ?? null, relPaths) : null
+  const pages =
+    notion && graph === null
+      ? notionPick(
+          new Map(
+            await Promise.all(
+              notes.flatMap(({ file, extension }, index) =>
+                extension === '.md'
+                  ? [noteText(file).then((text) => [relPaths[index] as string, text] as const)]
+                  : [],
+              ),
+            ),
+          ),
+        )
+      : null
   const tags = new Set<string>()
   const aliasesOf: string[][] = []
+  const properties: string[] = []
   const titles = await Promise.all(
     notes.map(async ({ file, extension, path }, index) => {
+      if (pages !== null) {
+        return pages.title((relPaths[index] as string).slice(0, -extension.length))
+      }
       const fallback = graph?.titles[index] ?? path.slice(0, -'.md'.length)
       if (graph === null) return fallback
       const text = await noteText(file)
       if (text === null) return fallback
       for (const tag of logseqTagNames(text)) tags.add(tag)
+      properties[index] = logseqPropertyLines(text)
       if (extension === '.org' || notion) return fallback
       aliasesOf[index] = logseqAliases(text)
       return logseqTitleProperty(text) ?? fallback
@@ -764,6 +832,10 @@ async function nameNotes(
       aliases.set(name, (paths[index] as string).slice(0, -'.md'.length))
     }
   })
+  const refKeys =
+    graph === null
+      ? new Set<string>()
+      : logseqRefKeys(properties.map((lines) => graph.rewrite(lines, tagPages, aliases)))
   const notesByName = new Map<string, string[]>()
   for (const path of paths) {
     // The backend matches a shipped note by its leaf name: beside `[[a/b]]`,
@@ -771,8 +843,10 @@ async function nameNotes(
     if (graph !== null && path.includes('/')) continue
     const name = basename(path).slice(0, -'.md'.length).toLowerCase()
     notesByName.set(name, [...(notesByName.get(name) ?? []), path])
+    // A Notion relation names its page by the whole title.
+    if (pages !== null) notesByName.set(path.slice(0, -'.md'.length).toLowerCase(), [path])
   }
-  return { paths, notesByName, graph, tags, tagPages, aliases }
+  return { paths, notesByName, graph, tags, tagPages, aliases, refKeys, pages }
 }
 
 /** Where the Org links of a pick lead: its `:ID:`s and its Org files' page titles by vault path. */
@@ -818,7 +892,9 @@ async function orgPickTargets(
  * the `:ID:`s and the page titles of every Org file of the pick, by the paths
  * they import as, which the first Org file loaded reads. A Logseq `{{query}}`
  * with an equivalent becomes a query block, and `keptQueries.count`
- * counts those left as code blocks.
+ * counts those left as code blocks. A folder's first heading that repeats its
+ * note's file name goes ({@link wholeTitleHeading}), but not from Agaric's own
+ * export, nor `inPlace`, where the mirror would take the line out of the file.
  */
 export function mdFilesToUnits(
   files: VaultEntry[],
@@ -826,7 +902,12 @@ export function mdFilesToUnits(
   notion: boolean,
   titles: ReadonlyMap<string, string> = new Map(),
   keptQueries?: { count: number },
+  inPlace = false,
 ): ImportUnit[] {
+  const repeatsNames =
+    !inPlace &&
+    !notion &&
+    !files.some((file) => vaultRelativePath(file.webkitRelativePath) === SPACE_FILE_PATH)
   const logseq = isLogseqGraph(files.map((file) => vaultRelativePath(file.webkitRelativePath)))
   const notes = files.flatMap((file) => {
     const extension = noteExtension(file.name)
@@ -848,7 +929,7 @@ export function mdFilesToUnits(
     // failure still advances the byte counter, matching the pre-refactor loop.
     bytes: file.size,
     merges:
-      logseq || extension === '.org'
+      logseq || notion || extension === '.org'
         ? async () => {
             const path = (await naming()).paths[index] as string
             if (extension !== '.org') return path
@@ -857,9 +938,10 @@ export function mdFilesToUnits(
           }
         : importedAs,
     load: async () => {
-      const { paths, notesByName, graph, tags, tagPages, aliases } = await naming()
+      const { paths, notesByName, graph, tags, tagPages, aliases, refKeys, pages } = await naming()
       const { text, warnings } = await readNote(file)
-      let dateKeys: string[] = []
+      const typedKeys: TypedKey[] = []
+      let tables: string[] = []
       let content = text
       let org: OrgPage | undefined
       const notePath = vaultRelativePath(file.webkitRelativePath)
@@ -876,9 +958,13 @@ export function mdFilesToUnits(
         content = org.markdown
       } else if (notion && extension === '.md') {
         const name = basename(paths[index] as string).slice(0, -'.md'.length)
-        const page = notionToMarkdown(text, name)
+        const page = notionToMarkdown(text, name, pickedPath(file), pages)
         content = page.content
-        dateKeys = page.dateKeys
+        tables = page.tables
+        typedKeys.push(
+          ...page.dateKeys.map((key) => ({ key, type: 'date' as const })),
+          ...page.refKeys.map((key) => ({ key, type: 'ref' as const })),
+        )
         for (const line of page.timesDropped) {
           warnings.push(t('data.importTimeDropped', { name: paths[index] as string, line }))
         }
@@ -893,16 +979,33 @@ export function mdFilesToUnits(
         content = queries.content
         if (keptQueries) keptQueries.count += queries.kept
         content = graph.rewrite(content, tagPages, aliases)
-      }
+      } else if (repeatsNames && extension === '.md') content = wholeTitleHeading(content, path)
+      const references = logseqReferences(content, refKeys)
+      typedKeys.push(...references.keys.map((key) => ({ key, type: 'ref' as const })))
       // On a vault/folder import, ship matched sibling bytes; a
       // single-file import (no index) has no siblings. A folder note always
       // ships its note names, even none: that marks it as a folder's, whose
       // references into other notes wait for `link_import_anchors`.
-      const vaultFiles =
+      const found =
         vaultIndex == null ? null : await collectVaultFiles(content, noteDir, vaultIndex)
       const vaultNotes = vaultIndex == null ? null : linkedNotePaths(content, notesByName)
+      // A page only a property names is made, as Logseq shows it.
+      vaultNotes?.push(
+        ...references.names
+          .filter((name) => !notesByName.has(name.toLowerCase()))
+          .map((name) => `${name}.md`),
+      )
       const dialect = logseq || extension === '.org' ? 'LogseqOrg' : 'Markdown'
-      return { content, path, dialect, vaultFiles, vaultNotes, warnings, dateKeys }
+      const attached = [...(found ?? []).map((sibling) => sibling.path), ...tables]
+      // The backend reads a reference from the folder of the page's title, which
+      // in a Notion export is not the file's.
+      const titleDir = path.slice(0, Math.max(path.lastIndexOf('/'), 0))
+      const vaultFiles =
+        found?.map(({ path: from, bytes }) => ({
+          path: movedPath(from, noteDir, titleDir),
+          bytes,
+        })) ?? null
+      return { content, path, dialect, vaultFiles, vaultNotes, warnings, typedKeys, attached }
     },
   }))
 }

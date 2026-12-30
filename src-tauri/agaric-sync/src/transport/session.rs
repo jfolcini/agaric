@@ -35,6 +35,7 @@ use std::time::Duration;
 use iroh::endpoint::{RecvStream, SendStream};
 
 use agaric_core::error::AppError;
+use agaric_store::pagination::or_lowered;
 
 use crate::sync_constants::{BINARY_FRAME_CHUNK_SIZE, MAX_LORO_SYNC_PAYLOAD_SIZE};
 use crate::sync_protocol::SyncMessage;
@@ -47,6 +48,11 @@ use crate::sync_protocol::loro_sync_types::LoroSyncChunkedHeader;
 /// allocate for before we have seen the bytes", and it bounds a Loro header's
 /// `size_bytes` too.
 pub const MAX_FRAME_SIZE: u64 = MAX_LORO_SYNC_PAYLOAD_SIZE;
+
+/// The cap a frame, and the Loro bytes after it, are held to here.
+fn max_len() -> u64 {
+    usize::try_from(MAX_FRAME_SIZE).map_or(MAX_FRAME_SIZE, |max| or_lowered(max) as u64)
+}
 
 /// Bytes of length prefix. A `u32` covers [`MAX_FRAME_SIZE`] with three orders of
 /// magnitude to spare; a `u64` would only widen the range of values the cap rejects.
@@ -138,10 +144,10 @@ async fn send_message(
         return send_json(send, msg, admitted_by_proof).await;
     };
     let (header, bytes) = LoroSyncChunkedHeader::split(msg);
-    if header.size_bytes() > MAX_LORO_SYNC_PAYLOAD_SIZE {
+    let max = max_len();
+    if header.size_bytes() > max {
         return Err(AppError::validation(format!(
-            "[transport::session] {} Loro bytes are too large to send \
-             (max {MAX_LORO_SYNC_PAYLOAD_SIZE})",
+            "[transport::session] {} Loro bytes are too large to send (max {max})",
             header.size_bytes()
         )));
     }
@@ -172,9 +178,10 @@ async fn send_json(
 async fn send_frame(send: &mut SendStream, frame: &impl serde::Serialize) -> Result<(), AppError> {
     let payload = serde_json::to_vec(frame).map_err(|e| wire_err(format!("serialize: {e}")))?;
     let len = payload.len() as u64;
-    if len > MAX_FRAME_SIZE {
+    let max = max_len();
+    if len > max {
         return Err(wire_err(format!(
-            "message too large to send: {len} bytes (max {MAX_FRAME_SIZE})"
+            "message too large to send: {len} bytes (max {max})"
         )));
     }
     // Infallible given the check above (`MAX_FRAME_SIZE` < `u32::MAX`), but expressed as
@@ -371,10 +378,11 @@ async fn read_loro_bytes<R: BodyReader>(
     recv: &mut R,
     size_bytes: u64,
 ) -> Result<Vec<u8>, AppError> {
-    if size_bytes > MAX_LORO_SYNC_PAYLOAD_SIZE {
+    let max = max_len();
+    if size_bytes > max {
         return Err(AppError::validation(format!(
             "[transport::session] peer announced {size_bytes} Loro bytes \
-             (max {MAX_LORO_SYNC_PAYLOAD_SIZE}); refusing to allocate"
+             (max {max}); refusing to allocate"
         )));
     }
     let len = usize::try_from(size_bytes).map_err(|_| {
@@ -394,9 +402,10 @@ async fn recv_frame<T: serde::de::DeserializeOwned>(recv: &mut RecvStream) -> Re
         .map_err(|e| wire_err(format!("read length prefix: {e}")))?;
     let len = u64::from(u32::from_be_bytes(prefix));
     // Bound BEFORE allocating. This is the whole reason the prefix is checked at all.
-    if len > MAX_FRAME_SIZE {
+    let max = max_len();
+    if len > max {
         return Err(wire_err(format!(
-            "peer announced a {len}-byte message (max {MAX_FRAME_SIZE}); refusing to allocate"
+            "peer announced a {len}-byte message (max {max}); refusing to allocate"
         )));
     }
     let capacity = usize::try_from(len).map_err(|_| {
@@ -443,6 +452,7 @@ mod tests {
     use crate::sync_protocol::{SyncOrchestrator, SyncState};
     use crate::transport::endpoint::{RecordingResolver, lan_only};
     use crate::transport::test_support::{QuicPair, quic_pair};
+    use agaric_store::pagination::with_lowered_cap;
     // The canonical constant, not a copy of its value. A local copy would let a bump to
     // `service::SYNC_ALPN` leave every test here green: each test builds *both* ends
     // from the same local copy, so the two would simply agree with each other while
@@ -1298,15 +1308,9 @@ mod tests {
         );
     }
 
-    /// The sizes the property below reaches only by chance: either side of
-    /// [`READ_CHUNK_BYTES`], at and just past its double, and the cap itself, which
-    /// both ends must accept.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_loro_payload_at_each_boundary_arrives_as_sent() {
+    async fn loro_payloads_arrive_as_sent(lens: &[usize]) {
         let mut pair = quic_pair().await;
-        let step = READ_CHUNK_BYTES;
-        let cap = usize::try_from(MAX_LORO_SYNC_PAYLOAD_SIZE).expect("the cap fits usize");
-        for len in [0, 1, step - 1, step, step + 1, 2 * step, 2 * step + 1, cap] {
+        for &len in lens {
             // A repeated 0..=250: computing each byte of the cap takes longer than sending it.
             let mut bytes = (0..=250).collect::<Vec<u8>>().repeat(len / 251 + 1);
             bytes.truncate(len);
@@ -1316,10 +1320,25 @@ mod tests {
         }
     }
 
+    /// The sizes the property below reaches only by chance: either side of
+    /// [`READ_CHUNK_BYTES`], and at and just past its double.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_loro_payload_at_each_boundary_arrives_as_sent() {
+        let step = READ_CHUNK_BYTES;
+        loro_payloads_arrive_as_sent(&[0, 1, step - 1, step, step + 1, 2 * step, 2 * step + 1])
+            .await;
+    }
+
+    /// The largest payload both ends must accept, under a cap lowered from 256 MB.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_loro_payload_of_the_cap_arrives_as_sent() {
+        const CAP: usize = 8 * 1024 * 1024;
+        Box::pin(with_lowered_cap(CAP, loro_payloads_arrive_as_sent(&[CAP]))).await;
+    }
+
     /// Whatever its size, a Loro payload arrives as it was sent. The sizes sit around
     /// [`READ_CHUNK_BYTES`] and its double, where the read turns into several requests.
-    #[test]
-    fn a_loro_payload_of_any_size_arrives_as_sent() {
+    fn a_loro_payload_of_any_size_arrives_as_sent(part: agaric_store::test_support::Part) {
         use std::cell::RefCell;
 
         use proptest::prelude::*;
@@ -1333,18 +1352,22 @@ mod tests {
             around(READ_CHUNK_BYTES),
             around(2 * READ_CHUNK_BYTES),
         ];
-        let mut runner = TestRunner::new(Config::with_cases(48));
+        let mut runner = TestRunner::new(Config::with_cases(part.share(48)));
         let outcome = runner.run(
             &(size, any::<u64>(), any::<bool>()),
             |(len, seed, snapshot)| {
+                // Drawing each byte takes longer than sending it: a random run of a
+                // prime length, repeated, has no period a chunk could share.
                 let mut x = seed | 1;
-                let mut bytes = Vec::with_capacity(len + 8);
-                while bytes.len() < len {
+                let mut bytes = Vec::new();
+                while bytes.len() < 4099 {
                     x ^= x << 13;
                     x ^= x >> 7;
                     x ^= x << 17;
                     bytes.extend_from_slice(&x.to_le_bytes());
                 }
+                bytes.truncate(4099);
+                let mut bytes = bytes.repeat(len / 4099 + 1);
                 bytes.truncate(len);
                 let sent = loro_sync(snapshot, bytes);
                 let got = rt.block_on(round_trip(&mut pair.borrow_mut(), &sent));
@@ -1353,5 +1376,9 @@ mod tests {
             },
         );
         outcome.expect("every payload arrives as sent");
+    }
+    agaric_store::in_parts! {
+        a_loro_payload_of_any_size_arrives_as_sent:
+            part_0 part_1
     }
 }

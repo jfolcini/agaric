@@ -179,6 +179,51 @@ pub async fn ensure_test_space(pool: &SqlitePool) {
         .unwrap();
 }
 
+/// The part of a property's cases that one test of [`in_parts!`] checks.
+#[derive(Clone, Copy, Debug)]
+pub struct Part {
+    /// Counted from 0.
+    pub number: u32,
+    pub of: u32,
+}
+
+impl Part {
+    /// How many of `cases` this part draws.
+    #[must_use]
+    pub fn share(self, cases: u32) -> u32 {
+        cases.div_ceil(self.of)
+    }
+
+    /// Those of `cases` this part checks.
+    pub fn of<T>(self, cases: impl IntoIterator<Item = T>) -> impl Iterator<Item = T> {
+        cases
+            .into_iter()
+            .skip(self.number as usize)
+            .step_by(self.of as usize)
+    }
+}
+
+/// One test for each named part of `property`, a function of a [`Part`] that is
+/// slow on all its cases: nextest runs the parts side by side.
+#[macro_export]
+macro_rules! in_parts {
+    ($property:ident: $($part:ident)+) => {
+        mod $property {
+            const PARTS: &[&str] = &[$(stringify!($part)),+];
+            $(
+                #[test]
+                fn $part() {
+                    let number = PARTS.iter().take_while(|name| **name != stringify!($part));
+                    super::$property($crate::test_support::Part {
+                        number: u32::try_from(number.count()).unwrap(),
+                        of: u32::try_from(PARTS.len()).unwrap(),
+                    });
+                }
+            )+
+        }
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

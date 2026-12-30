@@ -145,14 +145,17 @@ test.describe('Keys on a Mac @editor @spaces', () => {
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
   })
 
-  test('the tooltips of a block and of its text name ⌘, and Option+digit types', async ({
-    page,
-  }) => {
+  test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })
       Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'macOS' }) })
     })
     await waitForBoot(page)
+  })
+
+  test('the tooltips of a block and of its text name ⌘, and Option+digit types', async ({
+    page,
+  }) => {
     await openPage(page, 'Projects')
     const tooltip = page.getByRole('tooltip')
 
@@ -173,5 +176,38 @@ test.describe('Keys on a Mac @editor @spaces', () => {
 
     expect(await press(page, 'Alt', '™', 'Digit2')).toBe(true)
     await expect(switcher(page)).toHaveText('Personal')
+  })
+
+  test('the keys macOS takes elsewhere have a Mac key of their own', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    await openPageInNewTab(page, 'Quick Notes')
+    const tabs = page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')
+    await page.keyboard.press('Control+Tab')
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Control+Shift+Tab')
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Control+Tab')
+
+    await focusBlock(page)
+    await page.keyboard.press('Meta+Alt+Shift+Digit3')
+    await expect(page.getByTestId('priority-badge').first()).toHaveText('P3')
+
+    const select = page.getByRole('checkbox', { name: 'Select block' })
+    await page.keyboard.press('Meta+Shift+Enter')
+    await expect(select.first()).toBeChecked()
+    await page.keyboard.press('Meta+Shift+Enter')
+    await expect(select).toHaveCount(0)
+
+    await page.keyboard.press('Meta+Alt+KeyF')
+    await expect(page.getByRole('textbox', { name: 'Replace with' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.getByTestId('block-static').first().click({ button: 'right' })
+    const menu = page.getByRole('menu')
+    await expect(menu.getByRole('menuitem', { name: 'Zoom in' })).toContainText('⌘⇧O')
+    await page.keyboard.press('Escape')
+    await focusBlock(page)
+    await page.keyboard.press('Meta+Shift+KeyO')
+    await expect(page.getByRole('navigation', { name: /zoom breadcrumbs/i })).toBeVisible()
   })
 })
