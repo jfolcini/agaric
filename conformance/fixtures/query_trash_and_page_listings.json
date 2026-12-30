@@ -302,14 +302,6 @@
     {
       "cursor": null,
       "error": null,
-      "has_more": false,
-      "name": "trash_search_words_in_any_order",
-      "rows": ["B6#deleted_at=DELETED#inside=null"],
-      "total_count": 1
-    },
-    {
-      "cursor": null,
-      "error": null,
       "has_more": null,
       "name": "trash_count_is_every_root",
       "rows": ["count_trash#value=4"],
@@ -515,19 +507,6 @@
       "comment": "S5 is found by its own text, so `inside` is null.",
       "cursor_from": "trash_search_page_1",
       "name": "trash_search_page_2"
-    },
-    {
-      "args": {
-        "limit": 10,
-        "query": "root cascade",
-        "scope": {
-          "kind": "active",
-          "space_id": "$SPACE"
-        }
-      },
-      "command": "search_trash",
-      "comment": "S6 holds both words, in the other order; S7, deleted with it, holds one of them.",
-      "name": "trash_search_words_in_any_order"
     },
     {
       "args": {

@@ -107,26 +107,14 @@ pub struct TrashMatch {
 }
 
 /// The rows of the Trash in `deleted`, a space's deleted blocks, that hold
-/// every word of `query`, in any order: the line that holds most of them, `None`
-/// for one of the row's own.
+/// `query`: the line it was found in, `None` for one of the row's own.
 fn rows_with_text<'a>(deleted: &'a [BlockRow], query: &str) -> HashMap<&'a str, Option<String>> {
-    let query = fold_for_search(query);
-    let words_in = |text: &str| {
-        let text = fold_for_search(text);
-        query
-            .split_whitespace()
-            .filter(|w| text.contains(w))
-            .count()
-    };
-    let word_count = query.split_whitespace().count();
+    let query = fold_for_search(query.trim());
     let line_with_query = |block: &BlockRow| -> Option<String> {
-        let text = block.content.as_deref().unwrap_or_default();
-        if words_in(text) < word_count {
-            return None;
-        }
-        // From the end, so that of equal lines the first one is taken.
-        let line = text.lines().rev().max_by_key(|line| words_in(line));
-        line.map(str::to_owned)
+        let mut lines = block.content.as_deref().unwrap_or_default().lines();
+        lines
+            .find(|line| fold_for_search(line).contains(&query))
+            .map(str::to_owned)
     };
     let by_id: HashMap<&str, &BlockRow> = deleted.iter().map(|b| (b.id.as_str(), b)).collect();
     // The parent, if it went to the Trash in the same delete; none for a row of the Trash.
@@ -155,7 +143,7 @@ fn rows_with_text<'a>(deleted: &'a [BlockRow], query: &str) -> HashMap<&'a str, 
     matches
 }
 
-/// The rows of [`list_trash`] whose text holds the words of `query`, or that of a block
+/// The rows of [`list_trash`] whose text holds `query`, or that of a block
 /// deleted along with them, in the same order, paginated the same way.
 /// `total_count` is how many there are.
 ///

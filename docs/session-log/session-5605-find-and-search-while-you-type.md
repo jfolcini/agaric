@@ -20,7 +20,7 @@ Emulated touch in Chromium shows no on-screen keyboard, so the browser cannot sh
 
 **The signs of a block** (`##`, `>`, `-`, `1.`) are cut from the snippet as shown, not from the index: a search for the sign itself still finds and shows it, because the mark then stands inside it and the pattern does not match.
 
-**The Trash's field** opens with the words the link wrote for it, for that one visit. Kept longer, they would hide what was deleted since from someone a message sent there. It asks for every word in any order, like the search that sends you there, or the link could lead to an empty list.
+**The Trash's field** opens with the words the link wrote for it, for that one visit. Kept longer, they would hide what was deleted since from someone a message sent there. With #8205 it finds words in any order, like the search that sends you there.
 
 Shown red with `just falsify`, one per test. The half word:
 

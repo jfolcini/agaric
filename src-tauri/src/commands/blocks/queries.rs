@@ -1028,20 +1028,6 @@ mod tests {
         assert_eq!(second.items[0].inside, None);
         assert!(!second.has_more);
         assert_eq!(search("ferry", None).await.unwrap().total_count, Some(0));
-
-        // The words in any order, on one line or not; not one of them alone.
-        for (query, line) in [
-            ("train night", "The Night Tráin to Rome"),
-            ("packing rome train", "The Night Tráin to Rome"),
-            ("packing", "Packing"),
-        ] {
-            let found = search(query, None).await.unwrap();
-            assert_eq!(found.items[0].inside.as_deref(), Some(line), "{query}");
-        }
-        assert_eq!(
-            search("night ferry", None).await.unwrap().total_count,
-            Some(0)
-        );
     }
 
     #[tokio::test]

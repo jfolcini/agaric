@@ -12,7 +12,7 @@
 import { readPastedText } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8, isBase64UrlNoPad, utf8ToBase64Url } from '@/lib/base64url'
 import type { AppError, MovedBlocks, PasteInput, PasteSplice, WithOps } from '@/lib/bindings'
-import { matchesSearchFolded, matchesWordsFolded } from '@/lib/fold-for-search'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { INLINE_PROPERTY_RESERVED_KEYS } from '@/lib/inline-property-parse'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -383,13 +383,10 @@ function deletedWith(row: Record<string, unknown>): Record<string, unknown>[] {
 
 /** What `search_trash` adds to a row it finds; `null` where neither it nor what went with it matches. */
 function trashMatch(row: Record<string, unknown>, query: string): { inside: string | null } | null {
-  const wordsIn = (line: string) =>
-    query.split(/\s+/).filter((word) => matchesSearchFolded(line, word)).length
-  const lineWithQuery = (b: Record<string, unknown>): string | undefined => {
-    const text = (b['content'] as string | null) ?? ''
-    if (!matchesWordsFolded(text, query)) return undefined
-    return text.split('\n').toSorted((x, y) => wordsIn(y) - wordsIn(x))[0]
-  }
+  const lineWithQuery = (b: Record<string, unknown>): string | undefined =>
+    ((b['content'] as string | null) ?? '')
+      .split('\n')
+      .find((line) => matchesSearchFolded(line, query))
   if (lineWithQuery(row) !== undefined) return { inside: null }
   const below = deletedWith(row).toSorted((x, y) => compareSortKeys(idKey(x), idKey(y)))
   const inside = below.map(lineWithQuery).find((line) => line !== undefined)
