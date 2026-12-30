@@ -1,113 +1,95 @@
-/**
- * Unit tests for useViewChangeAnnouncer.
- *
- * Isolated coverage of the skip/announce logic described in the hook's
- * own doc comment: first-render skip, same-value skip (dependency never
- * re-fires), `page-editor` skip, and the announced message shape for a
- * genuine view switch. Integration coverage of the three routes that
- * feed `currentView` (palette, sidebar, keyboard shortcut) lives in
- * `CommandPalette.test.tsx` / `App.test.tsx`.
- */
+/** useViewChangeAnnouncer — what is said once another place is on the screen. */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
-import { i18n, t } from '@/lib/i18n'
+import { i18n } from '@/lib/i18n'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
+const openPage = (id: string, title: string) => useTabsStore.getState().navigateToPage(id, title)
+
+/** What `go` had the screen reader say. */
+function said(go: () => void): string[] {
+  vi.mocked(announce).mockClear()
+  act(go)
+  return vi.mocked(announce).mock.calls.map(([message]) => message)
+}
+
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
+  useSpaceStore.setState({ currentSpaceId: 'SPACE' })
   useNavigationStore.setState({ currentView: 'journal' })
+  useJournalStore.getState().navigateToDate(new Date(2025, 0, 15), 'daily')
+  useTabsStore.setState({ tabs: [{ id: '0', pageStack: [], label: '' }], activeTabIndex: 0 })
+  useResolveStore.setState({ cache: new Map() })
+  vi.clearAllMocks()
 })
 
 describe('useViewChangeAnnouncer', () => {
-  it('does not announce on mount (initial render is not a user-initiated switch)', () => {
+  it('says nothing on mount, nor for the place that is on the screen', () => {
     renderHook(() => useViewChangeAnnouncer())
     expect(announce).not.toHaveBeenCalled()
+    expect(said(() => useNavigationStore.getState().setView('journal'))).toEqual([])
   })
 
-  it('announces the destination view on a genuine switch', () => {
+  it('names a view', () => {
     renderHook(() => useViewChangeAnnouncer())
-
-    act(() => {
-      useNavigationStore.setState({ currentView: 'pages' })
-    })
-
-    expect(announce).toHaveBeenCalledTimes(1)
-    expect(announce).toHaveBeenCalledWith(t('announce.navigatedTo', { view: t('sidebar.pages') }))
+    expect(said(() => useNavigationStore.getState().setView('pages'))).toEqual([
+      'Navigated to Pages',
+    ])
   })
 
-  it('does not re-announce for a same-value setView (effect dependency does not re-fire)', () => {
+  it('names the day, week or month, and the journal’s other modes', () => {
     renderHook(() => useViewChangeAnnouncer())
-
-    act(() => {
-      useNavigationStore.getState().setView('journal')
-    })
-
-    expect(announce).not.toHaveBeenCalled()
+    const { step, openMode } = useJournalStore.getState()
+    expect(said(() => step(1))).toEqual(['Navigated to Thursday, January 16, 2025'])
+    expect(said(() => openMode('monthly'))).toEqual(['Navigated to January 2025'])
+    expect(said(() => openMode('weekly'))[0]).toMatch(/^Navigated to Jan 13\W+19, 2025$/)
+    expect(said(() => openMode('stream'))).toEqual(['Navigated to Stream'])
+    expect(said(() => openMode('agenda'))).toEqual(['Navigated to Agenda'])
   })
 
-  it('does not announce when switching into page-editor (no single localized name to announce)', () => {
+  it('names a page by its title now, once per page', () => {
     renderHook(() => useViewChangeAnnouncer())
-
-    act(() => {
-      useNavigationStore.setState({ currentView: 'page-editor' })
-    })
-
-    expect(announce).not.toHaveBeenCalled()
+    expect(said(() => openPage('A', 'Alpha'))).toEqual(['Navigated to Alpha'])
+    expect(said(() => openPage('B', 'Bravo'))).toEqual(['Navigated to Bravo'])
+    act(() => useResolveStore.getState().set('A', 'Alpha renamed', false))
+    expect(said(() => useTabsStore.getState().goBack())).toEqual(['Navigated to Alpha renamed'])
   })
 
-  it('announces once per distinct switch across multiple transitions', () => {
+  it('says nothing for a change of space', () => {
     renderHook(() => useViewChangeAnnouncer())
-
-    act(() => {
-      useNavigationStore.setState({ currentView: 'tags' })
-    })
-    act(() => {
-      useNavigationStore.setState({ currentView: 'trash' })
-    })
-
-    expect(announce).toHaveBeenCalledTimes(2)
-    expect(announce).toHaveBeenNthCalledWith(
-      1,
-      t('announce.navigatedTo', { view: t('sidebar.tags') }),
-    )
-    expect(announce).toHaveBeenNthCalledWith(
-      2,
-      t('announce.navigatedTo', { view: t('sidebar.trash') }),
-    )
+    expect(
+      said(() => {
+        useNavigationStore.setState({ currentView: 'pages' })
+        useSpaceStore.setState({ currentSpaceId: 'OTHER' })
+      }),
+    ).toEqual([])
   })
 
-  // `t` used to reach the effect through a latest-value ref mirror
-  // written during render; it now reaches it through `useEffectEvent`. Both
-  // exist for the same reason: the effect is keyed on the VIEW alone, so a
-  // language change must not re-announce, yet the next genuine switch must
-  // announce in the language that is current at that moment — not the one that
-  // was current when the hook mounted. Freeze `t` at mount and this fails.
-  it('announces in the language current at switch time, not the one current at mount', async () => {
-    i18n.addResourceBundle('qa', 'translation', {
-      'announce.navigatedTo': 'QA-ANNOUNCED {{view}}',
-      'sidebar.pages': 'QA-PAGES',
-    })
+  it('speaks the language of the moment, and not for a change of it', async () => {
     const original = i18n.language
     try {
       renderHook(() => useViewChangeAnnouncer())
-
+      i18n.addResourceBundle('qa', 'translation', {
+        'announce.navigatedTo': 'QA {{view}}',
+        'sidebar.pages': 'QA pages',
+      })
       await act(async () => {
         await i18n.changeLanguage('qa')
       })
       expect(announce).not.toHaveBeenCalled()
-
-      act(() => {
-        useNavigationStore.setState({ currentView: 'pages' })
-      })
-
-      expect(announce).toHaveBeenCalledTimes(1)
-      expect(announce).toHaveBeenCalledWith('QA-ANNOUNCED QA-PAGES')
+      expect(said(() => useNavigationStore.getState().setView('pages'))).toEqual(['QA QA pages'])
     } finally {
       await act(async () => {
         await i18n.changeLanguage(original)

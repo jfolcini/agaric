@@ -71,6 +71,8 @@ export const sidebar: Record<string, string> = {
   'bookmarks.emptyHint': 'Bookmark a page to keep it here.',
   // Translators: screen-reader label of a bookmark's remove button; {{title}} = the page title.
   'bookmarks.remove': 'Remove {{title}} from bookmarks',
+  // Translators: toast after a page's bookmark was removed, beside an Undo button.
+  'bookmarks.removed': 'Removed from bookmarks',
   // Translators: error toast when saving a change to the bookmark list fails.
   'bookmarks.writeFailed': 'Could not save your bookmarks. The list was restored.',
   // Translators: screen-reader instructions read when a bookmark gets keyboard focus; "space",

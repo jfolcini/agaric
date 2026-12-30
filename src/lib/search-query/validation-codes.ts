@@ -62,6 +62,4 @@ export const ValidationCode = {
   MoveTooDeep: 'MoveTooDeep',
   /** An undo of an op that is undone already. */
   AlreadyReversed: 'AlreadyReversed',
-  /** A property name that is empty, too long, or holds a character a name cannot. */
-  InvalidPropertyName: 'InvalidPropertyName',
 } as const satisfies { [K in GeneratedValidationCode]: K }

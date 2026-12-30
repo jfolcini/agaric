@@ -68,7 +68,7 @@ export const history: Record<string, string> = {
   'history.revertingButton': 'Retour en arrière...',
   'history.revertSelectedButton': 'Revenir sur la sélection',
   'history.clearSelectionButton': 'Effacer la sélection',
-  'history.keyboardHint': 'Space pour cocher ou décocher, Enter pour revenir en arrière',
+  'history.keyboardHint': 'Espace pour cocher ou décocher, Entrée pour revenir en arrière',
   'history.olderNotSelected':
     'Les modifications plus anciennes ne sont pas encore chargées et ne sont pas sélectionnées',
   'history.retryButton': 'Réessayer',
@@ -239,7 +239,7 @@ export const history: Record<string, string> = {
   'history.touchNavPrev': 'Entrée précédente',
   'history.touchNavNext': 'Entrée suivante',
   'trash.searchClear': 'Effacer le filtre',
-  'trash.batchHint': 'Astuce\u00A0: Shift+clic pour sélectionner une plage',
+  'trash.batchHint': 'Astuce\u00A0: Maj+clic pour sélectionner une plage',
   'trash.blockRestored': 'Bloc restauré',
   'trash.restoredTo': 'Restauré dans {{page}}',
   'trash.restoredNamed': '«\u00A0{{name}}\u00A0» restauré',

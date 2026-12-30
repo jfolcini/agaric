@@ -11,11 +11,14 @@ const TITLE = 'Outline long page'
  * smooth-scrolled to the center of an unvisited heading hydrated every row on
  * the way, each grew past its estimate, and the heading ended screens below.
  */
-async function openLongPage(page: Page) {
+async function openLongPage(
+  page: Page,
+  row = (i: number) => `row ${i} ${'lorem ipsum '.repeat(20)}`,
+) {
   await page.goto('/')
   await page.locator('[data-testid="block-static"]').first().waitFor()
   await page.evaluate(
-    async ({ title, spaceId }) => {
+    async ({ title, spaceId, rows }) => {
       const internals = (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] as {
         invoke: (cmd: string, args: unknown) => Promise<unknown>
       }
@@ -25,21 +28,21 @@ async function openLongPage(page: Page) {
         spaceId,
       })
       await internals.invoke('create_blocks_batch', {
-        specs: Array.from({ length: 500 }, (_, i) => ({
+        specs: rows.map((content) => ({
           blockType: 'content',
-          // Wrapped paragraphs, so a row's real height is well past the estimate.
-          content:
-            i === 1
-              ? '[jump](#heading-450)'
-              : i % 25 === 0
-                ? `# Heading ${i}`
-                : `row ${i} ${'lorem ipsum '.repeat(20)}`,
+          content,
           parentId,
           position: null,
         })),
       })
     },
-    { title: TITLE, spaceId: SEED_IDS.SPACE_PERSONAL },
+    {
+      title: TITLE,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      rows: Array.from({ length: 500 }, (_, i) =>
+        i === 1 ? '[jump](#heading-450)' : i % 25 === 0 ? `# Heading ${i}` : row(i),
+      ),
+    },
   )
 
   await page.keyboard.press('Control+k')
@@ -71,4 +74,23 @@ test('a link to a heading far down a long page brings it into view @pages @edito
   await page.getByText('jump', { exact: true }).click()
 
   await expect(farHeading(page)).toBeInViewport()
+})
+
+test('a link lands on its heading where rows turn out shorter than they were taken for @pages @editor', async ({
+  page,
+}) => {
+  await openLongPage(page, (i) =>
+    i % 4 === 0 ? `\`\`\`\n${'a = 1\n'.repeat(12)}\`\`\`` : `row ${i}`,
+  )
+  await page.getByText('jump', { exact: true }).click()
+
+  // At the top of the pane: neither over its edge nor a row further down.
+  const pane = page.locator('[data-slot="scroll-area-viewport"]', { has: farHeading(page) }).last()
+  const row = page.locator('li[data-block-id]', { has: farHeading(page) })
+  await expect
+    .poll(async () => {
+      const [heading, edge] = await Promise.all([row, pane].map((el) => el.boundingBox()))
+      return (heading?.y ?? Number.NaN) - (edge?.y ?? Number.NaN)
+    })
+    .toBeCloseTo(0, 0)
 })

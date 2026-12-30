@@ -93,7 +93,7 @@ export function useSidebarRailDrag({
       state.startX = e.clientX
       state.wasCollapsed = !open
       // When collapsed, start from 0 so dragging right opens smoothly
-      state.startWidth = open ? sidebarWidth : 0
+      state.startWidth = open ? Math.min(sidebarWidth, window.innerWidth * 0.5) : 0
       state.moved = false
       state.hasReachedIconWidth = open
 

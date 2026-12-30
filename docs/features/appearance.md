@@ -74,7 +74,9 @@ The arrow keys move the way they point: in a right-to-left block `←` moves tow
 ## Printing
 
 *Print…* in the page menu's *Export* submenu prints the open page alone: no sidebar, side pane, header, toolbars or gutter controls, on as many sheets as it needs (not on Android).
-It prints on the light palette in the Plain look, whatever the theme and look, and prints the whole page in either editing mode, except rows past a very long page's *Show more* boundary.
+It prints on the light palette in the Plain look, whatever the theme and look, diagrams too, and prints the whole page in either editing mode: also what is folded, and the rows past a very long page's *Show more*.
+What is there to press stays off the paper, and so do the references below the page.
+A print started any other way keeps a diagram's colours as they are on screen.
 The print dialog opens once what you have not scrolled to has loaded: pictures, text files, queries, diagrams, formulas and embeds. A message says so meanwhile, after ten seconds the dialog opens without what is still missing, and leaving the page calls the print off.
 Bullets, ticked boxes, priorities, highlights, code and callouts keep their colours whether or not the print dialog prints backgrounds.
 A heading stays on the sheet with what follows it, and an external link prints its address after its text.

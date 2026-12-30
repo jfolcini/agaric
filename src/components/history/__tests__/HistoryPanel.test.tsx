@@ -519,7 +519,7 @@ describe('HistoryPanel', () => {
 
     render(<HistoryPanel blockId="BLOCK001" />)
 
-    const select = await screen.findByRole('combobox', { name: /Filter by operation type/ })
+    const select = await screen.findByRole('combobox', { name: /Filter by kind of change/ })
     expect(select).toBeInTheDocument()
   })
 
@@ -549,7 +549,7 @@ describe('HistoryPanel', () => {
     expect(screen.getByText(t('history.opTypeCreate'), BADGE)).toBeInTheDocument()
     expect(screen.getByText('another edit')).toBeInTheDocument()
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'edit_block')
 
     await waitFor(() => {
@@ -578,7 +578,7 @@ describe('HistoryPanel', () => {
 
     await screen.findByText('edited')
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'create_block')
 
     await waitFor(() => {
@@ -604,7 +604,7 @@ describe('HistoryPanel', () => {
       })
     })
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'edit_block')
 
     await waitFor(() => {
@@ -1161,7 +1161,7 @@ describe('HistoryPanel', () => {
       expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
 
       await user.selectOptions(
-        screen.getByRole('combobox', { name: /Filter by operation type/ }),
+        screen.getByRole('combobox', { name: /Filter by kind of change/ }),
         'edit_block',
       )
       expect(await screen.findByTestId('block-history-row-1')).toBeInTheDocument()

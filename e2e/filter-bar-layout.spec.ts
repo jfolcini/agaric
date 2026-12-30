@@ -1,7 +1,8 @@
 /**
- * Every filter bar has one layout, phone and desktop, where a phone has the bars
- * of Pages, Search and Graph in a sheet (`phone-filters.spec.ts`): the active
- * chips on their own row, above the actions row that starts with Add filter,
+ * Every filter bar has one layout: with a mouse the active chips, Add filter
+ * and the view's trailing controls follow each other on one row that wraps; on
+ * a phone, which has the bars of Pages, Search and Graph in a sheet
+ * (`phone-filters.spec.ts`), the chips have a row of their own above Add filter.
  * Add filter shows the funnel, and the view's trailing controls end the row.
  * Each chip's × takes 24 px of a pointer (WCAG 2.5.8). A small field in a filter
  * or a property row is as high as the select or button beside it.
@@ -40,8 +41,19 @@ async function bottom(locator: Locator): Promise<number> {
   return box.y + box.height
 }
 
-/** Every chip in `bar` ends above its Add filter button, which carries the funnel. */
-async function expectChipsAboveAddFilter(bar: Locator): Promise<void> {
+/** `first` is left of `next` on the same row. */
+async function expectBefore(first: Locator, next: Locator): Promise<void> {
+  const [a, b] = [await first.boundingBox(), await next.boundingBox()]
+  if (!a || !b) throw new Error('no box')
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(1)
+}
+
+/**
+ * Every chip in `bar` is on the row of its Add filter button, which carries the
+ * funnel, before it; or, `above`, ends above it.
+ */
+async function expectChipsByAddFilter(bar: Locator, above: boolean): Promise<void> {
   const addFilter = bar.getByRole('button', { name: 'Add filter', exact: true })
   await expect(addFilter.locator('svg.lucide-funnel')).toHaveCount(1)
   const chips = bar.locator('[data-slot="filter-pill"]')
@@ -49,19 +61,20 @@ async function expectChipsAboveAddFilter(bar: Locator): Promise<void> {
   const addFilterBox = await addFilter.boundingBox()
   if (!addFilterBox) throw new Error('Add filter has no box')
   for (const chip of await chips.all()) {
-    expect(await bottom(chip)).toBeLessThanOrEqual(addFilterBox.y)
+    if (above) expect(await bottom(chip)).toBeLessThanOrEqual(addFilterBox.y)
+    else await expectBefore(chip, addFilter)
     const remove = await chip.getByRole('button').last().boundingBox()
     expect(remove).toMatchObject({ width: 24, height: 24 })
   }
 }
 
 /**
- * The view's trailing controls end the actions row at the bar's inline end, or
+ * The view's trailing controls end Add filter's row at the bar's inline end, or
  * a row of their own below it once they do not fit beside it.
  */
 async function expectTrailingAtEnd(bar: Locator, trailing: Locator): Promise<void> {
   const end = await bar.boundingBox()
-  const row = await bar.locator('[data-slot="filter-bar-actions"]').boundingBox()
+  const row = await bar.getByRole('button', { name: 'Add filter', exact: true }).boundingBox()
   const box = await trailing.boundingBox()
   if (!end || !row || !box) throw new Error('no box')
   expect(Math.abs(end.x + end.width - (box.x + box.width))).toBeLessThanOrEqual(1)
@@ -149,11 +162,11 @@ for (const phone of [false, true]) {
 
     // On the desktop Search has Add filter on its header's line (`search-view-layout.spec.ts`).
     for (const view of VIEWS.filter(({ name }) => phone || name !== 'Search')) {
-      test(`${view.name}: the chips, each with a 24 px ×, sit above Add filter, which shows the funnel; trailing controls end the row`, async ({
+      test(`${view.name}: the chips, each with a 24 px ×, sit ${phone ? 'above' : 'before'} Add filter, which shows the funnel; trailing controls end the row`, async ({
         page,
       }) => {
         const bar = await view.open(page, phone)
-        await expectChipsAboveAddFilter(bar)
+        await expectChipsByAddFilter(bar, phone)
         if (view.trailing) await expectTrailingAtEnd(bar, view.trailing(bar, phone))
       })
     }

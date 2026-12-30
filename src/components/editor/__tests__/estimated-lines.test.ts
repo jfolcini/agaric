@@ -11,6 +11,7 @@ describe('estimatedLines', () => {
     ['a line that fits', 'x'.repeat(84), 1],
     ['a line that wraps', 'x'.repeat(85), 2],
     ['two short lines', 'one\ntwo', 2],
+    ['a link by its words', `[Article](https://example.org/${'x'.repeat(200)}) read later`, 1],
   ])('%s', (_name, text, lines) => {
     expect(estimatedLines(text, DESKTOP)).toBe(lines)
   })

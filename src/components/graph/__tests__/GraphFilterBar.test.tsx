@@ -120,7 +120,7 @@ describe('GraphFilterBar', () => {
         'Priority',
         'Has due date',
         'Has scheduled date',
-        'Has backlinks',
+        'Has incoming links',
         'Exclude templates',
       ])
     })
@@ -135,7 +135,7 @@ describe('GraphFilterBar', () => {
     })
 
     it.each([
-      ['Has backlinks', 'Yes', { type: 'hasBacklinks', value: true }],
+      ['Has incoming links', 'Yes', { type: 'hasBacklinks', value: true }],
       ['Has due date', 'No', { type: 'hasDueDate', value: false }],
       ['Has scheduled date', 'Yes', { type: 'hasScheduledDate', value: true }],
     ])('%s: %s is added when pressed', async (name, answer, filter) => {
@@ -315,7 +315,7 @@ describe('GraphFilterBar', () => {
   })
 
   // The same edge cap that truncates the edge list also
-  // makes per-node backlink counts (and the "Has backlinks" filter)
+  // makes per-node backlink counts (and the "Has incoming links" filter)
   // unreliable; the truncation notice must say so.
   it('extends the edge-truncation notice to say backlink counts are unavailable', () => {
     render(
@@ -773,7 +773,7 @@ describe('GraphFilterBar', () => {
       it('round-trips through storage when kept alongside another filter', async () => {
         const user = userEvent.setup()
         const first = render(<StatefulHarness initialFilters={DEFAULT_FILTERS} />)
-        await openForm(user, 'Has backlinks')
+        await openForm(user, 'Has incoming links')
         await user.click(screen.getByRole('button', { name: 'Yes' }))
         await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull())
         first.unmount()
@@ -782,7 +782,7 @@ describe('GraphFilterBar', () => {
         expect(
           await screen.findByRole('group', { name: 'Exclude journal pages' }),
         ).toBeInTheDocument()
-        expect(screen.getByText(/Has backlinks.*Yes/)).toBeInTheDocument()
+        expect(screen.getByText(/Has incoming links.*Yes/)).toBeInTheDocument()
       })
     })
 

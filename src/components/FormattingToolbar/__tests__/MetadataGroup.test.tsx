@@ -144,7 +144,9 @@ it('the inline button is an IconButton whose tooltip names it, with no shortcut'
 })
 
 describe('renderDateMenu', () => {
-  const editor = { view: { focus: vi.fn() } } as unknown as Editor
+  const editor = {
+    view: { focus: vi.fn(), hasFocus: () => document.activeElement?.tagName !== 'BUTTON' },
+  } as unknown as Editor
 
   beforeEach(() => {
     vi.clearAllMocks()

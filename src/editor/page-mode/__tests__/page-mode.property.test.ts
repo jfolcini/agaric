@@ -421,6 +421,25 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // Cut and pasted, undone, and a block typed that reads the same: its copy is not that cut.
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: null,
+        failures: null,
+      },
+      { action: { kind: 'cutPaste', from: 0, count: 1, to: 0 }, peer: null, failures: null },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: null,
+        failures: null,
+      },
+      { action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 }, peer: null, failures: null },
+    ],
+  ],
   [
     [
       [B1, 0, ''],
@@ -1430,7 +1449,16 @@ function expectListsHeld(ed: Editor, page: MockPage, lists: PageLists): void {
 }
 
 describe('page mode against the mock backend', () => {
-  it('keeps the backend equal to the document, ids on their text, and peers’ changes', async () => {
+  // The backend equals the document, ids stay on their text, and peers' changes stay.
+  it.each<[string, typeof EXAMPLES, number]>([
+    ['the examples', EXAMPLES, 0],
+    ...[1, 2, 3, 4, 5].map((part): [string, typeof EXAMPLES, number] => [
+      `random runs, ${part} of 5`,
+      [],
+      10,
+    ]),
+    // The time is for a failure, whose shrinking outlasts the global limit.
+  ])('keeps document, ids and peers: %s', { timeout: 60_000 }, async (_what, examples, random) => {
     await fc.assert(
       fc.property(
         rowsArb,
@@ -1567,18 +1595,17 @@ describe('page mode against the mock backend', () => {
           }
         },
       ),
-      // fast-check counts the examples in `numRuns`, so every one runs ahead of
-      // the random runs. A run is a real editor driven step by step, which is
-      // this test's cost. Each CI run draws a new seed, so the count sets how
-      // soon a rare sequence turns up; a deep search is a long local run.
+      // fast-check counts the examples in `numRuns`. A run is a real editor driven
+      // step by step, which is this test's cost. Each CI run draws a new seed, so
+      // the count sets how soon a rare sequence turns up; a deep search is a long
+      // local run.
       {
-        numRuns: EXAMPLES.length + 50,
-        examples: EXAMPLES.map(([rows, steps]): [Row[], Step[]] => [
+        numRuns: examples.length + random,
+        examples: examples.map(([rows, steps]): [Row[], Step[]] => [
           rows,
           steps.map((step) => ({ refuse: false, late: false, ...step })),
         ]),
       },
     )
-    // Real editors driven step by step: well past the global 20 s on a loaded box.
-  }, 60_000)
+  })
 })

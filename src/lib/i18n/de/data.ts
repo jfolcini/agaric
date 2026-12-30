@@ -89,6 +89,8 @@ export const data: Record<string, string> = {
   'data.importSpaceFileFailed':
     'Die Datei .agaric/space.json des Exports konnte nicht wiederhergestellt werden: {{reason}}',
   'data.importTimeDropped': '{{name}}: „{{line}}“ wurde als Tag gelesen, ohne die Uhrzeit.',
+  'data.importNameKeptAsText':
+    '{{name}}: „{{line}}“ blieb als Text stehen: Keine Eigenschaft kann so heißen.',
   'data.importOldEncoding':
     '{{name}} ist nicht UTF-8. Die Datei wurde als ältere Windows-Textdatei gelesen: Prüfe ihre Umlaute und Akzente.',
   'data.importBrokenLetters':
@@ -192,12 +194,32 @@ export const data: Record<string, string> = {
     '{{count}} Dateien haben Zeilen, die Agaric in seiner eigenen Form schreibt, sobald sich ihr Block ändert',
   'data.mirrorAdoptNoChanges': 'Agaric liest jede Notiz so, wie sie geschrieben ist.',
   'data.mirrorAdoptLeftAloneHeading_one':
-    '{{count}} Datei bleibt unberührt: keine Notiz, die Agaric importiert hat',
+    '{{count}} Datei bleibt unberührt: keine Notiz, die Agaric importiert hat, oder kein UTF-8',
   'data.mirrorAdoptLeftAloneHeading_other':
-    '{{count}} Dateien bleiben unberührt: keine Notizen, die Agaric importiert hat',
+    '{{count}} Dateien bleiben unberührt: keine Notizen, die Agaric importiert hat, oder kein UTF-8',
   'data.mirrorAdopted': 'Agaric hält „{{name}}“ mit seinem Bereich auf dem gleichen Stand.',
   'data.mirrorFailed': 'Der Spiegelordner wurde nicht geändert: {{reason}}',
   'data.mirrorPaused': 'Pausiert: {{reason}}',
+  'data.mirrorPausedByFolderMissing': 'Der Ordner {{folder}} fehlt',
+  'data.mirrorPausedByOtherDevice':
+    'Die Markierungsdatei .agaric-mirror im Ordner nennt ein anderes Gerät: Zwei Geräte können nicht in denselben Ordner spiegeln, wähle also für dieses Gerät einen leeren Ordner',
+  'data.mirrorPausedByMarkerMissing':
+    'Im Ordner fehlt die Markierungsdatei .agaric-mirror, er ist also vielleicht nicht mehr der Spiegel dieses Geräts: Lege die Datei zurück, wenn sie versehentlich gelöscht wurde, oder wähle einen leeren Ordner',
+  'data.mirrorPausedByMarkerUnreadable':
+    'Die Markierungsdatei des Ordners kann nicht gelesen werden: {{error}}',
+  'data.mirrorPausedByEmptied':
+    'Der Ordner {{folder}} ist leer; wähle ihn erneut, um jede Seite dorthin zu schreiben',
+  'data.mirrorPausedByEmptiedAdopted':
+    'Der Ordner {{folder}} ist leer; lege seine Dateien zurück oder schalte den Spiegel aus',
+  'data.mirrorPausedByRestored':
+    'Ein täglicher Schnappschuss wurde wiederhergestellt, und Dateien im Ordner können neuer sein als die Notizen; synchronisiere mit deinen gekoppelten Geräten und wähle dann den Ordner erneut, um fortzufahren. Das Zurücklesen von Änderungen wurde ausgeschaltet',
+  'data.mirrorPausedByRestoredAdopted':
+    'Ein täglicher Schnappschuss wurde wiederhergestellt, und Dateien im Ordner können neuer sein als die Notizen; synchronisiere mit deinen gekoppelten Geräten, schalte dann den Spiegel aus, was jede Datei lässt, wie sie ist, und öffne den Notizordner erneut, was ihn in einen neuen Bereich importiert',
+  'data.mirrorPausedByBehind':
+    'Die Notizen sind älter als der Ordner, wie nach der Wiederherstellung einer Sicherung oder einem Neuanfang; wähle den Ordner erneut, um die Seiten dorthin zu schreiben, was keine Datei entfernt oder überschreibt, oder wähle einen anderen Ordner',
+  'data.mirrorPausedByBehindAdopted':
+    'Die Notizen sind älter als der Ordner, wie nach der Wiederherstellung einer Sicherung oder einem Neuanfang; schalte den Spiegel aus, was jede Datei lässt, wie sie ist, und öffne den Notizordner erneut, was ihn in einen neuen Bereich importiert',
+  'data.mirrorPausedByNotStarted': 'Der Spiegel konnte nicht starten: {{error}}',
   'data.mirrorPausedFolderMissing': 'Der Markdown-Spiegel ist pausiert: Sein Ordner fehlt',
   'data.mirrorPausedNotice': 'Der Markdown-Spiegel ist pausiert',
   'data.mirrorDivergedHeading': 'Außerhalb von Agaric geändert; noch nicht eingelesen',

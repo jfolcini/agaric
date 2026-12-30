@@ -56,7 +56,6 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
   MoveUnderItself: 'errorCode.moveUnderItself',
   MoveTooDeep: 'errorCode.moveTooDeep',
   AlreadyReversed: 'errorCode.alreadyReversed',
-  InvalidPropertyName: 'errorCode.invalidPropertyName',
 }
 
 /** Whether the backend hid the cause and wrote it to its log under a code (`sanitize_internal_error`). */

@@ -41,6 +41,7 @@ import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
+import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { commands } from '@/lib/bindings'
 import { applyGraphFilters, type GraphFilter } from '@/lib/graph-filters'
 import { computeLocalGraph, type LocalGraphHops } from '@/lib/graph-neighborhood'
@@ -192,6 +193,30 @@ function GraphShell({ children }: { children: React.ReactNode }): React.ReactEle
     <div className="flex h-full min-h-0 flex-1 flex-col gap-3">
       <FeaturePageHeader title={t('sidebar.graph')} />
       {children}
+    </div>
+  )
+}
+
+/** Over an empty graph: why the local graph's `seed`, or with none the filters, left no page. */
+function NoMatches({
+  seed,
+  filters,
+}: {
+  seed: { label: string | null; isTag: boolean } | null
+  filters: readonly GraphFilter[]
+}): React.ReactElement {
+  const { t } = useTranslation()
+  // The filter a space starts with is not one the user set.
+  const asOpened = filters.every((f) => f.type === 'excludeJournal')
+  const message = seed
+    ? t(seed.isTag ? 'graph.local.seedIsTag' : 'graph.local.seedHidden', { page: seed.label })
+    : t(asOpened ? 'graph.onlyJournal' : 'graph.noMatches')
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+      data-testid="graph-no-matches"
+    >
+      <EmptyState icon={Network} message={message} />
     </div>
   )
 }
@@ -499,6 +524,16 @@ export function GraphView(): React.ReactElement {
     return { displayNodes: local.nodes, displayEdges: local.edges }
   }, [localSeedId, localHops, filteredNodes, filteredEdges])
 
+  // Off screen, a selection would dim every node and take the current page's accent.
+  const shownSelectedId = displayNodes.some((n) => n.id === selectedId) ? selectedId : null
+  useEffect(() => {
+    if (shownSelectedId === null) return
+    return registerBackHandler(() => {
+      setSelectedPageId(null)
+      return true
+    }, BACK_PRIORITY_ZOOM)
+  }, [shownSelectedId])
+
   // d3-force simulation + worker lifecycle + zoom handlers.
   const { zoomIn, zoomOut, fitToView } = useGraphSimulation({
     svgRef,
@@ -506,8 +541,7 @@ export function GraphView(): React.ReactElement {
     edges: displayEdges,
     actions: pageActions,
     currentPageId: seedPageId,
-    // Off screen, a selection would dim every node and take the current page's accent.
-    selectedPageId: displayNodes.some((n) => n.id === selectedId) ? selectedId : null,
+    selectedPageId: shownSelectedId,
     layout,
   })
 
@@ -574,7 +608,8 @@ export function GraphView(): React.ReactElement {
               filters={filters}
               onFiltersChange={setFilters}
               totalCount={nodes.length}
-              filteredCount={filteredNodes.length}
+              // The filters' count, which the neighbourhood drawn is only a part of.
+              filteredCount={localActive ? undefined : filteredNodes.length}
               /* #2298 — the notice says "Showing N of M links", so N must be
                  the edge count that survives client-side dimension filtering
                  (`filteredEdges`), not the raw fetched set: with a status/
@@ -633,7 +668,8 @@ export function GraphView(): React.ReactElement {
           role="listbox"
           aria-label={t('graph.title')}
           aria-describedby="graph-keyboard-hint"
-          tabIndex={0}
+          // The nodes hold the graph's tab stop, and the zoom keys bubble up from them.
+          tabIndex={displayNodes.length === 0 ? 0 : -1}
           data-testid="graph-svg"
           // A tap on a node reaches here too, and a drag ends in no click.
           onClick={(e) => {
@@ -656,24 +692,13 @@ export function GraphView(): React.ReactElement {
          * filters hide.
          */}
         {displayNodes.length === 0 && (
-          <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-            data-testid="graph-no-matches"
-          >
-            <EmptyState
-              icon={Network}
-              message={
-                localActive
-                  ? t(seedIsTag ? 'graph.local.seedIsTag' : 'graph.local.seedHidden', {
-                      page: localSeedLabel,
-                    })
-                  : t('graph.noMatches')
-              }
-            />
-          </div>
+          <NoMatches
+            seed={localActive ? { label: localSeedLabel, isTag: seedIsTag } : null}
+            filters={filters}
+          />
         )}
         <div
-          className="absolute right-3 bottom-3 flex flex-col gap-1"
+          className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2"
           data-testid="graph-zoom-controls"
         >
           <IconButton

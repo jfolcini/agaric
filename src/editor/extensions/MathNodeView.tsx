@@ -100,7 +100,11 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
     field?.setSelectionRange(field.value.length, field.value.length)
     const containKeys = (e: KeyboardEvent) => {
       if (e.target !== inputRef.current) return
-      if ((e.key === 'Enter' && !(display && e.shiftKey)) || e.key === 'Escape') {
+      // Enter and Escape first end the word an input method is composing.
+      // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
+      const composing = e.isComposing || e.keyCode === 229
+      const closes = (e.key === 'Enter' && !(display && e.shiftKey)) || e.key === 'Escape'
+      if (closes && !composing) {
         e.preventDefault()
         // Closing may drop an empty atom instead of just hiding the
         // source field; either way return focus to the contenteditable.

@@ -30,7 +30,9 @@ export function estimatedLines(content: string, windowWidth: number): number {
       // The rule under the head is no row.
       if (!/^[|\s:-]+$/.test(line)) lines += TABLE_ROW_LINES
     } else {
-      const wrapped = Math.max(1, Math.ceil(line.length / perLine))
+      // A link shows its words, not its address.
+      const shown = line.replaceAll(/\]\([^)]*\)/g, ']').length
+      const wrapped = Math.max(1, Math.ceil(shown / perLine))
       lines += /^#{1,6} /.test(line) ? wrapped * HEADING_LINES : wrapped
     }
   }

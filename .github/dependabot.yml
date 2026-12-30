@@ -488,6 +488,13 @@ updates:
       # once those three are on zbus 6.
       - dependency-name: 'notify-rust'
         versions: ['>=4.19']
+      # Tauri, wry and tao need 0.62, and a newer one beside it ships two copies
+      # and needs our window handle converted in `tray.rs`. Drop this once Tauri
+      # moves, and move ours with it.
+      - dependency-name: 'windows'
+        update-types:
+          - 'version-update:semver-major'
+          - 'version-update:semver-minor'
 
   # Fuzz crate (#2734): security fixes only. `src-tauri/fuzz` is its own
   # workspace, and its `Cargo.lock` is meant to hold the app's versions, so the

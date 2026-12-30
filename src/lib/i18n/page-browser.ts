@@ -21,9 +21,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
 
-  // Translators: Pages view: toast after deleting a page from the list.
-  'pageBrowser.deleteSuccess': 'Moved to Trash',
-
   // Translators: Pages view errors: toasts when the list cannot load or a page cannot be deleted;
   // the create errors and "Loading spaces…" appear in the New page dialog. {{error}} = a raw
   // technical error message.

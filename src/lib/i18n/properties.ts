@@ -543,7 +543,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Settings › Properties, the menu of the other spaces that a property's "Copy to
   // another space…" opens, and its toasts. {{key}} = property key, {{space}} = space name,
-  // {{type}} = the type already defined there, an English code like "number".
+  // {{type}} = the type already defined there, its name (`pageProperty.numberType`).
   'propertiesView.copyToSpaceMenuLabel': 'Spaces to copy {{key}} to',
   'propertiesView.copiedToSpace': 'Copied {{key}} to {{space}}',
   'propertiesView.copyKeptExisting':
@@ -607,7 +607,7 @@ export const properties: Record<string, string> = {
   'propertiesView.typeChangeJoinNone': "Don't join",
 
   // Translators: Change type dialog preview and result. {{count}} = values; {{type}} = the new
-  // type, an English code like "date" (in typeChanged it may read "select · several values").
+  // type, its name (`pageProperty.dateType`).
   // The two tabs list values that don't fit / that convert. typeChangeCountsChanged is also the
   // alert of the other value dialogs when the counts changed before confirming.
   'propertiesView.typeChangeConverts_one': '{{count}} value is converted.',
@@ -636,7 +636,7 @@ export const properties: Record<string, string> = {
   'propertiesView.unfitLabel_other': "{{count}} don't fit: review the values of {{key}}",
 
   // Translators: "Values that don't fit" dialog: title, body and counts. {{key}} = property key,
-  // {{type}} = its type, an English code like "date".
+  // {{type}} = its type's name (`pageProperty.dateType`).
   'propertiesView.unfitTitle': "Values of {{key}} that don't fit",
   'propertiesView.unfitDescription':
     "These values don't fit {{key}}'s type or options, so they don't count as a {{type}}. Remove takes them off their blocks, the Trash included; Undo puts them back.",
@@ -646,7 +646,7 @@ export const properties: Record<string, string> = {
   'propertiesView.unfitInTrash_other': '{{count}} more in the Trash.',
 
   // Translators: That dialog's list: the reason shown beside each value. {{form}} = how the value
-  // is stored, an English code ("text", "number", "date", "ref", "boolean", "list");
+  // is stored, a type's name (`pageProperty.numberType`);
   // {{type}} likewise.
   // unfitNone = empty state when no such values remain.
   'propertiesView.unfitNotAnOption': 'Not one of the options',
@@ -668,8 +668,8 @@ export const properties: Record<string, string> = {
   'propertiesView.unfitRemoveFailed': "Failed to remove the values that don't fit",
   'propertiesView.unfitAddFailed': 'Failed to add the values to the options',
 
-  // Translators: "Convert…" step of that dialog: a replacement for each value. {{type}} = an
-  // English type code; per value, block counts (convertBlocks, convertInTrash, joined by ", ")
+  // Translators: "Convert…" step of that dialog: a replacement for each value. {{type}} = a
+  // type's name; per value, block counts (convertBlocks, convertInTrash, joined by ", ")
   // and a replacement field whose convertLeave choice keeps the value; then the button and toasts.
   'propertiesView.convertOpen': 'Convert…',
   'propertiesView.convertIntro':
@@ -769,7 +769,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Property create forms (Settings › Properties, add-property popover, Change type):
   // placeholder of the options box of a select, and the "several values" checkbox.
-  // severalValuesType = type badge, {{type}} = an English type code like "select".
+  // severalValuesType = type badge, {{type}} = a type's name (`pageProperty.selectType`).
   'properties.newSelectOptions': 'Options, comma-separated',
   'properties.holdsSeveralValues': 'Holds several values',
   'properties.severalValuesType': '{{type}} · several values',

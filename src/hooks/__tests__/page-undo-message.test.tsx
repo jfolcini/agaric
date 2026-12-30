@@ -150,6 +150,35 @@ describe('the message of a page undo or redo (#7599)', () => {
     expect(await axe(message)).toHaveNoViolations()
   })
 
+  it('names a deleted page by its title', async () => {
+    const { op_refs } = dispatch('delete_block', { blockId: PAGE }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+
+    expect(await undo()).toBe(true)
+    await expectMessage('Undid delete: “Getting Started”')
+    await press('Redo')
+    // Beside the open page's own word that it is in the trash.
+    await waitFor(() => {
+      const titles = messages().map((el) => el.querySelector('[data-title]')?.textContent)
+      expect(titles).toContain('Redid delete: “Getting Started”')
+    }, SOON)
+  })
+
+  it('says only that a page came back while its title is not known', async () => {
+    const { op_refs } = dispatch('delete_block', { blockId: PAGE }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+    useResolveStore.setState({ cache: new Map() })
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands(
+        { get_block: () => Promise.reject(new Error('busy')) },
+        { fallback: async (cmd, args) => dispatch(cmd, args) },
+      ),
+    )
+
+    expect(await undo()).toBe(true)
+    await expectMessage('Undid delete')
+  })
+
   it('answers a click on Redo while more is left to redo', async () => {
     await act(() => store.getState().remove(idOf('Second idea')))
     nextStep()
@@ -167,11 +196,11 @@ describe('the message of a page undo or redo (#7599)', () => {
     await act(() => store.getState().createBelow(idOf('Third idea'), 'Fourth idea'))
 
     await undo()
-    await expectMessage('Undid create block: “Fourth idea”')
+    await expectMessage('Undid new block: “Fourth idea”')
     await redo()
     await expectMessage('Redid create block: “Fourth idea”')
     await undo()
-    await expectMessage('Undid create block: “Fourth idea”')
+    await expectMessage('Undid new block: “Fourth idea”')
     await redo()
     await expectMessage('Redid create block: “Fourth idea”')
   })
@@ -198,7 +227,7 @@ describe('the message of a page undo or redo (#7599)', () => {
     await undo()
     await expectMessage('Undid edit: “typed into it”')
     await undo()
-    await expectMessage('Undid create block')
+    await expectMessage('Undid new block')
     await undo()
     await expectMessage('Undid edit: “First idea”')
   })

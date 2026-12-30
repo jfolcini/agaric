@@ -352,12 +352,12 @@ describe('PeerListItem', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(refused)
       expect(input).toHaveAttribute('aria-invalid', 'true')
       expect(input).toHaveAccessibleDescription(refused)
-      expect(screen.getByRole('dialog', { name: 'Edit peer address' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Edit device address' })).toBeInTheDocument()
       expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
       expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
       expect(onAddressUpdated).not.toHaveBeenCalled()
       expect(
-        await axe(screen.getByRole('dialog', { name: 'Edit peer address' })),
+        await axe(screen.getByRole('dialog', { name: 'Edit device address' })),
       ).toHaveNoViolations()
 
       await user.type(input, '1')
@@ -610,7 +610,7 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
-      expect(await screen.findByRole('dialog', { name: 'Edit peer address' })).toBeInTheDocument()
+      expect(await screen.findByRole('dialog', { name: 'Edit device address' })).toBeInTheDocument()
     })
 
     it('axe is clean with the address popover open', async () => {
@@ -621,7 +621,7 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
       // Wait for the portalled PopoverContent so axe runs against a settled DOM.
-      await screen.findByRole('dialog', { name: 'Edit peer address' })
+      await screen.findByRole('dialog', { name: 'Edit device address' })
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()

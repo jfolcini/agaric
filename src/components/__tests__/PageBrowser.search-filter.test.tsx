@@ -867,10 +867,10 @@ describe('PageBrowser search or create', () => {
       const { user, view } = await search('  Meeting  ')
       const row = createRow('Meeting')
       expect(row).toBeInTheDocument()
-      // It comes before the results.
+      // It comes after the results.
       expect(
         (row as HTMLElement).compareDocumentPosition(pageTitleSpan('Meeting notes') as Element),
-      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      ).toBe(Node.DOCUMENT_POSITION_PRECEDING)
       expect(await axe(view.container)).toHaveNoViolations()
 
       await user.click(row as HTMLElement)
@@ -892,29 +892,6 @@ describe('PageBrowser search or create', () => {
     await search('groceries')
     await waitFor(() => expect(pageTitleSpan('Shopping list')).toBeInTheDocument())
     expect(createRow('groceries')).not.toBeInTheDocument()
-  })
-
-  it('offers it under the results while pages are still to be read, above them after', async () => {
-    let answer: () => void = () => undefined
-    const PAGES = pageList([makePage({ id: 'P1', content: 'Meeting notes' })])
-    stubPageRowInvoke(mockedInvoke, {
-      list_pages_with_metadata: (args) =>
-        (args as { cursor: string | null }).cursor === null
-          ? { items: PAGES.items, next_cursor: 'CUR', has_more: true, total_count: 3 }
-          : new Promise((resolve) => {
-              answer = () =>
-                resolve({ items: [], next_cursor: null, has_more: false, total_count: null })
-            }),
-    })
-    await search('meeting')
-    const isBefore = () =>
-      createRow('meeting')?.compareDocumentPosition(screen.getByRole('grid')) ===
-      Node.DOCUMENT_POSITION_FOLLOWING
-    await waitFor(() => expect(createRow('meeting')).toBeInTheDocument())
-    expect(isBefore()).toBe(false)
-
-    await act(async () => answer())
-    await waitFor(() => expect(isBefore()).toBe(true))
   })
 
   it('offers no create row with an empty query', async () => {

@@ -207,7 +207,7 @@ test.describe('default journal chip @pages', () => {
     const chip = page.getByRole('group', { name: 'Filter: Exclude journal pages' })
     const daily = pageTitleLocator(page).filter({ hasText: localDateStr(new Date()) })
     await expect(chip).toBeVisible()
-    await expect(countChip(page)).toHaveText('5 matching pages')
+    await expect(countChip(page)).toHaveText('5 pages')
     await expect(daily).toHaveCount(0)
 
     await chip.getByRole('button', { name: 'Remove filter Exclude journal pages' }).click()
@@ -228,7 +228,7 @@ test.describe('browser offline event @pages', () => {
     await waitForBoot(page)
     await page.evaluate(() => window.dispatchEvent(new Event('offline')))
     await openPagesView(page)
-    await expect(countChip(page)).toHaveText('5 matching pages')
+    await expect(countChip(page)).toHaveText('5 pages')
     await expect(pageTitleLocator(page)).toHaveCount(5)
   })
 })

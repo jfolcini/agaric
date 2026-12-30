@@ -2053,8 +2053,8 @@ describe('PageHeader breadcrumb', () => {
     expect(nav.textContent ?? '').not.toContain('/')
   })
 
-  it('does not show breadcrumb for flat page title', () => {
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="Simple Page" />)
+  it.each(['Simple Page', 'https://example.com'])('does not show one for %s', (title) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title={title} />)
 
     expect(screen.queryByRole('navigation', { name: /page breadcrumb/i })).not.toBeInTheDocument()
   })
@@ -2293,7 +2293,7 @@ describe('PageHeader kebab menu (#639)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
-    expect(await screen.findByText(/Delete page/i)).toBeInTheDocument()
+    expect(await screen.findByText(/^Move to Trash$/)).toBeInTheDocument()
   })
 })
 
@@ -2839,7 +2839,7 @@ describe('PageHeader error paths', () => {
 
     // Open kebab, click "Delete page" to open confirmation dialog
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Delete page/i))
+    await user.click(await screen.findByText(/^Move to Trash$/))
 
     // Confirm in the alert dialog
     const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
@@ -3668,7 +3668,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
     expect(screen.getByRole('button', { name: /bookmark this page/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^delete page$/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Move to Trash$/ })).toBeNull()
   })
 
   it('the menu item opens the confirm dialog (one dialog only)', async () => {
@@ -3676,7 +3676,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
 
     const headings = await screen.findAllByRole('heading', { name: 'Move “My Page” to the Trash?' })
     expect(headings).toHaveLength(1)
@@ -3688,7 +3688,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     await user.click(await screen.findByRole('button', { name: /^cancel$/i }))
 
     await waitFor(() => {
@@ -3719,7 +3719,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
@@ -3762,7 +3762,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
       renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-      await choosePageAction(user, /^delete page$/i)
+      await choosePageAction(user, /^Move to Trash$/)
       await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
       await waitFor(() => {
@@ -3800,7 +3800,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
     const user = userEvent.setup()
     render(headerFor(PAGE, 'Projects'))
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     // Soft-deleted (in the trash), not purged, and gone from every active read.
@@ -3856,7 +3856,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
     expect(await screen.findByText('work')).toBeInTheDocument()
 
     rerender(headerFor(SEED_IDS.TAG_IDEA, 'idea'))
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => {
       expect(blocks.get(SEED_IDS.TAG_IDEA)?.['deleted_at']).toBeTruthy()

@@ -8,9 +8,11 @@
 
 export const graph: Record<string, string> = {
   // Translators: Graph view (page-relationship graph): empty states and error messages;
+  // onlyJournal: every page is a journal day, which the graph leaves out by default;
   // tagsLoadFailed is a toast about the tags offered by the tag filter.
   'graph.noPages': 'No pages to visualize',
   'graph.noMatches': 'No pages match the current filters',
+  'graph.onlyJournal': 'No pages outside the journal yet',
   'graph.loadFailed': 'Failed to load graph data',
   'graph.tagsLoadFailed': 'Failed to load tags for the filter',
 

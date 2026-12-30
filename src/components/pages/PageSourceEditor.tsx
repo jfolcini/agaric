@@ -313,10 +313,6 @@ export function PageSourceEditor({
   const diffText = diffedText ?? opened?.initial.text ?? ''
   const diff = useMemo(() => diffLines(pageText, diffText), [pageText, diffText])
   const unchanged = opened === null || shown === null || sameLines(shown, opened.page)
-  const saveLabel =
-    unchanged || diff.hunks.length === 0
-      ? t('action.save')
-      : t('pageSource.saveChanges', { count: diff.hunks.length })
 
   const showConflict = async (): Promise<void> => {
     try {
@@ -615,7 +611,9 @@ export function PageSourceEditor({
                 {t('action.cancel')}
               </Button>
               <Button onClick={handleSave} loading={saving} disabled={unchanged}>
-                {saveLabel}
+                {unchanged || diff.hunks.length === 0
+                  ? t('action.save')
+                  : t('pageSource.saveChanges', { count: diff.hunks.length })}
               </Button>
             </>
           )}

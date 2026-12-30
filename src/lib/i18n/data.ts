@@ -180,6 +180,8 @@ export const data: Record<string, string> = {
   // property definitions and the titles its file names cannot spell.
   'data.importSpaceFileFailed': 'The export’s .agaric/space.json could not be restored: {{reason}}',
   'data.importTimeDropped': '{{name}}: “{{line}}” was read as a day, without its time.',
+  'data.importNameKeptAsText':
+    '{{name}}: “{{line}}” was kept as text: no property can have that name.',
   'data.importOldEncoding':
     '{{name}} is not UTF-8. It was read as an older Windows text file: check its accented letters.',
   'data.importBrokenLetters': 'Some letters of {{name}} could not be read, and show as \uFFFD.',
@@ -339,14 +341,37 @@ export const data: Record<string, string> = {
   'data.mirrorAdoptChangesHeading_other':
     '{{count}} files have lines Agaric writes in its own form once their block is changed',
   'data.mirrorAdoptNoChanges': 'Agaric reads every note as it is written.',
-  'data.mirrorAdoptLeftAloneHeading_one': '{{count}} file left alone: no note Agaric imported',
-  'data.mirrorAdoptLeftAloneHeading_other': '{{count}} files left alone: no notes Agaric imported',
+  'data.mirrorAdoptLeftAloneHeading_one':
+    '{{count}} file left alone: no note Agaric imported, or not UTF-8',
+  'data.mirrorAdoptLeftAloneHeading_other':
+    '{{count}} files left alone: no notes Agaric imported, or not UTF-8',
   'data.mirrorAdopted': 'Agaric keeps “{{name}}” in step with its space.',
 
   // Translators: Markdown mirror: error toast, and a status line when the mirror stopped;
   // {{reason}} = the error message.
   'data.mirrorFailed': 'The mirror folder was not changed: {{reason}}',
   'data.mirrorPaused': 'Paused: {{reason}}',
+  // Translators: why the mirror is paused, as {{reason}} above. {{folder}} = the folder's path,
+  // {{error}} = the error message; the Adopted ones are for a folder of notes opened in place.
+  'data.mirrorPausedByFolderMissing': 'the folder {{folder}} is missing',
+  'data.mirrorPausedByOtherDevice':
+    "the folder's .agaric-mirror marker names another device: two devices cannot mirror to one folder, so choose an empty folder for this device",
+  'data.mirrorPausedByMarkerMissing':
+    "the folder has no .agaric-mirror marker, so it may no longer be this device's mirror: put the file back if it was deleted by mistake, or choose an empty folder",
+  'data.mirrorPausedByMarkerUnreadable': "the folder's marker cannot be read: {{error}}",
+  'data.mirrorPausedByEmptied':
+    'the folder {{folder}} is empty; choose it again to write every page there',
+  'data.mirrorPausedByEmptiedAdopted':
+    'the folder {{folder}} is empty; put its files back, or turn the mirror off',
+  'data.mirrorPausedByRestored':
+    'a daily snapshot was restored, and files in the folder may be newer than the notes; sync with your paired devices, then choose the folder again to resume. Reading changes back was turned off',
+  'data.mirrorPausedByRestoredAdopted':
+    'a daily snapshot was restored, and files in the folder may be newer than the notes; sync with your paired devices, then turn the mirror off, which leaves every file as it is, and open the folder of notes again, which imports it into a new space',
+  'data.mirrorPausedByBehind':
+    "the vault is older than the folder, as after a restore from a backup or a new start; choose the folder again to write this vault's pages there, which removes no file and writes over none, or choose another folder",
+  'data.mirrorPausedByBehindAdopted':
+    'the vault is older than the folder, as after a restore from a backup or a new start; turn the mirror off, which leaves every file as it is, and open the folder of notes again, which imports it into a new space',
+  'data.mirrorPausedByNotStarted': 'the mirror could not start: {{error}}',
   'data.mirrorPausedFolderMissing': 'The Markdown mirror is paused: its folder is missing',
   'data.mirrorPausedNotice': 'The Markdown mirror is paused',
 

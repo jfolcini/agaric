@@ -8,10 +8,11 @@ Search takes focus when you open the view with a mouse or trackpad, never on a t
 Search looks through every page, loading the rest of the list while it finds few or none.
 In the search box `Enter` opens the first page found, or the New page dialog with the name typed when no page matches, and `↑` / `↓` choose another page while the typing goes on.
 If a part of the list fails to load, an error card offers *Retry*.
-While the search text names no page, a **Create page "…"** row above the results opens the New page dialog with that title; while a long list is still being read the row stands below them.
+While the search text names no page, a **Create page "…"** row after the results, or in their place when there are none, opens the New page dialog with that title.
 A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.
 
 - **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
+  The `//` of an address is no folder: a page titled `https://example.com` is one row, and one file in an export and in the Markdown mirror.
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
@@ -21,18 +22,21 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
   Every sort orders all the pages in the space, not just the loaded ones.
   Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
+  Sorted by *Created*, each row says how long ago its page was made instead of last edited.
 - **Filter chips** narrow the list.
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
   On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
+  With the arrow keys on a page, `Space` selects it. `Shift`+click selects from the page picked last to the one clicked, and a second one shortens or turns that range.
+  While pages are selected, a tap on a touch screen picks a page instead of opening it.
   *Select all* takes every page the list has, those further down that are not loaded yet too, but not the pages in a closed folder. `Escape`, or Back on Android, ends the selection.
   The bar that appears at the foot of the view moves no row; it trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it and goes on in the text, and leaving the title or the page saves it too; `Esc` takes back what was typed.
   *Rename* in the menu opens with the page's own name selected, without its folder, so typing replaces it.
-  A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it; `Esc` gives the old one back.
+  A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it, in the menu's *Rename* too; `Esc` gives the old one back.
   When it failed for another reason than the title, the message offers *Retry*.
   A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
-  What you paste into a title becomes one line of plain text.
+  What you paste or drop into a title becomes one line of plain text.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
@@ -41,6 +45,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   One `Ctrl+Z` on the renamed page puts all the titles back; past 200 pages, a second one does the rest.
 - **Bookmarks**: bookmarked pages appear in a separate flat list above the others.
   A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
+  Removing one there, by its icon or its right-click menu, offers Undo.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
 
 To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing, below any view the search names.

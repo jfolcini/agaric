@@ -30,7 +30,8 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.inlineCode.title': 'Inline-Code',
   'markdownReference.inlineCode.description': 'Zeigt den Text als Code, genau wie eingegeben.',
   'markdownReference.lineBreak.title': 'Zeilenumbruch',
-  'markdownReference.lineBreak.description': 'Shift+Enter beginnt eine neue Zeile im selben Block.',
+  'markdownReference.lineBreak.description':
+    'Umschalt+Eingabe beginnt eine neue Zeile im selben Block.',
   'markdownReference.escape.title': 'Maskierung',
   'markdownReference.escape.description':
     'Im Modus "Als Markdown bearbeiten" bleibt ein Symbol mit vorangestelltem Backslash normaler Text.',
@@ -65,7 +66,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.divider.description': 'Zeichnet eine waagerechte Linie.',
   'markdownReference.query.title': 'Abfrage',
   'markdownReference.query.description':
-    'Listet die Blöcke mit dem Tag project oder einem Tag, das mit project beginnt. Die Abfrage muss der einzige Text in ihrem Block sein.',
+    'Listet die Blöcke mit dem Tag project oder einem Tag darunter. Die Abfrage muss der einzige Text in ihrem Block sein.',
 
   'markdownReference.link.title': 'Link',
   'markdownReference.link.description': 'Verknüpft den Text mit einer Webadresse.',

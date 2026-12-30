@@ -195,7 +195,7 @@ describe('HistoryView', () => {
     render(<HistoryView />)
 
     const checkbox = await screen.findByRole('checkbox', {
-      name: /Select operation Edit #1/,
+      name: /Select change Edit #1/,
     })
     expect(checkbox).not.toBeChecked()
 
@@ -326,7 +326,7 @@ describe('HistoryView', () => {
     // Press space to toggle
     await user.keyboard(' ')
 
-    const checkbox = screen.getByRole('checkbox', { name: /Select operation Edit #1/ })
+    const checkbox = screen.getByRole('checkbox', { name: /Select change Edit #1/ })
     expect(checkbox).toBeChecked()
 
     // Press space again to untoggle
@@ -563,7 +563,7 @@ describe('HistoryView', () => {
     })
 
     // Change filter to 'edit_block'
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'edit_block')
 
     await waitFor(() => {
@@ -592,7 +592,7 @@ describe('HistoryView', () => {
     })
 
     render(<HistoryView />)
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
 
     await user.selectOptions(select, 'edit_block')
     await waitFor(() => expect(callsByFilter['edit_block']).toBe(1))
@@ -903,7 +903,7 @@ describe('HistoryView', () => {
     expect(mockedInvoke).toHaveBeenCalledTimes(1)
 
     // Selection should be preserved
-    const checkbox = screen.getByRole('checkbox', { name: /Select operation Edit #1/ })
+    const checkbox = screen.getByRole('checkbox', { name: /Select change Edit #1/ })
     expect(checkbox).toBeChecked()
     expect(screen.getByText(t('batch.selectedCount', { count: 1 }))).toBeInTheDocument()
   })
@@ -1187,7 +1187,7 @@ describe('HistoryView', () => {
     expect(items[1]).toHaveClass('list-cursor')
 
     // Change op type filter — this triggers a reset
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'edit_block')
 
     // After filter change, entries reload and focus resets to first item (auto-focus)
@@ -1219,7 +1219,7 @@ describe('HistoryView', () => {
     expect(screen.getByTestId('history-item-0')).toHaveClass('list-cursor')
 
     // Change filter — resets focusedIndex to -1
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'edit_block')
 
     // Wait for reload
@@ -1773,7 +1773,7 @@ describe('HistoryView screen reader announcements', () => {
     await user.click(screen.getByRole('button', { name: /^Revert$/ }))
 
     await waitFor(() => {
-      expect(mockedAnnounce).toHaveBeenCalledWith('2 operations reverted')
+      expect(mockedAnnounce).toHaveBeenCalledWith('2 changes undone')
     })
   })
 

@@ -176,7 +176,7 @@ describe('HistoryRestoreDialog', () => {
 
   // `history.restoreSuccess`/`history.restoreSkipped` interpolated
   // {{count}} with no _one/_other plural forms, so a 1-op restore showed
-  // "1 operations reverted successfully" / "1 non-reversible operations
+  // "1 changes undone" / "1 non-reversible operations
   // were skipped".
   it('uses singular wording when exactly 1 operation is reverted and 1 is skipped', async () => {
     const user = userEvent.setup()
@@ -191,13 +191,11 @@ describe('HistoryRestoreDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Go back' }))
     await waitFor(() => {
-      expect(mockNotify.undo).toHaveBeenCalledWith(
-        '1 operation reverted successfully',
-        expect.any(Function),
-        { kind: 'success' },
-      )
+      expect(mockNotify.undo).toHaveBeenCalledWith('1 change undone', expect.any(Function), {
+        kind: 'success',
+      })
     })
-    expect(mockNotify.warning).toHaveBeenCalledWith('1 non-reversible operation was skipped')
+    expect(mockNotify.warning).toHaveBeenCalledWith('1 change that cannot be undone was skipped')
   })
 
   // #1270 error-path: a rejected restore IPC must surface a toast, not be

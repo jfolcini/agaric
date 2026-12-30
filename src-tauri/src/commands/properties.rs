@@ -1542,18 +1542,16 @@ pub(crate) fn validate_property_def_shape(
     refuse_builtin_definition_write(key)?;
     // Validate key: non-empty, max 64 chars, alphanumeric + underscore + hyphen
     if key.is_empty() || key.len() > 64 {
-        return Err(AppError::validation_coded(
-            ValidationCode::InvalidPropertyName,
-            "property definition key must be 1-64 characters",
+        return Err(AppError::validation(
+            "property definition key must be 1-64 characters".into(),
         ));
     }
     if !key
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     {
-        return Err(AppError::validation_coded(
-            ValidationCode::InvalidPropertyName,
-            "property definition key must contain only alphanumeric, underscore, or hyphen characters",
+        return Err(AppError::validation(
+            "property definition key must contain only alphanumeric, underscore, or hyphen characters".into(),
         ));
     }
     // Validate value_type

@@ -123,7 +123,7 @@ describe('HistoryRevertDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: /Revert/i }))
     await waitFor(() => {
-      expect(mockNotify.error).toHaveBeenCalledWith('Failed to revert operations')
+      expect(mockNotify.error).toHaveBeenCalledWith('Failed to revert the changes')
     })
     expect(mockAnnounce).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()

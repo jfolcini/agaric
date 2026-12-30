@@ -91,6 +91,8 @@ export const data: Record<string, string> = {
   'data.importSpaceFileFailed':
     'No se ha podido restaurar el archivo .agaric/space.json de la exportación: {{reason}}',
   'data.importTimeDropped': '{{name}}: “{{line}}” se ha leído como un día, sin la hora.',
+  'data.importNameKeptAsText':
+    '{{name}}: “{{line}}” se ha quedado como texto: ninguna propiedad puede llamarse así.',
   'data.importOldEncoding':
     '{{name}} no es UTF-8. Se ha leído como un archivo de texto antiguo de Windows: comprueba sus acentos.',
   'data.importBrokenLetters':
@@ -192,12 +194,32 @@ export const data: Record<string, string> = {
     '{{count}} archivos tienen líneas que Agaric escribe con su propio formato cuando cambia su bloque',
   'data.mirrorAdoptNoChanges': 'Agaric lee cada nota tal como está escrita.',
   'data.mirrorAdoptLeftAloneHeading_one':
-    '{{count}} archivo sin tocar: no es una nota que Agaric haya importado',
+    '{{count}} archivo sin tocar: no es una nota que Agaric haya importado, o no está en UTF-8',
   'data.mirrorAdoptLeftAloneHeading_other':
-    '{{count}} archivos sin tocar: no son notas que Agaric haya importado',
+    '{{count}} archivos sin tocar: no son notas que Agaric haya importado, o no están en UTF-8',
   'data.mirrorAdopted': 'Agaric mantiene «{{name}}» al día con su espacio.',
   'data.mirrorFailed': 'No se ha cambiado la carpeta del espejo: {{reason}}',
   'data.mirrorPaused': 'En pausa: {{reason}}',
+  'data.mirrorPausedByFolderMissing': 'falta la carpeta {{folder}}',
+  'data.mirrorPausedByOtherDevice':
+    'el archivo .agaric-mirror de la carpeta nombra otro dispositivo: dos dispositivos no pueden usar la misma carpeta de espejo, así que elige una carpeta vacía para este',
+  'data.mirrorPausedByMarkerMissing':
+    'la carpeta no tiene el archivo .agaric-mirror, así que quizá ya no sea el espejo de este dispositivo: vuelve a ponerlo si se borró por error, o elige una carpeta vacía',
+  'data.mirrorPausedByMarkerUnreadable':
+    'no se puede leer el archivo .agaric-mirror de la carpeta: {{error}}',
+  'data.mirrorPausedByEmptied':
+    'la carpeta {{folder}} está vacía; vuelve a elegirla para escribir en ella todas las páginas',
+  'data.mirrorPausedByEmptiedAdopted':
+    'la carpeta {{folder}} está vacía; vuelve a poner sus archivos o desactiva el espejo',
+  'data.mirrorPausedByRestored':
+    'se restauró una instantánea diaria, y puede haber archivos en la carpeta más recientes que las notas; sincroniza con tus dispositivos emparejados y vuelve a elegir la carpeta para continuar. La lectura de los cambios se desactivó',
+  'data.mirrorPausedByRestoredAdopted':
+    'se restauró una instantánea diaria, y puede haber archivos en la carpeta más recientes que las notas; sincroniza con tus dispositivos emparejados, desactiva el espejo, lo que deja cada archivo como está, y vuelve a abrir la carpeta de notas, lo que la importa a un espacio nuevo',
+  'data.mirrorPausedByBehind':
+    'las notas son más antiguas que la carpeta, como tras restaurar una copia de seguridad o empezar de nuevo; vuelve a elegir la carpeta para escribir en ella las páginas, sin quitar ni sobrescribir ningún archivo, o elige otra',
+  'data.mirrorPausedByBehindAdopted':
+    'las notas son más antiguas que la carpeta, como tras restaurar una copia de seguridad o empezar de nuevo; desactiva el espejo, lo que deja cada archivo como está, y vuelve a abrir la carpeta de notas, lo que la importa a un espacio nuevo',
+  'data.mirrorPausedByNotStarted': 'el espejo no se ha podido iniciar: {{error}}',
   'data.mirrorPausedFolderMissing': 'El espejo Markdown está en pausa: falta su carpeta',
   'data.mirrorPausedNotice': 'El espejo Markdown está en pausa',
   'data.mirrorDivergedHeading': 'Cambiado fuera de Agaric; aún no se ha leído',

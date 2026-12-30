@@ -78,7 +78,7 @@
       "returns": []
     },
     {
-      "code": "InvalidPropertyName",
+      "code": null,
       "error": "validation",
       "name": "create_def_bad_key_rejects",
       "returns": []
@@ -252,7 +252,6 @@
       },
       "command": "create_property_def",
       "comment": "validate_property_def_shape refuses a key outside [alphanumeric _ -].",
-      "expect_code": "InvalidPropertyName",
       "expect_error": "validation",
       "name": "create_def_bad_key_rejects",
       "via": "command"

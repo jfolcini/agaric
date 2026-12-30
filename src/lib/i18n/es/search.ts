@@ -318,7 +318,7 @@ export const search: Record<string, string> = {
     'Entre comillas también se encuentran palabras de una o dos letras: <mono>"plan B"</mono>.',
   'search.help.boolean.regexNote': 'No funcionan con Regex activado: entonces todo es el patrón.',
   'search.help.tips.recall':
-    '<strong>Recupera consultas recientes con</strong> <kbd>↑</kbd> / <kbd>↓</kbd> cuando el campo está vacío; <kbd>Delete</kbd> quita del historial la consulta recuperada.',
+    '<strong>Recupera consultas recientes con</strong> <kbd>↑</kbd> / <kbd>↓</kbd> cuando el campo está vacío; <kbd>Supr</kbd> quita del historial la consulta recuperada.',
   'search.help.tips.dedupe': 'Repetir una búsqueda la mueve al principio.',
   'search.help.tips.perSpace': 'Cada espacio recuerda sus propias búsquedas.',
   'search.help.tips.dropdown':

@@ -77,14 +77,12 @@ const BASE: {
   sortOption: SortOption
   wireFilters: FilterPrimitive[]
   wireFiltersKey: string
-  searching: boolean
 } = {
   currentSpaceId: 'SPACE_A',
   spaceIsReady: true,
   sortOption: 'created',
   wireFilters: [],
   wireFiltersKey: '[]',
-  searching: false,
 }
 
 beforeEach(() => {
@@ -115,20 +113,12 @@ describe('usePageBrowserData', () => {
     expect(result.current.allLoaded).toBe(true)
   })
 
-  it('asks for 50 pages at a time, and for 100 while the search field holds text', async () => {
-    mockedList.mockResolvedValue(resp([page('A')], { cursor: 'CUR', hasMore: true, total: 900 }))
-    const { result, rerender } = renderHook(usePageBrowserData, { initialProps: BASE })
+  it('asks for the most pages one call gives', async () => {
+    mockedList.mockResolvedValue(resp([page('A')], { cursor: null, hasMore: false, total: 1 }))
+    const { result } = renderHook(usePageBrowserData, { initialProps: BASE })
     await waitFor(() => expect(result.current.pages).toHaveLength(1))
 
-    rerender({ ...BASE, searching: true })
-    await act(async () => result.current.loadMore())
-    await waitFor(() => expect(result.current.pages).toHaveLength(2))
-
-    // Typing alone reads nothing again: the pages at hand are searched at once.
-    expect(mockedList.mock.calls.map(([, cursor, limit]) => [cursor, limit])).toEqual([
-      [null, 50],
-      ['CUR', 100],
-    ])
+    expect(mockedList.mock.calls.map(([, , limit]) => limit)).toEqual([100])
   })
 
   it('retries the IPC without a cursor on a RequiresRefresh-coded validation error', async () => {

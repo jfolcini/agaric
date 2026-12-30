@@ -570,7 +570,19 @@ export function createReducers({
         const turn = inTurn([savesOf(removedIds)])
         if (turn) await turn
         // Released before the rollback, which may load.
-        const resp = await retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
+        const deleted = () => retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
+        const madeBy = options?.madeBy
+        const unmade = madeBy
+          ? commands
+              .undoOps(madeBy.toReversed())
+              .then(unwrap)
+              .then(() => ({ op_refs: [], affected_page_ids: [] }))
+              .catch((err: unknown) => {
+                logger.warn('page-blocks', 'Block not unmade, deleting it', { blockId }, err)
+                return deleted()
+              })
+          : deleted()
+        const resp = await unmade
           .catch((err: unknown) => {
             // An undo that crossed this delete took the block first: nothing is left to delete, or
             // to undo. The one other such refusal is of a space, which no page holds.

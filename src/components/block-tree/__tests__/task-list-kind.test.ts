@@ -310,9 +310,7 @@ describe('typed list kinds', () => {
     act(() => result.current(style))
   }
   const typedCheckbox = (id: string, state: 'TODO' | 'DOING') => {
-    const { result } = renderHook(() =>
-      useCheckboxSyntax({ focusedBlockId: id, rootParentId: 'PAGE_1', pageStore, t }),
-    )
+    const { result } = renderHook(() => useCheckboxSyntax({ focusedBlockId: id, pageStore, t }))
     act(() => result.current(state))
   }
   const committedCheckbox = (id: string) =>
