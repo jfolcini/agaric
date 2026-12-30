@@ -150,6 +150,20 @@ describe('the message of a page undo or redo (#7599)', () => {
     expect(await axe(message)).toHaveNoViolations()
   })
 
+  it('names a deleted page by its title', async () => {
+    const { op_refs } = dispatch('delete_block', { blockId: PAGE }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+
+    expect(await undo()).toBe(true)
+    await expectMessage('Undid delete: “Getting Started”')
+    await press('Redo')
+    // Beside the open page's own word that it is in the trash.
+    await waitFor(() => {
+      const titles = messages().map((el) => el.querySelector('[data-title]')?.textContent)
+      expect(titles).toContain('Redid delete: “Getting Started”')
+    }, SOON)
+  })
+
   it('answers a click on Redo while more is left to redo', async () => {
     await act(() => store.getState().remove(idOf('Second idea')))
     nextStep()
