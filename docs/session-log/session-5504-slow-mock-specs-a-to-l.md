@@ -1,4 +1,4 @@
-# Session 5502 — mock browser specs a to l that took too long
+# Session 5504 — mock browser specs a to l that took too long
 
 The maintainer asked for every slow browser test to be made faster. A test is slow past six seconds, measured alone on a quiet machine. This share is the mock lane's specs whose names begin with a to l.
 
