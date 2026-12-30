@@ -87,10 +87,10 @@ frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	30	1	this.id = blockId
 frontend	src/editor/page-mode/page-tasks.ts	UpdateOperator	41	1	this.contentDOM.id = `page-block-text-${nextTextId++}`
 # page-tasks: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	7	1	name: 'pageTaskKeys',
-# page-tasks: `true`, `>=` and the array: a block with no attachments has none for the ids to leave out, so the test only saves reading its text; the `false` and `<=` arms share these keys and are killed by 'a picture in the text has no copy under it, until the text no longer draws it'
-frontend	src/editor/page-mode/page-tasks.ts	ConditionalExpression	15	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
-frontend	src/editor/page-mode/page-tasks.ts	EqualityOperator	15	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
-frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	82	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
+# page-tasks: `true`, `>=` and the array: with no attachments no picture is listed under the text to leave out, and the backend deletes only the block's own, so the test only saves reading its text; the `false` and `<=` arms share these keys and are killed by 'a picture in the text has no copy under it, nor once it is taken out of the text'
+frontend	src/editor/page-mode/page-tasks.ts	ConditionalExpression	1	1	attachments.length > 0
+frontend	src/editor/page-mode/page-tasks.ts	EqualityOperator	1	1	attachments.length > 0
+frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	3	1	: [],
 frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',
 # #5962 page-save: `start <= shorter` steps past `shorter` only when both texts end there, equal, and losesText is false either way; the `>=` variant shares this key and is killed
 # agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
@@ -1000,3 +1000,5 @@ frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	38	1	if (!onBlock &&
 # #8031 page-keys: a key named by the mutant's text is one no keyboard sends
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
+# 30 December, meeting-dialog: add_meeting names every page it makes (the title, or its default, and the day), so its content is never null; the fallback only types it
+frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
