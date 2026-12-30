@@ -32,6 +32,7 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { droppedPageId } from '@/lib/page-drag'
+import { useResolveStore } from '@/stores/resolve'
 
 export interface BlockLinkOptions {
   /** Resolve a block/page ULID to its display title. Falls back to truncated ULID. */
@@ -137,6 +138,8 @@ export const BlockLink = Node.create<BlockLinkOptions>({
       // Its own direction, so its title does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
+      let currentLabel: string | null = null
+      let currentTitle = ''
       // An attribute that `index.css` draws, as on the static link: not text,
       // so it is neither copied nor found.
       const showIcon = (icon: string | undefined) => {
@@ -178,17 +181,18 @@ export const BlockLink = Node.create<BlockLinkOptions>({
           unwatchIcon = watchPageIcon(blockId, showIcon)
         }
         currentId = blockId
+        currentLabel = label
+        currentTitle = options.resolveTitle(blockId)
         if (isBroken(blockId)) {
           renderBroken(blockId, label)
           return
         }
         brokenChip?.destroy()
         brokenChip = null
-        const title = options.resolveTitle(blockId)
         // A label stands in for the title, which the tooltip
         // then keeps reachable: shortened text, the native title's second
         // sanctioned case; a chip showing its full title carries none.
-        dom.textContent = label ?? title
+        dom.textContent = label ?? currentTitle
         dom.className = 'block-link-chip cursor-pointer'
         dom.setAttribute('data-type', 'block-link')
         dom.setAttribute('data-id', blockId)
@@ -198,11 +202,16 @@ export const BlockLink = Node.create<BlockLinkOptions>({
           dom.removeAttribute('title')
         } else {
           dom.setAttribute('data-label', label)
-          dom.setAttribute('title', title)
+          dom.setAttribute('title', currentTitle)
         }
       }
 
       render(currentId, (node.attrs['label'] as string | null) ?? null)
+
+      // The block can be open while the page it links to gets another name.
+      const unwatchTitle = useResolveStore.subscribe(() => {
+        if (options.resolveTitle(currentId) !== currentTitle) render(currentId, currentLabel)
+      })
 
       const clickHandler = (e: MouseEvent) => {
         if (brokenChip !== null) return
@@ -229,6 +238,7 @@ export const BlockLink = Node.create<BlockLinkOptions>({
           dom.removeEventListener('click', clickHandler)
           brokenChip?.destroy()
           unwatchIcon()
+          unwatchTitle()
         },
       }
     }

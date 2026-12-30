@@ -54,7 +54,6 @@ import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import type { QuickCapturePrefill } from '@/hooks/useAppDialogs'
 import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -115,7 +114,7 @@ export function QuickCaptureDialog({
     }
     // A new `prefill` is a new request to type, also while the dialog is open.
   }, [open, prefill])
-  useFocusOnClose(open, useReturnFocus(open))
+  useFocusOnClose(open)
 
   useEffect(() => {
     if (prefill === null) return

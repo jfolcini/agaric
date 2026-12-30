@@ -30,6 +30,7 @@ import { PageTitleIcon } from '@/components/pages/PageTitleIcon'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { useBlockTags } from '@/hooks/useBlockTags'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { usePageAliases } from '@/hooks/usePageAliases'
@@ -47,6 +48,7 @@ import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
 import { cleanPath } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
@@ -84,6 +86,8 @@ export interface PageHeaderProps {
   canvasView?: EditModeSwitchProps['canvas']
   /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
   onToggleCanvas?: (() => void) | undefined
+  /** Puts the caret in the page's text, at its start; false where there is none to write in. */
+  onWriteInText?: (() => boolean) | undefined
 }
 
 /** A title typed in the header, for the page and space it was typed in. */
@@ -99,14 +103,6 @@ interface TitleDraft {
   refused?: 'entered' | 'left'
 }
 
-/** Focus `title` with the caret behind its text. */
-function focusEndOf(title: HTMLElement): void {
-  title.focus()
-  const selection = window.getSelection()
-  selection?.selectAllChildren(title)
-  selection?.collapseToEnd()
-}
-
 export function PageHeader({
   pageId,
   title,
@@ -117,6 +113,7 @@ export function PageHeader({
   editModeBlocked,
   canvasView,
   onToggleCanvas,
+  onWriteInText,
 }: PageHeaderProps) {
   const { t } = useTranslation()
   const ownKebabRef = useRef<HTMLButtonElement>(null)
@@ -534,29 +531,31 @@ export function PageHeader({
 
   // Saves the typed title to the page it was typed for, then drops it, so an
   // empty or unchanged one gives way to the page's title. One that could not be
-  // saved stays in the field while its page is shown.
+  // saved stays in the field while its page is shown. Resolves to whether none had to stay.
   const saveTitle = useCallback(
-    async (by: 'entered' | 'left'): Promise<void> => {
-      const save = async (typed: TitleDraft): Promise<void> => {
+    async (by: 'entered' | 'left'): Promise<boolean> => {
+      const save = async (typed: TitleDraft): Promise<boolean> => {
         const newTitle = cleanPath(typed.text)
         let kept: TitleDraft | null = null
         try {
-          if (!newTitle || newTitle === typed.savedTitle) return
+          if (!newTitle || newTitle === typed.savedTitle) return true
           const done = await savePageTitle(typed.pageId, typed.savedTitle, newTitle, typed.spaceId)
           notify.success(t('pageHeader.pageRenamed'))
           void renameNested(done)
+          return true
         } catch (err) {
           logger.error('PageHeader', 'Failed to rename page', { pageId: typed.pageId }, err)
           const refused: TitleDraft = { ...typed, renderedTitle: typed.text, refused: by }
           notifyRenameFailure(err, t, () => void save(refused))
           kept = refused
+          return false
         } finally {
           setDraft((shown) => (shown === typed ? kept : shown))
         }
       }
       const typed = unsavedTitleRef.current
       unsavedTitleRef.current = null
-      if (typed !== null) await save(typed)
+      return typed === null || (await save(typed))
     },
     [t],
   )
@@ -575,23 +574,35 @@ export function PageHeader({
 
   const enteredRef = useRef(false)
   const handleTitleBlur = useCallback(() => {
-    void saveTitle(enteredRef.current ? 'entered' : 'left')
-  }, [saveTitle])
+    if (!enteredRef.current) {
+      void saveTitle('left')
+      return
+    }
+    // Whoever goes on writing does not wait for the save.
+    const typeAhead = startTypeAhead()
+    typeAhead.handOver()
+    void saveTitle('entered').then((saved) => {
+      if (!saved || !focusIsFree() || !onWriteInText?.()) typeAhead.drop()
+    })
+  }, [saveTitle, onWriteInText])
 
-  const handleTitleKeyDown = (e: React.KeyboardEvent) => {
+  const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
-    if (e.key === 'Enter') {
+    const plainKey = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+    const down = e.key === 'ArrowDown' && plainKey && onWriteInText !== undefined
+    if (e.key === 'Enter' || (down && onLastLine(e.currentTarget))) {
       e.preventDefault()
       // The one that could not be saved, once more.
       if (typedTitle?.refused) unsavedTitleRef.current = typedTitle
       enteredRef.current = true
-      ;(e.target as HTMLElement).blur()
+      e.currentTarget.blur()
       enteredRef.current = false
-    } else if (e.key === 'Escape' && typedTitle && typedTitle.renderedTitle !== title) {
-      // Only a refused title, changed since or not, is rendered for another one.
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
       unsavedTitleRef.current = null
       setDraft(null)
+      e.currentTarget.blur()
     }
   }
 

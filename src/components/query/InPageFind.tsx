@@ -60,9 +60,8 @@ import { SearchToggleRow } from '@/components/search/SearchToggleRow'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
 import { useBlockFindVersion } from '@/hooks/useBlockFindVersion'
-import { giveFocusTo } from '@/hooks/useFocusOnClose'
+import { rememberFocus, type RememberedFocus } from '@/hooks/useReturnFocus'
 import {
   type BlockFindMatch,
   blockFindText,
@@ -214,9 +213,8 @@ export function InPageFind({
   // Active walker handle — abort when the user types again before the
   // previous walk completes.
   const walkerRef = useRef<WalkerHandle | null>(null)
-  // What had the focus when the toolbar opened, for a close without a match:
-  // the element, and the block being edited, which the toolbar's focus closes.
-  const returnFocusRef = useRef<{ element: Element | null; reopen: ReopenHeldCaret | null }>(null)
+  // What had the focus when the toolbar opened, for a close without a match.
+  const returnFocusRef = useRef<RememberedFocus>(null)
   // Where a new query starts to look: the place find was opened from, then the
   // last match stepped to.
   const startRef = useRef<FindStart | null>(null)
@@ -280,6 +278,7 @@ export function InPageFind({
   // browser's native Ctrl+F snap.
   useLayoutEffect(() => {
     if (!open) {
+      returnFocusRef.current?.letGo()
       returnFocusRef.current = null
       startRef.current = null
       return
@@ -288,7 +287,9 @@ export function InPageFind({
     // Asked again from the toolbar itself, both stand.
     if (!toolbarRef.current?.contains(element)) {
       const { container: page } = useInPageFindStore.getState()
-      returnFocusRef.current = { element, reopen: holdCaret() }
+      returnFocusRef.current?.letGo()
+      returnFocusRef.current = rememberFocus()
+      returnFocusRef.current.hold()
       startRef.current = page && findStart(page, treeStoresIn(page).length > 0)
     }
     inputRef.current?.focus()
@@ -562,17 +563,8 @@ export function InPageFind({
     close()
     if (container && blockMatch && editBlockMatch(container, blockMatch)) return
     if (container && domMatch && selectDomMatch(container, domMatch)) return
-    const editor = back?.reopen?.()
-    if (editor) {
-      editor.commands.focus()
-      return
-    }
-    const { element } = back ?? {}
-    if (element instanceof HTMLElement && element !== document.body && element.isConnected) {
-      giveFocusTo(element)
-    } else {
-      document.getElementById('main-content')?.focus({ preventScroll: true })
-    }
+    if (back?.giveBack()) return
+    document.getElementById('main-content')?.focus({ preventScroll: true })
   }, [close, container, currentIndex, onCloseRequest])
 
   const handleInputKeyDown = useCallback(

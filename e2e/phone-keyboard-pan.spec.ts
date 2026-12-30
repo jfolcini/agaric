@@ -150,3 +150,24 @@ test.describe('the chips of the task being edited, with the keyboard up @mobile 
     expect(await chipsUnderToolbar(page), 'a longer line').toBe(0)
   })
 })
+
+test.describe('the keyboard put away with Back @mobile @editor', () => {
+  test.use(pixel7)
+
+  // Android's Back closes the keyboard and leaves the field focused; growing the viewport is
+  // what the webview sees of it.
+  test('brings the bottom bar back and saves what was written', async ({ page }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Quick Notes')
+    await focusBlock(page, 0)
+    const { width, height } = pixel7.viewport
+    await page.setViewportSize({ width, height: height - KEYBOARD })
+    await expect(page.getByTestId('phone-nav-bar')).toBeHidden()
+    await page.keyboard.type('Written. ')
+
+    await page.setViewportSize({ width, height })
+    await expect(page.getByTestId('phone-nav-bar')).toBeVisible()
+    await expect(page.getByTestId('formatting-toolbar')).toHaveCount(0)
+    await expect(page.getByTestId('block-static').first()).toContainText('Written.')
+  })
+})

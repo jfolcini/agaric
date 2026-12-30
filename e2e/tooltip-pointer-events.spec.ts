@@ -1,5 +1,5 @@
 // @real-backend
-import { expect, test, waitForBoot } from './helpers'
+import { expect, openPage, test, waitForBoot } from './helpers'
 
 /**
  * E2E — an open tooltip must never swallow a click.
@@ -34,10 +34,9 @@ test('an open tooltip does not hit-test, so clicks reach what it covers @spaces'
   const switcher = page.getByRole('combobox', { name: 'Switch space', exact: true })
   await expect(switcher).toBeVisible()
 
-  // Escape out of the Select: focus returns to the trigger, which re-opens its
-  // tooltip. That is the state the reported failure needs.
-  await switcher.click()
-  await page.keyboard.press('Escape')
+  await switcher.focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
   const tooltip = page.locator('[data-slot="tooltip-content"]')
   await expect(tooltip).toBeVisible()
 
@@ -56,4 +55,27 @@ test('an open tooltip does not hit-test, so clicks reach what it covers @spaces'
   expect(hit.area).toBeGreaterThan(0)
   expect(hit.underTag).not.toBeNull()
   expect(hit.hitsTooltip).toBe(false)
+})
+
+test('a menu that closes leaves no tooltip over the page, and Tab still shows one @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Quick Notes')
+  const kebab = page.getByRole('button', { name: 'Page actions', exact: true })
+  const tooltip = page.locator('[data-slot="tooltip-content"]')
+  await kebab.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.mouse.move(600, 600)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(kebab).toBeFocused()
+  // It opened with the focus, in the same commit.
+  await expect(tooltip).toHaveCount(0)
+
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(kebab).toBeFocused()
+  // The one Shift+Tab opened may still be playing its exit.
+  await expect(tooltip.last()).toHaveText(/Page actions/)
 })
