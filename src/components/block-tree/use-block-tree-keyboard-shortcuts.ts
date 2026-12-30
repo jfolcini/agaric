@@ -466,15 +466,11 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       addOwnedBlockListener(pageStore, focusedBlockId, 'keydown', (e, ownedBlockId) => {
         if (e.defaultPrevented) return
         if (!matchesShortcutBinding(e, 'zoomIn')) return
-        // The gate (addOwnedBlockListener) keeps the flush/zoom side
-        // effects provably scoped to the tree whose store owns the focused block.
         e.preventDefault()
-        // Flush any pending editor edits before navigating so the zoom
-        // doesn't strand an unsaved buffer (mirrors the drag/zoom-out paths).
-        handleFlush()
+        // `zoomIn` flushes the editor itself, and only when it zooms: a flush unmounts it.
         zoomIn(ownedBlockId)
       }),
-    [focusedBlockId, pageStore, zoomIn, handleFlush],
+    [focusedBlockId, pageStore, zoomIn],
   )
 
   // ── Keyboard shortcut for task cycling (`cycleTaskState`, default

@@ -8452,6 +8452,7 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
       renderBlockTree()
       await screen.findByTestId('sortable-block-H')
       const zoom = async (id: string) => {
+        mockActiveBlockId = how === 'ticked' ? null : id
         act(() => {
           const { setSelected, setFocused } = useBlockStore.getState()
           if (how === 'ticked') setSelected([id])
@@ -8459,8 +8460,11 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
         })
         await act(async () => void fireEvent.keyDown(document.body, { key: '.', altKey: true }))
       }
+      mockUnmount.mockClear()
       await zoom('H')
       expect(screen.getByTestId('sortable-block-S1')).toBeInTheDocument()
+      // The editor stays in the heading being written.
+      expect(mockUnmount).not.toHaveBeenCalled()
       await zoom('S1')
       expect(screen.queryByTestId('sortable-block-H')).not.toBeInTheDocument()
     },
