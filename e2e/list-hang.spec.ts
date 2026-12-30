@@ -69,9 +69,10 @@ async function lineStarts(scope: Locator, text: string): Promise<number[]> {
       const range = document.createRange()
       range.selectNodeContents(node)
       const box = root.getBoundingClientRect()
-      return [...range.getClientRects()].map((line) =>
-        Math.round(rtl ? box.right - line.right : line.left - box.left),
-      )
+      // The space a wrapped line ends in hangs past its edge, in a box of its own.
+      return [...range.getClientRects()]
+        .filter((line) => line.width > 5)
+        .map((line) => Math.round(rtl ? box.right - line.right : line.left - box.left))
     },
     { needle: text, rtl: text === HEBREW },
   )

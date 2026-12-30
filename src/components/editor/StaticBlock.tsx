@@ -7,15 +7,14 @@
  * Inline tokens (block_link, tag_ref) are rendered as styled spans
  * with optional click-to-navigate (block links) and deleted decoration.
  *
- * StaticBlock is a thin dispatcher over three render concerns:
+ * StaticBlock is a thin dispatcher over its render concerns:
  *   - {@link useRichContent}         — the rich-text tree (inline chips + block nodes)
  *   - {@link StaticQueryBlock}       — `{{query …}}` blocks
  * - {@link EmbedContainer} — `{{embed ((ULID))}}` blocks
- *   - {@link StaticBlockAttachments} — attachments + PDF viewer + image lightbox/props
  */
 
 import type React from 'react'
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmbedContainer } from '@/components/editor/embed/EmbedContainer'
@@ -23,13 +22,9 @@ import { useHostRowAriaLevel } from '@/components/editor/embed/host-row-aria'
 import { ListMarker } from '@/components/editor/ListMarker'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { pressForRange } from '@/components/editor/range-press'
-import { StaticBlockAttachments } from '@/components/editor/StaticBlockAttachments'
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
-import { parse } from '@/editor/markdown-serializer'
-import { useBatchAttachments } from '@/hooks/useBatchAttachments'
-import { inlineImageIds } from '@/lib/attachment-ref'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { FILE_DROP_RING } from '@/lib/file-drag'
 import { cn } from '@/lib/utils'
@@ -105,22 +100,6 @@ function StaticBlockInner({
     onRemoveBrokenLink,
   })
 
-  // StaticBlock half: read from the BatchAttachmentsProvider
-  // mounted at the BlockTree level so we don't fire one
-  // `listAttachments` IPC per static block on every page render. Outside
-  // a provider (e.g. unit tests, isolated rendering) the hook returns
-  // `null` and we fall back to "no attachments" — matches the previous
-  // pre-fetch state of `useBlockAttachments`.
-  const batchAttachments = useBatchAttachments()
-  const attachments = batchAttachments?.get(blockId) ?? []
-  // Rows already held stay up while the batch refetches: any attachment write
-  // anywhere refetches it, and unmounting would flash every image.
-  const hasAttachments = attachments.length > 0
-  const inlineImages = useMemo(
-    () => (hasAttachments ? inlineImageIds(parse(content)) : []),
-    [hasAttachments, content],
-  )
-
   // The outer wrapper is a passive container — no role, no
   // tabIndex, no keyboard handler. Inner controls (rich-content link/tag
   // chips, attachment buttons, QueryResult chevron) keep their own focus
@@ -180,48 +159,39 @@ function StaticBlockInner({
     )
   }
 
+  // passive container — no role/tabIndex/aria-label/onKeyDown.
+  // The wrapper accepts mouse clicks (which mount the roving TipTap
+  // editor via onFocus) but is not in the tab order. Inner rich-content
+  // chips (block-link, tag-ref, external-link) retain their own
+  // role/tabIndex/keyboard handling.
   return (
-    <>
-      {/* passive container — no role/tabIndex/aria-label/onKeyDown.
-          The wrapper accepts mouse clicks (which mount the roving TipTap
-          editor via onFocus) but is not in the tab order. Inner rich-content
-          chips (block-link, tag-ref, external-link) and any attachment
-          buttons retain their own role/tabIndex/keyboard handling. */}
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons */}
-      <div
-        id={textId}
-        className={cn(
-          'block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal',
-          isDragOver && FILE_DROP_RING,
-        )}
-        data-testid="block-static"
-        data-block-id={blockId}
-        // The content runs and mirrors in the direction of its first strong letter.
-        dir="auto"
-        onMouseDown={(e) => {
-          onMouseDown?.(e)
-          if (onSelect) pressForRange(e)
-        }}
-        onClick={handleOuterClick}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
-      >
-        <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
-        {richContent ?? (
-          <span className="block-placeholder text-muted-foreground">
-            {t('block.emptyPlaceholder')}
-          </span>
-        )}
-      </div>
-      {hasAttachments && (
-        <StaticBlockAttachments
-          blockId={blockId}
-          attachments={attachments}
-          inlineImages={inlineImages}
-        />
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons
+    <div
+      id={textId}
+      className={cn(
+        'block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal',
+        isDragOver && FILE_DROP_RING,
       )}
-    </>
+      data-testid="block-static"
+      data-block-id={blockId}
+      // The content runs and mirrors in the direction of its first strong letter.
+      dir="auto"
+      onMouseDown={(e) => {
+        onMouseDown?.(e)
+        if (onSelect) pressForRange(e)
+      }}
+      onClick={handleOuterClick}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
+    >
+      <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
+      {richContent ?? (
+        <span className="block-placeholder text-muted-foreground">
+          {t('block.emptyPlaceholder')}
+        </span>
+      )}
+    </div>
   )
 }
 

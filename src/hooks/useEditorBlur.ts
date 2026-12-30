@@ -6,7 +6,7 @@
  *   2. Stale blur (editor moved to a different block) -> bail
  *   3. Early-persist for newly created (empty) blocks
  *   4. Portal / transient-UI guard (`focusStaysInEditor`, which page mode's
- *      toolbar shares)
+ *      toolbar shares), and the window losing the focus: save, keep editing
  *   5. Unmount -> save-or-split -> discard draft -> clear focus. A blur by a
  *      mouse press saves at once but unmounts and clears focus only once that
  *      press ends.
@@ -23,6 +23,7 @@ import { computeLeaveDelta, shouldSplitOnBlur } from '@/editor/content-delta'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import type { DocNode } from '@/editor/types'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { logger } from '@/lib/logger'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
@@ -219,6 +220,14 @@ export function useEditorBlur(params: {
       // or while such an overlay shows.
       if (focusStaysInEditor(wrapper, related)) {
         logger.debug('EditorBlur', 'blur prevented — focus stays with the editor', { blockId })
+        return
+      }
+
+      // Another window took the focus (WebView2 and Android's WebView blur the editor then,
+      // WebKit does not): the user has not left the block, and the browser gives it the
+      // focus back with the window.
+      if (!document.hasFocus()) {
+        if (earlyPersisted === null) void flushActiveDraft()
         return
       }
 

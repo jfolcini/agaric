@@ -275,6 +275,7 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
   log_frontend: 'no persistent state — forwards a frontend log line',
   ingest_otel_spans: 'no persistent state — telemetry export',
   set_trace_sampling: 'no persistent state — runtime tracing toggle',
+  set_spell_check_language: 'no persistent state — the languages WebKitGTK checks spelling in',
   notify_task: 'no persistent state — OS notification side effect',
   speak_text: 'no persistent state — speaks through the OS text-to-speech engine (#5745)',
   stop_speaking: 'no persistent state — silences the OS text-to-speech engine (#5745)',
@@ -570,6 +571,7 @@ const READ_QUERY_BRANCH_ALLOWLIST: Readonly<Record<string, string>> = {}
  * rather than as debt with the commands named.
  */
 const NO_DOMAIN_STATE_MUTATING: ReadonlySet<string> = new Set([
+  'set_spell_check_language',
   // Transport sessions only — these hold no durable row anywhere.
   'start_sync',
   'cancel_sync',

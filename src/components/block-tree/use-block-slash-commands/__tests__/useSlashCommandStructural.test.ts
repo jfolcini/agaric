@@ -85,6 +85,15 @@ beforeEach(() => {
   useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
 })
 
+/** What a command's text is mounted with here, where no editor holds a selection. */
+const NOTHING_HELD = { cursorPlacement: undefined }
+
+/** An editor whose document only this file's serializer reads, as `serialized`. */
+const unreadableEditor = () => ({
+  getJSON: () => ({ type: 'doc' }),
+  state: { doc: { descendants: () => {} }, selection: { anchor: 0, head: 0 } },
+})
+
 describe('useSlashCommandStructural — headings', () => {
   it.each([1, 2, 3, 4, 5, 6])(
     'h%i prefixes existing content with the right hash count',
@@ -107,7 +116,7 @@ describe('useSlashCommandStructural — headings', () => {
         toText: expected,
         baseText: 'plain text',
       })
-      expect(mount).toHaveBeenCalledWith('BLOCK_1', expected)
+      expect(mount).toHaveBeenCalledWith('BLOCK_1', expected, NOTHING_HELD)
     },
   )
 
@@ -495,7 +504,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     await result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
 
     expect(atWrite).toEqual([
-      { toText: '## hello', mounted: ['BLOCK_1', '## hello'], stored: '## hello' },
+      { toText: '## hello', mounted: ['BLOCK_1', '## hello', NOTHING_HELD], stored: '## hello' },
     ])
     expect(mount).toHaveBeenCalledTimes(1)
   })
@@ -520,7 +529,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     const running = result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
     await vi.waitFor(() => expect(written).toEqual(['## hello']))
     // The editor already holds the command's text, so the keystroke's commit carries it.
-    expect(mount).toHaveBeenLastCalledWith('BLOCK_1', '## hello')
+    expect(mount).toHaveBeenLastCalledWith('BLOCK_1', '## hello', NOTHING_HELD)
     const typed = pageStore.getState().edit('BLOCK_1', '## hello!')
     answer()
     await Promise.all([running, typed])
@@ -535,7 +544,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     const { ctx, pageStore, mount } = makeSyntheticCtx()
     // The editor holds typing its pending commit has not written yet: this file's serializer
     // reads any document as `serialized`.
-    ctx.rovingEditor.editor = { getJSON: () => ({ type: 'doc' }) } as unknown as NonNullable<
+    ctx.rovingEditor.editor = unreadableEditor() as unknown as NonNullable<
       typeof ctx.rovingEditor.editor
     >
     const written: string[] = []
@@ -550,7 +559,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
 
     await result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
 
-    expect(mount).toHaveBeenLastCalledWith('BLOCK_1', 'serialized')
+    expect(mount).toHaveBeenLastCalledWith('BLOCK_1', 'serialized', NOTHING_HELD)
     await vi.waitFor(() => expect(written).toEqual(['serialized', '## serialized', 'serialized']))
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('serialized')
   })
@@ -558,7 +567,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
   it('typing during a refused write is kept and saved (#7019)', async () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore, mount } = makeSyntheticCtx()
-    ctx.rovingEditor.editor = { getJSON: () => ({ type: 'doc' }) } as unknown as NonNullable<
+    ctx.rovingEditor.editor = unreadableEditor() as unknown as NonNullable<
       typeof ctx.rovingEditor.editor
     >
     // The command reads `hello` twice; by the refusal the user has typed on top of its text.
@@ -578,7 +587,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     await result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
 
     await vi.waitFor(() => expect(written).toEqual(['## hello', '## hello!']))
-    expect(mount).toHaveBeenLastCalledWith('BLOCK_1', '## hello')
+    expect(mount).toHaveBeenLastCalledWith('BLOCK_1', '## hello', NOTHING_HELD)
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## hello!')
   })
 
@@ -589,7 +598,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore } = makeSyntheticCtx()
     // The editor holds text no commit has written yet: this file's serializer reads `serialized`.
-    ctx.rovingEditor.editor = { getJSON: () => ({ type: 'doc' }) } as unknown as NonNullable<
+    ctx.rovingEditor.editor = unreadableEditor() as unknown as NonNullable<
       typeof ctx.rovingEditor.editor
     >
     let refuse: () => void = () => undefined
