@@ -135,7 +135,7 @@ test('the gestures wait while Enter goes on to the next line @boot @mobile @jour
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
   await expect(editor(page)).toBeFocused()
-  await page.keyboard.type('Buy bread', { delay: 100 })
+  await page.keyboard.type('Buy bread', { delay: 300 })
   await expect(editor(page)).toHaveText('Buy bread')
   await expect(gestures(page)).toHaveCount(0)
 

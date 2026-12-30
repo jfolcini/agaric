@@ -1,7 +1,8 @@
 /**
  * The drag-to-reorder setup the sidebar's bookmarks and the tab strip share: a
  * dnd-kit sortable list moved by the pointer, or by Space, arrows, Space. The
- * query board's cards take the pointer half and the announcements.
+ * query board's cards take the pointer half and the announcements, the block tree
+ * the pointer half.
  */
 
 import {
