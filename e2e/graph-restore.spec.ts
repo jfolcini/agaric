@@ -1,7 +1,7 @@
 // @real-backend
 import type { Page } from '@playwright/test'
 
-import { expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import { expect, navigateToView, openPage, quickGraphLayout, test, waitForBoot } from './helpers'
 
 /**
  * Coming back to the graph restores it: Graph → page → Back shows
@@ -68,7 +68,11 @@ function scale(transform: string | null): number {
   return Number(/scale\(([\d.e-]+)\)/.exec(transform ?? '')?.[1])
 }
 
-async function graphToPageAndBack(page: Page): Promise<void> {
+/**
+ * The layout is quickened on the way there and takes its `ownPace` from Back on: a quick one would
+ * be where it was before the first look at it, kept or not.
+ */
+async function graphToPageAndBack(page: Page, ownPace: () => Promise<void>): Promise<void> {
   // The first page left brings the row of recent pages, and a graph with less room centres anew.
   await openPage(page, 'Quick Notes')
   await navigateToView(page, 'Graph')
@@ -104,6 +108,7 @@ async function graphToPageAndBack(page: Page): Promise<void> {
 
   await dot.click({ delay: 120 })
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
+  await ownPace()
   await page.locator('header').first().getByRole('button', { name: 'Back', exact: true }).click()
 
   // The first paint after Back is the kept layout, not d3's initial spiral.
@@ -120,8 +125,9 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
   test.slow()
 
   test('on the worker path', async ({ page }) => {
+    const ownPace = await quickGraphLayout(page)
     await waitForBoot(page)
-    await graphToPageAndBack(page)
+    await graphToPageAndBack(page, ownPace)
     expect(page.workers()).toHaveLength(1)
   })
 
@@ -129,9 +135,15 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
     await page.addInitScript(() => {
       // `useGraphSimulation` takes the main-thread path when there is no Worker.
       Reflect.deleteProperty(window, 'Worker')
+      // The page then steps the layout itself, once a frame: `quickGraphLayout`'s pace.
+      const frame = window.requestAnimationFrame
+      window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 4)
+      Object.assign(window, { __ownPace: () => (window.requestAnimationFrame = frame) })
     })
     await waitForBoot(page)
-    await graphToPageAndBack(page)
+    await graphToPageAndBack(page, () =>
+      page.evaluate(() => (window as unknown as { __ownPace: () => void }).__ownPace()),
+    )
     expect(page.workers()).toHaveLength(0)
   })
 })

@@ -9,6 +9,7 @@ import {
   openPage,
   openPageMobile,
   reopenPage,
+  seedSearchBlocks,
   settleBackend,
   test,
   waitForBoot,
@@ -210,36 +211,37 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
           ),
       },
     ]
-    for (const [i, { content, task, nested }] of tall.entries()) {
+    const pages: string[] = []
+    for (const i of tall.keys())
+      pages.push(
+        await ipc<string>(page, 'create_page_in_space', {
+          parentId: null,
+          content: `Tall ${i}`,
+          spaceId: SEED_IDS.SPACE_PERSONAL,
+        }),
+      )
+    const SHORT = Array.from({ length: 4 }, (_, k) => `Short ${k}`)
+    const ids = await seedSearchBlocks(
+      page,
+      tall.flatMap(({ content, task }, i) => [
+        {
+          content,
+          parentId: pages[i] ?? '',
+          ...(task && { todo: 'TODO', due: '2020-01-02' }),
+          ...(task === 'all' && { priority: '1', scheduled: '2020-01-01' }),
+        },
+        ...SHORT.map((text) => ({ content: text, parentId: pages[i] ?? '' })),
+      ]),
+    )
+    await seedSearchBlocks(
+      page,
+      tall.flatMap(({ nested }, i) =>
+        nested ? [{ content: 'Nested', parentId: ids[i * (1 + SHORT.length)] ?? '' }] : [],
+      ),
+    )
+
+    for (const [i, { content }] of tall.entries()) {
       const title = `Tall ${i}`
-      const pageId = await ipc<string>(page, 'create_page_in_space', {
-        parentId: null,
-        content: title,
-        spaceId: SEED_IDS.SPACE_PERSONAL,
-      })
-      const add = async (text: string, parentId: string): Promise<string> => {
-        const { id } = await ipc<{ id: string }>(page, 'create_block', {
-          blockType: 'content',
-          content: text,
-          parentId,
-          index: null,
-          scope: SCOPE,
-          blockId: null,
-        })
-        return id
-      }
-      const first = await add(content, pageId)
-      if (nested) await add('Nested', first)
-      if (task) {
-        await ipc(page, 'set_todo_state', { blockId: first, state: 'TODO' })
-        await ipc(page, 'set_due_date', { blockId: first, date: '2020-01-02' })
-      }
-      if (task === 'all') {
-        await ipc(page, 'set_priority', { blockId: first, level: '1' })
-        await ipc(page, 'set_scheduled_date', { blockId: first, date: '2020-01-01' })
-      }
-      for (let k = 0; k < 4; k++) await add(`Short ${k}`, pageId)
-      await settleBackend(page)
       await openPage(page, title)
       await setCanvas(page, true)
       await expect(cards(page)).toHaveCount(5)

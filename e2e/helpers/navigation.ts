@@ -452,3 +452,21 @@ export async function ungroupAgenda(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('agenda-group-header')).toHaveCount(0)
 }
+
+/**
+ * Let the graph's layout worker take a step every 4 ms, where the app's takes one a frame: the
+ * layout still moves to its rest, in a quarter of the time. Returns what gives the graphs opened
+ * from then on the app's own pace.
+ */
+export async function quickGraphLayout(page: Page): Promise<() => Promise<void>> {
+  const worker = '**/assets/graph-worker-*.js'
+  await page.route(worker, async (route) => {
+    // Node's own: the page's request ends with its test, which may not wait for the layout.
+    const script = await (await fetch(route.request().url())).text()
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: `{ const later = self.setTimeout; self.setTimeout = (run, ms) => later(run, Math.min(ms, 4)) }\n${script}`,
+    })
+  })
+  return () => page.unroute(worker)
+}

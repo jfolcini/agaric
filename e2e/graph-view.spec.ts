@@ -4,9 +4,12 @@ import { devices, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
+  ipc,
   navigateToView,
   openPage,
+  orderedIds,
   pickFilterRow,
+  quickGraphLayout,
   renderedFrame,
   settleBackend,
   test,
@@ -43,6 +46,7 @@ test.describe('Graph view @graph @pages', () => {
   test.slow()
 
   test.beforeEach(async ({ page }) => {
+    await quickGraphLayout(page)
     await page.goto('/')
     await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
   })
@@ -346,41 +350,34 @@ test.describe('Graph view @graph @pages', () => {
    * on a small window, a graph that does not fit the canvas at zoom 1.
    */
   async function seedLinkedPages(page: Page): Promise<void> {
-    await page.evaluate(async (spaceId) => {
-      const internals = (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] as {
-        invoke: (cmd: string, args: unknown) => Promise<unknown>
+    const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
+    // In one write: a page at a time, the seed is most of what these tests take.
+    const specs: object[] = []
+    /** A page titled `title`, on it a link to page `to`; returns its id. */
+    const add = (title: string, to?: string): string => {
+      const [id, blockId] = orderedIds(2) as [string, string]
+      specs.push({
+        blockId: id,
+        blockType: 'page',
+        content: title,
+        parentId: null,
+        position: null,
+        typedProperties: { space: { value_ref: SEED_IDS.SPACE_PERSONAL } },
+      })
+      if (to !== undefined) {
+        const content = `see [[${to}]]`
+        specs.push({ blockId, blockType: 'content', content, parentId: id, position: null })
       }
-      const createPage = async (title: string, links: string[]): Promise<string> => {
-        const id = (await internals.invoke('create_page_in_space', {
-          parentId: null,
-          content: title,
-          spaceId,
-        })) as string
-        if (links.length > 0) {
-          await internals.invoke('create_blocks_batch', {
-            specs: links.map((link) => ({
-              blockType: 'content',
-              content: `see [[${link}]]`,
-              parentId: id,
-              position: null,
-            })),
-          })
-        }
-        return id
-      }
-      const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
-      // Concurrently where order does not matter: one at a time, each a round trip to the
-      // real backend, the seed alone took most of this test's budget under parallel workers.
-      await Promise.all(
-        ['North', 'South', 'East'].map(async (hub) => {
-          const hubId = await createPage(`${hub} hub`, [])
-          await Promise.all(range(20).map((i) => createPage(`${hub} ${i}`, [hubId])))
-        }),
-      )
-      let previous: string[] = []
-      for (const i of range(10)) previous = [await createPage(`Chain ${i}`, previous)]
-      await Promise.all(range(15).map((i) => createPage(`Loose ${i}`, [])))
-    }, SEED_IDS.SPACE_PERSONAL)
+      return id
+    }
+    for (const hub of ['North', 'South', 'East']) {
+      const hubId = add(`${hub} hub`)
+      for (const i of range(20)) add(`${hub} ${i}`, hubId)
+    }
+    let previous: string | undefined
+    for (const i of range(10)) previous = add(`Chain ${i}`, previous)
+    for (const i of range(15)) add(`Loose ${i}`)
+    await ipc(page, 'create_blocks_batch', { specs })
     // The seed's late `blocks:changed` refetches the graph, which lays its nodes out again
     // after the first settle's fit; under reduced motion nothing fits them again.
     await settleBackend(page)
@@ -420,30 +417,30 @@ test.describe('Graph view @graph @pages', () => {
   }
 
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-    test(`a fitted graph is fitted again when the window changes size (reduced motion: ${reducedMotion}) (#8028)`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ reducedMotion })
-      await page.setViewportSize({ width: 1600, height: 700 })
-      await seedLinkedPages(page)
-      await navigateToView(page, 'Graph')
-      await expect(page.locator('[data-testid="graph-view"] svg g.node')).toHaveCount(93)
-      const wide = parseScale(await fittedTransform(page)) ?? Number.NaN
+    for (const [change, from, to] of [
+      ['narrower', 1600, 800],
+      ['wider', 800, 1600],
+    ] as const) {
+      test(`a fitted graph is fitted again when the window gets ${change} (reduced motion: ${reducedMotion}) (#8028)`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion })
+        await page.setViewportSize({ width: from, height: 700 })
+        await seedLinkedPages(page)
+        await navigateToView(page, 'Graph')
+        await expect(page.locator('[data-testid="graph-view"] svg g.node')).toHaveCount(93)
+        const before = parseScale(await fittedTransform(page)) ?? Number.NaN
 
-      // The layout settles for the new size before the fit, so the view holds still until then.
-      const g = page.locator('[data-testid="graph-svg"] > g').first()
-      const scale = async () => parseScale(await g.getAttribute('transform'))
-
-      await page.setViewportSize({ width: 800, height: 700 })
-      await expect.poll(scale).toBeLessThan(wide)
-      const halved = parseScale(await fittedTransform(page)) ?? Number.NaN
-      expect(await nodesOutsideView(page)).toEqual([])
-
-      await page.setViewportSize({ width: 1600, height: 700 })
-      await expect.poll(scale).toBeGreaterThan(halved)
-      await fittedTransform(page)
-      expect(await nodesOutsideView(page)).toEqual([])
-    })
+        // The layout settles for the new size before the fit, so the view holds still until then.
+        const g = page.locator('[data-testid="graph-svg"] > g').first()
+        const grows = async () =>
+          Math.sign((parseScale(await g.getAttribute('transform')) ?? before) - before)
+        await page.setViewportSize({ width: to, height: 700 })
+        await expect.poll(grows).toBe(Math.sign(to - from))
+        await fittedTransform(page)
+        expect(await nodesOutsideView(page)).toEqual([])
+      })
+    }
   }
 
   test('a zoomed graph keeps its zoom, and what was in the middle, when the window changes size (#8028)', async ({
