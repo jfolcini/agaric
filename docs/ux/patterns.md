@@ -3,14 +3,14 @@
 - **Button hierarchy.**
   `outline` for the primary action.
   `ghost` for secondary / icon-only.
-  A `destructive` (red) button only for what nothing in the app brings back, such as deleting from the Trash; used for more, it teaches the user to ignore the colour.
+  A `destructive` (red) button only for what nothing in the app brings back, such as deleting from the Trash, or only with another device in hand, such as Unpair; used for more, it teaches the user to ignore the colour.
   In a menu the row that deletes is always red, last and below a line, so the hand does not land on it: there the colour marks the row among the others, not the loss.
   A dialog that asks first follows four rules:
   1. The title asks the question and names the thing: *Move “Trip ideas” to the Trash?*
   2. The text says only what the title does not, normally whether it can be undone.
      There is no text when there is nothing to add.
   3. The buttons are *Cancel* and the title's verb (*Move to Trash*), never *Yes* or *No*.
-  4. Red only when nothing in the app brings it back.
+  4. Red only where `destructive` above allows it.
 - **Icons.**
   Lucide only.
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).

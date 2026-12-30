@@ -11,7 +11,7 @@
  * typed editor only depends on its relevant slice.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { renameSelectOption } from '@/components/properties/notify-definition-write'
@@ -20,6 +20,7 @@ import {
   readCurrentValue,
 } from '@/components/properties/PropertyRowEditor/shared'
 import type { RefPage } from '@/components/properties/RefPageList'
+import { useSavedDraft } from '@/hooks/useSavedDraft'
 import { type SelectOptionsEditorState, useSelectOptionsDraft } from '@/hooks/useSelectOptionsDraft'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
@@ -110,42 +111,40 @@ export function usePropertyRowEditor({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const currentValue = readCurrentValue(prop)
 
-  const [localValue, setLocalValue] = useState(currentValue)
-
-  // Sync localValue when prop changes externally
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- resyncs the local draft to the saved value; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
-    setLocalValue(currentValue)
-  }, [currentValue])
+  const { value: localValue, type, send, drop } = useSavedDraft(currentValue)
 
   const handleBlur = useCallback(() => {
-    if (!forceSaveOnBlur && localValue === currentValue) return
+    if (!forceSaveOnBlur && localValue === currentValue) {
+      drop()
+      return
+    }
     if (valueType !== 'number' || localValue.trim() === '') {
+      send(localValue)
       onSave(localValue)
       return
     }
     const number = readNumber(localValue)
     if (number === null) {
       notify.error(t('property.invalidNumber'))
-      setLocalValue(currentValue)
+      drop()
       return
     }
-    setLocalValue(String(number))
+    send(String(number))
     if (forceSaveOnBlur || String(number) !== currentValue) onSave(String(number))
-  }, [localValue, currentValue, onSave, forceSaveOnBlur, valueType, t])
+  }, [localValue, currentValue, onSave, forceSaveOnBlur, valueType, send, drop, t])
 
   const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => setLocalValue(e.target.value),
-    [],
+    (e: React.ChangeEvent<HTMLInputElement>) => type(e.target.value),
+    [type],
   )
 
   const handleSelectChange = useCallback(
     (val: string) => {
       const resolved = val === '__none__' ? '' : val
-      setLocalValue(resolved)
+      send(resolved)
       onSave(resolved)
     },
-    [onSave],
+    [send, onSave],
   )
 
   const options = useMemo(() => parseSelectOptions(def), [def])
@@ -298,7 +297,7 @@ export function usePropertyRowEditor({
       value: localValue,
       onChange: handleChange,
       onBlur: handleBlur,
-      ...unsavedField(localValue !== currentValue, () => setLocalValue(currentValue)),
+      ...unsavedField(localValue !== currentValue, drop),
     },
     select: { localValue, options, handleSelectChange },
     selectOptions,

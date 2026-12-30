@@ -59,7 +59,7 @@ test.describe('Page actions menu @pages @editor', () => {
     await openPage(page, 'Getting Started')
 
     await editBlock(page, GS_1, 'First edit')
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await editBlock(page, GS_3, 'Second edit')
 
     await pageAction(page, /^Undo last page action/)

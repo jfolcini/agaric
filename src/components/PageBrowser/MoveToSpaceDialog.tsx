@@ -4,6 +4,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SpaceDot } from '@/components/common/SpaceDot'
 import { DialogBody } from '@/components/ui/dialog'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { SheetBody } from '@/components/ui/sheet'
@@ -44,6 +45,7 @@ export function MoveToSpaceDialog({
                 onClose()
               }}
             >
+              <SpaceDot space={space} />
               {space.name}
             </PopoverMenuItem>
           ))}

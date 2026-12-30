@@ -9,7 +9,7 @@ import { playExitAnimations } from '@/__tests__/helpers/exit-animation'
 import { MoveToSpaceDialog } from '@/components/PageBrowser/MoveToSpaceDialog'
 
 const WORK = { id: 'S2', name: 'Work', accent_color: null }
-const HOME = { id: 'S3', name: 'Home', accent_color: null }
+const HOME = { id: 'S3', name: 'Home', accent_color: 'accent-emerald' }
 const onClose = vi.fn()
 const onPick = vi.fn()
 const dialogFor = (pageTitle: string | null) => (
@@ -31,6 +31,16 @@ describe('MoveToSpaceDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Home' }))
     expect(onPick.mock.calls).toEqual([[HOME]])
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('has the colour of each space before its name', () => {
+    render(dialogFor('Plans'))
+    const dot = (name: string) =>
+      screen.getByRole('button', { name }).querySelector<HTMLElement>('[aria-hidden]')?.style
+        .backgroundColor
+    expect(dot('Home')).toContain('--accent-emerald')
+    // The default of a space without one.
+    expect(dot('Work')).toContain('--accent-blue')
   })
 
   it('the arrow keys walk the spaces', async () => {

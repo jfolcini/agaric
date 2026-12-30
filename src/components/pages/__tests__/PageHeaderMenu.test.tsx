@@ -259,8 +259,8 @@ describe('PageHeaderMenu interaction', () => {
     kebabOpen: true,
     onMoveToSpace: vi.fn(),
     moveTargets: [
-      { id: 'sp-1', name: 'Space One' },
-      { id: 'sp-2', name: 'Space Two' },
+      { id: 'sp-1', name: 'Space One', accent_color: 'accent-rose' },
+      { id: 'sp-2', name: 'Space Two', accent_color: null },
     ],
   }
 
@@ -711,8 +711,8 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
       kebabOpen: true,
       onMoveToSpace,
       moveTargets: [
-        { id: 'sp-1', name: 'Space One' },
-        { id: 'sp-2', name: 'Space Two' },
+        { id: 'sp-1', name: 'Space One', accent_color: 'accent-rose' },
+        { id: 'sp-2', name: 'Space Two', accent_color: null },
       ],
     })
 
@@ -725,6 +725,10 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
     const subMenu = screen.getByRole('group', { name: /move to/i })
     // A long space name is cut to the menu's width, as TruncatedText.
     expect(within(subMenu).getByText('Space One')).toHaveAttribute('data-slot', 'truncated-text')
+    const [one] = within(subMenu).getAllByRole('menuitem')
+    expect(one?.querySelector<HTMLElement>('[aria-hidden]')?.style.backgroundColor).toContain(
+      '--accent-rose',
+    )
     await user.click(within(subMenu).getByText('Space One'))
     expect(onMoveToSpace).toHaveBeenCalledWith('sp-1')
   })
@@ -846,7 +850,7 @@ describe('PageHeaderMenu sections', () => {
     onPrint: vi.fn(),
     editMode: 'blocks' as const,
     onEditModeChange: vi.fn(),
-    moveTargets: [{ id: 'sp-1', name: 'Space One' }],
+    moveTargets: [{ id: 'sp-1', name: 'Space One', accent_color: 'accent-rose' }],
     onMoveToSpace: vi.fn(),
   }
   const names = (scope: HTMLElement) =>

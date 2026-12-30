@@ -184,13 +184,13 @@ function failedLoad(
 }
 
 /**
- * Unmount flushes still writing, by page. A flush can outlast leaving
- * the page and coming back, and the reopened page's load, on a reader
+ * Unmount flushes still writing, and cleanups of a line left blank, by page.
+ * One can outlast leaving the page and coming back, and the reopened page's load, on a reader
  * connection, can read before its write commits.
  */
 const pageFlushes = new Map<string, { pending: Set<Promise<unknown>>; started: number }>()
 
-/** Register `outcome` as an unmount flush of a block on `pageId`. */
+/** Register `outcome` as an unmount flush, or a cleanup, of a block on `pageId`. */
 export function trackPageFlush(pageId: string, outcome: Promise<unknown>): void {
   let flushes = pageFlushes.get(pageId)
   if (flushes === undefined) {

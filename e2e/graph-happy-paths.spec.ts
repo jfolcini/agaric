@@ -92,15 +92,12 @@ async function settledTransform(page: Page): Promise<string> {
   const g = page.locator('[data-testid="graph-svg"] > g').first()
   let last: string | null = null
   await expect
-    .poll(
-      async () => {
-        const now = await g.getAttribute('transform')
-        const still = now !== null && now === last
-        last = now
-        return still
-      },
-      { intervals: [100] },
-    )
+    .poll(async () => {
+      const now = await g.getAttribute('transform')
+      const still = now !== null && now === last
+      last = now
+      return still
+    })
     .toBe(true)
   return last ?? ''
 }

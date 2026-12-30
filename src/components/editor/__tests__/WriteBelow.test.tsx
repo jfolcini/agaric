@@ -43,10 +43,10 @@ function renderPage(onWrite: (() => void) | null = vi.fn()) {
 }
 
 /** A press at `y`, let go `moved` px to the right, on `target`. */
-function press(target: Element, y: number, { moved = 0, button = 0 } = {}): void {
+function press(target: Element, y: number, { moved = 0, button = 0, detail = 1 } = {}): void {
   fireEvent.pointerDown(target, { clientX: 10, clientY: y, button })
   fireEvent.mouseDown(target, { clientX: 10, clientY: y, button })
-  fireEvent.click(target, { clientX: 10 + moved, clientY: y })
+  fireEvent.click(target, { clientX: 10 + moved, clientY: y, detail })
 }
 
 /** Whether a press below the notes leaves the focus where it is. */
@@ -75,12 +75,23 @@ describe('WriteBelow', () => {
     expect(onWrite).toHaveBeenCalledTimes(2)
   })
 
+  it('starts the next on a second click soon after the first, with a line typed in between', () => {
+    const { onWrite } = renderPage()
+    press(screen.getByTestId('page'), 200)
+    press(screen.getByTestId('page'), 200, { detail: 2 })
+    expect(onWrite).toHaveBeenCalledTimes(2)
+  })
+
   it.each([
     ['above the row', () => press(screen.getByTestId('page'), 99)],
     ['on what stands below the notes', () => press(screen.getByText('below the notes'), 200)],
     ['on the row’s own button', () => press(screen.getByRole('button'), 110)],
     ['outside the view', () => press(document.body, 200)],
     ['that swept over text', () => press(screen.getByTestId('page'), 200, { moved: 9 })],
+    [
+      'that is the second of a double click whose first opened the page',
+      () => press(screen.getByTestId('page'), 200, { detail: 2 }),
+    ],
     ['of another button', () => press(screen.getByTestId('page'), 200, { button: 2 })],
     [
       'that closes an open menu',

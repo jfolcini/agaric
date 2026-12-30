@@ -117,4 +117,27 @@ test.describe('Zoom in the navigation history @editor @pages', () => {
     await menu.getByRole('menuitem', { name: 'Set icon…', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'Page icon' })).toBeVisible()
   })
+
+  test('the empty line of a zoomed block goes from the page opened again while it is cleaned up', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    const rows = page.locator('[data-testid="sortable-block"]')
+    const before = await rows.count()
+    const blockId = (await rows.first().getAttribute('data-block-id')) ?? ''
+    await zoomInto(page, blockId)
+    await expect(rows).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    // The last thing the cleanup asks before it deletes the line.
+    await holdAnswer(page, 'list_attachments')
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(rows).toHaveCount(before + 1)
+    await openPage(page, 'Getting Started')
+    await openPage(page, 'Quick Notes')
+    await expect(rows).toHaveCount(before + 1)
+
+    await answerHeld(page)
+    await expect(rows).toHaveCount(before)
+  })
 })
