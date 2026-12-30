@@ -14,8 +14,15 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useSidebarKeyboard } from '@/components/ui/sidebar/use-sidebar-keyboard'
-import { useSidebarRailDrag } from '@/components/ui/sidebar/use-sidebar-rail-drag'
-import { type SidebarState, useSidebarState } from '@/components/ui/sidebar/use-sidebar-state'
+import {
+  SIDEBAR_WIDTH_ICON_PX,
+  useSidebarRailDrag,
+} from '@/components/ui/sidebar/use-sidebar-rail-drag'
+import {
+  SIDEBAR_WIDTH_MIN,
+  type SidebarState,
+  useSidebarState,
+} from '@/components/ui/sidebar/use-sidebar-state'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { cn } from '@/lib/utils'
@@ -293,9 +300,12 @@ const SidebarTrigger = ({
 }
 SidebarTrigger.displayName = 'SidebarTrigger'
 
-const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'>) => {
+/** How far an arrow key moves the sidebar's edge, in px. */
+const RAIL_KEY_STEP = 16
+
+const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'div'>) => {
   const { t } = useTranslation()
-  const { toggleSidebar, setSidebarWidth, sidebarWidth, setIsResizing, setOpen, open } =
+  const { isMobile, toggleSidebar, setSidebarWidth, sidebarWidth, setIsResizing, setOpen, open } =
     useSidebar()
   const { onPointerDown } = useSidebarRailDrag({
     open,
@@ -306,21 +316,46 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'
     toggleSidebar,
   })
 
+  // A width kept for a larger window shows as half of this one.
+  const widest = Math.floor(window.innerWidth * 0.5)
+  const shown = Math.min(Math.round(sidebarWidth), widest)
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = { ArrowLeft: -RAIL_KEY_STEP, ArrowRight: RAIL_KEY_STEP }[e.key]
+    if (e.key === 'Enter') toggleSidebar()
+    else if (step === undefined) return
+    else if (!open) setOpen(step > 0)
+    else if (step < 0 && shown <= SIDEBAR_WIDTH_MIN) setOpen(false)
+    else if (step < 0 || shown < widest) setSidebarWidth(shown + step)
+    e.preventDefault()
+  }
+
+  // The narrow window's drawer has one width.
+  if (isMobile) return null
+
   return (
-    <button
+    <div
       ref={ref}
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label={t('sidebar.toggleSidebar')}
-      tabIndex={-1}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a focusable separator is the ARIA window splitter; <hr> takes no focus and no value
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('sidebar.resize')}
+      aria-valuenow={open ? shown : SIDEBAR_WIDTH_ICON_PX}
+      aria-valuemin={SIDEBAR_WIDTH_ICON_PX}
+      aria-valuemax={widest}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the window splitter is the one separator ARIA makes focusable, to resize from the keyboard
+      tabIndex={0}
       onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
       className={cn(
         // The rail is a drag-to-resize handle and is only meaningful on
         // fine-pointer (mouse) input. On touch, the sidebar is a Sheet
         // overlay and the rail's resize state isn't read by the mobile
         // layout. Hide on pointer-coarse devices (docs/ux/touch.md).
         // Outside the sidebar, whose scrollbar lies along the same edge.
-        'absolute inset-y-0 z-20 hidden w-2 transition-all ease-out group-data-[side=left]:left-full group-data-[side=right]:right-full after:absolute after:inset-y-0 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=right]:after:right-0 sm:flex coarse:hidden',
+        'absolute inset-y-0 z-20 hidden w-2 transition-all ease-out group-data-[side=left]:left-full group-data-[side=right]:right-full after:absolute after:inset-y-0 after:w-[2px] focus-ring-visible hover:after:bg-sidebar-border group-data-[side=right]:after:right-0 sm:flex coarse:hidden',
         'in-data-[side=left]:cursor-col-resize in-data-[side=right]:cursor-col-resize',
         '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
         'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
@@ -405,7 +440,7 @@ const SidebarContent = ({
     // widest label, so a narrowed sidebar scrolled sideways instead of
     // truncating. Forcing it to a full-height flex column pins the nav to the
     // sidebar width and lets a group take `mt-auto` to sit at the bottom.
-    viewportClassName="[&>div]:!flex [&>div]:min-h-full [&>div]:flex-col [&>div]:gap-2"
+    viewportClassName="goes-on-below [&>div]:!flex [&>div]:min-h-full [&>div]:flex-col [&>div]:gap-2"
     {...props}
   >
     {children}
@@ -501,7 +536,7 @@ SidebarMenuItem.displayName = 'SidebarMenuItem'
 const sidebarMenuButtonVariants = cva(
   // Touch gets 44 px targets (`--touch-target`): the default size's rows and
   // the desktop icon-only rail's buttons. A fine pointer keeps 32 px.
-  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! group-data-[collapsible=icon]:justify-center coarse:group-data-[collapsible=icon]:size-(--touch-target)! hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground focus-ring-visible active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:hover:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:[&>span:not([data-page-icon])]:sr-only [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg:not([class*='text-'])]:text-icon",
+  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm transition-[width,height,padding] max-md:group-has-data-[sidebar=menu-action]/menu-item:pr-8 coarse:group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-focus-within/menu-item:group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-hover/menu-item:group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! group-data-[collapsible=icon]:justify-center coarse:group-data-[collapsible=icon]:size-(--touch-target)! hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground focus-ring-visible active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:hover:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:[&>span:not([data-page-icon])]:sr-only [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg:not([class*='text-'])]:text-icon",
   {
     variants: {
       variant: {

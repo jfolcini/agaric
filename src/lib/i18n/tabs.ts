@@ -16,6 +16,11 @@ export const tabs: Record<string, string> = {
   // Translators: closing an editor tab (pages open as tabs in the TabBar above the view);
   // {{label}} = the tab's page title.
   'tabs.close': 'Close tab',
+  // Translators: rows of a tab's right-click menu, after tabs.close.
+  'tabs.closeOthers': 'Close other tabs',
+  'tabs.closeToTheRight': 'Close tabs to the right',
+  // Translators: the + after the last tab.
+  'tabs.new': 'New tab',
   'tabs.closeTab': 'Close tab: {{label}}',
 
   // Translators: opening a page in a new editor tab: a menu item (block menu, right-click on a page

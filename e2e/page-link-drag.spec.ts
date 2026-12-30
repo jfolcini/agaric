@@ -39,13 +39,22 @@ function bookmark(page: Page, title: string): Locator {
 }
 
 /** A mouse drag of `source` to the viewport point `(x, y)`. */
-async function dragTo(page: Page, source: Locator, x: number, y: number): Promise<void> {
+async function dragTo(
+  page: Page,
+  source: Locator,
+  x: number,
+  y: number,
+  /** What shows, until the drop, where it would land. */
+  mark?: Locator,
+): Promise<void> {
   const box = await source.boundingBox()
   if (!box) throw new Error('dragTo: the source has no layout box')
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
   await page.mouse.move(x, y, { steps: 20 })
+  if (mark) await expect(mark).toBeVisible()
   await page.mouse.up()
+  if (mark) await expect(mark).toHaveCount(0)
   await dndClickGuardLifted(page)
 }
 
@@ -84,7 +93,13 @@ test.describe('A page dragged into the editor becomes a link (#5691) @editor @pa
     const box = await block.boundingBox()
     if (!box) throw new Error('the block has no layout box')
 
-    await dragTo(page, bookmark(page, 'Projects'), box.x + 20, box.y + box.height / 2)
+    await dragTo(
+      page,
+      bookmark(page, 'Projects'),
+      box.x + 20,
+      box.y + box.height / 2,
+      page.locator('[data-drag-over]'),
+    )
 
     await expect(
       staticBlock(page, BLOCK_GS_1).getByTestId('block-link-chip').filter({ hasText: 'Projects' }),
@@ -108,7 +123,7 @@ test.describe('A page dragged into the editor becomes a link (#5691) @editor @pa
     const first = page.locator(`${PAGE_MODE_EDITOR} [data-page-block-id="${BLOCK_GS_1}"]`)
     await expect(first).toContainText(GS_1_TEXT)
     const at = await leftEdgeOf(first.locator('.page-block-content'), 'This')
-    await dragTo(page, bookmark(page, 'Projects'), at.x, at.y)
+    await dragTo(page, bookmark(page, 'Projects'), at.x, at.y, page.locator('.drop-mark'))
 
     await expect(first.getByTestId('block-link-chip').filter({ hasText: 'Projects' })).toBeVisible()
     await reopenPage(page, 'Getting Started')

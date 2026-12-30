@@ -405,7 +405,7 @@ mod desktop {
 
     /// End the app once `useTray` says that everything typed is saved, or at once
     /// when asked again.
-    fn quit<R: Runtime>(app: &AppHandle<R>) {
+    pub(super) fn quit<R: Runtime>(app: &AppHandle<R>) {
         if !app.state::<PageListens>().0.swap(false, Ordering::Relaxed) {
             return end(app);
         }
@@ -555,67 +555,96 @@ mod tests {
             .unwrap()
     }
 
-    /// Close the window, `times` times, of an app whose page has `said` those events,
-    /// and return what happened, in order.
+    /// What happens, in order, to an app whose page has `said` those events when
+    /// `ask` runs: what the page hears, then the end or `over`.
     #[cfg(desktop)]
-    fn close_times(times: usize, said: &'static [(&'static str, bool)]) -> Vec<String> {
+    fn happens(
+        said: &'static [(&'static str, bool)],
+        ask: fn(&tauri::AppHandle<tauri::test::MockRuntime>),
+    ) -> Vec<String> {
         use std::time::Duration;
         use tauri::Listener as _;
-        let app = mock_app();
-        let window = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
-            .build()
-            .unwrap();
         let (tx, happened) = std::sync::mpsc::channel();
-        let asked = tx.clone();
-        app.listen("tray", move |event| {
-            asked.send(event.payload().to_owned()).unwrap();
-        });
+        // The mock runtime handles one message a second, and one from the thread
+        // it was made on at once.
         std::thread::spawn(move || {
+            let app = with_window(mock_app());
+            let asked = tx.clone();
+            app.listen("tray", move |event| {
+                asked.send(event.payload().to_owned()).unwrap();
+            });
+            let mut first_message = true;
             app.run(move |app, event| match event {
                 RunEvent::Ready => {
                     for (event, payload) in said {
                         crate::main_thread::emit(app, event, payload);
                     }
-                    for _ in 0..times {
-                        window.close().unwrap();
-                    }
+                    ask(app);
                 }
                 RunEvent::ExitRequested { .. } => tx.send("ended".to_owned()).unwrap(),
+                // Queued behind the end of the window, if that was asked for.
+                RunEvent::MainEventsCleared if std::mem::take(&mut first_message) => {
+                    let (app, tx) = (app.clone(), tx.clone());
+                    std::thread::spawn(move || {
+                        // Fails once the app has ended.
+                        let _ = app.run_on_main_thread(move || tx.send("over".to_owned()).unwrap());
+                    });
+                }
                 _ => {}
             });
         });
-        let mut heard = vec![happened.recv_timeout(Duration::from_secs(10)).unwrap()];
-        // Nothing follows the end. The mock runtime handles one message a second:
-        // the second close, then the end it asks for.
-        while heard.last().is_some_and(|last| last != "ended")
-            && let Ok(next) = happened.recv_timeout(Duration::from_secs(3))
+        let mut heard = Vec::new();
+        while heard
+            .last()
+            .is_none_or(|last| last != "ended" && last != "over")
         {
-            heard.push(next);
+            heard.push(happened.recv_timeout(Duration::from_secs(10)).unwrap());
         }
         heard
     }
 
     #[cfg(desktop)]
+    fn close(app: &tauri::AppHandle<tauri::test::MockRuntime>) {
+        use tauri::Manager as _;
+        app.get_webview_window("main").unwrap().close().unwrap();
+    }
+
+    #[cfg(desktop)]
     #[test]
     fn closing_without_an_icon_lets_the_page_save_first() {
-        assert_eq!(close_times(1, &[("tray-listening", true)]), ["\"quit\""]);
+        assert_eq!(
+            happens(&[("tray-listening", true)], close),
+            ["\"quit\"", "over"]
+        );
     }
 
     #[cfg(desktop)]
     #[test]
     fn quitting_a_second_time_does_not_wait_for_the_page() {
+        let twice = |app: &tauri::AppHandle<_>| {
+            desktop::quit(app);
+            desktop::quit(app);
+        };
         assert_eq!(
-            close_times(2, &[("tray-listening", true)]),
+            happens(&[("tray-listening", true)], twice),
             ["\"quit\"", "ended"]
         );
     }
 
     #[cfg(desktop)]
     #[test]
-    fn closing_ends_the_app_at_once_while_no_page_listens() {
-        assert_eq!(close_times(1, &[]), ["ended"]);
+    fn closing_ends_the_app_at_once_before_a_page_listens() {
+        assert_eq!(happens(&[], close), ["ended"]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn closing_ends_the_app_at_once_when_the_page_no_longer_listens() {
         assert_eq!(
-            close_times(1, &[("tray-listening", true), ("tray-listening", false)]),
+            happens(
+                &[("tray-listening", true), ("tray-listening", false)],
+                close
+            ),
             ["ended"]
         );
     }
@@ -623,18 +652,24 @@ mod tests {
     #[cfg(desktop)]
     #[test]
     fn the_app_ends_when_the_page_has_saved() {
-        let happened = close_times(1, &[("tray-listening", true), ("tray-saved", true)]);
-        assert_eq!(happened.last().map(String::as_str), Some("ended"));
+        let saves = |app: &tauri::AppHandle<_>| {
+            desktop::quit(app);
+            crate::main_thread::emit(app, "tray-saved", true);
+        };
+        assert_eq!(
+            happens(&[("tray-listening", true)], saves),
+            ["\"quit\"", "ended"]
+        );
     }
 
-    /// What macOS hears when it asks an app to end, and when, in seconds after it
-    /// asked: `now`, or `wait` and later `go`.
+    /// What macOS hears when it asks an app to end, and how long after it asked:
+    /// `now`, or `wait` and later `go`.
     #[cfg(desktop)]
     struct MacOs {
         app: tauri::AppHandle<tauri::test::MockRuntime>,
         asked: std::time::Instant,
-        hears: std::sync::mpsc::Sender<(&'static str, u64)>,
-        heard: std::sync::mpsc::Receiver<(&'static str, u64)>,
+        hears: std::sync::mpsc::Sender<(&'static str, std::time::Duration)>,
+        heard: std::sync::mpsc::Receiver<(&'static str, std::time::Duration)>,
     }
 
     #[cfg(desktop)]
@@ -665,17 +700,15 @@ mod tests {
         fn asks(&self) {
             let (asked, hears) = (self.asked, self.hears.clone());
             let now = desktop::may_terminate(&self.app, move || {
-                hears.send(("go", asked.elapsed().as_secs())).unwrap();
+                hears.send(("go", asked.elapsed())).unwrap();
             });
             let answer = if now { "now" } else { "wait" };
-            self.hears
-                .send((answer, self.asked.elapsed().as_secs()))
-                .unwrap();
+            self.hears.send((answer, self.asked.elapsed())).unwrap();
         }
 
         /// The first `count` things it heard, or fewer when they take longer than
         /// [`desktop::QUIT_LIMIT`] and some.
-        fn hears(self, count: usize) -> Vec<(&'static str, u64)> {
+        fn hears(self, count: usize) -> Vec<(&'static str, std::time::Duration)> {
             let limit = std::time::Duration::from_secs(13);
             std::iter::from_fn(|| self.heard.recv_timeout(limit).ok())
                 .take(count)
@@ -683,17 +716,32 @@ mod tests {
         }
     }
 
-    /// An app whose page gets two seconds, not ten, to answer.
+    /// The limit of [`mock_app_quitting_soon`].
+    #[cfg(desktop)]
+    const SOON: std::time::Duration = std::time::Duration::from_millis(500);
+
+    /// An app whose page gets [`SOON`], not ten seconds, to answer.
     #[cfg(desktop)]
     fn mock_app_quitting_soon() -> tauri::App<tauri::test::MockRuntime> {
-        mock_app_with(desktop::plugin_quitting_within(
-            std::time::Duration::from_secs(2),
-        ))
+        mock_app_with(desktop::plugin_quitting_within(SOON))
     }
 
     #[cfg(desktop)]
-    fn assert_let_go_at_the_limit(heard: &[(&str, u64)]) {
-        assert!(matches!(heard, [("wait", 0), ("go", 2..=4)]), "{heard:?}");
+    fn assert_let_go_at_the_limit(heard: &[(&str, std::time::Duration)]) {
+        assert!(
+            matches!(heard, [("wait", _), ("go", at)] if *at >= SOON && *at < desktop::QUIT_LIMIT),
+            "{heard:?}"
+        );
+    }
+
+    /// Before the app's own limit could have answered.
+    #[cfg(desktop)]
+    fn assert_heard_before_the_limit(heard: &[(&str, std::time::Duration)], what: &[&str]) {
+        assert!(
+            heard.iter().map(|(said, _)| *said).eq(what.iter().copied())
+                && heard.iter().all(|(_, at)| *at < desktop::QUIT_LIMIT),
+            "{heard:?}"
+        );
     }
 
     #[cfg(desktop)]
@@ -712,11 +760,7 @@ mod tests {
         let macos = MacOs::with(with_window(mock_app()), true);
         macos.asks();
         crate::main_thread::emit(&macos.app, "tray-saved", ());
-        let heard = macos.hears(2);
-        assert!(
-            matches!(heard[..], [("wait", 0), ("go", 0..8)]),
-            "{heard:?}"
-        );
+        assert_heard_before_the_limit(&macos.hears(2), &["wait", "go"]);
     }
 
     #[cfg(desktop)]
@@ -750,7 +794,7 @@ mod tests {
     fn macos_does_not_wait_while_no_page_listens() {
         let macos = MacOs::with(with_window(mock_app()), false);
         macos.asks();
-        assert_eq!(macos.hears(1), [("now", 0)]);
+        assert_heard_before_the_limit(&macos.hears(1), &["now"]);
     }
 
     #[cfg(desktop)]
@@ -759,7 +803,7 @@ mod tests {
         let macos = MacOs::with(with_window(mock_app()), true);
         macos.asks();
         macos.asks();
-        assert_eq!(macos.hears(3), [("wait", 0), ("go", 0), ("now", 0)]);
+        assert_heard_before_the_limit(&macos.hears(3), &["wait", "go", "now"]);
     }
 
     /// Says `event` as the page does, without the main thread a test may not run yet.

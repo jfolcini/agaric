@@ -1469,33 +1469,30 @@ mod n_way {
         Ok(())
     }
 
-    proptest! {
-        #![proptest_config(ProptestConfig {
-            cases: N_WAY_CASES,
-            .. ProptestConfig::default()
-        })]
-
-        /// Test 1 — N-way merge convergence (all-to-all topology).
-        ///
-        /// Generate K devices (K in 3..=5), each running its OWN
-        /// independently-generated mixed-op stream (the same
-        /// `op_stream_strategy` the two-device tests use). Then every
-        /// peer imports every other peer's snapshot (all-to-all). After
-        /// the sweep all K engines must read back identical state across
-        /// every touched block id + property key.
-        ///
-        /// Its cost is the test: every peer imports every other peer's stream, so a
-        /// case grows with devices squared times ops, and the 3-way interleavings
-        /// are the point.
-        ///
-        /// This is the headline N-way property: independent concurrent
-        /// authoring on 3..=5 peers converges to one agreed state. A
-        /// failure is a real CRDT merge bug invisible to the 2-device
-        /// matrix (which can't exhibit 3-way interleavings).
-        #[test]
-        fn n_way_concurrent_mixed_streams_all_to_all_converges(
-            streams in proptest::collection::vec(op_stream_strategy(1..=30), 3..=5),
-        ) {
+    /// Test 1 — N-way merge convergence (all-to-all topology).
+    ///
+    /// Generate K devices (K in 3..=5), each running its OWN
+    /// independently-generated mixed-op stream (the same
+    /// `op_stream_strategy` the two-device tests use). Then every
+    /// peer imports every other peer's snapshot (all-to-all). After
+    /// the sweep all K engines must read back identical state across
+    /// every touched block id + property key.
+    ///
+    /// Its cost is the test: every peer imports every other peer's stream, so a
+    /// case grows with devices squared times ops, and the 3-way interleavings
+    /// are the point.
+    ///
+    /// This is the headline N-way property: independent concurrent
+    /// authoring on 3..=5 peers converges to one agreed state. A
+    /// failure is a real CRDT merge bug invisible to the 2-device
+    /// matrix (which can't exhibit 3-way interleavings).
+    fn n_way_concurrent_mixed_streams_all_to_all_converges(part: agaric_store::test_support::Part) {
+        let config = ProptestConfig {
+            cases: part.share(N_WAY_CASES),
+            source_file: Some(file!()),
+            ..ProptestConfig::default()
+        };
+        proptest!(config, |(streams in proptest::collection::vec(op_stream_strategy(1..=30), 3..=5))| {
             let (mut engines, all_ids) = build_peers(&streams)?;
 
             // All-to-all: every peer imports every other peer's snapshot,
@@ -1508,34 +1505,35 @@ mod n_way {
             if let Err(msg) = assert_converged(&engines, &all_ids) {
                 prop_assert!(false, "N-way all-to-all divergence: {msg}");
             }
-        }
+        });
+    }
+    agaric_store::in_parts! {
+        n_way_concurrent_mixed_streams_all_to_all_converges:
+            part_0 part_1 part_2
     }
 
-    proptest! {
-        #![proptest_config(ProptestConfig {
-            cases: N_WAY_TOPOLOGY_CASES,
-            .. ProptestConfig::default()
-        })]
-
-        /// Test 2 — topology-independence (ring vs star vs all-to-all).
-        ///
-        /// The SAME K independent streams are merged three different
-        /// ways:
-        ///   * ring   — peer i imports peer (i-1)'s snapshot, looped
-        ///              enough times to propagate fully around the ring;
-        ///   * star   — a hub peer collects all leaves, then every leaf
-        ///              imports the hub;
-        ///   * all-to-all — every peer imports every pre-merge snapshot.
-        ///
-        /// All three topologies must reach the SAME converged state on
-        /// EVERY peer. This is the associativity + commutativity proof:
-        /// the merge result is independent of the exchange order/route.
-        /// We assert (a) each topology self-converges, and (b) the three
-        /// converged states are equal to each other.
-        #[test]
-        fn n_way_merge_is_topology_independent(
-            streams in proptest::collection::vec(op_stream_strategy(1..=20), 3..=5),
-        ) {
+    /// Test 2 — topology-independence (ring vs star vs all-to-all).
+    ///
+    /// The SAME K independent streams are merged three different
+    /// ways:
+    ///   * ring   — peer i imports peer (i-1)'s snapshot, looped
+    ///     enough times to propagate fully around the ring;
+    ///   * star   — a hub peer collects all leaves, then every leaf
+    ///     imports the hub;
+    ///   * all-to-all — every peer imports every pre-merge snapshot.
+    ///
+    /// All three topologies must reach the SAME converged state on
+    /// EVERY peer. This is the associativity + commutativity proof:
+    /// the merge result is independent of the exchange order/route.
+    /// We assert (a) each topology self-converges, and (b) the three
+    /// converged states are equal to each other.
+    fn n_way_merge_is_topology_independent(part: agaric_store::test_support::Part) {
+        let config = ProptestConfig {
+            cases: part.share(N_WAY_TOPOLOGY_CASES),
+            source_file: Some(file!()),
+            ..ProptestConfig::default()
+        };
+        proptest!(config, |(streams in proptest::collection::vec(op_stream_strategy(1..=20), 3..=5))| {
             let k = streams.len();
 
             // --- All-to-all (reference topology) ---
@@ -1614,7 +1612,11 @@ mod n_way {
                     }
                 }
             }
-        }
+        });
+    }
+    agaric_store::in_parts! {
+        n_way_merge_is_topology_independent:
+            part_0 part_1
     }
 
     proptest! {

@@ -72,26 +72,29 @@ async function reopenTemplates(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Templates')
 }
 
-test('creates a page template, refuses a title already taken, and keeps it after leaving @editor @pages', async ({
+test('creates a page template and opens it, and refuses a title already taken under the field @editor @pages', async ({
   page,
 }) => {
   await waitForBoot(page)
   await navigateToView(page, 'Templates')
 
   await createTemplate(page, 'Weekly Retro')
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
+  // Its header says what it is, and leads back.
+  await page.getByRole('button', { name: 'Page template', exact: true }).click()
   await expect(templateRow(page, 'Weekly Retro').getByText('Page template')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'New template name' })).toHaveValue('')
 
   await createTemplate(page, 'Weekly Retro')
   await expect(
-    page.getByText('A page titled "Weekly Retro" already exists in this space'),
-  ).toBeVisible()
+    page.getByRole('textbox', { name: 'New template name' }),
+  ).toHaveAccessibleDescription('A page titled "Weekly Retro" already exists in this space')
   await expect(templateRow(page, 'Weekly Retro')).toHaveCount(1)
 
-  await reopenTemplates(page)
-  await expect(templateRow(page, 'Weekly Retro').getByText('Page template')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Open template Weekly Retro', exact: true }).click()
+  // The ⓘ in the row is its own button. All else of the row opens the template, its very edge too.
+  await page.getByRole('button', { name: 'About the template type of Weekly Retro' }).click()
+  await expect(activePopover(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await templateRow(page, 'Weekly Retro').click({ position: { x: 3, y: 3 } })
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
 })
 
@@ -101,7 +104,8 @@ test('search narrows the templates to the matching titles, and clearing it lists
   await waitForBoot(page)
   await navigateToView(page, 'Templates')
   await createTemplate(page, 'Weekly Retro')
-  await expect(templateRow(page, 'Weekly Retro')).toBeVisible()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
+  await navigateToView(page, 'Templates')
   const rows = page.getByRole('button', { name: /^Open template / })
   await expect(rows).toHaveCount(2)
 
@@ -198,5 +202,9 @@ test.describe('Templates view on a phone @pages @mobile', () => {
       Math.abs(createBox.y + createBox.height / 2 - (inputBox.y + inputBox.height / 2)),
     ).toBeLessThanOrEqual(1)
     expect(createBox.x).toBeGreaterThanOrEqual(inputBox.x + inputBox.width)
+    // The row's room is the name's.
+    const row = templateRow(page, 'Meeting Notes Template')
+    await expect(row).toBeVisible()
+    await expect(row.getByText('Page template', { exact: true })).toBeHidden()
   })
 })

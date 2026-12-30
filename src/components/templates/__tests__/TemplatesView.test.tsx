@@ -13,7 +13,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,6 +31,7 @@ import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { useNavigationStore } from '@/stores/navigation'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -133,7 +134,7 @@ describe('TemplatesView', () => {
     expect(await screen.findByTestId('template-variable-today')).toHaveTextContent('<% today %>')
     expect(screen.getByTestId('template-variable-time')).toHaveTextContent('<% time %>')
     expect(screen.queryByTestId('template-variable-datetime')).not.toBeInTheDocument()
-    expect(screen.getByText(t('templates.variablesMore', { n: 8 }))).toBeInTheDocument()
+    expect(screen.getByText(t('templates.variablesMore', { n: 9 }))).toBeInTheDocument()
     expect(screen.getByText(t('templates.variablesHintLabel'))).toBeInTheDocument()
   })
 
@@ -330,6 +331,71 @@ describe('TemplatesView', () => {
 
     expect(screen.getByText('İstanbul trip template')).toBeInTheDocument()
     expect(screen.queryByText('Ankara plans')).not.toBeInTheDocument()
+  })
+
+  describe('a row', () => {
+    beforeEach(() => {
+      stubTemplates({
+        query_by_property: (args) =>
+          (args['request'] as { key: string }).key === 'template'
+            ? {
+                ...emptyPage,
+                items: [
+                  makeBlockRow(makeTemplate('T1', 'One')),
+                  makeBlockRow(makeTemplate('T2', 'Two')),
+                ],
+              }
+            : emptyPage,
+      })
+      useTabsStore.setState({
+        tabs: [{ id: '0', pageStack: [{ pageId: 'CUR', title: 'Current' }], label: 'Current' }],
+        activeTabIndex: 0,
+      })
+    })
+    const row = (name: string) =>
+      screen.findByRole('button', { name: t('templates.navigateLabel', { name }) })
+    const opened = () => useTabsStore.getState().tabs.map((tab) => tab.pageStack.at(-1)?.pageId)
+
+    it('opens in a tab behind on a Ctrl+click and a middle click', async () => {
+      render(<TemplatesView />)
+      fireEvent.click(await row('One'), { ctrlKey: true })
+      expect(opened()).toEqual(['CUR', 'T1'])
+      fireEvent(await row('Two'), new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+      expect(opened()).toEqual(['CUR', 'T1', 'T2'])
+      expect(useNavigationStore.getState().currentView).toBe('templates')
+    })
+
+    it('is reached with the arrow keys from the search field and back', async () => {
+      const user = userEvent.setup()
+      render(<TemplatesView />)
+      const [one, two] = [await row('One'), await row('Two')]
+      const search = screen.getByRole('textbox', { name: t('templates.search') })
+      search.focus()
+      await user.keyboard('{ArrowDown}')
+      expect(one).toHaveFocus()
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      expect(two).toHaveFocus()
+      await user.keyboard('{Home}')
+      expect(one).toHaveFocus()
+      await user.keyboard('{End}')
+      expect(two).toHaveFocus()
+      await user.keyboard('{ArrowUp}{ArrowUp}')
+      expect(search).toHaveFocus()
+      // In the field they are the text's own.
+      await user.keyboard('o{Home}')
+      expect(search).toHaveFocus()
+      expect(fireEvent.keyDown(search, { key: 'ArrowUp' })).toBe(true)
+      // So is an arrow with a key held, and one among the candidates of an IME.
+      expect(fireEvent.keyDown(search, { key: 'ArrowDown', shiftKey: true })).toBe(true)
+      expect(fireEvent.keyDown(search, { key: 'ArrowDown', isComposing: true })).toBe(true)
+      expect(search).toHaveFocus()
+    })
+
+    it('has no tooltip, which would say its name again over the row above', async () => {
+      render(<TemplatesView />)
+      // What Radix puts on the trigger of one.
+      expect(await row('One')).not.toHaveAttribute('data-state')
+    })
   })
 
   it('navigates to template on click', async () => {
@@ -929,25 +995,6 @@ describe('TemplatesView', () => {
       expect(createBtn).toBeDisabled()
     })
 
-    it('creates only once the list is in, which would otherwise drop the new template', async () => {
-      const user = userEvent.setup()
-      let answer: () => void = () => {}
-      const held = new Promise<void>((resolve) => {
-        answer = resolve
-      })
-      mockedInvoke.mockImplementation(async () => {
-        await held
-        return emptyPage
-      })
-      render(<TemplatesView />)
-      await user.type(await screen.findByPlaceholderText('New template name...'), 'My Template')
-      const createBtn = screen.getByRole('button', { name: /create template/i })
-      expect(createBtn).toBeDisabled()
-
-      answer()
-      await waitFor(() => expect(createBtn).toBeEnabled())
-    })
-
     it('disables Create button when input is whitespace only', async () => {
       const user = userEvent.setup()
       stubTemplates()
@@ -1026,7 +1073,6 @@ describe('TemplatesView', () => {
     // into a template (and drop it from agenda queries).
     it('refuses to create when the space already holds a page with that title', async () => {
       const user = userEvent.setup()
-      const mockedToastError = vi.mocked(toast.error)
       mockedInvoke.mockImplementation(async (cmd: string) => {
         if (cmd === 'resolve_page_title') return { title: 'My Template', page_id: 'P_EXISTING' }
         return emptyPage
@@ -1038,11 +1084,13 @@ describe('TemplatesView', () => {
       await user.type(input, 'My Template')
       await user.click(screen.getByRole('button', { name: /create template/i }))
 
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(
-          'A page titled "My Template" already exists in this space',
-        )
-      })
+      const reason = 'A page titled "My Template" already exists in this space'
+      await waitFor(() => expect(input).toHaveAccessibleDescription(reason))
+      expect(input).toBeInvalid()
+      expect(input).toHaveValue('My Template')
+      await user.type(input, '2')
+      expect(screen.queryByText(reason)).not.toBeInTheDocument()
+      expect(input).toBeValid()
       const commands = mockedInvoke.mock.calls.map(([cmd]) => cmd)
       expect(commands).not.toContain('create_page_in_space')
       expect(commands).not.toContain('set_property')
@@ -1052,7 +1100,6 @@ describe('TemplatesView', () => {
     // create would resolve to the ordinary page.
     it('refuses to create when the space holds the title in another spelling', async () => {
       const user = userEvent.setup()
-      const mockedToastError = vi.mocked(toast.error)
       mockedInvoke.mockImplementation(async (cmd: string) => {
         if (cmd === 'resolve_page_title') return { title: 'My Template ', page_id: 'P_EXISTING' }
         return emptyPage
@@ -1064,11 +1111,13 @@ describe('TemplatesView', () => {
       await user.type(input, 'my template')
       await user.click(screen.getByRole('button', { name: /create template/i }))
 
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(
-          'A page titled "my template" already exists in this space',
-        )
-      })
+      const reason = 'A page titled "my template" already exists in this space'
+      await waitFor(() => expect(input).toHaveAccessibleDescription(reason))
+      expect(input).toBeInvalid()
+      expect(input).toHaveValue('my template')
+      await user.type(input, '2')
+      expect(screen.queryByText(reason)).not.toBeInTheDocument()
+      expect(input).toBeValid()
       const commands = mockedInvoke.mock.calls.map(([cmd]) => cmd)
       expect(commands).not.toContain('create_page_in_space')
       expect(commands).not.toContain('set_property')
@@ -1161,67 +1210,30 @@ describe('TemplatesView', () => {
       }
     })
 
-    it('resets input after successful creation', async () => {
+    it('opens the new template, also with a search typed that would hide it', async () => {
       const user = userEvent.setup()
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'query_by_property') return emptyPage
-        if (cmd === 'list_blocks') return emptyPage
-        if (cmd === 'resolve_page_title') return { title: 'My Template', page_id: null }
-        if (cmd === 'create_page_in_space') return 'T_NEW'
-        if (cmd === 'set_property') {
-          return {
-            id: 'T_NEW',
-            block_type: 'page',
-            content: 'My Template',
-            parent_id: null,
-            position: null,
-            deleted_at: null,
-          }
-        }
-        return emptyPage
+      stubTemplates({
+        query_by_property: (args) =>
+          (args['request'] as { key: string }).key === 'template'
+            ? { ...emptyPage, items: [makeBlockRow(makeTemplate('T1', 'One'))] }
+            : emptyPage,
+        create_page_in_space: () => 'T_NEW',
+        record_page_open: () => null,
+        set_property: () => ({ ...makeBlockRow({ id: 'T_NEW' }), op_refs: [] }),
       })
-
       render(<TemplatesView />)
-
-      const input = (await screen.findByPlaceholderText('New template name...')) as HTMLInputElement
-      await user.type(input, 'My Template')
-      expect(input.value).toBe('My Template')
-
-      const createBtn = screen.getByRole('button', { name: /create template/i })
-      await user.click(createBtn)
-
-      await waitFor(() => {
-        expect(input.value).toBe('')
-      })
-    })
-
-    it('adds newly-created template to the list optimistically', async () => {
-      const user = userEvent.setup()
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'query_by_property') return emptyPage
-        if (cmd === 'list_blocks') return emptyPage
-        if (cmd === 'resolve_page_title') return { title: 'My Template', page_id: null }
-        if (cmd === 'create_page_in_space') return 'T_NEW'
-        if (cmd === 'set_property') {
-          return {
-            id: 'T_NEW',
-            block_type: 'page',
-            content: 'My Template',
-            parent_id: null,
-            position: null,
-            deleted_at: null,
-          }
-        }
-        return emptyPage
-      })
-
-      render(<TemplatesView />)
-
-      const input = await screen.findByPlaceholderText('New template name...')
-      await user.type(input, 'My Template')
+      await user.type(await screen.findByRole('textbox', { name: t('templates.search') }), 'one')
+      await user.type(screen.getByPlaceholderText('New template name...'), 'My Template')
       await user.click(screen.getByRole('button', { name: /create template/i }))
 
-      expect(await screen.findByText('My Template')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(selectPageStack(useTabsStore.getState())).toEqual([
+          { pageId: 'T_NEW', title: 'My Template' },
+        ]),
+      )
+      // The side pane asks the store for its heading.
+      expect(useResolveStore.getState().resolveTitle('T_NEW')).toBe('My Template')
+      expect(useNavigationStore.getState().currentView).toBe('page-editor')
     })
 
     it('shows error toast and preserves input when create_page_in_space fails', async () => {

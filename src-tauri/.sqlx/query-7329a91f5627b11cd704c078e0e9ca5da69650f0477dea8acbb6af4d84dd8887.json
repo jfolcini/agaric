@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM peer_refs) AS \"has_peer!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "has_peer!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7329a91f5627b11cd704c078e0e9ca5da69650f0477dea8acbb6af4d84dd8887"
+}
