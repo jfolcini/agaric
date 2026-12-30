@@ -122,6 +122,7 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   cut: 'onCopy',
   copy: 'onCopy',
   paste: 'onPaste',
+  copyPageLink: null,
   copyLink: null,
   copyAs: null,
   cycleTodo: 'onToggleTodo',

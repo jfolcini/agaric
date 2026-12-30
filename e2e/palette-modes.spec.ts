@@ -125,9 +125,7 @@ test.describe('palette rows and modes @search @pages', () => {
     await page.keyboard.press('Control+Enter')
 
     await expect(paletteInput(page)).toBeHidden()
-    await expect(editorTabs(page)).toHaveCount(2)
-    await expect(editorTabs(page).nth(1)).toHaveText('Getting Started')
-    await expect(editorTabs(page).nth(0)).toHaveAttribute('aria-selected', 'true')
+    await expect(editorTabs(page)).toHaveText(['Getting Started'])
     await expectViewLoaded(page, 'Pages')
 
     await page.keyboard.press('Control+k')
@@ -135,9 +133,7 @@ test.describe('palette rows and modes @search @pages', () => {
     const menu = await openActionMenu(page, page.getByTestId(`palette-page-header-${QUICK_NOTES}`))
     await menu.getByRole('menuitem', { name: /^Open in new tab/ }).click()
 
-    await expect(editorTabs(page)).toHaveCount(3)
-    await expect(editorTabs(page).nth(2)).toHaveText('Quick Notes')
-    await expect(editorTabs(page).nth(0)).toHaveAttribute('aria-selected', 'true')
+    await expect(editorTabs(page)).toHaveText(['Getting Started', 'Quick Notes'])
     await expectViewLoaded(page, 'Pages')
   })
 

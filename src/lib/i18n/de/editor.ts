@@ -157,6 +157,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.numberedList': 'Block zu einem nummerierten Listenpunkt machen.',
   'slashCommand.description.bulletList': 'Block zu einem Aufzählungspunkt machen.',
   'slashCommand.description.divider': 'Unter dem Text eine waagerechte Linie einfügen.',
+  'slashCommand.description.footnote':
+    'Eine Fußnote am Ende der Seite und ihre Nummer hier einfügen.',
   'slashCommand.description.turn': '/turn eingeben, um den Typ des Blocks zu ändern.',
   'slashCommand.description.duplicate': 'Block mit allem, was darunter liegt, kopieren.',
   'slashCommand.description.move':

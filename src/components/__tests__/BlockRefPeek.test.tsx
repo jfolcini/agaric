@@ -400,13 +400,13 @@ describe('BlockRefPeek', () => {
     expect(await within(second).findByText('4 references')).toBeInTheDocument()
   })
 
-  it('shows the space-switch line for a target outside the active space', async () => {
+  it('says a block was deleted for good or is in another space, when this space has none', async () => {
     stubBackend({ resolved: false })
     const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const peek = await hoverOpen(user, TARGET)
-    expect(within(peek).getByText(/not in the current space/)).toBeInTheDocument()
+    expect(within(peek).getByText(/is in another space/)).toBeInTheDocument()
   })
 
   it('logs and degrades when the target fetch rejects — the chip is untouched', async () => {
@@ -422,7 +422,7 @@ describe('BlockRefPeek', () => {
     // target is somewhere else, and "switch space" would send the reader
     // hunting for a block that never moved.
     expect(within(peek).getByText(/Could not load this block/)).toBeInTheDocument()
-    expect(within(peek).queryByText(/not in the current space/)).not.toBeInTheDocument()
+    expect(within(peek).queryByText(/is in another space/)).not.toBeInTheDocument()
     await waitFor(() => {
       expect(warnSpy).toHaveBeenCalledWith(
         'BlockRefPeek',
@@ -524,13 +524,13 @@ describe('BlockRefPeek', () => {
   describe('page-link preview', () => {
     const LINKED = '01DRZ3NDEKTSV4RRFFQ69G5FAV'
 
-    function stubPage(listBlocks: TypedInvokeHandler<'list_blocks'>): void {
+    function stubPage(listBlocks: TypedInvokeHandler<'list_blocks'>, title = 'Design Notes'): void {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
           batch_resolve: (args) =>
             (args['ids'] as string[]).map((id) => ({
               id,
-              title: 'Design Notes',
+              title,
               block_type: 'page',
               deleted: false,
             })),
@@ -589,6 +589,14 @@ describe('BlockRefPeek', () => {
       await waitFor(() => expect(peek).toHaveAccessibleName('Preview of Design Notes'))
       // A block-reference peek's count and copy action are about a block.
       expect(within(peek).queryByRole('button', { name: 'Copy reference' })).toBeNull()
+    })
+
+    it('names a journal page as the lists do', async () => {
+      const user = setupUser()
+      stubPage(() => children('A thought'), '2024-11-25')
+      render(<PageLink />)
+      const peek = await ctrlHover(user)
+      expect(await within(peek).findByText('Mon, Nov 25, 2024')).toBeInTheDocument()
     })
 
     it('stays visible, and keeps its name, when the blocks land and re-place it', async () => {
@@ -677,9 +685,7 @@ describe('BlockRefPeek', () => {
 
       const peek = await ctrlHover(user)
       expect(
-        await within(peek).findByText(
-          'This page is not in the current space. Switch space to follow the link.',
-        ),
+        await within(peek).findByText('This page was deleted for good or is in another space.'),
       ).toBeInTheDocument()
       expect(peek).toHaveAccessibleName('Page preview')
     })

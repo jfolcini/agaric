@@ -653,10 +653,13 @@ function runCopy(
  * block, so a selection has none.
  */
 function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, ownIds, actions, handleAction } = ctx
+  const { t, blockId, blocks, bulkIds, ownIds, actions, handleAction, pageLinkId } = ctx
   const { onCopy, onPaste } = actions
   const ids = bulkIds ?? [blockId]
   const content = blocks.find((block) => block.id === blockId)?.content ?? ''
+  // The chip the menu was opened on, when it is a page's.
+  const linkedPage =
+    pageLinkId !== undefined && content.includes(`[[${pageLinkId}`) ? pageLinkId : undefined
   return [
     {
       id: 'cut',
@@ -680,8 +683,19 @@ function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
       shortcut: shortcutHint('pasteBlocks'),
     },
     {
+      id: 'copyPageLink',
+      label: t('palette.actionCopyPageLink'),
+      icon: <Link2 />,
+      action:
+        linkedPage === undefined
+          ? undefined
+          : () => runCopy(ctx, () => writeText(`[[${linkedPage}]]`), 'palette.copyPageLinkSuccess'),
+    },
+    {
       id: 'copyLink',
-      label: t('pageBrowser.rowMenu.copyLink'),
+      label: t(
+        linkedPage === undefined ? 'pageBrowser.rowMenu.copyLink' : 'palette.actionCopyBlockLink',
+      ),
       icon: <Link2 />,
       action:
         bulkIds === null

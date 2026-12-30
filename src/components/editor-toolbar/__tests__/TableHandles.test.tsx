@@ -213,6 +213,28 @@ describe('TableHandles', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('Escape during a drag puts the row down where it was, and the block does not hear it', () => {
+    layOut()
+    const ed = setup()
+    render(<TableHandles editor={ed} />)
+    caretIn(ed, 'a')
+    const before = md(ed)
+    const handle = screen.getByRole('button', { name: 'Row actions' })
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 0, clientY: 30 })
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 0, clientY: 72 })
+    expect(screen.getByTestId('table-drop-line')).toBeInTheDocument()
+    const heard = vi.fn()
+    document.body.addEventListener('keydown', heard)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(heard).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('table-drop-line')).toBeNull()
+    fireEvent.pointerUp(handle, { button: 0, pointerId: 1, clientX: 0, clientY: 72 })
+    expect(md(ed)).toBe(before)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    document.body.removeEventListener('keydown', heard)
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
   it('a row dragged onto the header lands under it; the header row shows nowhere to land', () => {
     layOut()
     const ed = setup()
