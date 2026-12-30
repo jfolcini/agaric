@@ -250,7 +250,9 @@ describe('SidebarProvider interactions', () => {
   })
 
   it('sidebar width is persisted to localStorage', () => {
-    localStorage.setItem('sidebar_width', '200')
+    // Wider than half of this window: CSS caps what is drawn, and the width is there again in a
+    // larger one.
+    localStorage.setItem('sidebar_width', '600')
 
     render(
       <SidebarProvider>
@@ -259,7 +261,7 @@ describe('SidebarProvider interactions', () => {
     )
 
     const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('200px')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(600px, 50vw)')
   })
 
   it('sidebar width falls back to default when localStorage is empty', () => {
@@ -270,7 +272,7 @@ describe('SidebarProvider interactions', () => {
     )
 
     const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('224px')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(224px, 50vw)')
   })
 
   it('keeps an incremental collapsed rail drag alive through the width clamp (#3335)', () => {
@@ -298,7 +300,7 @@ describe('SidebarProvider interactions', () => {
     // result must still be an open sidebar that continues past that minimum,
     // rather than a drag that tears down at its first small delta.
     expect(sidebar).toHaveAttribute('data-state', 'expanded')
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('180px')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(180px, 50vw)')
     expect(localStorage.getItem('sidebar_width')).toBe('180')
   })
 })

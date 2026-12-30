@@ -16,7 +16,9 @@
  * - Save forgets the original's cached image URL with the original
  * - Save adds a child block per new highlight pointing at the copy, and points
  *   the older highlight blocks at it before the original goes
- * - `initialPage` opens the reader on that page
+ * - `initialPage` opens the reader on that page, and without it the page the file was left at
+ * - Turning Highlight on marks what is selected already
+ * - Download, also for a file that cannot be shown
  * - The pages have the focus at once; the app's zoom and find keys mean the PDF
  * - Closes the dialog on close button click, and asks first when it holds marks that are not saved
  * - axe() accessibility audit
@@ -80,6 +82,11 @@ const mockNotify = {
   dismiss: vi.fn(),
 }
 vi.mock('@/lib/notify', () => ({ notify: mockNotify }))
+
+const mockDownload = vi.fn()
+vi.mock('@/components/attachments/recording-section', () => ({
+  downloadAttachment: (...args: unknown[]) => mockDownload(...args),
+}))
 
 /** The block holds `text`, written since the dialog read it, when the edit lands. Returns what it holds after. */
 function anotherWriteFirst(text: string): () => string {
@@ -188,6 +195,7 @@ function render(ui: React.ReactElement, store = createPageBlockStore('PAGE_1')) 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   lastViewer = null
   lastEventBus = null
   layOutPages = (viewer) => viewer.eventBus.dispatch('pagesinit', {})
@@ -355,11 +363,80 @@ describe('PdfViewerDialog', () => {
       promise: rejected,
       destroy: vi.fn(),
     })
-    render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:bad" filename="bad.pdf" />)
-    await waitFor(() => {
-      expect(screen.getByTestId('pdf-error')).toBeInTheDocument()
-      expect(screen.getByText('Error: Network error')).toBeInTheDocument()
-    })
+    render(
+      <PdfViewerDialog
+        open
+        onOpenChange={vi.fn()}
+        fileUrl="blob:bad"
+        filename="bad.pdf"
+        attachmentId="att-1"
+      />,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('pdfViewer.cannotShow'))
+    expect(screen.queryByText(/Network error/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    expect(mockDownload).toHaveBeenCalledExactlyOnceWith(
+      { id: 'att-1', filename: 'bad.pdf', mime_type: 'application/pdf' },
+      'PdfViewerDialog',
+    )
+  })
+
+  it('opens where the file was left, unless it is asked for a page', async () => {
+    const reader = (props: { attachmentId: string; initialPage?: number }) => (
+      <PdfViewerDialog
+        open
+        onOpenChange={vi.fn()}
+        fileUrl="blob:t"
+        filename="report.pdf"
+        {...props}
+      />
+    )
+    const pageOnOpen = async (props: { attachmentId: string; initialPage?: number }) => {
+      const { unmount } = render(reader(props))
+      await screen.findByTestId('pdf-page-indicator')
+      return { page: lastViewer?.currentPageNumber, unmount }
+    }
+    const first = await pageOnOpen({ attachmentId: 'att-1' })
+    expect(first.page).toBe(1)
+    act(() => lastEventBus?.dispatch('pagechanging', { pageNumber: 4 }))
+    first.unmount()
+
+    const other = await pageOnOpen({ attachmentId: 'att-2' })
+    expect(other.page).toBe(1)
+    other.unmount()
+    const asked = await pageOnOpen({ attachmentId: 'att-1', initialPage: 2 })
+    expect(asked.page).toBe(2)
+    asked.unmount()
+    expect((await pageOnOpen({ attachmentId: 'att-1' })).page).toBe(4)
+  })
+
+  it('downloads the file, and turns its pages dark for every PDF', async () => {
+    const reader = (
+      <PdfViewerDialog
+        open
+        onOpenChange={vi.fn()}
+        fileUrl="blob:t"
+        filename="report.pdf"
+        attachmentId="att-1"
+      />
+    )
+    const { unmount } = render(reader)
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: t('attachment.downloadFile', { filename: 'report.pdf' }),
+      }),
+    )
+    expect(mockDownload).toHaveBeenCalledTimes(1)
+
+    expect(document.querySelector('.pdfViewer')).not.toHaveClass('pdf-dark-pages')
+    fireEvent.click(screen.getByRole('button', { name: t('pdfViewer.darkPages') }))
+    unmount()
+    render(reader)
+    expect(await screen.findByRole('button', { name: t('pdfViewer.darkPages') })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(document.querySelector('.pdfViewer')).toHaveClass('pdf-dark-pages')
   })
 
   it('closes the dialog on close button click', async () => {

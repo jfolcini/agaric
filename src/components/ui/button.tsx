@@ -1,9 +1,11 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
+import { useComposedRefs } from 'radix-ui/internal'
 import type * as React from 'react'
-import { Children } from 'react'
+import { Children, useLayoutEffect, useRef } from 'react'
 
 import { Spinner } from '@/components/ui/spinner'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { cn } from '@/lib/utils'
 
 // Icon sizes sit at zero specificity, so a `size-*`, `h-*` or `w-*` on the icon wins.
@@ -103,6 +105,19 @@ const Button = ({
   ...props
 }: ButtonProps) => {
   const Comp = asChild ? Slot.Root : 'button'
+  const off = disabled || loading
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const composedRef = useComposedRefs(ref, buttonRef)
+  // The browser takes the focus from a button that goes off while it works.
+  const hadFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (off) {
+      hadFocus.current = document.activeElement === buttonRef.current
+      return
+    }
+    if (hadFocus.current && focusIsFree()) buttonRef.current?.focus({ preventScroll: true })
+    hadFocus.current = false
+  }, [off])
   // A text color the caller sets on the button reaches its icons too, so a
   // row action's red delete hover is not stopped at the glyph. tailwind-merge
   // drops `text-icon` only for a color, so `text-xs` or `text-left` keep the tint.
@@ -137,8 +152,8 @@ const Button = ({
 
   return (
     <Comp
-      ref={ref}
-      disabled={disabled || loading}
+      ref={composedRef}
+      disabled={off}
       aria-busy={loading}
       data-slot="button"
       data-variant={variant}

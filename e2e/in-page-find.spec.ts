@@ -315,13 +315,13 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
     await expect(counter).toHaveText('0 of 0')
   })
 
-  test('the open bar sits in the App header and covers no control', async ({ page }) => {
+  test('the open bar moves nothing and covers no control', async ({ page }) => {
     const toolbar = page.getByRole('toolbar', { name: /find/i })
     const topBar = page.locator('[data-slot="sidebar-inset"] > header')
     const modeSwitch = page.getByRole('radiogroup', { name: 'Editing mode' })
+    const blocks = page.locator('#main-content [data-block-id]')
     const button = (name: string) => topBar.getByRole('button', { name, exact: true })
     const views = [
-      // A page: in the header's row, left of Today and Search.
       [
         button('Go to today'),
         topBar.getByTestId('header-search-button'),
@@ -330,7 +330,6 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
         modeSwitch.getByRole('radio', { name: 'Blocks', exact: true }),
         modeSwitch.getByRole('radio', { name: 'Page', exact: true }),
       ],
-      // The journal, whose row is full: a line of its own in the header.
       [
         button('Previous day'),
         topBar.getByTestId('date-display'),
@@ -341,26 +340,28 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
     ]
     for (const [index, controls] of views.entries()) {
       if (index === 1) await navigateToView(page, 'Journal')
-      await openFind(page)
-      for (const width of [1024, 1440]) {
+      for (const width of [768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 })
+        const tops = () =>
+          Promise.all(
+            [topBar.getByRole('button', { name: 'Back', exact: true }), blocks.first()].map(
+              async (at) => (await at.boundingBox())?.y,
+            ),
+          )
+        const before = await tops()
+        await openFind(page)
+        expect(await tops()).toEqual(before)
         for (const control of controls) {
           // A trial click fails when another element would take the click.
           await control.click({ trial: true, timeout: 2000 })
         }
-        const bar = await toolbar.boundingBox()
-        const header = await topBar.boundingBox()
-        if (bar === null || header === null) throw new Error('the bar or the header has no box')
-        expect(bar.y).toBeGreaterThanOrEqual(header.y)
-        expect(bar.y + bar.height).toBeLessThanOrEqual(header.y + header.height)
-        expect(bar.x).toBeGreaterThanOrEqual(header.x)
-        expect(bar.x + bar.width).toBeLessThanOrEqual(header.x + header.width)
+        await toolbar.getByRole('button', { name: 'Close', exact: true }).click({ trial: true })
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         )
         expect(overflow).toBe(0)
+        await page.keyboard.press('Escape')
       }
-      await page.keyboard.press('Escape')
     }
   })
 
