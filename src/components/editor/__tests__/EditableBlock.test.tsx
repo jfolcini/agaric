@@ -2203,16 +2203,38 @@ describe('EditableBlock', () => {
       expect(pasted).toEqual([html])
     })
 
-    it('leaves text to the browser until the editor is there', () => {
-      const block = renderStatic('see', null)
+    it('keeps text dropped before the editor is there, and pastes it once then', async () => {
+      const dom = document.createElement('div')
+      const pasted: string[] = []
+      dom.addEventListener('paste', ({ clipboardData }) => {
+        pasted.push(clipboardData?.getData('text/plain') ?? '')
+      })
+      const block = (editor: unknown) => (
+        <EditableBlock
+          blockId="B1"
+          content="see"
+          isFocused={false}
+          rovingEditor={makeRovingEditor({ editor }) as never}
+        />
+      )
+      const { rerender } = render(block(null))
       const text = {
         types: ['text/plain'],
         getData: (type: string) => (type === 'text/plain' ? 'hello' : ''),
       }
+      const atRest = screen.getByTestId('static-root-B1')
+      expect(fireEvent.dragOver(atRest, { dataTransfer: text })).toBe(false)
+      expect(fireEvent.drop(atRest, { dataTransfer: text })).toBe(false)
+      expect(pasted).toEqual([])
 
-      expect(fireEvent.dragOver(block, { dataTransfer: text })).toBe(true)
-      expect(fireEvent.drop(block, { dataTransfer: text })).toBe(true)
-      expect(mockEdit).not.toHaveBeenCalled()
+      const live = () => ({
+        view: { dom, focus: vi.fn() },
+        state: { selection: { empty: true } },
+      })
+      await act(async () => rerender(block(live())))
+      expect(mockSetFocused).toHaveBeenCalledWith('B1')
+      await act(async () => rerender(block(live())))
+      expect(pasted).toEqual(['hello'])
     })
 
     it('logs a link the write failed to save', async () => {
