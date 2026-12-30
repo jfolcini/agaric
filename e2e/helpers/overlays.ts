@@ -97,6 +97,10 @@ export async function typeDate(page: Page, field: Locator, text: string): Promis
   await expect(page.getByTestId('date-editor')).toHaveCount(0)
 }
 
+/** The name a property of the user goes by in the app: `reading-status` is *Reading Status*. */
+export const shownPropertyName = (key: string): string =>
+  key.replaceAll(/[-_]/g, ' ').replaceAll(/(?<=^| )\p{L}/gu, (c) => c.toUpperCase())
+
 /**
  * Open a user property's sheet from its Settings › Properties row, and
  * return it: a dialog on a wide screen, a bottom sheet on a phone. It holds the
@@ -104,7 +108,9 @@ export async function typeDate(page: Page, field: Locator, text: string): Promis
  * Copy to another space… and Delete property.
  */
 export async function openPropertySheet(page: Page, key: string): Promise<Locator> {
-  await page.getByRole('button', { name: `Edit property ${key}`, exact: true }).click()
+  await page
+    .getByRole('button', { name: `Edit property ${shownPropertyName(key)}`, exact: true })
+    .click()
   const sheet = activeDialog(page).or(activeSheet(page))
   await expect(sheet).toBeVisible()
   return sheet

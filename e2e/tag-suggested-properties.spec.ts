@@ -13,6 +13,7 @@ import {
   openPage,
   reopenPage,
   settleBackend,
+  shownPropertyName,
   test,
   waitForBoot,
 } from './helpers'
@@ -63,14 +64,16 @@ async function offerEffortOnWork(page: Page): Promise<Locator> {
   await activePopover(page)
     .getByRole('button', { name: /^Effort/ })
     .click()
-  await expect(section.getByRole('button', { name: 'Remove effort', exact: true })).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Remove Effort', exact: true })).toBeVisible()
   // The tag's first field brings in its table above the section, which pushes an open list off the screen.
   await expect(page.getByTestId('tagged-table')).toBeVisible()
   return section
 }
 
 async function pickOption(page: Page, scope: Locator, key: string, option: string): Promise<void> {
-  await scope.getByRole('combobox', { name: `${key} value`, exact: true }).click()
+  await scope
+    .getByRole('combobox', { name: `${shownPropertyName(key)} value`, exact: true })
+    .click()
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
@@ -144,7 +147,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
       await picker.getByRole('button', { name: new RegExp(`^Create "${key}"`) }).click()
       await picker.getByRole('button', { name: 'Create property', exact: true }).click()
       await expect(
-        section.getByRole('button', { name: `Remove ${key}`, exact: true }),
+        section.getByRole('button', { name: `Remove ${shownPropertyName(key)}`, exact: true }),
       ).toBeVisible()
     }
 

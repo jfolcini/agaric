@@ -25,6 +25,7 @@ import {
   openPageProperties,
   reopenTitled,
   rowOf,
+  shownPropertyName,
   stubFolderPick,
   switchToSpace,
   test,
@@ -249,7 +250,9 @@ function propertiesOf(page: Page, blockId: string) {
 
 /** The items the open page's Properties table shows for the list under `key` (#6741). */
 function propertyListItems(page: Page, key: string): Locator {
-  return page.locator(`fieldset[aria-label="${key} value"] [data-slot="filter-pill"] .truncate`)
+  return page.locator(
+    `fieldset[aria-label="${shownPropertyName(key)} value"] [data-slot="filter-pill"] .truncate`,
+  )
 }
 
 /** A USTAR archive of `entries`, holding the header fields `parseJex`'s tar reader reads. */

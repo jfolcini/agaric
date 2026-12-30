@@ -188,7 +188,7 @@ test('a property defined differently in the target is dropped once confirmed, an
   const dialog = activeAlertDialog(page)
   await expect(
     dialog.getByRole('list', { name: 'Properties the move removes' }).getByRole('button'),
-  ).toHaveText(['Level1 value'])
+  ).toHaveText(['level1 value'])
   await dialog.getByRole('button', { name: 'Move and remove', exact: true }).click()
   await expect(page.getByText('Page moved to Work')).toBeVisible()
 
