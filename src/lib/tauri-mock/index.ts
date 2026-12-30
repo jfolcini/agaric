@@ -21,6 +21,7 @@ import { bridgeUrl, setupBridge } from '@/lib/tauri-mock/bridge'
 import { afterCommand } from '@/lib/tauri-mock/change-feed'
 import { setEventSink } from '@/lib/tauri-mock/events'
 import { dispatch } from '@/lib/tauri-mock/handlers'
+import { answerMockPairing } from '@/lib/tauri-mock/handlers/sync'
 import {
   clearMockErrors,
   getInjectedError,
@@ -141,6 +142,7 @@ export function setupMock(): void {
   w['__injectMockError'] = injectMockError
   w['__clearMockErrors'] = clearMockErrors
   w['__setMockLatency'] = setMockLatency
+  w['__answerMockPairing'] = answerMockPairing
 
   // Expose bulk agenda-item seeding to E2E tests (virtualization spec).
   w['__addMockAgendaItems'] = addMockAgendaItems

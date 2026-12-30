@@ -53,6 +53,8 @@ const HH_MM = /^\d{2}:\d{2}$/
 export function NotificationsTab(): React.ReactElement {
   const { t } = useTranslation()
   const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_SETTINGS)
+  // A press before the load would save the default time over the stored one.
+  const [loading, setLoading] = useState<boolean>(true)
   const [requesting, setRequesting] = useState<boolean>(false)
   const [testing, setTesting] = useState<boolean>(false)
   const { enabled: keepRunning, setEnabled: setKeepRunning } = useKeepRunning()
@@ -67,6 +69,8 @@ export function NotificationsTab(): React.ReactElement {
       } catch (err) {
         logger.warn('NotificationsTab', 'loading reminder settings failed', undefined, err)
         notify.error(t('notifications.settingsLoadFailed'))
+      } finally {
+        if (!cancelled) setLoading(false)
       }
     })()
     return () => {
@@ -155,6 +159,7 @@ export function NotificationsTab(): React.ReactElement {
               info={isAndroid() ? t('notifications.enableInfoAndroid') : undefined}
               checked={enabled}
               onCheckedChange={(checked) => void save({ enabled: checked, time })}
+              disabled={loading}
               data-testid="notifications-enabled-switch"
             />
             {enabled && keepRunning === false && (

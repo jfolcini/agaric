@@ -26,6 +26,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useRowsHeld, useRowsInPlace } from '@/hooks/pressed-rows'
 import { useLoadMore } from '@/hooks/useLoadMore'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { isValidation, unwrap } from '@/lib/app-error'
@@ -288,8 +289,23 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   const aggregatesKey = JSON.stringify(aggregates ?? [])
   const inGroupsKey = JSON.stringify(inGroups)
 
+  // The serialised `*Key` strings are the change-detector: value-stable
+  // across the parent's churning identities, so the query re-runs exactly
+  // when a structural input changes.
+  const queryKey = [
+    'advancedQuery',
+    currentSpaceId,
+    filtersKey,
+    filterExprKey,
+    trimmedFulltext,
+    sortKey,
+    groupByKey,
+    aggregatesKey,
+    inGroupsKey,
+    weekStartsSunday,
+  ]
   const {
-    data,
+    data: read,
     dataUpdatedAt,
     error: queryError,
     isFetching,
@@ -300,21 +316,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     refetch,
   } = useInfiniteQuery(
     {
-      // The serialised `*Key` strings are the change-detector: value-stable
-      // across the parent's churning identities, so the query re-runs exactly
-      // when a structural input changes.
-      queryKey: [
-        'advancedQuery',
-        currentSpaceId,
-        filtersKey,
-        filterExprKey,
-        trimmedFulltext,
-        sortKey,
-        groupByKey,
-        aggregatesKey,
-        inGroupsKey,
-        weekStartsSunday,
-      ],
+      queryKey,
       queryFn: async ({ pageParam }): Promise<AdvancedQueryPage> => {
         // The engine requires a space; with none known, nothing runs.
         if (currentSpaceId == null) {
@@ -413,6 +415,9 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     queryClient,
   )
 
+  const data = useRowsInPlace(read, queryKey.join('|'))
+  const held = useRowsHeld()
+
   // FLAT rows accumulated across pages (empty in grouped mode, where each page
   // carries `rows: []`).
   const results = useMemo<BlockRow[]>(() => data?.pages.flatMap((p) => p.rows) ?? [], [data])
@@ -459,7 +464,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         : t('query.failed')
   }
 
-  const handleLoadMore = useLoadMore({ data, fetchNextPage })
+  const handleLoadMore = useLoadMore({ data: read, fetchNextPage })
 
   const fetchResults = useCallback(() => {
     void refetch()
@@ -475,7 +480,8 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     // `loadingMore`. `isLoading` alone is wrong here: with `keepPreviousData` it stays
     // false during an input-change refetch (placeholder data present), so the
     // "keep prior results dimmed + aria-busy while refetching" UX would break.
-    loading: isFetching && !isFetchingNextPage,
+    // Rows held for the next press are not dimmed, which would take that press.
+    loading: isFetching && !isFetchingNextPage && !(held && data !== undefined),
     error,
     hasMore: hasNextPage,
     loadingMore: isFetchingNextPage,

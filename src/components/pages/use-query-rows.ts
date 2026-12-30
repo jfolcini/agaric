@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useLoadMore } from '@/hooks/useLoadMore'
 import { unwrap } from '@/lib/app-error'
 import type {
@@ -103,7 +104,7 @@ export function useQueryRows(
     },
     queryClient,
   )
-  const pages = query.data?.pages
+  const pages = useRowsInPlace(query.data, JSON.stringify([queryKey, currentSpaceId]))?.pages
   const rows = useMemo<QueryResultRow[]>(() => pages?.flatMap((p) => p.rows) ?? [], [pages])
   const properties = useMemo<Record<string, PropertyRow[]>>(
     () => Object.assign({}, ...(pages ?? []).map((p) => p.properties)),

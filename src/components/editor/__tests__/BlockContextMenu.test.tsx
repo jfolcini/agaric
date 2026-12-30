@@ -343,6 +343,22 @@ describe('BlockContextMenu', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
+  it.each(['1', '2'])('at priority %s, No priority takes it off in one step', async (priority) => {
+    const onTogglePriority = vi.fn()
+    const { props } = renderMenu({ priority, onTogglePriority })
+
+    await userEvent.setup().click(screen.getByText(t('blockContext.noPriority')))
+
+    const [id, next] = onTogglePriority.mock.calls[0] ?? []
+    expect([id, next(priority)]).toEqual(['BLOCK_01', null])
+    expect(props.onClose).toHaveBeenCalled()
+  })
+
+  it.each([null, '3'])('at priority %s, there is no second entry for none', (priority) => {
+    renderMenu({ priority })
+    expect(screen.queryByText(t('blockContext.noPriority'))).not.toBeInTheDocument()
+  })
+
   it('clicking Move Up calls onMoveUp with blockId and closes menu', async () => {
     const user = userEvent.setup()
     const { props } = renderMenu()

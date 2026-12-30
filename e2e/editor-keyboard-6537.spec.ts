@@ -278,9 +278,11 @@ test.describe('Arrow Up/Down between blocks keeps the column (#6537) @editor @jo
 
   test('in the journal, one ArrowDown keeps column 10', async ({ page }) => {
     await navigateToView(page, 'Journal')
-    const ids = await page
-      .locator('[data-testid="block-static"]')
-      .evaluateAll((els) => els.slice(0, 2).map((el) => el.getAttribute('data-block-id') ?? ''))
+    const notes = page.getByTestId('block-static')
+    await expect(notes.nth(1)).toBeVisible()
+    const ids = await notes.evaluateAll((els) =>
+      els.slice(0, 2).map((el) => el.getAttribute('data-block-id') ?? ''),
+    )
     const [top, below] = ids as [string, string]
     await setTexts(page, { [top]: TEXTS[GS1], [below]: TEXTS[GS2] })
     await focusBlockById(page, top)

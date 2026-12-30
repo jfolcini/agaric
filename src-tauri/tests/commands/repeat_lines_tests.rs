@@ -344,9 +344,9 @@ async fn a_repeating_line_is_copied_once_and_starts_a_series_of_its_own() {
 
     v.set(&v.one("review").await, "DONE", false).await;
 
-    let lines = "  - [ ] last
-  - [ ] bins and boxes 🔁 every day ⏳ 2025-06-20 📅 2025-06-21
+    let lines = "  - [ ] bins and boxes 🔁 every day ⏳ 2025-06-20 📅 2025-06-21
     - to the kerb
+  - [ ] last
 ";
     assert_eq!(v.text(&page).await, completed(&before, lines));
     let copy = v.all("bins and boxes").await.pop().unwrap();
@@ -838,10 +838,8 @@ async fn two_devices_that_complete_it_offline_keep_both_and_go_on_with_one() {
     sync(&a, &b, &space).await;
     b.set(&second, "DONE", false).await;
     let text = b.text(&page).await;
-    assert!(
-        text.ends_with(&NEXT.replace("2025-06-22", "2025-06-29")),
-        "{text}"
-    );
+    let further = NEXT.replace("2025-06-22", "2025-06-29");
+    assert_eq!(text.matches(&further).count(), 1, "{text}");
     assert_eq!(text.matches("] review").count(), 4, "{text}");
 }
 

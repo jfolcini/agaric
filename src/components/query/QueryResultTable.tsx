@@ -20,6 +20,7 @@ import {
 } from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
+import { usePressedRows } from '@/hooks/pressed-rows'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyDefinition, PropertyRow, SortKey } from '@/lib/bindings'
@@ -131,8 +132,9 @@ export function QueryResultTable({
   const tableId = useId()
   const tableRef = useRef<HTMLTableElement>(null)
   useKeepListFocus(tableRef)
+  const pressed = usePressedRows()
   const rows = results.map((block) => ({
-    block,
+    block: { ...block, ...pressed.get(block.id) },
     ...resolveBlockDisplay(block, pageTitles, resolveBlockTitle, resolveRefTitle),
   }))
   // A page in the results has no page above it to name.

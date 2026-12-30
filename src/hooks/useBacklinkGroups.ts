@@ -14,6 +14,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useLoadMore } from '@/hooks/useLoadMore'
@@ -101,41 +102,51 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   useInvalidateOnGraphStructure(invalidationPrefix)
   useInvalidateOnCounter(invalidationKey, invalidationPrefix)
 
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, isError, refetch } =
-    useInfiniteQuery(
-      {
-        // TanStack hashes query keys deterministically, so passing the
-        // arrays/objects directly is fine.
-        queryKey: ['backlinkGroups', spaceId, targetId, filters, sort, kind],
-        queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
-          // No active space: nothing to list, never dispatch.
-          if (spaceId == null) return EMPTY_GROUPED_RESPONSE
-          try {
-            return unwrap(
-              await commands.listBacklinksGrouped(
-                targetId,
-                filters.length > 0 ? filters : null,
-                sort,
-                pageParam ?? null,
-                PAGINATION_LIMIT,
-                requireActiveScope(spaceId),
-                kind,
-              ),
-            )
-          } catch (err) {
-            // Log every fetch failure, then rethrow so TanStack captures it
-            // into `isError`.
-            logger.error('useBacklinkGroups', 'Failed to load grouped backlinks', { targetId }, err)
-            throw err
-          }
-        },
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
-        // Re-keys while mounted: a key it returns to is read again (`useInvalidateOnCounter`).
-        staleTime: 0,
+  // TanStack hashes query keys deterministically, so passing the
+  // arrays/objects directly is fine.
+  const queryKey = ['backlinkGroups', spaceId, targetId, filters, sort, kind]
+  const {
+    data: read,
+    isLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    isError,
+    refetch,
+  } = useInfiniteQuery(
+    {
+      queryKey,
+      queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
+        // No active space: nothing to list, never dispatch.
+        if (spaceId == null) return EMPTY_GROUPED_RESPONSE
+        try {
+          return unwrap(
+            await commands.listBacklinksGrouped(
+              targetId,
+              filters.length > 0 ? filters : null,
+              sort,
+              pageParam ?? null,
+              PAGINATION_LIMIT,
+              requireActiveScope(spaceId),
+              kind,
+            ),
+          )
+        } catch (err) {
+          // Log every fetch failure, then rethrow so TanStack captures it
+          // into `isError`.
+          logger.error('useBacklinkGroups', 'Failed to load grouped backlinks', { targetId }, err)
+          throw err
+        }
       },
-      queryClient,
-    )
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
+      // Re-keys while mounted: a key it returns to is read again (`useInvalidateOnCounter`).
+      staleTime: 0,
+    },
+    queryClient,
+  )
+
+  const data = useRowsInPlace(read, JSON.stringify(queryKey))
 
   // Merge groups across pages BY `page_id`, preserving first-appearance order
   // and appending `blocks` for a repeated `page_id`. `Map.set` on an existing
@@ -167,7 +178,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   // zeroes BOTH counts on non-first pages.
   const filteredCount = data?.pages[0]?.filtered_count ?? 0
 
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data: read, fetchNextPage })
 
   const retry = useCallback(() => {
     void refetch()

@@ -27,6 +27,17 @@ export function isUnderItsDay({ block, source }: ActiveProjectedAgendaEntry): bo
   return source === (scheduledFirst ? 'scheduled_date' : 'due_date')
 }
 
+/** A key for each row of a list of tasks with their occurrences under them, which repeat their task's id. */
+export function taskRowKeys(
+  tasks: readonly { id: string }[],
+  occurrences: readonly ActiveProjectedAgendaEntry[],
+): string[] {
+  return [
+    ...tasks.map((task) => task.id),
+    ...occurrences.map((e) => `${e.block.id} ${e.projected_date}`),
+  ]
+}
+
 export interface AgendaProjectionPlan extends DateSpan {
   accepts: (entry: ActiveProjectedAgendaEntry) => boolean
 }

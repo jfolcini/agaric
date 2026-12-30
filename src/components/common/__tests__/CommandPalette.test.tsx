@@ -1240,6 +1240,32 @@ describe('CommandPalette — mobile escalation CTA ', () => {
     expect(useNavigationStore.getState().currentView).toBe('search')
   })
 
+  it.each(['todo', 'todo '])('comes once for %j, with the results', async (value) => {
+    mockedUseIsMobile.mockReturnValue(true)
+    let answer = (): void => {}
+    mockedSearchBlocksPartitioned.mockImplementation(async () => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return { pages: emptyPartition(), blocks: emptyPartition() }
+    })
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value } })
+    const shown: Element[] = []
+    const observer = new MutationObserver((records) => {
+      for (const node of records.flatMap(({ addedNodes }) => [...addedNodes])) {
+        if (node instanceof Element && node.matches('[data-testid="palette-escalation-footer"]'))
+          shown.push(node)
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    onTestFinished(() => observer.disconnect())
+
+    await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+    await act(async () => answer())
+
+    expect(shown).toEqual([await screen.findByTestId('palette-escalation-footer')])
+  })
+
   it('does NOT leak the mobile CTA onto desktop — the inline footer stays query-gated', async () => {
     // Desktop default (useIsMobile=false). With an empty query there is
     // no escalation affordance at all; the inline cmdk footer only

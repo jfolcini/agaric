@@ -5,7 +5,13 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { nextPriority, PRIORITY_CYCLE, PRIORITY_LEVELS, priorityRank } from '@/lib/priority-levels'
+import {
+  nextPriority,
+  nextPriorityLevel,
+  PRIORITY_CYCLE,
+  PRIORITY_LEVELS,
+  priorityRank,
+} from '@/lib/priority-levels'
 
 describe('priority-levels', () => {
   it('the levels are 1 / 2 / 3', () => {
@@ -18,6 +24,10 @@ describe('priority-levels', () => {
 
   it('steps through the cycle, and from a value off it to none', () => {
     expect([null, '1', '2', '3', 'A'].map(nextPriority)).toEqual(['1', '2', '3', null, null])
+  })
+
+  it('steps through the levels alone, from none and from a value off them to the first', () => {
+    expect([null, '1', '2', '3', 'A'].map(nextPriorityLevel)).toEqual(['1', '2', '3', '1', '1'])
   })
 })
 
