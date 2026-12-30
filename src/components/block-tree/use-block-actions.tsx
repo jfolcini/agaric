@@ -92,6 +92,8 @@ export interface BlockActions {
   onPaste?: ((blockId: string) => void | Promise<void>) | undefined
   /** Ask which page the blocks `ids` go to: the menu's one block, or the selection. */
   onMoveToPage?: ((ids: string[]) => void) | undefined
+  /** Turn a block into a page of its own, which it links to. */
+  onTurnIntoPage?: ((blockId: string) => void | Promise<void>) | undefined
   /** Step each of the selected blocks `ids` to its next priority, in batch writes. */
   onBatchCyclePriority?: ((ids: string[]) => void | Promise<void>) | undefined
   /** Step each selected block of `ids` to its next task state, as one undo step. */

@@ -117,6 +117,8 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Ouvrir la page',
   'moveToPage.linkFailed': 'Les blocs ont été déplacés, mais le lien n’a pas été ajouté',
   'moveToPage.undoStale': 'Le déplacement ne peut plus être annulé ici',
+  'turnIntoPage.done': '{{title}} est maintenant une page',
+  'turnIntoPage.noTitle': 'Ce bloc n’a pas de mots pour le titre d’une page',
   'block.attachments_one': '{{count}} pièce jointe',
   'block.attachments_other': '{{count}} pièces jointes',
   'block.attachmentsTip_one': '{{count}} pièce jointe — cliquez pour afficher ou masquer',

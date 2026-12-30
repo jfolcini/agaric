@@ -76,7 +76,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import { moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import {
@@ -614,6 +614,7 @@ function PageModeDocument({
       cyclePriorities: (ids: string[]) => void
       /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
       openMoveToPage: (ids: string[]) => void
+      turnIntoPage: (id: string) => void
       moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
       /** A paste only block mode's block path reads: pasted there once its block is saved. */
       pasteOnBlockPath: (paste: BlockPathPaste) => void
@@ -642,6 +643,7 @@ function PageModeDocument({
     openHistory: () => {},
     turnInto: () => {},
     openMoveToPage: () => {},
+    turnIntoPage: () => {},
     moveToPage: () => {},
     pasteOnBlockPath: () => {},
   })
@@ -1277,6 +1279,11 @@ function PageModeDocument({
       },
       turnInto: runAfterSave,
       openMoveToPage: setMovingIds,
+      turnIntoPage: (id) =>
+        void afterSave(id, async () => {
+          await read()
+          await turnIntoPage(pageStore, id, createPage)
+        }),
       // The store's change takes the blocks out of the document, as one made elsewhere does.
       moveToPage: (ids, pick, leaveLink) =>
         void afterSaveAll(

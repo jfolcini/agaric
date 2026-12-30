@@ -1591,6 +1591,14 @@ describe('BlockContextMenu', () => {
       expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
     })
 
+    it('ends in Page, for the one block of the menu', () => {
+      const onTurnIntoPage = vi.fn()
+      renderMenu({ onTurnInto: vi.fn(), actions: { onTurnIntoPage } })
+      expandTurnInto()
+      fireEvent.click(screen.getByRole('menuitem', { name: t('contextMenu.turnIntoType.page') }))
+      expect(onTurnIntoPage).toHaveBeenCalledExactlyOnceWith('BLOCK_01')
+    })
+
     it('#999 — child type rows carry the row-level indent class (not a per-icon ml-3)', () => {
       renderMenu({ onTurnInto: vi.fn(), activeBlockType: 'h1' })
       expandTurnInto()
@@ -2257,9 +2265,10 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
       selectedBlockIds: SELECTION,
       activeBlockType: 'h2',
       opensTurnInto: true,
-      actions: { onTurnInto, onBatchTurnInto },
+      actions: { onTurnInto, onBatchTurnInto, onTurnIntoPage: vi.fn() },
     } as const
     const { unmount } = renderMenu({ ...bulk, selectedBlockIds: [...SELECTION] }, onPage())
+    expect(screen.queryByRole('menuitem', { name: t('contextMenu.turnIntoType.page') })).toBeNull()
     await user.click(screen.getByRole('menuitem', { name: /Heading 2/ }))
     expect(onBatchTurnInto).toHaveBeenLastCalledWith(SELECTION, 'h2')
     unmount()

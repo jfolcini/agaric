@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { moveToPage, moveToPickedPage } from '@/components/block-tree/move-to-page'
+import { moveToPage, moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -315,6 +315,61 @@ describe('moveToPage', () => {
       expect(await pick([], { ids, carried: ids })).toBe(false)
       expect(mockedInvoke).not.toHaveBeenCalled()
       expect(toast.error).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Turn into › Page', () => {
+    const made = vi.fn(() => Promise.resolve(OTHER))
+    const turn = (content: string) => turnIntoPage(source, idOf(content), made)
+    const rewrite = async (text: string, toText: string) => {
+      dispatch('edit_block', { blockId: idOf(text), toText, baseText: null })
+      await source.getState().load()
+    }
+
+    it('gives the page the line for a title and what is under it, leaves a link, and undoes in one step', async () => {
+      await turn('two')
+      expect(made).toHaveBeenCalledExactlyOnceWith('two')
+      expect(shown(source)).toEqual(['one', link, 'three', 'four'])
+      await waitFor(() => expect(shown(other)).toEqual(['already there', 'under two']))
+      expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe(t('turnIntoPage.done', { title: 'two' }))
+
+      movedToast().action?.onClick()
+      await waitFor(() => expect(shown(source)).toEqual(BEFORE))
+      await waitFor(() => expect(shown(other)).toEqual(['already there']))
+    })
+
+    it('keeps what a title cannot hold as a line of the page, and the block’s other lines in place', async () => {
+      await rewrite('three', '## See **the** [map](https://example.com)\nand more')
+      await turn('## See **the** [map](https://example.com)\nand more')
+      expect(made).toHaveBeenCalledExactlyOnceWith('See the map')
+      expect(shown(source)[3]).toBe(`## ${link}\nand more`)
+      await waitFor(() =>
+        expect(shown(other)).toEqual(['already there', 'See **the** [map](https://example.com)']),
+      )
+    })
+
+    it.each([
+      '',
+      '```\ncode\n```',
+      '| a | b |\n| --- | --- |\n| 1 | 2 |',
+      '---',
+      '{{query tag:x}}',
+    ])('makes no page of %j', async (content) => {
+      await rewrite('three', content)
+      await turn(content)
+      expect(made).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('turnIntoPage.noTitle'))
+      expect(shown(source)[3]).toBe(content)
+    })
+
+    it('can be undone as far as it came when the link is refused', async () => {
+      answer({ edit_block: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }) })
+      await turn('two')
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('slash.turnIntoFailed'))
+      expect(shown(source)).toEqual(['one', 'two', 'three', 'four'])
+      answer()
+      expect(await performPageUndo(SOURCE)).toBe(true)
+      expect(shown(source)).toEqual(BEFORE)
     })
   })
 })

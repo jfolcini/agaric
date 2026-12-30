@@ -194,6 +194,10 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Open page',
   'moveToPage.linkFailed': 'The blocks moved, but the link was not added',
   'moveToPage.undoStale': 'The move can no longer be undone here',
+  // Translators: Turn into › Page in the block menu makes a page of a block: the toast once done
+  // ({{title}} = the new page's title), and the error for a block without text.
+  'turnIntoPage.done': '{{title}} is a page now',
+  'turnIntoPage.noTitle': "This block has no words for a page's title",
 
   // Translators: Paperclip chip on a block that has attached files: screen-reader label and
   // tooltip; the click shows or hides the list of files. {{count}} = number of files.

@@ -31,6 +31,7 @@ import {
   MoveUp,
   MoveVertical,
   PanelRight,
+  FileText,
   Replace,
   Scissors,
   Settings2,
@@ -815,8 +816,9 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
     setTurnIntoOpen,
     setCalloutOpen,
     turnIntoGroupId,
+    handleAction,
   } = ctx
-  const { onTurnInto } = actions
+  const { onTurnInto, onTurnIntoPage } = actions
   if (!onTurnInto) return []
   return [
     {
@@ -855,6 +857,19 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
           }
           return [row]
         })
+      : []),
+    ...(turnIntoOpen && !isBulk && onTurnIntoPage
+      ? [
+          {
+            id: 'turnInto' as const,
+            label: t(turnIntoTypeKey('page')),
+            icon: <FileText />,
+            indented: true,
+            disclosureId: turnIntoGroupId,
+            disclosureLabel: t('contextMenu.turnInto'),
+            action: () => handleAction(onTurnIntoPage),
+          },
+        ]
       : []),
   ]
 }

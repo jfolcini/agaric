@@ -41,7 +41,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { BlockBatchActionMenu } from '@/components/block-tree/BlockBatchActionMenu'
 import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
-import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import { moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { sharesBeside } from '@/components/block-tree/selection-shares'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
@@ -1215,6 +1215,22 @@ export function BlockTree({
     },
     [onCreatePage, rootParentId, moveOwnBlocks, setSelected, pageStore, zoomedVisible, setFocused],
   )
+  const handleTurnIntoPage = useCallback(
+    async (blockId: string) => {
+      const editing = rovingEditorRef.current?.activeBlockId === blockId
+      if (editing) {
+        await flushActiveDraft()
+        handleFlush()
+        setFocused(null)
+      }
+      await turnIntoPage(pageStore, blockId, onCreatePage)
+      if (!editing || useBlockStore.getState().focusedBlockId !== null) return
+      setFocused(blockId)
+      const content = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+      rovingEditorRef.current?.mount(blockId, content, { cursorPlacement: 'end' })
+    },
+    [handleFlush, setFocused, pageStore, onCreatePage],
+  )
   const cycleSelectionPriority = useCallback(
     (ids: string[]) =>
       asOneStep(async () => {
@@ -1765,6 +1781,7 @@ export function BlockTree({
     onBatchDelete: handleBatchDeleteAction,
     onBatchMove: moveSelection,
     onMoveToPage: openMoveToPage,
+    onTurnIntoPage: handleTurnIntoPage,
     onCopy: handleCopy,
     onPaste: pasteFromClipboard,
     onBatchCyclePriority: cycleSelectionPriority,

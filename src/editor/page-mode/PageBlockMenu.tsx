@@ -74,6 +74,7 @@ export interface PageBlockMenuActions {
   command: (item: PickerItem) => void
   /** Run slash item `turn-*` or `callout-*` on a block, once it is saved. */
   turnInto: (id: string, item: PickerItem) => void
+  turnIntoPage: (id: string) => void
 }
 
 export interface PageBlockMenuProps {
@@ -334,6 +335,7 @@ function menuActions(
     onMoveUp: once('moveUp', () => run(moveBlocks(roots, -1))),
     onMoveDown: once('moveDown', () => run(moveBlocks(roots, 1))),
     onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
+    onTurnIntoPage: (id) => actions.current.turnIntoPage(id),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
     onDuplicate: (id) => run(duplicateBlocks([id])),
     onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
