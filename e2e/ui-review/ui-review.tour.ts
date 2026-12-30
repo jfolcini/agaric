@@ -298,7 +298,7 @@ async function settings({ page, layout, shot }: Scene): Promise<void> {
 
 async function openDeletePage(page: Page): Promise<void> {
   await pageActions(page).click()
-  await page.getByRole('menuitem', { name: /Delete page/ }).click()
+  await page.getByRole('menuitem', { name: /Move to Trash/ }).click()
 }
 
 /** One overlay of each kind on the whole screen, for its place, size and scrim. */
