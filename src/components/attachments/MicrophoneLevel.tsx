@@ -17,6 +17,7 @@ export function levelOf(samples: Float32Array): number {
 }
 
 export function MicrophoneLevel({ stream }: { stream: MediaStream }): React.ReactElement {
+  const trackRef = useRef<HTMLSpanElement>(null)
   const barRef = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     let context: AudioContext | undefined
@@ -42,12 +43,14 @@ export function MicrophoneLevel({ stream }: { stream: MediaStream }): React.Reac
       // The recording does without.
       logger.warn('MicrophoneLevel', 'the level cannot be read', undefined, err)
       close()
+      if (trackRef.current) trackRef.current.hidden = true
       return
     }
     return close
   }, [stream])
   return (
     <span
+      ref={trackRef}
       aria-hidden="true"
       className="h-1.5 w-24 overflow-hidden rounded-full bg-muted"
       data-testid="microphone-level"

@@ -13,12 +13,19 @@ function isOnScreen(row: HTMLElement): boolean {
 
 /**
  * Brings the row of `blockId` into view as it starts, above the message that says it is read.
- * A reader who scrolled away from `previousId`, the block before, is left where they are.
+ * A reader who scrolled away from `lastId`, the last block read that has a row, is left where
+ * they are. Returns what is that block now: one in a folded section has no row.
  */
-export function followReading(blockId: string, previousId: string | null): void {
-  const row = blockId === previousId ? null : rowOf(blockId)
-  const previous = previousId === null ? null : rowOf(previousId)
-  if (row === null || (previous !== null && !isOnScreen(previous))) return
-  row.style.scrollMarginBottom = `${window.innerHeight - messageTop(window.innerHeight)}px`
-  row.scrollIntoView({ block: 'nearest' })
+export function followReading(blockId: string, lastId: string | null): string | null {
+  const row = rowOf(blockId)
+  if (row === null) return lastId
+  const last = lastId === null ? null : rowOf(lastId)
+  if (blockId !== lastId && (last === null || isOnScreen(last))) {
+    // The message is drawn a frame after the reading starts.
+    requestAnimationFrame(() => {
+      row.style.scrollMarginBottom = `${window.innerHeight - messageTop(window.innerHeight)}px`
+      row.scrollIntoView({ block: 'nearest' })
+    })
+  }
+  return blockId
 }

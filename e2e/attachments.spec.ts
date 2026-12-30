@@ -209,15 +209,17 @@ test.describe('Rename attachment @attachments @pages', () => {
     await attachFile(page, BLOCK_GS_1, 'notes.pdf', 'application/pdf', new Uint8Array(24576))
     await openPage(page, 'Getting Started')
 
-    await page.getByRole('button', { name: '1 attachment', exact: true }).click()
+    const paperclip = page.getByRole('button', { name: '1 attachment', exact: true })
+    await paperclip.click()
     const list = page.getByRole('list', { name: 'Attachments' })
     await list.getByRole('listitem').filter({ hasText: 'notes.pdf' }).hover()
     await page.getByRole('button', { name: 'Rename attachment notes.pdf', exact: true }).click()
     const input = page.getByRole('textbox', { name: 'Rename attachment notes.pdf', exact: true })
     await input.fill('renamed.pdf')
-    await input.press('Enter')
+    // It keeps the focus where it is, so the field goes without losing it first.
+    await paperclip.click()
 
-    await expect(list.getByText('renamed.pdf', { exact: true })).toBeVisible()
+    await expect(list).toHaveCount(0)
     await expect
       .poll(() => listAttachmentRows(page, BLOCK_GS_1))
       .toEqual([{ filename: 'renamed.pdf', mime_type: 'application/pdf', size_bytes: 24576 }])

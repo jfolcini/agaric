@@ -427,7 +427,7 @@ function AttachmentImage({
             aria-expanded={imageHovered}
             // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
             // whose touch area reaches it on a small one.
-            className="absolute top-1 right-1 z-[7] bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
+            className="absolute top-1 right-1 z-[7] print:hidden bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
             onClick={() => onImageHoveredChange(!imageHovered)}
           >
             <MoveHorizontal />

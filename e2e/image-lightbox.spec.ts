@@ -276,7 +276,7 @@ test.describe('ImageLightbox (zoom/pan viewer) @attachments', () => {
 })
 
 test.describe('An image attachment’s size and caption @attachments @pages', () => {
-  test('Toggle resize toolbar opens and closes it from the keyboard, and each size and a caption stay after leaving the page', async ({
+  test('its size bar opens and closes from the keyboard, and each size and a caption stay after leaving the page', async ({
     page,
   }) => {
     await waitForBoot(page)

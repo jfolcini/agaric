@@ -600,8 +600,8 @@ export const editor: Record<string, string> = {
   // Translators: example web address in the field; keep it as is.
   'linkEdit.urlPlaceholder': 'https://...',
 
-  // Translators: an attached image under a block's text. toggleResizeToolbar = its aria-label
-  // (Enter shows its size toolbar); saveFailed = toast.
+  // Translators: an attached image under a block's text. toggleResizeToolbar = the button on it
+  // that opens its size toolbar on touch; saveFailed = toast.
   'attachment.toggleResizeToolbar': 'Toggle resize toolbar',
   // Inline drag-to-resize corner handle.
   'imageResize.saveFailed': 'Could not save image size',

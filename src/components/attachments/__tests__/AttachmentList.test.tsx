@@ -264,6 +264,22 @@ describe('AttachmentList', () => {
     )
   })
 
+  it('saves a rename when the whole list closes, and none that was not typed', async () => {
+    const user = userEvent.setup()
+    stubAttachments({
+      rows: () => [makeAttachment('a1', 'old.txt'), makeAttachment('a2', 'kept.txt')],
+      rename_attachment: () => [{ device_id: 'dev', seq: 1 }],
+    })
+    const { unmount } = renderWithProvider(<AttachmentList blockId="block-1" />)
+    await user.click(await screen.findByRole('button', { name: /rename attachment kept/i }))
+    await user.click(screen.getByRole('button', { name: /rename attachment old/i }))
+    await user.keyboard('new')
+    unmount()
+    expect(mockedInvoke.mock.calls.filter(([command]) => command === 'rename_attachment')).toEqual([
+      ['rename_attachment', { attachmentId: 'a1', newFilename: 'new.txt' }],
+    ])
+  })
+
   it('rename input cancels on Escape without calling IPC', async () => {
     const user = userEvent.setup()
 

@@ -16,6 +16,7 @@ function row(id: string, top: number, attribute = 'data-block-id'): Mock {
 beforeEach(() => {
   document.body.replaceChildren()
   vi.stubGlobal('innerHeight', 600)
+  vi.stubGlobal('requestAnimationFrame', (draw: () => void) => draw())
 })
 
 describe('followReading', () => {
@@ -39,6 +40,15 @@ describe('followReading', () => {
     row('A', top)
     const next = row('B', top + 20)
     followReading('B', 'A')
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it('stays away over a folded section too, whose blocks have no row', () => {
+    row('A', -20)
+    const last = followReading('folded', 'A')
+    expect(last).toBe('A')
+    const next = row('B', 0)
+    expect(followReading('B', last)).toBe('B')
     expect(next).not.toHaveBeenCalled()
   })
 

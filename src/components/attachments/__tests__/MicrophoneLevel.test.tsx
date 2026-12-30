@@ -18,6 +18,12 @@ describe('levelOf', () => {
 })
 
 describe('MicrophoneLevel', () => {
+  it('shows no bar where the level cannot be read: an empty one says the microphone is dead', () => {
+    vi.stubGlobal('AudioContext', undefined)
+    render(<MicrophoneLevel stream={{} as MediaStream} />)
+    expect(screen.getByTestId('microphone-level')).not.toBeVisible()
+  })
+
   it('shows what the microphone hears, and lets it go', async () => {
     const close = vi.fn(() => Promise.resolve())
     vi.stubGlobal(
