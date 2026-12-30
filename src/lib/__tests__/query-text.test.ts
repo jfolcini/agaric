@@ -549,7 +549,12 @@ describe('compileQueryText: what it cannot run, named with its column', () => {
     expect(await problems('state:TODO foo:bar')).toEqual([
       { token: 'foo:bar', column: 12, message: "unknown filter key 'foo:'" },
     ])
+    // Without an OR a parenthesis is text, and so is the word it stands on.
+    for (const text of ['budget (re:plan)', '(state:TODO) roof', '(tag:#a)']) {
+      expect(await problems(text).catch(String)).toContain('compiled')
+    }
     // The parentheses of a group are not part of its words.
+    expect(await problems('NOT (foo:bar)')).toHaveLength(1)
     expect(await problems('(foo:bar OR baz)')).toContainEqual({
       token: 'foo:bar',
       column: 2,
