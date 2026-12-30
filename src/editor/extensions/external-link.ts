@@ -9,8 +9,7 @@
  * - markdownLinks: typing `[text](url)` creates a link
  * - openOnClick: false — a plain click places the caret (to edit the link);
  *   Ctrl/Cmd+Click opens the URL via the `handleClick` plugin prop.
- * - Mod-k keyboard shortcut: dispatches a custom DOM event so the React
- *   FormattingToolbar can open the link edit popover.
+ * - Mod-k keyboard shortcut: opens the link popover (`openLinkPopover`).
  * - Paste-to-link: pasting a bare URL with empty selection inserts a linked
  *   text node instead of plain text.
  * - A link to an attachment, `[label](attachment:<id>)`, keeps its href, which
@@ -20,7 +19,7 @@
  * Serialized as `[text](url)` in our Markdown subset.
  */
 
-import { getMarkRange } from '@tiptap/core'
+import { type Editor, getMarkRange } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Node } from '@tiptap/pm/model'
@@ -226,18 +225,18 @@ function guardedAutolink(plugin: Plugin, composing: () => boolean): Plugin {
   })
 }
 
+/** Opens the link popover at the selection: `SelectionBubbleMenu`, which hosts it, listens on the editor's element. */
+export function openLinkPopover(editor: Editor): void {
+  const { from, to } = editor.state.selection
+  editor.view.dom.dispatchEvent(
+    new CustomEvent('open-link-popover', { bubbles: true, detail: { from, to } }),
+  )
+}
+
 export const ExternalLink = Link.extend({
   addKeyboardShortcuts() {
     return tipTapShortcutMap('linkPopover', () => {
-      // Dispatch a custom event on the editor DOM element.
-      // FormattingToolbar listens for this and opens the link popover.
-      const { from, to } = this.editor.state.selection
-      this.editor.view.dom.dispatchEvent(
-        new CustomEvent('open-link-popover', {
-          bubbles: true,
-          detail: { from, to },
-        }),
-      )
+      openLinkPopover(this.editor)
       return true
     })
   },

@@ -15,76 +15,46 @@
  * (bold + italic) in one visit. Active marks get `aria-pressed`,
  * mirroring the bubble menu.
  *
- * External Link is deliberately NOT hosted here: it lives ONLY in the
- * selection bubble, as `FormattingToolbar`'s module comment says and
- * `FormattingToolbar.test.tsx` pins. To edit an existing link on a coarse
- * pointer, `SelectionBubbleMenu`'s `shouldShow` opens the bubble for a
- * touch caret resting inside an existing link (no live drag-selection, so it
- * doesn't fight the OS selection handles that justify suppressing the bubble
- * on touch generally), ungated by `useIsTouch`'s blanket exclusion.
- * now opens the bubble there, ungated by `useIsTouch`'s blanket exclusion.
+ * On touch it also has the Link button, as the bubble that holds it stays hidden over a touch
+ * selection. It opens the bubble's popover.
  */
 
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
+import { Link2 } from 'lucide-react'
 import type React from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColorPicker'
 import { toolbarPressHandlers, toolbarShortcut } from '@/components/FormattingToolbar/shared'
-import { createMarkToggles } from '@/components/FormattingToolbar/toolbar-config'
+import { createMarkToggles, markToggleState } from '@/components/FormattingToolbar/toolbar-config'
 import { IconButton } from '@/components/ui/icon-button'
+import { openLinkPopover } from '@/editor/extensions/external-link'
+import { useIsTouch } from '@/hooks/useIsTouch'
 
 interface FormatMenuProps {
   editor: Editor
+  /** Close the popover, as the link's own opens. */
+  onClose: () => void
 }
 
-export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
+export function FormatMenu({ editor, onClose }: FormatMenuProps): React.ReactElement {
   const { t } = useTranslation()
+  const isTouch = useIsTouch()
   const markToggles = useMemo(() => createMarkToggles(editor), [editor])
   const state = useEditorState({
     editor,
-    // `ctx.editor` can be momentarily null during mount/teardown even
-    // though the `editor` prop is typed non-null. Guard before touching
-    // `.isActive()`/`.can()` and fall back to inert defaults.
-    selector: (ctx) => {
-      if (!ctx.editor) {
-        return {
-          bold: false,
-          italic: false,
-          code: false,
-          strike: false,
-          canStrike: false,
-          underline: false,
-          highlight: false,
-        }
-      }
-      return {
-        bold: ctx.editor.isActive('bold'),
-        italic: ctx.editor.isActive('italic'),
-        code: ctx.editor.isActive('code'),
-        strike: ctx.editor.isActive('strike'),
-        // Strike is excluded from the mark set inside inline `code` /
-        // `codeBlock`; `can()` reports false there so the button greys out
-        // instead of rendering as a no-op toggle.
-        canStrike: ctx.editor.can().toggleStrike(),
-        underline: ctx.editor.isActive('underline'),
-        highlight: ctx.editor.isActive('highlight'),
-      }
-    },
+    // `ctx.editor` can be null during mount and teardown, though the prop is not.
+    selector: (ctx) => markToggleState(ctx.editor),
   })
 
   return (
     <div className="flex flex-col gap-1">
       <div role="toolbar" aria-label={t('toolbar.format')} className="flex items-center gap-0.5">
         {markToggles.map((btn) => {
-          const active = btn.activeKey
-            ? (state[btn.activeKey as keyof typeof state] ?? false)
-            : false
-          const disabled = btn.disabledWhenFalse
-            ? !state[btn.disabledWhenFalse as keyof typeof state]
-            : undefined
+          const active = state[btn.activeKey ?? ''] ?? false
+          const disabled = state[btn.disabledWhenFalse ?? ''] === false
           return (
             <IconButton
               key={btn.label}
@@ -101,8 +71,23 @@ export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
             </IconButton>
           )
         })}
+        {isTouch && (
+          <IconButton
+            variant="ghost"
+            size="icon-xs"
+            tooltip={t('toolbar.link')}
+            ariaLabel={t('toolbar.link')}
+            aria-haspopup="dialog"
+            {...toolbarPressHandlers(() => {
+              onClose()
+              openLinkPopover(editor)
+            })}
+          >
+            <Link2 />
+          </IconButton>
+        )}
       </div>
-      <HighlightColorPicker editor={editor} />
+      <HighlightColorPicker editor={editor} disabled={state['canHighlight'] === false} />
     </div>
   )
 }
