@@ -272,6 +272,21 @@ test.describe('/repeat remove (#5160) @editor @journal', () => {
     expect((await occurrences(page, 'Water plants')).map((r) => r.todo_state)).toEqual(['DONE'])
   })
 
+  test('the repeat chip opens the rule, which takes a repeat in words', async ({ page }) => {
+    const id = await seedRepeatingTask(page, 'Water plants', { repeat: { value_text: 'daily' } })
+    await openPage(page, 'Getting Started')
+    const block = page.locator(`[data-block-id="${id}"]`)
+    await block.getByRole('button', { name: 'Repeats daily' }).click()
+    const rule = page.getByRole('textbox', { name: 'repeat value' })
+    await expect(rule).toBeFocused()
+    await rule.fill('Every 2 weeks')
+    await rule.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect(block.getByRole('button', { name: 'Repeats every 2 weeks' })).toBeVisible()
+    await reopenPage(page, 'Getting Started')
+    await expect(block.getByRole('button', { name: 'Repeats every 2 weeks' })).toBeVisible()
+  })
+
   test('a rule set again after /repeat remove makes the next occurrence', async ({ page }) => {
     // A daily task limited to one occurrence: its completion makes the next, at the limit.
     const first = await seedRepeatingTask(page, 'Feed cat', {

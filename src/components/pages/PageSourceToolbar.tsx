@@ -359,7 +359,7 @@ export function PageSourceToolbar({
         />
       )}
       {(dialog?.kind === 'date' || dialog?.kind === 'due' || dialog?.kind === 'schedule') && (
-        <BlockDatePicker onSelect={pickDate} onClose={() => setDialog(null)} />
+        <BlockDatePicker mode={dialog.kind} onSelect={pickDate} onClose={() => setDialog(null)} />
       )}
       <EmojiPickerDialog
         open={dialog?.kind === 'emoji'}

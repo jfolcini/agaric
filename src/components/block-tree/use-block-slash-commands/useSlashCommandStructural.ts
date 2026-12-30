@@ -24,6 +24,7 @@ import type {
   SlashCommandContext,
   SlashHandlerTables,
 } from '@/components/block-tree/use-block-slash-commands/types'
+import { nextFootnoteLabel } from '@/editor/footnotes'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
@@ -247,6 +248,42 @@ export async function handleDivider(ctx: SlashCommandContext): Promise<void> {
 }
 
 /**
+ * `/footnote`: the page's next free number at the caret, and the block that holds the note, with
+ * the caret in it, after the page's last block, or the last one shown while a block is zoomed.
+ */
+async function handleFootnote(ctx: SlashCommandContext): Promise<void> {
+  if (ctx.insertFootnote) {
+    ctx.insertFootnote()
+    return
+  }
+  await holdUndoWhile(ctx.rootParentId, async () => {
+    // Out of the turn that picked the command, as in `handleDivider`.
+    await Promise.resolve()
+    const { rovingEditor, zoomedBlockId } = ctx
+    const { blocks, createBelow } = ctx.pageStore.getState()
+    const texts = [readCurrentContent(ctx), ...blocks.map((block) => block.content ?? '')]
+    const used = texts.flatMap((text) =>
+      Array.from(text.matchAll(/\[\^(\d+)\]/g), (m) => m[1] ?? ''),
+    )
+    const label = nextFootnoteLabel(new Set(used))
+    const parentId = zoomedBlockId ?? ctx.rootParentId
+    const last = blocks.findLast((block) => block.parent_id === parentId)?.id
+    rovingEditor.editor?.commands.insertContent({ type: 'footnote_ref', attrs: { label } })
+    const noteId = newBlockId()
+    const created = createBelow(last ?? parentId ?? '', `[^${label}]: `, noteId, last === undefined)
+    flushSync(() => useBlockStore.getState().setFocused(noteId))
+    rovingEditor.editor?.view.focus()
+    await created
+    if (
+      useBlockStore.getState().focusedBlockId === noteId &&
+      !ctx.pageStore.getState().blocksById.has(noteId)
+    ) {
+      useBlockStore.getState().setFocused(ctx.blockId)
+    }
+  })
+}
+
+/**
  * `/duplicate` copies the current block + its subtree
  * right after the original at the same depth, through the same store action the
  * context-menu "Duplicate" row (`BlockTree.handleDuplicate`) and the
@@ -314,6 +351,7 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         duplicate: (ctx) => handleDuplicate(ctx),
         move: (ctx) => ctx.openMoveToPage(ctx.blockId),
         divider: (ctx) => handleDivider(ctx),
+        footnote: handleFootnote,
         // Opens the size grid at the caret; the grid inserts the table. A finger
         // gets the grid's first size at once, as rows and columns are easily added.
         table: (ctx) => {

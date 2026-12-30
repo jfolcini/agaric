@@ -161,7 +161,7 @@ test.describe('page mode sends a structural edit as one batch (#6559) @editor @p
     await openInPageMode(page, 'Paste undo', 1)
     const lines = Array.from({ length: 300 }, (_, i) => `line ${i}`)
     await selectBlocks(page, 0, 0)
-    await pasteFromOutside(page, lines.join('\n'))
+    await pasteFromOutside(page, lines.join('\n\n'))
     await expect.poll(() => backendTexts(page, pageId)).toEqual(lines)
 
     await page.keyboard.press('Control+z')

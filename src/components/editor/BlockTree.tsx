@@ -728,6 +728,8 @@ export function BlockTree({
     setDatePickerOpen,
     setDatePickerMode,
     openDatePickerFor,
+    datePickerAnchor,
+    setDueDate,
     handleDatePick,
     datePickerWord,
     datePickerValue,
@@ -755,6 +757,7 @@ export function BlockTree({
   } = useBlockSlashCommands({
     focusedBlockId,
     rootParentId,
+    zoomedBlockId,
     pageStore,
     rovingEditor,
     datePickerCursorPos,
@@ -1607,6 +1610,7 @@ export function BlockTree({
     handleShowProperties,
     handleOpenQueryBuilder: openQueryBuilder,
     handleOpenEmojiPicker: openEmojiPicker,
+    listStyleOf,
     rovingEditor,
     datePickerCursorPos,
     setDatePickerMode,
@@ -1693,7 +1697,7 @@ export function BlockTree({
     onShowProperties: handleShowProperties,
     onShowHistory: handleShowHistory,
   })
-  useBlockPaste(pageStore, handleCopy, pasteOver)
+  useBlockPaste(pageStore, zoomedBlockId ?? rootParentId, handleCopy, pasteOver)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(
@@ -1841,6 +1845,7 @@ export function BlockTree({
     onShowHistory: handleShowHistory,
     onShowProperties: handleShowProperties,
     onOpenDatePicker: openDatePickerFor,
+    onSetDueDate: setDueDate,
     onInsertEmoji: handleInsertEmoji,
     onZoomIn: handleZoomFromRow,
     onSelect: handleSelect,
@@ -2032,6 +2037,7 @@ export function BlockTree({
                 <BlockDatePicker
                   mode={datePickerMode}
                   value={datePickerValue}
+                  anchor={datePickerAnchor}
                   word={datePickerWord}
                   onSelect={(day) => {
                     if (day) void handleDatePick(day)

@@ -647,6 +647,39 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(blocks[1]?.id)
   })
 
+  it.each([
+    ['at the end of the page', null, ['one[^1]', 'child', 'last', '[^2]: ']],
+    ['last under the zoomed block', 'BLOCK_1', ['one[^1]', 'child', '[^2]: ', 'last']],
+  ])(
+    'a footnote takes the next free number, and its note goes %s',
+    async (_where, zoomedBlockId, texts) => {
+      const { result } = renderHook(() => useSlashCommandStructural())
+      const { ctx, pageStore } = makeSyntheticCtx({
+        blocks: [
+          { id: 'BLOCK_1', content: 'one[^1]', parent_id: 'PAGE_1' },
+          { id: 'BLOCK_2', content: 'child', parent_id: 'BLOCK_1' },
+          { id: 'BLOCK_3', content: 'last', parent_id: 'PAGE_1' },
+        ],
+      })
+      const insertContent = vi.fn()
+      const editor = { commands: { insertContent }, view: { focus: vi.fn() }, getJSON: () => ({}) }
+      ctx.rovingEditor = { ...ctx.rovingEditor, editor: editor as unknown as Editor }
+      await result.current.exact['footnote']?.(
+        { ...ctx, zoomedBlockId },
+        { id: 'footnote', label: 'Footnote' },
+      )
+      expect(insertContent).toHaveBeenCalledExactlyOnceWith({
+        type: 'footnote_ref',
+        attrs: { label: '2' },
+      })
+      const { blocks } = pageStore.getState()
+      expect(blocks.map((b) => b.content)).toEqual(texts)
+      expect(useBlockStore.getState().focusedBlockId).toBe(
+        blocks.find((b) => b.content === '[^2]: ')?.id,
+      )
+    },
+  )
+
   it('a refused divider leaves the caret in the block it was picked in', async () => {
     const refuse = () => Promise.reject(new Error('refused'))
     stubInvoke(mockedInvoke, { create_block: refuse, load_page_subtree: refuse })

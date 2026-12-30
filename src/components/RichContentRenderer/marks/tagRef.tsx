@@ -51,15 +51,13 @@ export function renderTagRef(
   const status = ctx.resolveTagStatus?.(tagId) ?? 'active'
   const deletedProps = status === 'deleted' ? { 'aria-label': `${name} (deleted)` } : {}
   // Activate only when BOTH a handler AND an interactive surface are
-  // supplied. When either is missing, fall back to today's inert render:
-  // `tabIndex=0` for interactive focus parity, otherwise no props at all.
+  // supplied. When either is missing the chip is plain text, no Tab stop.
   // Deleted chips still fire the handler — it's useful for users to
   // discover the tag is gone.
   const clickable = ctx.onTagClick !== undefined && ctx.interactive === true
-  const inertProps: Record<string, unknown> = ctx.interactive === true ? { tabIndex: 0 } : {}
   const interactiveProps = clickable
     ? tagRefProps(tagId, ctx.onTagClick as (id: string) => void)
-    : inertProps
+    : {}
   return (
     <TagRefChip
       key={key}
@@ -71,6 +69,8 @@ export function renderTagRef(
       )}
       data-testid="tag-ref-chip"
       dir="auto"
+      // The editor's NodeView carries the same pair; `pageLinkIdAt` finds either.
+      {...(clickable ? { 'data-type': 'tag-ref', 'data-id': tagId } : {})}
       {...deletedProps}
       {...interactiveProps}
     >

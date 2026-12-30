@@ -22,10 +22,11 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 
 import { parse } from '@/editor/markdown-serializer'
 
-/** A table cell with no text, an equation, or the break ending a line, by its place among its kind in the block. */
+/** A table cell with no text, an equation, a chip, or the break ending a line, by its place among its kind in the block. */
 type ClickedNode =
   | { table: number; row: number; col: number }
   | { equation: number }
+  | { chip: number }
   | { lineBreak: number }
 
 export interface TextPoint {
@@ -296,9 +297,12 @@ export function equationAt(doc: PMNode, { on }: TextPoint): number | null {
   return nthNode(doc, on.equation, (name) => name === 'math_block' || name === 'math_inline')
 }
 
-/** Where a click on `on` puts the caret in `doc`: before a break, or in a cell's text; else null. */
+/** Where `on` is in `doc`: before a break or a chip, or in a cell's text; null for an equation. */
 function posOfClickedNode(doc: PMNode, on: ClickedNode): number | null {
   if ('lineBreak' in on) return nthNode(doc, on.lineBreak, (name) => name === 'hardBreak')
+  if ('chip' in on) {
+    return nthNode(doc, on.chip, (name) => ['block_link', 'block_ref', 'tag_ref'].includes(name))
+  }
   if (!('table' in on)) return null
   const start = nthNode(doc, on.table, (name) => name === 'table')
   const table = start === null ? null : doc.nodeAt(start)
@@ -339,30 +343,39 @@ export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
   return found ?? lastEnd
 }
 
+/** A page link, a block reference or a tag, as the static render draws it. */
+const CHIP = '.block-link-chip, .block-ref-chip, .tag-ref-chip'
+
 /** What the page's highlight covers of `content`, whose static render is `root`; null where it covers none. */
-export function highlightIn(root: Node, content: string): TextSpan | null {
+export function highlightIn(root: Element, content: string): TextSpan | null {
   const selection = getSelection()
   if (selection === null || selection.isCollapsed) return null
   const range = selection.getRangeAt(0)
   if (!range.intersectsNode(root)) return null
-  const at = (node: Node, offset: number) =>
-    root.contains(node) ? textPointAt(root, content, { node, offset }) : null
+  const at = (node: Node, offset: number): TextPoint | null => {
+    if (!root.contains(node)) return null
+    const chip = (node instanceof Element ? node : node.parentElement)?.closest(CHIP)
+    if (chip == null) return textPointAt(root, content, { node, offset })
+    const place = [...root.querySelectorAll(CHIP)].indexOf(chip)
+    return { textOffset: 0, bias: 'after', on: { chip: place } }
+  }
   return {
     from: at(range.startContainer, range.startOffset),
     to: at(range.endContainer, range.endOffset),
   }
 }
 
-/** The positions of `span` in `doc`. */
+/** The positions of `span` in `doc`; a chip it starts or ends in is in it whole. */
 export function posOfSpan(doc: PMNode, { from, to }: TextSpan): { from: number; to: number } {
   let start: number | null = null
   doc.descendants((node, pos) => {
     if (node.isTextblock) start ??= pos + 1
     return start === null
   })
-  const end = to ?? { textOffset: Infinity, bias: 'after' }
+  const end = posAtTextPoint(doc, to ?? { textOffset: Infinity, bias: 'after' })
+  const lastChip = to?.on !== undefined && 'chip' in to.on ? 1 : 0
   return {
     from: (from === null ? start : posAtTextPoint(doc, from)) ?? 0,
-    to: posAtTextPoint(doc, end) ?? doc.content.size,
+    to: end === null ? doc.content.size : end + lastChip,
   }
 }

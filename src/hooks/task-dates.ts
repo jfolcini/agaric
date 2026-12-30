@@ -27,6 +27,16 @@ export function movedFields(
   return [task.scheduled_date && !task.due_date ? 'scheduled_date' : 'due_date']
 }
 
+/** Clears every date `task` has through `write`; `undefined` when it has none. */
+export function clearsDates<T>(
+  task: { [F in RescheduleField]?: BlockRow[F] | undefined },
+  write: (dates: TaskDates) => T,
+): (() => T) | undefined {
+  const held = RESCHEDULE_FIELDS.filter((field) => task[field])
+  if (held.length === 0) return undefined
+  return () => write(Object.fromEntries(held.map((field) => [field, null])))
+}
+
 /** A task in a list of a day's, with the dates that put it there: a move changes those. */
 export interface PlacedTask {
   task: BlockRow

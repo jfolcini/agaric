@@ -178,7 +178,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
       .poll(() => stored(page, pageId))
       .toEqual([
         [0, 'Hello one'],
-        [0, '_two_world'],
+        [0, '*two*world'],
       ])
     await undoOnPage(page)
     await expect.poll(() => stored(page, pageId)).toEqual([[0, 'Hello world']])
@@ -734,6 +734,22 @@ test.describe('A paste on a selected block (#7964) @editor', () => {
     const all = await storedIds(page, pageId)
     await expectSelected(page, all.slice(5, 8))
     await expect(row(page, all[7] as string)).toBeInViewport()
+  })
+
+  test('with nothing selected, goes to the end of the page, and one undo takes it back', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page, 'Pasted on a page', [[0, 'first']])
+    await openPage(page, 'Pasted on a page')
+    await expectSelected(page, [])
+    await copyElsewhere(page, LIST_TEXT, LIST_HTML)
+
+    await page.keyboard.press('Control+v')
+
+    await expect.poll(() => stored(page, pageId)).toEqual([[0, 'first'], ...LIST])
+    await expectSelected(page, (await storedIds(page, pageId)).slice(1))
+    await page.getByRole('button', { name: 'Undo' }).last().click()
+    await expect.poll(() => stored(page, pageId)).toEqual([[0, 'first']])
   })
 
   test("puts a file's front matter alone below it, as blocks", async ({ page }) => {

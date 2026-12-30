@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CodeLanguageSelector } from '@/components/editor-toolbar/CodeLanguageSelector'
 import { ImageBubbleMenu } from '@/components/editor-toolbar/ImageBubbleMenu'
+import { belowEditingToolbar } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { TableHandles } from '@/components/editor-toolbar/TableHandles'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
@@ -40,7 +41,7 @@ import { TruncatedText } from '@/components/ui/truncated-text'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
-import { writeText } from '@/lib/clipboard'
+import { copyCode } from '@/lib/copy-code'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -171,8 +172,13 @@ function PageLinkBubble({ editor }: { editor: Editor }): React.ReactElement {
       editor={editor}
       pluginKey="pageLinkBubble"
       shouldShow={showForLink}
-      // Above the link: hovering it opens its preview below (`LinkPreviewTooltip`).
-      options={{ placement: 'top', offset: 8 }}
+      // Above the link: hovering it opens its preview below (`LinkPreviewTooltip`). Below it
+      // only where the toolbar leaves no room.
+      options={{
+        placement: 'top',
+        offset: 8,
+        flip: () => ({ boundary: belowEditingToolbar(), padding: 8 }),
+      }}
       role="toolbar"
       aria-label={t('pageMode.linkActions')}
       className={cn(bubbleMenuClass, 'max-w-[calc(100vw-2rem)]')}
@@ -259,16 +265,7 @@ function PageCodeBubble({ editor }: { editor: Editor }): React.ReactElement {
     [editor],
   )
 
-  const copy = () => {
-    const text = around(editor.state.selection, 'codeBlock')?.node.textContent ?? ''
-    // Started inside the press: WebKit drops a clipboard write that follows an await.
-    writeText(text)
-      .then(() => notify.success(t('pageMode.codeCopied')))
-      .catch((err: unknown) => {
-        logger.warn('PageCodeBubble', 'copy failed', undefined, err)
-        notify.error(t('pageMode.codeCopyFailed'))
-      })
-  }
+  const copy = () => copyCode(around(editor.state.selection, 'codeBlock')?.node.textContent ?? '')
 
   const close = () => {
     setOpenOn(null)

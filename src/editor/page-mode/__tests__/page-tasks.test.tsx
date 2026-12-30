@@ -59,6 +59,7 @@ import { commitPageTask, leadingTask } from '@/editor/page-mode/page-tasks'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { resetShortcut, setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
@@ -377,8 +378,8 @@ describe('the metadata row', () => {
 
     expect(tasks.cyclePriority.mock.calls[0]?.[0]).toBe(A)
     expect(tasks.openDatePicker.mock.calls).toEqual([
-      [A, 'due'],
-      [A, 'schedule'],
+      [A, 'due', block.querySelector('.due-date-chip')],
+      [A, 'schedule', block.querySelector('.scheduled-chip')],
     ])
     expect(tasks.openPropertyDrawer).toHaveBeenCalledWith(A)
   })
@@ -1254,6 +1255,23 @@ describe('the task keys', () => {
     expect(tasks.cycle).not.toHaveBeenCalled()
   })
 
+  it('a key set for the due date opens its picker for the caret’s block', () => {
+    setCustomShortcut('setDueDate', 'Ctrl + Alt + U')
+    onTestFinished(() => resetShortcut('setDueDate'))
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 0, 'two'],
+      ],
+      tasks,
+    )
+    act(() => caret(editor, 1, 0))
+
+    expect(pressIn(editor, 'u', { ctrlKey: true, altKey: true })).toBe(true)
+    expect(tasks.openDatePicker.mock.calls).toEqual([[B, 'due']])
+  })
+
   it('over several blocks act on each: a priority, TODO, and none once all are tasks', () => {
     const tasks = new FakeTasks()
     tasks.setBlock(A, { todo_state: 'DONE' })
@@ -1690,7 +1708,7 @@ describe('files pasted or dropped', () => {
     let taken = false
     act(() => {
       // Every editor drop prop reads the drop; a DataTransfer answers '' for a type it lacks.
-      const dataTransfer = { files, getData: () => '' }
+      const dataTransfer = { files, types: [], getData: () => '' }
       const event = { target, dataTransfer, clientX: 1, clientY: 1 } as unknown as DragEvent
       taken =
         editor.view.someProp('handleDrop', (f) =>

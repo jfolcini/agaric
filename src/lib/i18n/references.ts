@@ -108,8 +108,7 @@ export const references: Record<string, string> = {
   // Translators: Reference peek messages when the target cannot be shown. {{title}} = the block's
   // title; "Trash" is the app's Trash view.
   'refPeek.deleted': '{{title}} is in the Trash. Restore it from Trash to follow this reference.',
-  'refPeek.unresolved':
-    'This block is not in the current space. Switch space to follow the reference.',
+  'refPeek.unresolved': 'This block was deleted for good or is in another space.',
   'refPeek.error': 'Could not load this block just now.',
 
   // A `[[page]]` chip peeks on Ctrl/Cmd + hover: the page's title and first blocks.
@@ -118,8 +117,7 @@ export const references: Record<string, string> = {
   'refPeek.pageDialogLabelUnknown': 'Page preview',
   'refPeek.pageEmpty': 'This page is empty.',
   'refPeek.pageNoPreview': 'The first blocks of this page are blank.',
-  'refPeek.pageUnresolved':
-    'This page is not in the current space. Switch space to follow the link.',
+  'refPeek.pageUnresolved': 'This page was deleted for good or is in another space.',
   'refPeek.pageError': 'Could not load this page just now.',
 
   // Translators: Button on each Incoming mentions row that turns the mention into a [[link]]. Short
@@ -218,7 +216,7 @@ export const references: Record<string, string> = {
 
   // Translators: References panel: line under the filter bar while filters are active; {{filtered}}
   // = blocks shown, {{total}} = all linking blocks.
-  'backlink.showingCount': 'Showing {{filtered}} of {{total}} backlinks',
+  'backlink.showingCount': 'Showing {{filtered}} of {{total}} links',
 
   // Translators: aria-label of the "Link it" button on an Incoming mentions row; {{text}} = the
   // start of the block's text.
@@ -234,12 +232,12 @@ export const references: Record<string, string> = {
 
   // Translators: References panel: screen-reader names of the filter area and of the list of active
   // filter chips.
-  'backlink.filtersLabel': 'Backlink filters',
+  'backlink.filtersLabel': 'Link filters',
   'backlink.appliedFiltersLabel': 'Applied filters',
 
   // Translators: References panel filters: screen-reader legend, and a live announcement of the
   // number of filters ({{count}}).
-  'backlink.filtersLegend': 'Backlink filters',
+  'backlink.filtersLegend': 'Link filters',
   'backlink.filtersApplied_one': '{{count}} filter applied',
   'backlink.filtersApplied_other': '{{count}} filters applied',
 

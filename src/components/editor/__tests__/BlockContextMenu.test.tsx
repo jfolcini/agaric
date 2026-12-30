@@ -151,6 +151,7 @@ const ACTION_KEYS = [
   'onDuplicate',
   'onBatchDelete',
   'onOpenDatePicker',
+  'onSetDueDate',
   'onSelect',
 ] as const satisfies ReadonlyArray<keyof BlockActions>
 
@@ -1066,6 +1067,28 @@ describe('BlockContextMenu', () => {
 
     expect(onOpenLinkInNewTab.mock.calls).toEqual([['TARGET_01']])
     expect(props.onClose).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a page link', '[[TARGET_01|the harbour]]', true],
+    ['a block reference', '((TARGET_01))', false],
+  ])('on %s, "Copy page link" is there only for a page', async (_chip, content, offered) => {
+    const store = createPageBlockStore('PAGE_1')
+    store.setState({ blocks: [makeBlock({ id: 'BLOCK_01', content: `See ${content}` })] })
+    renderMenu({ pageLinkId: 'TARGET_01' }, (children) => (
+      <PageBlockContext.Provider value={store}>{children}</PageBlockContext.Provider>
+    ))
+
+    const pageLink = screen.queryByRole('menuitem', { name: t('palette.actionCopyPageLink') })
+    expect(pageLink !== null).toBe(offered)
+    expect(
+      screen.getByRole('menuitem', {
+        name: t(offered ? 'palette.actionCopyBlockLink' : 'pageBrowser.rowMenu.copyLink'),
+      }),
+    ).toBeInTheDocument()
+    if (pageLink === null) return
+    fireEvent.click(pageLink)
+    await waitFor(() => expect(mockedWriteText.mock.calls).toEqual([['[[TARGET_01]]']]))
   })
 
   it.each([
@@ -2043,17 +2066,44 @@ describe('BlockContextMenu actions bag (#1020)', () => {
 })
 
 describe('BlockContextMenu due date', () => {
-  it('opens the due date of the block, beside its task state', async () => {
-    const user = userEvent.setup()
-    const { props } = renderMenu({ onOpenDatePicker: vi.fn() })
+  const rows = () => screen.getAllByRole('menuitem').map((row) => row.textContent)
+  const open = () =>
+    userEvent.setup().click(screen.getByRole('menuitem', { name: t('datePicker.dueTitle') }))
+  const days = { onOpenDatePicker: vi.fn(), onSetDueDate: vi.fn() }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
-    const rows = screen.getAllByRole('menuitem').map((row) => row.textContent)
-    const at = rows.findIndex((row) => row?.startsWith(t('contextMenu.setTodo')))
-    expect(rows[at + 1]).toBe('Due date…')
-    await user.click(screen.getByRole('menuitem', { name: t('contextMenu.dueDate') }))
+  it.each([
+    [/^Today/, '2099-03-11'],
+    [/^Tomorrow/, '2099-03-12'],
+    [/^Next week Mon, Mar 16/, '2099-03-16'],
+    ['No date', null],
+  ])('after the priority it opens into days: %s sets %s', async (name, day) => {
+    const { props } = renderMenu({ ...days, dueDate: '2099-03-10' })
+    const at = rows().findIndex((row) => row?.startsWith(t('contextMenu.setPriority1')))
+    expect(rows()[at + 1]).toBe('Due date')
+    expect(screen.queryByRole('menuitem', { name })).toBeNull()
 
-    expect(props.onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_01', 'due')
-    expect(props.onClose).toHaveBeenCalled()
+    await open()
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+
+    expect(days.onSetDueDate).toHaveBeenCalledExactlyOnceWith('BLOCK_01', day)
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled())
+  })
+
+  it('offers No date only to a block that has one, and the calendar to every block', async () => {
+    const { container } = renderMenu(days)
+    await open()
+    expect(screen.queryByRole('menuitem', { name: 'No date' })).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pick a date…' }))
+    expect(days.onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_01', 'due')
   })
 
   // The bar sets one date on all of a selection; the menu's row would set its own block's only.
@@ -2062,10 +2112,10 @@ describe('BlockContextMenu due date', () => {
       { onOpenDatePicker: vi.fn(), selectedBlockIds: ['BLOCK_01', 'BLOCK_02'] },
       onPageHolding(['BLOCK_01', 'BLOCK_02']),
     )
-    expect(screen.queryByText(t('contextMenu.dueDate'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('datePicker.dueTitle'))).not.toBeInTheDocument()
     unmount()
     renderMenu()
-    expect(screen.queryByText(t('contextMenu.dueDate'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('datePicker.dueTitle'))).not.toBeInTheDocument()
   })
 })
 
@@ -2638,6 +2688,37 @@ describe('BlockContextMenu — clipboard rows', () => {
     expect(mockedWriteText.mock.calls[0]?.[0].trimEnd()).toBe(text)
     expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
     expect(toast.success).toHaveBeenCalledWith(t('diagramViewer.copied'))
+  })
+
+  it('Share… gives the selection’s text to another app, where Android has the list of them', async () => {
+    const shareText = vi.fn()
+    window.AgaricShareBridge = {
+      takePendingText: () => null,
+      takePendingAction: () => null,
+      setShortcutLabels: () => {},
+      showKeyboard: () => {},
+      shareText,
+    }
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 14')
+    __resetPlatformCacheForTests()
+    onTestFinished(() => {
+      delete window.AgaricShareBridge
+      agent.mockRestore()
+      __resetPlatformCacheForTests()
+    })
+    const requests = stubSource('- **parent**\n  - child one\n')
+    renderWithBlocks({ selectedBlockIds: ['CHILD_1', 'BLOCK_01'] })
+
+    await press('pageHeader.share')
+
+    await waitFor(() => expect(shareText).toHaveBeenCalledWith('', '- parent\n  - child one'))
+    expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
+  })
+
+  it('has no Share… off Android', () => {
+    renderWithBlocks()
+    expect(screen.getByText(t('contextMenu.copyAs'))).toBeInTheDocument()
+    expect(screen.queryByText(t('pageHeader.share'))).not.toBeInTheDocument()
   })
 
   it('toasts, writing nothing, when the backend render rejects', async () => {

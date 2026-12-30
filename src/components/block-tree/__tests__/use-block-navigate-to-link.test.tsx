@@ -316,7 +316,8 @@ describe('useBlockNavigateToLink', () => {
   it.each([
     ['a page target', 'PAGE_T', 'page', null, ['PAGE_T', 'Target Page']],
     ['a block on this tree’s page', 'BLOCK_T', 'content', 'ROOT_PAGE', ['ROOT_PAGE', 'Root Page']],
-    ['a block on no page', 'TAG_T', 'tag', null, null],
+    ['a tag, a page of its own', 'TAG_T', 'tag', null, ['TAG_T', 'Target Page']],
+    ['a block on no page', 'LOOSE_T', 'content', null, null],
   ])(
     'with openPage, hands it the page of %s and leaves the editor and the view alone',
     async (_case, targetId, blockType, parentId, opened) => {

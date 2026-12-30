@@ -110,6 +110,7 @@ export const shortcuts: Record<string, string> = {
   // Translators: Block tree section: actions on the block being edited. "Heading 1" to "Heading
   // 6" turn it into a heading of that level, the lists into a list item; "subtree" = the block and the blocks nested under it.
   'keyboard.openDatePicker': 'Open date picker',
+  'keyboard.setDueDate': 'Set due date',
   'keyboard.openPropertiesDrawer': 'Open block properties drawer',
   'keyboard.openBlockHistory': 'Open block history',
   'keyboard.duplicateBlock': 'Duplicate block (and its subtree)',

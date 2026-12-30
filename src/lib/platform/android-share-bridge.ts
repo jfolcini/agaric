@@ -10,7 +10,8 @@
  * starts the app arrives before the document has loaded.
  *
  * The shortcuts' names go the other way: their language is the one chosen in
- * Agaric, which only the web layer knows.
+ * Agaric, which only the web layer knows. So does text *Share…* gives to another
+ * app.
  */
 
 import { logger } from '@/lib/logger'
@@ -22,6 +23,8 @@ export interface AndroidShareBridge {
   takePendingAction: () => string | null
   setShortcutLabels: (capture: string, today: string, search: string) => void
   showKeyboard: () => void
+  /** Offers `text` to the other apps; a mail takes `title` as its subject. */
+  shareText: (title: string, text: string) => void
 }
 
 declare global {
@@ -75,4 +78,13 @@ export function setShortcutLabels(capture: string, today: string, search: string
  */
 export function showKeyboard(): void {
   callBridge('opening the keyboard failed', (b) => b.showKeyboard())
+}
+
+/** Open Android's list of apps to share `text` with. Whether it did. */
+export function shareText(title: string, text: string): boolean {
+  const shared = callBridge('sharing text with another app failed', (b) => {
+    b.shareText(title, text)
+    return true
+  })
+  return shared === true
 }

@@ -23,7 +23,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
-import { menuRowVariants } from '@/components/ui/menu-row'
+import { MenuRowNote, menuRowVariants } from '@/components/ui/menu-row'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
@@ -39,6 +39,8 @@ export interface TargetMenuItem {
   id?: string
   icon: React.ReactNode
   label: string
+  /** What the choice comes to, muted at the row's end. */
+  note?: string
   /** The row that deletes: red, below a line. */
   destructive?: boolean
   /** Runs once the menu has closed and given the focus back, so it can open something that takes it. */
@@ -218,6 +220,7 @@ export function MenuTarget({
             >
               {row.icon}
               {row.label}
+              {row.note && <MenuRowNote>{row.note}</MenuRowNote>}
             </ContextMenuItem>
           </Fragment>
         ))}
@@ -282,6 +285,7 @@ function SheetTarget({
             >
               {row.icon}
               {row.label}
+              {row.note && <MenuRowNote>{row.note}</MenuRowNote>}
             </PopoverMenuItem>
           </Fragment>
         ))}

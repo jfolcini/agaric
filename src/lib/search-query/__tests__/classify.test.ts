@@ -10,7 +10,7 @@
  *   slice bounds that read as `0`).
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { i18n, t } from '@/lib/i18n'
 import { classify, parse } from '@/lib/search-query/classify'
@@ -423,11 +423,33 @@ describe('classify / parse', () => {
     })
   })
 
+  it.each([
+    ['due:tomorrow', '2026-12-24'],
+    ['scheduled:Fri', '2026-12-25'],
+    ['due:next-friday', '2027-01-01'],
+    ['due:in-2-weeks', '2027-01-06'],
+    ['due:dec-31', '2026-12-31'],
+  ])('reads the day a word names: %s', (query, date) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
+    try {
+      expect(parse(query).filters).toMatchObject([{ value: { kind: 'op', op: '=', date } }])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['due:next-month', 'due:this-year', 'due:roadmap', 'created:tomorrow'])(
+    'takes no day from %s',
+    (query) => {
+      expect(parse(query).filters).toMatchObject([{ kind: 'invalid' }])
+    },
+  )
+
   it('flags unknown date bucket as invalid', () => {
     const ast = parse('due:tomorrowish')
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toMatch(/^InvalidDateFilter:/)
+      expect(tok.error).toBe(t('searchQuery.unknownDate', { value: 'tomorrowish' }))
     } else {
       throw new Error('expected invalid token')
     }
@@ -437,7 +459,7 @@ describe('classify / parse', () => {
     const ast = parse('due:>=2026-13-99')
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toMatch(/^InvalidDateFilter:/)
+      expect(tok.error).toMatch(/^expected YYYY-MM-DD/)
     } else {
       throw new Error('expected invalid token')
     }
@@ -451,7 +473,7 @@ describe('classify / parse', () => {
     for (const query of ['due:2026-02-30', 'scheduled:>=2026-04-31']) {
       const tok = parse(query).filters[0]
       if (tok && tok.kind === 'invalid') {
-        expect(tok.error).toMatch(/^InvalidDateFilter:/)
+        expect(tok.error).toMatch(/^(?:unknown date|expected YYYY-MM-DD)/)
       } else {
         throw new Error(`expected invalid token for '${query}'`)
       }
@@ -474,7 +496,7 @@ describe('classify / parse', () => {
       {
         kind: 'invalid',
         source: `edited:${value}`,
-        error: `InvalidDateFilter: ${t('searchQuery.unknownEdited', { value })}`,
+        error: t('searchQuery.unknownEdited', { value }),
       },
     ])
   })

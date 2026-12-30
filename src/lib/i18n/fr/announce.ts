@@ -21,6 +21,8 @@ export const announce: Record<string, string> = {
   'announce.blockExpanded': 'Bloc développé',
   'announce.taskState': 'État de la tâche\u00A0: {{state}}',
   'announce.prioritySet': 'Priorité définie sur {{level}}',
+  'announce.priorityCleared': 'Priorité retirée',
+  'announce.dueDateSet': 'Date d’échéance définie sur {{date}}',
   'announce.scheduledDateSet': 'Date planifiée définie sur {{date}}',
   'announce.pairingCountdown': 'La session d’association expire dans {{seconds}} secondes',
   'announce.pairingCountdownMinute': 'La session d’association expire dans 1 minute',

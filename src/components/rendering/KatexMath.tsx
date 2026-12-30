@@ -6,10 +6,8 @@
  * editor/index chunk and off the first-paint critical path. Mirrors the
  * MermaidDiagram lazy pattern.
  *
- * `katex.renderToString` is called with `throwOnError: false`, so invalid
- * LaTeX never throws — KaTeX renders the offending source inline in its error
- * colour. We additionally guard the call in a try/catch so an unexpected throw
- * degrades to the raw source rather than crashing the editor.
+ * Invalid LaTeX is drawn with `throwOnError: false`, the offending source in the
+ * error colour; a display equation says what is wrong with it below.
  */
 
 // Importing the CSS here (not in a top-level entry) keeps it in the lazy chunk's
@@ -40,21 +38,27 @@ export function KatexMath({
   expandable = false,
 }: KatexMathProps): React.ReactElement {
   const { t } = useTranslation()
-  const html = useMemo(() => {
+  const { html, reason } = useMemo(() => {
+    const options = { displayMode: display }
     try {
-      return katex.renderToString(latex, {
-        displayMode: display,
-        // Never throw on invalid LaTeX — render the source in the error colour
-        // so a typo shows an inline, readable error instead of crashing.
-        throwOnError: false,
-        // KaTeX writes this into an inline `style`, so a token reference follows the theme.
-        errorColor: 'var(--alert-error-foreground)',
-      })
-    } catch {
-      // Defensive: KaTeX should not throw with throwOnError:false, but if it
-      // ever does, degrade to the raw source rather than letting the editor
-      // node view crash.
-      return null
+      return { html: katex.renderToString(latex, options), reason: null }
+    } catch (err) {
+      const why = err instanceof Error ? err.message.replace(/^KaTeX parse error: /, '') : null
+      try {
+        // Drawn all the same, with what KaTeX cannot read in the error colour.
+        const drawn = katex.renderToString(latex, {
+          ...options,
+          throwOnError: false,
+          // KaTeX writes this into an inline `style`, so a token reference follows the theme.
+          errorColor: 'var(--alert-error-foreground)',
+        })
+        return { html: drawn, reason: why }
+      } catch {
+        // Defensive: KaTeX should not throw with throwOnError:false, but if it
+        // ever does, degrade to the raw source rather than letting the editor
+        // node view crash.
+        return { html: null, reason: why }
+      }
     }
   }, [latex, display])
 
@@ -88,7 +92,20 @@ export function KatexMath({
       className="katex-display-wrapper"
       viewportProps={SCROLL_ONLY_WHEN_WIDER}
     >
-      <div data-testid="katex-block" dangerouslySetInnerHTML={{ __html: html }} />
+      <div
+        data-testid="katex-block"
+        className="text-center"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      {reason !== null && (
+        <p
+          dir="ltr"
+          className="px-12 pb-1 text-center text-xs text-muted-foreground"
+          data-testid="katex-reason"
+        >
+          {reason}
+        </p>
+      )}
     </ScrollArea>
   )
   if (!expandable) return equation

@@ -23,6 +23,7 @@ import {
 } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { t } from '@/lib/i18n'
+import { pageLinkIdAt } from '@/lib/link-chip'
 import { setTagColor } from '@/lib/tag-colors'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -731,16 +732,18 @@ describe('RichContentRenderer', () => {
     expect(chip).toHaveAttribute('role', 'link')
   })
 
-  it('tag_ref gets tabIndex in interactive mode', () => {
+  it('a tag_ref that opens its tag is a Tab stop, and names the tag for the new-tab gestures', () => {
     const content = `#[${TAG_ID}]`
     render(
       renderRichContent(content, {
         interactive: true,
+        onTagClick: () => {},
         resolveTagName: () => '#Tag',
       }),
     )
     const chip = screen.getByTestId('tag-ref-chip')
     expect(chip).toHaveAttribute('tabindex', '0')
+    expect(pageLinkIdAt(chip)).toBe(TAG_ID)
   })
 
   // -- Tag ref click behaviour ---------------------------------------
@@ -868,8 +871,7 @@ describe('RichContentRenderer', () => {
       )
       const chip = screen.getByTestId('tag-ref-chip')
       expect(chip).not.toHaveAttribute('role')
-      // Inert interactive surface still exposes tabIndex for focus parity.
-      expect(chip).toHaveAttribute('tabindex', '0')
+      expect(chip).not.toHaveAttribute('tabindex')
       expect(chip.classList.contains('cursor-pointer')).toBe(false)
       // Pointer click does not throw and does not fire anything observable.
       await user.click(chip)
@@ -1042,7 +1044,7 @@ describe('RichContentRenderer', () => {
   // -- block_link interactivity gating (unified chip policy) ------------------
   // Mirrors the tag_ref policy describe block: a block_link is only interactive
   // when clickable (onNavigate AND interactive). Otherwise it is fully inert;
-  // interactive-without-handler gets tabIndex focus parity only.
+  // interactive-without-handler is plain text too.
   describe('block_link interactivity gating', () => {
     it('clickable chip has role=link, tabIndex=0, and cursor-pointer', () => {
       render(
@@ -1075,7 +1077,7 @@ describe('RichContentRenderer', () => {
       expect(onNavigate).not.toHaveBeenCalled()
     })
 
-    it('interactive without onNavigate is inert focus parity (tabIndex only)', async () => {
+    it('interactive without onNavigate is plain text, no Tab stop', async () => {
       const user = userEvent.setup()
       render(
         renderRichContent(`[[${BLOCK_ID}]]`, {
@@ -1085,8 +1087,7 @@ describe('RichContentRenderer', () => {
       )
       const chip = screen.getByTestId('block-link-chip')
       expect(chip).not.toHaveAttribute('role')
-      // Inert interactive surface still exposes tabIndex for focus parity.
-      expect(chip).toHaveAttribute('tabindex', '0')
+      expect(chip).not.toHaveAttribute('tabindex')
       expect(chip.classList.contains('cursor-pointer')).toBe(false)
       // Pointer click does not throw and does not fire anything observable.
       await user.click(chip)
@@ -1172,8 +1173,7 @@ describe('RichContentRenderer', () => {
 
   // Unified chip interactivity policy (matches tagRef / blockLink): a block_ref
   // is only interactive when it is clickable (onNavigate AND interactive). When
-  // not interactive it is fully inert; when interactive without a handler it
-  // gets tabIndex focus parity only (no role / cursor / handlers).
+  // not interactive, or without a handler, it is plain text.
   it('block_ref is fully inert when non-interactive (no role/tabIndex/cursor)', () => {
     mockedParse.mockReturnValueOnce({
       type: 'doc',
@@ -1222,7 +1222,7 @@ describe('RichContentRenderer', () => {
     expect(chip.classList.contains('cursor-pointer')).toBe(true)
   })
 
-  it('block_ref interactive without onNavigate is inert focus parity (tabIndex only)', () => {
+  it('block_ref interactive without onNavigate is plain text, no Tab stop', () => {
     mockedParse.mockReturnValueOnce({
       type: 'doc',
       content: [
@@ -1241,7 +1241,7 @@ describe('RichContentRenderer', () => {
       </TooltipProvider>,
     )
     const chip = screen.getByTestId('block-ref-chip')
-    expect(chip).toHaveAttribute('tabindex', '0')
+    expect(chip).not.toHaveAttribute('tabindex')
     expect(chip).not.toHaveAttribute('role')
     expect(chip.classList.contains('cursor-pointer')).toBe(false)
   })

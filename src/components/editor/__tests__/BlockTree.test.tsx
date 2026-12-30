@@ -1590,7 +1590,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('')
 
-    expect(results).toHaveLength(40)
+    expect(results).toHaveLength(41)
     expect(results?.map((r) => r.id)).toEqual([
       'todo',
       'doing',
@@ -1622,6 +1622,7 @@ describe('BlockTree slash command wiring', () => {
       'bullet-list',
       'numbered-list',
       'divider',
+      'footnote',
       'turn',
       'duplicate',
       'move',
@@ -1650,7 +1651,7 @@ describe('BlockTree slash command wiring', () => {
       const typed = await capturedSearchSlashCommands?.('voice')
 
       expect(empty?.map((r) => r.id)).not.toContain('voice')
-      expect(empty).toHaveLength(39)
+      expect(empty).toHaveLength(40)
       expect(typed?.map((r) => r.id)).not.toContain('voice')
     } finally {
       removePreference(PREFERENCES.recentCommandsSlash, 'SPACE_TEST')
@@ -3000,7 +3001,7 @@ describe('BlockTree repeat end-condition commands', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: 'Date picker' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Repeat until' })).toBeInTheDocument()
     })
   })
 
@@ -7774,11 +7775,11 @@ describe('auto-create first block on empty page', () => {
 
     renderBlockTree()
 
-    // Positive signal: the empty-state section renders once the load
+    // Positive signal: the empty state renders once the load
     // effect has settled (load() short-circuits when rootParentId is
     // null, leaving `loading: false` and `blocks: []`).
     await waitFor(() => {
-      expect(document.querySelector('section')).toBeInTheDocument()
+      expect(screen.getByText(t('blockTree.noBlocks'))).toBeInTheDocument()
     })
 
     expect(mockedInvoke).not.toHaveBeenCalledWith(

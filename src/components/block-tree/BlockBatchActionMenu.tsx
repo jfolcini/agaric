@@ -224,7 +224,8 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
       {dateOpen && (
         <Suspense fallback={null}>
           <BlockDatePicker
-            clearable
+            mode="due"
+            count={count}
             onSelect={(day) => {
               setDateOpen(false)
               if (day) setDate(formatDate(day))
