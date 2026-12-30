@@ -22,6 +22,7 @@ Under six before, and lighter for the same reasons: `mobile-overflow`'s paired r
 
 - **`answerPairing`** in `e2e/helpers/backend.ts` answers a pairing at once, through the mock's `__answerMockPairing`. The mock's own two seconds stay for the tests that look at the wait.
 - **The served bundle is not compressed any more.** Every test starts the app on an empty cache, and the server compressed some 320 files again each time. With the processor busy a page loads about a tenth sooner (mean 866 to 762 ms); alone the gain is within the spread.
+- **`useReturnFocus.test.tsx`, *keeps it too for a layer opened from another one***, a unit test, failed by chance in this branch's first CI run; repeated under load it failed 4 to 9 times in 100. Its wait of 20 ms could end before the first layer's timer, which has no delay: happy-dom runs such timers together, so both layers gave the focus back in one task, and the second dropped what was typed. A browser keeps their order. The wait is now a timer without a delay too, which runs last of them.
 
 ## Shown red
 
@@ -44,6 +45,7 @@ Each fault put into the app by hand, the bundle built again and the changed test
 ## Checks
 
 - The changed tests 20 times each with the processor busy (six workers and two busy loops on four cores): 300 of 300, and `phone-keyboard-pan` 60 of 60.
+- The unit test 160 times over, three times, with four busy loops: 480 of 480. Before, 9 to 14 of 160 failed.
 
 ## Trap
 
