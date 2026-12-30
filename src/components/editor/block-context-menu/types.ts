@@ -27,6 +27,7 @@ export const BLOCK_MENU_ACTION_IDS = [
   'copyBlockContent',
   'copyPlainText',
   'copyMarkdown',
+  'share',
   'select',
   'openInNewTab',
   'openInSidePane',

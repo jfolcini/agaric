@@ -582,6 +582,7 @@ describe('QuickCaptureDialog — text left when it closes', () => {
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},
+      shareText: () => {},
       showKeyboard: () => {
         focused.push(document.activeElement)
       },

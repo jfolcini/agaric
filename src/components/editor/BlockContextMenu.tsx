@@ -33,6 +33,7 @@ import {
   PanelRight,
   Replace,
   Scissors,
+  Share2,
   Settings2,
   Signal,
   Smile,
@@ -52,6 +53,7 @@ import {
   copyBlocksAs,
   selectionByPage,
 } from '@/components/block-tree/copy-blocks'
+import { shareBlocks } from '@/components/block-tree/share-blocks'
 import { focusCursorRow } from '@/components/block-tree/use-ticked-block-keys'
 import {
   getPriorityLabel,
@@ -84,6 +86,7 @@ import { writeText } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
+import { isAndroid } from '@/lib/platform'
 import { nextPriority } from '@/lib/priority-levels'
 import { headingLevel } from '@/lib/section-fold'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
@@ -684,12 +687,27 @@ function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
           : undefined,
     },
     ...buildCopyAsRows(ctx),
+    {
+      id: 'share',
+      label: t('pageHeader.share'),
+      icon: <Share2 />,
+      action:
+        isAndroid() && ctx.pageStore !== null
+          ? () => handleAction(() => void shareBlocks(rootsOf(ctx)))
+          : undefined,
+    },
   ]
+}
+
+/** The blocks the menu acts on, less those under another of them, a list per page. */
+function rootsOf({ pageStore, bulkIds, blockId }: MenuGroupContext): string[][] {
+  if (pageStore === null) return []
+  return selectionByPage(pageStore, bulkIds ?? [blockId]).map((page) => page.roots)
 }
 
 /** *Copy as*: a disclosure with the other forms a copy can take. */
 function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, pageStore, pageRefId } = ctx
+  const { t, blockId, blocks, bulkIds, pageRefId } = ctx
   const { copyAsOpen, setCopyAsOpen, copyAsGroupId } = ctx
   const label = t('contextMenu.copyAs')
   const row = (
@@ -709,10 +727,6 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
   // With no page store above the menu there is no block to read, only its reference.
   const onPage = blocks.some((block) => block.id === blockId)
   const hasChildren = blocks.some((block) => block.parent_id === blockId)
-  const roots = () =>
-    pageStore === null
-      ? []
-      : selectionByPage(pageStore, bulkIds ?? [blockId]).map((page) => page.roots)
   const rows = [
     row(
       'copyBlockRef',
@@ -737,12 +751,12 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
     row(
       'copyPlainText',
       'toolbar.plainText',
-      onPage ? () => copyBlocksAs(roots(), 'plainText') : undefined,
+      onPage ? () => copyBlocksAs(rootsOf(ctx), 'plainText') : undefined,
     ),
     row(
       'copyMarkdown',
       'referenceSheet.markdown.title',
-      onPage ? () => copyBlocksAs(roots(), 'markdown') : undefined,
+      onPage ? () => copyBlocksAs(rootsOf(ctx), 'markdown') : undefined,
     ),
   ]
   return [

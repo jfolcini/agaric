@@ -393,7 +393,7 @@ describe('undo and redo after a peer’s change', () => {
   it('leave every block its id when a peer’s rewrite left nothing of the undone steps', () => {
     const ed = build([[A, 0, 'alpha']])
     caret(ed, 0, 2)
-    ed.view.pasteText('x\ny')
+    pasteForms(ed.view, 'x\n\ny', null)
     expect(idsOf(ed.state.doc)).toEqual([A, NEW_1])
     peerRewrites(ed, 0, 'peer')
     peerRewrites(ed, 1, 'peer2')
@@ -711,15 +711,16 @@ describe('paste from outside the page', () => {
     ])
   })
 
-  it('lines of plain text become blocks', () => {
+  it('paragraphs of plain text become blocks', () => {
     const ed = build([[A, 0, 'one']])
     caret(ed, 0, 3)
 
-    ed.view.pasteText('x\ny')
+    pasteForms(ed.view, 'x\n\ny', null)
 
     expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'onex'],
-      [NEW_1, 0, 'y'],
+      [A, 0, 'one'],
+      [NEW_1, 0, 'x'],
+      [NEW_2, 0, 'y'],
     ])
   })
 
