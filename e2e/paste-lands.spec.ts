@@ -739,10 +739,9 @@ test.describe('A paste on a selected block (#7964) @editor', () => {
   test('with nothing selected, goes to the end of the page, and one undo takes it back', async ({
     page,
   }) => {
-    const { pageId, ids } = await seedPage(page, 'Pasted on a page', [[0, 'first']])
+    const { pageId } = await seedPage(page, 'Pasted on a page', [[0, 'first']])
     await openPage(page, 'Pasted on a page')
-    await focusBlockById(page, ids[0] as string)
-    await blurEditors(page)
+    await expectSelected(page, [])
     await copyElsewhere(page, LIST_TEXT, LIST_HTML)
 
     await page.keyboard.press('Control+v')
