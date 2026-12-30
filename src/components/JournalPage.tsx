@@ -327,7 +327,9 @@ export function JournalPage({
               onPageDeleted={forgetDeletedPage}
             />
           )}
-          {ready && mode === 'monthly' && <MonthlyView makeDayEntry={makeDayEntry} />}
+          {ready && mode === 'monthly' && (
+            <MonthlyView makeDayEntry={makeDayEntry} onNavigateToPage={onNavigateToPage} />
+          )}
           {/* #1415 — the continuous stream owns its OWN windowed date list +
             page map (it grows past `currentDate`'s month range), so it does
             not consume JournalPage's `makeDayEntry`/`handleAddBlock`. */}

@@ -12,6 +12,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MoveToToday } from '@/components/agenda/MoveToToday'
+import { DayDone } from '@/components/journal/DayDone'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { IconButton } from '@/components/ui/icon-button'
@@ -105,7 +106,12 @@ function DayColumn({
   return (
     <RescheduleDropZone
       dateStr={dateStr}
-      className={cn('flex min-w-0 rounded-none ring-inset', isToday && 'bg-accent/30')}
+      className={cn(
+        'flex min-w-0 rounded-none ring-inset',
+        // The rows' own see-through hover would be lost on the tint.
+        isToday &&
+          'bg-accent/30 [&_h2_button:hover]:bg-foreground/8 [&_li:hover]:bg-foreground/8 [&_li:active]:bg-foreground/12',
+      )}
     >
       <section
         id={`journal-${dateStr}`}
@@ -124,7 +130,7 @@ function DayColumn({
           <button
             type="button"
             className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 coarse:min-h-(--touch-target) focus-ring-visible"
-            aria-label={t('journal.goToDailyView', { date: displayDate })}
+            aria-label={displayDate}
             aria-current={isToday ? 'date' : undefined}
             data-day-head=""
             tabIndex={isTabStop ? 0 : -1}
@@ -169,20 +175,25 @@ function DayColumn({
             {...lists}
           />
         )}
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className="mt-auto -ml-2 text-muted-foreground"
-          ariaLabel={t('agenda.day.addBlock')}
-          tooltip={t('agenda.day.addBlock')}
-          onClick={() =>
-            void typeAheadOf(() => onAddBlock(dateStr)).then((added) => {
-              if (added) openDay()
-            })
-          }
-        >
-          <Plus />
-        </IconButton>
+        <div className="mt-auto space-y-2">
+          {dateStr <= today && (
+            <DayDone dateStr={dateStr} pageId={pageId} onNavigateToPage={lists.onNavigateToPage} />
+          )}
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            className="-ml-2 text-muted-foreground"
+            ariaLabel={t('agenda.day.addBlock')}
+            tooltip={t('agenda.day.addBlock')}
+            onClick={() =>
+              void typeAheadOf(() => onAddBlock(dateStr)).then((added) => {
+                if (added) openDay()
+              })
+            }
+          >
+            <Plus />
+          </IconButton>
+        </div>
       </section>
     </RescheduleDropZone>
   )

@@ -1,13 +1,21 @@
 import { devices, type Locator } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
+import {
+  expect,
+  ipc,
+  navigateToView,
+  seedSearchBlocks,
+  test,
+  waitForBoot,
+  withTouch,
+} from './helpers'
 
 /**
  * The Journal's Month grid on a phone: gridlines run between the
  * week rows as well as between the days, a written day's mark sits on its
- * number's line and a day's count beside its dots, and a tap still opens that
- * day. The grid is pure layout over the mock's pages and agenda counts, so the
+ * number's line and a day's count beside its dots, and a tap lists that day
+ * under the grid. The grid is pure layout over the mock's pages and agenda counts, so the
  * mock lane shows it failing.
  *
  * The day is two months ahead: next month's grid can begin with this week, whose
@@ -104,7 +112,7 @@ function markBesideNumber(
   })
 }
 
-test('Month on a phone draws gridlines between weeks, marks a written day, puts each count beside its dots, and a tap opens the day @mobile @journal', async ({
+test('Month on a phone draws gridlines between weeks, marks a written day, puts each count beside its dots, a tap lists the day and a second one opens it @mobile @journal', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -163,7 +171,28 @@ test('Month on a phone draws gridlines between weeks, marks a written day, puts 
   )
   await page.emulateMedia({ forcedColors: 'none' })
 
-  // A tap still opens that day.
+  // A finger that slides sideways turns the month, and back.
+  const box = await grid.boundingBox()
+  if (!box) throw new Error('the grid has no box')
+  const { x, y, width, height } = box
+  const slide = (from: number, to: number) =>
+    withTouch(page, async (touch) => {
+      await touch.start(x + width * from, y + height / 2)
+      for (let i = 1; i <= 5; i++) {
+        await touch.move(x + width * (from + ((to - from) * i) / 5), y + height / 2)
+      }
+      await touch.end()
+    })
+  await slide(0.8, 0.2)
+  await expect(cell).toHaveCount(0)
+  await slide(0.2, 0.8)
+  await expect(cell).toBeVisible()
+
+  // A tap lists the day under the grid, a second one opens it.
+  await cell.tap()
+  const below = page.getByRole('region', { name: /, \d{4}$/ })
+  await expect(below.getByText('Walked to the lake')).toBeVisible()
+  await expect(below.getByTestId('day-task')).toHaveCount(2)
   await cell.tap()
   await expect(page.getByRole('button', { name: /^Journal view mode: Day/ })).toBeVisible()
   await expect(page.getByTestId('date-display')).toHaveText(

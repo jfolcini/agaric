@@ -33,6 +33,7 @@ import { samePageMap, useCalendarPageDatesEpoch } from '@/hooks/useCalendarPageD
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { blankPages } from '@/lib/blank-pages'
 import { journalPageMap } from '@/lib/calendar-page-dates-cache'
 import { formatDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
@@ -123,6 +124,9 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
   // The basis and oldest offset whose page map last landed, so a growth on
   // the same basis fetches only the days past it.
   const loadedRef = useRef<{ basis: string; oldestOffset: number } | null>(null)
+  // The pages of the days on screen while empty ones are hidden: one emptied there stays, for the
+  // caret can be in it.
+  const listedRef = useRef<ReadonlySet<string>>(new Set())
   const shownSpaceRef = useRef(currentSpaceId)
 
   const startDate = formatDate(subtractDays(today, oldestOffset))
@@ -153,6 +157,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       loadedRef.current = null
       setPageMap(new Map())
     }
+    if (!hideEmptyDays) listedRef.current = new Set()
     const isFirst = firstFetchRef.current
     const windowKey = `${currentSpaceId}|${startDate}|${endDate}`
     if (isFirst) setLoading(true)
@@ -175,7 +180,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       }
     }
 
-    const basis = `${currentSpaceId}|${endDate}|${epoch}`
+    const basis = `${currentSpaceId}|${endDate}|${epoch}|${hideEmptyDays}`
     const loaded = loadedRef.current
     const growOnly = loaded?.basis === basis && oldestOffset > loaded.oldestOffset
     const fetchEnd = growOnly ? formatDate(subtractDays(today, loaded.oldestOffset + 1)) : endDate
@@ -186,9 +191,20 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
         space_id: currentSpaceId,
       })
       .then(unwrap)
-      .then((rows) => {
-        if (cancelled || !mountedRef.current) return
+      .then(async (rows) => {
         const map = journalPageMap(rows)
+        if (hideEmptyDays) {
+          const asked = [...map].flatMap(([day, id]) =>
+            day === todayStr || listedRef.current.has(id) ? [] : id,
+          )
+          const blank = await blankPages(currentSpaceId, asked)
+          for (const [day, id] of map) if (blank.has(id)) map.delete(day)
+        }
+        return map
+      })
+      .then((map) => {
+        if (cancelled || !mountedRef.current) return
+        if (hideEmptyDays) listedRef.current = new Set([...listedRef.current, ...map.values()])
         loadedRef.current = { basis, oldestOffset }
         batchDaysRef.current =
           growOnly && map.size === 0 ? batchDaysRef.current * 2 : STREAM_BATCH_DAYS
@@ -220,7 +236,18 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       cancelled = true
       mountedRef.current = false
     }
-  }, [t, currentSpaceId, startDate, endDate, epoch, today, oldestOffset, readKey])
+  }, [
+    t,
+    currentSpaceId,
+    startDate,
+    endDate,
+    epoch,
+    today,
+    todayStr,
+    oldestOffset,
+    readKey,
+    hideEmptyDays,
+  ])
 
   return {
     dates,

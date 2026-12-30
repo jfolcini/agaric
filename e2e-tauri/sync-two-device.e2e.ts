@@ -1437,7 +1437,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       const older = await device.createInSpace('page', date)
       await device.createBlock(older, PEER_HALF)
 
-      const openDay = $(day).$('button[aria-label^="Go to daily view"]')
+      const openDay = $(day).$('h2 button')
       await openDay.waitForClickable({ timeout: ACTION_TIMEOUT })
       await openDay.click()
       const addFirst = $(day).$('button*=Add your first block')
@@ -1504,7 +1504,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       const older = await device.createInSpace('page', date)
       await device.createBlock(older, PEER_PAGE_HALF)
 
-      const openDay = $(day).$('button[aria-label^="Go to daily view"]')
+      const openDay = $(day).$('h2 button')
       await openDay.waitForClickable({ timeout: ACTION_TIMEOUT })
       await openDay.click()
       const addFirst = $(day).$('button*=Add your first block')

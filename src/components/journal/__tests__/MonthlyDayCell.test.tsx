@@ -96,6 +96,37 @@ describe('MonthlyDayCell', () => {
     expect(cell).not.toHaveClass('pointer-events-none')
   })
 
+  it('lists as many tasks as it has lines for, and counts the rest', () => {
+    const placed = (id: string) => ({
+      placed: { task: makeBlock({ id }), fields: [] },
+      text: `Task ${id}`,
+      late: false,
+      pageTitle: '',
+    })
+    const detail = {
+      firstBlock: undefined,
+      tasks: ['1', '2', '3', '4'].map(placed),
+      projected: [],
+      otherCounts: {},
+    }
+    const { rerender } = render(<MonthlyDayCell {...defaultProps} detail={detail} taskLines={3} />)
+    expect(screen.getAllByText(/^Task \d$/)).toHaveLength(3)
+    expect(screen.getByText('1 more')).toBeInTheDocument()
+    rerender(<MonthlyDayCell {...defaultProps} detail={detail} taskLines={4} />)
+    expect(screen.getAllByText(/^Task \d$/)).toHaveLength(4)
+    expect(screen.queryByText(/more$/)).not.toBeInTheDocument()
+  })
+
+  it('says and marks no notes on a day that nothing is written on', () => {
+    const entry = { ...makeEntry('2025-01-15'), pageId: 'PAGE' }
+    const { rerender } = render(<MonthlyDayCell {...defaultProps} entry={entry} />)
+    expect(screen.getByRole('gridcell')).toHaveAccessibleName(/has notes$/)
+    expect(screen.getByTestId('day-has-page')).toBeInTheDocument()
+    rerender(<MonthlyDayCell {...defaultProps} entry={entry} isBlank />)
+    expect(screen.getByRole('gridcell')).toHaveAccessibleName('Wednesday, January 15, 2025')
+    expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
+  })
+
   it('current month cell does not dim its content', () => {
     render(<MonthlyDayCell {...defaultProps} />)
     expect(screen.getByRole('gridcell')).not.toHaveClass('[&>*]:opacity-80')

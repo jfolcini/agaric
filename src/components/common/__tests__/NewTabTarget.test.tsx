@@ -331,6 +331,27 @@ describe('NewTabTarget', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it.each([
+      ['Call Ana', 'Call Ana', false],
+      ['', 'Block actions', true],
+    ])('heads the sheet with what the menu is of (%j)', async (menuOf, name, hidden) => {
+      window.innerWidth = 500
+      touch = true
+      render(
+        <NewTabTarget
+          pageId="T"
+          title="T"
+          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          menuOf={menuOf}
+        >
+          <button type="button">Target page</button>
+        </NewTabTarget>,
+      )
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Target page' }))
+      const title = within(await screen.findByRole('dialog', { name })).getByText(name)
+      expect(title.classList.contains('sr-only')).toBe(hidden)
+    })
+
     it('offers them below its page with `newTabFirst`, in a sheet named by `menuTitle`', async () => {
       window.innerWidth = 500
       touch = false

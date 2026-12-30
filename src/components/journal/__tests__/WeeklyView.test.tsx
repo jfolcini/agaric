@@ -3,12 +3,11 @@
  *
  * Validates:
  *  1. Renders 7 DaySection components (Mon-Sun)
- *  2. Today's entry gets headingLevel="h2", others get "h3"
- *  3. All entries have compact and mode="weekly" props
- *  4. Passes agendaCountsBySource, backlinkCounts from useBatchCounts
- *  5. Forwards onNavigateToPage and onAddBlock callbacks
- *  6. Separators between day sections
- *  7. Has no a11y violations
+ *  2. All entries have compact and mode="weekly" props
+ *  3. Passes agendaCountsBySource, backlinkCounts from useBatchCounts
+ *  4. Forwards onNavigateToPage and onAddBlock callbacks
+ *  5. Separators between day sections
+ *  6. Has no a11y violations
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -22,6 +21,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import type { QueryByPropertyRequest } from '@/lib/bindings'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
@@ -77,7 +77,6 @@ vi.mock('@/components/journal/DaySection', () => ({
     return (
       <section
         data-testid={`day-section-${entry.dateStr}`}
-        data-heading-level={props['headingLevel'] as string}
         data-compact={String(!!props['compact'])}
         data-mode={props['mode'] as string}
         data-has-navigate={String(!!props['onNavigateToPage'])}
@@ -158,27 +157,6 @@ describe('WeeklyView', () => {
     expect(screen.getByTestId('day-section-2025-01-17')).toBeInTheDocument() // Fri
     expect(screen.getByTestId('day-section-2025-01-18')).toBeInTheDocument() // Sat
     expect(screen.getByTestId('day-section-2025-01-19')).toBeInTheDocument() // Sun
-  })
-
-  it('gives today headingLevel="h2" and other days "h3"', () => {
-    // Set currentDate to today so the "today" check in the component matches
-    const today = new Date()
-    useJournalStore.setState({ currentDate: today })
-
-    const todayStr = format(today, 'yyyy-MM-dd')
-
-    render(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={vi.fn()} />)
-
-    const sections = screen.getAllByTestId(/^day-section-/)
-
-    for (const section of sections) {
-      const dateStr = section.getAttribute('data-testid')?.replace('day-section-', '')
-      if (dateStr === todayStr) {
-        expect(section).toHaveAttribute('data-heading-level', 'h2')
-      } else {
-        expect(section).toHaveAttribute('data-heading-level', 'h3')
-      }
-    }
   })
 
   it('passes compact and mode="weekly" to all DaySections', () => {
@@ -458,13 +436,26 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
 describe('WeeklyView — seven columns (#7591)', () => {
   // The week is Jan 13 to 19, 2025, and today its Wednesday.
   const LINKED = '01HZ00000000000000000LINKD'
+  const DAY_HEAD = /^\w{3}, Jan \d+, 2025$/
   let firstBlocks: Record<string, ReturnType<typeof makeBlockRow>> = {}
+  /** What was finished, by day. */
+  let done: Record<string, ReturnType<typeof makeBlockRow>[]> = {}
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: FIXED_DATE })
     firstBlocks = {}
+    done = {}
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         first_child_for_blocks: () => firstBlocks,
+        query_by_property: (args) => {
+          const { key, valueDate } = args['request'] as QueryByPropertyRequest
+          return {
+            items: (key === 'completed_at' && done[valueDate ?? '']) || [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }
+        },
         list_projected_agenda: listProjectedAgenda,
         batch_resolve: () => [{ id: LINKED, title: 'Ana', block_type: 'page', deleted: false }],
       }),
@@ -498,7 +489,7 @@ describe('WeeklyView — seven columns (#7591)', () => {
   it('has a column a day, with its weekday and number, and mounts no notes', async () => {
     const { container } = renderColumns()
     expect(screen.queryAllByTestId(/^day-section-/)).toHaveLength(0)
-    const heads = screen.getAllByRole('button', { name: /^Go to daily view/ })
+    const heads = screen.getAllByRole('button', { name: DAY_HEAD })
     expect(heads.map((head) => head.textContent)).toEqual([
       'Mon13',
       'Tue14',
@@ -515,7 +506,7 @@ describe('WeeklyView — seven columns (#7591)', () => {
       '15',
       ...Array.from({ length: 4 }),
     ])
-    expect(heads[3]).toHaveAccessibleName('Go to daily view for Thu, Jan 16, 2025')
+    expect(heads[3]).toHaveAccessibleName('Thu, Jan 16, 2025')
     expect(column('15')).toHaveClass('bg-accent/30')
     expect(column('16')).not.toHaveClass('bg-accent/30')
     // The side says that it is empty, and keeps its place.
@@ -531,10 +522,33 @@ describe('WeeklyView — seven columns (#7591)', () => {
     expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
   })
 
+  it('has what was finished on a day folded at its foot, and asks for no day to come', async () => {
+    const user = userEvent.setup()
+    const row = (id: string, page_id: string) =>
+      makeBlockRow({ id, content: `Did ${id}`, todo_state: 'DONE', page_id })
+    done = {
+      '2025-01-14': [row('A', LINKED), row('B', 'page-2025-01-14')],
+      '2025-01-17': [row('C', LINKED)],
+    }
+    const { container } = renderColumns()
+    const fold = await within(column('14')).findByRole('button', { name: 'Completed 2' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(textsIn(column('14'))).toEqual([])
+    await user.click(fold)
+    // The day's own page is not named.
+    expect(textsIn(column('14'))).toEqual(['Did AAna', 'Did B'])
+    for (const day of ['13', '15', '17']) {
+      expect(
+        within(column(day)).queryByRole('button', { name: /^Completed/ }),
+      ).not.toBeInTheDocument()
+    }
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   it('opens the day from its head', async () => {
     const user = userEvent.setup()
     renderColumns()
-    await user.click(within(column('17')).getByRole('button', { name: /^Go to daily view/ }))
+    await user.click(within(column('17')).getByRole('button', { name: DAY_HEAD }))
     expect(openedDay()).toEqual(['daily', '2025-01-17'])
   })
 
@@ -544,7 +558,7 @@ describe('WeeklyView — seven columns (#7591)', () => {
       makeBlock({ id: 'T', content: 'Call', todo_state: 'TODO', due_date: '2025-01-16' }),
     ]
     renderColumns()
-    const heads = screen.getAllByRole('button', { name: /^Go to daily view/ })
+    const heads = screen.getAllByRole('button', { name: DAY_HEAD })
     const stops = () => heads.flatMap((head) => (head.tabIndex === 0 ? head.textContent : []))
     // Today's, until one is used.
     expect(stops()).toEqual(['Wed15'])
@@ -567,7 +581,7 @@ describe('WeeklyView — seven columns (#7591)', () => {
   it('says which day is today', () => {
     renderColumns()
     const current = screen
-      .getAllByRole('button', { name: /^Go to daily view/ })
+      .getAllByRole('button', { name: DAY_HEAD })
       .filter((head) => head.getAttribute('aria-current') === 'date')
     expect(current.map((head) => head.closest('section')?.id)).toEqual(['journal-2025-01-15'])
   })

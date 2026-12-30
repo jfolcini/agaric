@@ -52,6 +52,7 @@ import {
 } from '@/hooks/useOpenInBackgroundTab'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -307,7 +308,12 @@ export function RowMenu({
     })
   }
   return (
-    <NewTabTarget pageId={pageId} title={pageTitle} items={items}>
+    <NewTabTarget
+      pageId={pageId}
+      title={pageTitle}
+      items={items}
+      menuOf={task ? shownText(task.content ?? '') : ''}
+    >
       {children}
     </NewTabTarget>
   )

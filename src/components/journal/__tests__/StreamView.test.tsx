@@ -83,7 +83,6 @@ vi.mock('@/components/journal/DaySection', async () => {
         <section
           id={`journal-${entry.dateStr}`}
           data-testid={`day-section-${entry.dateStr}`}
-          data-heading-level={props['headingLevel'] as string}
           data-compact={String(!!props['compact'])}
           data-day-header={String(!!props['dayHeader'])}
           data-mode={props['mode'] as string}
@@ -190,12 +189,8 @@ describe('StreamView', () => {
     ])
   })
 
-  it('marks today h2 and older days h3, all stream/compact/lazyMount', () => {
+  it('has every day in stream mode, compact and lazily mounted', () => {
     render(<StreamView onPageCreated={vi.fn()} />)
-    const today = screen.getByTestId('day-section-2026-06-20')
-    expect(today).toHaveAttribute('data-heading-level', 'h2')
-    const older = screen.getByTestId('day-section-2026-06-19')
-    expect(older).toHaveAttribute('data-heading-level', 'h3')
     for (const s of screen.getAllByTestId(/^day-section-/)) {
       expect(s).toHaveAttribute('data-mode', 'stream')
       expect(s).toHaveAttribute('data-compact', 'true')

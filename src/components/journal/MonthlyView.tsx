@@ -30,15 +30,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { countsOf, dailyTasks, projectedByDay, tasksByDay } from '@/components/agenda/task-buckets'
+import { MonthDayBelow } from '@/components/journal/MonthDayBelow'
 import { type MonthDayDetail, MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
+import { useBlankPages } from '@/hooks/useBlankPages'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { useMonthTaskLines } from '@/hooks/useMonthTaskLines'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
+import { useSwipeSteps } from '@/hooks/useSwipeSteps'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
+import type { NavigateToPageFn } from '@/lib/block-events'
 import { untitledOr } from '@/lib/block-title'
 import { getDateLocale } from '@/lib/date-locale'
 import { type DayEntry, formatDate, getMaxJournalDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
@@ -60,6 +66,7 @@ interface DayContents {
 
 interface MonthlyViewProps {
   makeDayEntry: (d: Date) => DayEntry
+  onNavigateToPage?: NavigateToPageFn | undefined
 }
 
 /** The day a key goes to: Home and End stay in the month, the others cross into the next. */
@@ -74,10 +81,17 @@ const DAY_FOR: Record<string, (day: Date, weekStartsOn: Day) => Date> = {
   End: (day, weekStartsOn) => min([endOfWeek(day, { weekStartsOn }), endOfMonth(day)]),
 }
 
+/** Whether the journal goes as far as `day`. */
+const inJournal = (day: Date) =>
+  !isBefore(day, MIN_JOURNAL_DATE) && !isAfter(day, getMaxJournalDate())
+
 /** The day a key went to in a month not drawn yet. Not the view's: a month still to be read unmounts it. */
 let dayToFocus: string | null = null
 
-export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElement {
+export function MonthlyView({
+  makeDayEntry,
+  onNavigateToPage,
+}: MonthlyViewProps): React.ReactElement {
   const { t } = useTranslation()
   const currentDate = useJournalStore((s) => s.currentDate)
   const navigateToDate = useJournalStore((s) => s.navigateToDate)
@@ -98,15 +112,29 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
 
   const phoneLayout = usePhoneLayout()
   const wide = usePaneAtLeast(WORDS_MIN_PANE_WIDTH) && !phoneLayout
+  // A phone's cell has room for dots alone: a tap lists the day under the grid, a second one opens it.
+  const listsBelow = useIsTouch() && phoneLayout
+  const [chosen, setChosen] = useState<string | null>(null)
+  const below = listsBelow
+    ? (entries.find((e) => e.dateStr === chosen) ??
+      entries.find((e) => e.dateStr === todayStr && isSameMonth(e.date, currentDate)))
+    : undefined
   const { tasks: openTasks, titles } = useOpenTasks(true)
   const dates = useMemo(() => entries.map((e) => e.dateStr), [entries])
-  const repeats = useRepeatsToCome(dates, wide && openTasks.length > 0)
-  const firstBlocks = useFirstBlocks(wide ? entries.flatMap((e) => e.pageId ?? []) : [])
+  const repeats = useRepeatsToCome(dates, (wide || listsBelow) && openTasks.length > 0)
+  const pageIds = entries.flatMap((e) => e.pageId ?? [])
+  const blank = useBlankPages(pageIds)
+  const firstBlocks = useFirstBlocks(wide ? pageIds : below?.pageId ? [below.pageId] : [])
   const resolveTitle = useResolveStore((s) => s.resolveTitle)
   const resolveVersion = useResolveStore((s) => s.version)
+  const { byDay, projected } = useMemo(
+    () => ({
+      byDay: tasksByDay(openTasks, { today: todayStr, titles }),
+      projected: projectedByDay(repeats, openTasks, { today: todayStr, titles }),
+    }),
+    [openTasks, repeats, todayStr, titles],
+  )
   const days = useMemo(() => {
-    const byDay = tasksByDay(openTasks, { today: todayStr, titles })
-    const projected = projectedByDay(repeats, openTasks, { today: todayStr, titles })
     // They would fill every day.
     const daily = dailyTasks(projected)
     const textOf = (content: string | null) =>
@@ -149,7 +177,8 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
     entries,
     openTasks,
     titles,
-    repeats,
+    byDay,
+    projected,
     firstBlocks,
     agendaCountsBySource,
     todayStr,
@@ -175,6 +204,9 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
     }
     return headers
   }, [currentDate, weekStartsOn, dateLocale])
+
+  const gridRef = useRef<HTMLDivElement>(null)
+  const taskLines = useMonthTaskLines(gridRef, entries.length / 7, wide)
 
   // Split entries into weeks (rows of 7)
   const weeks = useMemo(() => {
@@ -235,10 +267,16 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
       focusDay(formatDate(day))
       return
     }
-    if (isBefore(day, MIN_JOURNAL_DATE) || isAfter(day, getMaxJournalDate())) return
+    if (!inJournal(day)) return
     dayToFocus = formatDate(day)
     setCurrentDate(day)
   }
+
+  const swipe = useSwipeSteps((by) => {
+    const day = addMonths(currentDate, by)
+    // A held task that is let go is a drop.
+    if (inJournal(day) && document.querySelector('[data-lifted]') === null) setCurrentDate(day)
+  })
 
   const handleNavigateToDate = (dateStr: string) => {
     const parts = dateStr.split('-')
@@ -248,14 +286,16 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
     }
   }
 
-  return (
+  const grid = (
     <div
+      ref={gridRef}
       role="grid"
       aria-label={t('journal.monthlyCalendarLabel')}
       // The 1px gaps between rows and between cells let `bg-border` show
       // through as the gridlines.
       className={cn(
-        'gap-px rounded-lg overflow-hidden border border-border bg-border',
+        // A press that slides selects no words.
+        'gap-px rounded-lg overflow-hidden border border-border bg-border select-none',
         // Every week is as tall as the fullest one, so none clips its days.
         wide ? 'grid flex-1 grid-rows-[auto] auto-rows-fr' : 'flex flex-col',
       )}
@@ -263,6 +303,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
       // arrow-key handler; the roving cell keeps the single tabindex 0.
       tabIndex={-1}
       onKeyDown={handleGridKeyDown}
+      {...swipe}
     >
       {/* Day-of-week headers */}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA grid built on CSS grid divs; a real <tr> requires <table>/<tbody> ancestry that would break the grid-cols-7 layout */}
@@ -306,7 +347,12 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
                   agendaCountsBySource={counts}
                   backlinkCount={backlinkCount}
                   detail={wide ? detail : undefined}
-                  onNavigateToDate={handleNavigateToDate}
+                  isBlank={entry.pageId !== null && blank.has(entry.pageId)}
+                  taskLines={taskLines}
+                  isChosen={below && entry === below}
+                  onNavigateToDate={
+                    !listsBelow || entry === below ? handleNavigateToDate : setChosen
+                  }
                   tabIndex={isCurrentMonth && entry.dateStr === focusedDate ? 0 : -1}
                   onFocus={() => setFocusedDate(entry.dateStr)}
                 />
@@ -315,6 +361,24 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
           </div>
         )
       })}
+    </div>
+  )
+
+  if (!listsBelow) return grid
+  return (
+    <div className="space-y-4">
+      {grid}
+      {below && (
+        <MonthDayBelow
+          entry={below}
+          words={days.get(below.dateStr)?.detail.firstBlock?.text ?? ''}
+          tasks={byDay.get(below.dateStr) ?? []}
+          projected={projected.get(below.dateStr)}
+          titles={titles}
+          onOpen={() => handleNavigateToDate(below.dateStr)}
+          onNavigateToPage={onNavigateToPage}
+        />
+      )}
     </div>
   )
 }

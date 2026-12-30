@@ -10,6 +10,7 @@
  * 4. `reachedEnd` flips true once the window reaches MIN_JOURNAL_DATE
  *    (and `loadOlder` then clamps).
  * 5. With empty days hidden, a growth that finds no page doubles the next.
+ *    A day nothing is written on is one of those, but today and what is on screen.
  * 6. A calendar page-dates invalidation re-fetches the window in place.
  * 7. After midnight the window starts at the new day.
  * 8. A failed read shows no day it did not read, and is made again on `retry`.
@@ -27,6 +28,10 @@ import { formatDate } from '@/lib/date-utils'
 // `(startDate, endDate, scope)`; the shim wraps a fulfilment in the
 // `{ status: 'ok', data }` envelope `unwrap` expects.
 const listJournalPagesInRange = vi.hoisted(() => vi.fn())
+const blankPages = vi.hoisted(() =>
+  vi.fn<typeof import('@/lib/blank-pages').blankPages>(async () => new Set()),
+)
+vi.mock('@/lib/blank-pages', () => ({ blankPages }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -194,6 +199,32 @@ describe('useStreamDates', () => {
       expect(revealed).toEqual(days)
     },
   )
+
+  it('leaves out the days nothing is written on while empty ones are hidden, but not today', async () => {
+    listJournalPagesInRange.mockResolvedValue([
+      { id: 'p-20', content: '2026-06-20' },
+      { id: 'p-19', content: '2026-06-19' },
+      { id: 'p-18', content: '2026-06-18' },
+    ])
+    blankPages.mockImplementation(async (_, asked) => new Set(asked.filter((id) => id !== 'p-18')))
+    const { result, rerender } = renderHook(({ hide }) => useStreamDates(hide), {
+      initialProps: { hide: false },
+    })
+    const days = () => [...result.current.pageMap.keys()]
+    await waitFor(() => expect(days()).toHaveLength(3))
+    expect(blankPages).not.toHaveBeenCalled()
+
+    rerender({ hide: true })
+    await waitFor(() => expect(days()).toEqual(['2026-06-20', '2026-06-18']))
+    expect(blankPages).toHaveBeenCalledExactlyOnceWith('space-1', ['p-19', 'p-18'])
+
+    // The 18th is on screen, its caret may be too: emptied there, it stays.
+    blankPages.mockClear()
+    act(() => invalidateCalendarPageDates())
+    await waitFor(() => expect(blankPages).toHaveBeenCalledExactlyOnceWith('space-1', ['p-19']))
+    expect(days()).toEqual(['2026-06-20', '2026-06-18'])
+    blankPages.mockResolvedValue(new Set())
+  })
 
   it('the growth after a failed one fetches the days that one missed too', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])

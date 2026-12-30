@@ -57,7 +57,6 @@ const EMPTY_COUNTS_BY_SOURCE: Record<string, Record<string, number>> = {}
 
 interface DaySectionProps {
   entry: DayEntry
-  headingLevel?: ('h2' | 'h3') | undefined
   hideHeading?: boolean | undefined
   compact?: boolean | undefined
   /** The stream's day header: a title-sized date over a separator. */
@@ -190,7 +189,6 @@ function useControlledViewportEntry(
 // oxlint-disable-next-line eslint/complexity -- orchestrates lazy mount, navigation, focus restoration and agenda counts through effects that share state
 function DaySectionInner({
   entry,
-  headingLevel = 'h3',
   hideHeading = false,
   compact = false,
   dayHeader = false,
@@ -226,7 +224,6 @@ function DaySectionInner({
     journalDateFormat === 'locale' && entry.dateStr.slice(0, 4) === todayStr.slice(0, 4)
       ? dateFormatter({ weekday: 'short', month: 'short', day: 'numeric' }).format(entry.date)
       : entry.displayDate
-  const Heading = headingLevel === 'h2' ? 'h2' : 'h3'
   const isClickable = mode !== 'daily'
   const openDay = useOpenDayOnClick(entry, () => navigateToDate(entry.date, 'daily'))
 
@@ -373,17 +370,16 @@ function DaySectionInner({
           {/* On touch a wrapped line sits a hit area's overhang down, so the
             heading's and the chips' `touch-hit-area`s do not overlap. */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 coarse:gap-y-6">
-            <Heading
+            <h2
               className={cn(
                 'font-title',
                 dayHeader
                   ? 'text-xl font-semibold tracking-tight'
                   : entry.pageId
                     ? 'text-base font-semibold'
-                    : headingLevel === 'h2'
+                    : isToday
                       ? 'text-base font-medium'
                       : 'text-sm font-medium text-muted-foreground',
-                isToday && headingLevel === 'h3' && 'text-foreground',
               )}
             >
               {isClickable ? (
@@ -391,7 +387,6 @@ function DaySectionInner({
                   type="button"
                   className="touch-hit-area hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors focus-ring-visible"
                   {...openDay}
-                  aria-label={t('journal.goToDailyView', { date: entry.displayDate })}
                 >
                   {headingDate}
                 </button>
@@ -403,7 +398,7 @@ function DaySectionInner({
                   ({t('journal.today')})
                 </span>
               )}
-            </Heading>
+            </h2>
             {/* Count badges for weekly/monthly modes */}
             {mode !== 'daily' && mode !== 'agenda' && (
               <div data-slot="title-actions" className="contents">

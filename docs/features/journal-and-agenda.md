@@ -11,14 +11,14 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day, whose name stays at the top as you scroll. |
-| **Month** | A calendar grid; clicking a day, one of the months beside it too, opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
+| **Month** | A calendar grid; clicking a day, one of the months beside it too, opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and as many of the open tasks [under that day](#which-day-a-task-is-under) as its height has room for, two at least, a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day with something written on it with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
 *Journal* in the sidebar goes from the Agenda to the mode the journal was in before it.
 
-Two switches in Settings › General shape Stream. *Hide empty days in the stream* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
+Two switches in Settings › General shape Stream. *Hide empty days in the stream* leaves out the days with nothing written on them, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
 
 The Day view is titled by its weekday, over its date in the *Journal date format* (Settings › General).
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
@@ -40,12 +40,15 @@ In the Week view, a day lists the open tasks from other pages that are [under th
 Its header counts the entries dated by any other date property or by a date tag (`#date/2026-06-15`), and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
 In a wide window (about 1540 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
 A column has the first words of the day's notes and the open tasks under that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
+At the foot of a day gone by, and of today, *Completed* counts the tasks finished on it; it opens onto the list.
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
 With the keyboard, the seven headers are one stop: `←` / `→` go between them, and `↓` into the day's tasks.
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
 In the Month view, each day of a wide window has its first words and open tasks. With a mouse you can tick a task there, or right-click it for the menu of a task's row.
 The arrow keys go from day to day and on into the next month, `PageUp` / `PageDown` go a month back or on, and `Home` / `End` to the ends of the week.
+On a phone a tap on a day lists its first words and its tasks under the grid, where today's are at first; a second tap, or a tap on the list's title, opens the day.
+A finger that slides left or right over the grid turns the month.
 
 The list opens on today in the week that holds it, and at its top in any other week, or when the arrows go to it. Coming back to it with Back, you are where you left it.
 After the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
@@ -62,6 +65,7 @@ With one, it shows the template, and the day becomes a page once you write in it
 The caret then stands where the template says `{{cursor}}`, or else on the day's first line.
 On any day without a page, just type: the first letter starts it and is in it.
 *Today* puts the caret in today's blank line, if it has one.
+In Week and Month, *Today* first goes to the week or month that holds today, and from there opens today.
 Any other day you only look at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation
@@ -73,6 +77,8 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 | Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today), or *Journal* in the sidebar or the phone's bottom bar, pressed again |
 | Pick a date | Calendar icon → date picker |
 | Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
+
+A day whose only line is empty does not count as written on, in Month, in the date picker or for *Hide empty days*.
 
 The date picker marks days that have content with coloured dots, one per kind (page, due, scheduled, property), explained by a legend beneath it.
 Clicking a week number in the picker opens that week.
@@ -108,6 +114,7 @@ Dragging a task changes its date, with a mouse or with a finger that holds it un
 | **Month**, where it lists tasks | A task's line in a day | Any day, those of the months beside it too |
 | **Stream** | A task in the notes | A day on screen |
 | Each of them | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
+| **Week** and **Month** | A row or a line of a list | The ‹ › arrows: stay on one and the week or the month turns, then let go on a day |
 
 A row is dragged from anywhere on it, a task in the notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
 Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.

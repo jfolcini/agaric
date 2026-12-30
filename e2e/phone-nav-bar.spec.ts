@@ -345,8 +345,8 @@ test.describe('The bottom bar on a phone on its side (#7609) @mobile @journal @p
   })
 
   test('a tap on Journal goes down to today in Week and leaves the bar there', async ({ page }) => {
-    // Wednesday: two days stand above it.
-    await page.clock.setFixedTime(new Date('2026-11-25T10:00:00'))
+    // Sunday: six days stand above it.
+    await page.clock.setFixedTime(new Date('2026-11-29T10:00:00'))
     await page.reload()
     await waitForBoot(page)
     await page.getByRole('button', { name: /^Journal view mode/ }).tap()
@@ -354,9 +354,14 @@ test.describe('The bottom bar on a phone on its side (#7609) @mobile @journal @p
       .locator('[data-slot="popover-content"]')
       .getByRole('button', { name: 'Week', exact: true })
       .tap()
+    const today = page.locator('section[id="journal-2026-11-29"]').getByRole('heading')
+    await expect(today).toBeInViewport()
+    await page.mouse.move(450, 200)
+    await page.mouse.wheel(0, -2000)
+    await expect(today).not.toBeInViewport()
     const bar = await phoneNavBar(page)
     await bar.getByRole('button', { name: 'Journal', exact: true }).tap()
-    await expect(page.locator('section[id="journal-2026-11-25"]')).toBeInViewport()
+    await expect(today).toBeInViewport()
     await expect.poll(() => scrollTop(page)).toBeGreaterThan(50)
     // The slide starts a frame after the scroll and lasts 150 ms.
     await expect

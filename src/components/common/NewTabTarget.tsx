@@ -47,6 +47,8 @@ export interface NewTabTargetProps {
   newTabFirst?: boolean
   /** The heading of the menu's bottom sheet on a phone. */
   menuTitle?: string
+  /** What the menu is of, shown above its rows in that sheet. */
+  menuOf?: string
   /** One element that takes a ref and event props. */
   children: React.ReactElement
 }
@@ -118,6 +120,7 @@ export function NewTabTarget({
   items: own,
   newTabFirst = false,
   menuTitle,
+  menuOf,
   children,
 }: NewTabTargetProps): React.ReactElement {
   const { t } = useTranslation()
@@ -133,7 +136,7 @@ export function NewTabTarget({
   const target = isTouch && own ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
-      <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
+      <SheetTarget rows={rows} openPage={openPage} heading={menuOf || menuTitle} shown={!!menuOf}>
         {target}
       </SheetTarget>
     )
@@ -173,11 +176,13 @@ function SheetTarget({
   rows,
   openPage,
   heading,
+  shown,
   children,
 }: {
   rows: readonly TargetMenuItem[]
   openPage: (() => void) | undefined
   heading: string | undefined
+  shown: boolean
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -202,6 +207,7 @@ function SheetTarget({
         open={open}
         onOpenChange={setOpen}
         title={heading ?? t('contextMenu.blockActions')}
+        showsTitle={shown}
         onKeyDown={stopKeys}
         onCloseAutoFocus={(e) => {
           keepFocusThatMovedOn(e)

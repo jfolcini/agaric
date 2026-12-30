@@ -109,7 +109,6 @@ export const journal: Record<string, string> = {
   // date (opens that day in the Day view) and of the count badges beside it (a click jumps to the
   // list). {{date}} = a localized date like "Mon, Jun 17, 2026"; {{count}} = number of items;
   // {{label}} = a property name, or one of the two names below.
-  'journal.goToDailyView': 'Go to daily view for {{date}}',
   'journal.agendaCountBadge_one': '{{count}} {{label}} item, click to view',
   'journal.agendaCountBadge_other': '{{count}} {{label}} items, click to view',
   // Translators: The {{label}} of those counts for the date of a meeting (a property the app comes
