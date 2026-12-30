@@ -8,12 +8,12 @@
  * text, not its DOM (`block-text.ts`).
  *
  * Three render variants:
- *  - `variant="header"` — in the App header, so it covers nothing: in its
- *    row left of Today and Search, or, in the journal, whose row is full, on
- *    a line of its own under them. This is the desktop Ctrl+F path.
+ *  - `variant="pane"` — floats in the scroller, under the view's title row,
+ *    and stays at its top once that has scrolled away. It takes no room, so
+ *    the text stays where it is. This is the desktop Ctrl+F path.
  *  - `variant="overlay"` (default) — free-floating overlay anchored at
  *    the top-right of the viewport, below the header. This is the Ctrl+F
- *    path on a phone, whose header has no room for it.
+ *    path on a phone.
  *  - `variant="embedded"` — same toolbar, no fixed positioning. The
  *    parent container (the unified mobile search sheet's "In this page"
  *    segment) provides positioning and sizing. Mutually exclusive with the
@@ -135,11 +135,11 @@ function editBlockMatch(container: Element, match: BlockFindMatch): boolean {
   return false
 }
 
-export type InPageFindVariant = 'header' | 'overlay' | 'embedded'
+export type InPageFindVariant = 'pane' | 'overlay' | 'embedded'
 
 interface InPageFindProps {
   /**
-   * Render style. `'header'` sits in the App header's row (desktop Ctrl+F).
+   * Render style. `'pane'` floats at the top of the view's scroller (desktop Ctrl+F).
    * `'overlay'` (default) is the free-floating toolbar of a phone's Ctrl+F.
    * `'embedded'` drops the fixed positioning so a parent container (the
    * mobile search sheet's "In this page" body) can mount the same toolbar
@@ -599,7 +599,7 @@ export function InPageFind({
   const prevKeys = getShortcutKeys('findInPagePrev')
   const nextKeys = getShortcutKeys('findInPageNext')
 
-  return (
+  const bar = (
     <div
       ref={toolbarRef}
       role="toolbar"
@@ -614,10 +614,8 @@ export function InPageFind({
           // without each view having to participate. It hangs below the
           // App header, whose Today and Search it covered.
           'fixed top-(--phone-header-h) right-2 md:right-4 z-50 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-popover px-2 py-1.5 shadow-(--shadow-floating)',
-        variant === 'header' &&
-          // The same strip in the header's flow; it wraps, and the header
-          // grows, when the replace row opens.
-          'my-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-popover px-2 py-1',
+        variant === 'pane' &&
+          'pointer-events-auto absolute -top-[calc(var(--pane-gutter)-0.25rem)] right-0 group-has-[+[data-view-toolbar]>*]/find:top-[calc(2rem-var(--pane-gutter))] flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-popover px-2 py-1 shadow-(--shadow-floating)',
         variant === 'embedded' &&
           // Two intentional rows inside the search sheet — row 1 is
           // the input across the full width; row 2 is the controls.
@@ -640,14 +638,13 @@ export function InPageFind({
         aria-invalid={regexError != null ? true : undefined}
         aria-describedby={regexError ? 'in-page-find-error' : undefined}
         data-testid="in-page-find-input"
-        // Narrow enough to fit the header's row beside Today and Search; a row
-        // of its own in the sheet.
+        // A row of its own in the sheet.
         size={variant === 'embedded' ? 'default' : 'sm'}
         className={variant === 'embedded' ? undefined : 'w-48'}
       />
       {/* Controls split into two logical groups: toggles (case /
           whole-word / regex, then replace) and navigation (counter +
-          prev/next/close). On the overlay and in the header both groups
+          prev/next/close). Floating, both groups
           inline into a single flat row (outer `flex items-center`); on embedded the outer
           is `flex flex-col` so the groups stack — overlapping the
           input at row 1 — into a stable 3-row layout whose rows each fit
@@ -781,6 +778,14 @@ export function InPageFind({
           {t('findInPage.skippedLongPassages', { count: skippedLongNodes })}
         </output>
       )}
+    </div>
+  )
+  if (variant !== 'pane') return bar
+  // In the room the view keeps for the formatting toolbar (`ViewToolbarSlot`), or right under
+  // the toolbar while there is one.
+  return (
+    <div className="group/find pointer-events-none sticky top-(--recents-foot) z-30 h-0 print:hidden">
+      {bar}
     </div>
   )
 }
