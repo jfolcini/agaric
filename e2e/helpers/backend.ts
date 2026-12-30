@@ -545,19 +545,6 @@ export function mirrorText(folder: string, title: string): string {
   return file === undefined ? '' : readFileSync(file, 'utf8')
 }
 
-/** The mirror's status once a pass that began after this call has ended. */
-export async function mirrorPassAfter(page: Page): Promise<MirrorStatus> {
-  const since = (await ipc<MirrorStatus>(page, 'get_mirror_status', {})).last_pass_ms
-  let status: MirrorStatus | undefined
-  await expect
-    .poll(async () => {
-      status = await ipc<MirrorStatus>(page, 'get_mirror_status', {})
-      return status.last_pass_ms !== since
-    })
-    .toBe(true)
-  return status as MirrorStatus
-}
-
 /** Lets `pressBack` send Android's Back down the channel the app hands the plugin at launch. */
 export async function keepBackChannel(page: Page): Promise<void> {
   await page.addInitScript(() => {
