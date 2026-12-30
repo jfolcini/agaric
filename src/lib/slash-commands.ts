@@ -729,7 +729,7 @@ export function turnIntoTypeKey(blockType: string): string {
 export const TURN_INTO_COMMANDS: PickerItem[] = TURN_INTO_OPTIONS.map((o) => ({
   id: o.id,
   label: `TURN INTO ${o.label}`,
-  aliases: [`turn ${o.label.toLowerCase()}`, `turn ${o.blockType}`],
+  aliases: [`turn ${o.label.toLowerCase()}`, `turn ${o.blockType.replaceAll('-', ' ')}`],
   category: 'slashCommand.categories.structure',
   icon: o.icon,
 }))

@@ -1611,7 +1611,7 @@ describe('the Turn into chord', () => {
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'a'],
-      [B, 0, '/turn b'],
+      [B, 0, '/turn  b'],
     ])
   })
 })

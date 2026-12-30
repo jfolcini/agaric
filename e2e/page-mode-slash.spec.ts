@@ -315,6 +315,50 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
     })
   }
 
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`Turn into by its key puts nothing typed in its list into the note (${mode})`, async ({
+      page,
+    }) => {
+      const seeded = mode === 'Page' ? inPage : inBlocks
+      await openPageByTitle(page, mode === 'Page' ? 'Slash in page' : 'Slash in blocks')
+      if (mode === 'Page') {
+        await modeSwitch(page, 'Page').click()
+        await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(2)
+        await caret(page, 0, 'end')
+      } else {
+        await focusBlockById(page, seeded.ids[0] as string)
+        await page.keyboard.press('End')
+      }
+      const line =
+        mode === 'Page'
+          ? page.locator(`${PAGE_EDITOR} [data-page-block-id="${seeded.ids[0]}"]`)
+          : page.getByTestId('block-editor')
+      const popup = activeSuggestionPopup(page)
+      const stored = async () => (await storedRows(page, seeded.pageId)).map(([content]) => content)
+
+      // A pick, and one Ctrl+Z for it.
+      await page.keyboard.press('Control+Shift+L')
+      await page.keyboard.type('quo', { delay: 30 })
+      await page.keyboard.press('Enter')
+      await expect(line.locator('blockquote')).toBeVisible()
+      await page.keyboard.press('Control+z')
+      await expect(line.locator('blockquote')).toHaveCount(0)
+      await expect(line).toHaveText('buy milk')
+      await expect.poll(stored).toEqual(['buy milk', 'next'])
+
+      // A name no type has: the list stays, and Enter closes it.
+      await page.keyboard.press('Control+Shift+L')
+      await page.keyboard.type('zzz me', { delay: 30 })
+      await expect(popup).toContainText('No results')
+      await page.keyboard.press('Enter')
+      await expect(popup).toHaveCount(0)
+      await page.keyboard.type(' now')
+      await expect(line).toHaveText('buy milk now')
+      await page.keyboard.press('Escape')
+      await expect.poll(stored).toEqual(['buy milk now', 'next'])
+    })
+  }
+
   test('/table’s grid puts the table in the caret’s block, which keeps it', async ({ page }) => {
     await openPageByTitle(page, 'Slash in page')
     await modeSwitch(page, 'Page').click()
