@@ -118,7 +118,7 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
   const letGo = useCallback(() => {
     for (const resolve of waiting.current.splice(0)) resolve()
   }, [])
-  // A cut that waits holds every paste back until it is let go.
+  // A key that waits holds pastes and letters back until it is let go.
   useEffect(() => letGo, [letGo])
 
   // Prefetch + construct the editor off the critical path once the page has

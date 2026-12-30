@@ -251,7 +251,7 @@ async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<vo
 
 async function attachPicked(ctx: SlashCommandContext, file: File): Promise<void> {
   const { filename, mimeType, sizeBytes } = await extractFileInfo(file)
-  const allowed = isAttachmentAllowed(mimeType, sizeBytes)
+  const allowed = isAttachmentAllowed(filename, mimeType, sizeBytes)
   if (!allowed.ok) {
     notify.error(ctx.t(allowed.reason, allowed.i18nContext))
     return

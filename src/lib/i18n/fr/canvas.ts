@@ -45,6 +45,9 @@ export const canvas: Record<string, string> = {
   'canvas.noConnections': 'Aucune connexion',
   'canvas.openInOutline': 'Ouvrir dans la vue Blocs',
   'canvas.editInOutline': 'Modifier dans la vue Blocs',
+  'canvas.selectMore': 'Sélectionner d’autres cartes',
+  'canvas.selectMoreHint':
+    'Touchez des cartes pour les ajouter. Touchez une zone vide pour terminer.',
   'canvas.deleteHint':
     'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
   'canvas.nested_one': '+{{count}} imbriqué',

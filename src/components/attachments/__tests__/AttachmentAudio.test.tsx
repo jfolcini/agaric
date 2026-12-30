@@ -141,6 +141,23 @@ describe('AttachmentAudio', () => {
     }
   })
 
+  it('pauses what another player plays as it starts', async () => {
+    const other = document.createElement('audio')
+    document.body.append(other)
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    mockedReadAttachment.mockResolvedValue(new Uint8Array([1, 2, 3]))
+    try {
+      render(<AttachmentAudio att={att} fallback={fallback} />)
+      fireEvent.play(
+        await screen.findByLabelText(t('attachment.audioLabel', { filename: 'rec.ogg' })),
+      )
+      expect(pause.mock.contexts).toEqual([other])
+    } finally {
+      other.remove()
+      pause.mockRestore()
+    }
+  })
+
   it('has no a11y violations with a loaded player', async () => {
     mockedReadAttachment.mockResolvedValue(new Uint8Array([1, 2, 3]))
     const { container } = render(<AttachmentAudio att={att} fallback={fallback} />)
