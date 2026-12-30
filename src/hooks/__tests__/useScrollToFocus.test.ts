@@ -221,6 +221,23 @@ describe('useScrollToFocus', () => {
     expect(scrollSpy).toHaveBeenCalledTimes(2)
   })
 
+  it('a wheel during a smooth scroll stops it where it is', async () => {
+    const scroller = document.createElement('div')
+    scroller.dataset['slot'] = 'scroll-area-viewport'
+    const scrollTo = vi.fn()
+    Object.assign(scroller, { scrollTo })
+    document.body.append(scroller)
+    scroller.append(seedElementById('gliding'))
+    renderHook(() => useScrollToFocus('gliding', { behavior: 'smooth' }))
+    await flushRaf()
+    scroller.scrollTop = 120
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new Event('wheel'))
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 120, behavior: 'instant' })
+    scroller.remove()
+  })
+
   it('scrolls with no options at all', async () => {
     seedElementById('plain')
     renderHook(() => useScrollToFocus('plain'))
