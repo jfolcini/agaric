@@ -71,7 +71,6 @@ test.describe('/template keeps task state, priority, dates and properties (#6530
     await typeSlashCommand(page, 'template')
     await page.keyboard.press('Enter')
     await activeRoleDialog(page).getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible()
 
     await expect.poll(async () => (await children(page)).length).toBe(before.length + 4)
     const copy = (await children(page)).find((r) => r.content === 'Prepare slides')

@@ -3422,11 +3422,11 @@ async fn attachment_send_streams_without_full_vec_materialization() {
     let app_data_dir = dir.path().to_path_buf();
 
     // 50 MB attachment — large enough to span ~10 copy buffers at
-    // BULK_COPY_BYTES = 5 MB. Deterministic byte pattern so
-    // the hash check is exact.
+    // BULK_COPY_BYTES = 5 MB. A repeated 0..=250: computing each byte takes
+    // longer than sending it.
     let file_size: usize = 50 * 1024 * 1024;
-    #[allow(clippy::cast_possible_truncation)]
-    let file_data: Vec<u8> = (0..file_size).map(|i| (i % 251) as u8).collect();
+    let mut file_data = (0..=250).collect::<Vec<u8>>().repeat(file_size / 251 + 1);
+    file_data.truncate(file_size);
     let expected_hash = blake3::hash(&file_data).to_hex().to_string();
     let expected_size = u64::try_from(file_size).expect("test fixture size fits in u64");
 

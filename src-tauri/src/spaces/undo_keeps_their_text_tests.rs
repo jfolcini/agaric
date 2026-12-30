@@ -5,6 +5,7 @@ use super::bootstrap::SPACE_PERSONAL_ULID;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpRef;
+use agaric_store::test_support::Part;
 
 impl Device {
     /// Edit `block`. Returns the edit's op, which an undo names.
@@ -152,28 +153,39 @@ async fn undo_puts_back_once_what_the_undo_of_another_device_wrote_again() {
     assert_same_notes(&a, &b).await;
 }
 
-/// B shortens a full line, then A writes in it: the old text and A's words do not
-/// fit in one block, so the undo puts back the old text, which can be saved.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_does_not_make_a_text_longer_than_a_block_holds() {
+/// B shortens a full line and A writes `theirs` in it; then B undoes. The line's
+/// full text, and what it holds after the undo.
+async fn full_line_shortened_and_undone(theirs: &str) -> (String, String) {
     const FULL: usize = crate::commands::MAX_CONTENT_LENGTH;
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
-    for (theirs, fits) in [(" eggs", true), (" eggs!", false)] {
-        let old = format!("{} milk", "x".repeat(FULL - " milk".len() - " eggs".len()));
-        let line = a.block(&page, &old).await;
-        met(&a, &b).await;
+    let old = format!("{} milk", "x".repeat(FULL - " milk".len() - " eggs".len()));
+    let line = a.block(&page, &old).await;
+    met(&a, &b).await;
 
-        let ours = b.write(&line, "y milk").await;
-        a.pull(&b).await;
-        a.edit(&line, &format!("y milk{theirs}")).await;
-        b.pull(&a).await;
-        assert_eq!(b.text(&line).await, format!("y milk{theirs}"));
+    let ours = b.write(&line, "y milk").await;
+    a.pull(&b).await;
+    a.edit(&line, &format!("y milk{theirs}")).await;
+    b.pull(&a).await;
+    assert_eq!(b.text(&line).await, format!("y milk{theirs}"));
 
-        b.undo(ours).await;
-        let expected = if fits { format!("{old}{theirs}") } else { old };
-        assert!(b.text(&line).await == expected, "{theirs}");
-    }
+    b.undo(ours).await;
+    (old, b.text(&line).await)
+}
+
+/// The old text and A's words fill the block to its last byte: both are kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_keeps_what_just_fits_in_the_block() {
+    let (old, text) = full_line_shortened_and_undone(" eggs").await;
+    assert!(text == format!("{old} eggs"), "{} bytes", text.len());
+}
+
+/// The old text and A's words do not fit in one block, so the undo puts back the
+/// old text, which can be saved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_does_not_make_a_text_longer_than_a_block_holds() {
+    let (old, text) = full_line_shortened_and_undone(" eggs!").await;
+    assert!(text == old, "{} bytes", text.len());
 }
 
 /// On one device an undo or redo gives the text it always gave, in whatever
@@ -245,11 +257,10 @@ async fn on_one_device_an_undo_puts_back_the_text_its_edit_found() {
 
 /// Random edits, undos and redos of one line on one device: none is replayed,
 /// so each gives the text its op recorded.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn on_one_device_no_undo_or_redo_is_replayed() {
+async fn none_is_replayed(seeds: impl Iterator<Item = u64>) {
     let a = Device::new("device-A").await;
     let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
-    for seed in 0..40_u64 {
+    for seed in seeds {
         let line = a.block(&page, "a line").await;
         let (mut edits, mut undos) = (Vec::new(), Vec::new());
         let mut roll = seed;
@@ -286,4 +297,14 @@ async fn on_one_device_no_undo_or_redo_is_replayed() {
     .await
     .unwrap();
     assert!(replayed.is_empty(), "{replayed:#?}");
+}
+
+fn on_one_device_no_undo_or_redo_is_replayed(part: Part) {
+    tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(none_is_replayed(part.of(0..40)));
+}
+agaric_store::in_parts! {
+    on_one_device_no_undo_or_redo_is_replayed:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7
 }

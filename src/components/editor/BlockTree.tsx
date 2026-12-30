@@ -51,7 +51,7 @@ import { useBlockCollapse } from '@/components/block-tree/use-block-collapse'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import { useBlockDnD } from '@/components/block-tree/use-block-dnd'
-import { useBlockDragSelect } from '@/components/block-tree/use-block-drag-select'
+import { rowsAround, useBlockDragSelect } from '@/components/block-tree/use-block-drag-select'
 import { useBlockFlush } from '@/components/block-tree/use-block-flush'
 import { useBlockLinkResolve } from '@/components/block-tree/use-block-link-resolve'
 import { MOUNT_LIMIT_STEP, useBlockMountLimit } from '@/components/block-tree/use-block-mount-limit'
@@ -110,6 +110,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { BlockTagsContext, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
@@ -617,8 +618,9 @@ export function BlockTree({
   const isTouch = useIsTouch()
   // ── Context-aware placeholder for the editor ────────────────────────
   // The default placeholder advertises the slash-command palette. The page's
-  // first block, empty, says what it says at rest (`StaticBlock`), so focusing
-  // it changes nothing but the caret; page mode's first line says the same.
+  // first block, empty, says what it says at rest while it is the only one
+  // (`StaticBlock`), so focusing it changes nothing but the caret; page mode's
+  // first line says the same.
   const editorPlaceholder = useMemo(() => {
     const defaultPlaceholder = t(
       isTouch ? 'editor.emptyBlockPlaceholderTouch' : 'editor.emptyBlockPlaceholder',
@@ -1406,6 +1408,14 @@ export function BlockTree({
     },
     [handleFlush, handleZoomIn, pageStore, setFocused],
   )
+  // A childless heading's section stands beside it, not inside: a zoom would show an empty page.
+  const handleZoomKey = useCallback(
+    (blockId: string) => {
+      if (foldableSet.has(blockId) && !hasChildrenSet.has(blockId)) return
+      handleZoomFromRow(blockId)
+    },
+    [foldableSet, hasChildrenSet, handleZoomFromRow],
+  )
   const handleZoomOutKey = useCallback(() => {
     zoomToRoot()
     if (zoomedBlockId !== null && zoomedFromEditorRef.current === zoomedBlockId) {
@@ -1423,7 +1433,7 @@ export function BlockTree({
         // every collapsed/zoomed-out block between the two clicks into the
         // selection. Read the visible ids from the render-synced ref so this
         // callback stays referentially stable across edits (per-row React.memo).
-        rawRangeSelect(blockId, visibleIdsRef.current)
+        rawRangeSelect(blockId, rowsAround(blockId, visibleIdsRef.current))
       }
     },
     [toggleSelected, rawRangeSelect],
@@ -1624,7 +1634,7 @@ export function BlockTree({
     setDatePickerOpen,
     zoomedBlockId,
     zoomToRoot: handleZoomOutKey,
-    zoomIn: handleZoomFromRow,
+    zoomIn: handleZoomKey,
   })
   useTickedBlockKeys({
     pageStore,
@@ -1638,7 +1648,7 @@ export function BlockTree({
     onFold: foldSelection,
     onDelete: handleBatchDelete,
     onDuplicate: handleDuplicate,
-    onZoomIn: handleZoomIn,
+    onZoomIn: handleZoomKey,
     onShowProperties: handleShowProperties,
     onShowHistory: handleShowHistory,
   })
@@ -1684,15 +1694,13 @@ export function BlockTree({
   }, [blocks, dnd.activeId, dnd.isMultiDrag, dnd.dragRoots])
 
   // dnd-kit's default screen-reader announcements read the raw block ULID.
-  // Resolve a human-readable label as `BlockDndOverlay`'s ghost does (`content`
-  // trimmed), falling back to a generic "block" label, never the id, when
-  // content is empty or the id can't be resolved (e.g. the drop sentinel).
+  // Resolve a human-readable label, falling back to a generic "block" label,
+  // never the id, when the block shows no text or the id can't be resolved
+  // (e.g. the drop sentinel).
   const resolveDndBlockLabel = useCallback(
     (id: string | number | null | undefined): string => {
       if (id == null) return t('dnd.genericBlock')
-      const block = blocksById.get(String(id))
-      const text = block?.content?.trim()
-      return text || t('dnd.genericBlock')
+      return shownText(blocksById.get(String(id))?.content ?? '') || t('dnd.genericBlock')
     },
     [blocksById, t],
   )
@@ -1700,13 +1708,16 @@ export function BlockTree({
   const dndAnnouncements = useMemo<Announcements>(
     () => ({
       onDragStart: ({ active }) => t('dnd.pickedUp', { block: resolveDndBlockLabel(active.id) }),
-      onDragOver: ({ active, over }) =>
-        over
+      onDragOver: ({ active, over }) => {
+        // The block's own place, at the pick-up and between two others.
+        if (over?.id === active.id) return undefined
+        return over
           ? t('dnd.movedOver', {
               block: resolveDndBlockLabel(active.id),
               target: resolveDndBlockLabel(over.id),
             })
-          : t('dnd.movedOutside', { block: resolveDndBlockLabel(active.id) }),
+          : t('dnd.movedOutside', { block: resolveDndBlockLabel(active.id) })
+      },
       onDragEnd: ({ active, over }) =>
         over
           ? t('dnd.dropped', {

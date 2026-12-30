@@ -4,7 +4,7 @@ use sqlx::SqlitePool;
 use tauri::State;
 use tracing::instrument;
 
-use crate::db::{CommandTx, ReadPool, WriteCtx, WritePool};
+use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
@@ -22,7 +22,7 @@ use super::*;
 /// - **Target block missing or soft-deleted** — drops the orphan
 ///   draft (same tx), logs a `warn`, returns `Ok(())`. Avoids leaking
 ///   orphan `edit_block` ops into the append-only log.
-/// - **Superseded, oversized or written** — [`draft::write_draft_in_tx`]
+/// - **Superseded, oversized, written or waiting** — [`draft::write_draft_in_tx`]
 ///   decides. An oversized text is an [`AppError::Validation`] and the draft
 ///   row is **kept** (the tx rolls back), never silently truncated; it comes
 ///   after the two checks above, so a draft that is also orphaned or
@@ -77,7 +77,7 @@ pub async fn flush_draft_inner(
     let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id_str).await?;
     let state = materializer.loro_state();
     match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
-        DraftWrite::Superseded => tx.commit_without_dispatch().await?,
+        DraftWrite::Superseded | DraftWrite::Waits => tx.commit_without_dispatch().await?,
         // Dropping `tx` without commit keeps the row: the user can edit it down.
         DraftWrite::Oversized(len) => return Err(draft::oversized_draft(len)),
         DraftWrite::Written { record } => {
@@ -133,9 +133,9 @@ async fn resolve_or_drop_orphan_draft_in_tx(
 /// frontend can surface a recovery toast / log line.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct FlushAllDraftsResult {
-    /// Number of drafts processed and removed from `block_drafts`.
-    /// Includes drafts that were dropped as orphans (target block missing
-    /// or soft-deleted) — anything that consumed a draft row counts.
+    /// Number of drafts written back or dropped: an orphan (target block
+    /// missing or soft-deleted) and a stale draft count, and so does one
+    /// written and kept because it waits for its block.
     pub flushed: i64,
 }
 
@@ -176,11 +176,12 @@ pub struct FlushAllDraftsResult {
 ///   body. No other draft is affected.
 /// - **Happy path** — appends one `edit_block` op (with a `prev_edit`
 ///   chained from the most-recent `edit_block`/`create_block` for that
-///   block) and deletes the draft row.
+///   block) and deletes the draft row, unless it waits for its block
+///   ([`DraftWrite::Waits`]).
 ///
-/// Returns the number of draft rows consumed — flushed, dropped as an
-/// orphan or dropped as stale. A skipped oversized row is not
-/// consumed and does not count.
+/// Returns the number of drafts written back, dropped as an orphan or
+/// dropped as stale. A skipped oversized row does not count, nor does a row
+/// that waits for its block with nothing left to write.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn flush_all_drafts_inner(
     pool: &SqlitePool,
@@ -208,23 +209,20 @@ pub async fn flush_all_drafts_inner(
     //    stays in `block_drafts` and gets picked up by the next boot's
     //    invocation. Contract: flush up to the cap per boot, then
     //    return.
-    // i64 to feed directly into sqlx's integer-bind slot below; the
-    // `usize`-typed sibling is used for the post-fetch length check.
-    // Two literal consts to avoid a `i64 as usize` / `usize as i64` cast
-    // (both flagged by clippy's `cast_possible_*` lints).
-    const FLUSH_ALL_DRAFTS_CAP: i64 = 1000;
-    const FLUSH_ALL_DRAFTS_CAP_USIZE: usize = 1000;
+    const FLUSH_ALL_DRAFTS_CAP: usize = 1000;
+    let cap = agaric_store::pagination::or_lowered(FLUSH_ALL_DRAFTS_CAP);
+    let limit = i64::try_from(cap).unwrap_or(i64::MAX);
     let drafts = sqlx::query_as!(
         draft::Draft,
         r#"SELECT block_id AS "block_id: BlockId", content, updated_at, draft_anchor_seq, draft_anchor_device, base_text FROM block_drafts ORDER BY updated_at ASC LIMIT ?"#,
-        FLUSH_ALL_DRAFTS_CAP,
+        limit,
     )
     .fetch_all(&mut **tx)
     .await?;
 
-    if drafts.len() == FLUSH_ALL_DRAFTS_CAP_USIZE {
+    if drafts.len() == cap {
         tracing::warn!(
-            cap = FLUSH_ALL_DRAFTS_CAP,
+            cap,
             "flush_all_drafts: hit hard cap; remaining drafts will be flushed on the next boot",
         );
     }
@@ -249,6 +247,8 @@ pub async fn flush_all_drafts_inner(
         let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id).await?;
         match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
             DraftWrite::Superseded => {}
+            // Kept for the engine, and not consumed.
+            DraftWrite::Waits => continue,
             // Skip the offender so the rest of the batch still flushes. The
             // row is KEPT, unlike the orphan drop above — not to preserve the
             // text, which nothing reads back, but so a row we failed to
@@ -321,10 +321,11 @@ pub async fn flush_all_drafts(ctx: State<'_, WriteCtx>) -> Result<FlushAllDrafts
         .map_err(sanitize_internal_error)
 }
 
-/// Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`].
+/// Tauri command: delete a draft for a block. Delegates to [`draft::discard_draft`].
 #[tauri::command]
-pub async fn delete_draft(pool: State<'_, WritePool>, block_id: BlockId) -> Result<(), AppError> {
-    draft::delete_draft(&pool.0, block_id.as_str())
+pub async fn delete_draft(ctx: State<'_, WriteCtx>, block_id: BlockId) -> Result<(), AppError> {
+    let state = ctx.materializer().loro_state();
+    draft::discard_draft(ctx.pool(), state, ctx.device_id(), &block_id)
         .await
         .map_err(sanitize_internal_error)
 }
@@ -641,14 +642,15 @@ mod draft_recovery_check_tests {
     // safe: dropping the youngest is idempotent because it stays in the
     // table.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn flush_all_drafts_inner_caps_at_1000() {
+    async fn flush_all_drafts_inner_stops_at_its_cap() {
+        const CAP: usize = 3;
         let (pool, _dir) = test_pool().await;
         let mat = crate::materializer::Materializer::new(pool.clone());
 
-        // 1001 live blocks, each with a draft. Use an ascending
+        // One live block past the cap, each with a draft. Use an ascending
         // `updated_at` so the ORDER BY is deterministic and we know
         // exactly which row must survive (the last one).
-        let total: i64 = 1001;
+        let total = i64::try_from(CAP).unwrap() + 1;
         for i in 0..total {
             let block_id = format!("01HZM3CAP{i:017}");
             sqlx::query(
@@ -682,14 +684,12 @@ mod draft_recovery_check_tests {
             .unwrap();
         assert_eq!(baseline, total, "fixture must seed exactly {total} drafts");
 
-        let result = flush_all_drafts_inner(&pool, DEVICE, &mat)
+        let flush = flush_all_drafts_inner(&pool, DEVICE, &mat);
+        let result = agaric_store::pagination::with_lowered_cap(CAP, flush)
             .await
             .expect("flush_all_drafts_inner must succeed under the cap");
 
-        assert_eq!(
-            result.flushed, 1000,
-            "audit M3: flush_all_drafts_inner must cap at 1000 per boot"
-        );
+        assert_eq!(result.flushed, 3, "one boot flushes no more than the cap");
 
         let remaining: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM block_drafts")
             .fetch_one(&pool)
@@ -709,7 +709,7 @@ mod draft_recovery_check_tests {
         let expected_survivor = format!("01HZM3CAP{:017}", total - 1);
         assert_eq!(
             survivor_id, expected_survivor,
-            "ORDER BY updated_at ASC + LIMIT 1000 must leave the newest draft behind"
+            "ORDER BY updated_at ASC + LIMIT must leave the newest draft behind"
         );
 
         mat.shutdown();

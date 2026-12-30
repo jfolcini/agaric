@@ -20,13 +20,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
+        // A fill is not painted in the system's own colours (`forced-colors`): a border stands in.
+        default:
+          'bg-primary forced-colors:border text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
+          'bg-destructive forced-colors:border text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
         outline:
           'border bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_8%)] dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/70 aria-pressed:border-foreground aria-pressed:inset-ring-0 dark:aria-pressed:border-foreground',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
+          'bg-secondary forced-colors:border text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
         ghost:
           'hover:bg-accent hover:text-accent-foreground active:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_8%)] dark:hover:bg-accent/50 dark:active:bg-accent/70',
         link: 'text-primary underline underline-offset-4 decoration-muted-foreground/60 hover:decoration-current',
