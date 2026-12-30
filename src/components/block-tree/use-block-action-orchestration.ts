@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
 import type { RefObject } from 'react'
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
+import { stepToNextDay, treeHasLines } from '@/components/block-tree/day-edges'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
 import { textPointAtLine } from '@/editor/click-caret'
 import { shouldSplitOnBlur } from '@/editor/content-delta'
@@ -545,13 +546,15 @@ export function useBlockActionOrchestration({
       if (idx > 0) {
         const prevBlock = collapsedVisible[idx - 1] as (typeof collapsedVisible)[number]
         focusNeighbour(prevBlock, caretX, 'last')
-      } else if (idx === 0 && caretX !== undefined) {
-        // Up, not Left: the title is the line above.
-        const editor = rovingEditorRef.current.editor
-        if (editor) focusTitleAbove(editor.view.dom)
+        return
       }
+      const editor = rovingEditorRef.current.editor
+      if (idx < 0 || !editor) return
+      // Up, not Left: the title is the line above.
+      if (caretX !== undefined && focusTitleAbove(editor.view.dom)) return
+      stepToNextDay(editor.view.dom, -1, caretX, handleFlush)
     },
-    [collapsedVisible, focusedBlockId, focusNeighbour],
+    [collapsedVisible, focusedBlockId, focusNeighbour, handleFlush],
   )
 
   const handleFocusNext = useCallback(
@@ -563,11 +566,25 @@ export function useBlockActionOrchestration({
       // already focused.
       const nextBlock: FlatBlock | null | undefined =
         idx < collapsedVisible.length - 1 ? collapsedVisible[idx + 1] : revealNextMounted?.()
-      if (!nextBlock) return
-      focusNeighbour(nextBlock, caretX, 'first')
+      if (nextBlock) {
+        focusNeighbour(nextBlock, caretX, 'first')
+        return
+      }
+      const editor = rovingEditorRef.current.editor
+      if (editor) stepToNextDay(editor.view.dom, 1, caretX, handleFlush)
     },
-    [collapsedVisible, focusedBlockId, revealNextMounted, focusNeighbour],
+    [collapsedVisible, focusedBlockId, revealNextMounted, focusNeighbour, handleFlush],
   )
+
+  const firstLine = collapsedVisible[0]
+  const lastLine = collapsedVisible.at(-1)
+  useEffect(() => {
+    const { rootParentId } = pageStore.getState()
+    if (!rootParentId || !firstLine || !lastLine) return
+    return treeHasLines(rootParentId, (line, caretX) =>
+      focusNeighbour(line === 'first' ? firstLine : lastLine, caretX, line),
+    )
+  }, [pageStore, firstLine, lastLine, focusNeighbour])
 
   const handleDeleteBlock = useCallback(
     (opts?: DeleteBlockOpts) => {
