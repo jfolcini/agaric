@@ -70,12 +70,15 @@ describe('StaticBlockAttachments', () => {
     await user.click(await screen.findByRole('button', { name: /second\.png in full screen/ }))
     expect(screen.getByRole('dialog', { name: 'second.png' })).toBeInTheDocument()
     expect(screen.queryByTestId('lightbox-counter')).not.toBeInTheDocument()
+    await user.keyboard('++')
+    expect(screen.getByTestId('lightbox-zoom-badge')).toHaveTextContent('150%')
 
     await act(async () => firstArrives?.(BYTES))
+    expect(screen.getByTestId('lightbox-zoom-badge')).toHaveTextContent('150%')
     expect(screen.getByTestId('lightbox-counter')).toHaveTextContent('2 of 2')
     expect(screen.getByRole('dialog', { name: 'second.png' })).toBeInTheDocument()
 
-    await user.keyboard('{ArrowLeft}')
+    await user.keyboard('0{ArrowLeft}')
     expect(screen.getByRole('dialog', { name: 'first.png' })).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -94,6 +97,20 @@ describe('StaticBlockAttachments', () => {
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('dialog', { name: 'c.png' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('closes with a picture that goes, and stays closed when it comes back', async () => {
+    const user = userEvent.setup()
+    const block = (ids: string[]) => (
+      <StaticBlockAttachments blockId="B1" attachments={ids.map(picture)} inlineImages={[]} />
+    )
+    const { rerender } = render(block(['a', 'b']))
+    await user.click(await screen.findByRole('button', { name: /b\.png in full screen/ }))
+    rerender(block(['a']))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    rerender(block(['a', 'b']))
+    expect(await screen.findByRole('button', { name: /b\.png in full screen/ })).toBeVisible()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

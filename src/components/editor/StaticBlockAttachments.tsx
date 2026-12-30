@@ -83,6 +83,8 @@ export function StaticBlockAttachments({
   const lightboxCaption = imageCaption.trim() || undefined
 
   const handleImageUrlChange = useCallback((id: string, url: string | null) => {
+    // Or the lightbox opens by itself when the image comes back.
+    if (url === null) setLightboxId((open) => (open === id ? null : open))
     setImageUrls((prev) => {
       const next = new Map(prev)
       if (url === null) next.delete(id)
