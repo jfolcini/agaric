@@ -2,6 +2,7 @@ import {
   activeAlertDialog,
   activeDialog,
   activePopover,
+  answerPairing,
   clearConsoleErrors,
   emitMockEvent,
   expect,
@@ -693,6 +694,7 @@ test.describe('Sync pairing flows @sync', () => {
         passphrase: 'alpha bravo charlie delta',
         scannedPeer: null,
       })
+      await answerPairing(page)
       const peers = () =>
         ipc<{ peer_id: string; device_name: string | null }[]>(page, 'list_peer_refs', undefined)
       await expect.poll(async () => (await peers()).length).toBe(2)

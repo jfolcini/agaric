@@ -32,6 +32,8 @@ export interface UseKeyboardNavigableListOptions {
    * clamp (see `useListKeyboardNavigation`).
    */
   resetKey?: unknown
+  /** The rows' keys, which keep the cursor on its row (see `useListKeyboardNavigation`). */
+  rowKeys?: readonly string[]
 }
 
 export interface UseKeyboardNavigableListReturn<T extends HTMLElement = HTMLElement> {
@@ -48,7 +50,7 @@ export function useKeyboardNavigableList<T extends HTMLElement = HTMLElement>(
   onSelect: (index: number) => void,
   options?: UseKeyboardNavigableListOptions,
 ): UseKeyboardNavigableListReturn<T> {
-  const { homeEnd, pageUpDown, pageSize, wrap, horizontal, resetKey } = options ?? {}
+  const { homeEnd, pageUpDown, pageSize, wrap, horizontal, resetKey, rowKeys } = options ?? {}
 
   const listRef = useRef<T | null>(null)
   useKeepListFocus(listRef)
@@ -62,6 +64,7 @@ export function useKeyboardNavigableList<T extends HTMLElement = HTMLElement>(
     ...(wrap !== undefined && { wrap }),
     ...(horizontal !== undefined && { horizontal }),
     ...(resetKey !== undefined && { resetKey }),
+    ...(rowKeys !== undefined && { rowKeys }),
   }
 
   const { focusedIndex, setFocusedIndex, handleKeyDown } = useListKeyboardNavigation(navOptions)

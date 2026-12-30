@@ -4,9 +4,8 @@
  * A `{{query ...}}` block renders a QueryResult inside a passive container.
  * QueryResult's inner subtree is densely interactive (chevron toggle,
  * edit-pencil, result items that navigate to their parent page, PageLink
- * badges) and those inner handlers call `stopPropagation()` — so we focus the
- * block from a capture-phase click handler that yields to explicit
- * button/link targets.
+ * badges) — so we focus the block from a capture-phase click handler that yields
+ * to explicit button/link targets.
  */
 
 import type React from 'react'
@@ -38,8 +37,7 @@ export function StaticQueryBlock({
 }: StaticQueryBlockProps): React.ReactElement {
   // Capture-phase handler used for query blocks. QueryResult's inner
   // subtree is densely interactive (chevron toggle, edit-pencil, result
-  // items that navigate to their parent page, PageLink badges) and those
-  // inner handlers call `stopPropagation()`.
+  // items that navigate to their parent page, PageLink badges).
   //
   // Running in the capture phase lets us eagerly focus the block for any
   // non-interactive target (the pills, empty header area, card background),

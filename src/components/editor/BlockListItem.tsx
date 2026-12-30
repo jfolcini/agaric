@@ -28,15 +28,16 @@ import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { TaskRowMarks } from '@/components/editor/TaskRowMarks'
 import { PageLink } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { listRowVariants } from '@/components/ui/list-item'
+import { isRowClick, listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import {
-  cycleRowTaskPriority,
   type RowTask,
   setRowTaskDates,
+  setRowTaskPriority,
   setRowTaskState,
 } from '@/hooks/block-value-write'
+import { usePressedRow } from '@/hooks/pressed-rows'
 import {
   movedFields,
   type PlacedTask,
@@ -58,6 +59,7 @@ import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { getPageDisplayName } from '@/lib/page-display'
+import { nextPriority } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
@@ -284,7 +286,18 @@ export function RowMenu({
         { label: t('dateChip.tomorrow'), onSelect: () => void moveTo(dayFromToday(1)) },
         { label: t('dateChip.nextWeek'), onSelect: () => void moveTo(dayFromToday(7)) },
         { label: t('taskRow.menuPickDate'), onSelect: onPickDate },
-        { label: getPriorityLabel(priority, t), onSelect: () => void cycleRowTaskPriority(task) },
+        {
+          label: getPriorityLabel(priority, t),
+          onSelect: () => void setRowTaskPriority(task, nextPriority(priority ?? null)),
+        },
+        ...(priority && nextPriority(priority) !== null
+          ? [
+              {
+                label: t('blockContext.noPriority'),
+                onSelect: () => void setRowTaskPriority(task, null),
+              },
+            ]
+          : []),
       ]
     : []
   if (task?.todo_state && !isClosedTaskState(task.todo_state)) {
@@ -304,8 +317,8 @@ function BlockListItemInner({
   content,
   contentMaxLength: _contentMaxLength = 120,
   emptyContentFallback,
-  taskState,
-  priority,
+  taskState: listedState,
+  priority: listedPriority,
   dueDate,
   scheduledDate,
   dueDateBlockId,
@@ -376,6 +389,12 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
+  const pressed = usePressedRow(rowBlockId)
+  const { todo_state: taskState, priority } = {
+    todo_state: listedState,
+    priority: listedPriority,
+    ...pressed,
+  }
   const task = useMemo<RowTask | null>(
     () =>
       rowBlockId
@@ -442,8 +461,7 @@ function BlockListItemInner({
       id={testId || blockId ? `block-item-${blockId}` : undefined}
       tabIndex={rovingTabIndex}
       onClick={(e) => {
-        // A tap that closes the date's sheet reaches the row through React's tree.
-        if (e.currentTarget.contains(e.target as Node)) onClick?.()
+        if (isRowClick(e)) onClick?.()
       }}
       onKeyDown={onKeyDown}
       // Before the row's own controls, whose Enter is theirs; a link's opens the link.
@@ -511,7 +529,6 @@ function BlockListItemInner({
                     'not-coarse:hidden not-coarse:aria-expanded:inline-flex',
               )}
               aria-label={t('block.reschedule')}
-              onClick={(e) => e.stopPropagation()}
               // The row opens its block on Enter or Space; every other key is the list's from here too.
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()

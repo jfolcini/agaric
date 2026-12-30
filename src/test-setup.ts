@@ -148,9 +148,12 @@ beforeEach(() => {
 // test's save of it would send that one's base. Imported on demand: the module
 // reaches the generated bindings, which need the `@tauri-apps/api/core` mock
 // set up below.
+// The rows a test pressed would stand still in the next one, on the same terms.
 beforeEach(async () => {
   const { _resetUnsavedEditsForTest } = await import('@/lib/unsaved-edits')
   _resetUnsavedEditsForTest()
+  const { releaseRows } = await import('@/hooks/pressed-rows')
+  releaseRows()
 })
 
 // Every test starts on the stores as they were created and on empty storage. What one test

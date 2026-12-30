@@ -19,13 +19,6 @@ export function priorityLabel(priority: string): string {
   return `P${priority}`
 }
 
-/** The step to no priority removes the badge; in a list, the row it stood in takes its focus. */
-function focusRowOnRemoval(badge: HTMLButtonElement): () => void {
-  return () => {
-    if (document.activeElement === badge) badge.closest<HTMLElement>('li[tabindex]')?.focus()
-  }
-}
-
 export function PriorityBadge({
   priority,
   onCycle,
@@ -33,7 +26,7 @@ export function PriorityBadge({
   tabIndex,
 }: {
   priority: string
-  /** Steps to the next priority; without it the badge is no control. */
+  /** Steps to the next level; without it the badge is no control. */
   onCycle?: (() => void) | undefined
   className?: string
   tabIndex?: number | undefined
@@ -55,7 +48,6 @@ export function PriorityBadge({
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          ref={focusRowOnRemoval}
           type="button"
           tabIndex={tabIndex}
           className={cn(
@@ -71,10 +63,7 @@ export function PriorityBadge({
           aria-pressed
           // Keep editor focus on click (see collapse-toggle note).
           onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => {
-            e.stopPropagation()
-            onCycle()
-          }}
+          onClick={onCycle}
           // A list row opens its block on Enter or Space; this key is the badge's.
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()

@@ -20,7 +20,7 @@ import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import type { PropertyRow } from '@/lib/bindings'
 import { readProperties } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
-import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { isFirstLoad, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
 type PropsById = Record<string, PropertyRow[]>
 
@@ -28,7 +28,7 @@ type PropsById = Record<string, PropertyRow[]>
 export function useCanvasData(pageId: string, store: CanvasStore): boolean {
   const pageStore = usePageBlockStoreApi()
   const blocks = usePageBlockStore((s) => s.blocks)
-  const firstLoad = usePageBlockStore((s) => s.loading && s.blocks.length === 0)
+  const firstLoad = usePageBlockStore(isFirstLoad)
   const completedLoads = usePageBlockStore((s) => s.completedLoads)
   const { invalidationKey } = useScopedBlockPropertyEvents({
     ownsBlock: (id) => pageStore.getState().blocksById.has(id),

@@ -1,4 +1,4 @@
-import { expect, focusBlock, test, waitForBoot } from './helpers'
+import { caretSettled, expect, focusBlock, test, waitForBoot } from './helpers'
 
 /**
  * The journal left open on today is on the new today in the morning. Only
@@ -19,8 +19,12 @@ test('left open overnight, the journal is on the new day and the first words lan
 
   await page.clock.fastForward('13:30:00')
   await expect(page.getByTestId('date-display')).toHaveText('Jan 1', { useInnerText: true })
-  await page.keyboard.type('Slept well')
+  // The new day's own first block, not yesterday's still on its way out.
   const editor = page.locator('[data-testid="block-editor"] .ProseMirror')
+  await expect(editor).toHaveText('')
+  await expect(editor).toBeFocused()
+  await caretSettled(page)
+  await page.keyboard.type('Slept well')
   await expect(editor).toHaveText('Slept well')
 
   await page.getByRole('button', { name: 'Previous day' }).click()

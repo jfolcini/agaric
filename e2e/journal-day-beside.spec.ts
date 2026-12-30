@@ -8,7 +8,15 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, navigateToView, scrollerOf, seedSearchBlocks, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateToView,
+  scrollerOf,
+  seedSearchBlocks,
+  setMockLatency,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const tasks = (page: Page) => page.getByTestId('due-panel')
 const notes = (page: Page) => page.getByTestId('block-tree').first()
@@ -234,6 +242,46 @@ test('the page names of the tasks beside the notes end at one edge, dated today 
     Math.abs((await nameEnd('Errand 1')) - (await nameEnd('Later errand'))),
   ).toBeLessThanOrEqual(1)
 })
+
+for (const { where, width } of [
+  { where: 'under the notes', width: 1280 },
+  { where: 'beside them', width: 1440 },
+]) {
+  test(`a day that opens shows no Add block before its notes, nor Completed before its tasks ${where} @journal`, async ({
+    page,
+  }) => {
+    await openDay(page, { width })
+    await navigateToView(page, 'Pages')
+    await setMockLatency(page, 250)
+
+    const early = await page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const seen = new Set<string>()
+          const start = performance.now()
+          const shown = (selector: string, text = '') =>
+            [...document.querySelectorAll(`#main-content ${selector}`)].some(
+              (el) =>
+                el.textContent.includes(text) && el.checkVisibility({ visibilityProperty: true }),
+            )
+          const read = () => {
+            const noteThere = shown('[data-testid="block-static"]')
+            const taskThere = shown('[data-testid="due-panel-item"]')
+            if (!noteThere && shown('button', 'Add block')) seen.add('Add block')
+            if (!taskThere && shown('button', 'Completed')) seen.add('Completed')
+            if ((noteThere && taskThere) || performance.now() - start > 10_000) resolve([...seen])
+            else requestAnimationFrame(read)
+          }
+          ;[...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] button')]
+            .find((b) => b.textContent.trim() === 'Journal')
+            ?.click()
+          requestAnimationFrame(read)
+        }),
+    )
+    expect(early).toEqual([])
+    await expect(page.getByRole('button', { name: 'Add block' }).first()).toBeVisible()
+  })
+}
 
 test('a click on the empty room under the notes starts a line at 1440 px too @journal @editor', async ({
   page,

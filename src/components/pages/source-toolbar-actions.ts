@@ -112,6 +112,7 @@ export const SOURCE_MENU_ROWS: ReadonlySet<BlockMenuActionId> = new Set<BlockMen
   'copyPageRef',
   'cycleTodo',
   'cyclePriority',
+  'clearPriority',
   'turnInto',
   'moveArrange',
   'indent',
@@ -168,7 +169,7 @@ export function sourceBlockActions(
 ): BlockActions {
   return {
     onToggleTodo: () => run(cycleTaskAt(block.line)),
-    onTogglePriority: () => run(cyclePriority(block)),
+    onTogglePriority: (_id, next) => run(cyclePriority(block, next)),
     onTurnInto: (_id, type, calloutType) => run(turnInto(block, type, calloutType)),
     onIndent: () => run(indentRange(block.line, block.line)),
     onDedent: () => run(dedentRange(block.line, block.line)),

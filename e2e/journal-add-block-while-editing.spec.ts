@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import { expect, navigateToView, renderedFrame, test, waitForBoot } from './helpers'
 
 /**
  * "Add block" pressed while the roving editor sits on a fresh empty block, by a
@@ -12,8 +12,8 @@ import { expect, navigateToView, test, waitForBoot } from './helpers'
  * tap needs that: its blur is not held until the release the way a mouse
  * press's is (`useEditorBlur`).
  * The mock answers synchronously, so the desktop test injects the backend's IPC
- * latency test-side and drives the click as mousedown / mouseup with a
- * human-sized gap.
+ * latency test-side and drives the click as mousedown / mouseup with a drawn
+ * frame between them.
  */
 
 const IPC_LATENCY_MS = 120
@@ -70,8 +70,8 @@ test('adds a block when the button is clicked while an empty block is being edit
   expect(box.y + box.height).toBeLessThan(1024)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
-  // A real click's press: the blur it causes reshapes the rows before the release.
-  await page.waitForTimeout(80)
+  // A real click's press: a blur it causes reshapes the rows before the release.
+  await renderedFrame(page)
   await page.mouse.up()
 
   // The click created a block, which took the editor; the abandoned empty

@@ -375,7 +375,7 @@ describe('the metadata row', () => {
     fireEvent.click(await findIn(block, '.scheduled-chip'))
     fireEvent.click(await findIn(block, '[data-testid="property-overflow"]'))
 
-    expect(tasks.cyclePriority).toHaveBeenCalledWith(A)
+    expect(tasks.cyclePriority.mock.calls[0]?.[0]).toBe(A)
     expect(tasks.openDatePicker.mock.calls).toEqual([
       [A, 'due'],
       [A, 'schedule'],

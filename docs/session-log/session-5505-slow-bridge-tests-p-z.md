@@ -1,6 +1,6 @@
 # Session 5505 — Slow browser tests p to z, and a dialog that could open under its own backdrop
 
-52 browser tests of the real backend named p to z took more than 6 s, the slowest 26 s. None does now: the slowest takes 5.6 s. No test checks less.
+51 browser tests of the real backend named p to z took more than 6 s, the slowest 26 s. None does now: the slowest takes 5.6 s. No test checks less.
 
 **Every test on the bridge gained from two causes.**
 
@@ -39,13 +39,14 @@ Seconds, each test alone on a quiet machine:
 | `search-filters`: Due date | 6.5 | 2.5 |
 | `side-pane`: by keyboard alone | 10.2 | 3.1 |
 | `tag-page-table`: 120 pages | 13.8 | 3.5 |
-| `task-rows-undo`: the focus goes on | 7.9 | 3.0 and 4.4 |
 | `ticked-blocks`: the cursor far down | 8.3 | 3.8 |
 | `typing-formats`: code, both modes | 8.8, 8.2 | 4.8 to 5.4, six tests |
 | `typing-formats`: an address, both modes | 6.9, 6.4 | 4.0 to 4.7, four tests |
 | `typing-formats`: an address corrected | 6.3 | 5.3 |
 | `undo-from-message`: the Pages list | 6.1 | 4.0 |
 | `undo-older-stays` | 8.3 | 3.9, 3.2 and 3.2 |
+
+`task-rows-undo` *the focus goes on* (7.9 s) was divided in #8113 meanwhile; that version stands.
 
 The run of all 143 specs also found `space-move-property-loss` at 6.0 s; it takes 2.4 s without the animations.
 

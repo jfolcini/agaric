@@ -11,6 +11,7 @@ import {
   chooseSelectOption,
   expect,
   fingerTap,
+  focusBlockById,
   ipc,
   navigateToView,
   openFiltersSheet,
@@ -22,6 +23,7 @@ import {
   seedLinksTo,
   seedSearchBlocks,
   test,
+  typeSlashCommand,
   ungroupAgenda,
   waitForBoot,
   withTouch,
@@ -307,6 +309,117 @@ test('New meeting takes a typed word as its date @pages @editor @attachments', a
   await expect(date).toHaveText('Mar 13')
 })
 
+test('the first date after a start takes the day typed at once after /due @editor', async ({
+  page,
+}) => {
+  const id = await seedBlock(page)
+  await openPage(page, PAGE)
+  // The app loads the date editor once it is idle.
+  await page.waitForLoadState('networkidle')
+  await focusBlockById(page, id)
+  await typeSlashCommand(page, 'due')
+  await expect(page.getByTestId('suggestion-list')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('fri')
+  await expect(activeDialog(page).getByText('Fri, Mar 13, 2026 · Enter')).toBeVisible()
+  await page.keyboard.press('Enter')
+  const stored = () =>
+    ipc<{ content: string; due_date: string | null }>(page, 'get_block', { blockId: id })
+  await expect.poll(async () => (await stored()).due_date).toBe('2026-03-13')
+  expect((await stored()).content.trim()).toBe('Dated block')
+})
+
+test('the second click of a double click picks no date from the editor that opened under it @editor', async ({
+  page,
+}) => {
+  const id = await seedBlock(page, '2026-03-10')
+  await openPage(page, PAGE)
+  const chip = page.locator(`[data-block-id="${id}"] .due-date-chip`)
+  // The editor's code loads on the first opening; the slip needs it there at once.
+  await chip.click()
+  const today = activeDialog(page).getByRole('button', { name: 'Today', exact: true })
+  const at = await centerOf(today, 'Today')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('date-editor')).toHaveCount(0)
+
+  // The chip where the dialog's *Today* opens, as a chip in the upper third of a page is.
+  await chip.evaluate((el, { x, y }) => {
+    const box = el.getBoundingClientRect()
+    el.style.translate = `${x - box.x - box.width / 2}px ${y - box.y - box.height / 2}px`
+  }, at)
+  await page.mouse.move(at.x, at.y)
+  for (const clickCount of [1, 2]) {
+    await page.mouse.down({ clickCount })
+    await page.mouse.up({ clickCount })
+    if (clickCount === 1) await expect(today).toBeVisible()
+  }
+  await expect(page.getByTestId('date-editor')).toBeVisible()
+  expect((await ipc<{ due_date: string }>(page, 'get_block', { blockId: id })).due_date).toBe(
+    '2026-03-10',
+  )
+
+  await today.click()
+  await expect(chip).toHaveText('Today')
+})
+
+test('one date editor is open at a time: a press on another row’s controls closes it @journal @search @pages', async ({
+  page,
+}) => {
+  await seedSearchBlocks(
+    page,
+    ['Oil the hinges', 'Paint the door', 'Sand the frame'].map((content) => ({
+      content: `${content} [[${SEED_IDS.PAGE_MEETINGS}]]`,
+      todo: 'TODO' as const,
+      priority: '2',
+      due: '2026-03-10',
+      tagIds: [SEED_IDS.TAG_IDEA],
+      props: { context: 'house' },
+    })),
+  )
+  await seedSearchBlocks(page, [
+    {
+      content: '{{query type:property key:context value:house}}',
+      parentId: SEED_IDS.PAGE_QUICK_NOTES,
+    },
+  ])
+  const editors = page.getByTestId('date-editor')
+
+  const eachControlClosesIt = async (rows: Locator) => {
+    const row = (text: string) => rows.filter({ hasText: text })
+    const open = async (text: string) => {
+      await row(text)
+        .getByRole('button', { name: /Yesterday/ })
+        .click()
+      await expect(editors).toHaveCount(1)
+    }
+    await open('Paint the door')
+    await open('Oil the hinges')
+    for (const control of ['priority-badge', 'task-marker']) {
+      const pressed = row('Sand the frame').getByTestId(control)
+      const before = await pressed.getAttribute('aria-label')
+      await pressed.click()
+      await expect(editors).toHaveCount(0)
+      await expect(pressed).not.toHaveAttribute('aria-label', String(before))
+      await open('Paint the door')
+    }
+    await page.keyboard.press('Escape')
+    await expect(editors).toHaveCount(0)
+  }
+
+  await navigateToView(page, 'Agenda')
+  await eachControlClosesIt(page.getByTestId('agenda-results-item'))
+  await expect(page.getByTestId('agenda-view')).toBeVisible()
+
+  await openPage(page, PAGE)
+  await eachControlClosesIt(page.getByTestId('query-result-item'))
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText(PAGE)
+
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  await eachControlClosesIt(page.getByTestId('tagged-content').getByRole('listitem'))
+  await expect(page.getByTestId('tagged-content')).toBeVisible()
+})
+
 test.describe('on a phone @mobile @search @pages', () => {
   const { viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = devices['Pixel 7']
   test.use({ viewport, hasTouch, isMobile, deviceScaleFactor, userAgent })
@@ -323,6 +436,33 @@ test.describe('on a phone @mobile @search @pages', () => {
     await expect(sheet).toBeFocused()
     await sheet.locator('[role="gridcell"][data-day="2026-03-31"]').getByRole('button').tap()
     await expect(date).toHaveText('Mar 31')
+  })
+
+  test('a double tap on a row’s date keeps it', async ({ page }) => {
+    const id = await seedBlock(page, '2026-03-10')
+    await openPageMobile(page, PAGE)
+    const day = activeSheet(page).getByRole('gridcell').nth(17).getByRole('button')
+    const chip = page.locator(`[data-block-id="${id}"] .due-date-chip`)
+    // The editor's code loads on the first opening.
+    await chip.tap()
+    await expect(day).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('date-editor')).toHaveCount(0)
+
+    // With the clock stopped the second tap is quick however slow the machine.
+    await page.clock.pauseAt(new Date('2026-03-11T13:00:00'))
+    await chip.tap()
+    await expect(day).toBeInViewport({ ratio: 1 })
+    const at = await centerOf(day, 'a day')
+    await page.touchscreen.tap(at.x, at.y)
+    const due = async () =>
+      (await ipc<{ due_date: string }>(page, 'get_block', { blockId: id })).due_date
+    await expect(page.getByTestId('date-editor')).toBeVisible()
+    expect(await due()).toBe('2026-03-10')
+
+    await page.clock.runFor(1000)
+    await activeSheet(page).locator('[data-day="2026-03-31"]').getByRole('button').tap()
+    await expect.poll(due).toBe('2026-03-31')
   })
 
   test('nor does a date in a query’s table bring the keyboard up', async ({ page }) => {
