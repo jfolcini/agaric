@@ -38,3 +38,5 @@ The other 15 entries under *Tables, code, equations, footnotes* of #8046, and th
 ## Tests
 
 Unit and component tests for each entry. In the browser: `footnotes-6033`, `slash-commands-coverage` and `table-math-code-edit` for the layout, `background-tabs` for the tab bar, `page-mode-bubbles` for the link bubble under the toolbar, `focus-moves-no-text` for the embed's row and `list-keys-views` for the ring; `slash-commands-happy-paths` and `page-mode-like-a-document` run `/footnote` and Shift+Down on the real backend.
+
+Tests changed because #8046 asks for what they contradicted: `background-tabs`, `search-results` and `palette-modes` counted the empty "Untitled" tab (W1-13: one middle click, one tab); `toolbar-controls` put a row above the header (E8-32); `high-contrast-chip-focus` lost the test of the focus on a listed row's own chip, which takes none now (E10-15). `drop-upload` got a taller window, the embed's header being 4 px taller (E10-25). `gutter-layout` and `page-mode-gutter` were right: a wrapper around the text had taken the frame's place, and the link clicks stand on the frame instead.
