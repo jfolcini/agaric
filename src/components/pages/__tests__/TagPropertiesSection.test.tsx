@@ -268,7 +268,7 @@ describe('TagPropertiesSection', () => {
       expect(properties.get(PROJ_1)?.get('context')?.['value_text']).toBe('@home'),
     )
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
-      t('tagProperties.setDone', { n: 3, key: 'context' }),
+      t('tagProperties.setDone', { n: 3, key: 'Context' }),
       expect.objectContaining({ action: expect.anything() }),
     )
     expect(newestInView('undo')).toBe(WORK)
@@ -323,7 +323,7 @@ describe('TagPropertiesSection', () => {
       expect(properties.get(SEED_IDS.BLOCK_GS_1)?.get('context')?.['value_text']).toBe('@home')
 
       const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
-      expect(message).toBe(t('tagProperties.defaultSaved', { key: 'context' }))
+      expect(message).toBe(t('tagProperties.defaultSaved', { key: 'Context' }))
       // One toast per tag: an older one's Undo would take back the later defaults too.
       expect(options).toMatchObject({ id: `tag_defaults:${WORK}` })
       const action = (options as { action: { onClick: (e: unknown) => void } }).action
@@ -345,7 +345,7 @@ describe('TagPropertiesSection', () => {
       )
       await waitFor(() => expect(defaults()).toBeNull())
       expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(
-        t('tagProperties.defaultRemoved', { key: 'context' }),
+        t('tagProperties.defaultRemoved', { key: 'Context' }),
         expect.objectContaining({ action: expect.anything() }),
       )
     })
@@ -495,7 +495,7 @@ describe('TagPropertiesSection', () => {
       await waitFor(() => expect(taking(PERSONAL)).toEqual(['host']))
       expect(taking(WORK)).toEqual(['writer'])
       const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
-      expect(message).toBe(t('tagProperties.pagesOfTag', { key: 'writer', tag: 'work' }))
+      expect(message).toBe(t('tagProperties.pagesOfTag', { key: 'Writer', tag: 'work' }))
       const undo = options?.action as unknown as { onClick: () => void }
       act(() => undo.onClick())
       await waitFor(() => expect(taking(PERSONAL)).toEqual(['host', 'writer']))

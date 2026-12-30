@@ -18,7 +18,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
-import { valueTypeName } from '@/lib/property-utils'
+import { formatPropertyName, valueTypeName } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 
@@ -42,6 +42,7 @@ export function CopyDefinitionToSpace({
   if (targets.length === 0) return null
 
   const { key } = definition
+  const menuLabel = t('propertiesView.copyToSpaceMenuLabel', { key: formatPropertyName(key, t) })
   const copyTo = async (space: SpaceRow): Promise<void> => {
     setOpen(false)
     try {
@@ -82,15 +83,8 @@ export function CopyDefinitionToSpace({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <MenuPopoverContent
-        align="end"
-        className="w-56"
-        aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}
-      >
-        <ul
-          className="m-0 flex list-none flex-col gap-0.5 p-0"
-          aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}
-        >
+      <MenuPopoverContent align="end" className="w-56" aria-label={menuLabel}>
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={menuLabel}>
           {targets.map((space) => (
             <li key={space.id}>
               <PopoverMenuItem

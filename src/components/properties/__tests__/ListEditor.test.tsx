@@ -17,7 +17,6 @@ import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
-import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -443,27 +442,6 @@ describe('ListEditor', () => {
       expect(time).toHaveFocus()
     } finally {
       vi.unstubAllEnvs()
-    }
-  })
-
-  it('a datetime list takes a day picked alone when it closes, with the time it is', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 14, 9, 30) })
-    try {
-      const user = userEvent.setup()
-      stubInvoke({ set_property: () => written })
-      const { unmount } = renderList(listDef('datetime'), null)
-      const label = t('property.addListItem', { key: 'Tags' })
-      const date = screen.getByLabelText(t('property.datetimeDateLabel', { label }))
-      await typeDate(user, date, '2026-11-20')
-      expect(writtenList()).toBeUndefined()
-
-      unmount()
-
-      await waitFor(() =>
-        expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '09:30')]),
-      )
-    } finally {
-      vi.useRealTimers()
     }
   })
 

@@ -106,7 +106,7 @@ test('a key set to a tag lists its pages first, and tags the page it creates @pa
 }) => {
   await openBookFields(page)
   await chooseSelectOption(page, 'Pages Author takes', '#person')
-  await expect(page.getByText('author now offers pages tagged #person first')).toBeVisible()
+  await expect(page.getByText('Author now offers pages tagged #person first')).toBeVisible()
 
   let picker = await openAuthorPicker(page, 'Dune')
   await expect(picker.getByText('Tagged #person')).toBeVisible()
@@ -147,7 +147,7 @@ test('Undo gives the key every page alike again @pages', async ({ page }) => {
   await chooseSelectOption(page, 'Pages Author takes', '#person')
   await page
     .locator('[data-sonner-toast]')
-    .filter({ hasText: 'author now offers' })
+    .filter({ hasText: 'Author now offers' })
     .getByRole('button', { name: 'Undo' })
     .click()
   await expect(section.getByRole('combobox', { name: 'Pages Author takes' })).toHaveText('Any page')

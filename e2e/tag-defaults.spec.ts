@@ -106,7 +106,7 @@ test('a default set on the tag is written on the block #book is typed in, and is
   let section = await openFields(page)
   await pickStageDefault(page, section, 'draft')
   await expect(
-    page.getByText('Blocks that get this tag now get the default for stage'),
+    page.getByText('Blocks that get this tag now get the default for Stage'),
   ).toBeVisible()
   await section.getByRole('button', { name: 'Day tagged', exact: true }).click()
   await expect(section.getByRole('button', { name: 'Default for Begun', exact: true })).toHaveText(

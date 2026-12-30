@@ -320,6 +320,20 @@ describe('a query table cell against the mock backend', () => {
     )
   })
 
+  it('a press on a yes/no that is refused is taken back', async () => {
+    render(
+      <QueryCheckboxCell
+        block={makeBlock({ id: 'B1', content: 'Plan' })}
+        label="Billable"
+        prop={makePropertyRow({ key: 'billable', value_bool: 0 })}
+      />,
+    )
+    stubInvoke(mockedInvoke, { set_property: () => Promise.reject(new Error('refused')) })
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Billable' }))
+    expect(mockedInvoke).toHaveBeenCalledWith('set_property', expect.anything())
+    expect(await screen.findByRole('checkbox', { checked: false })).toBeInTheDocument()
+  })
+
   it('keeps a value that is no yes or no readable beside its checkbox', async () => {
     await invoke('set_property', {
       blockId: SEED_IDS.BLOCK_MTG_1,

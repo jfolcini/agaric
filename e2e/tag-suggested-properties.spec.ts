@@ -182,7 +182,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     const dialog = activeAlertDialog(page)
     await expect(dialog.getByText('Blocks that will get it: 4.')).toBeVisible()
     await dialog.getByRole('button', { name: 'Set', exact: true }).click()
-    const toast = page.locator('[data-sonner-toast]', { hasText: 'effort set on tagged blocks: 4' })
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Effort set on tagged blocks: 4' })
     await expect(toast).toBeVisible()
     await expect.poll(() => effortOf(page, PROJ_1)).toBe('2h')
     await expect.poll(() => effortOf(page, SEED_IDS.BLOCK_MTG_1)).toBe('2h')
@@ -237,7 +237,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     ).toBeVisible()
     await dialog.getByRole('button', { name: 'Set', exact: true }).click()
     await expect(
-      page.locator('[data-sonner-toast]', { hasText: 'effort set on tagged blocks: 5' }),
+      page.locator('[data-sonner-toast]', { hasText: 'Effort set on tagged blocks: 5' }),
     ).toBeVisible()
 
     await reopenPage(page, 'Projects')
