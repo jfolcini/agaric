@@ -19,6 +19,7 @@ import type { PageBlockState } from '@/stores/page-blocks'
 export interface UseBlockSlashCommandsParams {
   focusedBlockId: string | null
   rootParentId: string | null
+  zoomedBlockId?: string | null
   pageStore: StoreApi<PageBlockState>
   rovingEditor: Pick<RovingEditorHandle, 'editor' | 'mount' | 'activeBlockId' | 'storedMarkdown'>
   datePickerCursorPos: RefObject<number | undefined>

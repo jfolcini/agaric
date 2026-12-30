@@ -138,6 +138,21 @@ test('/code turns the block into a code block that persists @editor', async ({ p
   )
 })
 
+test('/footnote puts a number at the caret and the caret in its note at the page’s end; both persist @editor', async ({
+  page,
+}) => {
+  await replaceEditorText(page, 'a claim')
+  await runSlashCommand(page, 'footnote', 'FOOTNOTE — Insert a numbered note')
+  await expect(page.locator('[data-testid="block-editor"] sup.footnote-ref')).toHaveText('1')
+  await page.keyboard.type('its source')
+  await saveBlock(page, 'Escape')
+
+  const note = page.getByTestId('block-static').last()
+  await expect(blockRow(page, GS1).getByRole('link', { name: 'Footnote 1' })).toBeVisible()
+  await expectPersisted(page, PAGE, note, '1its source')
+  await expect(blockRow(page, GS1).getByRole('link', { name: 'Footnote 1' })).toBeVisible()
+})
+
 test('/duplicate adds a second block with the just-typed text @editor', async ({ page }) => {
   await replaceEditorText(page, 'copy this line')
   await runSlashCommand(page, 'duplicate', 'DUPLICATE — Copy this block and its subtree')

@@ -134,6 +134,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   openLink:
     'It opens the link the menu was opened on; the buffer’s links are text and its menu opens from the toolbar.',
   copyUrl: 'It copies the link the menu was opened on, which the buffer’s menu never is.',
+  copyPageLink: 'It copies the page link the menu was opened on, which the buffer’s menu never is.',
   cut: 'The buffer is text: its lines are selected and cut as text.',
   copy: 'The buffer is text: its lines are selected and copied as text.',
   paste: 'It pastes blocks after the saved block, behind the buffer; there text is pasted.',

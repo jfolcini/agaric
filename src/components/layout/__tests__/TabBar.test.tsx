@@ -123,7 +123,7 @@ describe('TabBar', () => {
       })
       useTabsStore.setState({
         tabs: [
-          { id: '0', pageStack: [], label: '' },
+          { id: '0', pageStack: [{ pageId: 'P0', title: '' }], label: '' },
           { id: '1', pageStack: [{ pageId: 'P1', title: 'Page 1' }], label: 'Page 1' },
         ],
         activeTabIndex: 1,
@@ -374,6 +374,21 @@ describe('TabBar', () => {
       await waitFor(() => expect(tabs()).toEqual(['C']))
       // The strip has gone with the others.
       await waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
+    })
+
+    it('closes the right tabs behind an empty one, which it does not show', async () => {
+      const user = userEvent.setup()
+      const empty = { id: '0', pageStack: [], label: '' }
+      useTabsStore.setState({ tabs: [empty, ...['A', 'B', 'C'].map(page)], activeTabIndex: 0 })
+      render(<TabBar />)
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('tab', { name: 'B' }) })
+      await user.click(await screen.findByRole('menuitem', { name: 'Close other tabs' }))
+      await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1))
+      expect(screen.getByRole('tab', { name: 'B' })).toBeVisible()
+
+      act(() => useTabsStore.getState().reopenClosedTab())
+      act(() => useTabsStore.getState().reopenClosedTab())
+      expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['A', 'B', 'C'])
     })
 
     it('scrolls sideways under the mouse wheel', () => {
@@ -775,6 +790,27 @@ describe('TabBar', () => {
       render(<TabBar />)
 
       expect(screen.getByRole('tablist')).toBeInTheDocument()
+    })
+
+    it('shows a tab opened in the background before any page was, and not the empty one', async () => {
+      const user = userEvent.setup()
+      useNavigationStore.setState({ currentView: 'journal' })
+      const { rerender } = render(<TabBar />)
+      act(() => {
+        useTabsStore.getState().openInBackgroundTab('P1', 'Page 1')
+        useTabsStore.getState().openInBackgroundTab('P2', 'Page 2')
+      })
+      rerender(<TabBar />)
+
+      const tabs = screen.getAllByRole('tab')
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['Page 1', 'Page 2'])
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1])
+      expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false'])
+
+      await user.click(screen.getByRole('tab', { name: 'Page 2' }))
+      expect(useNavigationStore.getState().currentView).toBe('page-editor')
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Page 2')
+      expect(screen.getAllByRole('tab')).toHaveLength(2)
     })
 
     it('single-tab autohide still applies in a non-editor view', () => {

@@ -30,15 +30,21 @@ export function renderFootnoteRef(
   const definition = ctx.footnotes.definitions.get(label)
   if (definition === undefined) {
     const missing = i18n.t('editor.footnoteMissing')
-    const shown = (
-      <>
-        {number}
-        <span className="sr-only"> {missing}</span>
-      </>
+    const interactive = ctx.interactive === true
+    const said = (
+      <span className="sr-only">{interactive ? `${number} ${missing}` : ` ${missing}`}</span>
     )
     return (
       <sup key={key} className="footnote-ref footnote-ref-missing" data-testid="footnote-ref">
-        {ctx.interactive === true ? <InfoPopover content={missing}>{shown}</InfoPopover> : shown}
+        <span aria-hidden={interactive}>{number}</span>
+        {interactive ? (
+          // Over the number, not around it: a line can break before a button, not before text.
+          <span className="absolute inset-0 [&>button]:size-full">
+            <InfoPopover content={missing}>{said}</InfoPopover>
+          </span>
+        ) : (
+          said
+        )}
       </sup>
     )
   }

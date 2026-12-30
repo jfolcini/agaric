@@ -79,6 +79,13 @@ export function numberFootnotes(
   return { numbers, references, definitions }
 }
 
+/** The first number no label of the page is: 1 beside `used` {2, note}. */
+export function nextFootnoteLabel(used: ReadonlySet<string>): string {
+  let number = 1
+  while (used.has(String(number))) number += 1
+  return String(number)
+}
+
 interface PageBlockText {
   readonly id: string
   readonly content: string | null
