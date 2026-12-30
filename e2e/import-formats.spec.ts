@@ -992,6 +992,30 @@ test.describe(
       await expect(rowOf(page, 'reimport-gamma')).toHaveCount(0)
     })
 
+    test('a value no property takes merges as text, and the rest of the file with it', async ({
+      page,
+    }) => {
+      await importMarkdownPage(page, 'reimport-refused', '- refused-body\n')
+      const merge = (): Promise<void> =>
+        importFile(
+          page,
+          'import-file-input',
+          'reimport-refused.md',
+          '---\ncreated_at: 2020-01-02\npriority: urgent\n---\n- refused-body\n- refused-new\n',
+          'priority: urgent',
+          ['Update and import'],
+        )
+      await merge()
+      const id = await pageIdTitled(page, 'reimport-refused')
+      const blocks = ['created_at: 2020-01-02\npriority: urgent', 'refused-body', 'refused-new']
+      expect(await pageHolds(page, id)).toMatchObject({ blocks })
+      await reopenTitled(page, 'reimport-refused')
+      await expect(rowOf(page, 'priority: urgent')).toBeVisible()
+
+      await merge()
+      expect(await pageHolds(page, id)).toMatchObject({ blocks })
+    })
+
     test('the space’s export folder updates each page in place, keeping its blocks, files and template flag', async ({
       page,
     }) => {

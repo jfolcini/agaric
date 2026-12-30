@@ -89,6 +89,8 @@ export const data: Record<string, string> = {
   'data.importSpaceFileFailed':
     'Não foi possível restaurar o .agaric/space.json da exportação: {{reason}}',
   'data.importTimeDropped': '{{name}}: “{{line}}” foi lido como um dia, sem a hora.',
+  'data.importNameKeptAsText':
+    '{{name}}: “{{line}}” ficou como texto: nenhuma propriedade pode ter esse nome.',
   'data.importOldEncoding':
     '{{name}} não é UTF-8. Foi lido como um arquivo de texto antigo do Windows: verifique os acentos.',
   'data.importBrokenLetters':
@@ -189,12 +191,32 @@ export const data: Record<string, string> = {
     '{{count}} arquivos têm linhas que o Agaric grava no próprio formato quando o bloco delas muda',
   'data.mirrorAdoptNoChanges': 'O Agaric lê cada nota exatamente como está escrita.',
   'data.mirrorAdoptLeftAloneHeading_one':
-    '{{count}} arquivo deixado como está: não é uma nota que o Agaric importou',
+    '{{count}} arquivo deixado como está: não é uma nota que o Agaric importou, ou não está em UTF-8',
   'data.mirrorAdoptLeftAloneHeading_other':
-    '{{count}} arquivos deixados como estão: não são notas que o Agaric importou',
+    '{{count}} arquivos deixados como estão: não são notas que o Agaric importou, ou não estão em UTF-8',
   'data.mirrorAdopted': 'O Agaric mantém “{{name}}” em dia com o espaço dela.',
   'data.mirrorFailed': 'A pasta do espelho não foi alterada: {{reason}}',
   'data.mirrorPaused': 'Pausado: {{reason}}',
+  'data.mirrorPausedByFolderMissing': 'a pasta {{folder}} não foi encontrada',
+  'data.mirrorPausedByOtherDevice':
+    'o arquivo .agaric-mirror da pasta indica outro dispositivo: dois dispositivos não podem usar a mesma pasta de espelho, então escolha uma pasta vazia para este',
+  'data.mirrorPausedByMarkerMissing':
+    'a pasta não tem o arquivo .agaric-mirror, então talvez não seja mais o espelho deste dispositivo: coloque o arquivo de volta se foi excluído por engano, ou escolha uma pasta vazia',
+  'data.mirrorPausedByMarkerUnreadable':
+    'não foi possível ler o arquivo .agaric-mirror da pasta: {{error}}',
+  'data.mirrorPausedByEmptied':
+    'a pasta {{folder}} está vazia; escolha-a de novo para gravar nela todas as páginas',
+  'data.mirrorPausedByEmptiedAdopted':
+    'a pasta {{folder}} está vazia; coloque os arquivos de volta ou desative o espelho',
+  'data.mirrorPausedByRestored':
+    'um instantâneo diário foi restaurado, e pode haver arquivos na pasta mais recentes que as notas; sincronize com seus dispositivos pareados e escolha a pasta de novo para continuar. A leitura das alterações foi desativada',
+  'data.mirrorPausedByRestoredAdopted':
+    'um instantâneo diário foi restaurado, e pode haver arquivos na pasta mais recentes que as notas; sincronize com seus dispositivos pareados, desative o espelho, o que deixa cada arquivo como está, e abra a pasta de notas de novo, o que a importa para um novo espaço',
+  'data.mirrorPausedByBehind':
+    'as notas são mais antigas que a pasta, como depois de restaurar um backup ou começar de novo; escolha a pasta de novo para gravar as páginas nela, sem remover nem sobrescrever nenhum arquivo, ou escolha outra pasta',
+  'data.mirrorPausedByBehindAdopted':
+    'as notas são mais antigas que a pasta, como depois de restaurar um backup ou começar de novo; desative o espelho, o que deixa cada arquivo como está, e abra a pasta de notas de novo, o que a importa para um novo espaço',
+  'data.mirrorPausedByNotStarted': 'não foi possível iniciar o espelho: {{error}}',
   'data.mirrorPausedFolderMissing':
     'O espelho Markdown está pausado: a pasta dele não foi encontrada',
   'data.mirrorPausedNotice': 'O espelho Markdown está pausado',

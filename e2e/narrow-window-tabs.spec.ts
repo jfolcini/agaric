@@ -35,6 +35,17 @@ test.describe('A narrow mouse window @pages @journal', () => {
     await expect(page.getByRole('tablist')).toHaveCount(0)
   })
 
+  test('keeps the open tab on the strip as the window narrows', async ({ page }) => {
+    await waitForBoot(page)
+    for (const title of ['Getting Started', 'Quick Notes', 'Projects', 'Meetings']) {
+      await openPageInNewTab(page, title)
+    }
+    const open = page.getByRole('tab', { name: 'Meetings' })
+    await expect(open).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 420, height: 900 })
+    await expect(open).toBeInViewport({ ratio: 1 })
+  })
+
   // Outside the journal the header's date control is Today alone.
   test('keeps the header’s Today', async ({ page }) => {
     await waitForBoot(page)

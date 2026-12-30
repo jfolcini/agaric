@@ -8,7 +8,7 @@
  */
 
 import { renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // `runAdvancedQuery` and `batchResolve` retired their
 // hand-written wrappers; the hook calls `commands.*` and unwraps the `Result`
@@ -41,6 +41,7 @@ import type {
   SortKey,
 } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
@@ -101,6 +102,14 @@ describe('useAdvancedQuery — D2 inputs', () => {
       sort,
       aggregates,
     })
+  })
+
+  it('asks for weeks from a Sunday where weeks start on one', async () => {
+    writePreference(PREFERENCES.weekStart, 0)
+    onTestFinished(() => writePreference(PREFERENCES.weekStart, 1))
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(mockedRun).toHaveBeenCalledWith(expect.objectContaining({ weekStartsSunday: true }))
   })
 
   it('drops a stale Relevance sort key when no full-text term is set', async () => {
@@ -237,6 +246,23 @@ describe('useAdvancedQuery — grouped mode', () => {
     expect(result.current.groups?.[0]).toMatchObject({ key: 'project', count: 2 })
     expect(result.current.results).toEqual([])
     expect(result.current.totalCount).toBe(1)
+  })
+
+  it('says what the groups are of while those of the next grouping are read', async () => {
+    mockedRun
+      .mockResolvedValueOnce(makeResponse({ groups: [makeGroup({ key: 'TODO' })] }))
+      .mockReturnValueOnce(new Promise(() => {}))
+    const state: GroupSpec = { key: { type: 'State' } }
+    const { result, rerender } = renderHook(
+      (by: GroupSpec) => useAdvancedQuery({ filters: [], groupBy: by }),
+      { initialProps: state },
+    )
+    await waitFor(() => expect(result.current.groups).toHaveLength(1))
+
+    rerender({ key: { type: 'DateBucket', source: 'due', unit: 'week' } })
+    await waitFor(() => expect(mockedRun).toHaveBeenCalledTimes(2))
+    expect(result.current.groups?.[0]?.key).toBe('TODO')
+    expect(result.current.groupedBy).toEqual(state)
   })
 
   it('paginates over groups via the same cursor', async () => {

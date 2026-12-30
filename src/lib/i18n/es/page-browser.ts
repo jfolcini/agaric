@@ -11,7 +11,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.createFirst': 'Crea tu primera página',
   'pageBrowser.untitled': 'Sin título',
   'pageBrowser.loadMore': 'Cargar más',
-  'pageBrowser.deleteSuccess': 'Página eliminada',
   'pageBrowser.loadFailed': 'No se han podido cargar tus páginas',
   'pageBrowser.createFailed': 'No se ha podido crear la página: {{error}}',
   'pageBrowser.createBusy':

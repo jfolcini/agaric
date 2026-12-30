@@ -173,12 +173,13 @@ function headingAtSelection(state: EditorState): HeadingMarker[] {
 const HEADING_ORDER = 0
 
 /**
- * `runs` innermost first, as the serializer nests them: code, which no other mark can be on, then
- * the shorter run, as two that share an end differ at the other, then `MARK_ORDER`. Emphasis is
- * written inside a link's brackets, so a link is outermost.
+ * `runs` innermost first, as the serializer nests them: code, then the shorter run, as two that
+ * share an end differ at the other, then `MARK_ORDER`. Emphasis is written inside a link's
+ * brackets, so a link is outermost.
  */
 function byNesting(runs: readonly MarkRun[]): MarkRun[] {
-  const length = ({ mark, from, to }: MarkRun) => (mark.type.name === 'link' ? Infinity : to - from)
+  const length = ({ mark, from, to }: MarkRun) =>
+    mark.type.name === 'link' ? Infinity : mark.type.name === 'code' ? 0 : to - from
   const rank = ({ mark }: MarkRun) => (MARK_ORDER as readonly string[]).indexOf(mark.type.name)
   return runs.toSorted((a, b) => Math.sign(length(a) - length(b)) || rank(a) - rank(b))
 }

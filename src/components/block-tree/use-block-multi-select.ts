@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
-import { setPriorityOnBlocks } from '@/components/block-tree/use-block-properties'
+import { setColumnOnBlocks } from '@/components/block-tree/use-block-properties'
 import { moveTasks, tagBlocks } from '@/hooks/block-value-write'
 import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { NO_DATE } from '@/hooks/useDropDay'
@@ -232,7 +232,9 @@ export function useBlockMultiSelect({
 
   const handleBatchSetPriority = useCallback(
     (priority: string | null) =>
-      inTurn(() => setPriorityOnBlocks(pageStore, rootParentId, selectedBlockIds, () => priority)),
+      inTurn(() =>
+        setColumnOnBlocks(pageStore, rootParentId, selectedBlockIds, 'priority', () => priority),
+      ),
     [inTurn, selectedBlockIds, rootParentId, pageStore],
   )
 

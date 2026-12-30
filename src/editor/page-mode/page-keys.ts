@@ -390,6 +390,12 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const above = shownAbove(state, index)
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
+  const line = state.doc.child(above)
+  // An empty line deeper than the block just goes: joined to it, the block would leave its sub-lines.
+  if (above === index - 1 && line.content.size === 2 && depthOf(line) > depthOf($from.node(1))) {
+    dispatch?.(state.tr.delete(startOf(state.doc, above), startOf(state.doc, index)))
+    return true
+  }
   const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
   if (above === index - 1) return join(state, dispatch, view)
   // ProseMirror joins a block to the one just before it: the block goes there first.

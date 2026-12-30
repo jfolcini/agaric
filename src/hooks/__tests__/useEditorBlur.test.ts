@@ -14,7 +14,7 @@
  */
 
 import { act, render, renderHook } from '@testing-library/react'
-import { createElement, useState } from 'react'
+import { createElement, useLayoutEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -1175,6 +1175,22 @@ describe('useEditorBlur', () => {
       // `invokeSync: flushSync` this reads '<pre-blur>'.
       expect(seenMidBlur).toEqual(['saved on blur'])
       expect(committedText()).toBe('saved on blur')
+    })
+
+    it('saves without a warning from React when a dialog takes the focus as it is drawn', () => {
+      const consoleError = vi.spyOn(console, 'error').mockReturnValue()
+      const { handle } = renderBlurHarness({ unmounted: 'saved on blur', branch: 'edit' })
+      function Dialog() {
+        useLayoutEffect(() => {
+          const relatedTarget = document.querySelector('[role="dialog"]') as HTMLElement
+          handle.blur?.(makeFocusEvent(relatedTarget))
+        }, [])
+        return createElement('div', { role: 'dialog' })
+      }
+      render(createElement(Dialog))
+      expect(committedText()).toBe('saved on blur')
+      expect(consoleError).not.toHaveBeenCalled()
+      consoleError.mockRestore()
     })
 
     it('commits the split store update to the DOM BEFORE handleBlur returns', () => {

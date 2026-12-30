@@ -97,6 +97,41 @@ test.describe('Interaction states: one keyboard ring @pages @editor', () => {
     await expectTheRing(input)
   })
 
+  test("a sheet's × and a calendar's arrows draw it at full strength @journal", async ({
+    page,
+  }) => {
+    await page.keyboard.press('?')
+    const close = page
+      .getByRole('dialog', { name: 'Quick reference' })
+      .getByRole('button', { name: 'Close' })
+    await expect(close).toBeVisible()
+    await tabTo(page, close)
+    await expectTheRing(close)
+    await expect(close).toHaveCSS('opacity', '1')
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Open calendar picker' }).click()
+    const next = page.getByRole('dialog', { name: 'Date picker' }).getByRole('button', {
+      name: /next month/i,
+    })
+    await tabTo(page, next)
+    await expectTheRing(next)
+    await expect(next).toHaveCSS('opacity', '1')
+  })
+
+  test('a menu a press opens draws none on its first row, after typing too, and the next key does', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await page.getByPlaceholder('Search pages...').pressSequentially('no')
+    await page.getByRole('button', { name: 'Add filter', exact: true }).click()
+    const rows = page.getByTestId('add-filter-menu').getByRole('button')
+    await expect(rows.first()).toBeFocused()
+    await expect(rows.first()).toHaveCSS('outline-style', 'none')
+    await page.keyboard.press('ArrowDown')
+    await expectTheRing(rows.nth(1), -3)
+  })
+
   test('the skip link and the page title draw the ring', async ({ page }) => {
     const skip = page.getByRole('link', { name: 'Skip to main content' })
     await tabTo(page, skip)

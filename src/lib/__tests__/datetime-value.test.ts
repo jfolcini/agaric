@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   datetimeToLocalParts,
+  formatCompactDatetime,
   formatDatetimeForDisplay,
   formatDatetimeWithOffset,
   isCanonicalDatetime,
@@ -124,6 +125,14 @@ describe('local parts', () => {
   it('shows a canonical value as its local day and time', () => {
     inBerlin(() => {
       expect(formatDatetimeForDisplay('2026-11-14T08:30Z')).toBe('2026-11-14 09:30')
+    })
+  })
+
+  it('shows a stored date or time in short, anything else as it is', () => {
+    inBerlin(() => {
+      expect(formatCompactDatetime('2099-11-14T08:30Z')).toBe('Nov 14, 2099 09:30')
+      expect(formatCompactDatetime('2099-11-14')).toBe('Nov 14, 2099')
+      expect(formatCompactDatetime('soon')).toBe('soon')
     })
   })
 
