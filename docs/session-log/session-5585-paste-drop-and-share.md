@@ -18,4 +18,4 @@ Last of three pull requests for #8047: what other programs copy, where it goes, 
 
 A word dragged to another line is a cut and a paste, so it takes the undo of both.
 
-**Changed on purpose in older specs:** `page-mode-paste-names-6033` expected a name dropped to stay text, and `page-mode` and `page-mode-batch-writes` plain lines to be a block each, and `paste-lands` an italic word joined to the next one as `_two_world`, which no reader takes for italics.
+**Changed on purpose in older specs:** `block-paste-outline` expected a paste to do nothing once the block it was for is deleted; with nothing selected it goes to the end of the page. `page-mode-paste-names-6033` expected a name dropped to stay text, and `page-mode` and `page-mode-batch-writes` plain lines to be a block each, and `paste-lands` an italic word joined to the next one as `_two_world`, which no reader takes for italics.
