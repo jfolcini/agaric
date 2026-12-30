@@ -42,4 +42,6 @@ An independent review of the branch found nine things. Fixed: the size bar ran o
 
 - A list whose items start with numbers pastes unevenly (`- 2 eggs`, `flour`): text cannot tell the bullet from a sign, and a lost sign is worse.
 - What mounts between the filling of the page and the end of the print takes the theme's colours; it needs the print panel open on macOS, and nothing mounts there by itself.
-- A focused picture's bar closes when the mouse leaves the other picture; its button opens it again.
+- A focused picture's bar closes when the mouse leaves the other picture; Enter, or the mouse over it, opens it again.
+- With the side pane wide in a small window the end of the bar is still cut off, and a phone turned with the bar open keeps the bar's old place until the next tap. Both were so before.
+- Two lines that each open with `$$` still read as a formula: text cannot tell a price tier from one.
