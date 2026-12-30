@@ -751,7 +751,7 @@ function SortableBlockInner({
       const page = pageId ? getPageStore(pageId)?.getState() : undefined
       const text = shownText((id === blockId ? content : page?.blocksById.get(id)?.content) ?? '')
       const refs = await onDelete(id)
-      // None when it failed, which the store said.
+      // None when it failed, which the store said, or when the block was already gone.
       if (!refs || refs.length === 0) return
       const undo = () => void takeBack(pageId ? [pageId] : [], refs)
       offerUndo(text === '' ? t('block.swipe.deleted') : t('undo.deleted', { text }), refs, undo)

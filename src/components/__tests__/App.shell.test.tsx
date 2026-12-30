@@ -61,6 +61,8 @@ const emptyPage = async () => ({
 })
 
 beforeEach(() => {
+  // A chunk loads once in this file: only the test about it lets the app go idle.
+  vi.stubGlobal('requestIdleCallback', () => 0)
   localStorage.setItem('agaric-onboarding-done', 'true')
   useBootStore.setState({ state: 'ready', error: null })
   // Not the journal, whose tabs name the panel of the view this file leaves out.

@@ -7,7 +7,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -90,6 +90,24 @@ it.each<[SettingsTab, string]>([
 })
 
 it('lands on the row the command palette asks for, before it is open and while it is', async () => {
+  onTestFinished(() => void vi.unstubAllGlobals())
+  // The test DOM has no layout: new content stands in for the resize it makes.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly content: MutationObserver
+      constructor(resized: ResizeObserverCallback) {
+        this.content = new MutationObserver(() => resized([], this))
+      }
+      observe(el: Element) {
+        this.content.observe(el, { childList: true, subtree: true })
+      }
+      unobserve() {}
+      disconnect() {
+        this.content.disconnect()
+      }
+    },
+  )
   const landed = () => {
     const rows = [...document.querySelectorAll('[data-slot="setting-row"][data-landed]')]
     return rows.map(settingRowLabel)

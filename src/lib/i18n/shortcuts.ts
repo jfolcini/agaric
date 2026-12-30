@@ -132,6 +132,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.previousDayWeekMonth': 'Previous day / week / month',
   'keyboard.nextDayWeekMonth': 'Next day / week / month',
   'keyboard.goToToday': 'Go to today',
+  'keyboard.goToMessage': 'Go to the message on the screen',
   'keyboard.createJournalBlock': 'Create block in daily journal',
   'keyboard.condition.emptyDaily': 'On a day with no page yet',
 

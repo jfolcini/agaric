@@ -28,6 +28,8 @@ const Toaster = ({
         ref={ref}
         data-slot="toaster"
         className="toaster group"
+        // Its own Alt+T is *Go to today*'s.
+        hotkey={['F8']}
         // Sonner's `richColors` palette is a fixed set of hsl values; mapping it
         // onto the alert tokens makes success/info/warning/error toasts follow
         // every theme, like the callouts that use the same tokens.
@@ -54,12 +56,13 @@ const Toaster = ({
         }
         // Sonner's stylesheet is unlayered, so a layered utility needs `!` to beat its
         // shadow, its type size and its filled button, here the outlined small `Button`.
-        // The close button is laid out inside the toast by `controls.css`.
+        // The close button is laid out inside the toast by `controls.css`; the room before it
+        // keeps its touch area off the action's.
         toastOptions={{
           classNames: {
             toast: 'shadow-(--shadow-floating)! text-sm!',
             actionButton:
-              'h-7! rounded-md! border! border-input! bg-background! px-3! text-xs! text-foreground! hover:bg-accent! coarse:h-9! coarse:text-sm! touch-hit-area',
+              'h-7! rounded-md! border! border-input! bg-background! px-3! text-xs! text-foreground! hover:bg-accent! coarse:mr-3.5! coarse:h-9! coarse:text-sm! touch-hit-area',
             closeButton: 'touch-hit-area',
           },
         }}

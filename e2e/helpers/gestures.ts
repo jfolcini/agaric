@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 // dnd-kit drag helpers — split by sensor.
 //
 // The product picks its @dnd-kit sensor by pointer coarseness
-// (`src/components/block-tree/use-block-dnd.ts`):
+// (`src/components/layout/reorder-dnd.ts`):
 //
 //   - FINE pointer (mouse / desktop): a PointerSensor with `{ distance: 8 }` on
 //     the gutter grip — the drag activates as soon as the pointer travels 8 px,
@@ -75,6 +75,14 @@ export async function renderedFrame(page: Page): Promise<void> {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   )
+}
+
+/**
+ * Stop the installed clock, so only `runFor` moves it. It stops a minute ahead: `pauseAt` refuses a
+ * time already past, and a slow page takes over a second to stop.
+ */
+export async function pauseClock(page: Page): Promise<void> {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000)
 }
 
 /**

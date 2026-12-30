@@ -11,6 +11,7 @@ import {
   keepOpenOnToast,
   ModalOpenContext,
   OVERLAY_SCRIM_CLASS,
+  useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSheetPull } from '@/components/ui/use-sheet-pull'
@@ -137,6 +138,7 @@ const SheetContent = ({
   showCloseButton?: boolean
 }) => {
   const close = use(SheetCloseContext)
+  const { onMouseDown, keepOpen } = useSecondPressGuard()
   const open = use(ModalOpenContext)
   const returnFocus = useReturnFocus(open, onCloseAutoFocus, ref)
   const pull = useSheetPull(side, open, () => {
@@ -150,7 +152,7 @@ const SheetContent = ({
   })
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay onMouseDown={onMouseDown} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
@@ -174,6 +176,7 @@ const SheetContent = ({
         onBlur={keepFocusFromBehind}
         onInteractOutside={(event) => {
           keepOpenOnToast(event)
+          keepOpen(event)
           onInteractOutside?.(event)
         }}
         {...returnFocus}

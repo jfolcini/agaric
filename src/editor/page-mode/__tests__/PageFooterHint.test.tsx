@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { PageFooterHint } from '@/editor/page-mode/PageFooterHint'
@@ -21,6 +21,12 @@ function renderBesideAnEditor() {
 }
 
 describe('PageFooterHint', () => {
+  // A sheet still open gives the focus back a timer turn after it goes, by then in the next test.
+  afterEach(async () => {
+    cleanup()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
   it('shows both halves of the hint as buttons, with no a11y violations', async () => {
     const { container } = render(<PageFooterHint />)
 

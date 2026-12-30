@@ -9,7 +9,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { Underline } from '@/editor/extensions/underline'
 import { parse, serialize } from '@/editor/markdown-serializer'
@@ -1319,6 +1319,90 @@ describe('useRovingEditor integration (renderHook)', () => {
     warnSpy.mockRestore()
     result.current.editor?.destroy()
     unmountHook()
+  })
+
+  // The frame after a mount gives the editor the focus.
+  describe('the frame after mount()', () => {
+    const nextFrame = () =>
+      act(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+
+    async function mounted(cursorPlacement: 'end' | undefined, hadFocus: boolean) {
+      const { result } = await setup()
+      const editor = result.current.editor as Editor
+      document.body.append(editor.view.dom)
+      const button = document.createElement('button')
+      document.body.append(button)
+      onTestFinished(() => {
+        button.remove()
+        editor.destroy()
+      })
+      if (hadFocus) editor.view.focus()
+      const mount = () => act(() => result.current.mount('A', 'text', { cursorPlacement }))
+      const mountOnEquation = () => {
+        const at = { textOffset: 0, bias: 'before', on: { equation: 0 } } as const
+        act(() => result.current.mount('A', '$$\nx + 1\n$$', { cursorPlacement: at }))
+      }
+      return { editor, button, mount, mountOnEquation }
+    }
+
+    for (const cursorPlacement of ['end', undefined] as const) {
+      for (const hadFocus of [true, false]) {
+        const when = `caret ${cursorPlacement ?? 'as it was'}, ${hadFocus ? 'with' : 'without'} the focus before`
+        it(`leaves the focus on a button pressed since: ${when}`, async () => {
+          const { button, mount } = await mounted(cursorPlacement, hadFocus)
+          mount()
+          button.focus()
+          await nextFrame()
+          expect(button).toHaveFocus()
+        })
+
+        it(`takes the focus nothing has: ${when}`, async () => {
+          const { editor, mount } = await mounted(cursorPlacement, hadFocus)
+          mount()
+          ;(document.activeElement as HTMLElement).blur()
+          await nextFrame()
+          expect(editor.view.dom).toHaveFocus()
+        })
+      }
+    }
+
+    it('puts the caret in view on Android, where the editor has the focus already', async () => {
+      const agent = vi.spyOn(navigator, 'userAgent', 'get')
+      agent.mockReturnValue('Mozilla/5.0 (Linux; Android 15)')
+      onTestFinished(() => agent.mockRestore())
+      const { editor, button, mount } = await mounted('end', false)
+      button.focus()
+      const focused = vi.spyOn(editor.view, 'focus')
+      mount()
+      expect(editor.view.dom).toHaveFocus()
+      await nextFrame()
+      expect(focused).toHaveBeenCalledOnce()
+    })
+
+    for (const pressed of [true, false]) {
+      it(`${pressed ? 'leaves a clicked equation closed once a button was' : 'opens a clicked equation with no button'} pressed since`, async () => {
+        const { editor, button, mountOnEquation } = await mounted(undefined, false)
+        const drawn = document.createElement('div')
+        const open = document.createElement('button')
+        open.dataset['mathOpen'] = ''
+        drawn.append(open)
+        const opened = vi.spyOn(open, 'click')
+        vi.spyOn(editor.view, 'nodeDOM').mockReturnValue(drawn)
+        mountOnEquation()
+        if (pressed) button.focus()
+        await nextFrame()
+        await nextFrame()
+        expect(opened).toHaveBeenCalledTimes(pressed ? 0 : 1)
+      })
+    }
+
+    it('takes the focus from the menu row that asked for the mount', async () => {
+      const { editor, button, mount } = await mounted('end', false)
+      button.focus()
+      mount()
+      await nextFrame()
+      expect(editor.view.dom).toHaveFocus()
+    })
   })
 
   // DeleteBlockOpts.cursorPlacement is forwarded to mount(); 'end'
@@ -2986,4 +3070,30 @@ describe('list input rules: typed list and task markers', () => {
       expect(onCheckbox).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('a paste of files', () => {
+  it('leaves the focus in the text, for the keys pressed right after it', async () => {
+    const { result } = renderHook(() => useRovingEditor())
+    await waitFor(() => expect(result.current.editor).not.toBeNull())
+    const { dom } = (result.current.editor as Editor).view
+    const box = document.createElement('div')
+    box.append(dom)
+    document.body.append(box)
+    onTestFinished(() => box.remove())
+    result.current.mount('A', 'one')
+    dom.focus()
+
+    const picture = new DataTransfer()
+    picture.items.add(new File(['x'], 'cat.png', { type: 'image/png' }))
+    const paste = new ClipboardEvent('paste', {
+      clipboardData: picture,
+      bubbles: true,
+      cancelable: true,
+    })
+    dom.dispatchEvent(paste)
+
+    expect(dom).toHaveFocus()
+    expect(paste.defaultPrevented).toBe(true)
+  })
 })
