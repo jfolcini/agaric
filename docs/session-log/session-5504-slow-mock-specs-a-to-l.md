@@ -22,6 +22,6 @@ What each does now:
 
 Every changed test was seen red on a fault planted for it, and passed 60 of 60 with the processor busy.
 
-A cost all tests shared: `vite preview` compressed each file for a browser on the same machine. The e2e build's preview sends them whole. It halves the server's processor time; the time a run takes changes by less than the spread between runs.
+The e2e build's preview compressed each file for a browser on the same machine. #8108 turned that off at the same time; it halves the server's processor time.
 
 Trap: a block's caret is kept clear of the toolbar twice, by `useScrollIntoViewOnFocus` and by `CARET_PROPS`. Take one away and nothing shows, so a planted fault has to take both.

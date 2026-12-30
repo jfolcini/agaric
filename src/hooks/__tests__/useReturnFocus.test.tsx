@@ -41,7 +41,9 @@ function focusedButton(name: string): HTMLElement {
   return button
 }
 
-const anExit = () => new Promise((resolve) => setTimeout(resolve, 20))
+// happy-dom runs the timers without a delay together, in their order: this one after the closing
+// layer's. One with a delay can come before them on a busy machine.
+const anExit = () => new Promise((resolve) => setTimeout(resolve))
 
 describe('useReturnFocus', () => {
   it('gives the focus back to what had it, though no trigger opened the layer', async () => {

@@ -389,6 +389,9 @@ describe('PageBlockMenu: opening', () => {
       const { $head } = view.editor.state.selection
       return `${$head.parent.textContent}@${$head.parentOffset}`
     }
+    // The menu closes once its row has run, and takes the Escape until then: the dialog over it hides it.
+    const menuGone = () =>
+      waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).toBeNull())
     act(() => void view.editor.commands.setTextSelection(4))
     const at = cursor()
     expect(at).toMatch(/^First@/)
@@ -396,6 +399,7 @@ describe('PageBlockMenu: opening', () => {
     fireEvent.click(await gripOn(view, view.ids[1] as string))
     fireEvent.click(row(t('contextMenu.insertEmoji')))
     expect(cursor()).toBe('Second@6')
+    await menuGone()
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
@@ -404,8 +408,7 @@ describe('PageBlockMenu: opening', () => {
     fireEvent.click(await gripOn(view, view.ids[0] as string))
     fireEvent.click(row(t('contextMenu.insertEmoji')))
     expect(cursor()).toBe(at)
-    // The menu closes once its row has run, and takes the Escape until then.
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await menuGone()
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 

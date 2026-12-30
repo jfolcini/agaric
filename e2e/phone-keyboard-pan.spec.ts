@@ -25,6 +25,7 @@ const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 
 const LINES = 23
 const KEYBOARD = 320
+const lines = Array.from({ length: LINES }, (_line, i): [number, string] => [0, `line ${i + 1}`])
 /** Text that wraps the last line onto three more. */
 const WRAPPING = ' and on,'.repeat(16)
 
@@ -36,7 +37,7 @@ async function swipeDown(page: Page, cdp: CDPSession): Promise<void> {
   for (let i = 1; i <= steps; i++) {
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
-      touchPoints: [{ x, y: 150 + (250 * i) / steps }],
+      touchPoints: [{ x, y: 150 + (340 * i) / steps }],
     })
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
@@ -66,22 +67,21 @@ function settled(page: Page): Promise<{ offsetTop: number; scrollTop: number }> 
   )
 }
 
-test.describe('a long page with the keyboard up (#6790) @mobile @editor @journal', () => {
+test.describe('a long page with the keyboard up (#6790) @mobile @editor', () => {
   test.use(pixel7)
 
   test('the caret stays above the keyboard, and one scroll reaches the header', async ({
     page,
   }) => {
     await waitForBoot(page)
-    await focusBlock(page, 0)
-    const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
-    await page.keyboard.press('ControlOrMeta+a')
-    await page.keyboard.type('line 1')
-    for (let i = 2; i <= LINES; i++) {
-      await page.keyboard.press('End')
-      await page.keyboard.press('Enter')
-      await page.keyboard.type(`line ${i}`)
-    }
+    const { ids } = await seedPage(page, 'Long page', lines.slice(0, -1))
+    await openPageMobile(page, 'Long page')
+    const last = ids.at(-1) as string
+    await page.locator(`[data-block-id="${last}"]`).first().scrollIntoViewIfNeeded()
+    const editor = await focusBlockById(page, last)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(`line ${LINES}`)
     await expect(editor).toHaveText(`line ${LINES}`)
 
     const { width, height } = pixel7.viewport
@@ -97,10 +97,15 @@ test.describe('a long page with the keyboard up (#6790) @mobile @editor @journal
     expect(typed.caret, 'caret bottom vs the toolbar top').toBeLessThanOrEqual(typed.toolbar)
 
     const cdp = await page.context().newCDPSession(page)
-    for (let i = 0; i < 4; i++) {
+    // Up to the top, which takes a swipe or two more on a busy machine, then once on past it.
+    let at = await settled(page)
+    for (let i = 0; i < 6 && at.scrollTop > 0; i++) {
       await swipeDown(page, cdp)
-      expect((await settled(page)).offsetTop, 'the screen never pans').toBe(0)
+      at = await settled(page)
+      expect(at.offsetTop, 'the screen never pans').toBe(0)
     }
+    expect(at.scrollTop, 'the swipes reach the top').toBe(0)
+    await swipeDown(page, cdp)
     expect(await settled(page)).toEqual({ offsetTop: 0, scrollTop: 0 })
 
     const header = await page.locator('header').first().boundingBox()
@@ -130,7 +135,6 @@ test.describe('the chips of the task being edited, with the keyboard up @mobile 
   const { width, height } = pixel7.viewport
   const keyboardUp = () => ({ width, height: height - KEYBOARD })
   const DUE = '2026-12-25'
-  const lines = Array.from({ length: LINES }, (_line, i): [number, string] => [0, `line ${i + 1}`])
 
   test('stay above the toolbar in block mode', async ({ page }) => {
     await waitForBoot(page)

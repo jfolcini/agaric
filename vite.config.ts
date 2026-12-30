@@ -25,38 +25,27 @@ import { VENDOR_CHUNK_GROUPS } from './scripts/vendor-chunk-groups.ts'
 // preview` / releases are untouched, and the spec stays byte-for-byte
 // unchanged (its asserted behaviour — worker/API version match, real raster —
 // is what we want to verify against the prod build).
-function e2ePdfjsPreviewAsset(): Plugin {
+//
+// It also serves every file uncompressed: a test starts the app on an empty
+// cache, and the server would compress every file again for each test.
+function e2ePreview(): Plugin {
   const URL_PATH = '/node_modules/pdfjs-dist/build/pdf.min.mjs'
   const realFile = path.resolve(
     realpathSync(path.resolve(import.meta.dirname, 'node_modules')),
     'pdfjs-dist/build/pdf.min.mjs',
   )
   return {
-    name: 'e2e-pdfjs-preview-asset',
+    name: 'e2e-preview',
     apply: 'serve',
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
+        delete req.headers['accept-encoding']
         // Ignore any query string (`?import`, cache-busters) when matching.
         if (req.url && req.url.split('?')[0] === URL_PATH) {
           res.setHeader('Content-Type', 'text/javascript')
           createReadStream(realFile).pipe(res)
           return
         }
-        next()
-      })
-    },
-  }
-}
-
-// Every e2e test loads the app afresh from this machine, where compressing it
-// costs more than sending it whole.
-function e2eUncompressedPreview(): Plugin {
-  return {
-    name: 'e2e-uncompressed-preview',
-    apply: 'serve',
-    configurePreviewServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        delete req.headers['accept-encoding']
         next()
       })
     },
@@ -88,8 +77,8 @@ function katexWoff2Only(): Plugin {
 // `dist/` is gitignored, so the artefact never ships to the repo.
 const analyze = process.env['ANALYZE'] === '1'
 
-// #1458: set by `npm run build:e2e` / `preview:e2e`. Wires the two
-// preview middlewares above. Never set for normal builds/releases.
+// #1458: set by `npm run build:e2e` / `preview:e2e`. Wires the preview
+// middleware above. Never set for normal builds/releases.
 const e2e = !!process.env['VITE_E2E']
 
 // React Compiler (#887) — full-tree auto-memoization. The tree is NOT
@@ -134,7 +123,7 @@ export default defineConfig({
       : []),
     tailwindcss(),
     katexWoff2Only(),
-    ...(e2e ? [e2ePdfjsPreviewAsset(), e2eUncompressedPreview()] : []),
+    ...(e2e ? [e2ePreview()] : []),
     ...(analyze
       ? [
           visualizer({

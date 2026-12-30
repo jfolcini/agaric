@@ -9,8 +9,9 @@ import {
   navigateToView,
   openSettingsTab,
   pairOnePeer,
-  syncButton,
+  pauseClock,
   streamSyncProgress,
+  syncButton,
   syncChannelCount,
   syncTooltipLines,
   test,
@@ -93,7 +94,7 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
 
   await expect(button).toHaveAccessibleName('Sync')
   await expect(state).toHaveAttribute('data-sync-state', 'idle')
@@ -160,7 +161,7 @@ test('a pressed Sync says "Sync complete" only once its session finished @sync',
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   await keepSyncChannels(page)
@@ -203,7 +204,7 @@ test('a failure answers the press it ended; a background one shows on the button
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   await keepSyncChannels(page)
@@ -255,7 +256,7 @@ test('a press on a device already syncing says so, and not that it failed @sync'
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   await answerStartSyncInProgress(page)
@@ -289,7 +290,7 @@ test('a press on a device that is not on this network says so by name, and stops
   await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
     'Paired Device',
   )
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
   const button = syncButton(page)
   const toasts = page.locator('[data-sonner-toast]')
   const notFound = toasts.getByText('Paired Device was not found on this network', { exact: true })
@@ -359,8 +360,7 @@ test.describe('a phone shows the sync dot on its drawer button (#6870) @sync @mo
     await expect(dot).toHaveCount(0)
 
     await pairOnePeer(page)
-    // The next scheduled sync, a minute after the last, loads the peer into
-    // the store the dot reads.
+    // The next sync the app starts by itself loads the peer into the store the dot reads.
     await page.clock.fastForward('01:05')
     await expect(dot).toHaveAttribute('data-sync-state', 'idle')
     await expect(dot).toContainClass('bg-sync-idle')

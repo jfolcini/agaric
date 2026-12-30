@@ -1232,7 +1232,7 @@ export function PaletteBody({
           </>
         )}
       </CommandList>
-      {query !== '' && query === debouncedQuery && !loading && mobileEscalation}
+      {query !== '' && upToDate && mobileEscalation}
       {/* The footer surfaces the open / new-tab / close keyboard chips: not on a phone's search
           sheet, and only where there is a keyboard to press them (`useKeyboardHints`). */}
       {mode === 'search' && !linkMode && !phoneLayout && keyboardHints && (

@@ -1,5 +1,6 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   expectViewLoaded,
@@ -27,6 +28,9 @@ import {
  *     QN_1: contains [[PAGE_GETTING_STARTED]] backlink
  *     QN_2: contains *italic* text
  */
+
+const editorOf = (page: Page, blockId: string) =>
+  page.locator(`[data-testid="block-editor"][data-block-id="${blockId}"] [contenteditable="true"]`)
 
 /**
  * `locator.textContent()` is typed `string | null` — null when the element is
@@ -119,52 +123,22 @@ test.describe('Block navigation @editor', () => {
   test('Arrow Down at end moves to next block', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
-    // Focus the first block
     await focusBlock(page, 0)
-
-    // Get text of first block for comparison later
-    const firstBlockText = await page
-      .locator('[data-testid="block-editor"] [contenteditable="true"]')
-      .textContent()
-
-    // Move to end and press ArrowDown to navigate to next block
-    await page.keyboard.press('End')
+    await page.keyboard.press('Control+End')
     await page.keyboard.press('ArrowDown')
 
-    // Wait for the editor to appear on the second block
-    const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
-    await expect(editor).toBeVisible()
-
-    // The editor content should be different from the first block
-    const newText = await editor.textContent()
-    expect(newText).not.toBe(firstBlockText)
+    await expect(editorOf(page, SEED_IDS.BLOCK_GS_2)).toBeFocused()
   })
 
   test('Arrow Up at start moves to previous block', async ({ page }) => {
     // Use Quick Notes page (2 blocks with simpler content)
     await openPage(page, 'Quick Notes')
 
-    // Click the second block directly (skip the editor.focus() from focusBlock helper)
-    await page.locator('[data-testid="block-static"]').nth(1).click()
-    const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
-    await expect(editor).toBeVisible()
-    const secondBlockId = await page
-      .locator('[data-testid="block-editor"]')
-      .getAttribute('data-block-id')
+    await focusBlock(page, 1)
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('ArrowUp')
 
-    // Ensure editor is focused and interactive (React keydown listener attached)
-    await editor.focus()
-    await expect(editor).toBeFocused()
-
-    // Navigate to previous block via Home+ArrowUp
-    // Retry until the React useEffect keydown handler is ready
-    await expect(async () => {
-      await page.keyboard.press('Home')
-      await page.keyboard.press('ArrowUp')
-      await expect(
-        page.locator(`[data-testid="block-editor"]:not([data-block-id="${secondBlockId}"])`),
-      ).toBeVisible({ timeout: 1000 })
-    }).toPass({ timeout: 5000 })
+    await expect(editorOf(page, SEED_IDS.BLOCK_QN_1)).toBeFocused()
   })
 })
 

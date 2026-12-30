@@ -1,7 +1,8 @@
 /**
  * The drag-to-reorder setup the sidebar's bookmarks and the tab strip share: a
  * dnd-kit sortable list moved by the pointer, or by Space, arrows, Space. The
- * query board's cards take the pointer half and the announcements.
+ * query board's cards take the pointer half and the announcements, the block tree
+ * the pointer half.
  */
 
 import {
@@ -12,6 +13,7 @@ import {
   KeyboardSensor,
   type KeyboardSensorOptions,
   PointerSensor,
+  type PointerSensorProps,
   type ScreenReaderInstructions,
   TouchSensor,
   type UniqueIdentifier,
@@ -20,6 +22,8 @@ import {
 } from '@dnd-kit/core'
 import { hasSortableData } from '@dnd-kit/sortable'
 import type { TFunction } from 'i18next'
+import { useMemo } from 'react'
+import { flushSync } from 'react-dom'
 
 import { useIsTouch } from '@/hooks/useIsTouch'
 import {
@@ -72,13 +76,26 @@ const KEYBOARD_SENSOR_OPTIONS: KeyboardSensorOptions = {
 }
 
 /**
- * The block tree's pointer sensor (`use-block-dnd.ts`): on a coarse pointer
- * the drag waits for the long-press hold, so a swipe still scrolls; on a fine
+ * `Sensor`, whose drag is rendered the moment it starts. dnd-kit tells of a drag's end only if the
+ * start has rendered: let go before that, it told of a start alone, and the view dragged on.
+ */
+function rendersItsStart<T extends typeof PointerSensor | typeof TouchSensor>(Sensor: T): T {
+  return class extends (Sensor as new (...args: any[]) => PointerSensor) {
+    constructor(props: PointerSensorProps) {
+      const onStart: PointerSensorProps['onStart'] = (at) => flushSync(() => props.onStart(at))
+      super({ ...props, onStart })
+    }
+  } as unknown as T
+}
+
+/**
+ * On a coarse pointer the drag waits for the long-press hold, so a swipe still scrolls; on a fine
  * one it waits for 8px of travel, so a click still activates the item.
  */
 export function usePointerDragSensor() {
   const isTouch = useIsTouch()
-  return useSensor(isTouch ? TouchSensor : PointerSensor, {
+  const sensor = useMemo(() => rendersItsStart(isTouch ? TouchSensor : PointerSensor), [isTouch])
+  return useSensor(sensor, {
     activationConstraint: isTouch
       ? { delay: LONG_PRESS_DELAY, tolerance: LONG_PRESS_MOVE_THRESHOLD }
       : { distance: MOUSE_DRAG_ACTIVATION_DISTANCE },

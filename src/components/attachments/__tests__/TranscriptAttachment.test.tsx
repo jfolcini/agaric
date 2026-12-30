@@ -52,6 +52,7 @@ const props = {
   onImageAlignmentChange: vi.fn(),
   onImageCaptionChange: vi.fn(),
   onLightboxOpen: vi.fn(),
+  onImageUrlChange: vi.fn(),
   onPdfOpen: vi.fn(),
 }
 

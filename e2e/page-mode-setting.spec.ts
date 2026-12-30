@@ -8,7 +8,6 @@
 
 import { devices, type Page } from '@playwright/test'
 
-import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   axeViolations,
   expect,
@@ -19,38 +18,9 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { seedPage } from './page-mode'
 
-const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
-
-interface MockWindow {
-  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> }
-}
-
-/** A page titled `title` holding `texts`, top-level; resolves the blocks' ids. */
-function seedPage(page: Page, title: string, texts: readonly string[]): Promise<string[]> {
-  return page.evaluate(
-    async ({ title: t, texts: rows, scope }) => {
-      const call = (cmd: string, args: Record<string, unknown>) =>
-        (window as unknown as MockWindow).__TAURI_INTERNALS__.invoke(cmd, args)
-      const pageId = (await call('create_page_in_space', {
-        parentId: null,
-        content: t,
-        spaceId: scope.space_id,
-      })) as string
-      const { blocks } = (await call('create_blocks_batch', {
-        specs: rows.map((content) => ({
-          blockType: 'content',
-          content,
-          parentId: pageId,
-          position: null,
-        })),
-      })) as { blocks: Array<{ id: string }> }
-      return blocks.map((b) => b.id)
-    },
-    { title, texts, scope: SCOPE },
-  )
-}
 
 async function openViaPalette(page: Page, title: string): Promise<void> {
   await page.keyboard.press('Escape')
@@ -79,7 +49,10 @@ test.describe('page mode’s setting and switch (#5691) @editor @pages @settings
   })
 
   test('Edit pages as: Page opens pages in page mode, and the row passes axe', async ({ page }) => {
-    await seedPage(page, 'By the setting', ['alpha', 'beta'])
+    await seedPage(page, 'By the setting', [
+      [0, 'alpha'],
+      [0, 'beta'],
+    ])
     await chooseInSettings(page, 'Page')
     expect(await axeViolations(page, '[data-testid="edit-mode-select"]')).toEqual([])
     expect(await axeViolations(page, 'main')).toEqual([])
@@ -96,8 +69,8 @@ test.describe('page mode’s setting and switch (#5691) @editor @pages @settings
   })
 
   test('the switch and Ctrl+Shift+M change only the page on screen', async ({ page }) => {
-    await seedPage(page, 'Switched here', ['alpha'])
-    await seedPage(page, 'Not switched', ['beta'])
+    await seedPage(page, 'Switched here', [[0, 'alpha']])
+    await seedPage(page, 'Not switched', [[0, 'beta']])
     await openViaPalette(page, 'Switched here')
     // How the selected item looks, read off Blocks while it is the selected one.
     const selectedLook = await modeSwitch(page, 'Blocks').evaluate(
@@ -124,16 +97,18 @@ test.describe('page mode’s setting and switch (#5691) @editor @pages @settings
   test('a page over the block cap keeps block mode, the switch saying why, even with the setting on Page', async ({
     page,
   }) => {
+    await page.addInitScript(() => Object.assign(window, { __pageModeBlockCap: 5 }))
+    await waitForBoot(page)
     await seedPage(
       page,
       'Over the cap',
-      Array.from({ length: 5001 }, (_, i) => `block ${i}`),
+      Array.from({ length: 6 }, (_, i) => [0, `block ${i}`] as const),
     )
     await chooseInSettings(page, 'Page')
 
     await openViaPalette(page, 'Over the cap')
 
-    const why = 'Page mode opens pages of up to 5000 blocks; this one has 5001.'
+    const why = 'Page mode opens pages of up to 5 blocks; this one has 6.'
     await expect(page.locator('[data-testid="block-static"]').first()).toBeVisible()
     await expect(page.locator(EDITOR)).toHaveCount(0)
     const pageRadio = modeSwitch(page, 'Page')
@@ -166,7 +141,7 @@ test.describe('on a phone (#5691) @editor @pages @settings @mobile', () => {
   }) => {
     await page.addInitScript(() => localStorage.setItem('agaric-edit-mode', 'page'))
     await waitForBoot(page)
-    await seedPage(page, 'On a phone', ['alpha'])
+    await seedPage(page, 'On a phone', [[0, 'alpha']])
 
     await openPageMobile(page, 'On a phone')
 

@@ -199,7 +199,9 @@ test.describe('wrapped list lines hang under the text @editor @pages', () => {
       const embeds = page.locator(view).getByTestId('embed-tree')
       await expect(embeds).toHaveCount(embedded.length)
       for (const [at, i] of embedded.entries()) {
-        const { name, text } = CASES[i] as (typeof CASES)[number]
+        const { name, style, text } = CASES[i] as (typeof CASES)[number]
+        // The style comes after the words, and makes their room.
+        await expect(embeds.nth(at).locator('.list-marker')).toHaveCount(style === null ? 0 : 1)
         const words = embeds.nth(at).locator('[dir="auto"]').first()
         await expectHangs(words, `${name}, embedded, ${mode}`, text)
       }

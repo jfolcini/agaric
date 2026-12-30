@@ -2,6 +2,7 @@ import {
   activeAlertDialog,
   activeDialog,
   activePopover,
+  answerPairing,
   clearConsoleErrors,
   emitMockEvent,
   expect,
@@ -9,6 +10,7 @@ import {
   installIpcRecorder,
   ipc,
   pairOnePeer,
+  pauseClock,
   readClipboard,
   test,
   waitForBoot,
@@ -195,7 +197,7 @@ test.describe('Sync pairing flows @sync', () => {
   }) => {
     // On a paused clock the mock's other device answers only when `runFor` says so.
     const dialog = await openPairNewDevice(page, () => page.clock.install())
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await chooseJoinerRole(dialog)
     // Install AFTER boot — `installIpcRecorder` wraps
     // `window.__TAURI_INTERNALS__.invoke`, which the mock only installs
@@ -284,7 +286,7 @@ test.describe('Sync pairing flows @sync', () => {
   test('a wait nothing answers says what to try once it outlasts the dial', async ({ page }) => {
     const dialog = await openPairNewDevice(page, () => page.clock.install())
     // An installed clock still runs in real time; paused, the countdown moves only by `runFor`.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await chooseJoinerRole(dialog)
     await page.evaluate(() => {
       const internals = (
@@ -399,7 +401,7 @@ test.describe('Sync pairing flows @sync', () => {
     await expect(wordInputs.first()).toHaveValue('alpha')
 
     // An installed clock still runs in real time; paused, the countdown moves only by `runFor`.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
     await expect(dialog.getByTestId('pairing-waiting-state')).toBeVisible()
     await page.clock.runFor(21_000)
@@ -439,7 +441,7 @@ test.describe('Sync pairing flows @sync', () => {
 
   test('Cancel while waiting closes the dialog', async ({ page }) => {
     const dialog = await openPairNewDevice(page, () => page.clock.install())
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await chooseJoinerRole(dialog)
     await fillPassphrase(dialog, ['alpha', 'bravo', 'charlie', 'delta'])
     await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
@@ -692,6 +694,7 @@ test.describe('Sync pairing flows @sync', () => {
         passphrase: 'alpha bravo charlie delta',
         scannedPeer: null,
       })
+      await answerPairing(page)
       const peers = () =>
         ipc<{ peer_id: string; device_name: string | null }[]>(page, 'list_peer_refs', undefined)
       await expect.poll(async () => (await peers()).length).toBe(2)
@@ -747,7 +750,7 @@ test.describe('Sync pairing flows @sync', () => {
       await pairOnePeer(page)
       // The error clears itself after 10 s; on a paused clock only Dismiss can clear it.
       await page.clock.install()
-      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+      await pauseClock(page)
       await page.evaluate(() => {
         ;(
           window as unknown as { __injectMockError: (cmd: string, msg: string) => void }

@@ -57,9 +57,11 @@ test.describe('Open external link in editor (#924) @editor', () => {
     await installIpcRecorder(page)
     await link.click()
 
-    // Give any erroneous open a moment to fire, then assert none did.
-    await page.waitForTimeout(400)
-    expect((await getInvokeCalls(page, 'plugin:opener|open_url')).length).toBe(0)
+    // The opener loads before it is called: a Ctrl+Click after it is the only call.
+    await link.click({ modifiers: ['Control'] })
+    const opened = () => getInvokeCalls(page, 'plugin:opener|open_url')
+    await expect.poll(async () => (await opened()).length).toBeGreaterThan(0)
+    expect(await opened()).toHaveLength(1)
   })
 
   test('the ↗ after a static link never wraps onto a line of its own', async ({ page }) => {
