@@ -468,11 +468,13 @@ fn free_of(text: &str, line_ids: &[Option<String>]) -> (String, Vec<Option<Strin
 /// lines from the newest text cannot make an older text the base by being
 /// shorter, which would undo the deletes and add the kept lines again; and a
 /// stale save that only deletes keeps the older base, so a block Agaric added
-/// since is kept, not read as deleted. A line the file has with more words in
-/// it ([`grows_into`]) is not lost: against an older text without the line, it
-/// would turn up twice. Blank lines are left out: every text shares them, so
-/// they would make a file's line that only the newest text holds tie with an
-/// older text's.
+/// since is kept, not read as deleted. A line of the newest text that the file
+/// has with more words in it ([`grows_into`]) is not lost: against an older
+/// text without the line, it would turn up twice. A line only an older text
+/// holds is, or a line typed in two goes and then corrected outside would be
+/// read as a change of its first half. Blank lines are left out: every text
+/// shares them, so they would make a file's line that only the newest text
+/// holds tie with an older text's.
 fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
     fn content(text: &str) -> Vec<&str> {
         text.split('\n')
@@ -480,6 +482,7 @@ fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
             .collect()
     }
     let lines = content(text);
+    let newest = content(&shadows.last()?.text);
     shadows.iter().rev().min_by_key(|shadow| {
         let written = content(&shadow.text);
         let (kept, explained): (HashSet<usize>, HashSet<usize>) =
@@ -490,10 +493,10 @@ fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
         let unexplained = new.len();
         let mut lost = 0;
         for old in (0..written.len()).filter(|i| !kept.contains(i)) {
-            match new
-                .iter()
-                .position(|&line| grows_into(written[old], lines[line]))
-            {
+            let grown = |&line: &usize| {
+                newest.contains(&written[old]) && grows_into(written[old], lines[line])
+            };
+            match new.iter().position(grown) {
                 Some(at) => drop(new.remove(at)),
                 None => lost += 1,
             }
