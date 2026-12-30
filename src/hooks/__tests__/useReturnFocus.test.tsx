@@ -170,6 +170,15 @@ describe('useReturnFocus', () => {
       expect(editor.view.dom).toHaveFocus()
     })
 
+    it('keeps nothing from an editor that has the focus again as the layer closes', () => {
+      const editor = focusedEditor()
+      const remembered = rememberFocus()
+      onTestFinished(remembered.dropTyped)
+      remembered.keepTyped()
+      // Not cancelled: the editor hears it.
+      expect(fireEvent.keyDown(editor.view.dom, { key: 'x' })).toBe(true)
+    })
+
     it('keeps it too for a layer opened from another one', async () => {
       const editor = focusedEditor()
       const first = render(<Layer open />)

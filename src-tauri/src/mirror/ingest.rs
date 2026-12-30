@@ -497,7 +497,9 @@ fn closest<'a>(shadows: &'a [Shadow], text: &str) -> Option<&'a Shadow> {
                 newest.contains(&written[old]) && grows_into(written[old], lines[line])
             };
             match new.iter().position(grown) {
-                Some(at) => drop(new.remove(at)),
+                Some(at) => {
+                    new.remove(at);
+                }
                 None => lost += 1,
             }
         }

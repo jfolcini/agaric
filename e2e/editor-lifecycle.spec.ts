@@ -274,7 +274,7 @@ test.describe('Editor lifecycle @editor @mobile @journal @pages', () => {
     const block = page.locator('[data-testid="sortable-block"]').filter({ hasText: 'Delete me' })
     await deleteBlockViaContextMenu(page, block)
 
-    // The block, not its text: the message with Undo names it, and stays while the mouse is on it.
+    // The toast names the block for as long as it is up, so look for the block itself.
     await expect(block).toHaveCount(0)
   })
 

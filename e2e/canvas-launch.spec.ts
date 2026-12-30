@@ -9,6 +9,7 @@ import {
   openPage,
   openPageMobile,
   reopenPage,
+  seedSearchBlocks,
   settleBackend,
   test,
   waitForBoot,
@@ -212,17 +213,33 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     expect(await overlaps(page)).toBe(0)
   })
 
-  test('leaves room for a heading, a task’s marks and the count of its nested blocks', async ({
-    page,
-  }) => {
-    test.slow()
-    const words =
-      'Plan the beds before the frost comes back and buy the seeds that sold out so early last year '
-    const long = (letters: number): string => words.repeat(5).slice(0, letters)
-    const tall: Array<{ content: string; task?: 'due' | 'all'; nested?: true }> = [
+  interface Tall {
+    content: string
+    task?: 'due' | 'all'
+    nested?: true
+  }
+
+  const long = (letters: number): string =>
+    'Plan the beds before the frost comes back and buy the seeds that sold out so early last year '
+      .repeat(5)
+      .slice(0, letters)
+
+  test('leaves room for a heading, and for words that do not fit a line', async ({ page }) => {
+    await expectRoomFor(page, [
       { content: `# ${long(100)}` },
       { content: `## ${long(100)}` },
       { content: `### ${long(140)}` },
+      {
+        content:
+          'Donaudampfschifffahrtsgesellschaft und die Weihnachtsbaumverkaufsstelle in Oberammergau '.repeat(
+            3,
+          ),
+      },
+    ])
+  })
+
+  test('leaves room for a task’s marks and the count of its nested blocks', async ({ page }) => {
+    await expectRoomFor(page, [
       { content: long(85), task: 'due', nested: true },
       {
         content: Array.from({ length: 12 }, (_, i) => `Line ${i}`).join('\n'),
@@ -230,43 +247,42 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
         nested: true,
       },
       { content: long(350), task: 'all', nested: true },
-      {
-        content:
-          'Donaudampfschifffahrtsgesellschaft und die Weihnachtsbaumverkaufsstelle in Oberammergau '.repeat(
-            3,
-          ),
-      },
-    ]
-    for (const [i, { content, task, nested }] of tall.entries()) {
+    ])
+  })
+
+  /** Each block, on a page of its own above four short ones, ends before the card below it. */
+  async function expectRoomFor(page: Page, tall: Tall[]): Promise<void> {
+    const pages: string[] = []
+    for (const i of tall.keys())
+      pages.push(
+        await ipc<string>(page, 'create_page_in_space', {
+          parentId: null,
+          content: `Tall ${i}`,
+          spaceId: SEED_IDS.SPACE_PERSONAL,
+        }),
+      )
+    const SHORT = Array.from({ length: 4 }, (_, k) => `Short ${k}`)
+    const ids = await seedSearchBlocks(
+      page,
+      tall.flatMap(({ content, task }, i) => [
+        {
+          content,
+          parentId: pages[i] ?? '',
+          ...(task && { todo: 'TODO', due: '2020-01-02' }),
+          ...(task === 'all' && { priority: '1', scheduled: '2020-01-01' }),
+        },
+        ...SHORT.map((text) => ({ content: text, parentId: pages[i] ?? '' })),
+      ]),
+    )
+    await seedSearchBlocks(
+      page,
+      tall.flatMap(({ nested }, i) =>
+        nested ? [{ content: 'Nested', parentId: ids[i * (1 + SHORT.length)] ?? '' }] : [],
+      ),
+    )
+
+    for (const [i, { content }] of tall.entries()) {
       const title = `Tall ${i}`
-      const pageId = await ipc<string>(page, 'create_page_in_space', {
-        parentId: null,
-        content: title,
-        spaceId: SEED_IDS.SPACE_PERSONAL,
-      })
-      const add = async (text: string, parentId: string): Promise<string> => {
-        const { id } = await ipc<{ id: string }>(page, 'create_block', {
-          blockType: 'content',
-          content: text,
-          parentId,
-          index: null,
-          scope: SCOPE,
-          blockId: null,
-        })
-        return id
-      }
-      const first = await add(content, pageId)
-      if (nested) await add('Nested', first)
-      if (task) {
-        await ipc(page, 'set_todo_state', { blockId: first, state: 'TODO' })
-        await ipc(page, 'set_due_date', { blockId: first, date: '2020-01-02' })
-      }
-      if (task === 'all') {
-        await ipc(page, 'set_priority', { blockId: first, level: '1' })
-        await ipc(page, 'set_scheduled_date', { blockId: first, date: '2020-01-01' })
-      }
-      for (let k = 0; k < 4; k++) await add(`Short ${k}`, pageId)
-      await settleBackend(page)
       await openPage(page, title)
       await setCanvas(page, true)
       await expect(cards(page)).toHaveCount(5)
@@ -280,7 +296,7 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
       expect(below.x).toBeCloseTo(above.x)
       expect(below.y, content).toBeGreaterThan(above.y + above.height)
     }
-  })
+  }
 
   test('Ctrl+Z un-converts the page, which then opens as blocks', async ({ page }) => {
     const { pageId, alpha, beta } = await seedPage(page)
