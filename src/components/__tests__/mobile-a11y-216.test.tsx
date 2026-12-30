@@ -130,7 +130,7 @@ describe('#216 A — keyboard-aware add-property picker', () => {
       />,
     )
     expect(document.querySelector('[data-slot="sheet-content"]')).toBeNull()
-    expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+    expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
   })
 
   it('renders the picker in a bottom Sheet on a phone', () => {
@@ -148,7 +148,7 @@ describe('#216 A — keyboard-aware add-property picker', () => {
       'data-slot',
       'sheet-content',
     )
-    expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+    expect(screen.getByLabelText('Find or create a property')).toBeInTheDocument()
   })
 })
 

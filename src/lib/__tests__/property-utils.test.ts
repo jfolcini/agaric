@@ -96,12 +96,12 @@ describe('selectOptionsJson', () => {
 describe('valueTypeLabel (#6741)', () => {
   it('names a list by its item type and marks it', () => {
     expect(valueTypeLabel({ value_type: 'select', multiple: true }, t)).toBe(
-      t('properties.severalValuesType', { type: 'select' }),
+      t('properties.severalValuesType', { type: 'choice' }),
     )
   })
 
   it('names a key that holds one value by its type alone', () => {
-    expect(valueTypeLabel({ value_type: 'select' }, t)).toBe('select')
+    expect(valueTypeLabel({ value_type: 'select' }, t)).toBe('choice')
     expect(valueTypeLabel({ value_type: 'number', multiple: false }, t)).toBe('number')
   })
 })
