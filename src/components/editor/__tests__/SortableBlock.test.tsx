@@ -213,7 +213,7 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
 // listAttachments — the badge count now flows from BatchAttachmentsProvider
 // (`useBatchAttachments()?.getCount(blockId)`). Tests render SortableBlock
 // without a provider, so attachmentCount falls back to 0 (no paperclip).
-const mockSetProperty = vi.fn().mockResolvedValue({})
+const mockSetProperty = vi.fn().mockResolvedValue({ op_refs: [] })
 // `usePropertyDefForEdit` now calls `getPropertyDef(key)`
 // which returns the row directly (or null) instead of paging the entire
 // vocabulary. The previous `pageOf([def])` / `pageOf([])` envelope helper
@@ -229,23 +229,13 @@ const mockGetProperties = vi.fn().mockResolvedValue([])
 // `delete_property`: an all-null `set_property` is only a legal "clear" for the
 // four reserved keys (`validate_set_property`, agaric-store/src/op.rs), so a
 // user-defined key has to be deleted.
-const mockDeleteProperty = vi.fn().mockResolvedValue({})
-// The swipe-delete toast's Undo op-log probing (depth computation,
-// reversed-ref verification, mis-undo rollback) moved into the undo store's
-// `undoDeleteOf` action (see `src/stores/__tests__/undo.test.ts`); SortableBlock
-// now just delegates to it, so it no longer needs `listPageHistory` /
-// `redoPageOp` mocked here. `loadPageSubtree` is still needed
-// for the `PageBlockStoreProvider` mount below.
-const mockLoadPageSubtree = vi.fn().mockResolvedValue({ blocks: [] })
+const mockDeleteProperty = vi.fn().mockResolvedValue({ op_refs: [] })
 // The real (unmocked) `BlockPropertyEditor` rendered inside
 // `SortableBlock` now calls `commands.setProperty` from `@/lib/bindings`
 // directly instead of the hand-written wrapper. Route the same spy through
 // the bindings surface, wrapped in the `{status:'ok', data}` envelope.
 // Same for `usePropertyDefForEdit` (also rendered for real
 // here), which now calls `commands.getPropertyDef` / `commands.listAllPagesInSpace`.
-// `page-blocks`' `load()` moved to
-// `commands.loadPageSubtree` the same way; its wire args are
-// `(rootBlockId, scope)`.
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -263,8 +253,6 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       listReferenceClasses: () => Promise.resolve({ status: 'ok', data: [] }),
       listAllPagesInSpace: (...args: unknown[]) =>
         mockListAllPages(...args).then((data: unknown) => ({ status: 'ok', data })),
-      loadPageSubtree: (...args: unknown[]) =>
-        mockLoadPageSubtree(...args).then((data: unknown) => ({ status: 'ok', data })),
       // The chips read the space's definitions to mark a value that doesn't fit.
       listPropertyDefs: () =>
         Promise.resolve({
@@ -286,7 +274,7 @@ vi.mock('sonner', () => ({
 // "Block deleted — Undo" toast without reaching the (intentionally partial)
 // sonner mock above. `vi.hoisted` keeps the spies available to the hoisted
 // `vi.mock` factories below.
-const { mockNotify, mockPerformActivePageUndo } = vi.hoisted(() => {
+const { mockNotify } = vi.hoisted(() => {
   const notifyFn = Object.assign(vi.fn(), {
     success: vi.fn(),
     error: vi.fn(),
@@ -298,21 +286,14 @@ const { mockNotify, mockPerformActivePageUndo } = vi.hoisted(() => {
     custom: vi.fn(),
     dismiss: vi.fn(),
     retry: vi.fn(),
+    undo: vi.fn(),
   })
   return {
     mockNotify: notifyFn,
-    mockPerformActivePageUndo: vi.fn(() => Promise.resolve(true)),
   }
 })
 vi.mock('@/lib/notify', () => ({
   notify: mockNotify,
-}))
-
-// #927 f7: stub the shared undo helper so the toast's Undo action is
-// observable without standing up the page/tab/undo stores.
-vi.mock('@/hooks/useUndoShortcuts', () => ({
-  performActivePageUndo: () => mockPerformActivePageUndo(),
-  useUndoShortcuts: vi.fn(),
 }))
 
 // Controlled mock for the swipe-actions hook. Default mirrors the
@@ -343,9 +324,7 @@ import { getTodayString } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { useBlockStore } from '@/stores/blocks'
-import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
-import { useUndoStore } from '@/stores/undo'
 
 // Create a minimal mock sortable return value
 function makeSortable() {
@@ -3160,7 +3139,7 @@ describe('SortableBlock property chip click-to-edit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUseSortable.mockReturnValue(makeSortable())
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
   })
 
   it('clicking a property chip shows edit input', async () => {
@@ -3411,7 +3390,7 @@ describe('SortableBlock inline chip typed-column wiring (#3275)', () => {
     // Definitions are per space; the block is in the active one.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     mockUseSortable.mockReturnValue(makeSortable())
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
   })
 
   afterEach(() => {
@@ -3855,7 +3834,7 @@ describe('SortableBlock property key rename', () => {
 
   it('renaming a property key creates new key and deletes old key', async () => {
     const user = userEvent.setup()
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
     // The rename now reads the OLD key's raw typed row via
     // `getProperties` instead of re-writing the flattened `p.value` string.
     mockGetProperties.mockResolvedValue([
@@ -3925,7 +3904,7 @@ describe('SortableBlock ref property picker', () => {
     vi.clearAllMocks()
     queryClient.clear()
     mockUseSortable.mockReturnValue(makeSortable())
-    mockSetProperty.mockResolvedValue({})
+    mockSetProperty.mockResolvedValue({ op_refs: [] })
     // The ref-page fetch (`usePropertyDefForEdit`) requires an active
     // space and short-circuits to an empty list otherwise; seed one so
     // `listAllPagesInSpace` runs and the page picker populates.
@@ -5028,7 +5007,7 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
     }
   })
 
-  it("the revealed trash button deletes with the swipe's Undo toast", () => {
+  it("the revealed trash button deletes with the swipe's Undo toast", async () => {
     mockUseBlockSwipeActions.mockImplementation(() => ({
       translateX: -80,
       isRevealed: true,
@@ -5037,7 +5016,7 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
       handlers: { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() },
       reset: vi.fn(),
     }))
-    const onDelete = vi.fn()
+    const onDelete = vi.fn().mockResolvedValue([{ device_id: 'dev', seq: 1 }])
 
     render(
       <TestBlockActionsOverride actions={{ onDelete }}>
@@ -5051,11 +5030,13 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
     )
     const trash = screen.getByRole('button', { name: 'Delete block' })
     expect(trash).toHaveClass('focus-ring-visible')
-    fireEvent.click(trash)
+    await act(async () => {
+      fireEvent.click(trash)
+    })
 
     expect(onDelete).toHaveBeenCalledExactlyOnceWith('BLOCK_SWIPE')
-    expect(mockNotify).toHaveBeenCalledOnce()
-    expect(mockNotify.mock.calls[0]?.[0]).toBe('Block deleted')
+    expect(mockNotify.undo).toHaveBeenCalledOnce()
+    expect(mockNotify.undo.mock.calls[0]?.[0]).toBe('Deleted “swipe test”')
   })
 
   it('switches to the solid destructive variant once the threshold is crossed', () => {
@@ -5272,8 +5253,8 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
 // ── #927 f7: swipe-to-delete shows a recoverable "Undo" toast ───────────
 //
 // A 200 px left-swipe auto-deletes with no confirm (intentional — a blocking
-// dialog is worse on mobile). The safety net is a Gmail-style undo toast whose
-// action replays the same page-op undo as Ctrl+Z. `useBlockSwipeActions` is
+// dialog is worse on mobile). The safety net is a Gmail-style undo toast, whose
+// action `SortableBlock.delete-undo.test.tsx` runs. `useBlockSwipeActions` is
 // mocked, so we capture the `onDelete` callback SortableBlock hands it
 // (`handleSwipeDelete`) and invoke it directly — that is the exact code path
 // the real hook runs at the auto-delete threshold.
@@ -5310,11 +5291,11 @@ describe('SortableBlock swipe-to-delete undo toast (#927 f7)', () => {
     return swipeDelete as () => void
   }
 
-  it('deletes the block AND shows a "Block deleted" toast with an Undo action', () => {
-    const onDelete = vi.fn()
+  it('deletes the block AND shows a toast naming it, with an Undo action', async () => {
+    const onDelete = vi.fn().mockResolvedValue([{ device_id: 'dev', seq: 1 }])
     const handleSwipeDelete = renderAndGetSwipeDelete(onDelete)
 
-    act(() => {
+    await act(async () => {
       handleSwipeDelete()
     })
 
@@ -5322,34 +5303,19 @@ describe('SortableBlock swipe-to-delete undo toast (#927 f7)', () => {
     expect(onDelete).toHaveBeenCalledOnce()
     expect(onDelete).toHaveBeenCalledWith('BLOCK_SWIPE')
 
-    // A toast was surfaced with an action button.
-    expect(mockNotify).toHaveBeenCalledOnce()
-    const [message, opts] = mockNotify.mock.calls[0] as [
-      string,
-      { action?: { onClick?: () => void } },
-    ]
-    expect(message).toBe('Block deleted')
-    expect(opts?.action).toBeDefined()
-    expect(typeof opts.action?.onClick).toBe('function')
+    expect(mockNotify.undo).toHaveBeenCalledExactlyOnceWith(
+      'Deleted “swipe test”',
+      expect.any(Function),
+      expect.anything(),
+    )
   })
 
-  it("the toast's Undo action invokes the shared page-op undo", () => {
-    const onDelete = vi.fn()
-    const handleSwipeDelete = renderAndGetSwipeDelete(onDelete)
-
-    act(() => {
+  it('says nothing when the delete failed, which the store said', async () => {
+    const handleSwipeDelete = renderAndGetSwipeDelete(vi.fn().mockResolvedValue([]))
+    await act(async () => {
       handleSwipeDelete()
     })
-
-    const opts = mockNotify.mock.calls[0]?.[1] as { action: { onClick: () => void } }
-    expect(mockPerformActivePageUndo).not.toHaveBeenCalled()
-
-    // Simulate the user tapping "Undo".
-    act(() => {
-      opts.action.onClick()
-    })
-
-    expect(mockPerformActivePageUndo).toHaveBeenCalledOnce()
+    expect(mockNotify.undo).not.toHaveBeenCalled()
   })
 
   it('does nothing (no toast, no undo) when onDelete is not provided', () => {
@@ -5369,136 +5335,7 @@ describe('SortableBlock swipe-to-delete undo toast (#927 f7)', () => {
       swipeDelete()
     })
 
-    expect(mockNotify).not.toHaveBeenCalled()
-    expect(mockPerformActivePageUndo).not.toHaveBeenCalled()
-  })
-})
-
-// ── Finding 42 / #2901: the swipe-delete toast Undo must target the DELETE op ─
-//
-// Tapping the toast first blurs a dirty editor, whose flush lands a fresh
-// edit_block op ON TOP of the delete. The old positional depth-0 group undo
-// (`performActivePageUndo`) then reversed the user's typed edit (or grouped
-// the edit + delete and reverted both). The fix pins the undo to the delete
-// op — but #2901 moved that op-log probing (depth computation, reversed-ref
-// verification, mis-undo rollback, `onNewAction` bookkeeping) wholesale into
-// the undo store's `undoDeleteOf` action (covered directly, with mocked IPC,
-// in `src/stores/__tests__/undo.test.ts`). SortableBlock's own contract is now
-// just the wiring: WITH a pageId, tapping Undo delegates to
-// `useUndoStore.getState().undoDeleteOf(pageId, blockId, reloadPage)` instead
-// of the shared positional `performActivePageUndo` (that fallback path is
-// covered by the "#927 f7" describe block above, whose no-pageId render still
-// asserts it). The third argument is a `reloadPage` callback — `undo.ts`
-// deliberately does not import `getPageStore` itself (that would close an
-// `undo.ts <-> page-blocks.ts` module cycle), so SortableBlock
-// supplies it: `() => getPageStore(pageId)?.getState().load()`.
-describe('SortableBlock swipe-delete toast Undo delegates to the undo store (finding 42 / #2901)', () => {
-  const originalUndoDeleteOf = useUndoStore.getState().undoDeleteOf
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockUseSortable.mockReturnValue(makeSortable())
-    mockUseBlockSwipeActions.mockImplementation((..._args: unknown[]) => ({
-      translateX: 0,
-      isRevealed: false,
-      thresholdCrossed: false,
-      gestureIntent: null as 'indent' | 'outdent' | 'delete' | null,
-      handlers: { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() },
-      reset: vi.fn(),
-    }))
-    mockLoadPageSubtree.mockResolvedValue({ blocks: [] })
-  })
-
-  afterEach(() => {
-    useUndoStore.setState({ ...useUndoStore.getState(), undoDeleteOf: originalUndoDeleteOf })
-  })
-
-  /** Render inside a page store (pageId PAGE_1) and tap the toast's Undo. */
-  function renderAndSwipeDelete(): { tapUndo: () => void; onDelete: ReturnType<typeof vi.fn> } {
-    const onDelete = vi.fn()
-    render(
-      <PageBlockStoreProvider pageId="PAGE_1">
-        <TestBlockActionsOverride actions={{ onDelete }}>
-          <SortableBlock
-            blockId="BLOCK_SWIPE"
-            content="swipe test"
-            isFocused={false}
-            rovingEditor={makeRovingEditor()}
-          />
-        </TestBlockActionsOverride>
-      </PageBlockStoreProvider>,
-    )
-    const swipeDelete = mockUseBlockSwipeActions.mock.calls.at(-1)?.[0] as () => void
-    act(() => {
-      swipeDelete()
-    })
-    const opts = mockNotify.mock.calls[0]?.[1] as { action: { onClick: () => void } }
-    expect(typeof opts?.action?.onClick).toBe('function')
-    return { tapUndo: opts.action.onClick, onDelete }
-  }
-
-  it("tapping Undo calls the undo store's undoDeleteOf with the page and block ids", async () => {
-    const mockUndoDeleteOf = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ ...useUndoStore.getState(), undoDeleteOf: mockUndoDeleteOf })
-
-    const { tapUndo } = renderAndSwipeDelete()
-    await act(async () => {
-      tapUndo()
-    })
-
-    expect(mockUndoDeleteOf).toHaveBeenCalledExactlyOnceWith(
-      'PAGE_1',
-      'BLOCK_SWIPE',
-      expect.any(Function),
-    )
-    // The old positional depth-0 group undo must NOT run — the store owns the
-    // targeted-undo semantics now.
-    expect(mockPerformActivePageUndo).not.toHaveBeenCalled()
-  })
-
-  // Proves the `reloadPage` callback SortableBlock supplies is actually wired
-  // to the live page store's `load()` — not a stub. `undo.ts` can't call
-  // `getPageStore` itself (would close the `undo.ts <-> page-blocks.ts` cycle
-  // this refactor exists to avoid), so this is the only place the
-  // real wiring is exercised end-to-end.
-  it('the reloadPage callback passed to undoDeleteOf reloads the real page store', async () => {
-    const mockUndoDeleteOf = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ ...useUndoStore.getState(), undoDeleteOf: mockUndoDeleteOf })
-
-    const { tapUndo } = renderAndSwipeDelete()
-    await act(async () => {
-      tapUndo()
-    })
-
-    const reloadPage = mockUndoDeleteOf.mock.calls[0]?.[2] as () => void | Promise<void>
-    expect(typeof reloadPage).toBe('function')
-    mockLoadPageSubtree.mockClear()
-
-    await act(async () => {
-      await reloadPage()
-    })
-
-    expect(mockLoadPageSubtree).toHaveBeenCalledWith('PAGE_1', expect.anything())
-  })
-
-  it('does not swallow a rejected undoDeleteOf (the store owns its own error handling)', async () => {
-    const mockUndoDeleteOf = vi.fn().mockRejectedValue(new Error('should not happen'))
-    useUndoStore.setState({ ...useUndoStore.getState(), undoDeleteOf: mockUndoDeleteOf })
-
-    const { tapUndo } = renderAndSwipeDelete()
-    // `handleSwipeDelete`'s onClick fires `void undoDeleteOf(...)` — it must
-    // not throw synchronously even if the store's promise later rejects.
-    expect(() => {
-      act(() => {
-        tapUndo()
-      })
-    }).not.toThrow()
-
-    expect(mockUndoDeleteOf).toHaveBeenCalledExactlyOnceWith(
-      'PAGE_1',
-      'BLOCK_SWIPE',
-      expect.any(Function),
-    )
+    expect(mockNotify.undo).not.toHaveBeenCalled()
   })
 })
 

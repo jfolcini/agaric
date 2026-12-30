@@ -28,6 +28,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import type { Tab } from '@/stores/tabs'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 const { mockRevert, mockListAllPagesInSpace, mockListAllTagsInSpace, mockBatchResolve } =
   vi.hoisted(() => ({
@@ -127,6 +128,7 @@ describe('ActivityFeed', () => {
   })
 
   it('undoing an agent op fires revertOps and toasts success', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     mockRevert.mockResolvedValue(ok([]))
     render(<ActivityFeed entries={[UNDOABLE]} />)
@@ -135,6 +137,7 @@ describe('ActivityFeed', () => {
       expect(mockRevert).toHaveBeenCalledWith([UNDOABLE.opRef])
       expect(mockNotify.success).toHaveBeenCalled()
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('speaks the language switched to while the feed is open', async () => {
@@ -215,6 +218,7 @@ describe('ActivityFeed', () => {
     })
 
     it('Revert session reverts every op of every action, counted per action', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       mockRevert.mockResolvedValue(ok([]))
       render(<ActivityFeed entries={[MULTI_OP, UNDOABLE]} />)
@@ -238,6 +242,7 @@ describe('ActivityFeed', () => {
           t('agentAccess.revertSession.success', { count: 2 }),
         )
       })
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
   })
 

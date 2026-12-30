@@ -75,6 +75,7 @@ import { toast } from 'sonner'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import { t } from '@/lib/i18n'
 import { formatPropertyName } from '@/lib/property-utils'
+import { useUndoStore } from '@/stores/undo'
 
 const mockedToastError = vi.mocked(toast.error)
 
@@ -547,6 +548,7 @@ describe('PropertyRowEditor select options editing', () => {
   })
 
   it('can add a new option and save', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     const onDefUpdated = vi.fn()
     stubInvoke({
@@ -583,6 +585,7 @@ describe('PropertyRowEditor select options editing', () => {
         options: '["TODO","DOING","DONE"]',
       })
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it('can remove an option and save', async () => {

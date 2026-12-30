@@ -79,4 +79,5 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself':
     'Ein Block kann nicht auf eine Seite verschoben werden, die unter ihm liegt.',
   'errorCode.moveTooDeep': 'Die Blöcke wären zu tief verschachtelt, daher wurde nichts verschoben.',
+  'errorCode.alreadyReversed': 'Das ist bereits rückgängig gemacht.',
 }

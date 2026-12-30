@@ -20,6 +20,9 @@ vi.mock('@/lib/logger', () => ({
 
 const mockedInvoke = vi.mocked(invoke)
 
+/** The undo history of the pages stands. */
+const KEPT = { reanchorUndo: false }
+
 function meeting(linkBlockId: string | null): MeetingResult {
   return {
     page_id: 'MEETING_PAGE',
@@ -41,14 +44,14 @@ describe('reloadMeetingLink', () => {
 
     await reloadMeetingLink(meeting('LINK'))
 
-    expect(reloadChangedPageStores).toHaveBeenCalledWith(['DAY_PAGE', 'MEETING_PAGE'])
+    expect(reloadChangedPageStores).toHaveBeenCalledWith(['DAY_PAGE', 'MEETING_PAGE'], KEPT)
   })
 
   it('reloads only the meeting page when there is no link', async () => {
     await reloadMeetingLink(meeting(null))
 
     expect(mockedInvoke).not.toHaveBeenCalled()
-    expect(reloadChangedPageStores).toHaveBeenCalledWith(['MEETING_PAGE'])
+    expect(reloadChangedPageStores).toHaveBeenCalledWith(['MEETING_PAGE'], KEPT)
   })
 
   it('reloads every page, and says why, when the link cannot be read', async () => {
@@ -58,7 +61,7 @@ describe('reloadMeetingLink', () => {
 
     await reloadMeetingLink(meeting('LINK'))
 
-    expect(reloadChangedPageStores).toHaveBeenCalledWith()
+    expect(reloadChangedPageStores).toHaveBeenCalledWith(undefined, KEPT)
     expect(logger.warn).toHaveBeenCalledOnce()
   })
 })
@@ -72,7 +75,7 @@ describe('reloadMeetingLink — the reason it logs', () => {
     await reloadMeetingLink(meeting('LINK'))
 
     expect(logger.warn).toHaveBeenCalledWith(
-      'reloadMeetingLink',
+      'meetingLinkPage',
       'could not find the meeting’s link',
       undefined,
       expect.anything(),

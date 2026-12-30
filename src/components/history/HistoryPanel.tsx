@@ -24,6 +24,7 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { HistoryFilterBar } from '@/components/history/HistoryFilterBar'
 import { BlockHistoryItem } from '@/components/HistoryListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { offerUndo } from '@/hooks/undo-message'
 import { useHistoryDiffToggle } from '@/hooks/useHistoryDiffToggle'
 import { entryKey } from '@/hooks/useHistorySelection'
 import { unwrap } from '@/lib/app-error'
@@ -314,14 +315,12 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
 
         if (previousContent != null) {
           const captured = previousContent
-          notify.success(t('history.revertedSuccessfully'), {
-            action: {
-              label: t('action.undo'),
-              onClick: () => {
-                void handleUndoRestore(blockId, resp.op_refs, captured, toText, isPage, spaceId)
-              },
-            },
-          })
+          offerUndo(
+            t('history.revertedSuccessfully'),
+            resp.op_refs,
+            () => void handleUndoRestore(blockId, resp.op_refs, captured, toText, isPage, spaceId),
+            { kind: 'success' },
+          )
         } else {
           notify.success(t('history.revertedSuccessfully'))
         }

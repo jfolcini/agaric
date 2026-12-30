@@ -7,8 +7,8 @@
  *
  *   1. Click delete → open a ConfirmDialog.
  *   2. On confirm → call `deleteBlock(pageId)` (soft-delete → Trash).
- *   3. On success → show a success toast with an "Undo" action that
- *      calls `restoreBlocksByIds([pageId])` (single-id restore).
+ *   3. On success → record the delete as the newest undo step of the page, and
+ *      show a success toast with an "Undo".
  *   4. On failure → show an error toast with a Retry action.
  *
  * The hook owns:
@@ -24,24 +24,19 @@
  * The hook does NOT mutate any list state. Callers that need post-delete
  * or post-restore side effects pass `onDeleted(pageId)` / `onRestored(pageId)`
  * callbacks.
- *
- * Undo is wired to the existing `restoreBlocksByIds` IPC, which accepts
- * a list and cascade-restores the root + descendants in a single
- * Transaction. For a single page that's effectively a
- * one-element call.
  */
 
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
-import { takenNameReason } from '@/lib/error-display'
-import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
+import { clampText } from '@/lib/text-utils'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -69,9 +64,9 @@ interface DeleteTarget {
  * may switch spaces while either IPC is pending; writing through the store
  * after that switch would otherwise insert the old page under the new space.
  */
-function setResolveDeletedStatus(target: DeleteTarget, deleted: boolean): void {
+function markDeleted(target: DeleteTarget): void {
   if (useSpaceStore.getState().currentSpaceId !== target.originSpaceId) return
-  useResolveStore.getState().set(target.id, target.title, deleted)
+  useResolveStore.getState().set(target.id, target.title, true)
 }
 
 /** The props the host spreads onto its single `ConfirmDialog`. */
@@ -116,42 +111,18 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
     [],
   )
 
-  const handleUndo = useCallback(
-    (deletedTarget: DeleteTarget) => {
-      commands
-        .restoreBlocksByIds([deletedTarget.id])
-        .then(unwrap)
-        .then(() => {
-          setResolveDeletedStatus(deletedTarget, false)
-          // And the cascade the delete struck through with it.
-          void useResolveStore.getState().refreshDeleted(deletedTarget.originSpaceId)
-          recordGraphStructureChange()
-          deletedTarget.onRestored?.(deletedTarget.id)
-          notify.success(t('pageDeleteAction.restored'))
-        })
-        .catch((err: unknown) => {
-          logger.error(
-            'usePageDeleteAction',
-            'Failed to restore page',
-            { pageId: deletedTarget.id },
-            err,
-          )
-          notify.error(takenNameReason(err) ?? t('pageDeleteAction.restoreFailed'))
-        })
-    },
-    [t],
-  )
-
   const handleConfirm = useCallback(
     async function handleConfirm() {
       if (!target) return
-      const { id, originSpaceId, onDeleted } = target
+      const { id, originSpaceId, onDeleted, onRestored } = target
       setDeletingId(id)
       try {
-        const { block_id: canonicalSeedId, affected_page_ids: cascadedPageIds } = unwrap(
-          await commands.deleteBlock(id),
-        )
-        setResolveDeletedStatus(target, true)
+        const {
+          block_id: canonicalSeedId,
+          affected_page_ids: cascadedPageIds,
+          op_refs,
+        } = unwrap(await commands.deleteBlock(id))
+        markDeleted(target)
         // The nested pages the cascade trashed render deleted too.
         useResolveStore.getState().markDeleted(originSpaceId, cascadedPageIds)
         // The `[[` picker's page-name cache is filled once per space
@@ -159,7 +130,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // deleted page for the rest of the session.
         //
         // `target.originSpaceId` (captured at `requestDelete` time,
-        // same field `setResolveDeletedStatus` above already gates on) is the
+        // same field `markDeleted` above already gates on) is the
         // space this delete belongs to, not whatever is active once the IPC
         // settles. `null` (space unhydrated when the dialog opened) publishes
         // nothing; the "When the caller has NO active space" section of
@@ -216,12 +187,14 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         notifyPagesRemoved([canonicalSeedId], originSpaceId, cascadedPageIds)
         // A trashed page must leave every tab, not just the one it was deleted from.
         useTabsStore.getState().removePages([canonicalSeedId, ...cascadedPageIds])
-        notify.success(t('pageDeleteAction.deleted'), {
-          action: {
-            label: t('pageDeleteAction.undo'),
-            onClick: () => handleUndo(target),
-          },
-        })
+        // After `removePages`: the view that comes up then is to find the delete its newest change.
+        recordOffPage([id], op_refs)
+        offerUndo(
+          t('undo.deleted', { text: clampText(displayPageTitle(target.title), 40) }),
+          op_refs,
+          () => void takeBack([id], op_refs).then((undone) => undone && onRestored?.(id)),
+          { kind: 'success' },
+        )
         onDeleted?.(id)
       } catch (err) {
         logger.error('usePageDeleteAction', 'Failed to delete page', { pageId: id }, err)
@@ -241,7 +214,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         setDeletingId(null)
       }
     },
-    [handleUndo, t, target],
+    [t, target],
   )
 
   const handleOpenChange = useCallback((open: boolean) => {

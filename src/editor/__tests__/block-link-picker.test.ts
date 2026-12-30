@@ -318,7 +318,11 @@ describe('BlockLinkPicker suggestion command chain', () => {
         return true
       },
     }
-    const mockEditor = { chain: () => chainProxy, state: { doc: { textBetween: () => '' } } }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { doc: { textBetween: () => '' }, tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     capturedCommand?.({
       editor: mockEditor,
@@ -635,7 +639,11 @@ describe('BlockLinkPicker suggestion command — a picked title holding a `|` (#
     }
     for (const typed of ['[[A | B', '[[A | B|see']) {
       capturedCommand?.({
-        editor: { chain: () => chainProxy, state: { doc: { textBetween: () => typed } } },
+        editor: {
+          chain: () => chainProxy,
+          state: { doc: { textBetween: () => typed }, tr: { setMeta: () => {} } },
+          view: { dispatch: () => {} },
+        },
         range: { from: 1, to: 9 },
         props: { id: 'AB', label: 'A | B', title: 'A | B', isCreate: false },
       })

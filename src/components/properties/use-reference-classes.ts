@@ -70,7 +70,7 @@ export function useReferenceClassWrite(
         to === null
           ? t('tagProperties.pagesOfAny', { key })
           : t('tagProperties.pagesOfTag', { key, tag: to.name })
-      notifyDefinitionWrite(message, refs, refresh, `${KEY}:${key}`)
+      notifyDefinitionWrite(message, refs, refresh, { id: `${KEY}:${key}` })
     } catch (err) {
       reportIpcErrorWithReason('useReferenceClassWrite', 'tagProperties.saveFailed', err, t, {
         key,

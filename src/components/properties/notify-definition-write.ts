@@ -4,31 +4,41 @@
  * already declared) offers none.
  */
 
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { useUndoStore } from '@/stores/undo'
 
 /**
  * Toast `message`, with an Undo that reverses `opRefs` and then calls
  * `onUndone`. Writes that each replace one whole value share an `id`: a
- * standing toast's Undo would take back the later ones too.
+ * standing toast's Undo would take back the later ones too. A write on a page or a tag, `pageId`,
+ * is a step of its undo; Ctrl+Z has no page to take another on, and must not take what was done
+ * before it instead.
  */
 export function notifyDefinitionWrite(
   message: string,
   opRefs: OpRef[],
   onUndone?: () => void,
-  id?: string,
+  { id, pageId }: { id?: string; pageId?: string } = {},
 ): void {
   if (opRefs.length === 0) {
     notify.success(message)
     return
   }
-  notify.success(message, {
+  if (pageId === undefined) useUndoStore.getState().passOver()
+  else recordOffPage([pageId], opRefs)
+  const undo = () =>
+    void (pageId === undefined
+      ? undoDefinitionWrite(opRefs, onUndone)
+      : takeBack([pageId], opRefs).then(onUndone))
+  offerUndo(message, opRefs, undo, {
+    kind: 'success',
     ...(id !== undefined && { id }),
-    action: { label: t('action.undo'), onClick: () => void undoDefinitionWrite(opRefs, onUndone) },
   })
 }
 

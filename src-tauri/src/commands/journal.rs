@@ -552,6 +552,8 @@ pub async fn quick_capture_block_inner(
     space_id: &str,
 ) -> Result<BlockRow, AppError> {
     let page = today_journal_inner(pool, device_id, materializer, space_id).await?;
+    // An undo of the capture leaves the day: something else can be on it by then.
+    agaric_store::task_locals::take_appends();
     let item = content
         .strip_prefix("- ")
         .or_else(|| content.strip_prefix("* "))
@@ -604,19 +606,19 @@ pub async fn quick_capture_block(
     ctx: State<'_, WriteCtx>,
     content: String,
     space_id: SpaceId,
-) -> Result<BlockRow, AppError> {
+) -> Result<WithOps<BlockRow>, AppError> {
     // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
     // space-existence check with an opaque error.
     space_id.validate_shape()?;
-    quick_capture_block_inner(
+    capture_op_refs(Box::pin(quick_capture_block_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),
         content,
         space_id.as_str(),
-    )
+    )))
     .await
     .map_err(sanitize_internal_error)
 }

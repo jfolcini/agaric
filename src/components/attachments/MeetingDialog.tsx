@@ -14,6 +14,7 @@ import type React from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { meetingLinkPage } from '@/components/attachments/meeting-link'
 import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
@@ -30,20 +31,14 @@ import { SheetBody } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { unwrap } from '@/lib/app-error'
-import type {
-  AddMeetingInput,
-  BlockRow,
-  MeetingFileInput,
-  MeetingResult,
-  WithOps,
-} from '@/lib/bindings'
+import type { AddMeetingInput, BlockRow, MeetingFileInput, MeetingResult } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
-import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
-import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
 import { buildFlatTree } from '@/lib/tree-utils'
@@ -150,16 +145,6 @@ export function MeetingDialog({
     }
   }, [linkBlockId, spaceId])
 
-  const undo = async (created: WithOps<MeetingResult>) => {
-    try {
-      unwrap(await commands.revertOps(created.op_refs))
-      onCreated(created)
-      useTabsStore.getState().removePages([created.page_id])
-    } catch (err) {
-      reportIpcError('MeetingDialog', 'meeting.undoFailed', err, t)
-    }
-  }
-
   const create = async () => {
     if (spaceId === null) return
     setSaving(true)
@@ -179,9 +164,18 @@ export function MeetingDialog({
       onCreated(created)
       const page = onOpenPage && (await openedMeeting(created, spaceId))
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
-      notify.success(
+      const linkPage = await meetingLinkPage(created)
+      const pages = linkPage === null ? [] : [linkPage]
+      recordOffPage(pages, created.op_refs)
+      offerUndo(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
-        { action: { label: t('action.undo'), onClick: () => void undo(created) } },
+        created.op_refs,
+        () =>
+          void takeBack(pages, created.op_refs).then((undone) => {
+            onCreated(created)
+            if (undone) useTabsStore.getState().removePages([created.page_id])
+          }),
+        { kind: 'success' },
       )
       if (page) onOpenPage(created.page_id, page.title, page.freeLine)
       onClose()

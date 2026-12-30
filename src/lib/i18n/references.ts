@@ -134,6 +134,9 @@ export const references: Record<string, string> = {
   // while the section is collapsed; linkFailed is a toast after "Link it" fails.
   'unlinkedRefs.loadFailed': 'Failed to load mentions',
   'unlinkedRefs.linkFailed': 'Failed to link the mention',
+  // Translators: unlinkedRefs.linked is the toast after "Link it", with an Undo button; {{text}} = the
+  // line the link is in.
+  'unlinkedRefs.linked': 'Linked in “{{text}}”',
 
   // Translators: Incoming mentions list: empty state (only while filters are set); "Untitled" stands
   // in for a page with no title; "(empty)" for a block with no text.

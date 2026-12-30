@@ -68,7 +68,9 @@ function validateSetPropertyPayload(
 function defaultSetProperty(...args: unknown[]): Promise<unknown> {
   const [, key, values] = args as [string, string, Record<string, unknown> | undefined]
   const error = validateSetPropertyPayload(key, values)
-  return Promise.resolve(error ? { status: 'error', error } : { status: 'ok', data: {} })
+  return Promise.resolve(
+    error ? { status: 'error', error } : { status: 'ok', data: { op_refs: [] } },
+  )
 }
 
 // `BlockPropertyEditor` now calls `commands.setProperty`
@@ -84,7 +86,7 @@ const mockGetProperties = vi.fn().mockResolvedValue({ status: 'ok', data: [] })
 // definition over, and an emptied chip clears via `deleteProperty`.
 const mockGetPropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 const mockCreatePropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
-const mockDeleteProperty = vi.fn().mockResolvedValue({ status: 'ok', data: {} })
+const mockDeleteProperty = vi.fn().mockResolvedValue({ status: 'ok', data: { op_refs: [] } })
 // #4041 review notes 3+4 — the rename's declaration pre-flight: `queryByProperty`
 // finds a block of the space holding the key (the predicate
 // `delete_property_def_inner` counts before refusing), and `deletePropertyDef`
@@ -174,7 +176,10 @@ import { logger } from '@/lib/logger'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { overlayBackHandler } from '@/stores/back-handlers'
+import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 // Make rAF synchronous so the deferred outside-click registration runs
 // immediately within the test's microtask flush.
@@ -231,7 +236,7 @@ describe('BlockPropertyEditor', () => {
     mockGetProperties.mockReset().mockResolvedValue({ status: 'ok', data: [] })
     mockGetPropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
     mockCreatePropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
-    mockDeleteProperty.mockReset().mockResolvedValue({ status: 'ok', data: {} })
+    mockDeleteProperty.mockReset().mockResolvedValue({ status: 'ok', data: { op_refs: [] } })
     mockQueryByProperty.mockReset().mockResolvedValue(NO_HOLDERS)
     mockDeletePropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
     mockListReferenceClasses.mockReset().mockResolvedValue({ status: 'ok', data: [] })
@@ -548,7 +553,7 @@ describe('BlockPropertyEditor', () => {
         })
         rerender(<BlockPropertyEditor {...makeProps({ setEditingProp })} />)
         setEditingProp.mockClear()
-        await act(async () => answer({ status: 'ok', data: {} as never }))
+        await act(async () => answer({ status: 'ok', data: { op_refs: [] } as never }))
 
         expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
       })
@@ -2192,6 +2197,88 @@ describe('BlockPropertyEditor', () => {
 
     // The browser sends the outside click's pointerdown before it blurs the
     // field, and React hears no blur from a field it is removing.
+    it.each([
+      {
+        what: 'a typed value',
+        props: { editingProp: { key: 'effort', value: '2h' } },
+        act: () => {
+          fireEvent.change(screen.getByRole('textbox'), { target: { value: '4h' } })
+          fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+        },
+        seqs: [1],
+      },
+      {
+        what: 'an emptied value',
+        props: { editingProp: { key: 'effort', value: '2h' } },
+        act: () => {
+          fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } })
+          fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+        },
+        seqs: [2],
+      },
+      {
+        what: 'a picked option',
+        props: { editingProp: { key: 'size', value: 'S' }, selectOptions: ['S', 'L'] },
+        act: () => fireEvent.click(screen.getByRole('option', { name: 'L' })),
+        seqs: [1],
+      },
+      {
+        what: 'a picked page',
+        props: {
+          editingProp: { key: 'owner', value: '' },
+          valueType: 'ref',
+          isRefProp: true,
+          refPages: [{ id: 'P2', content: 'Projects' }],
+        },
+        act: async () => fireEvent.click(await screen.findByRole('button', { name: 'Projects' })),
+        seqs: [1],
+      },
+      {
+        what: 'a new name, with the old one’s removal',
+        props: { editingKey: { oldKey: 'effort', value: '2h' } },
+        act: () => {
+          fireEvent.change(screen.getByRole('textbox'), { target: { value: 'duration' } })
+          fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+        },
+        seqs: [1, 2],
+      },
+    ])('makes $what one step of undo, which waits for it', async ({ props, act: press, seqs }) => {
+      useUndoStore.setState({ pages: new Map() })
+      const written = (seq: number) => ({
+        status: 'ok',
+        data: { op_refs: [{ device_id: 'D', seq }] },
+      })
+      let held = false
+      mockSetProperty.mockImplementation(async () => {
+        held = allUndoHolds().length > 0
+        return written(1) as never
+      })
+      mockDeleteProperty.mockImplementation(async () => {
+        held = allUndoHolds().length > 0
+        return written(2)
+      })
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [{ key: 'effort', value_text: '2h' }],
+      })
+      const store = createPageBlockStore('PAGE_1')
+      render(
+        <PageBlockContext.Provider value={store}>
+          <BlockPropertyEditor {...makeProps(props as Partial<BlockPropertyEditorProps>)} />
+        </PageBlockContext.Provider>,
+      )
+      await act(async () => press())
+
+      const steps = () =>
+        useUndoStore
+          .getState()
+          .pages.get('PAGE_1')
+          ?.undoStack.map(({ refs }) => refs?.map(({ seq }) => seq))
+      await waitFor(() => expect(steps()).toEqual([seqs]))
+      expect(held).toBe(true)
+      expect(allUndoHolds()).toEqual([])
+    })
+
     it('saves a typed value on an outside click, and closes once the save answers', async () => {
       let answer: (value: Awaited<ReturnType<typeof defaultSetProperty>>) => void = () => {}
       mockSetProperty.mockImplementation(
@@ -2217,7 +2304,7 @@ describe('BlockPropertyEditor', () => {
       )
       // Page mode reads the chips on a close: one before the write would show the old value.
       expect(setEditingProp).not.toHaveBeenCalled()
-      await act(async () => answer({ status: 'ok', data: {} as never }))
+      await act(async () => answer({ status: 'ok', data: { op_refs: [] } as never }))
       expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
     })
 
@@ -2281,7 +2368,7 @@ describe('BlockPropertyEditor', () => {
 
       rerender(<BlockPropertyEditor {...makeProps({ ...props, ...chip.other })} />)
       close.mockClear()
-      await act(async () => answer({ status: 'ok', data: {} as never }))
+      await act(async () => answer({ status: 'ok', data: { op_refs: [] } as never }))
 
       expect(close).not.toHaveBeenCalled()
     })
@@ -2382,7 +2469,10 @@ describe('BlockPropertyEditor', () => {
     it('Enter in a chip saves while another chip’s save still runs', async () => {
       const answers: (() => void)[] = []
       mockSetProperty.mockImplementation(
-        () => new Promise((resolve) => answers.push(() => resolve({ status: 'ok', data: {} }))),
+        () =>
+          new Promise((resolve) =>
+            answers.push(() => resolve({ status: 'ok', data: { op_refs: [] } })),
+          ),
       )
       const setEditingProp = vi.fn()
       const chip = (key: string, value: string) => (

@@ -24,18 +24,20 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { EditableBlock } from '@/components/editor/EditableBlock'
+import { EditableBlock, processFileAttachments } from '@/components/editor/EditableBlock'
 import {
   EditorSurfaceContext,
   type EditorSurfaceProps,
 } from '@/components/editor/editor-surface-context'
 import { setActiveEditor } from '@/editor/active-editor'
 import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
+import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { logger } from '@/lib/logger'
 import { PAGE_DRAG_TYPE } from '@/lib/page-drag'
+import { useUndoStore } from '@/stores/undo'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
 
@@ -196,6 +198,8 @@ const _mockPageStore = {
   edit: mockEdit,
   splitBlock: mockSplitBlock,
   editInFlight: mockEditInFlight,
+  whenEditsSettle: async () => {},
+  rootParentId: 'PAGE_1',
   blocks: [] as Array<{ id: string; priority?: string | null; todo_state?: string | null }>,
   // G — `EditableBlock`'s priority selector reads from `blocksById`.
   // Provide an empty Map so `selector(s).priority` is `undefined`, matching
@@ -2591,6 +2595,67 @@ describe('EditableBlock', () => {
 
       expect(insertImage).toHaveBeenCalledWith({ src: 'attachment:ATT_1', alt: 'paste.png' })
     })
+
+    it.each(['paste', 'drop'] as const)(
+      'a file by %s is a step of undo after the words typed before it',
+      async (gesture) => {
+        useUndoStore.setState({ pages: new Map() })
+        mockAddAttachmentWithBytes.mockResolvedValueOnce({
+          status: 'ok',
+          data: { id: 'ATT_1', op_refs: [{ device_id: 'DEV', seq: 2 }] },
+        })
+        render(
+          <EditableBlock
+            blockId="BLK_1"
+            content="hello"
+            isFocused
+            rovingEditor={makeRovingEditor() as never}
+          />,
+        )
+        onTestFinished(
+          registerActiveDraftFlush('BLK_1', async () => {
+            useUndoStore.getState().onNewAction('PAGE_1', [{ device_id: 'DEV', seq: 1 }])
+          }),
+        )
+        const files = [makeFile('report.pdf', 'application/pdf')]
+        await act(async () => {
+          if (gesture === 'paste') {
+            fireEvent.paste(getBlockEditorWrapper(), { clipboardData: { files } })
+          } else {
+            fireEvent.drop(getBlockEditorWrapper(), { dataTransfer: { files, types: ['Files'] } })
+          }
+        })
+        await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledTimes(1))
+        expect(
+          useUndoStore
+            .getState()
+            .pages.get('PAGE_1')
+            ?.undoStack.map((step) => step.refs?.[0]?.seq),
+        ).toEqual([2, 1])
+      },
+    )
+
+    it.each([
+      ['BLK_1', 0],
+      ['BLK_2', 1],
+    ])(
+      'a picture put in the text of the block edited, %s, makes %i step of its own',
+      async (activeBlockId, steps) => {
+        useUndoStore.setState({ pages: new Map() })
+        mockAddAttachmentWithBytes.mockResolvedValueOnce({
+          status: 'ok',
+          data: { id: 'ATT_1', op_refs: [{ device_id: 'DEV', seq: 1 }] },
+        })
+        await processFileAttachments(
+          [makeFile('shot.png', 'image/png')],
+          'PAGE_1',
+          'BLK_1',
+          ((key: string) => key) as never,
+          { editor: makeChainEditor().editor as never, activeBlockId },
+        )
+        expect(useUndoStore.getState().pages.get('PAGE_1')?.undoStack ?? []).toHaveLength(steps)
+      },
+    )
 
     it('does NOT insert an inline node for a non-image file', async () => {
       const { editor, insertImage } = makeChainEditor()

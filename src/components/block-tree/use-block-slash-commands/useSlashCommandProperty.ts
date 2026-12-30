@@ -24,7 +24,7 @@ import type {
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
+import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -34,6 +34,7 @@ import {
   setTodoState,
   TaskStateKept,
 } from '@/lib/repeat-utils'
+import { attachFile } from '@/stores/attach-file'
 
 /**
  * A task is a list kind: a block the command makes a task loses its
@@ -248,7 +249,7 @@ async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<vo
   }
 }
 
-async function attachFile(ctx: SlashCommandContext, file: File): Promise<void> {
+async function attachPicked(ctx: SlashCommandContext, file: File): Promise<void> {
   const { filename, mimeType, sizeBytes } = await extractFileInfo(file)
   const allowed = isAttachmentAllowed(mimeType, sizeBytes)
   if (!allowed.ok) {
@@ -260,14 +261,8 @@ async function attachFile(ctx: SlashCommandContext, file: File): Promise<void> {
     ? notify.loading(ctx.t('blockTree.attachingFileMessage', { filename }))
     : undefined
   try {
-    unwrap(
-      await commands.addAttachmentWithBytes(
-        ctx.blockId,
-        filename,
-        mimeType,
-        await blobToBase64(file),
-      ),
-    )
+    await flushActiveDraft()
+    await attachFile(ctx.rootParentId, ctx.blockId, { filename, mimeType, blob: file })
     if (progressToastId !== undefined) notify.dismiss(progressToastId)
     notify.success(ctx.t('blockTree.attachedFileMessage', { filename }))
   } catch {
@@ -290,7 +285,7 @@ export function handleAttach(ctx: SlashCommandContext): void {
           if (files.length > 0) ctx.attachFiles(files)
           return
         }
-        for (const file of files) await attachFile(ctx, file)
+        for (const file of files) await attachPicked(ctx, file)
       })(),
   )
   // `input.click()` can throw on some platforms (e.g. when the user

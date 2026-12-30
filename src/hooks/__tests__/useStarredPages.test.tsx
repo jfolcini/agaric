@@ -14,12 +14,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { setPageBookmarked, useStarredPages } from '@/hooks/useStarredPages'
+import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, makeBlock, properties, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { newestInView, useUndoStore } from '@/stores/undo'
+import { undoHolds } from '@/stores/undo-holds'
 
 const QN = SEED_IDS.PAGE_QUICK_NOTES
 const PROJ = SEED_IDS.PAGE_PROJECTS
@@ -53,6 +56,7 @@ beforeEach(() => {
     dispatch(cmd, args),
   )
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
 })
 
 describe('useStarredPages', () => {
@@ -67,6 +71,34 @@ describe('useStarredPages', () => {
 
     act(() => setPageBookmarked(QN, false))
     await waitFor(() => expect(storedOrder(QN)).toBeUndefined())
+  })
+
+  it('is a step of undo, and waits to be one until it is written', async () => {
+    const { result } = renderHook(() => useStarredPages())
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    act(() => setPageBookmarked(QN, true))
+    expect(undoHolds(QN)).toHaveLength(1)
+    await waitFor(() => expect(undoHolds(QN)).toEqual([]))
+    expect(newestInView('undo')).toBe(QN)
+    await act(async () => {
+      await useUndoStore.getState().undo(QN)
+      invalidateDerivedCaches()
+    })
+    expect(storedOrder(QN)).toBeUndefined()
+    await waitFor(() => expect(result.current.isStarred(QN)).toBe(false))
+  })
+
+  it('taken away from several pages is one step', async () => {
+    seedBookmark(QN, { num: 1 })
+    seedBookmark(PROJ, { num: 2 })
+    const { result } = renderHook(() => useStarredPages())
+    await waitFor(() => expect(result.current.starredIds.size).toBe(2))
+
+    act(() => result.current.setMany([QN, PROJ], false))
+    await waitFor(() => expect(newestInView('undo')).not.toBeNull())
+    await act(() => performPageUndo(newestInView('undo') ?? ''))
+    expect([storedOrder(QN), storedOrder(PROJ)]).toEqual([1, 2])
   })
 
   it('bookmarks nothing while no space is active', async () => {

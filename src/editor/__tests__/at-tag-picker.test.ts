@@ -116,7 +116,11 @@ describe('AtTagPicker suggestion command chain', () => {
         return true
       },
     }
-    const mockEditor = { chain: () => chainProxy }
+    const mockEditor = {
+      chain: () => chainProxy,
+      state: { tr: { setMeta: () => {} } },
+      view: { dispatch: () => {} },
+    }
 
     capturedCommand?.({
       editor: mockEditor,

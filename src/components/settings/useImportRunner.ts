@@ -37,6 +37,7 @@ import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 /** A file/note that threw and produced no page, with its failure reason. */
 export interface FailedFile {
@@ -276,6 +277,8 @@ export async function importAlone<T>(
     return null
   }
   cancelRequested = false
+  // An import is no step of undo, and too long for one to wait for.
+  useUndoStore.getState().passOver()
   updateImportRun({ source, spaceId, importResult: null, bibResult: null })
   try {
     return await body()

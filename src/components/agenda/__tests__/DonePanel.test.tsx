@@ -447,10 +447,7 @@ describe('DonePanel', () => {
     await user.click(await screen.findByTestId('task-marker'))
 
     await waitFor(() =>
-      expect(vi.mocked(toast)).toHaveBeenCalledWith(
-        t('taskRow.reopened', { text: 'done task' }),
-        expect.anything(),
-      ),
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(t('taskRow.reopened', { text: 'done task' })),
     )
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'B1',

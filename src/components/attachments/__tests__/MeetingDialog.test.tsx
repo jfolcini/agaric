@@ -1,8 +1,8 @@
 /**
  * MeetingDialog: the `/meeting` dialog against the tauri mock. The mock
- * leaves `add_meeting` and `revert_ops` to the real backend, where
+ * leaves `add_meeting` to the real backend, where
  * `meeting_add.json` and `e2e/meeting-attachments.spec.ts` pin the meeting, so
- * here a fake answers both and the cases assert what the dialog sends and how
+ * here a fake answers it, and the undo of its ops, and the cases assert what the dialog sends and how
  * it takes the answer.
  */
 
@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import { MeetingDialog } from '@/components/attachments/MeetingDialog'
 import type { AddMeetingInput, MeetingResult, OpRef, WithOps } from '@/lib/bindings'
@@ -25,6 +26,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { newestInView, useUndoStore } from '@/stores/undo'
 
 const mockUsePhoneLayout = vi.hoisted(() => vi.fn(() => false))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: mockUsePhoneLayout }))
@@ -43,17 +45,28 @@ const MEETING: WithOps<MeetingResult> = {
 }
 
 let sent: AddMeetingInput[] = []
-let reverted: OpRef[][] = []
+let undone: OpRef[][] = []
 
-/** `dispatch`, with a fake for the two commands the mock leaves to the real backend. */
+/** `dispatch`, with a fake meeting, its link on `DAY_PAGE`, and an undo of its ops. */
 async function answer(cmd: string, args?: InvokeArgs): Promise<unknown> {
   if (cmd === 'add_meeting') {
     sent.push((args as { input: AddMeetingInput }).input)
     return MEETING
   }
-  if (cmd === 'revert_ops') {
-    reverted.push((args as { ops: OpRef[] }).ops)
-    return []
+  if (cmd === 'get_block' && (args as { blockId: string }).blockId === MEETING.link_block_id) {
+    return makeBlockRow({ id: MEETING.link_block_id as string, page_id: 'DAY_PAGE' })
+  }
+  if (cmd === 'undo_ops') {
+    const { ops } = args as { ops: OpRef[] }
+    undone.push(ops)
+    return ops.map((reversed_op) => ({
+      reversed_op,
+      reversed_op_type: 'create_block',
+      new_op_ref: { ...reversed_op, seq: reversed_op.seq + 100 },
+      new_op_type: 'delete_block',
+      is_redo: false,
+      block_id: null,
+    }))
   }
   return dispatch(cmd, args)
 }
@@ -120,7 +133,8 @@ beforeEach(() => {
   seedBlocks()
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
   sent = []
-  reverted = []
+  undone = []
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
   mockedInvoke.mockImplementation(answer)
 })
 
@@ -253,7 +267,7 @@ describe('MeetingDialog', () => {
     ])
   })
 
-  it('offers an Undo that reverts every op the meeting appended', async () => {
+  it('is a step of its link’s page, and its message takes every op of it back', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
@@ -264,11 +278,13 @@ describe('MeetingDialog', () => {
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
 
+    expect(newestInView('undo')).toBe('DAY_PAGE')
     const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
     const action = (options as { action?: { onClick: () => void } } | undefined)?.action
     action?.onClick()
 
-    await waitFor(() => expect(reverted).toEqual([MEETING.op_refs]))
+    await waitFor(() => expect(undone).toEqual([MEETING.op_refs.toReversed()]))
+    await waitFor(() => expect(newestInView('undo')).toBeNull())
   })
 
   it('Cancel closes the dialog and makes nothing', async () => {
@@ -450,6 +466,25 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     const action = (options as { action?: { onClick: () => void } } | undefined)?.action
     action?.onClick()
     await waitFor(() => expect(selectPageStack(useTabsStore.getState())).toEqual([]))
+  })
+
+  it('keeps the page open when its Undo fails', async () => {
+    const user = userEvent.setup()
+    const { page_id } = meetingOf(['Agenda', ''])
+    const onCreated = vi.fn()
+    const onOpenPage = (id: string, title: string) =>
+      useTabsStore.getState().navigateToPage(id, title)
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={onCreated} onOpenPage={onOpenPage} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+    await waitFor(() => expect(selectPageStack(useTabsStore.getState())).toHaveLength(1))
+    mockedInvoke.mockRejectedValue(new Error('backend down'))
+
+    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+    const action = (options as { action?: { onClick: () => void } } | undefined)?.action
+    action?.onClick()
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(2))
+    expect(selectPageStack(useTabsStore.getState())).toMatchObject([{ pageId: page_id }])
   })
 
   it('stays where it is when the new page cannot be read to open', async () => {
@@ -671,7 +706,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     }
   })
 
-  it('reloads the link’s page after Undo, and says so when Undo fails', async () => {
+  it('reloads the link’s page after Undo', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     const onCreated = vi.fn()
@@ -687,16 +722,6 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     undo?.onClick()
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(2))
     expect(onCreated).toHaveBeenLastCalledWith(MEETING)
-
-    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
-      if (cmd === 'revert_ops') throw new Error('backend down')
-      return dispatch(cmd, args)
-    })
-    undo?.onClick()
-    await waitFor(() =>
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('meeting.undoFailed')),
-    )
-    expect(onCreated).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -923,31 +948,6 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
         'MeetingDialog',
         'meeting.createFailed (IPC error)',
         { linkBlockId: blockId },
-        failure,
-      ),
-    )
-  })
-
-  it('logs a failed Undo', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () =>
-      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
-    )
-    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    const failure = new Error('backend down')
-    failing('revert_ops', failure)
-
-    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
-    ;(options as { action?: { onClick: () => void } } | undefined)?.action?.onClick()
-
-    await waitFor(() =>
-      expect(error).toHaveBeenCalledWith(
-        'MeetingDialog',
-        'meeting.undoFailed (IPC error)',
-        undefined,
         failure,
       ),
     )

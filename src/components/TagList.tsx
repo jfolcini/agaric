@@ -63,6 +63,7 @@ import { renameNested } from '@/stores/nested-rename'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { withoutStep } from '@/stores/undo'
 
 /** Under a desktop `ListItem` row (45 px measured); `measureElement` corrects it. */
 const estimateTagRowHeight = (): number => 40
@@ -239,7 +240,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // No active space means no space to create the tag in; refuse
       // through the catch below rather than create a space-less tag.
       if (spaceId == null) throw new Error('No active space; cannot create tag')
-      const resp = await createBlock({ blockType: 'tag', content: name, spaceId })
+      const resp = await withoutStep(createBlock({ blockType: 'tag', content: name, spaceId }))
       const newTag: TagCacheRow = {
         tag_id: resp.id,
         name: resp.content ?? name,
@@ -277,7 +278,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const handleRestoreTag = useCallback(
     async (tagId: string, spaceId: string | null) => {
       try {
-        unwrap(await commands.restoreBlocksByIds([tagId]))
+        await withoutStep(commands.restoreBlocksByIds([tagId]).then(unwrap))
       } catch (error) {
         logger.error('TagList', 'failed to restore tag', { tagId }, error)
         notify.error(takenNameReason(error) ?? t('tags.restoreFailed'))
@@ -298,7 +299,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // whatever happens to be active once the mutation settles.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
-        unwrap(await commands.deleteBlock(tagId))
+        await withoutStep(commands.deleteBlock(tagId).then(unwrap))
       } catch (error) {
         logger.error('TagList', 'failed to delete tag', { tagId }, error)
         notify.error(t('tags.deleteFailed'))
@@ -312,12 +313,8 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // the caller has NO active space" in `src/lib/name-change-bus.ts`.
       if (spaceId != null) notifyTagRemoved(tagId, spaceId)
       const values = { name: `#${name}`, count: usage }
-      notify.success(usage ? t('tags.deleted', values) : t('tags.deletedUnused', values), {
-        action: {
-          label: t('action.undo'),
-          onClick: () => void handleRestoreTag(tagId, spaceId),
-        },
-      })
+      const message = usage ? t('tags.deleted', values) : t('tags.deletedUnused', values)
+      notify.undo(message, () => void handleRestoreTag(tagId, spaceId), { kind: 'success' })
     },
     [handleRestoreTag, t],
   )
@@ -344,7 +341,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // `handleDeleteTag`'s capture above.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
-        const renamed = unwrap(await editBlock(renameTarget.id, trimmed, { replaceAll: true }))
+        const renamed = await withoutStep(
+          editBlock(renameTarget.id, trimmed, { replaceAll: true }).then(unwrap),
+        )
         setTags((prev) =>
           prev.map((tag) => (tag.tag_id === renameTarget.id ? { ...tag, name: trimmed } : tag)),
         )

@@ -7620,9 +7620,10 @@ async fn undo_op_rejects_ref_reversed_by_group_undo_2468() {
     let err = undo_op_inner(&pool, DEV, &mat, edit_ref)
         .await
         .expect_err("a ref already reversed positionally must be rejected");
-    assert!(
-        matches!(err, AppError::Validation { .. }),
-        "expected Validation, got: {err:?}"
+    assert_eq!(
+        err.validation_code(),
+        Some(agaric_core::error::ValidationCode::AlreadyReversed),
+        "got: {err:?}"
     );
     mat.shutdown();
 }

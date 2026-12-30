@@ -23,9 +23,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
@@ -78,6 +80,24 @@ describe('usePropertySave handleSave', () => {
       }),
     )
     expect(setProperties.mock.calls[0]?.[0]([])).toEqual(updatedProps)
+  })
+
+  it('holds undo until a save and a delete have told of their ops', async () => {
+    stubInvoke({
+      set_property: () => withOps(makeBlockRow({ id: 'BLOCK_1' })),
+      delete_property: () => withOps({ block_id: 'BLOCK_1', key: 'status' }),
+    })
+    const saves = heldDuring(mockedInvoke, 'set_property')
+    const deletes = heldDuring(mockedInvoke, 'delete_property')
+    const told: boolean[] = []
+    const onWritten = () => void told.push(allUndoHolds().length > 0)
+    const { result } = renderHook(() => usePropertySave({ blockId: 'BLOCK_1', onWritten }))
+
+    await act(() => result.current.handleSave('status', 'active', 'text'))
+    await act(() => result.current.handleDelete('status'))
+
+    expect([saves, deletes, told]).toEqual([[true], [true], [true, true]])
+    expect(allUndoHolds()).toEqual([])
   })
 
   it('shows invalidNumber toast when number validation fails', async () => {

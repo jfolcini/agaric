@@ -18,6 +18,7 @@ import { commands, type SpaceRow } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { accentTokenSwatches } from '@/lib/tag-colors'
+import { withoutStep } from '@/stores/undo'
 
 const LOG_MODULE = 'components/settings/SpacesTab/SpaceRowEditor'
 
@@ -45,14 +46,16 @@ export function SpaceRowEditor({
 
   const recolour = async (token: string) => {
     try {
-      unwrap(
-        await commands.setProperty(space.id, 'accent_color', {
-          value_text: token,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        }),
+      await withoutStep(
+        commands
+          .setProperty(space.id, 'accent_color', {
+            value_text: token,
+            value_num: null,
+            value_date: null,
+            value_ref: null,
+            value_bool: null,
+          })
+          .then(unwrap),
       )
     } catch (err) {
       logger.error(LOG_MODULE, 'accent color update failed', { spaceId: space.id }, err)

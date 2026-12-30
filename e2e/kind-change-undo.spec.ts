@@ -466,6 +466,9 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
       .toEqual({ text: '## alpha', listStyle: null, todo: null })
 
     await expect(page.locator(EDITOR)).toBeFocused()
+    // The undo takes back the command first, and what was typed to call it stays as text.
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => kindOf(page, alpha)).toEqual({ ...ALPHA, text: 'alpha /h2' })
     await page.keyboard.press('Control+z')
     await expect.poll(() => kindOf(page, alpha)).toEqual(ALPHA)
     await reopen()
@@ -522,6 +525,9 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
       .poll(() => kindOf(page, alpha))
       .toEqual({ text: '```\nalpha \n```', listStyle: null, todo: null })
 
+    // The undo takes back the command first, and what was typed to call it stays as text.
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => kindOf(page, alpha)).toEqual({ ...ALPHA, text: 'alpha /code' })
     await page.keyboard.press('Control+z')
     await expect.poll(() => kindOf(page, alpha)).toEqual(ALPHA)
     await saveBlock(page, 'Escape')
@@ -579,6 +585,8 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
     await page.keyboard.press('Control+z')
     await expect(editor.locator('pre')).toHaveCount(0)
     await answerHeld(page)
+    await expect.poll(() => kindOf(page, alpha)).toEqual({ ...ALPHA, text: 'alpha /code' })
+    await page.keyboard.press('Control+z')
     await expect.poll(() => kindOf(page, alpha)).toEqual(ALPHA)
     await saveBlock(page, 'Escape')
     await reopen()

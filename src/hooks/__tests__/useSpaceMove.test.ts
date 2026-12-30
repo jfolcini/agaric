@@ -8,12 +8,14 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { newestInView, useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 const CAP =
   'undoing this move would take 1201 steps, its pages and the 1200 property values it removes, more than one undo can take; move fewer pages'
@@ -65,6 +67,27 @@ describe('useSpaceMove', () => {
 
     expect(onFailed).not.toHaveBeenCalled()
     expect(logged).toHaveBeenCalledWith('useSpaceMove', expect.any(String), { count: 1 }, afterMove)
+  })
+
+  it('leaves nothing older for Ctrl+Z to take in its place', async () => {
+    mockMove([])
+    const { beginView, onNewAction } = useUndoStore.getState()
+    vi.useFakeTimers({ now: 1_000 })
+    onTestFinished(() => void vi.useRealTimers())
+    beginView()
+    onNewAction('PAGE2', [{ device_id: 'DEV', seq: 1 }], undefined, { offPage: true })
+    expect(newestInView('undo')).toBe('PAGE2')
+    vi.setSystemTime(2_000)
+
+    const { result } = renderHook(() => useSpaceMove())
+    const moving = result.current.requestMove({ ...request, onMoved: () => {} })
+    // The pages can be gone from the view before the move is answered.
+    for (let i = 0; i < 100 && allUndoHolds().length === 0; i++) await Promise.resolve()
+    expect(allUndoHolds()).toHaveLength(1)
+    expect(newestInView('undo')).toBe('PAGE2')
+    await act(() => allUndoHolds()[0])
+    expect(newestInView('undo')).toBeNull()
+    await act(() => moving)
   })
 
   it('does not report a confirmed move as failed when onMoved throws', async () => {

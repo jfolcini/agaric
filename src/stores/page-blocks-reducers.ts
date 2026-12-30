@@ -585,7 +585,17 @@ export function createReducers({
         // Chips pointing into the removed subtree render deleted.
         useResolveStore.getState().markDeleted(spaceId, [...removedIds, ...resp.affected_page_ids])
         // Callers manage focus after remove() resolves.
-        notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { undoable })
+        // A line tidied away because it was emptied belongs to the edit that emptied it: that
+        // edit alone cannot be undone while the line is gone.
+        const emptied = `edit:${blockId}`
+        const joins =
+          !undoable &&
+          useUndoStore.getState().pages.get(rootParentId ?? '')?.undoStack[0]?.coalesceKey ===
+            emptied
+        notifyUndoNewAction(rootParentId, resp.op_refs, joins ? emptied : undefined, {
+          undoable: undoable || joins,
+        })
+        return resp.op_refs
       } catch (err) {
         // Exact restore when nothing landed since; otherwise reload, so a
         // concurrent write to the removed subtree is not clobbered.
@@ -600,6 +610,7 @@ export function createReducers({
         if (needsReload) await get().load()
         logger.error('page-blocks', 'Failed to delete block', { blockId }, err)
         notify.error(i18n.t('error.deleteBlockFailed'))
+        return []
       } finally {
         recorded()
       }

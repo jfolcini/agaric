@@ -40,6 +40,7 @@ import { loadTemplatePagesWithPreview } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { withoutStep } from '@/stores/undo'
 
 interface TemplateItem {
   id: string
@@ -171,7 +172,9 @@ export function TemplatesView(): React.ReactElement {
         setIsCreating(false)
         return
       }
-      const newId = unwrap(await commands.createPageInSpace(null, name, activeSpaceId))
+      const newId = await withoutStep(
+        commands.createPageInSpace(null, name, activeSpaceId).then(unwrap),
+      )
       // Published BEFORE the `template` property is set, because
       // that is when the row starts being returned by
       // `list_all_pages_in_space` (which has no template filter): if the
@@ -201,7 +204,7 @@ export function TemplatesView(): React.ReactElement {
   const handleRemoveTemplate = useCallback(
     async (id: string, name: string) => {
       try {
-        unwrap(await commands.deleteProperty(id, 'template'))
+        await withoutStep(commands.deleteProperty(id, 'template').then(unwrap))
         setTemplates((prev) => prev.filter((tpl) => tpl.id !== id))
         notify.success(t('templates.templateRemoved', { name }))
       } catch (err) {

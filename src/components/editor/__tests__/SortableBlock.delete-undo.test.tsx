@@ -1,6 +1,6 @@
 /**
- * The context menu's Delete takes the swipe delete's "Block deleted · Undo"
- * toast: one rule for every explicit delete of a block.
+ * The context menu's Delete takes the swipe delete's toast with *Undo*: one rule
+ * for every explicit delete of a block.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { TestBlockActionsOverride } from '@/components/__tests__/_test-utils/TestBlockActionsOverride'
 import type { BlockActions } from '@/components/block-tree/use-block-actions'
 import { SortableBlock } from '@/components/editor/SortableBlock'
@@ -60,18 +60,22 @@ function rovingEditor() {
   }
 }
 
-const mockedInvoke = vi.mocked(invoke)
 const mockedToast = vi.mocked(toast)
-const originalUndoDeleteOf = useUndoStore.getState().undoDeleteOf
+const { takeBack: realTakeBack } = useUndoStore.getState()
+const REFS = [{ device_id: 'dev', seq: 7 }]
+const deletes = () => vi.fn().mockResolvedValue(REFS)
 
 /** Render one row in page PAGE_1, open its context menu and run the menu's Delete. */
-function deleteFromMenu(onDelete: (id: string) => void): HTMLElement {
+async function deleteFromMenu(
+  onDelete: BlockActions['onDelete'],
+  content = 'Buy milk\nand bread',
+): Promise<HTMLElement> {
   const { container } = render(
     <PageBlockStoreProvider pageId="PAGE_1">
       <TestBlockActionsOverride actions={{ onDelete }}>
         <SortableBlock
           blockId="BLOCK_A"
-          content="a"
+          content={content}
           isFocused={false}
           rovingEditor={rovingEditor()}
         />
@@ -80,57 +84,64 @@ function deleteFromMenu(onDelete: (id: string) => void): HTMLElement {
   )
   fireEvent.contextMenu(screen.getByTestId('sortable-block'), { clientX: 10, clientY: 10 })
   expect(screen.getByRole('menu', { name: 'Block actions' })).toBeInTheDocument()
-  act(() => {
-    void menuActions.current?.onDelete?.('BLOCK_A')
+  await act(async () => {
+    await menuActions.current?.onDelete?.('BLOCK_A')
   })
   return container
 }
 
-/** The Undo action of the toast the delete raised. */
-function undoAction(): () => void {
+/** The Undo action of the toast the delete raised, saying `said`. */
+function undoAction(said: string): () => void {
   expect(mockedToast).toHaveBeenCalledOnce()
   const [message, opts]: unknown[] = mockedToast.mock.calls[0] ?? []
-  expect(message).toBe('Block deleted')
+  expect(message).toBe(said)
   return (opts as { action: { onClick: () => void } }).action.onClick
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // What an undo reads again.
+  stubInvoke(vi.mocked(invoke), {
+    load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+    batch_resolve: () => [],
+    list_all_tags_in_space: () => [],
+    list_all_pages_in_space: () => [],
+    list_spaces: () => [],
+  })
   menuActions.current = null
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
 afterEach(() => {
-  useUndoStore.setState({ ...useUndoStore.getState(), undoDeleteOf: originalUndoDeleteOf })
+  useUndoStore.setState({ takeBack: realTakeBack, pages: new Map() })
 })
 
 describe('SortableBlock context-menu Delete (#6547)', () => {
-  it('deletes the block and offers an Undo that reverses that delete', async () => {
-    const onDelete = vi.fn()
-    const undoDeleteOf = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ ...useUndoStore.getState(), undoDeleteOf })
+  it('deletes the block and offers an Undo that takes back that delete alone', async () => {
+    const onDelete = deletes()
+    const takeBack = vi.fn().mockResolvedValue(undefined)
+    useUndoStore.setState({ takeBack })
 
-    deleteFromMenu(onDelete)
+    await deleteFromMenu(onDelete)
 
     expect(onDelete).toHaveBeenCalledExactlyOnceWith('BLOCK_A')
     await act(async () => {
-      undoAction()()
+      undoAction('Deleted “Buy milk”')()
     })
-    expect(undoDeleteOf).toHaveBeenCalledExactlyOnceWith('PAGE_1', 'BLOCK_A', expect.any(Function))
+    expect(takeBack).toHaveBeenCalledExactlyOnceWith(REFS)
+  })
+
+  it('names nothing for a block without text', async () => {
+    await deleteFromMenu(deletes(), '')
+    expect(undoAction('Block deleted')).toBeTypeOf('function')
   })
 
   it('reports a failed Undo instead of dropping it', async () => {
-    mockedInvoke.mockImplementation(
-      mockInvokeCommands({
-        list_page_history: () => {
-          throw new Error('history unavailable')
-        },
-      }),
-    )
+    useUndoStore.setState({ takeBack: vi.fn().mockRejectedValue(new Error('refused')) })
 
-    deleteFromMenu(vi.fn())
+    await deleteFromMenu(deletes())
     await act(async () => {
-      undoAction()()
+      undoAction('Deleted “Buy milk”')()
     })
 
     await waitFor(() => {
@@ -139,7 +150,7 @@ describe('SortableBlock context-menu Delete (#6547)', () => {
   })
 
   it('has no a11y violations with the menu open', async () => {
-    const container = deleteFromMenu(vi.fn())
+    const container = await deleteFromMenu(deletes())
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
     })

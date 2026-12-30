@@ -16,6 +16,7 @@ import { HistoryRevertDialog } from '@/components/dialogs/HistoryRevertDialog'
 import { announce } from '@/lib/announcer'
 import type { HistoryEntry } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
+import { useUndoStore } from '@/stores/undo'
 
 const { mockRevert } = vi.hoisted(() => ({ mockRevert: vi.fn() }))
 
@@ -83,6 +84,7 @@ describe('HistoryRevertDialog', () => {
   })
 
   it('confirming the revert fires revertOps and announces success', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     mockRevert.mockResolvedValue(ok([]))
     const onSuccess = vi.fn()
@@ -102,6 +104,7 @@ describe('HistoryRevertDialog', () => {
       expect(onSuccess).toHaveBeenCalled()
     })
     expect(mockAnnounce).toHaveBeenCalled()
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // #1270 error-path: a rejected revertOps IPC must surface a toast, not be
