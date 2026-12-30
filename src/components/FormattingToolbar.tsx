@@ -157,7 +157,7 @@ export function FormattingToolbar({
           ? createIndentButtons(indent.onIndent, indent.onOutdent, hasBlockMenu)
           : []),
       ],
-      taskButtons: createTaskButtons(),
+      taskButtons: createTaskButtons(hasBlockMenu),
       dateButtons: createDateButtons(),
       historyButtons: createHistoryButtons(editor, isTouch),
     }),

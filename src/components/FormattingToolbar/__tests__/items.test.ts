@@ -37,7 +37,7 @@ function items(touch: boolean, blockCommands = true, blockMenu = false) {
     {
       refsAndBlocks: createRefsAndBlocks(editor),
       structureButtons: [...createStructureButtons(editor), ...indent],
-      taskButtons: createTaskButtons(),
+      taskButtons: createTaskButtons(blockMenu),
       dateButtons: createDateButtons(),
       historyButtons: createHistoryButtons(editor, touch),
     },
@@ -174,10 +174,11 @@ describe('the toolbar under width pressure', () => {
   })
 
   // Page mode's bar (`FormattingToolbar`'s `blockMenu`), whose menu sets the task state too.
-  it('beside Block actions, Indent and Outdent outlive Toggle TODO, and the narrowest phone has all but what Block actions holds', () => {
+  it('beside Block actions, Indent and Outdent outlive Toggle TODO, which outlives Turn into, and the narrowest phone has all but what Block actions holds', () => {
     const shown = [...items(true, true, true), ...BLOCK_MENU_ITEMS]
     outlives(true, 'toolbar.indent', 'toolbar.todoToggle', shown)
     outlives(true, 'toolbar.outdent', 'toolbar.todoToggle', shown)
+    outlives(true, 'toolbar.todoToggle', 'toolbar.turnInto', shown)
     // 320 px less the bar's padding (`BAR_CLASS`).
     for (const width of WIDTHS.filter((px) => px >= 300)) {
       const bar = onBar(true, width, shown)
