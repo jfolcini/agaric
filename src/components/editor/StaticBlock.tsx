@@ -27,6 +27,7 @@ import { useRichContent } from '@/components/editor/useRichContent'
 import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { parseEmbedToken } from '@/lib/embed-token'
+import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 
 export interface StaticBlockProps {
   blockId: string
@@ -57,12 +58,15 @@ export interface StaticBlockProps {
   onRemoveBrokenLink?: ((contentWithoutLink: string) => void | Promise<void>) | undefined
 }
 
-/** The hint of an empty block; none for one that holds a picture or a file. */
-function EmptyHint({ blockId }: { blockId: string }): React.ReactElement | null {
+/** An empty block at rest is a blank line, but for the hint in a page that holds nothing else; none for one that holds a picture or a file. */
+function EmptyText({ blockId }: { blockId: string }): React.ReactElement | null {
   const { t } = useTranslation()
+  const isOnly = usePageBlockStoreOptional((s) => s.blocks.length < 2)
   if (useBatchAttachments()?.get(blockId)?.length) return null
   return (
-    <span className="block-placeholder text-muted-foreground">{t('block.emptyPlaceholder')}</span>
+    <span className="block-placeholder text-muted-foreground before:content-['\200b'] print:invisible">
+      {isOnly && t('block.emptyPlaceholder')}
+    </span>
   )
 }
 
@@ -186,7 +190,7 @@ function StaticBlockInner({
       onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
     >
       <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
-      {richContent ?? <EmptyHint blockId={blockId} />}
+      {richContent ?? <EmptyText blockId={blockId} />}
     </div>
   )
 }
