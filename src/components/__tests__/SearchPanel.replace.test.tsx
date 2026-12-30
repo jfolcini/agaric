@@ -314,10 +314,10 @@ describe('SearchPanel replace across pages', () => {
     await waitFor(() => expect(run()).toHaveTextContent(runLabel(3, 2)))
     await user.click(run())
     await user.click(await screen.findByTestId('search-replace-confirm'))
-    const region = await screen.findByRole('region', {
+    const said = await screen.findByRole('heading', {
       name: 'Replaced in 3 blocks across 2 pages',
     })
-    expect(region).toBeInTheDocument()
+    expect(said).toBeInTheDocument()
     expect(screen.queryByText(/Nothing to replace/)).toBeNull()
 
     await user.type(screen.getByPlaceholderText(t('search.searchPlaceholder')), 's')
