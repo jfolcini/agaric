@@ -135,7 +135,7 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
     await page.addInitScript(() => {
       // `useGraphSimulation` takes the main-thread path when there is no Worker.
       Reflect.deleteProperty(window, 'Worker')
-      // The page then steps the layout itself, once a frame: `quickGraphLayout`'s pace.
+      // The page then steps the layout itself, once a frame.
       const frame = window.requestAnimationFrame
       window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 4)
       Object.assign(window, { __ownPace: () => (window.requestAnimationFrame = frame) })

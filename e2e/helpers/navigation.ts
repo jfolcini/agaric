@@ -455,9 +455,23 @@ export async function ungroupAgenda(page: Page): Promise<void> {
   await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0)
 }
 
+/** A step of the layout follows the last at once, not a frame later. By message: timers wait 4 ms. */
+const QUICK_STEPS = `{
+  const later = self.setTimeout
+  const steps = []
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => steps.shift()()
+  self.setTimeout = (run, ms) => {
+    if (ms > 17) return later(run, ms)
+    steps.push(run)
+    port2.postMessage(null)
+  }
+}
+`
+
 /**
- * Let the graph's layout worker take a step every 4 ms, where the app's takes one a frame: the
- * layout still moves to its rest, in a quarter of the time. Returns what gives the graphs opened
+ * Let the graph's layout worker step without a pause, where the app's takes one step a frame: the
+ * layout still moves to its rest, in a fraction of the time. Returns what gives the graphs opened
  * from then on the app's own pace.
  */
 export async function quickGraphLayout(page: Page): Promise<() => Promise<void>> {
@@ -467,7 +481,7 @@ export async function quickGraphLayout(page: Page): Promise<() => Promise<void>>
     const script = await (await fetch(route.request().url())).text()
     await route.fulfill({
       contentType: 'text/javascript',
-      body: `{ const later = self.setTimeout; self.setTimeout = (run, ms) => later(run, Math.min(ms, 4)) }\n${script}`,
+      body: QUICK_STEPS + script,
     })
   })
   return () => page.unroute(worker)

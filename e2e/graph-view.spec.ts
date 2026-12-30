@@ -425,7 +425,6 @@ test.describe('Graph view @graph @pages', () => {
         page,
       }) => {
         await page.emulateMedia({ reducedMotion })
-        await quickGraphLayout(page)
         await page.setViewportSize({ width: from, height: 700 })
         await seedLinkedPages(page)
         await navigateToView(page, 'Graph')
