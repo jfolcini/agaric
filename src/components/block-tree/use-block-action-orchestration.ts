@@ -588,8 +588,11 @@ export function useBlockActionOrchestration({
     (opts?: DeleteBlockOpts) => {
       if (!focusedBlockId) return
       if (deleting.current.has(focusedBlockId)) return
-      if (merging.current) {
-        pressAfter(merging.current, 'backspace')
+      // A split that has yet to mount the new block reads as empty, as a merge does.
+      const splitting = rovingEditorRef.current.activeBlockId === null && enterInFlight.current
+      const unsettled = merging.current ?? splitting
+      if (unsettled) {
+        if (opts?.forward !== true) pressAfter(unsettled, 'backspace')
         return
       }
       // Backspace on an empty styled block or task leaves the list first; the

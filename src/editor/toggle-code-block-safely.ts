@@ -1,5 +1,6 @@
+import { setBlockType } from '@tiptap/pm/commands'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import type { Transaction } from '@tiptap/pm/state'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 
 import { serialize } from '@/editor/markdown-serializer'
@@ -43,7 +44,7 @@ import { convertBlockContent, sourceAsCode } from '@/lib/block-type-convert'
 export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: string }): void {
   if (quoteToCode(editor, attributes)) return
   let chain = editor.chain().focus()
-  if (editor.state?.selection) chain = chain.command(({ tr }) => spellOut(tr))
+  if (editor.state?.selection) chain = chain.command(({ tr, state }) => spellOut(tr, state))
   chain = chain.toggleCodeBlock(attributes)
   // Single-node doc: doc-end is the toggled node's end, so the workaround is
   // safe. Multi-node doc: skip it — toggleCodeBlock keeps the caret inside
@@ -60,19 +61,18 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
 }
 
 /** Write what code cannot hold in the selected lines, a chip, a picture or a mark, as its Markdown: toggled, it would be dropped. */
-function spellOut(tr: Transaction): boolean {
+function spellOut(tr: Transaction, state: EditorState): boolean {
+  const { codeBlock } = state.schema.nodes
+  if (!codeBlock) return true
+  // The toggle takes a line out of its list only where no selected line can be made code in place.
+  const lifts = !setBlockType(codeBlock)(state)
   const { from, to } = tr.selection
   const runs: { from: number; to: number; source: string }[] = []
   tr.doc.nodesBetween(from, to, (block, pos, parent, index) => {
     if (!block.isTextblock) return true
-    const { codeBlock } = block.type.schema.nodes
-    if (
-      block.type.spec.code ||
-      !codeBlock ||
-      !parent?.canReplaceWith(index, index + 1, codeBlock)
-    ) {
-      return false
-    }
+    // A line in a table cell is never made code.
+    if (block.type.spec.code || parent?.type.spec['tableRole']) return false
+    if (!lifts && !parent?.canReplaceWith(index, index + 1, codeBlock)) return false
     let run: PMNode[] = []
     const end = (at: number) => {
       const source = serialize({

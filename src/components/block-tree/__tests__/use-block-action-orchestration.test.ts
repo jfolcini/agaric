@@ -590,7 +590,7 @@ describe('useBlockActionOrchestration handleDeleteBlock', () => {
 
   it('does not delete when delete is already in progress', () => {
     const params = makeDefaultParams()
-    // Make remove block so deleteInProgress stays true within the same synchronous act
+    // Make remove block so the delete stays in flight within the same synchronous act
     let removeCallCount = 0
     params.remove = vi.fn(async () => {
       removeCallCount++
@@ -1339,14 +1339,14 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
 
   describe('under an empty line that was there before', () => {
     const answer = (data: unknown) => ({ status: 'ok', data }) as never
-    function under(rows: FlatBlock[]) {
+    function under(rows: FlatBlock[], focusedBlockId = 'B') {
       vi.spyOn(commands, 'getProperties').mockResolvedValue(answer([]))
       vi.spyOn(commands, 'listTagsForBlock').mockResolvedValue(answer([]))
       vi.spyOn(commands, 'listAttachments').mockResolvedValue(answer([]))
       vi.spyOn(commands, 'getBacklinks').mockResolvedValue(answer({ items: [] }))
       useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
       pageStore.setState({ blocks: rows })
-      const params = makeDefaultParams({ blocks: rows, collapsedVisible: rows })
+      const params = makeDefaultParams({ focusedBlockId, blocks: rows, collapsedVisible: rows })
       params.rovingEditor.unmount = vi.fn(() => null)
       return { params, ...renderHook(() => useBlockActionOrchestration(params)) }
     }
@@ -1367,6 +1367,13 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
         expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
       },
     )
+
+    it('joins the line the caret is in from the block menu, and leaves the caret there', async () => {
+      const { params, result } = under([line('A', ''), line('B', 'Beta')], 'A')
+      await act(async () => result.current.handleMergeById('B'))
+      expect(params.remove).not.toHaveBeenCalled()
+      expect(params.mergeInto).toHaveBeenCalledOnce()
+    })
 
     it('puts a block the line holds in its place, over the others it holds', async () => {
       const { params, result } = under([

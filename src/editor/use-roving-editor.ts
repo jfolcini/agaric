@@ -318,8 +318,8 @@ function indentLines(tr: Transaction, indent: string, back: boolean): boolean {
   const starts = [first, ...breaks.map(({ index }) => first + index + 1)]
   for (const start of starts.toReversed()) {
     const at = $from.start() + start
-    const ahead = code.slice(start, start + indent.length)
-    if (back) tr.delete(at, at + ahead.length - ahead.trimStart().length)
+    const [spaces = ''] = code.slice(start, start + indent.length).match(/^ */) ?? []
+    if (back) tr.delete(at, at + spaces.length)
     else tr.insertText(indent, at)
   }
   return true

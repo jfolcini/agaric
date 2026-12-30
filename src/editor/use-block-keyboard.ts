@@ -448,8 +448,9 @@ interface KeyContext {
 /**
  * Which way ArrowLeft / ArrowRight leaves the block, if it does: past the edge
  * it points at, which is the start (`'prev'`) or the end (`'next'`) by the
- * paragraph's direction, or past a block of its own that is selected there. An empty block, at both, runs left to right. A
- * revealed marker on that side takes the arrow.
+ * paragraph's direction, or past a block of its own that is selected there. An
+ * empty block, at both, runs left to right. A revealed marker on that side takes
+ * the arrow.
  */
 function horizontalExit(e: KeyEvent, ctx: KeyContext): 'prev' | 'next' | null {
   const side = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : null

@@ -125,6 +125,21 @@ async function turnInto(page: Page, name: string): Promise<void> {
   await expect(menu).toBeHidden()
 }
 
+/** Keep every `delete_property` from the backend until the returned function is called. */
+async function holdDeletes(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: Record<string, unknown> })
+      .__TAURI_INTERNALS__
+    const invoke = internals['invoke'] as (...args: unknown[]) => Promise<unknown>
+    const released = new Promise((resolve) => {
+      window.addEventListener('release-deletes', resolve, { once: true })
+    })
+    internals['invoke'] = (...args: unknown[]) =>
+      args[0] === 'delete_property' ? released.then(() => invoke(...args)) : invoke(...args)
+  })
+  return () => page.evaluate(() => void window.dispatchEvent(new Event('release-deletes')))
+}
+
 async function reopen(page: Page): Promise<void> {
   await openViaPalette(page, 'Getting Started')
   await openViaPalette(page, TITLE)
@@ -221,7 +236,12 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
       .click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
     await select(page, 0, 2)
+    // The list styles it also writes are slow: the text does not wait for them, or it would be
+    // written over what is typed meanwhile.
+    const release = await holdDeletes(page)
     await turnInto(page, 'Heading 2')
+    await expect(page.locator(`${EDITOR} h2`)).toHaveCount(3)
+    await release()
     await expect.poll(() => contents(page, pageId)).toEqual(['## one', '## two', '## three'])
     await expect(page.locator(EDITOR)).toBeFocused()
     expect(await page.evaluate(() => getSelection()?.toString().split(/\n+/))).toEqual([

@@ -133,6 +133,7 @@ describe('toggleCodeBlockSafely', () => {
     ],
     ['#[01J00000000000000000000009] **a `b`** c', '#[01J00000000000000000000009] **a `b`** c'],
     ['## a ![p](https://e.example/p.png)', 'a ![p](https://e.example/p.png)'],
+    ['one\\\n**two**', 'one\n**two**'],
   ])('keeps the chips and marks of %j as their Markdown', (stored, code) => {
     const editor = openPage([
       ['01J00000000000000000000001', 0, stored],
@@ -149,6 +150,20 @@ describe('toggleCodeBlockSafely', () => {
       '```\na *b*\n```',
       'a *b*',
     ])
+    editor.destroy()
+  })
+
+  it.each([
+    ['alone', 6, ['```\nsee [[01J00000000000000000000009]] **a**\n```', 'b']],
+    ['with the line below', 22, ['- see [[01J00000000000000000000009]] **a**', '```\nb\n```']],
+  ])('keeps the chips and marks of a list item selected %s', (_what, to, rows) => {
+    const editor = openPage([
+      ['01J00000000000000000000001', 0, '- see [[01J00000000000000000000009]] **a**'],
+      ['01J00000000000000000000002', 0, 'b'],
+    ])
+    editor.commands.setTextSelection({ from: 5, to })
+    toggleCodeBlockSafely(editor)
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual(rows)
     editor.destroy()
   })
 

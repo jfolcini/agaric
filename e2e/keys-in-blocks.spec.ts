@@ -671,6 +671,24 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await expectStored(page, pageId, ['one', '+two', 'three'])
   })
 
+  for (const key of ['Backspace', 'Delete']) {
+    test(`${key} right after an Enter that parts several paragraphs takes no line away`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'intro\n- a'],
+        [0, 'below'],
+      ])
+      await edit(page, 'Blocks', ids, 0, 'end')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('after')
+      await Promise.all([page.keyboard.press('Enter'), page.keyboard.press(key)])
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['intro', '- a', 'after', 'below'])
+    })
+  }
+
   test('Backspace joins a line at the end of several paragraphs', async ({ page }) => {
     const { pageId, ids } = await open(page, 'Blocks', [
       [0, 'first\n\nlast'],

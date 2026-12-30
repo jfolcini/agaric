@@ -17,6 +17,7 @@ import { carriesFiles } from '@/lib/file-drag'
 import { base64ToBytes, guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { isEditableTarget } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -117,7 +118,7 @@ function lineAtRest(target: EventTarget | null): Element | null {
 /** What the keys do to the text of a field, as in every other webview. */
 function historyCommand(e: KeyboardEvent): 'undo' | 'redo' | null {
   if (!e.ctrlKey || e.altKey || e.metaKey) return null
-  const key = e.key.toLowerCase()
+  const key = chordKey(e).toLowerCase()
   if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
   return key === 'y' && !e.shiftKey ? 'redo' : null
 }

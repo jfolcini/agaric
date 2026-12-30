@@ -142,6 +142,7 @@ export function blockText(
 function writeTexts(editor: Editor, texts: ReadonlyMap<string, string>): void {
   const { state } = editor
   const { tr } = state
+  let kept: { from: number; to: number } | null = null
   let from: number | null = null
   let to = 0
   for (const [id, markdown] of texts) {
@@ -149,24 +150,18 @@ function writeTexts(editor: Editor, texts: ReadonlyMap<string, string>): void {
     if (at === null) continue
     const start = tr.mapping.map(at.pos) + 1
     const { anchor, head } = state.selection
-    const held =
-      texts.size === 1
-        ? holdSelection(at.node, { anchor: anchor - at.pos - 1, head: head - at.pos - 1 })
-        : null
+    const held = holdSelection(at.node, { anchor: anchor - at.pos - 1, head: head - at.pos - 1 })
     const content = Fragment.fromJSON(state.schema, parse(markdown).content)
     tr.replaceWith(start, start + at.node.content.size, content)
     const written = tr.doc.nodeAt(start - 1)
-    const kept = held && written && heldIn(written, held)
-    if (kept) {
-      from = start + kept.from
-      to = start + kept.to
-      continue
-    }
+    const inBlock = held && written && heldIn(written, held)
+    if (inBlock) kept = { from: start + inBlock.from, to: start + inBlock.to }
     to = TextSelection.near(tr.doc.resolve(start + (written?.content.size ?? 0)), -1).to
     from ??= texts.size === 1 ? to : TextSelection.near(tr.doc.resolve(start)).from
   }
   if (from === null) return
-  editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from, to)).scrollIntoView())
+  const selected = TextSelection.create(tr.doc, kept?.from ?? from, kept?.to ?? to)
+  editor.view.dispatch(tr.setSelection(selected).scrollIntoView())
 }
 
 export interface PageSlashCommandsOptions {
@@ -223,7 +218,9 @@ export function usePageSlashCommands({
   const run = async (ids: string[], item: PickerItem): Promise<void> => {
     if (editor === null) return
     const texts = new Map<string, string>()
-    for (const id of ids) {
+    // Each reads its block's text and gives the new one before it waits for anything, so nothing
+    // typed meanwhile is written over.
+    const running = ids.map((id) => {
       const text = blockText(editor, id)
       let mode: DatePickerMode = 'date'
       const ctx: SlashCommandContext = {
@@ -261,9 +258,10 @@ export function usePageSlashCommands({
           if (tr !== null) editor.view.dispatch(tr)
         },
       }
-      await runSlashCommand(handlers, ctx, item)
-    }
+      return runSlashCommand(handlers, ctx, item)
+    })
     writeTexts(editor, texts)
+    await Promise.all(running)
   }
 
   const dialogs = (

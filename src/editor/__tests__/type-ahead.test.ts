@@ -94,7 +94,7 @@ describe('startTypeAhead', () => {
     typeAhead.drop()
     field.value = 'Trip'
     typeAhead = startTypeAhead()
-    touchType('Trap')
+    touchType('Traps')
     typeAhead.handOver()
     await focusEditor()
     expect(editor.getText()).toBe('')

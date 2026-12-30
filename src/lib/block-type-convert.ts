@@ -155,9 +155,9 @@ function escapeListMarker(text: string): string {
   return text.replace(/^(\d+)\. /, '$1\\. ').replace(/^([-*+]) /, '\\$1 ')
 }
 
-/** Code and math, whose backslashes are their own, or a sign Markdown has to escape in other text. */
+/** Code and math, whose backslashes are their own, or a sign or line break Markdown has to escape in other text. */
 const ESCAPED_RE =
-  /(`+)[\s\S]*?\1|\$\$[\s\S]*?\$\$|\$(?![\s\d])(?:\\.|[^$\\\n])+\$|\\([!-/:-@[-`{-~])/g
+  /(`+)[\s\S]*?\1|\$\$[\s\S]*?\$\$|\$(?![\s\d])(?:\\.|[^$\\\n])+\$|\\([!-/:-@[-`{-~\n])/g
 
 /** `source` as code shows it: Markdown, without the backslashes text needs and code does not. */
 export function sourceAsCode(source: string): string {

@@ -344,10 +344,11 @@ test('a picture dropped on a line at rest is attached to it and shows under it @
       [type, PICTURE],
     )
   await drag('dragover')
-  await expect(line).toHaveClass(/ring-2/)
+  const ring = page.locator('.ring-2', { has: line })
+  await expect(ring).toBeVisible()
   await drag('drop')
 
-  await expect(line).not.toHaveClass(/ring-2/)
+  await expect(ring).toHaveCount(0)
   await expect(page.getByRole('img', { name: 'leaf.png' })).toBeVisible()
   const rows = await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: ids[0] })
   expect(rows.map((row) => row.filename)).toEqual(['leaf.png'])

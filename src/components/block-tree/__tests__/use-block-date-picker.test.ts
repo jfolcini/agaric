@@ -402,7 +402,7 @@ describe('useBlockDatePicker on a date the block has', () => {
       useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
       pageStore.setState({
         blocks: ['BLOCK_1', 'BLOCK_2', 'BLOCK_3'].map((id) =>
-          makeBlock({ id, [column]: id === 'BLOCK_2' ? '2027-02-12' : null }),
+          makeBlock({ id, [column]: id === 'BLOCK_1' ? '2027-02-12' : null }),
         ),
       })
       const params = makeDefaultParams({ focusedBlockId: 'BLOCK_3' })

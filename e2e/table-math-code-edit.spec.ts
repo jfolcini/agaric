@@ -209,7 +209,7 @@ for (const mode of MODES) {
     test('Tab and Shift+Tab move every line of code that is selected, from its start', async ({
       page,
     }) => {
-      const { id, row } = await open(page, mode, '```js\nabc\n  def\nghi\n```')
+      const { id, row } = await open(page, mode, '```js\nabc\n\n  def\nghi\n```')
       const code = row.locator('pre code')
       await clickInto(page, row.locator('pre'))
       await code.click({ position: { x: 5, y: 5 } })
@@ -217,15 +217,16 @@ for (const mode of MODES) {
       await page.keyboard.press('Home')
       await page.keyboard.press('ArrowRight')
       await page.keyboard.press('Shift+ArrowDown')
+      await page.keyboard.press('Shift+ArrowDown')
       await page.keyboard.press('Shift+End')
       await page.keyboard.press('Tab')
-      await expect.poll(() => code.textContent()).toBe('  abc\n    def\nghi')
+      await expect.poll(() => code.textContent()).toBe('  abc\n  \n    def\nghi')
       await page.keyboard.press('Shift+Tab')
       await page.keyboard.press('Shift+Tab')
-      await expect.poll(() => code.textContent()).toBe('abc\ndef\nghi')
+      await expect.poll(() => code.textContent()).toBe('abc\n\ndef\nghi')
       await page.keyboard.press('Tab')
       await blurEditors(page)
-      await expect.poll(() => stored(page, id)).toBe('```js\n  abc\n  def\nghi\n```')
+      await expect.poll(() => stored(page, id)).toBe('```js\n  abc\n  \n  def\nghi\n```')
     })
 
     for (const key of ['Enter', 'Shift+Enter']) {

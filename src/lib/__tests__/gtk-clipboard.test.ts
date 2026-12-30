@@ -124,6 +124,7 @@ describe('a middle click on a line at rest', () => {
       opened.className = 'ProseMirror'
       opened.tabIndex = 0
       opened.dataset['x'] = String(e.clientX)
+      opened.dataset['selected'] = String(getSelection())
       at.replaceChildren(opened)
       opened.focus()
     })
@@ -137,11 +138,15 @@ describe('a middle click on a line at rest', () => {
   it('opens the line where the click is and pastes the text selected last', async () => {
     outside.selection = 'selected'
     const at = line()
+    getSelection()?.selectAllChildren(at)
     middleClick(at.firstElementChild as Element)
     await vi.waitFor(() =>
       expect(heard).toEqual([{ type: 'paste', text: 'selected', files: [], x: undefined }]),
     )
-    expect(at.querySelector<HTMLElement>('.ProseMirror')?.dataset['x']).toBe('40')
+    const { x, selected } = at.querySelector<HTMLElement>('.ProseMirror')?.dataset ?? {}
+    expect(x).toBe('40')
+    // The paste would replace words selected in the line.
+    expect(selected).toBe('')
   })
 
   it('opens nothing when no text is selected', async () => {
@@ -190,6 +195,7 @@ describe('Ctrl+Z in a text field', () => {
 
   it.each([
     ['Ctrl+Z', { key: 'z' }, 'undo'],
+    ['Ctrl+Z on a Russian layout', { key: 'я', code: 'KeyZ' }, 'undo'],
     ['Ctrl+Shift+Z', { key: 'Z', shiftKey: true }, 'redo'],
     ['Ctrl+Y', { key: 'y' }, 'redo'],
   ])('%s is the webview’s own', (_, init, name) => {
