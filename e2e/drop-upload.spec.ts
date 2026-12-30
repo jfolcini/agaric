@@ -172,6 +172,102 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
   })
 })
 
+test.describe('A file dropped beside or below the lines @attachments @editor', () => {
+  for (const mode of ['block', 'page'] as const) {
+    test(`goes to the nearest line in ${mode} mode, which shows it, and nowhere from the title`, async ({
+      page,
+    }, testInfo) => {
+      await waitForBoot(page)
+      const { ids } = await seedPage(page, 'Dropped beside', [
+        [0, 'first line'],
+        [1, 'second line'],
+        [0, 'last line'],
+      ])
+      if (mode === 'page') await openInPageMode(page, 'Dropped beside', 3)
+      else await openPageByTitle(page, 'Dropped beside')
+      const line = (id: string) =>
+        page.locator(mode === 'page' ? `[data-page-block-id="${id}"]` : `li[data-block-id="${id}"]`)
+      const boxOf = async (id: string) => (await line(id).boundingBox()) as DOMRect
+      const files = () =>
+        Promise.all(
+          ids.map(async (id) =>
+            (await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: id })).map(
+              (row) => row.filename,
+            ),
+          ),
+        )
+      const ringed = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('.bg-ring\\/5')].map(
+            (el) =>
+              el.closest('li')?.dataset['blockId'] ?? (el as HTMLElement).dataset['pageBlockId'],
+          ),
+        )
+      const cdp = await page.context().newCDPSession(page)
+      const send = async (
+        type: 'dragEnter' | 'dragOver' | 'drop',
+        x: number,
+        y: number,
+        name: string,
+      ) => {
+        const path = testInfo.outputPath(name)
+        writeFileSync(path, 'words')
+        const data = { items: [], files: [path], dragOperationsMask: 1 }
+        // Over something new the first one is only a `dragenter`; a real drag repeats it.
+        for (const sent of type === 'dragOver' ? [type, type] : [type])
+          await cdp.send('Input.dispatchDragEvent', { type: sent, x, y, data })
+      }
+      const [first, second, last] = ids as [string, string, string]
+      const main = (await page.locator('#main-content').boundingBox()) as DOMRect
+      const margin = main.x + main.width - 30
+      const middle = async (id: string) => {
+        const { y, height } = await boxOf(id)
+        return y + height / 2
+      }
+
+      await send('dragEnter', margin, await middle(first), 'a.txt')
+      await send('dragOver', margin, await middle(first), 'a.txt')
+      await expect.poll(ringed).toEqual([first])
+      await send('dragOver', margin, await middle(second), 'a.txt')
+      await expect.poll(ringed).toEqual([second])
+      const title = (await page
+        .getByRole('textbox', { name: 'Page title' })
+        .boundingBox()) as DOMRect
+      await send('dragOver', title.x + 5, title.y + 5, 'a.txt')
+      await expect.poll(ringed).toEqual([])
+      await send('drop', title.x + 5, title.y + 5, 'a.txt')
+
+      await send('dragEnter', margin, await middle(second), 'b.txt')
+      await send('dragOver', margin, await middle(second), 'b.txt')
+      await send('drop', margin, await middle(second), 'b.txt')
+      await expect.poll(files).toEqual([[], ['b.txt'], []])
+      expect(await ringed()).toEqual([])
+
+      // Left of it, in its indent.
+      const indent = (await boxOf(first)).x + 4
+      await send('dragEnter', indent, await middle(second), 'i.txt')
+      await send('dragOver', indent, await middle(second), 'i.txt')
+      await expect.poll(ringed).toEqual([second])
+      await send('drop', indent, await middle(second), 'i.txt')
+      await expect.poll(files).toEqual([[], ['b.txt', 'i.txt'], []])
+
+      // On the row to write in under the lines, and in the empty view under that.
+      const { x, y, height } = await boxOf(last)
+      for (const [name, at] of [
+        ['c.txt', y + height + 14],
+        ['d.txt', main.y + main.height - 20],
+      ] as const) {
+        await send('dragEnter', x + 60, at, name)
+        await send('dragOver', x + 60, at, name)
+        await expect.poll(ringed).toEqual([last])
+        await send('drop', x + 60, at, name)
+        await expect.poll(async () => (await files())[2]?.at(-1)).toBe(name)
+      }
+      expect(await files()).toEqual([[], ['b.txt', 'i.txt'], ['c.txt', 'd.txt']])
+    })
+  }
+})
+
 test.describe('A file dropped where a block shows more than text @attachments @editor', () => {
   for (const mode of ['block', 'page'] as const) {
     test(`is attached to a query, an embed and the files under a line in ${mode} mode`, async ({
