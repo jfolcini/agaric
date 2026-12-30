@@ -214,7 +214,7 @@ test('a heading filters every match, not the first page of them, and the block k
   await expect(rows).toHaveCount(0)
   await result.getByRole('button', { name: 'Remove filter Splits is between 50 and 60' }).click()
   await expect(rows).toHaveCount(1)
-  await chip.getByRole('button').press('Delete')
+  await chip.getByRole('button', { name: /^Remove filter/ }).press('Delete')
   await expect(rows).toHaveCount(50)
   await expect(result.getByRole('group', { name: /^Filter:/ })).toHaveCount(0)
 })

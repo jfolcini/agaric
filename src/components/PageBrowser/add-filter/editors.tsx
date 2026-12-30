@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import type { DatePredicate, PageHeading } from '@/lib/bindings'
+import { DATE_WORDS, dateWordLabel } from '@/lib/column-filter'
 import { displayPageTitle, matchesPageTitle } from '@/lib/date-utils'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
@@ -84,6 +85,31 @@ export function DatePredicateForm({
         />
       )}
     </FilterForm>
+  )
+}
+
+/** The span of days a word names, read on the day the filter runs. */
+export function DateWordSelect({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (word: string) => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger size="sm" aria-label={t('queryResult.filter.value')}>
+        <SelectValue placeholder={t('queryResult.filter.value')} />
+      </SelectTrigger>
+      <SelectContent>
+        {DATE_WORDS.map((word) => (
+          <SelectItem key={word} value={word}>
+            {t(dateWordLabel(word))}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

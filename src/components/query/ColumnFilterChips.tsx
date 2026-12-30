@@ -1,14 +1,23 @@
-/** What the headings of a table filter by, as chips above it, each removable. */
+/** What the headings of a table filter by, as chips above it: each can be changed and removed. */
 
 import type { TFunction } from 'i18next'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { priorityLabel } from '@/components/editor/PriorityBadge'
-import { dateWordLabel, OP_LABELS } from '@/components/query/ColumnFilterForm'
+import { ColumnFilterForm, OP_LABELS } from '@/components/query/ColumnFilterForm'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { FilterPill } from '@/components/ui/filter-pill'
-import { type ColumnFilter, namesPage, pageOfValue } from '@/lib/column-filter'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  changeColumnFilter,
+  type ColumnFilter,
+  dateWordLabel,
+  filterWord,
+  namesPage,
+  pageOfValue,
+} from '@/lib/column-filter'
 import { displayPageTitle, formatCompactDate } from '@/lib/date-utils'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { cn } from '@/lib/utils'
@@ -43,31 +52,64 @@ export function columnFilterText(
     .join(' ')
 }
 
+/** A press opens the form that made it, filled in. */
 function Chip({
   filter,
+  autoFocus,
+  onChange,
   onRemove,
 }: {
   filter: ColumnFilter
+  /** It has just been changed, which made it another chip. */
+  autoFocus: boolean
+  onChange: (filter: ColumnFilter) => void
   onRemove: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
   const summary = useResolveStore((s) => columnFilterText(filter, t, s.resolveTitle))
+  const [open, setOpen] = useState(false)
   return (
-    <FilterPill
-      label={summary}
-      onRemove={onRemove}
-      removeAriaLabel={t('filter.remove', { summary })}
-      groupAriaLabel={t('filter.group', { summary })}
-      // The table's first heading, for the row of chips may go with the last of them.
-      onFocusLost={(pill) => {
-        const table = pill.closest('[data-filtered-table]')
-        // With no row matched there is no heading either: the query's own header.
-        const next =
-          table?.querySelector<HTMLElement>('th button') ??
-          table?.parentElement?.querySelector<HTMLElement>('button')
-        next?.focus()
-      }}
-    />
+    <Popover open={open} onOpenChange={setOpen} sheetTitle={summary}>
+      <PopoverTrigger asChild>
+        <FilterPill
+          label={summary}
+          onRemove={onRemove}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- it takes the place of the chip whose form had the focus
+          autoFocus={autoFocus}
+          removeAriaLabel={t('filter.remove', { summary })}
+          groupAriaLabel={t('filter.group', { summary })}
+          // The table's first heading, for the row of chips may go with the last of them.
+          onFocusLost={(pill) => {
+            const table = pill.closest('[data-filtered-table]')
+            // With no row matched there is no heading either: the query's own header.
+            const next =
+              table?.querySelector<HTMLElement>('th button') ??
+              table?.parentElement?.querySelector<HTMLElement>('button')
+            next?.focus()
+          }}
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-72 p-3"
+        aria-label={summary}
+        // The keys and presses of the form are not the note's it stands in.
+        onKeyDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+      >
+        <ColumnFilterForm
+          column={filter.column}
+          label={namedColumn(filter.column, t).label}
+          initial={filter}
+          onAdd={(next) => {
+            setOpen(false)
+            onChange(next)
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -82,6 +124,7 @@ export function ColumnFilterChips({
   className?: string
 }): React.ReactElement | null {
   const { t } = useTranslation()
+  const [changed, setChanged] = useState<string | null>(null)
   if (filters.length === 0) return null
   return (
     <fieldset
@@ -90,8 +133,14 @@ export function ColumnFilterChips({
     >
       {filters.map((filter, index) => (
         <Chip
-          key={[filter.column, filter.op, ...filter.values].join('\n')}
+          key={filterWord([filter])}
           filter={filter}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the changed filter is a new chip in the place of the one that had the focus
+          autoFocus={filterWord([filter]) === changed}
+          onChange={(next) => {
+            setChanged(filterWord([next]))
+            onChange(changeColumnFilter(filters, index, next))
+          }}
           onRemove={() => onChange(filters.filter((_, i) => i !== index))}
         />
       ))}
