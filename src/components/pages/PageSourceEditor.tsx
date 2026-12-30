@@ -185,6 +185,27 @@ export interface PageSourceEditorProps {
   pageModeBlocked?: string | null | undefined
 }
 
+/**
+ * In view wherever the page is scrolled to: Save is on the bar pinned on touch, and a key saves from
+ * anywhere in the text.
+ */
+function SaveError({ text, overBar }: { text: UiCopy; overBar: boolean }): React.ReactElement {
+  return (
+    <p
+      role="alert"
+      className={cn(
+        'sticky z-10 bg-background py-2 text-sm text-destructive',
+        // Less the view's padding: at the window's foot, or on the bar pinned there.
+        overBar
+          ? 'bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))]'
+          : 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))]',
+      )}
+    >
+      {text}
+    </p>
+  )
+}
+
 export function PageSourceEditor({
   pageId,
   openAt = null,
@@ -580,22 +601,7 @@ export function PageSourceEditor({
           <PageSourceChanges diff={diff} />
         </TabsContent>
       </Tabs>
-      {saveError !== null && (
-        // In view wherever the page is scrolled to: Save is on the bar pinned on touch, and a
-        // key saves from anywhere in the text.
-        <p
-          role="alert"
-          className={cn(
-            'sticky z-10 bg-background py-2 text-sm text-destructive',
-            // Less the view's padding: at the window's foot, or on the bar pinned there.
-            isTouch && mode === 'edit'
-              ? 'bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))]'
-              : 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))]',
-          )}
-        >
-          {saveError}
-        </p>
-      )}
+      {saveError !== null && <SaveError text={saveError} overBar={isTouch && mode === 'edit'} />}
       <div
         className={cn(
           'flex justify-end gap-2',
