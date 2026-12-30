@@ -1046,6 +1046,7 @@ fn a_save_whose_ended_series_is_over_one_undo_of_ops_is_refused() {
                     merge: false,
                     line_ids: done.line_ids.clone(),
                 },
+                PropertyWrite::Edit,
             ))
             .await?;
             let ops = tx.pending_len();

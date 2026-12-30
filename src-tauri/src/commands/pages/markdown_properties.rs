@@ -100,6 +100,12 @@ impl PropertyLines {
         })
     }
 
+    /// Whether a value its definition refuses is kept as text, as an import
+    /// does, where an edited buffer's refuses the save.
+    pub(super) fn keeps_refused(&self) -> bool {
+        self.mode == PropertyWrite::Import
+    }
+
     /// [`Self::load`] in the space `block_id` belongs to.
     pub(super) async fn load_for_block(
         conn: &mut sqlx::SqliteConnection,

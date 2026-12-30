@@ -1246,3 +1246,69 @@ async fn an_org_file_imported_twice_leaves_its_page_as_it_was() {
     assert_eq!(op_count(&pool).await, ops, "the second import appended ops");
     mat.shutdown();
 }
+
+/// Red: a value its property refuses, a line no property can hold and a
+/// reserved key refused the whole file when its page was already there. Each is
+/// text in the page instead, with a warning, as in a new page, and importing
+/// the file again changes nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_keeps_what_no_property_takes_as_text() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Notes").await;
+    dup_child(&pool, &mat, &page, "body").await;
+    settle(&mat).await;
+    let md = "---\npriority: 99\ncreated_at: 2024-01-05\naño: 2020\nwriter: Ana\n---\n\
+              body\npriority:: urgent\n\nmore\n";
+
+    let merged = import(&pool, &mat, dir.path(), "Notes.md", md)
+        .await
+        .unwrap();
+
+    assert_eq!(merged.page_id, page.as_str());
+    assert_eq!(
+        contents(&pool, page.as_str()).await,
+        [
+            "created_at: 2024-01-05\naño: 2020\npriority: 99",
+            "body\npriority:: urgent",
+            "more"
+        ]
+    );
+    assert_eq!(merged.warnings.len(), 4, "{:?}", merged.warnings);
+    assert!(
+        merged
+            .warnings
+            .iter()
+            .all(|w| w.contains("was kept as text: ")),
+        "{:?}",
+        merged.warnings
+    );
+    let before = page_state(&pool, page.as_str()).await;
+    assert_eq!(
+        before.iter().filter(|s| s.contains("\"writer\"")).count(),
+        1
+    );
+
+    let again = import(&pool, &mat, dir.path(), "Notes.md", md)
+        .await
+        .unwrap();
+
+    assert_eq!(again.merged, Some(vec![]));
+    assert_eq!(page_state(&pool, page.as_str()).await, before);
+}
+
+/// Red: a file that opens with a rule no later one closes refused the merge.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_opens_with_a_rule_merges() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Rule").await;
+    dup_child(&pool, &mat, &page, "old").await;
+    settle(&mat).await;
+
+    import(&pool, &mat, dir.path(), "Rule.md", "---\nnew\n")
+        .await
+        .unwrap();
+
+    assert_eq!(contents(&pool, page.as_str()).await, ["---", "new"]);
+}

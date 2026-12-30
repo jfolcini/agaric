@@ -135,6 +135,7 @@ pub async fn apply_page_source_inner(
         source,
         base_source,
         flags,
+        PropertyWrite::Edit,
     ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
@@ -144,6 +145,7 @@ pub async fn apply_page_source_inner(
 
 /// [`apply_page_source_in_tx`] in a transaction it opens, for the caller to
 /// commit.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn open_page_source(
     pool: &SqlitePool,
     device_id: &str,
@@ -152,6 +154,7 @@ pub(super) async fn open_page_source(
     source: String,
     base_source: String,
     flags: SourceSaveFlags,
+    mode: PropertyWrite,
 ) -> Result<(CommandTx, PageSourceReport, Vec<DeleteInTx>), AppError> {
     let page_id = BlockId::from_string(page_id)?;
     let mut tx = CommandTx::begin_immediate(pool, "apply_page_source").await?;
@@ -165,6 +168,7 @@ pub(super) async fn open_page_source(
         source,
         base_source,
         flags,
+        mode,
     ))
     .await
 }
@@ -223,6 +227,7 @@ pub async fn create_page_from_source_inner(
         source,
         empty,
         flags,
+        PropertyWrite::Edit,
     ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
@@ -233,7 +238,10 @@ pub async fn create_page_from_source_inner(
 /// [`apply_page_source_inner`] in the caller's transaction, armed for the
 /// engine's rollback and handed back for the caller to commit, with the
 /// report and the deletes whose FTS rows the caller removes after the commit
-/// ([`remove_deleted_fts`]).
+/// ([`remove_deleted_fts`]). A property line its definition refuses, or that
+/// is no property, refuses the save of a user's own text (`Edit`); of a
+/// merged file's (`Import`) it is kept as text ([`keep_refused`]).
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn apply_page_source_in_tx(
     mut tx: CommandTx,
     device_id: &str,
@@ -242,12 +250,13 @@ pub(super) async fn apply_page_source_in_tx(
     source: String,
     base_source: String,
     flags: SourceSaveFlags,
+    mode: PropertyWrite,
 ) -> Result<(CommandTx, PageSourceReport, Vec<DeleteInTx>), AppError> {
     let data = load_page_export_data(&mut tx, page_id.as_str(), PageRead::Buffer).await?;
     let (base, stale) = read_base(&data, &base_source, flags.merge)?;
-    let mut lines = PropertyLines::load_for_block(&mut tx, page_id, PropertyWrite::Edit).await?;
+    let mut lines = PropertyLines::load_for_block(&mut tx, page_id, mode).await?;
     let mut warnings = Vec::new();
-    let (blocks, front) = read_buffer(
+    let (mut blocks, mut front) = read_buffer(
         &source,
         &flags.line_ids,
         &base_source,
@@ -256,8 +265,11 @@ pub(super) async fn apply_page_source_in_tx(
         &mut lines,
         &mut warnings,
     )?;
+    resolve_value_refs(&mut tx, page_id, &mut lines, &blocks, &front).await?;
+    if lines.keeps_refused() {
+        keep_refused(&base, &lines, &mut blocks, &mut front, &mut warnings);
+    }
     let mut buffer = pair_blocks(&base, blocks)?;
-    resolve_value_refs(&mut tx, page_id, &mut lines, &buffer, &front).await?;
     // Boxed for the reason `duplicate_block_inner` gives.
     let (mut tx, mut names_created) = Box::pin(resolve_buffer_names(
         tx,
@@ -318,15 +330,56 @@ async fn resolve_value_refs(
     tx: &mut CommandTx,
     page_id: &BlockId,
     lines: &mut PropertyLines,
-    buffer: &Buffer,
+    blocks: &[import::ParsedBlock],
     front: &front_matter::FrontMatterEdit,
 ) -> Result<(), AppError> {
     let space = agaric_store::space::resolve_block_space(&mut ***tx, page_id).await?;
     let space = space.as_ref().map(agaric_store::space::SpaceId::as_str);
-    let values = buffer.blocks.iter().flat_map(|block| &block.properties);
+    let values = blocks.iter().flat_map(|block| &block.properties);
     lines
         .resolve_refs(tx, space, values.chain(front.values()))
         .await
+}
+
+/// Keep as text each value of a merged file its property refuses, but for one
+/// the page holds as it is: a block's at its end, the front matter's in a
+/// block before the others. Either is the block the page holds with that text,
+/// when the file merged into it before.
+fn keep_refused(
+    base: &Base,
+    lines: &PropertyLines,
+    blocks: &mut Vec<import::ParsedBlock>,
+    front: &mut front_matter::FrontMatterEdit,
+    warnings: &mut Vec<String>,
+) {
+    let at = |id: &str| base.ids.iter().position(|held| held == id);
+    let anchors = blocks.iter().filter_map(|block| block.block_anchor.clone());
+    let mut taken: HashSet<String> = anchors.collect();
+    let mut pair = |block: &mut import::ParsedBlock| {
+        let mut held = base.ids.iter().zip(&base.blocks);
+        let same = held.find(|(id, held)| held.content == block.content && !taken.contains(*id));
+        block.block_anchor = same.map(|(id, _)| id.clone());
+        taken.extend(block.block_anchor.clone());
+    };
+    for block in blocks.iter_mut() {
+        let held = block.block_anchor.as_deref().and_then(at);
+        let held = held.map_or(&[][..], |slot| &base.blocks[slot].properties);
+        let (held, new) = std::mem::take(&mut block.properties)
+            .into_iter()
+            .partition(|property| held.contains(property));
+        block.properties = new;
+        let length = block.content.len();
+        lines.keep_refused_as_text(std::slice::from_mut(block), warnings);
+        if block.block_anchor.is_none() && block.content.len() > length {
+            pair(block);
+        }
+        block.properties.extend::<Vec<_>>(held);
+    }
+    let Some(mut kept) = front.take_refused(lines, warnings) else {
+        return;
+    };
+    pair(&mut kept);
+    blocks.insert(0, kept);
 }
 
 /// The page's current source as the save reads it: the ids of the blocks the
@@ -448,7 +501,7 @@ fn read_buffer(
         .chain(base.ids.iter().map(String::as_str))
         .collect();
     let parsed = read_by_line(text, line_ids, &known, warnings)?;
-    let front = front_matter::FrontMatterEdit::read(&parsed, from, lines)?;
+    let front = front_matter::FrontMatterEdit::read(&parsed, from, lines, warnings)?;
     let mut blocks = parsed.blocks;
     lines.canonicalize(&mut blocks, edited_from);
     let blocks = match older {

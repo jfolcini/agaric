@@ -1487,8 +1487,8 @@ export type AdoptFile = {
 /**
  *  What adopting the folder does: nothing is written at adoption; `changes`
  *  lists the files a later write of their page would change beyond its
- *  edit, and `left_alone` the files of the folder no page took, which the
- *  mirror neither reads nor writes while they stay as they are.
+ *  edit, and `left_alone` the files of the folder no page took or that are not
+ *  UTF-8, which the mirror neither reads nor writes while they stay as they are.
  */
 export type AdoptionPreview = {
 	changes: AdoptChange[],
@@ -3349,9 +3349,7 @@ export type MirrorStatus = {
 	/**  The folder pages are written to; `None` when the mirror is off. */
 	folder: string | null,
 	/**  Why nothing is written while the folder is set, if nothing is. */
-	paused: string | null,
-	/**  Whether the folder is set and missing, as [`Pause::FolderMissing`] says. */
-	folder_missing: boolean,
+	paused: Pause | null,
 	/**
 	 *  Files changed outside Agaric, which it leaves alone: their pages are
 	 *  not written until the file is what Agaric last wrote again.
@@ -3857,6 +3855,24 @@ export type PastedBlocks = {
 	 */
 	warnings: string[],
 };
+
+/**
+ *  Why the mirror writes and reads nothing while its folder is set; the app
+ *  has the words for it.
+ */
+export type Pause = 
+/**  The folder is missing, as an unmounted drive's. */
+{ kind: "folder_missing" } | 
+/**  The folder's marker names another device. */
+{ kind: "other_device" } | { kind: "marker_missing" } | { kind: "marker_unreadable"; error: string } | 
+/**  The folder holds nothing but its marker ([`Mirror::emptied`]). */
+{ kind: "emptied" } | 
+/**  A daily snapshot was restored ([`store::RESTORED_KEY`]). */
+{ kind: "restored" } | 
+/**  The vault is older than the folder ([`Mirror::behind`]). */
+{ kind: "behind" } | 
+/**  The task could not start. */
+{ kind: "not_started"; error: string };
 
 /**  A row from the `peer_refs` table representing a remote sync peer. */
 export type PeerRef = {

@@ -171,7 +171,8 @@ pub(super) async fn import_target(
 /// over the buffer, as one transaction and so one undo, which the op cap
 /// refuses as it refuses any save. The file's `# Title` line is its title, as
 /// on import, and the file is read as [`merge_source`] reads it; a file read
-/// as an outline is its `outline` render. Returns the save's report and the
+/// as an outline is its `outline` render. A value its property refuses is kept
+/// as text, as an import keeps it. Returns the save's report and the
 /// ops it appended, and what the save did not read.
 pub(super) async fn merge_into_page(
     pool: &SqlitePool,
@@ -240,6 +241,7 @@ pub(super) async fn merge_into_page(
             text,
             buffer.source,
             flags,
+            PropertyWrite::Import,
         )
         .await?;
         // Not `commit_with_tag_defaults`: a block the file tags gets no default.

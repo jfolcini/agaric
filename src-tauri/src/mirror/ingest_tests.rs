@@ -1504,10 +1504,13 @@ async fn reading_back_is_not_turned_on_while_the_folder_cannot_be_read() {
 
     let refused = read_back(&fx, true, false).await;
     assert!(
-        matches!(&refused, Err(e) if e.to_string().contains("marker")),
+        matches!(&refused, Err(e) if e.to_string().contains("while the mirror is paused")),
         "{refused:?}"
     );
-    assert!(!fx.status().await.read_back);
+    fx.tick().await;
+    let status = fx.status().await;
+    assert_eq!(status.paused, Some(Pause::MarkerMissing));
+    assert!(!status.read_back);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1874,13 +1877,7 @@ async fn an_emptied_folder_trashes_nothing_and_pauses_the_mirror() {
 
     assert!(!is_trashed(&fx, &alpha).await);
     let status = fx.status().await;
-    assert!(
-        status
-            .paused
-            .as_ref()
-            .is_some_and(|why| why.ends_with("is empty; choose it again to write every page there")),
-        "{status:?}"
-    );
+    assert_eq!(status.paused, Some(Pause::Emptied));
     assert!(
         !fx.root.join("TestSpace").exists(),
         "nothing written into it either"
@@ -2969,13 +2966,11 @@ async fn a_pause_is_told_once_as_it_starts_and_once_as_it_ends() {
         *fx.told_paused.lock().unwrap(),
         [Some(Pause::FolderMissing)]
     );
-    assert!(fx.status().await.folder_missing);
 
     std::fs::rename(&away, &fx.root).unwrap();
     fx.tick().await;
     std::fs::remove_file(fx.root.join(store::MARKER_NAME)).unwrap();
     fx.tick().await;
-    assert!(!fx.status().await.folder_missing);
     set_mirror_folder_inner(&fx.pool, DEV, &fx.state, None, false)
         .await
         .unwrap();
@@ -2983,7 +2978,12 @@ async fn a_pause_is_told_once_as_it_starts_and_once_as_it_ends() {
 
     assert_eq!(
         *fx.told_paused.lock().unwrap(),
-        [Some(Pause::FolderMissing), None, Some(Pause::Other), None]
+        [
+            Some(Pause::FolderMissing),
+            None,
+            Some(Pause::MarkerMissing),
+            None
+        ]
     );
 }
 

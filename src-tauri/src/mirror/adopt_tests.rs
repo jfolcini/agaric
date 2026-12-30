@@ -9,7 +9,7 @@ use tempfile::TempDir;
 
 use super::super::ingest::Ingest;
 use super::super::read_back::MASS_CHANGE;
-use super::super::{Mirror, MirrorState};
+use super::super::{Mirror, MirrorState, Pause};
 use super::*;
 use crate::commands::edit_block_inner;
 use crate::commands::mirror::{
@@ -354,6 +354,42 @@ async fn a_note_no_page_took_is_left_alone_until_it_changes() {
     assert!(titles().await.contains(&"Skipped".to_owned()));
 }
 
+/// Red: one page's file that is not UTF-8 failed the whole adoption. It is left
+/// as it is, listed as such, and not written over when its page changes.
+#[tokio::test]
+async fn a_page_whose_file_is_not_utf_8_leaves_that_file_alone() {
+    let fx = Fx::new(&[("Inbox.md", "A loose thought\n"), ("Old.md", "Cafe\n")]).await;
+    let files = fx.import(&["Inbox.md", "Old.md"]).await;
+    let old = files[1].page_id.clone();
+    let bytes = b"Caf\xe9\n";
+    std::fs::write(fx.vault.join("Old.md"), bytes).unwrap();
+
+    let preview = preview_mirror_adoption_inner(
+        &fx.pool,
+        DEV,
+        &fx.state,
+        fx.folder(),
+        TEST_SPACE_ID.to_owned(),
+        files.clone(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(preview.left_alone, ["Old.md"]);
+
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 3).await;
+    let status = || get_mirror_status_inner(&fx.pool, DEV, &fx.state);
+    let quiet = status().await.unwrap();
+    assert_eq!((quiet.failed, quiet.diverged), (Vec::new(), Vec::new()));
+
+    fx.edit(&old, 0, "Changed in Agaric").await;
+    fx.ticks(&mut mirror, 3).await;
+    assert_eq!(std::fs::read(fx.vault.join("Old.md")).unwrap(), bytes);
+    let status = status().await.unwrap();
+    assert_eq!(status.failed.len() + status.diverged.len(), 1, "{status:?}");
+}
+
 #[tokio::test]
 async fn the_preview_shows_what_a_later_write_changes_and_what_is_left_alone() {
     // An Obsidian `^id` marker no block refers to: the import takes it out of
@@ -491,7 +527,7 @@ async fn restored(fx: &Fx) {
         .unwrap();
 }
 
-async fn paused(fx: &Fx) -> Option<String> {
+async fn paused(fx: &Fx) -> Option<Pause> {
     get_mirror_status_inner(&fx.pool, DEV, &fx.state)
         .await
         .unwrap()
@@ -513,10 +549,10 @@ async fn adopting_a_folder_ends_the_pause_a_restore_left() {
 
 /// A snapshot from after the adoption drops the states that say which file is
 /// which page's, so choosing the folder again cannot resume it: the pause
-/// names the way out, turning the mirror off and opening the folder again,
+/// is left by turning the mirror off and opening the folder again,
 /// which resumes it and changes no file.
 #[tokio::test]
-async fn an_adopted_folder_paused_by_a_restore_says_how_to_resume() {
+async fn turning_the_mirror_off_ends_an_adopted_folders_pause_after_a_restore() {
     let fx = Fx::new(&[("Inbox.md", "* A loose thought\n")]).await;
     let files = fx.import(&["Inbox.md"]).await;
     fx.adopt(files.clone()).await.unwrap();
@@ -525,18 +561,14 @@ async fn an_adopted_folder_paused_by_a_restore_says_how_to_resume() {
     store::forget_everything(&fx.data).unwrap();
     let mut mirror = fx.mirror().await;
     fx.ticks(&mut mirror, 1).await;
-    let why = paused(&fx).await.expect("paused after the restore");
-    assert!(why.contains("a daily snapshot was restored"), "{why}");
-    assert!(!why.contains("choose the folder again"), "{why}");
-    assert!(why.contains("turn the mirror off"), "{why}");
-    assert!(why.contains("open the folder of notes again"), "{why}");
+    assert_eq!(paused(&fx).await, Some(Pause::Restored));
 
     // Chosen again, it stays paused and adopted.
     set_mirror_folder_inner(&fx.pool, DEV, &fx.state, Some(fx.folder()), true)
         .await
         .unwrap();
     fx.ticks(&mut mirror, 1).await;
-    assert_eq!(paused(&fx).await, Some(why));
+    assert_eq!(paused(&fx).await, Some(Pause::Restored));
 
     set_mirror_folder_inner(&fx.pool, DEV, &fx.state, None, true)
         .await
@@ -550,7 +582,7 @@ async fn an_adopted_folder_paused_by_a_restore_says_how_to_resume() {
 /// The other two pauses a folder of space folders leaves by being chosen
 /// again: a vault older than the folder, and an emptied folder.
 #[tokio::test]
-async fn an_adopted_folder_paused_otherwise_says_how_to_resume() {
+async fn an_adopted_folder_emptied_or_older_than_its_vault_is_paused() {
     let fx = Fx::new(&[("Inbox.md", "A loose thought\n")]).await;
     let files = fx.import(&["Inbox.md"]).await;
     fx.adopt(files).await.unwrap();
@@ -561,11 +593,7 @@ async fn an_adopted_folder_paused_otherwise_says_how_to_resume() {
     let text = std::fs::read(&inbox).unwrap();
     std::fs::remove_file(&inbox).unwrap();
     fx.ticks(&mut mirror, 1).await;
-    let why = paused(&fx).await.expect("paused while emptied");
-    assert!(
-        why.ends_with("is empty; put its files back, or turn the mirror off"),
-        "{why}"
-    );
+    assert_eq!(paused(&fx).await, Some(Pause::Emptied));
     std::fs::write(&inbox, text).unwrap();
     fx.ticks(&mut mirror, 1).await;
     assert_eq!(paused(&fx).await, None, "its files back, it resumes");
@@ -580,10 +608,7 @@ async fn an_adopted_folder_paused_otherwise_says_how_to_resume() {
         })
         .unwrap();
     fx.ticks(&mut mirror, 1).await;
-    let why = paused(&fx).await.expect("paused while behind");
-    assert!(why.contains("the vault is older than the folder"), "{why}");
-    assert!(!why.contains("choose the folder again"), "{why}");
-    assert!(why.contains("open the folder of notes again"), "{why}");
+    assert_eq!(paused(&fx).await, Some(Pause::Behind));
 }
 
 /// Whether changes are read back is the user's answer when they adopt.

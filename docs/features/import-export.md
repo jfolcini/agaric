@@ -17,7 +17,7 @@ A warning does not say which file it came from, except one about a file's letter
 
 - **Files and folders.**
   Each `.md`, `.markdown`, `.mdx` or `.txt` file becomes a page titled by its file name; each `.org` file goes through the Org import below.
-  A Markdown or text file that is not UTF-8 is read as an older Windows text file, and one that is UTF-8 with broken letters shows them as `�`; a warning names the file either way.
+  A Markdown or text file that opens with a UTF-16 byte order mark is read as UTF-16; any other that is not UTF-8 is read as an older Windows text file, and one that is UTF-8 with broken letters shows them as `�`; a warning names the file either way.
   A folder imports every such file, and the folder path becomes a namespaced title (`Projects/Plan`).
   Hidden files and folders (`.obsidian/`, `.DS_Store`) are skipped, and so are other files no note embeds or links.
 
@@ -40,6 +40,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   `aliases`/`alias` and `tags`/`tag` become the page's aliases and tags, as Logseq's leading `alias::` and `tags::` lines do.
   Keys match existing ones ignoring case and `-`/`_` (`Priority::`, `due-date::`).
   A value the property's type refuses stays in the block as text, with a warning; in front matter, the line becomes text in the page's first block.
+  A page property under a key the app keeps for itself (`created_at`, `space`) becomes such text too.
   Only `template: true` makes a page a template; another value, such as Obsidian's `template: Daily`, is kept on the page, unseen, and written back on export.
   A ref property takes a page title, `[[Title]]` or a block id.
   A select value matches its option ignoring case (`Done` is `done`), and spaces in a front matter name become hyphens (`Reading time` is `Reading-time`).
@@ -128,6 +129,7 @@ Unzip Notion's *Markdown & CSV* export and pick the folder; a folder whose files
   A date loses its time, with a warning, since a date property holds none.
 - **Dates:** a value that is one date (`December 30, 2026`, with or without a time) becomes a date, and its property, when new, a date property, unless an earlier page of the import held other text under it; a range stays text.
 - **Values Agaric lacks:** one its property refuses (such as `Status: In progress` against the built-in `status`) becomes text in the page's first block, with a warning.
+  A property whose name has no letter a to z or digit (`状态`), or is one the app reserves (`Created at`), stays text above the page's own, with a warning.
   An empty value is left out, but lines under a first line that ends in its colon (`Ingredients:`) stay text.
 
 ### Org (`.org`)
@@ -229,6 +231,7 @@ A folder whose marker names another device, as when two devices mirror one synce
 **Open a folder of notes.**
 *Open a folder of notes…* keeps an existing Obsidian vault or Markdown folder where it is.
 Its notes are imported into a new space named after it, a preview lists what Agaric would rewrite once a block changes, and on confirmation the folder becomes that space's mirror in place: no file is rewritten until its page changes, and attachments are not copied.
+A note whose file is not UTF-8 is imported too, but its file is left alone, and its page is written nowhere until that file is moved or deleted.
 The import goes on if you leave Settings, as any other does, and the preview then appears wherever you are.
 *Turn off* gives the folder back as it was.
 A Logseq graph is refused, with a pointer to the importer.
