@@ -14,3 +14,5 @@ Tests:
 - `undo-redo-blocks.spec.ts` › "Ctrl+Z as a blank line just left is tidied away takes it back without an error": holds the tidying's `get_backlinks` and the undo's `undo_op`, then lets both answer. Red on every run without the fix, with the console error `main` had. `holdAnswer` forgot an earlier hold when called again, so `answerHeld` now answers all of them.
 
 Ran: vitest on `src/stores` and `BlockTree.test.tsx`, `just check-fe`; on the bridge with every processor busy, the test that failed on `main` 50 times and the new one 40 times without a failure, and once each the specs that use `holdAnswer`. The full Playwright and bridge lanes were left to CI.
+
+The review had no finding on this change. Its gates turned up an older bug, not fixed here: `markdown-reveal.property.test.ts` fails on rare inputs. With two bare URLs side by side, typing inside the first and then moving the caret drops the first link. Replay with `{ seed: 2090005207, path: "2870:0:3:2:2:7:13:13:15:16:17:20:19:18:18:18:18:18:19:18:18:18:18:18:18:18:18:18:18:18:18:18:18:20:19:21:54", endOnFailure: true }`.
