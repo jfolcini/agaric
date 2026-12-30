@@ -19,6 +19,6 @@ grep -n '^## Session 846 ' docs/session-log/sessions-*.md   # an archived one
 
 ## Adding a new session
 
-`node scripts/next-session-log.mjs` prints the next free number (one past the max over `origin/main`, your branch and the open PRs' session logs); `--rename <file>` moves an unmerged log onto it and fixes its heading. The `session-log-numbering` guard accepts any unused number in a window above the max, so parallel PRs need not renumber when a sibling merges; its errors name the fix.
+`node scripts/next-session-log.mjs` prints the next free number (one past the max over `origin/main`, your branch and the open PRs' session logs); `--rename <file>` moves an unmerged log onto it and fixes its heading. The `session-log-numbering` guard accepts any unused number in a window above the max, so parallel PRs need not renumber when a sibling merges; its errors name the fix. Two PRs that took the same number at the same time both merge as they are, and the duplicate is split as under Layout: a renumbering push costs a whole CI run.
 
 Never rename, edit or delete a merged log: it records what was believed at the time. A correction goes in the new session's log as a back-reference ("session-1430 said X; it was wrong because Y"), not as an edit or a PR comment. The `session-log-immutable` guard enforces this for `session-*.md`; the archives follow it by convention. Archiving is the one sanctioned deletion, and `just session-archive` prints the commit that skips the guard. Entry shape: `.claude/skills/agaric-pr/references/session-log.md`.

@@ -274,8 +274,8 @@ test.describe('Editor lifecycle @editor @mobile @journal @pages', () => {
     const block = page.locator('[data-testid="sortable-block"]').filter({ hasText: 'Delete me' })
     await deleteBlockViaContextMenu(page, block)
 
-    // Verify block is gone
-    await expect(page.getByText('Delete me')).not.toBeVisible()
+    // The block, not its text: the message with Undo names it, and stays while the mouse is on it.
+    await expect(block).toHaveCount(0)
   })
 
   test('navigates between views', async ({ page }) => {

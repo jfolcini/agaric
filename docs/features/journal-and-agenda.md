@@ -32,13 +32,20 @@ The day opens in blocks or as one document per Settings › Editor › *Edit pag
 The Week and Stream views always edit in blocks.
 
 In the Week and Stream views, the ⋮ at the right of a saved day's header holds *Bookmark* and *Move to Trash*, and a line down its left side marks today.
+The dates of days with a page are set in bold, and those of this year leave the year out, unless you chose a date format of your own.
+The `↑` and `↓` keys go on from the first or last line of one day into the next day that has one.
+A click on a day's date opens the day; in these views and in the Month view a middle click or `Ctrl+click` opens it in a background tab and `Shift+click` in the side pane.
 
 In the Week view, a day lists the open tasks from other pages that are [under that day](#which-day-a-task-is-under), below its own notes.
 Its header counts the entries dated by any other date property or by a date tag (`#date/2026-06-15`), and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
-In a wide window (about 1550 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
+In a wide window (about 1540 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
 A column has the first words of the day's notes and the open tasks under that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
+With the keyboard, the seven headers are one stop: `←` / `→` go between them, and `↓` into the day's tasks.
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
+
+In the Month view, each day of a wide window has its first words and open tasks. With a mouse you can tick a task there, or right-click it for the menu of a task's row.
+The arrow keys go from day to day and on into the next month, `PageUp` / `PageDown` go a month back or on, and `Home` / `End` to the ends of the week.
 
 The list opens on today in the week that holds it, and at its top in any other week, or when the arrows go to it. Coming back to it with Back, you are where you left it.
 After the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
@@ -51,8 +58,10 @@ If you are writing as midnight passes, the page stays until you have not typed f
 A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date typed as the title of a *New page*, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
 Without a template, the Day view creates today's page when you arrive.
-With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
+With one, it shows the template, and the day becomes a page once you write in it: click into it, type, or press `Enter`.
 The caret then stands where the template says `{{cursor}}`, or else on the day's first line.
+On any day without a page, just type: the first letter starts it and is in it.
+*Today* puts the caret in today's blank line, if it has one.
 Any other day you only look at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation
@@ -71,6 +80,7 @@ Clicking a week number in the picker opens that week.
 Opened with the keyboard, it starts on the chosen day: the arrow keys walk the days and `Enter` opens one. Choosing the day already chosen opens it too.
 
 In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
+Both open on the month or year shown; the arrow keys go between them, and `Escape` goes back to the days.
 On a touch screen, swiping left or right over the days changes the month.
 The names of the months and days are in the app's language.
 
@@ -87,7 +97,7 @@ The Agenda, *Tasks*, Week and Month put an open task under one day, the same in 
 A finished or cancelled task is never late: it is under the first of its dates from today on, or else its due date.
 The coloured dots in the date picker follow the same rule.
 
-## Dragging a task to another day
+## Dragging a task or a line to another day
 
 Dragging a task changes its date, with a mouse or with a finger that holds it until it lifts. The day under the pointer is outlined, and the view scrolls at its edges.
 
@@ -106,6 +116,9 @@ A planned task dragged to a day after its due date is then under its due date, t
 Out of *Overdue*, every date that has passed moves. *No date* clears both dates.
 `Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing; nor does *No date* change a task that has none.
 A toast names the task and its new date, and offers *Undo*. When a drop changes both dates and the scheduled one cannot be saved, it says so, and its *Undo* takes back the due date.
+
+A line of the notes that is no task has no date to change. Dragged by its grip to another day, it moves there with the lines under it, to the end of that day's notes; a day without a page gets one.
+*No date* does not take it. The toast says where it went, and *Undo* or one `Ctrl+Z` brings it back.
 
 ## Tasks panel (Day view)
 

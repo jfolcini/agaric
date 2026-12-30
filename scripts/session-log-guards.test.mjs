@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { analyze, sessionNumberOf } from './check-session-log-pr-collision.mjs'
 import { initScratchRepo, scrubbedGitEnv } from './lib/git-scratch-guard.mjs'
 
 const IMMUTABLE = join(import.meta.dirname, 'check-session-log-immutable.sh')
@@ -187,34 +186,3 @@ void test('a zero-padded number fails the numbering guard and names the unpadded
       /session-0103-padded\.md — no leading zero: docs\/session-log\/session-103-padded\.md/,
     )
   }))
-
-void test('the PR-collision check reads a suffixed log as its number', () => {
-  assert.equal(sessionNumberOf(`${LOG}/session-2569b-fe-loop-quick-wins.md`), 2569)
-  const merged = [`${LOG}/session-101-first.md`, `${LOG}/session-101-second.md`]
-  const split = analyze({
-    prs: [
-      {
-        number: 7,
-        changedFiles: 2,
-        files: [
-          { path: `${LOG}/session-101a-first.md`, previousPath: merged[0] },
-          { path: `${LOG}/session-101b-second.md`, previousPath: merged[1] },
-        ],
-      },
-    ],
-    selfPr: 7,
-    mergedPaths: merged,
-  })
-  assert.equal(split.verified, true)
-  assert.deepEqual([split.collisions, split.staleClaims], [[], []])
-  // After the split merges, a new log on that number is still a stale claim.
-  const reuse = analyze({
-    prs: [{ number: 8, changedFiles: 1, files: [`${LOG}/session-101-new.md`] }],
-    selfPr: 8,
-    mergedPaths: [`${LOG}/session-101a-first.md`, `${LOG}/session-101b-second.md`],
-  })
-  assert.deepEqual(
-    reuse.staleClaims.map((s) => s.number),
-    [101],
-  )
-})

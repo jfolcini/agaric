@@ -9,6 +9,8 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
+  /** It still keeps what is typed. */
+  listens: () => boolean
   /** No page opens, or its editor gets the text otherwise: what was typed. */
   drop: () => string
 }
@@ -37,12 +39,14 @@ export function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made. An on-screen
- * keyboard, which goes away with the field it types in, names no key: its letters are read off the
- * end of that field.
+ * Keeps what is typed from now on, after `typed`, for the editor of a page that is still being made.
+ * An on-screen keyboard, which goes away with the field it types in, names no key: its letters are
+ * read off the end of that field. `onLeft` gets the text that no editor took, and with it a press
+ * does not end this: it may be on the line that is coming.
  */
-export function startTypeAhead(): TypeAhead {
-  let text = ''
+export function startTypeAhead(typed = '', onLeft?: (text: string) => void): TypeAhead {
+  let text = typed
+  let listening = true
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
   const inField = (): string => (startedIn instanceof HTMLInputElement ? startedIn.value : '')
@@ -59,7 +63,9 @@ export function startTypeAhead(): TypeAhead {
       drop()
       return
     }
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    // Windows names AltGr, which types `@` and `€`, as Ctrl and Alt.
+    const chord = e.metaKey || ((e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph'))
+    if (e.isComposing || chord) return
     if (e.key.length === 1) text += e.key
     else if (e.key === 'Enter' && text !== '') text += '\n'
     else if (e.key === 'Backspace' && text !== '') text = text.slice(0, -1)
@@ -79,30 +85,49 @@ export function startTypeAhead(): TypeAhead {
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      typeInto(editor.view, drop())
+      typeInto(editor.view, end())
     })
   }
   function drop(): string {
-    const typed = text
+    const left = end()
+    if (left) onLeft?.(left)
+    return left
+  }
+  function end(): string {
+    const kept = text
     text = ''
+    listening = false
     clearTimeout(giveUp)
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('input', onInput, true)
     window.removeEventListener('pointerdown', drop, true)
     window.removeEventListener('focusin', onFocusIn)
-    return typed
+    return kept
   }
 
   window.addEventListener('keydown', onKeyDown, true)
   window.addEventListener('input', onInput, true)
-  window.addEventListener('pointerdown', drop, true)
+  if (!onLeft) window.addEventListener('pointerdown', drop, true)
   return {
+    listens: () => listening,
     handOver: () => {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)
     },
     drop,
   }
+}
+
+/**
+ * For a press that adds a line: what is typed before the line has the caret goes into it. A second
+ * press, as in a double click, adds none and leaves the first one's typing alone.
+ */
+export async function typeAheadOf(add: () => Promise<boolean>): Promise<boolean> {
+  const typeAhead = startTypeAhead('', () => {})
+  typeAhead.handOver()
+  const added = await add()
+  if (!added) typeAhead.drop()
+  return added
 }
 
 /** `text` as one line, for where no editor hears its Enter. */

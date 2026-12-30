@@ -34,7 +34,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { cva } from 'class-variance-authority'
 import { ArrowRightToLine, ChevronDown, CopyX, Plus, X } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MenuTarget, type TargetMenuItem } from '@/components/common/NewTabTarget'
@@ -55,6 +55,7 @@ import { delegatedMiddleClickProps } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { formatJournalTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { getShortcutKeys } from '@/lib/keyboard-config'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { getPageDisplayName } from '@/lib/page-display'
 import { cn } from '@/lib/utils'
 import { wheelScrollsSideways } from '@/lib/wheel-scroll'
@@ -80,7 +81,7 @@ const tabVariants = cva(
 )
 
 // Lazy: cmdk loads when the switcher first opens.
-const TabSwitcherList = lazy(() =>
+const TabSwitcherList = lazyPart(() =>
   import('@/components/layout/TabSwitcherList').then((m) => ({ default: m.TabSwitcherList })),
 )
 

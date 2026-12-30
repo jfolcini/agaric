@@ -198,19 +198,63 @@ test('a window too narrow for the title says the weekday in its bar @journal', a
   await shows('Sep 23')
 })
 
-test('a narrow window with a mouse keeps the whole week @journal', async ({ page }) => {
-  await page.setViewportSize({ width: 340, height: 800 })
-  await page.clock.setFixedTime(new Date('2026-09-23T10:00:00'))
-  await waitForBoot(page)
-  const date = page.getByTestId('date-display')
+/** Shows the view of row `index` of the mode menu. */
+async function pickView(page: Page, index: number): Promise<void> {
   await topBar(page)
     .getByRole('button', { name: /^Journal view/ })
     .click()
-  await page.locator('[data-slot="popover-content"] li button').nth(1).click()
-  await expect(date).toHaveText(LONG_DATES.en.week, { useInnerText: true })
-  await page.getByRole('button', { name: 'Next week', exact: true }).click()
-  await expect(date).toHaveText(LONG_DATES.en.acrossLong, { useInnerText: true })
-  await expect(date).toHaveCSS('font-size', '14px')
+  await page.locator('[data-slot="popover-content"] li button').nth(index).click()
+}
+const isWhole = (date: Locator) => date.evaluate((el) => el.scrollWidth <= el.clientWidth)
+
+for (const { width, week, across } of [
+  { width: 320, week: LONG_DATES.en.days, across: LONG_DATES.en.across },
+  { width: 360, week: LONG_DATES.en.week, across: LONG_DATES.en.acrossLong },
+  { width: 380, week: LONG_DATES.en.week, across: LONG_DATES.en.acrossLong },
+]) {
+  test(`a ${width} px window with a mouse says the whole date @journal`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.clock.setFixedTime(new Date('2026-09-23T10:00:00'))
+    await waitForBoot(page)
+    const date = page.getByTestId('date-display')
+    const shows = async (text: string) => {
+      await expect(date).toHaveText(text, { useInnerText: true })
+      expect(await isWhole(date), text).toBe(true)
+      await expect(date).toHaveCSS('font-size', width < 360 ? '12px' : '14px')
+    }
+    await shows(LONG_DATES.en.day)
+    await pickView(page, 1)
+    await shows(week)
+    await page.getByRole('button', { name: 'Next week', exact: true }).click()
+    await shows(across)
+    await pickView(page, 2)
+    await shows(LONG_DATES.en.month)
+    // Back stays; Forward has the mouse's button and its key.
+    await expect(topBar(page).getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+    await expect(topBar(page).getByRole('button', { name: 'Forward', exact: true })).toHaveCount(
+      width < 380 ? 0 : 1,
+    )
+  })
+}
+
+test.describe(() => {
+  test.use({ ...touchPhone, viewport: { width: 768, height: 1024 } })
+
+  test('a 768 px tablet says the whole date @mobile @journal', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-23T10:00:00'))
+    await waitForBoot(page)
+    const date = page.getByTestId('date-display')
+    const shows = async (text: string) => {
+      await expect(date).toHaveText(text, { useInnerText: true })
+      expect(await isWhole(date), text).toBe(true)
+    }
+    await pickView(page, 1)
+    await shows('Sep 21–27')
+    await page.getByRole('button', { name: 'Next week', exact: true }).tap()
+    await shows(LONG_DATES.en.across)
+    await pickView(page, 2)
+    await shows(LONG_DATES.en.month)
+  })
 })
 
 /** A page of `count` one-line blocks; returns their ids. */
