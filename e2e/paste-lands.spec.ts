@@ -434,6 +434,8 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         .poll(() => stored(page, pageId))
         .toEqual([[0, 'line'], food, [1, 'Bread'], [0, 'mid']])
 
+      // Stored before the page is read again, which is when the caret goes there.
+      await expect(page.locator('[contenteditable="true"]:focus')).toContainText('Bread')
       await page.keyboard.press('Shift+Tab')
       await expect.poll(async () => (await stored(page, pageId))[2]).toEqual([0, 'Bread'])
       await page.keyboard.press('Control+Shift+ArrowDown')
