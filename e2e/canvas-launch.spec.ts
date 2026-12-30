@@ -213,17 +213,33 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     expect(await overlaps(page)).toBe(0)
   })
 
-  test('leaves room for a heading, a task’s marks and the count of its nested blocks', async ({
-    page,
-  }) => {
-    test.slow()
-    const words =
-      'Plan the beds before the frost comes back and buy the seeds that sold out so early last year '
-    const long = (letters: number): string => words.repeat(5).slice(0, letters)
-    const tall: Array<{ content: string; task?: 'due' | 'all'; nested?: true }> = [
+  interface Tall {
+    content: string
+    task?: 'due' | 'all'
+    nested?: true
+  }
+
+  const long = (letters: number): string =>
+    'Plan the beds before the frost comes back and buy the seeds that sold out so early last year '
+      .repeat(5)
+      .slice(0, letters)
+
+  test('leaves room for a heading, and for words that do not fit a line', async ({ page }) => {
+    await expectRoomFor(page, [
       { content: `# ${long(100)}` },
       { content: `## ${long(100)}` },
       { content: `### ${long(140)}` },
+      {
+        content:
+          'Donaudampfschifffahrtsgesellschaft und die Weihnachtsbaumverkaufsstelle in Oberammergau '.repeat(
+            3,
+          ),
+      },
+    ])
+  })
+
+  test('leaves room for a task’s marks and the count of its nested blocks', async ({ page }) => {
+    await expectRoomFor(page, [
       { content: long(85), task: 'due', nested: true },
       {
         content: Array.from({ length: 12 }, (_, i) => `Line ${i}`).join('\n'),
@@ -231,13 +247,11 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
         nested: true,
       },
       { content: long(350), task: 'all', nested: true },
-      {
-        content:
-          'Donaudampfschifffahrtsgesellschaft und die Weihnachtsbaumverkaufsstelle in Oberammergau '.repeat(
-            3,
-          ),
-      },
-    ]
+    ])
+  })
+
+  /** Each block, on a page of its own above four short ones, ends before the card below it. */
+  async function expectRoomFor(page: Page, tall: Tall[]): Promise<void> {
     const pages: string[] = []
     for (const i of tall.keys())
       pages.push(
@@ -282,7 +296,7 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
       expect(below.x).toBeCloseTo(above.x)
       expect(below.y, content).toBeGreaterThan(above.y + above.height)
     }
-  })
+  }
 
   test('Ctrl+Z un-converts the page, which then opens as blocks', async ({ page }) => {
     const { pageId, alpha, beta } = await seedPage(page)

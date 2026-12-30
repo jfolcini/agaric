@@ -224,6 +224,24 @@ test('the page title takes the emoji at the cursor, and keeps it @pages', async 
   await openPage(page, TITLE)
   const title = pageTitle(page)
 
+  await rightClickIn(title, 2)
+  await insertRow(page).click()
+  await pickRocket(page)
+  await page.keyboard.type('!')
+  await page.keyboard.press('Enter')
+  await expect.poll(saved).toBe('Em🚀!oji by menu')
+  await reopenPage(page, 'Em🚀!oji by menu')
+  await expect(title).toHaveText('Em🚀!oji by menu')
+})
+
+test('an emoji in the page title is undone, goes behind a selected word, and is left out by Escape @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedPage(page, TITLE, [[0, 'Body']])
+  await openPage(page, TITLE)
+  const title = pageTitle(page)
+
   await rightClickIn(title, 5)
   await insertRow(page).click()
   await pickRocket(page)
@@ -247,16 +265,6 @@ test('the page title takes the emoji at the cursor, and keeps it @pages', async 
   await insertRow(page).click()
   await pickRocket(page)
   await expect(title).toHaveText('Emoji🚀 by menu')
-  await page.keyboard.press('Control+z')
-
-  await rightClickIn(title, 2)
-  await insertRow(page).click()
-  await pickRocket(page)
-  await page.keyboard.type('!')
-  await page.keyboard.press('Enter')
-  await expect.poll(saved).toBe('Em🚀!oji by menu')
-  await reopenPage(page, 'Em🚀!oji by menu')
-  await expect(title).toHaveText('Em🚀!oji by menu')
 })
 
 test('the menu of the page title cuts, copies and pastes @pages', async ({ page }) => {

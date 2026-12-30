@@ -455,8 +455,23 @@ async function seedRated(page: Page): Promise<void> {
   )
 }
 
+const resultRowsIn = (where: Locator) => where.locator('[data-query-result]')
+
+/** The three best of `seedRated`'s, without the column of their state. */
+async function expectBest(table: Locator): Promise<void> {
+  await expect(resultRowsIn(table)).toHaveText([/book0.*9/, /book1.*8/, /book2.*7/])
+  await expect(table.getByRole('columnheader').filter({ hasText: /./ })).toHaveText([
+    'Content',
+    'Rating',
+    'Page',
+  ])
+}
+
+/** `saveBestRated`'s view as a query block. */
+const BEST_RATED = '{{query tapir table:true filters:rating:gte:7 columns:rating sort:rating:desc}}'
+
 /** Saves the three best of `seedRated`'s, in a table of its own, as the view `VIEW`. */
-async function saveBestRated(page: Page) {
+async function saveBestRated(page: Page): Promise<Locator> {
   await seedRated(page)
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
@@ -464,12 +479,11 @@ async function saveBestRated(page: Page) {
   await page.getByRole('radio', { name: 'Table', exact: true }).click()
   const table = page.getByTestId('advanced-query-table')
   const headers = table.getByRole('columnheader')
-  const rowsOf = (where: Locator) => where.locator('[data-query-result]')
   await expect(headers.filter({ hasText: /./ })).toHaveText(['Content', 'State', 'Rating', 'Page'])
 
   await table.getByRole('button', { name: 'Sort by Rating' }).click()
   await table.getByRole('button', { name: 'Sort by Rating' }).click()
-  await expect(rowsOf(table).first()).toContainText('tapir book0')
+  await expect(resultRowsIn(table).first()).toContainText('tapir book0')
   await table.getByRole('button', { name: 'Options for State' }).click()
   await page.getByRole('button', { name: 'Hide', exact: true }).click()
   await table.getByRole('button', { name: 'Options for Rating' }).click()
@@ -477,23 +491,15 @@ async function saveBestRated(page: Page) {
   await chooseSelectOption(page, 'What to ask', '≥')
   await page.getByRole('textbox', { name: 'Value', exact: true }).fill('7')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  const expectBest = async (where: Locator) => {
-    await expect(rowsOf(where)).toHaveText([/book0.*9/, /book1.*8/, /book2.*7/])
-    await expect(where.getByRole('columnheader').filter({ hasText: /./ })).toHaveText([
-      'Content',
-      'Rating',
-      'Page',
-    ])
-  }
   await expectBest(table)
 
   await saveQueryView(page, VIEW)
   await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
-  return { table, expectBest }
+  return table
 }
 
 test('a view shown as a table keeps its order, columns and filters @search', async ({ page }) => {
-  const { table, expectBest } = await saveBestRated(page)
+  const table = await saveBestRated(page)
   // Changed and left, so it is the view that brings it back.
   await page.getByRole('button', { name: 'Remove filter Rating ≥ 7' }).click()
   await page.getByRole('radio', { name: 'List', exact: true }).click()
@@ -509,19 +515,21 @@ test('a view shown as a table keeps its order, columns and filters @search', asy
   await expect(page.getByRole('group', { name: 'Filter: Rating ≥ 7' })).toBeVisible()
 })
 
-test('the copy of a view shown as a table keeps its order, columns and filters @search @editor @pages', async ({
+test('a view shown as a table is copied with its order, columns and filters @search @editor', async ({
   page,
 }) => {
-  const { expectBest } = await saveBestRated(page)
+  await saveBestRated(page)
   await pickViewAction(page, VIEW, 'Copy as query block')
-  await expect.poll(() => readClipboard(page)).toContain('table:true')
-  const line = await readClipboard(page)
-  expect(line).toBe(
-    '{{query tapir table:true filters:rating:gte:7 columns:rating sort:rating:desc}}',
-  )
+  await expect.poll(() => readClipboard(page)).toBe(BEST_RATED)
+})
+
+test('the pasted copy of a view shown as a table keeps its order, columns and filters @search @editor @pages', async ({
+  page,
+}) => {
+  await seedRated(page)
   await navigateToView(page, 'Pages')
   await createPageFromPagesView(page, 'Best books')
-  await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+  await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), BEST_RATED)
   await saveBlock(page)
   await expectBest(page.getByTestId('query-result'))
   await openPageByTitle(page, 'Projects')

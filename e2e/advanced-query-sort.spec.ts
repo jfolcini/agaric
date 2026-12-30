@@ -30,9 +30,8 @@ async function expectTopRows(page: Page, words: [string, string, string]): Promi
   }
 }
 
-test('sorts by a number property over every row, and a saved view keeps the sort @search', async ({
-  page,
-}) => {
+/** Three rated blocks and `unrated` more, and a query for them all, sorted by their rating. */
+async function sortByRating(page: Page, unrated: number): Promise<void> {
   await waitForBoot(page)
   await ipc(page, 'create_property_def', {
     spaceId: SEED_IDS.SPACE_PERSONAL,
@@ -46,18 +45,30 @@ test('sorts by a number property over every row, and a saved view keeps the sort
     { content: 'srtword nine', props: { rating: 9 } },
     { content: 'srtword ten', props: { rating: 10 } },
     { content: 'srtword minus', props: { rating: -1 } },
-    ...Array.from({ length: 52 }, (_, i) => ({ content: `srtword unrated${i}` })),
+    ...Array.from({ length: unrated }, (_, i) => ({ content: `srtword unrated${i}` })),
   ])
 
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill('srtword')
-  await expect(page.getByTestId('advanced-query-total')).toHaveText('55 matching blocks')
+  await expect(page.getByTestId('advanced-query-total')).toHaveText(
+    `${3 + unrated} matching blocks`,
+  )
   await page.getByRole('button', { name: 'Add sort' }).click()
   await chooseSelectOption(page, 'Sort field', 'Property')
   await chooseSelectOption(page, 'Property to sort by', 'rating')
   await expectTopRows(page, ['minus', 'nine', 'ten'])
+}
+
+test('sorts by a number property over every row @search', async ({ page }) => {
+  await sortByRating(page, 52)
   await chooseSelectOption(page, 'Sort direction', 'Descending')
   // No value stays last: the rated rows lead both ways.
+  await expectTopRows(page, ['ten', 'nine', 'minus'])
+})
+
+test('a saved view keeps the sort by a property @search', async ({ page }) => {
+  await sortByRating(page, 1)
+  await chooseSelectOption(page, 'Sort direction', 'Descending')
   await expectTopRows(page, ['ten', 'nine', 'minus'])
 
   await saveQueryView(page, 'Best rated')
