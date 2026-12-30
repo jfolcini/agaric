@@ -18,9 +18,12 @@
  * `openSearchView`, `activePopover`) — no bespoke scaffolding.
  */
 
+import type { Locator } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
+  navigateToView,
   openAddFilter,
   openPage,
   openPageInNewTab,
@@ -108,6 +111,34 @@ test.describe('The Add filter menu (#7603) @pages @search', () => {
     await expect(trigger).toBeFocused()
     await expect(refs.getByRole('group', { name: /source page is Quick Notes/ })).toBeVisible()
   })
+})
+
+// ===========================================================================
+// The room between a menu or a label and the window's edge
+// ===========================================================================
+
+test("a right-click menu and a button's label keep 8 px off the window's edge @pages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await waitForBoot(page)
+  const room = (box: Locator) =>
+    box.evaluate((el) => {
+      const { right, bottom } = el.getBoundingClientRect()
+      return Math.round(Math.min(innerWidth - right, innerHeight - bottom))
+    })
+  await page.getByRole('button', { name: /^Go to…/ }).hover()
+  const label = page.locator('[data-slot="tooltip-content"]')
+  await expect(label).toBeVisible()
+  await expect.poll(() => room(label)).toBe(8)
+
+  await navigateToView(page, 'Pages')
+  const last = page.getByRole('row').filter({ hasText: /\w/ }).last()
+  await last.scrollIntoViewIfNeeded()
+  await last.click({ button: 'right' })
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  await expect.poll(() => room(menu)).toBeGreaterThanOrEqual(8)
 })
 
 // ===========================================================================

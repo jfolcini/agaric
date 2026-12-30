@@ -69,7 +69,7 @@ function ExternalLink({
   return (
     <span
       className={cn(
-        'external-link relative cursor-pointer',
+        'external-link relative cursor-pointer focus-ring-visible',
         !goesOn && 'pe-[calc(0.8em+0.125rem)]',
       )}
       data-testid="external-link"
@@ -98,7 +98,7 @@ function renderAnchorLink(
   return (
     <span
       key={key}
-      className="anchor-link cursor-pointer"
+      className="anchor-link cursor-pointer focus-ring-visible"
       data-testid="anchor-link"
       data-href={href}
       {...linkProps((link) => scrollToAnchor(slug, link), ctx.interactive)}
