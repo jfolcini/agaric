@@ -228,6 +228,7 @@ describe('commitGesture', () => {
     expect(store.busy).toBe(false)
     // One entry holding both writes: one Ctrl+Z takes both back.
     expect(undoStack(pageId)).toHaveLength(1)
+    expect(undoStack(pageId)[0]).toMatchObject({ name: 'moveBlock' })
     expect(undoStack(pageId)[0]?.refs).toHaveLength(2)
     await useUndoStore.getState().undo(pageId)
     expect(storedRect(alpha)).toBe('[0,0,240,120]')

@@ -81,6 +81,10 @@ export const canvas: Record<string, string> = {
   'canvas.noConnections': 'No connections',
   'canvas.openInOutline': 'Open in Blocks view',
   'canvas.editInOutline': 'Edit in Blocks view',
+  // Translators: a row of a card's menu on a touch screen, then the message it shows: from here each
+  // tap on a card adds it to the selection.
+  'canvas.selectMore': 'Select more',
+  'canvas.selectMoreHint': 'Tap cards to add them. Tap empty canvas to finish.',
   'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
   // Translators: "+2 nested" is a chip in a card's corner: how many blocks lie under its block in
   // the page. "Deleted with" is a toast after a card was deleted, those blocks along with it.
