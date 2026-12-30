@@ -219,6 +219,28 @@ describe('useBlockActionOrchestration handleFocusPrev', () => {
     expect(params.rovingEditor.mount).toHaveBeenCalledWith('A', 'Alpha', { cursorPlacement: 'end' })
   })
 
+  it.each([
+    ['up', 'handleFocusPrev', 'B4', 'B1'],
+    ['down', 'handleFocusNext', 'B1', 'B4'],
+    ['up to one that starts the page', 'handleFocusPrev', 'B1', 'B0'],
+    ['down to one that ends the page', 'handleFocusNext', 'B4', 'B5'],
+  ] as const)('steps %s over embeds', (_way, step, from, to) => {
+    const embed = '{{embed ((01ARZ3NDEKTSV4RRFFQ69G5FAV))}}'
+    const params = makeDefaultParams({
+      focusedBlockId: from,
+      collapsedVisible: [embed, 'One', embed, embed, 'Four', embed].map((content, i) =>
+        makeBlock({ id: `B${i}`, depth: 0, content }),
+      ),
+    })
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    act(() => {
+      result.current[step](0)
+    })
+
+    expect(params.setFocused).toHaveBeenCalledExactlyOnceWith(to)
+  })
+
   it('announces the block being edited', () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockActionOrchestration(params))

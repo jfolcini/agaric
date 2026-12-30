@@ -4,12 +4,15 @@
  * space and with its page, and a crash on one side of the divider stays there.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SidePane } from '@/components/layout/SidePane'
 import { ViewDispatcher } from '@/components/pages/ViewDispatcher'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
@@ -27,6 +30,11 @@ vi.mock('@/components/pages/PageReader', () => ({
     if (pageId === 'BROKEN') throw new Error('the pane blew up')
     return <div data-testid={`page-reader-${pageId}`} />
   },
+}))
+vi.mock('@/components/pages/TaggedItemsSection', () => ({
+  TaggedItemsSection: ({ tagId, tagName }: { tagId: string; tagName: string }) => (
+    <div data-testid={`tagged-${tagId}`}>{tagName}</div>
+  ),
 }))
 vi.mock('@/components/JournalPage', () => ({ JournalPage: () => null }))
 vi.mock('@/components/PageBrowser', () => ({ PageBrowser: () => null }))
@@ -49,7 +57,7 @@ function Shell({ viewPage }: { viewPage: string }): React.ReactElement {
   const pane = useSidePane()
   return (
     <>
-      {['PANE_PAGE', 'OTHER_PAGE', 'BROKEN'].map((id) => (
+      {['PANE_PAGE', 'OTHER_PAGE', 'BROKEN', 'A_TAG'].map((id) => (
         <button key={id} type="button" onClick={() => pane?.open(id)}>
           {`open ${id}`}
         </button>
@@ -85,6 +93,12 @@ async function openInPane(user: ReturnType<typeof userEvent.setup>, id: string) 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands({
+      get_block: ({ blockId }) =>
+        makeBlockRow({ id: String(blockId), block_type: blockId === 'A_TAG' ? 'tag' : 'page' }),
+    }),
+  )
   phoneWidth = false
   useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
   useResolveStore.getState().clearAllForSpace('SPACE_A')
@@ -121,6 +135,16 @@ describe('SidePane — opening and closing', () => {
     expect(screen.getAllByRole('complementary')).toHaveLength(1)
     expect(screen.getByTestId('page-reader-OTHER_PAGE')).toBeInTheDocument()
     expect(screen.queryByTestId('page-reader-PANE_PAGE')).not.toBeInTheDocument()
+  })
+
+  it('shows what a tag is on, in place of the blocks its page never has', async () => {
+    const user = userEvent.setup()
+    useResolveStore.getState().set('A_TAG', 'harbour', false)
+    renderShell()
+    await openInPane(user, 'A_TAG')
+
+    expect(await screen.findByTestId('tagged-A_TAG')).toHaveTextContent('harbour')
+    expect(screen.queryByTestId('page-reader-A_TAG')).not.toBeInTheDocument()
   })
 
   it('the close button closes it and reports the close', async () => {

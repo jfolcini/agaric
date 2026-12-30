@@ -37,6 +37,7 @@ import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
 import {
+  drawnRows,
   holdScroll,
   placeOf,
   type ScrollPlace,
@@ -85,55 +86,102 @@ export function PageEditor({
   )
 }
 
+/** As long as `startTypeAhead` keeps what is typed on the way into the text. */
+const TEXT_WAIT_MS = 5000
+
+/** Whether `el` is what has the focus while nothing on the page does. */
+const nothingFocused = (el: EventTarget | null): boolean =>
+  el === null || el === document.body || el === document.getElementById('main-content')
+
 /**
  * What puts the caret into the page's text, at the start of the first block on the screen, and says
- * whether it did; undefined where the page shows no text to write in.
+ * whether it did: at once, or when a page that still opens shows its text. Undefined where the page
+ * shows no text to write in.
  */
 function useWriteInText(
+  pageId: string,
+  /** `null` until it is known. */
+  isTagPage: boolean | null,
   canvasShown: boolean,
   pageModeOffered: boolean,
   { wanted, editorRef: pageModeRef }: Pick<ReturnType<typeof usePageMode>, 'wanted' | 'editorRef'>,
   handleAddBlock: () => Promise<void>,
-): (() => boolean) | undefined {
+): (() => boolean | Promise<boolean>) | undefined {
   const pageStore = usePageBlockStoreApi()
   const setFocused = useBlockStore((s) => s.setFocused)
-  const hasText = pageModeOffered && !canvasShown
-  const writeInText = useCallback((): boolean => {
+  const hasText = isTagPage === null ? null : pageModeOffered && !canvasShown
+  /** Whether the caret went in, `null` while the text is still to come. */
+  const enter = (): boolean | null => {
+    if (hasText !== true) return hasText
     const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
     const first = scrollPlace()?.blockId ?? undefined
-    // No block on the screen is not an empty page: it can be scrolled past its text, or not loaded.
-    if (first === undefined && (loading || loadFailed || loaded.length > 0)) return false
-    if (wanted) pageModeRef.current?.writeAt?.(first)
-    else if (first === undefined) {
+    if (first === undefined) {
+      if (loading) return null
+      if (loadFailed) return false
+      // No block on the screen is not an empty page: it can be scrolled past its text, or not drawn.
+      if (loaded.length > 0) return drawnRows().length === 0 ? null : false
+    }
+    if (wanted) return pageModeRef.current?.writeAt?.(first) === true ? true : null
+    if (first === undefined) {
       // The blank line an empty page gets may be on its way.
       void Promise.resolve(seeding).then((seeded) =>
         seeded ? setFocused(seeded, 'start') : handleAddBlock(),
       )
     } else setFocused(first, 'start')
     return true
-  }, [pageStore, wanted, pageModeRef, handleAddBlock, setFocused])
+  }
+  const shown = useRef<{ pageId: string; enter: typeof enter } | null>(null)
+  useLayoutEffect(() => {
+    shown.current = { pageId, enter }
+    return () => {
+      shown.current = null
+    }
+  })
+  const waiting = useRef<Promise<boolean> | null>(null)
+
+  const writeInText = useCallback((): boolean | Promise<boolean> => {
+    const wroteNow = shown.current?.enter() ?? null
+    if (wroteNow !== null) return wroteNow
+    const asked = Date.now()
+    const later = async (): Promise<boolean> => {
+      while (Date.now() - asked < TEXT_WAIT_MS) {
+        await new Promise(requestAnimationFrame)
+        const page = shown.current
+        if (page?.pageId !== pageId || !nothingFocused(document.activeElement)) return false
+        const wrote = page.enter()
+        if (wrote !== null) return wrote
+      }
+      return false
+    }
+    // A second Enter meanwhile makes no second line on an empty page.
+    waiting.current ??= later().finally(() => (waiting.current = null))
+    return waiting.current
+  }, [pageId])
 
   // Enter while nothing has the focus, as on a page just opened from the keyboard.
+  const mayHaveText = hasText !== false
   useEffect(() => {
-    if (!hasText) return
+    if (!mayHaveText) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.defaultPrevented) return
       if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
-      const nothing = [document.body, document.getElementById('main-content')]
-      if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
+      if (!nothingFocused(e.target) || isOverlayOpen()) return
       // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
       if (useBlockStore.getState().selectionFocusId !== null) return
       // The block opens a frame later, and the first letters can come sooner.
       const typeAhead = startTypeAhead()
       typeAhead.handOver()
-      if (writeInText()) e.preventDefault()
-      else typeAhead.drop()
+      const wrote = writeInText()
+      if (wrote !== false) e.preventDefault()
+      void Promise.resolve(wrote).then((did) => {
+        if (!did) typeAhead.drop()
+      })
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [hasText, writeInText])
+  }, [mayHaveText, writeInText])
 
-  return hasText ? writeInText : undefined
+  return mayHaveText ? writeInText : undefined
 }
 
 function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): React.ReactElement {
@@ -459,7 +507,14 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     }
   }, [setFocused, pageId, t, pageStore])
 
-  const onWriteInText = useWriteInText(canvasShown, pageModeOffered, pageMode, handleAddBlock)
+  const onWriteInText = useWriteInText(
+    pageId,
+    isTagPage,
+    canvasShown,
+    pageModeOffered,
+    pageMode,
+    handleAddBlock,
+  )
 
   // ── Click on page background whitespace closes active editor ──
   const handleBackgroundMouseDown = useCallback((e: React.PointerEvent) => {

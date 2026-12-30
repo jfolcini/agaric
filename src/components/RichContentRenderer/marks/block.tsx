@@ -105,7 +105,7 @@ export function renderBlock(
       return renderHeadingBlock(block, key, ctx)
     }
     case 'codeBlock': {
-      return renderCodeBlock(block, key)
+      return renderCodeBlock(block, key, ctx.interactive)
     }
     case 'blockquote': {
       return renderBlockquoteBlock(block, key, ctx, renderBlock)

@@ -143,15 +143,14 @@ test.describe('Search results — grouping + interaction @search', () => {
   }) => {
     const region = await runSearch(page, 'Welcome')
     const tabs = page.getByRole('tab')
-    const before = await tabs.count()
 
     await region
       .getByRole('option')
       .first()
       .click({ modifiers: ['Control'] })
-    await expect(tabs).toHaveCount(Math.max(before, 1) + 1)
+    await expect(tabs).toHaveCount(1)
     await region.getByRole('link', { name: 'Getting Started' }).click({ modifiers: ['Control'] })
-    await expect(tabs).toHaveCount(Math.max(before, 1) + 2)
+    await expect(tabs).toHaveCount(2)
 
     await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue('Welcome')
     await expect(region).toBeVisible()

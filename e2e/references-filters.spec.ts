@@ -73,20 +73,20 @@ test.describe('References filters @pages @search', () => {
     const references = page.getByTestId('linked-references')
     // Groups sort by page title: Meetings, Projects, Quick Notes.
     const rows = references.getByText(/Filter task [A-E]|complement the/)
-    const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+    const showing = references.getByText(/^Showing \d+ of \d+ links$/)
     await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /task E/, /complement/])
 
     await addFilter(page, references, 'State', 'TODO')
     await expect(rows).toHaveText([/task D/, /task A/, /task B/])
-    await expect(showing).toHaveText('Showing 3 of 6 backlinks')
+    await expect(showing).toHaveText('Showing 3 of 6 links')
 
     await addSourcePage(page, references, 'is not', 'Meetings')
     await expect(rows).toHaveText([/task A/, /task B/])
-    await expect(showing).toHaveText('Showing 2 of 6 backlinks')
+    await expect(showing).toHaveText('Showing 2 of 6 links')
 
     await addFilter(page, references, 'Priority', '1')
     await expect(rows).toHaveText([/task A/])
-    await expect(showing).toHaveText('Showing 1 of 6 backlinks')
+    await expect(showing).toHaveText('Showing 1 of 6 links')
 
     // Clear all drops the source-page pill with the rest.
     await references.getByRole('button', { name: 'Clear all', exact: true }).click()
@@ -175,7 +175,7 @@ test.describe('References tag and property filters @pages @search', () => {
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
     const rows = references.getByText(/(Tagged|Untagged) [E-I] on|complement the/)
-    const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+    const showing = references.getByText(/^Showing \d+ of \d+ links$/)
     await expect(rows).toHaveText([/E on/, /F on/, /G on/, /H on/, /I on/, /complement/])
     // A block in edit mode would take the first click on Add filter.
     await expect(page.getByTestId('block-editor')).toHaveCount(0)
@@ -183,19 +183,19 @@ test.describe('References tag and property filters @pages @search', () => {
     const tags = await pickFilterRow(page, 'Has tag', references)
     await tags.getByRole('option', { name: 'work', exact: true }).click()
     await expect(rows).toHaveText([/E on/, /F on/])
-    await expect(showing).toHaveText('Showing 2 of 6 backlinks')
+    await expect(showing).toHaveText('Showing 2 of 6 links')
 
     const property = await pickFilterRow(page, 'Property', references)
     await chooseSelectOption(page, 'Property key', 'context')
     await property.getByRole('textbox', { name: 'Value' }).fill('office')
     await property.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(rows).toHaveText([/E on/])
-    await expect(showing).toHaveText('Showing 1 of 6 backlinks')
+    await expect(showing).toHaveText('Showing 1 of 6 links')
 
     // Without the tag pill the property filter alone admits G.
     await references.getByRole('button', { name: /^Remove filter has tag/ }).click()
     await expect(rows).toHaveText([/E on/, /G on/])
-    await expect(showing).toHaveText('Showing 2 of 6 backlinks')
+    await expect(showing).toHaveText('Showing 2 of 6 links')
   })
 })
 
@@ -236,7 +236,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     await openPage(page, 'Ref target')
     const references = page.getByTestId('linked-references')
     const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
-    const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+    const showing = references.getByText(/^Showing \d+ of \d+ links$/)
     // Each filter is added only once Clear all has settled: an Add filter opened before that
     // closes again under it.
     const clearFilters = async () => {
@@ -253,10 +253,10 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     await expect(rows).toHaveCount(6)
 
     await addFilter(page, references, 'State', 'None')
-    await expectListed(['plain'], 'Showing 1 of 6 backlinks')
+    await expectListed(['plain'], 'Showing 1 of 6 links')
     await clearFilters()
     await addFilter(page, references, 'Priority', 'None')
-    await expectListed(['todoBare', 'doneBare', 'plain'], 'Showing 3 of 6 backlinks')
+    await expectListed(['todoBare', 'doneBare', 'plain'], 'Showing 3 of 6 links')
     await clearFilters()
 
     const addContains = async (text: string) => {
@@ -265,10 +265,10 @@ test.describe('References none and short Contains filters (#5736) @pages @search
       await form.getByRole('button', { name: 'Add', exact: true }).click()
     }
     await addContains('+1')
-    await expectListed(['todoHigh', 'plain'], 'Showing 2 of 6 backlinks')
+    await expectListed(['todoHigh', 'plain'], 'Showing 2 of 6 links')
     await clearFilters()
     await addContains('+1 todo')
-    await expectListed(['todoHigh'], 'Showing 1 of 6 backlinks')
+    await expectListed(['todoHigh'], 'Showing 1 of 6 links')
   })
 })
 
@@ -304,7 +304,7 @@ test.describe(
       await openPage(page, 'Created target')
       const references = page.getByTestId('linked-references')
       const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
-      const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+      const showing = references.getByText(/^Showing \d+ of \d+ links$/)
       await expect(rows).toHaveCount(6)
 
       const addCreated = async (after: string | null, before: string | null) => {
@@ -320,14 +320,14 @@ test.describe(
       }
 
       await addCreated(utcDay(-2), utcDay(2))
-      await expect(showing).toHaveText('Showing 6 of 6 backlinks')
+      await expect(showing).toHaveText('Showing 6 of 6 links')
       await expect(rows).toHaveCount(6)
       await clearFilters()
       await addCreated(null, utcDay(-2))
-      await expect(showing).toHaveText('Showing 0 of 6 backlinks')
+      await expect(showing).toHaveText('Showing 0 of 6 links')
       await clearFilters()
       await addCreated(utcDay(2), null)
-      await expect(showing).toHaveText('Showing 0 of 6 backlinks')
+      await expect(showing).toHaveText('Showing 0 of 6 links')
     })
   },
 )

@@ -1053,7 +1053,20 @@ describe('useNavigationStore', () => {
 
       useTabsStore.getState().switchTab(1)
 
-      expect(useTabsStore.getState().tabs[1]?.enteredFrom).toBe('journal')
+      // The empty tab the space started with goes as the page is shown.
+      expect(useTabsStore.getState().tabs.map((tab) => [tab.label, tab.enteredFrom])).toEqual([
+        ['Page 1', 'journal'],
+      ])
+      expect(useTabsStore.getState().activeTabIndex).toBe(0)
+    })
+
+    it('stays behind the next page opened in a space that had none open', () => {
+      useNavigationStore.getState().setView('journal')
+      useTabsStore.getState().openInBackgroundTab('P1', 'Page 1')
+
+      useTabsStore.getState().navigateToPage('P2', 'Page 2')
+
+      expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['Page 2', 'Page 1'])
     })
 
     it('opens on its block once the tab comes to the front, and only then', () => {

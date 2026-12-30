@@ -54,6 +54,7 @@ import {
   SquareX,
   StickyNote,
   Strikethrough,
+  Superscript,
   Tag,
   Timer,
   UserCircle,
@@ -323,6 +324,13 @@ export const SLASH_COMMANDS: PickerItem[] = [
     aliases: ['line', 'hr'],
     category: 'slashCommand.categories.structure',
     icon: Minus,
+  },
+  {
+    id: 'footnote',
+    label: 'FOOTNOTE — Insert a numbered note',
+    aliases: ['note'],
+    category: 'slashCommand.categories.structure',
+    icon: Superscript,
   },
   {
     // "Turn into" parent entry. Typing `/turn` surfaces the

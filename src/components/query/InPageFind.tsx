@@ -295,7 +295,8 @@ export function InPageFind({
       returnFocusRef.current.hold()
       startRef.current = page && findStart(page, treeStoresIn(page).length > 0)
     }
-    inputRef.current?.focus()
+    // The bar floats over the page, and a browser scrolls to where it would stand without that.
+    inputRef.current?.focus({ preventScroll: true })
     inputRef.current?.select()
   }, [open, asked])
 

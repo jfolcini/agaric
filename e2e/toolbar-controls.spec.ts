@@ -569,6 +569,8 @@ test.describe('Table ops selector (#1170) @editor', () => {
   test('add row above increases the row count', async ({ page }) => {
     const editorTable = page.locator('[data-testid="block-editor"] table')
     const before = await editorTable.locator('tr').count()
+    // Nothing goes above the header row.
+    await editorTable.locator('td').first().click()
     await openTableOps(page)
     await page.getByTestId('table-op-insert-row-above').click()
     await expect(editorTable.locator('tr')).toHaveCount(before + 1)

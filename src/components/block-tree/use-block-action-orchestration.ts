@@ -19,6 +19,7 @@ import { announce } from '@/lib/announcer'
 import type { OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { planSplit } from '@/lib/block-tree-ops'
+import { parseEmbedToken } from '@/lib/embed-token'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle, SettleShownListStyle } from '@/lib/list-style'
 import { clearListStyle, setListStyle, shownListStyle, showListStyle } from '@/lib/list-style'
@@ -394,6 +395,9 @@ function placeOf(
   return nothingBefore ? 'start' : 'middle'
 }
 
+/** Whether the arrow keys stop at `block`: an embed would fold into its source under the caret. */
+const takesCaret = (block: FlatBlock) => parseEmbedToken(block.content ?? '') === null
+
 export function useBlockActionOrchestration({
   focusedBlockId,
   collapsedVisible,
@@ -605,7 +609,8 @@ export function useBlockActionOrchestration({
     (caretX?: number) => {
       const idx = collapsedVisible.findIndex((b) => b.id === focusedBlockId)
       if (idx > 0) {
-        const prevBlock = collapsedVisible[idx - 1] as (typeof collapsedVisible)[number]
+        const above = collapsedVisible.slice(0, idx)
+        const prevBlock = (above.findLast(takesCaret) ?? above.at(-1)) as FlatBlock
         focusNeighbour(prevBlock, caretX, 'last')
         return
       }
@@ -1815,8 +1820,9 @@ export function useBlockActionOrchestration({
       // At the last mounted row, reveal the row past the mount cap and step onto
       // it; the reveal and the focus batch into one render, so the row mounts
       // already focused.
+      const below = collapsedVisible.slice(idx + 1)
       const nextBlock: FlatBlock | null | undefined =
-        idx < collapsedVisible.length - 1 ? collapsedVisible[idx + 1] : revealNextMounted?.()
+        below.find(takesCaret) ?? revealNextMounted?.() ?? below[0]
       if (nextBlock) {
         focusNeighbour(nextBlock, caretX, 'first')
         return

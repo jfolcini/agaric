@@ -128,6 +128,13 @@ test.describe('Slash structural inserts @editor', () => {
     // The horizontal rule renders with a dedicated test id in static view.
     const rule = page.locator('[data-testid="horizontal-rule"]')
     await expect(rule).toHaveCount(1)
+    // As much room above the line as below it.
+    const { above, below } = await rule.evaluate((el) => {
+      const line = el.getBoundingClientRect()
+      const row = el.closest('.sortable-block')?.getBoundingClientRect() ?? line
+      return { above: line.top - row.top, below: row.bottom - line.bottom }
+    })
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1)
     // The caret is in the empty block below the rule, which goes as it is left.
     await page.keyboard.press('Escape')
     await expect(firstStatic(page)).toContainText('above the rule')

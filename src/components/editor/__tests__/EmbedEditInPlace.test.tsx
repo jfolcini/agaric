@@ -100,6 +100,7 @@ function subtreeOf(rootId: string) {
 
 /** Spy on every `edit_block` the run makes; `null` = let it succeed. */
 let editBlockFailure: Error | null = null
+let bulleted = false
 const editBlockCalls: Array<{ blockId: string; toText: string }> = []
 
 function installBackend(): void {
@@ -124,8 +125,22 @@ function installBackend(): void {
         return toRow(b)
       },
       load_page_subtree: (args) => subtreeOf(args['rootBlockId'] as string),
-      // The embed reads its rows' properties in one batch; these rows carry none.
-      get_batch_properties: () => ({}),
+      // The embed reads its rows' properties in one batch.
+      get_batch_properties: () =>
+        bulleted
+          ? {
+              B1: [
+                {
+                  key: 'listStyle',
+                  value_text: 'bullet',
+                  value_num: null,
+                  value_date: null,
+                  value_ref: null,
+                  value_bool: null,
+                },
+              ],
+            }
+          : {},
       edit_block: (args) => {
         const blockId = args['blockId'] as string
         const toText = args['toText'] as string
@@ -148,6 +163,7 @@ beforeEach(() => {
   localStorage.clear()
   unmountResult = null
   editBlockFailure = null
+  bulleted = false
   editBlockCalls.length = 0
   useSpaceStore.setState({ currentSpaceId: SPACE })
   useResolveStore.getState().clearAllForSpace(SPACE)
@@ -319,9 +335,25 @@ describe('the per-embed unlock', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('B1')
     expect(handle.mount).toHaveBeenCalledWith('B1', 'Target block')
 
+    // The row keeps what stood around its text.
+    const editor = await screen.findByTestId('block-editor')
+    expect(editor.closest('.embed-row-text')?.querySelector('.embed-row-marker')).toBeInstanceOf(
+      HTMLElement,
+    )
+
     // …and a click still moves it to any other row.
     await user.click(await embedRow('Child of target'))
     expect(useBlockStore.getState().focusedBlockId).toBe('B1C')
+  })
+
+  it('gives the editor the list marker of the row it opens', async () => {
+    bulleted = true
+    const handle = makeHandle()
+    renderEmbed(handle)
+    await embedRow('Target block')
+    await waitFor(() => expect(document.querySelector('.list-marker')).toBeInTheDocument())
+    await unlock(userEvent.setup())
+    expect(handle.updateListMarker).toHaveBeenLastCalledWith('bullet', undefined)
   })
 
   it('skips a nested embed when choosing the row to unlock into', async () => {

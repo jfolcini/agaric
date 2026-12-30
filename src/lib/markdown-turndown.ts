@@ -8,8 +8,8 @@ import TurndownService from 'turndown'
 
 /**
  * A Turndown writing Agaric's Markdown: ATX headings, `-` bullets, fenced code,
- * `---` rules and `~~strike~~`, with `plugin` applied before the strikethrough
- * rule so the rule wins.
+ * `---` rules, `~~strike~~`, `==highlight==` and `<u>underline</u>`, with `plugin`
+ * applied before the strikethrough rule so the rule wins.
  */
 export function createMarkdownTurndown(plugin: TurndownService.Plugin): TurndownService {
   const service = new TurndownService({
@@ -18,6 +18,8 @@ export function createMarkdownTurndown(plugin: TurndownService.Plugin): Turndown
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
+    // `_` opens no italics inside a word.
+    emDelimiter: '*',
     // The readers take a rule only when every character is the same, so
     // Turndown's `* * *` would land as a list item.
     hr: '---',
@@ -45,6 +47,12 @@ export function createMarkdownTurndown(plugin: TurndownService.Plugin): Turndown
     // The tag-name filter type omits the obsolete `<strike>`.
     filter: (node) => ['del', 's', 'strike'].includes(node.nodeName.toLowerCase()),
     replacement: (text) => `~~${text}~~`,
+  })
+  service.addRule('highlight', { filter: 'mark', replacement: (text) => `==${text}==` })
+  service.addRule('underline', {
+    // A link is underlined already.
+    filter: (node) => ['U', 'INS'].includes(node.nodeName) && node.closest('a') === null,
+    replacement: (text) => `<u>${text}</u>`,
   })
   return service
 }

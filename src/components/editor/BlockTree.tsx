@@ -755,6 +755,7 @@ export function BlockTree({
   } = useBlockSlashCommands({
     focusedBlockId,
     rootParentId,
+    zoomedBlockId,
     pageStore,
     rovingEditor,
     datePickerCursorPos,
@@ -1154,7 +1155,7 @@ export function BlockTree({
   const dropIfBlank = useCallback(
     async (blockId: string, spaceId: string | null) => {
       await heldBlockLetGo(blockId)
-      await deleteBlockIfLeakedEmpty({
+      const dropped = deleteBlockIfLeakedEmpty({
         blockId,
         zoomedBlockId,
         spaceId,
@@ -1166,8 +1167,11 @@ export function BlockTree({
         // delete the block out from under a caret that is already back in it.
         isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,
       })
+      // The page left and opened again meanwhile reads again after it.
+      if (rootParentId !== null) trackPageFlush(rootParentId, dropped)
+      await dropped
     },
-    [removeLeftEmpty, pageStore, zoomedBlockId],
+    [removeLeftEmpty, pageStore, rootParentId, zoomedBlockId],
   )
 
   // A view change taken while a block is edited (Back, Focus search) unmounts
@@ -1604,6 +1608,7 @@ export function BlockTree({
     handleShowProperties,
     handleOpenQueryBuilder: openQueryBuilder,
     handleOpenEmojiPicker: openEmojiPicker,
+    listStyleOf,
     rovingEditor,
     datePickerCursorPos,
     setDatePickerMode,
@@ -1690,7 +1695,7 @@ export function BlockTree({
     onShowProperties: handleShowProperties,
     onShowHistory: handleShowHistory,
   })
-  useBlockPaste(pageStore, handleCopy, pasteOver)
+  useBlockPaste(pageStore, zoomedBlockId ?? rootParentId, handleCopy, pasteOver)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(

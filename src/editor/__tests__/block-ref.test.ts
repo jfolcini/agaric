@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BlockRef } from '@/editor/extensions/block-ref'
 import { normalizeBlockRefTitle } from '@/lib/block-title'
 import { t } from '@/lib/i18n'
+import { useResolveStore } from '@/stores/resolve'
 
 describe('BlockRef', () => {
   it('creates an extension with the correct name', () => {
@@ -73,6 +74,19 @@ describe('BlockRef NodeView', () => {
     })
 
     expect(dom.classList.contains('block-ref-deleted')).toBe(false)
+  })
+
+  it('shows and says that its block is deleted, also when that happens while it is open', () => {
+    let status: 'active' | 'deleted' = 'active'
+    const { dom, view } = createNodeView({ id: 'GONE01', resolveStatus: () => status })
+    expect(dom.textContent).toBe('Content:GONE01')
+
+    status = 'deleted'
+    useResolveStore.setState((state) => ({ version: state.version + 1 }))
+
+    expect(dom.classList.contains('block-ref-deleted')).toBe(true)
+    expect(dom.textContent).toBe('Content:GONE01 (deleted)')
+    ;(view as unknown as { destroy: () => void }).destroy()
   })
 
   it('clicking active ref calls onNavigate', () => {

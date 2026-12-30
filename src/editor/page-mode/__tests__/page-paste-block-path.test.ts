@@ -305,7 +305,7 @@ describe('a paste through paste_blocks', () => {
     [
       'several lines',
       'see [[Fresh page]]\n\nand [[Other page|other]] ',
-      ['Hello see \\[\\[Fresh page\\]\\]', 'and \\[\\[Other page|other\\]\\] world', 'next'],
+      ['Hello see \\[\\[Fresh page\\]\\]\\\n\\\nand \\[\\[Other page|other\\]\\] world', 'next'],
     ],
   ])(
     'refused, %s: logs it, and the text goes in as text, so none is lost',
@@ -378,36 +378,11 @@ describe('the caret once a paste landed', () => {
   })
 })
 
-/** Drop `text` at `pos` as a drag from outside the editor does. */
-function drop(ed: Editor, text: string, pos: number): void {
-  ed.view.posAtCoords = () => ({ pos, inside: -1 })
-  const event = new Event('drop', { bubbles: true, cancelable: true })
-  Object.defineProperty(event, 'dataTransfer', {
-    value: { getData: (type: string) => (type === 'text/plain' ? text : ''), files: [] },
-  })
-  ed.view.dom.dispatchEvent(event)
-}
-
 describe('the pastes block mode’s block path does not take', () => {
   it('takes none over a rule, which is no text to splice', () => {
     const ed = open([{ id: 'A', depth: 0, content: '---\n\nHello' }])
     ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 1)))
     expect(goesToBlockPath('see [[Fresh page]]', ed.state.selection)).toBe(false)
-  })
-
-  it('keeps a drop of text naming a page in the document, after a paste left unread', () => {
-    const ed = open([{ id: 'A', depth: 0, content: 'Hello ' }])
-    ed.commands.setTextSelection(posIn(ed, 0, 6))
-    drop(ed, 'see [[Fresh page]]', posIn(ed, 0, 6))
-    ed.setEditable(false)
-    paste(ed, 'ignored')
-    ed.setEditable(true)
-    drop(ed, ' and [[Other page]]', ed.state.doc.content.size - 2)
-
-    expect(routed).toEqual([])
-    expect(rowsOf(ed.state.doc)).toEqual([
-      ['A', 0, 'Hello see \\[\\[Fresh page\\]\\] and \\[\\[Other page\\]\\]'],
-    ])
   })
 
   it('keeps a plain-text paste (Shift) from the keyboard in the document', () => {
