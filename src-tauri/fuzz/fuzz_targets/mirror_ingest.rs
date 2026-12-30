@@ -64,7 +64,7 @@ fuzz_target!(|data: &[u8]| {
         .into_iter()
         .map(|id| id.filter(|id| known.contains(id.as_str())))
         .collect();
-    let line_ids = pair_unanchored_lines(&free, &free_ids, &edited, &anchors);
+    let line_ids = pair_unanchored_lines(&free, &free_ids, &edited, &anchors, PropertyNames::NONE);
     assert_eq!(line_ids.len(), anchors.len(), "one id slot per edited line");
 
     // The write-back's splice, over the ingest's ids: `write_back` pairs them

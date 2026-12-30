@@ -213,8 +213,9 @@ async fn set_property_inner_with_empty_key_returns_validation() {
     .await;
 
     assert!(
-        matches!(result, Err(AppError::Validation { .. })),
-        "empty property key must return AppError::Validation, got: {result:?}"
+        matches!(&result, Err(AppError::Validation { message, .. })
+            if message.contains("must be 1-64 characters")),
+        "an empty property key is refused for its length, got: {result:?}"
     );
 }
 
