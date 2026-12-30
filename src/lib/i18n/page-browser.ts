@@ -147,7 +147,7 @@ export const pageBrowser: Record<string, string> = {
   // Translators: Pages view multi-select: aria-label of a row's checkbox, and the batch toolbar
   // shown while pages are selected. "Trash" is a verb here (move the selected pages to the Trash).
   // "Move to space" moves them to another space (a separate collection of pages). The pickers have
-  // a placeholder; Add / Move confirm, Cancel closes the picker.
+  // a placeholder; Move confirms, Cancel closes the picker.
   'pageBrowser.select.toggle': 'Select page',
   'pageBrowser.select.selectAll': 'Select all',
   'pageBrowser.batch.trash': 'Trash',

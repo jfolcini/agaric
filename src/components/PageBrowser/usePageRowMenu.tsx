@@ -127,12 +127,15 @@ export function usePageRowMenu({
     try {
       const { ids, opRefs, taken } = await renameFolder(from, to, spaceId)
       if (taken) return t('nestedRename.pagesTaken')
-      const holder = ids.slice(0, 1)
-      recordOffPage(holder, opRefs)
+      if (ids.length === 0) {
+        notify.error(t('nestedRename.pagesFailed'))
+        return null
+      }
+      recordOffPage(ids, opRefs)
       offerUndo(
         t('nestedRename.pagesDone', { count: ids.length }),
         opRefs,
-        () => void takeBack(holder, opRefs),
+        () => void takeBack(ids, opRefs),
         { kind: 'success' },
       )
     } catch (err) {

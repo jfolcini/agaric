@@ -161,8 +161,7 @@ export const history: Record<string, string> = {
   'trash.permanentlyDeleteDescription': "You can't get it back.",
   'trash.deleteForGood': 'Delete for good',
 
-  // Translators: Trash selection toolbar (shown while rows are ticked): tick every row, untick
-  // every row.
+  // Translators: Trash selection toolbar (shown while rows are ticked): tick every row.
   'trash.selectAllButton': 'Select all',
 
   // Translators: Confirm button of the dialog that restores every item in the Trash.

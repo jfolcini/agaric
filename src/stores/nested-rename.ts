@@ -27,6 +27,7 @@ async function planFor(
   from: string,
   to: string,
   scope: SpaceScope,
+  folder = false,
 ): Promise<NestedRenamePlan> {
   if (kind === 'tags') {
     const tags = unwrap(await commands.listAllTagsInSpace(scope))
@@ -38,7 +39,7 @@ async function planFor(
   const names = pages
     .map((page) => ({ id: page.id, name: page.content ?? '' }))
     .filter(({ name }) => tagOfPageTitle(name) === null)
-  return planNestedRenames(kind, names, from, to)
+  return planNestedRenames(kind, names, from, to, folder)
 }
 
 /** Write the new names, and tell what shows the old ones: which were written, and in which ops. */
@@ -92,8 +93,9 @@ async function write(
 }
 
 /**
- * Rename a folder that is no page, so only the start of its pages' titles. With one of the new
- * titles `taken` nothing is written. Rejects when the write fails.
+ * Rename a folder, the start of its pages' titles, and the page that has just the folder's title:
+ * bookmarked or not loaded, it stands elsewhere in the list. With one of the new titles `taken`
+ * nothing is written. Rejects when the write fails.
  */
 export async function renameFolder(
   from: string,
@@ -102,8 +104,9 @@ export async function renameFolder(
 ): Promise<{ ids: string[]; opRefs: OpRef[]; taken: boolean }> {
   const recorded = holdUndo(null)
   try {
-    const plan = await planFor('pages', from, to, requireActiveScope(spaceId))
+    const plan = await planFor('pages', from, to, requireActiveScope(spaceId), true)
     if (plan.taken.length > 0) return { ids: [], opRefs: [], taken: true }
+    if (plan.renames.length === 0) return { ids: [], opRefs: [], taken: false }
     const { written, opRefs } = await writeNames(plan, from, to, spaceId)
     return { ids: written.map(({ id }) => id), opRefs, taken: false }
   } finally {

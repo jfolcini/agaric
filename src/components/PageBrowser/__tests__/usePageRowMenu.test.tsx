@@ -375,14 +375,34 @@ describe('usePageRowMenu', () => {
           ],
         },
       ])
-      expect(
-        useUndoStore
-          .getState()
-          .pages.get('P1')
-          ?.undoStack.map((e) => e.refs),
-      ).toEqual([[opRef]])
+      // On both, so that taking it back gives each its old title.
+      for (const id of ['P1', 'P2']) {
+        const stack = useUndoStore.getState().pages.get(id)?.undoStack
+        expect(stack?.map((e) => e.refs)).toEqual([[opRef]])
+      }
       expect(vi.mocked(toast.success).mock.lastCall?.[1]?.action).toMatchObject({ label: 'Undo' })
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('renames the page with the folder’s own title too', async () => {
+      stubInvoke(mockedInvoke, {
+        list_all_pages_in_space: () => [heading('P0', 'Money'), ...pages],
+        edit_blocks_batch: () => ({ skipped: [], op_refs: [{ device_id: 'D', seq: 7 }] }),
+        batch_resolve: () => [],
+        list_all_tags_in_space: () => [],
+        list_spaces: () => [],
+      })
+      await renameTo('Budget')
+      await waitFor(() => expect(messagesOf(toast.success)).toEqual(['3 pages renamed']))
+      const [{ edits }] = callsOf('edit_blocks_batch') as [{ edits: unknown[] }]
+      expect(edits).toContainEqual({ blockId: 'P0', expected: 'Money', toText: 'Budget' })
+    })
+
+    it('writes nothing when the folder’s pages have gone meanwhile', async () => {
+      stubInvoke(mockedInvoke, { list_all_pages_in_space: () => [heading('P3', 'Moneybox')] })
+      await renameTo('Budget')
+      await waitFor(() => expect(messagesOf(toast.error)).toEqual([t('nestedRename.pagesFailed')]))
+      expect(callsOf('edit_blocks_batch')).toEqual([])
     })
 
     it('renames nothing when one of the new titles is taken, and says so in the dialog', async () => {

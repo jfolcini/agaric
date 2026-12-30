@@ -47,7 +47,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
+import { BatchActionToolbar, focusListTabStop } from '@/components/common/BatchActionToolbar'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { DateField } from '@/components/properties/DateField'
@@ -307,6 +307,7 @@ export function PageBrowserBatchToolbar({
     }
   }, [selectedIds, busy, currentSpaceId, onClearSelection, onMutated, offerPageUndo, t])
 
+  const tagTriggerRef = useRef<HTMLButtonElement>(null)
   const handleAddTag = async (tag: TagCacheRow) => {
     closePickers()
     if (selectedIds.length === 0 || busy) return
@@ -526,7 +527,13 @@ export function PageBrowserBatchToolbar({
         sheetTitle={t('pageBrowser.batch.addTag')}
       >
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" disabled={busy} data-testid="page-batch-add-tag-btn">
+          <Button
+            ref={tagTriggerRef}
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            data-testid="page-batch-add-tag-btn"
+          >
             <Tag />
             {t('pageBrowser.batch.addTag')}
           </Button>
@@ -535,6 +542,12 @@ export function PageBrowserBatchToolbar({
           align="start"
           className="w-64 p-1"
           aria-label={t('pageBrowser.batch.addTag')}
+          onCloseAutoFocus={(e) => {
+            // A tag was picked: the button that opened this is off meanwhile, or gone with the bar.
+            if (tagTriggerRef.current?.disabled === false) return
+            e.preventDefault()
+            focusListTabStop(listRef.current)
+          }}
         >
           <Suspense fallback={null}>
             <TagSearchList canCreate onSelect={(tag) => void handleAddTag(tag)} />

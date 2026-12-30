@@ -44,6 +44,12 @@ export interface BatchActionToolbarProps {
   suppressRangeSelectHint?: boolean
 }
 
+/** Focus the list, or its cursor row where that is its Tab stop, without scrolling it. */
+export function focusListTabStop(list: HTMLElement | null): void {
+  const tabStop = list?.tabIndex === 0 ? list : list?.querySelector<HTMLElement>('[tabindex="0"]')
+  tabStop?.focus({ preventScroll: true })
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -69,9 +75,7 @@ export function BatchActionToolbar({
       // its ref is still empty when this effect runs.
       // oxlint-disable-next-line react-hooks/exhaustive-deps -- read at cleanup on purpose: the list mounts after this effect runs, so its ref is empty then
       const list = listRef.current
-      if (toolbar == null || list == null || !toolbar.contains(document.activeElement)) return
-      const tabStop = list.tabIndex === 0 ? list : list.querySelector<HTMLElement>('[tabindex="0"]')
-      tabStop?.focus({ preventScroll: true })
+      if (toolbar?.contains(document.activeElement)) focusListTabStop(list)
     }
   }, [listRef])
   useEffect(

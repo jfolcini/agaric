@@ -17,6 +17,16 @@ Asked: the small and medium entries of #8054. This is the second half of "Pages,
 
 ## Tests
 
-- 21 unit tests fail with `main`'s sources, among them the conformance fixture for the Trash's number, whose expected value the backend wrote.
+- 20 unit tests fail with the sources of the branch below this one (#8119), among them the conformance fixture for the Trash's number, whose expected value the backend wrote.
 - The three new or changed browser tests (a tag made in both bars, a folder renamed and put back, the Trash's number for a block deleted with its child) passed 20 repeats each on the real commands with twice as many workers as cores. The first two fail on `main`'s build.
 - Ran: 1,118 Rust tests around the Trash, the fixtures and the commands; the unit tests of the changed files; the pages, tags and trash specs on the mock and on the real commands.
+
+## Review
+
+One reviewer read the whole branch and ran it on the real commands. All six findings are fixed:
+
+- Renaming a folder left out a page with the folder's own title that stands under Bookmarks. It is renamed with the others, also when the new name is that of a page inside.
+- *Undo* of a folder's rename kept the new titles in tabs and recents after a newer change to one of the pages. Every page is told now, not only the first.
+- After tagging pages the keyboard focus was lost with the bar. It goes to the list.
+- A folder whose pages had gone meanwhile offered a *Try again* that could not work.
+- Two notes for translators named buttons that are gone, and this log named the wrong base for its count of failing tests.
