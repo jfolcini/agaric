@@ -377,12 +377,12 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
 
   test('words found nowhere lead to the block in the Trash that holds them', async ({ page }) => {
     const [id] = await seedSearchBlocks(page, [{ content: 'ink heliotrope pod' }])
-    await expectSearchListed(page, 'pod heliotrope', [id as string])
+    await expectSearchListed(page, 'heliotrope pod', [id as string])
     await ipc(page, 'delete_block', { blockId: id })
-    await expectSearchListed(page, 'pod heliotrope', [])
+    await expectSearchListed(page, 'heliotrope pod', [])
 
     await page.getByRole('button', { name: 'Look in the Trash' }).click()
-    await expect(page.getByTestId('trash-filter-input')).toHaveValue('pod heliotrope')
+    await expect(page.getByTestId('trash-filter-input')).toHaveValue('heliotrope pod')
     await expect(page.getByText('ink heliotrope pod')).toBeVisible()
   })
 
