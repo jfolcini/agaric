@@ -113,7 +113,9 @@ export function formatParsedChord(chord: ParsedChord): string {
   if (chord.ctrl) parts.push('Ctrl')
   if (chord.alt) parts.push('Alt')
   if (chord.shift) parts.push('Shift')
-  parts.push(chord.key.length === 1 ? chord.key.toUpperCase() : chord.key)
+  // `ß` is `SS` in capitals, which no key types.
+  const capital = chord.key.toUpperCase()
+  parts.push(capital.length === 1 ? capital : chord.key)
   return parts.join(' + ')
 }
 
@@ -135,10 +137,10 @@ export function normalizeBinding(input: string): string {
 }
 
 /** Why a typed binding cannot be saved, or `null` when it is honourable. */
-export type BindingValidationError = 'empty' | 'modifierOnly' | 'unknownKey'
+export type BindingValidationError = 'modifierOnly' | 'unknownKey'
 
 /**
- * Validate a user-typed binding the same way the matcher will read it
+ * Validate a user-typed binding, where nothing is no key, the same way the matcher will read it
  * (semantics, now sharing the matcher's tokenizer). Each ` / `
  * alternative must parse to a chord with a real key, AND that key must be a
  * token the matcher can actually compare equal to a `KeyboardEvent.key`.
@@ -153,7 +155,7 @@ export type BindingValidationError = 'empty' | 'modifierOnly' | 'unknownKey'
  */
 export function validateBindingInput(input: string): BindingValidationError | null {
   const trimmed = input.trim()
-  if (!trimmed) return 'empty'
+  if (!trimmed) return null
   for (const alt of trimmed.split(' / ')) {
     const parsed = parseChord(alt)
     if (parsed === null) return 'modifierOnly'

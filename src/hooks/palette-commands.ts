@@ -301,6 +301,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'go-settings',
     labelKey: 'palette.cmdGoSettings',
+    shortcutId: 'openSettings',
     category: 'navigate',
     icon: SettingsIcon,
     run: ({ onClose }) => {

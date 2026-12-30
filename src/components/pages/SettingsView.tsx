@@ -353,7 +353,7 @@ export function SettingsView(): React.ReactElement {
           the tabs bucketed into labeled sections (Workspace / Integrations /
           Data & Sync / Help); the title and the active tab's panel take the
           column to its right. */}
-      <div className="flex items-start gap-6">
+      <div className="flex items-start gap-4">
         {/* The whole rail is one tablist; each section is a labeled group of
             tabs so screen-reader users hear the grouping without the tabs
             losing their flat `role="tab"` membership. Arrow keys select as
@@ -362,7 +362,7 @@ export function SettingsView(): React.ReactElement {
             a touch rail's 44 px tabs need a taller window. */}
         <div
           data-testid="settings-rail"
-          className="w-48 shrink-0 not-coarse:[@media(min-height:47.5rem)]:sticky [@media(min-height:54.5rem)]:sticky top-0"
+          className="-ml-2 w-52 shrink-0 not-coarse:[@media(min-height:47.5rem)]:sticky [@media(min-height:54.5rem)]:sticky top-0"
         >
           <SettingsSearch hidden={hidden} onChoose={chooseSetting}>
             <Tabs
@@ -370,6 +370,8 @@ export function SettingsView(): React.ReactElement {
               value={activeTab}
               onValueChange={(tab) => {
                 setActiveTab(tab as SettingsTab)
+                // A window made narrow, or zoomed, keeps the section open.
+                setListOpen(false)
                 // The sections share the view's scroller, and each opens at its title.
                 document.getElementById('main-content')?.scrollTo({ top: 0 })
               }}
