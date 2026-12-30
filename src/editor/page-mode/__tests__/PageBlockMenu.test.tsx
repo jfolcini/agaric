@@ -759,11 +759,14 @@ describe('PageBlockMenu: the commands’ rows', () => {
         expect.objectContaining({ documentText: 'parent\n\n  + child\n' }),
       ),
     )
+    // The menu closes once the copy is done.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.copyAs')))
     fireEvent.click(row(t('contextMenu.copyBlockRef')))
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[0]}))`))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.copyAs')))
