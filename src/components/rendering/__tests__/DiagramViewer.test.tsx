@@ -109,6 +109,37 @@ describe('DiagramViewer', () => {
     expect(onParentClick).not.toHaveBeenCalled()
   })
 
+  it('fits again when the screen turns', async () => {
+    let turned: () => void = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        seen: () => void
+        constructor(seen: () => void) {
+          this.seen = seen
+        }
+        observe() {
+          turned = this.seen
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const upright = { ...SCREEN }
+    try {
+      const user = userEvent.setup()
+      renderViewer()
+      await user.click(expandButton())
+      expect(zoomLabel()).toHaveTextContent('50%')
+      SCREEN.width = 532
+      act(() => turned())
+      expect(zoomLabel()).toHaveTextContent('25%')
+    } finally {
+      Object.assign(SCREEN, upright)
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('copies the source and downloads the SVG', async () => {
     writeText.mockResolvedValue()
     const user = userEvent.setup()
