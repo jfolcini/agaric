@@ -78,6 +78,14 @@ export async function renderedFrame(page: Page): Promise<void> {
 }
 
 /**
+ * Stop the installed clock, so only `runFor` moves it. It stops a minute ahead: `pauseAt` refuses a
+ * time already past, and a slow page takes over a second to stop.
+ */
+export async function pauseClock(page: Page): Promise<void> {
+  await page.clock.pauseAt(Date.now() + 60_000)
+}
+
+/**
  * Resolve once a dnd-kit gesture that just ended lets clicks through again. Its
  * sensors swallow every click until a 50 ms timer set at the release runs, to
  * eat the release's own; a click or tap sent at machine speed beats that timer

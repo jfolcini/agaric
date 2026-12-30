@@ -14,6 +14,7 @@ import {
   navigateToView,
   openPage,
   pairOnePeer,
+  pauseClock,
   syncButton,
   syncChannelCount,
   syncTooltipLines,
@@ -45,7 +46,7 @@ test('Retry sync on a failed sync starts a session again, which ends synced @syn
   await page.clock.install()
   await waitForBoot(page)
   await pairOnePeer(page)
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
   await keepSyncChannels(page)
   await failNext(page, 'start_sync', 'Connection refused')
   const button = syncButton(page)

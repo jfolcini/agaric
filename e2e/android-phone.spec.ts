@@ -17,6 +17,7 @@ import {
   openSettingsTab,
   pageTitle,
   pairOnePeer,
+  pauseClock,
   pressBack,
   syncButton,
   syncChannelCount,
@@ -288,7 +289,7 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await page.clock.install()
     await waitForBoot(page)
     await pairOnePeer(page)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     const [peer] = await ipc<Array<{ peer_id: string }>>(page, 'list_peer_refs', undefined)
     await keepSyncChannels(page)
     await installIpcRecorder(page)

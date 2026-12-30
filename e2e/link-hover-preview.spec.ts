@@ -6,6 +6,7 @@ import {
   navigateToView,
   openPage,
   openSettingsTab,
+  pauseClock,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -61,7 +62,7 @@ test.describe('External link hover preview @editor @pages', () => {
     // Paused, the fetch debounce (`DEBOUNCE_MS` in `useLinkPreview.ts`) cannot
     // fire, so the loading shell stays up: proof the hover reached the chip
     // before the negative below.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await chip(page).hover()
     await expect(tooltip(page)).toContainText(LINK_URL)
     await page.clock.resume()

@@ -12,6 +12,7 @@ import {
   ipc,
   openPage,
   outlastUndoGroup,
+  pauseClock,
   selectEditorRange,
   test,
   waitForBoot,
@@ -231,12 +232,11 @@ async function pageLoads(page: Page, pageId: string): Promise<number> {
 
 /**
  * Run `steps` with the page's timers held, the commit and draft debounces among them: what it
- * types is still unsaved when it ends, however slow the machine. `pauseAt` refuses a time already
- * past, hence the minute.
+ * types is still unsaved when it ends, however slow the machine.
  */
 async function beforeAnySave(page: Page, steps: () => Promise<void>): Promise<void> {
   await page.clock.install()
-  await page.clock.pauseAt(new Date(Date.now() + 60_000))
+  await pauseClock(page)
   try {
     await steps()
   } finally {
