@@ -48,5 +48,6 @@ export const templates: Record<string, string> = {
     'Diese Vorlage wird beim Erstellen neuer Journaleinträge automatisch angewendet',
   'templates.removeConfirmTitle': '„{{name}}“ nicht mehr als Vorlage verwenden?',
   'templates.removeConfirmDesc': 'Die Seite bleibt.',
+  'templates.removeConfirmDescJournal': 'Die Seite bleibt. Neue Tage beginnen leer.',
   'templates.removeConfirmAction': 'Nicht mehr verwenden',
 }

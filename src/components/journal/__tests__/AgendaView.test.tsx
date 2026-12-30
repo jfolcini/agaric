@@ -277,7 +277,7 @@ describe('AgendaView', () => {
     render(<AgendaView />)
 
     // Should show loading initially
-    expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-loading', 'true')
+    expect(await screen.findByTestId('agenda-results')).toHaveAttribute('data-loading', 'true')
   })
 
   // 3. Renders agenda results with blocks
@@ -893,8 +893,8 @@ describe('AgendaView', () => {
         cursor: null,
       })
       render(<AgendaView />)
-      act(() => filterChangeRef.current?.([{ dimension: 'status', values: ['DONE'] }]))
       const results = await screen.findByTestId('agenda-results')
+      act(() => filterChangeRef.current?.([{ dimension: 'status', values: ['DONE'] }]))
       await waitFor(() => expect(results).toHaveAttribute('data-block-count', '1'))
 
       await act(async () => settle(old))
@@ -1015,7 +1015,7 @@ describe('AgendaView', () => {
   it('has agenda-view container', async () => {
     render(<AgendaView />)
 
-    expect(screen.getByTestId('agenda-view')).toBeInTheDocument()
+    expect(await screen.findByTestId('agenda-view')).toBeInTheDocument()
   })
 
   // Default filter hides DONE tasks by restricting status to TODO+DOING

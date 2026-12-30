@@ -30,6 +30,8 @@ function linkProps(
   const props: Record<string, unknown> = {
     role: 'link',
     onClick: (e: React.MouseEvent) => {
+      // The end of a drag that selected words, or a press after the one that opened it: the line's.
+      if (e.detail > 1 || window.getSelection()?.isCollapsed === false) return
       e.stopPropagation()
       void open(e.currentTarget)
     },

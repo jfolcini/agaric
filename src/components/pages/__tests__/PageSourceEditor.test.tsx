@@ -21,7 +21,7 @@ import type { Editor } from '@tiptap/core'
 import type React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { type CommandReturns, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -273,6 +273,19 @@ describe('PageSourceEditor loading', () => {
     await waitFor(() => expect(box).toHaveFocus())
     expect(box).toHaveAttribute('aria-multiline', 'true')
     expect(box).toHaveAttribute('data-testid', 'page-source-editor')
+  })
+
+  it('leaves the caret in a field gone to before the text arrives', async () => {
+    const title = document.createElement('input')
+    document.body.append(title)
+    onTestFinished(() => title.remove())
+    renderEditor()
+    title.focus()
+
+    const box = await loadedEditor()
+
+    expect(title).toHaveFocus()
+    expect(box).not.toHaveFocus()
   })
 
   it('a rejected load shows the load-failed alert, logs, and Close closes', async () => {
@@ -1196,12 +1209,13 @@ describe('PageSourceEditor with a draft from before the line ids (#5160 D-f)', (
   })
 
   it('a failed Copy says so and logs', async () => {
+    // First: it puts a clipboard of its own in place.
+    const user = userEvent.setup()
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const failure = new Error('clipboard denied')
     vi.mocked(pluginWriteText).mockRejectedValueOnce(failure)
     const fallback = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(failure)
     localStorage.setItem(draftKey(), JSON.stringify(OLD))
-    const user = userEvent.setup()
     renderEditor()
     await loadedEditor()
 

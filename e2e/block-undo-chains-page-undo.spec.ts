@@ -273,7 +273,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await page.keyboard.press('Control+z')
     await expect(editor(page)).toHaveText(GS_3_TEXT)
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await expect(editor(page)).toHaveText(GS_3_TEXT)
     await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
     await expectEditing(page, GS_3)

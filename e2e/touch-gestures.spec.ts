@@ -143,7 +143,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await touchSwipe(page, `[data-testid="sortable-block"][data-block-id="${gs1}"]`, -220)
 
     // The Gmail-style undo toast ("Deleted …" + "Undo") is the recoverability net.
-    const toasts = page.getByLabel('Notifications alt+T')
+    const toasts = page.getByLabel('Notifications F8')
     await expect(toasts.getByText('Deleted “Welcome to Agaric!')).toBeVisible()
     await expect(toasts.getByRole('button', { name: 'Undo' })).toBeVisible()
 

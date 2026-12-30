@@ -18,6 +18,7 @@ import {
   expect,
   focusBlock,
   openPage,
+  pageTitle,
   pickWithEnter,
   saveBlock,
   test,
@@ -55,5 +56,12 @@ test.describe('Block-reference peek @editor', () => {
 
     // The native tooltip must not race the popover while it is open.
     await expect(chip).not.toHaveAttribute('title', /.*/)
+
+    // The pointer goes on into the peek, reads there, and presses its button.
+    const open = peek.getByRole('button', { name: 'Open' })
+    await open.hover()
+    await page.waitForTimeout(600)
+    await open.click({ timeout: 2000 })
+    await expect(pageTitle(page)).toHaveText('Getting Started')
   })
 })

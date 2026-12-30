@@ -168,6 +168,8 @@ const unstubbed = (cmd: string) => (FLAT_LIST_COMMANDS.has(cmd) ? [] : emptyPage
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // A page a test just made keeps the keys for its editor, which these tests stub, until a press.
+  fireEvent.pointerDown(window)
 
   // Desktop-by-default so the TabBar + QuickAccessBar
   // render the same way they do in the app. Individual tests flip this via

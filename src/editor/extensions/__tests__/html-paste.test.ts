@@ -28,7 +28,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import Text from '@tiptap/extension-text'
 import type { EditorView } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
@@ -537,6 +537,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
     it('carry the ids of the blocks last cut while the clipboard holds them', async () => {
       const { rememberCut } = await import('@/editor/pasted-input')
+      onTestFinished(() => rememberCut([], ''))
       rememberCut(['CUT_1', 'CUT_2'], SOURCE)
       editor = await buildEditor(HELLO_WORLD)
 

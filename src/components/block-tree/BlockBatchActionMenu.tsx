@@ -4,9 +4,11 @@
  * *Clear selection*.
  *
  * It shows from two selected blocks: the one block Escape selects acts through
- * its own menu and keys, and a bar for it shifted the page. On a phone it shows
- * from one picked block, under the list, where it shifts nothing: a phone has
+ * its own menu and keys. On a phone it shows from one picked block: a phone has
  * no Escape key of its own, and the bar's ✕ ends the selection.
+ *
+ * The journal week and stream mount one tree per day, each with its share of the
+ * selection. One bar stands for them all, and acts on every share.
  *
  * Not to be confused with the floating long-press / right-click menu in
  * `src/components/editor/BlockContextMenu.tsx`.
@@ -18,23 +20,26 @@ import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { reportCopyFailed } from '@/components/block-tree/copy-blocks'
+import {
+  actOnShares,
+  type SelectionShare,
+  type SelectionShares,
+  useSelectionShares,
+} from '@/components/block-tree/selection-shares'
+import { SelectionBar } from '@/components/common/SelectionBar'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
-import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import type { TagCacheRow } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
 import { lazyPart } from '@/lib/lazy-with-preload'
-import { marksTextBar } from '@/lib/mark-above'
 import { notify } from '@/lib/notify'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { TASK_STATES } from '@/lib/task-states'
-import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 
 // Lazy: the calendar and the tag search (cmdk) load when they are opened.
@@ -44,25 +49,6 @@ const BlockDatePicker = lazyPart(() =>
 const TagSearchList = lazyPart(() =>
   import('@/components/filters/forms/TagSearchList').then((m) => ({ default: m.TagSearchList })),
 )
-
-interface BlockBatchActionMenuProps {
-  selectedBlockIds: string[]
-  /** A batch has yet to answer: *Move to page…* and *Delete* wait for it. */
-  batchInProgress: boolean
-  batchDeleteConfirm: boolean
-  onBatchSetTodo: (state: string | null) => void | Promise<void>
-  onBatchSetPriority: (priority: string | null) => void | Promise<void>
-  /** `day` is `YYYY-MM-DD`; `null` clears the date. */
-  onBatchSetDate: (day: string | null) => void | Promise<void>
-  onBatchAddTag: (tag: TagCacheRow) => void | Promise<void>
-  /** Ask which page the selection goes to. */
-  onMoveToPage: () => void
-  /** Copy the selection, or `cut` it. Whether there was anything to copy. */
-  onCopy: (cut: boolean) => Promise<boolean>
-  onBatchDelete: () => void | Promise<void>
-  onSetBatchDeleteConfirm: (open: boolean) => void
-  onClearSelection: () => void
-}
 
 interface BarMenuProps {
   label: string
@@ -89,55 +75,32 @@ function BarMenu({ label, children }: BarMenuProps): React.ReactElement {
   )
 }
 
-export function BlockBatchActionMenu(props: BlockBatchActionMenuProps): React.ReactElement | null {
-  // The whole selection, not this tree's share: one block selected in each of
-  // two journal days is a selection of two, and each day's bar acts on its own.
-  // A boolean, so a selection change re-renders every day's bar only when it flips.
+export function BlockBatchActionMenu(props: SelectionShare): React.ReactElement | null {
   const phoneLayout = usePhoneLayout()
+  // The whole selection, not this tree's share: one block selected in each of
+  // two journal days is a selection of two.
   const shown = useBlockStore((s) =>
     phoneLayout ? selectIsPicking(s) : s.selectedBlockIds.length >= 2,
   )
-  if (props.selectedBlockIds.length === 0 || !shown) return null
-  return <SelectionBar {...props} phoneLayout={phoneLayout} />
+  const shares = useSelectionShares(props, shown && props.selectedBlockIds.length > 0)
+  return shares && <BlockSelectionBar shares={shares} />
 }
 
-function SelectionBar({
-  selectedBlockIds,
-  batchInProgress,
-  batchDeleteConfirm,
-  onBatchSetTodo,
-  onBatchSetPriority,
-  onBatchSetDate,
-  onBatchAddTag,
-  onMoveToPage,
-  onCopy,
-  onBatchDelete,
-  onSetBatchDeleteConfirm,
-  onClearSelection,
-  phoneLayout,
-}: BlockBatchActionMenuProps & { phoneLayout: boolean }): React.ReactElement {
+function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.ReactElement {
   const { t } = useTranslation()
   const [dateOpen, setDateOpen] = useState(false)
   const [tagOpen, setTagOpen] = useState(false)
-  usePinToolbar(phoneLayout)
+  const [first] = shares
+  const count = shares.reduce((n, share) => n + share.selectedBlockIds.length, 0)
+  const batchInProgress = shares.some((share) => share.batchInProgress)
+  const setDate = (day: string | null) =>
+    void actOnShares(shares, (share) => share.onBatchSetDate(day))
 
   return (
     <>
-      <div
-        ref={marksTextBar}
-        // Above the block list, which stacks its rows at z-10, and opaque: rows
-        // scroll under it and must not show through. On a phone it sticks to the foot of the
-        // screen, past the scroller's own room there, or under the last block of a short page.
-        className={cn(
-          'batch-toolbar sticky z-20 flex flex-wrap items-center rounded-lg border bg-background shadow-(--shadow-resting)',
-          phoneLayout
-            ? 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))] mt-2 gap-1.5 p-2'
-            : 'top-(--recents-foot) mb-2 gap-2 p-3',
-        )}
-        data-testid="batch-toolbar"
-      >
+      <SelectionBar className="batch-toolbar gap-2" data-testid="batch-toolbar">
         <span className="mr-auto text-sm font-medium tabular-nums">
-          {selectedBlockIds.length} {t('blockContext.selected')}
+          {count} {t('blockContext.selected')}
         </span>
 
         <BarMenu label={t('blockContext.state')}>
@@ -147,7 +110,7 @@ function SelectionBar({
                 <PopoverMenuItem
                   onClick={() => {
                     close()
-                    void onBatchSetTodo(state)
+                    void actOnShares(shares, (share) => share.onBatchSetTodo(state))
                   }}
                 >
                   <TaskCheckbox state={state} />
@@ -165,7 +128,7 @@ function SelectionBar({
                 <PopoverMenuItem
                   onClick={() => {
                     close()
-                    void onBatchSetPriority(level)
+                    void actOnShares(shares, (share) => share.onBatchSetPriority(level))
                   }}
                 >
                   {level === null ? t('blockContext.noPriority') : t(`toolbar.priority${level}`)}
@@ -195,7 +158,7 @@ function SelectionBar({
               <TagSearchList
                 onSelect={(tag) => {
                   setTagOpen(false)
-                  void onBatchAddTag(tag)
+                  void actOnShares(shares, (share) => share.onBatchAddTag(tag))
                 }}
               />
             </Suspense>
@@ -208,7 +171,7 @@ function SelectionBar({
           tooltip={t('pageHeader.copy')}
           ariaLabel={t('pageHeader.copy')}
           onClick={() => {
-            onCopy(false).then((copied) => {
+            first.onCopy(false).then((copied) => {
               if (copied) notify.success(t('diagramViewer.copied'))
             }, reportCopyFailed)
           }}
@@ -222,7 +185,7 @@ function SelectionBar({
           tooltip={t('pageHeader.cut')}
           ariaLabel={t('pageHeader.cut')}
           disabled={batchInProgress}
-          onClick={() => void onCopy(true).catch(reportCopyFailed)}
+          onClick={() => void first.onCopy(true).catch(reportCopyFailed)}
         >
           <Scissors />
         </IconButton>
@@ -233,7 +196,7 @@ function SelectionBar({
           tooltip={t('contextMenu.moveToPage')}
           ariaLabel={t('contextMenu.moveToPage')}
           disabled={batchInProgress}
-          onClick={onMoveToPage}
+          onClick={first.onMoveToPage}
         >
           <FileOutput />
         </IconButton>
@@ -242,7 +205,7 @@ function SelectionBar({
           variant="ghost"
           size="xs"
           disabled={batchInProgress}
-          onClick={() => onSetBatchDeleteConfirm(true)}
+          onClick={() => first.onSetBatchDeleteConfirm(true)}
         >
           {t('blockContext.delete')}
         </Button>
@@ -252,34 +215,34 @@ function SelectionBar({
           size="icon-xs"
           tooltip={t('history.clearSelectionButton')}
           ariaLabel={t('history.clearSelectionButton')}
-          onClick={() => onClearSelection()}
+          onClick={() => first.onClearSelection()}
         >
           <X />
         </IconButton>
-      </div>
+      </SelectionBar>
       {dateOpen && (
         <Suspense fallback={null}>
           <BlockDatePicker
             clearable
             onSelect={(day) => {
               setDateOpen(false)
-              if (day) void onBatchSetDate(formatDate(day))
+              if (day) setDate(formatDate(day))
             }}
             onClear={() => {
               setDateOpen(false)
-              void onBatchSetDate(null)
+              setDate(null)
             }}
             onClose={() => setDateOpen(false)}
           />
         </Suspense>
       )}
       <ConfirmDialog
-        open={batchDeleteConfirm}
-        onOpenChange={onSetBatchDeleteConfirm}
+        open={first.batchDeleteConfirm}
+        onOpenChange={first.onSetBatchDeleteConfirm}
         titleKey="blockContext.deleteConfirmTitle"
         confirmKey="action.moveToTrash"
-        values={{ count: selectedBlockIds.length }}
-        onConfirm={onBatchDelete}
+        values={{ count }}
+        onConfirm={() => actOnShares(shares, (share) => share.onBatchDelete())}
       />
     </>
   )

@@ -44,6 +44,7 @@ const t = ((k: string) => k) as unknown as TFunction as (key: string) => UiCopy
 describe('useListStyleSyntax', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    pageStore.setState(pageStore.getInitialState(), true)
   })
 
   it('calls setListStyle with the focused block id and the given style', async () => {

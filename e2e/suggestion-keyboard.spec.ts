@@ -338,23 +338,21 @@ test.describe('Backspace key with suggestion popup @editor', () => {
   })
 
   test('Backspace deletes query character instead of merging blocks', async ({ page }) => {
-    await focusBlock(page)
+    const editor = await focusBlock(page)
     await openTagPicker(page)
+    const work = activeSuggestionList(page)
+      .getByTestId('suggestion-item')
+      .filter({ hasText: /^work$/ })
+    await expect(work).toBeVisible()
 
-    // Type a query
-    await page.keyboard.type('work', { delay: 30 })
-
-    // Backspace should delete the last character of the query
+    // No tag holds an `x`, so `work` comes back only once the `x` is gone from the query.
+    await page.keyboard.type('worx', { delay: 30 })
+    await expect(editor).toHaveText(/ @worx$/)
+    await expect(work).toHaveCount(0)
     await page.keyboard.press('Backspace')
 
-    // Popup should still be visible (query is now "wor")
-    await expect(activeSuggestionPopup(page)).toBeVisible()
-
-    // The suggestion list should still show items matching "wor"
-    const list = activeSuggestionList(page)
-    await expect(list.locator('[data-testid="suggestion-item"]')).toHaveCount(
-      await list.locator('[data-testid="suggestion-item"]').count(),
-    )
+    await expect(editor).toHaveText(/ @wor$/)
+    await expect(work).toBeVisible()
   })
 })
 

@@ -15,6 +15,7 @@ import { format } from 'date-fns'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { emptyPage } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
@@ -48,24 +49,27 @@ beforeEach(() => {
   vi.clearAllMocks()
   resetAllShortcuts()
   __resetCalendarPageDatesForTests()
+  // b1 — `list_journal_pages_in_range` is required-active; seed an active
+  // space so the calendar-highlight mount fetch runs.
+  // Before the date: a switch of space brings that space's own.
+  useSpaceStore.setState({
+    currentSpaceId: 'SPACE_TEST',
+    availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
+    isReady: true,
+  })
   useJournalStore.setState({
     mode: 'daily',
     currentDate: new Date(2025, 5, 15),
     scrollToDate: null,
     scrollToPanel: null,
   })
-  // b1 — `list_journal_pages_in_range` is required-active; seed an active
-  // space so the calendar-highlight mount fetch runs.
-  useSpaceStore.setState({
-    currentSpaceId: 'SPACE_TEST',
-    availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
-    isReady: true,
-  })
   // The two commands the controls fire on mount: the calendar-highlight page
   // fetch (a flat `BlockRow[]`, no pagination envelope) and the dropdown's
   // per-date agenda counts. Anything else fails by name.
   stubInvoke(mockedInvoke, {
     list_journal_pages_in_range: () => [],
+    query_by_property: () => emptyPage,
+    list_template_page_ids_in_space: () => [],
     count_agenda_batch_by_source: () => ({}),
   })
 })

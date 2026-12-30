@@ -182,20 +182,13 @@ test.describe('Property picker — :: trigger @editor', () => {
   test('picker filters results as user types', async ({ page }) => {
     await focusBlock(page)
     await openPropertyPicker(page)
-    const list = page.locator('[data-testid="suggestion-list"]')
-    await expect(list).toBeVisible()
-    const countBefore = await list.locator('[data-testid="suggestion-item"]').count()
+    const items = page.getByTestId('suggestion-list').getByTestId('suggestion-item')
+    await expect(items.filter({ hasText: 'context' })).toBeVisible()
 
-    // Type 'pro' — should match 'project' (and maybe 'priority') but not all 6
     await page.keyboard.type('pro', { delay: 30 })
-    const countAfter = await list.locator('[data-testid="suggestion-item"]').count()
-    expect(countAfter).toBeLessThanOrEqual(countBefore)
-    expect(countAfter).toBeGreaterThan(0)
 
-    // 'project' should be visible
-    await expect(
-      list.locator('[data-testid="suggestion-item"]', { hasText: 'project' }),
-    ).toBeVisible()
+    await expect(items.filter({ hasText: 'context' })).toHaveCount(0)
+    await expect(items.filter({ hasText: 'project' })).toBeVisible()
   })
 
   test('clicking a suggestion item selects it', async ({ page }) => {

@@ -217,7 +217,7 @@ describe('AgentAccessTab — rendering', () => {
   })
 
   it('renders loading skeleton before status loads', () => {
-    mockedInvoke.mockReturnValueOnce(new Promise(() => {}))
+    mockedInvoke.mockReturnValue(new Promise(() => {}))
     const { container } = render(<AgentAccessTab />)
     expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
   })

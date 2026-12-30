@@ -558,6 +558,7 @@ describe('CanvasView new cards: ending the edit', () => {
 
     fireEvent.doubleClick(cardEls()[0] as HTMLElement)
     await waitFor(() => expect(editingIds()).toEqual([blank]))
+    await waitFor(() => expect(getActiveEditor()).not.toBeNull())
     press(getActiveEditor() as Editor, 'Escape')
     await landed()
 
