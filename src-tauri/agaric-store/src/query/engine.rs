@@ -808,6 +808,15 @@ fn parse_fulltext(raw: Option<&str>) -> Result<Option<ParsedQuery>, AppError> {
     Ok(Some(parsed))
 }
 
+/// A query block's text names the word it looks for, and is no result of it.
+fn query_block_guard(request: &AdvancedQueryRequest) -> &'static str {
+    if request.fulltext.is_some() {
+        " AND b.content NOT GLOB '{{query *}}'"
+    } else {
+        ""
+    }
+}
+
 /// Compile the boolean filter tree into the one predicate every statement in
 /// this query runs against, and number its binds.
 ///
@@ -881,12 +890,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     } else {
         ("blocks b", "")
     };
-    // A query block's text names the word it looks for, and is no result of it.
-    let query_block_guard = if request.fulltext.is_some() {
-        " AND b.content NOT GLOB '{{query *}}'"
-    } else {
-        ""
-    };
+    let query_block_guard = query_block_guard(request);
 
     // Template pages hold placeholders, not notes: leave them out as the
     // agenda does, unless the filter asks for templates by name. A journal
