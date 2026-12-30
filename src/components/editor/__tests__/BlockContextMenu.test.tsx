@@ -89,6 +89,7 @@ vi.mock('@floating-ui/dom', () => ({
 vi.mock('@/lib/clipboard', () => ({
   writeText: vi.fn().mockResolvedValue(undefined),
   writeCopy: vi.fn().mockResolvedValue(undefined),
+  rememberCopy: vi.fn(),
 }))
 const mockedWriteText = vi.mocked(writeText)
 const mockedWriteCopy = vi.mocked(writeCopy)
