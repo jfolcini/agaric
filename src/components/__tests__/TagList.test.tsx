@@ -1053,6 +1053,28 @@ describe('TagList', () => {
       )
       expect(useTabsStore.getState().activeTabIndex).toBe(before)
     })
+
+    it('leaves a middle click and a hold on a colour of the ⋮ alone', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'garden', 2)])
+      render(<TagList />)
+      const row = (await screen.findByTestId('tag-item-garden')).closest('li') as HTMLElement
+      await pickRowAction(user, row, 'colorTagLabel')
+      const [swatch] = await screen.findAllByRole('radio')
+      const labels = useTabsStore.getState().tabs.map((tab) => tab.label)
+
+      vi.useFakeTimers()
+      try {
+        fireEvent(swatch as Element, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+        fireEvent.pointerDown(swatch as Element, { pointerType: 'touch' })
+        await act(async () => vi.advanceTimersByTime(1000))
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(labels)
+      expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+    })
   })
 
   // UX #7: Clickable tag names

@@ -10,7 +10,7 @@ Asked: the small and medium entries of #8054, one pull request per heading, the 
 - **The Created sort dates a page by its id**, which holds the time it was made; the list needs no new column.
 - **With a mouse, chips and *Add filter* share a row in every filter bar**, not only in Pages, since all of them are one component. On touch they stay on two: a wrapped line needs room for the 44 px targets.
 - **The Create row is under the results, in the list's own box** (`after` of `ViewListScrollArea`). Below the box it stood at the foot of the window, far from two results; the pictures showed it.
-- **The rename dialog waits for the answer.** `onConfirm` may return a promise of why the name was refused. A failure that is not about the name still closes it and offers *Retry*.
+- **The rename dialog waits for the answer.** `onConfirm` may return a promise of why the name was refused. A failure that is not about the name still closes it and offers *Retry*. Until the answer comes the dialog cannot be closed or typed in.
 
 ## Tests
 
@@ -18,3 +18,12 @@ Asked: the small and medium entries of #8054, one pull request per heading, the 
 - `tag-name-whitespace` no longer makes the backend refuse a name with a space from the field: the field sends dashes. The backend's own refusal has its Rust test.
 - "Create page stands right under what the search found" fails on `main`'s build. The three new browser tests and `tag-name-whitespace` passed 20 repeats each with more workers than cores.
 - Ran: the unit tests of the Pages, Tags, Trash, History, filter and shared components and of the hooks (4,830), the pages, tags and filter-bar specs on the mock, and the 21 pages and tags specs on the real commands (188). The full suites are left to CI.
+
+## Review
+
+One independent review, no blocker.
+
+- The rename dialog could be closed while the answer was on its way: the answer then closed the next rename, and a refusal had nowhere to stand. Fixed.
+- A hold or a middle click inside a tag's ⋮ popover reached the row, which now has a menu and a new-tab click of its own. Fixed.
+- A shift-click after *Select all* and an untick can take the unticked row back in. Kept: it is the block list's rule, the rows are highlighted, and *Delete forever* asks first.
+- A quick second press on a page just opened does nothing. Kept, that is what V1-05 asked for.

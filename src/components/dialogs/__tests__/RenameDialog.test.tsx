@@ -65,6 +65,11 @@ describe('RenameDialog', () => {
     await user.type(input, '2{Enter}{Enter}')
     // The second Enter is not a second rename.
     expect(onConfirm.mock.calls).toEqual([['Plans2']])
+    // Closed, a refusal would have nowhere to stand; typed now, a name would be lost.
+    await user.type(input, '3{Escape}')
+    expect(input).toHaveValue('Plans2')
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled()
     expect(onOpenChange).not.toHaveBeenCalled()
 
     await act(async () => answers[0]?.('Taken'))

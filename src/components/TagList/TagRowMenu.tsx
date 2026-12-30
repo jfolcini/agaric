@@ -61,8 +61,11 @@ export function TagRowMenu({
         align="end"
         className={shown === 'colors' ? 'w-auto' : 'w-48 p-1'}
         aria-label={title}
-        // The row's own menu hears a right click in here through React's tree.
+        // The row hears these through React's tree: a hold or a right click would open its
+        // menu, and a middle click the tag in a new tab.
         onContextMenu={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onAuxClick={(e) => e.stopPropagation()}
         onCloseAutoFocus={() => {
           afterClose.current?.()
           afterClose.current = null

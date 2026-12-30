@@ -56,7 +56,10 @@ export function validateRenameInput(
 interface RenameDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** An answer to wait for is why the name was refused, which keeps the dialog open, or `null`. */
+  /**
+   * An answer to wait for is why the name was refused, which keeps the dialog open, or `null`.
+   * Until it comes the dialog cannot be closed: a refusal needs somewhere to stand.
+   */
   onConfirm: (name: string) => void | Promise<string | null>
   currentName: string
   title?: string
@@ -135,8 +138,7 @@ export function RenameDialog({
     const answer = onConfirm(cleaned)
     if (answer !== undefined) {
       setSaving(true)
-      const reason = await answer
-      setSaving(false)
+      const reason = await answer.finally(() => setSaving(false))
       if (reason !== null) {
         setTouched(true)
         setRefused({ name: cleaned, reason })
@@ -174,18 +176,24 @@ export function RenameDialog({
         onBlur={() => setTouched(true)}
         placeholder={placeholder ?? t('rename.placeholder')}
         aria-label={ariaLabel ?? t('device.deviceNameLabel')}
+        readOnly={saving}
         aria-invalid={showError ? true : undefined}
         aria-describedby={showError ? errorId : undefined}
         maxLength={maxLength === null ? undefined : maxLength * 2}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opens on demand; focus the name input on open so the user can edit/replace the name immediately
         autoFocus
       />
-      {showError && errorMessage ? <FieldError id={errorId}>{errorMessage}</FieldError> : null}
+      {showError ? <FieldError id={errorId}>{errorMessage}</FieldError> : null}
     </form>
   )
 
   return (
-    <Root open={open} onOpenChange={onOpenChange}>
+    <Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next)
+      }}
+    >
       <Content className={className} onCloseAutoFocus={onCloseAutoFocus}>
         <Header>
           <Title>{title ?? t('rename.title')}</Title>
@@ -200,10 +208,10 @@ export function RenameDialog({
         */}
         {parts.isMobile ? formBody : <DialogBody>{formBody}</DialogBody>}
         <Footer>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t('rename.cancel')}
           </Button>
-          <Button onClick={() => void handleSave()} disabled={validationError !== null}>
+          <Button onClick={() => void handleSave()} disabled={saving || validationError !== null}>
             {t('rename.save')}
           </Button>
         </Footer>
