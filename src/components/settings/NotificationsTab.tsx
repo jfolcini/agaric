@@ -43,6 +43,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid, isMobilePlatform } from '@/lib/platform'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
+import { trackWrite } from '@/lib/unanswered-writes'
 
 /** Mirrors `ReminderSettings::default()` in `src-tauri/src/reminders.rs`. */
 const DEFAULT_SETTINGS: ReminderSettings = { enabled: false, time: '09:00' }
@@ -80,7 +81,7 @@ export function NotificationsTab(): React.ReactElement {
       const previous = settings
       setSettings(next)
       try {
-        unwrap(await commands.setReminderSettings(next))
+        unwrap(await trackWrite(commands.setReminderSettings(next)))
       } catch (err) {
         logger.warn('NotificationsTab', 'saving reminder settings failed', undefined, err)
         notify.error(t('notifications.settingsSaveFailed'))

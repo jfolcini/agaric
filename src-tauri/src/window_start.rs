@@ -1,14 +1,17 @@
 //! What the window opens with that `tauri-plugin-window-state` does not keep, in
 //! one small file beside the vault: the theme's background, painted before the
-//! page exists, where a web view is white, and the screen's scale, because that
-//! plugin keeps the size in physical pixels.
+//! page exists, where a web view is white, and the size in the page's own pixels,
+//! because that plugin's is in the screen's, and a screen of another scale halves
+//! or doubles the window.
 
 use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::window::Color;
-use tauri::{AppHandle, Listener, Manager, PhysicalSize, RunEvent, Runtime, WindowEvent};
+use tauri::{
+    AppHandle, Listener, LogicalSize, Manager, RunEvent, Runtime, WebviewWindow, WindowEvent,
+};
 
 use crate::main_thread;
 
@@ -22,13 +25,13 @@ const BACKGROUND_EVENT: &str = "window-background";
 #[serde(default)]
 struct Start {
     background: Option<[u8; 3]>,
-    scale: Option<f64>,
+    size: Option<(f64, f64)>,
 }
 
 struct State {
-    now: Start,
-    /// The scale the restored size was kept at, until the window is set right.
-    size_kept_at: Option<f64>,
+    start: Start,
+    /// Whether the window has the kept size, so that its own may be kept again.
+    sized: bool,
 }
 
 fn read(dir: &Path) -> Start {
@@ -42,25 +45,9 @@ fn write(dir: &Path, start: &Start) -> std::io::Result<()> {
     std::fs::write(dir.join(FILE), serde_json::to_vec(start)?)
 }
 
-/// The physical size at scale `now` of a window that was `size` at scale `was`,
-/// no larger than the screen. `None` where nothing is to change.
-fn rescaled(
-    size: PhysicalSize<u32>,
-    was: f64,
-    now: f64,
-    screen: Option<PhysicalSize<u32>>,
-) -> Option<PhysicalSize<u32>> {
-    let same = (was - now).abs() < 0.01;
-    if same || !(0.5..=8.0).contains(&was) {
-        return None;
-    }
-    let size = size.to_logical::<f64>(was).to_physical::<u32>(now);
-    Some(match screen {
-        Some(screen) => {
-            PhysicalSize::new(size.width.min(screen.width), size.height.min(screen.height))
-        }
-        None => size,
-    })
+/// Only a window that is neither maximized nor in full screen has a size of its own.
+fn has_own_size<R: Runtime>(window: &WebviewWindow<R>) -> bool {
+    !window.is_maximized().unwrap_or(true) && !window.is_fullscreen().unwrap_or(true)
 }
 
 /// Registered after `tauri-plugin-window-state`, whose size it sets right.
@@ -68,10 +55,9 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("window-start")
         .setup(|app, _| {
             let dir = crate::app_paths::resolve_app_data_dir(app)?;
-            let now = read(&dir);
             app.manage(Mutex::new(State {
-                now,
-                size_kept_at: now.scale,
+                start: read(&dir),
+                sized: false,
             }));
             let page = app.clone();
             app.listen(BACKGROUND_EVENT, move |event| {
@@ -88,7 +74,7 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
                 .state::<Mutex<State>>()
                 .lock()
                 .unwrap()
-                .now
+                .start
                 .background;
             if let Some([r, g, b]) = background
                 && let Err(e) = webview.set_background_color(Some(Color(r, g, b, 255)))
@@ -97,57 +83,75 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             }
         })
         .on_event(|app, event| {
-            if let RunEvent::WindowEvent {
-                event: WindowEvent::ScaleFactorChanged { scale_factor, .. },
-                ..
-            } = event
-            {
-                keep(app, |start| start.scale = Some(*scale_factor));
+            // Both moments, as that plugin: a window that closes for good is gone at the exit.
+            if matches!(
+                event,
+                RunEvent::Exit
+                    | RunEvent::WindowEvent {
+                        event: WindowEvent::CloseRequested { .. },
+                        ..
+                    }
+            ) {
+                keep_size(app);
             }
         })
         .build()
 }
 
 fn page_shows<R: Runtime>(app: &AppHandle<R>, background: [u8; 3]) {
+    let state = app.state::<Mutex<State>>();
+    let size = {
+        let mut state = state.lock().unwrap();
+        let first = !std::mem::replace(&mut state.sized, true);
+        state.start.size.filter(|_| first)
+    };
+    if let (Some(size), Some(window)) = (size, app.get_webview_window("main"))
+        && has_own_size(&window)
+        && let Err(e) = set_size(&window, size)
+    {
+        tracing::warn!(error = %e, "could not size the window for this screen");
+    }
+    keep(app, |start| start.background = Some(background));
+}
+
+/// No larger than the screen has room for.
+fn set_size<R: Runtime>(window: &WebviewWindow<R>, size: (f64, f64)) -> tauri::Result<()> {
+    let (mut width, mut height) = size;
+    if let Some(screen) = window.current_monitor()? {
+        let room = screen
+            .work_area()
+            .size
+            .to_logical::<f64>(screen.scale_factor());
+        width = width.min(room.width);
+        height = height.min(room.height);
+    }
+    window.set_size(LogicalSize::new(width, height))
+}
+
+fn keep_size<R: Runtime>(app: &AppHandle<R>) {
+    let sized = app.state::<Mutex<State>>().lock().unwrap().sized;
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let was = app
-        .state::<Mutex<State>>()
-        .lock()
-        .unwrap()
-        .size_kept_at
-        .take();
-    let Ok(now) = window.scale_factor() else {
+    if !sized || !has_own_size(&window) {
         return;
-    };
-    let free = !window.is_maximized().unwrap_or(true) && !window.is_fullscreen().unwrap_or(true);
-    if let (Some(was), true, Ok(size)) = (was, free, window.inner_size()) {
-        let screen = window.current_monitor().ok().flatten().map(|m| *m.size());
-        if let Some(size) = rescaled(size, was, now, screen)
-            && let Err(e) = window.set_size(size)
-        {
-            tracing::warn!(error = %e, "could not size the window for this screen");
-        }
     }
-    keep(app, |start| {
-        *start = Start {
-            background: Some(background),
-            scale: Some(now),
-        };
-    });
+    if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
+        let size = size.to_logical::<f64>(scale);
+        keep(app, |start| start.size = Some((size.width, size.height)));
+    }
 }
 
 fn keep<R: Runtime>(app: &AppHandle<R>, change: impl FnOnce(&mut Start)) {
     let state = app.state::<Mutex<State>>();
     let mut state = state.lock().unwrap();
-    let before = state.now;
-    change(&mut state.now);
-    if state.now == before {
+    let before = state.start;
+    change(&mut state.start);
+    if state.start == before {
         return;
     }
     let written =
-        crate::app_paths::resolve_app_data_dir(app).and_then(|dir| write(&dir, &state.now));
+        crate::app_paths::resolve_app_data_dir(app).and_then(|dir| write(&dir, &state.start));
     if let Err(e) = written {
         tracing::warn!(error = %e, "could not keep what the window opens with");
     }
@@ -157,43 +161,13 @@ fn keep<R: Runtime>(app: &AppHandle<R>, change: impl FnOnce(&mut Start)) {
 mod tests {
     use super::*;
 
-    const fn size(width: u32, height: u32) -> PhysicalSize<u32> {
-        PhysicalSize::new(width, height)
-    }
-
-    #[test]
-    fn a_window_keeps_its_logical_size_on_a_screen_of_another_scale() {
-        assert_eq!(
-            rescaled(size(900, 650), 1.0, 2.0, None),
-            Some(size(1800, 1300))
-        );
-        assert_eq!(
-            rescaled(size(1800, 1300), 2.0, 1.0, None),
-            Some(size(900, 650))
-        );
-    }
-
-    #[test]
-    fn it_grows_no_larger_than_the_screen() {
-        assert_eq!(
-            rescaled(size(1400, 900), 1.0, 2.0, Some(size(2560, 1600))),
-            Some(size(2560, 1600))
-        );
-    }
-
-    #[test]
-    fn the_same_scale_or_one_no_screen_has_changes_nothing() {
-        assert_eq!(rescaled(size(900, 650), 1.25, 1.25, None), None);
-        assert_eq!(rescaled(size(900, 650), 0.0, 1.0, None), None);
-    }
-
     #[test]
     fn what_was_written_is_read_again_and_a_broken_file_is_none() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(read(dir.path()), Start::default());
         let start = Start {
             background: Some([12, 34, 56]),
-            scale: Some(2.0),
+            size: Some((900.0, 650.0)),
         };
         write(dir.path(), &start).unwrap();
         assert_eq!(read(dir.path()), start);

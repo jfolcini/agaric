@@ -456,23 +456,25 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await waitForAppReady()
   })
 
-  it('opens on the colour kept for it, and at its size on a screen of another scale (#8058)', async () => {
+  it('opens on the colour and at the size kept for it, and keeps its own (#8058)', async () => {
+    // The page's own pixels: the window-state plugin's are the screen's, so a screen of another
+    // scale would halve or double the window.
     const kept = join(appVaultDir(), 'window-start.json')
-    const width = await browser.execute(() => window.innerWidth)
+    const size = () => browser.execute(() => [window.innerWidth, window.innerHeight])
+    const before = await size()
     await restartApp('close', () => {
-      writeFileSync(kept, JSON.stringify({ background: [200, 30, 30], scale: 1.25 }))
+      expect(JSON.parse(readFileSync(kept, 'utf8')).size).toEqual(before)
+      writeFileSync(kept, JSON.stringify({ background: [200, 30, 30], size: [820, 610] }))
     })
 
-    await browser.waitUntil(
-      async () => Math.abs((await browser.execute(() => window.innerWidth)) - width / 1.25) <= 1,
-      { timeout: ACTION_TIMEOUT, timeoutMsg: `the window is not ${width / 1.25} px wide` },
-    )
+    await browser.waitUntil(async () => String(await size()) === '820,610', {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the window did not take the size kept for it',
+    })
     expect(await colourBehindPage()).toEqual([200, 30, 30])
-    const { background, scale } = JSON.parse(readFileSync(kept, 'utf8'))
-    expect(scale).toBe(1)
-    expect(background).not.toEqual([200, 30, 30])
+    expect(JSON.parse(readFileSync(kept, 'utf8')).background).not.toEqual([200, 30, 30])
 
-    xdotool('windowsize', '--sync', xdotool('getactivewindow'), String(width), '768')
+    xdotool('windowsize', '--sync', xdotool('getactivewindow'), ...before.map(String))
   })
 
   it('Quit keeps a save that waits behind an unanswered one', async () => {

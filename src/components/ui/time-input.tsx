@@ -49,6 +49,7 @@ export function TimeInput({ value, onTime, onKeyDown, className, ...props }: Tim
   return (
     <Input
       autoComplete="off"
+      placeholder="--:--"
       {...props}
       type="text"
       className={cn('w-24', className)}

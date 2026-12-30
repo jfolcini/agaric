@@ -31,6 +31,7 @@ import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
 import { queryClient } from '@/lib/query-client'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 
 vi.mock('@/lib/platform/notifications', () => ({
   ensureNotificationPermission: vi.fn(),
@@ -236,6 +237,19 @@ describe('NotificationsTab', () => {
       expect(stored).toEqual({ enabled: true, time: '07:15' })
     })
     expect(input).toHaveValue('07:15')
+    // Left again as it is: nothing to save.
+    fireEvent.blur(input)
+    expect(mockSetSettings).toHaveBeenCalledOnce()
+  })
+
+  it('the end of the app takes a time still being typed, and waits for its save', async () => {
+    stored = { enabled: true, time: '09:00' }
+    await renderLoaded()
+    const input = screen.getByTestId('notifications-reminder-time')
+    input.focus()
+    fireEvent.change(input, { target: { value: '0815' } })
+    await act(() => saveBeforeExit())
+    expect(stored).toEqual({ enabled: true, time: '08:15' })
   })
 
   it('a rejected save toasts and rolls the switch back', async () => {

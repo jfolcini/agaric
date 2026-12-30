@@ -1,9 +1,9 @@
-/** Hours, minutes after a separator or none, and an English half of the day. */
-const TIME_TEXT = /^(\d{1,2})(?:\s*[:.,h]?\s*(\d{2}))?\s*(?:([ap])\.?\s?(?:m\.?)?)?$/
+/** Hours, minutes after a separator or none, and `h`, `Uhr` or an English half of the day. */
+const TIME_TEXT = /^(\d{1,2})(?:\s*(?:[:.,h]|uhr)?\s*(\d{2}))?\s*(?:h|uhr|([ap])\.?\s?(?:m\.?)?)?$/
 
 /**
- * The `HH:MM` a person means by `text`: 830, 0830, 8:30, 17.45, 17h45, 9:15p,
- * 9 PM. `null` for anything else.
+ * The `HH:MM` a person means by `text`: 830, 0830, 8:30, 17.45, 17h45, 17h,
+ * 9:15p, 9 PM, 9 Uhr 30. `null` for anything else.
  */
 export function parseTimeText(text: string): string | null {
   const [, hourText, minuteText = '00', half] = TIME_TEXT.exec(text.trim().toLowerCase()) ?? []

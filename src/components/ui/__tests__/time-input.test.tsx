@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -79,5 +79,6 @@ it('stays the system’s own field on a phone', () => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15)')
   render(<Field />)
   expect(field()).toHaveAttribute('type', 'time')
-  expect(field()).toHaveValue('09:00')
+  fireEvent.change(field(), { target: { value: '18:30' } })
+  expect(onTime).toHaveBeenCalledExactlyOnceWith('18:30')
 })
