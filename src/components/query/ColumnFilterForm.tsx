@@ -4,6 +4,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { CheckRow, FilterForm } from '@/components/filters/forms/FilterForm'
 import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import { DateField } from '@/components/properties/DateField'
@@ -172,7 +173,7 @@ function Values({
         {options.map((option) => (
           <CheckRow
             key={option}
-            label={option}
+            label={def?.key === 'priority' ? priorityLabel(option) : option}
             checked={values.includes(option)}
             onCheckedChange={(on) =>
               onChange(on ? [...values, option] : values.filter((v) => v !== option))

@@ -30,7 +30,8 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.inlineCode.title': 'Inline-Code',
   'markdownReference.inlineCode.description': 'Zeigt den Text als Code, genau wie eingegeben.',
   'markdownReference.lineBreak.title': 'Zeilenumbruch',
-  'markdownReference.lineBreak.description': 'Shift+Enter beginnt eine neue Zeile im selben Block.',
+  'markdownReference.lineBreak.description':
+    'Umschalt+Eingabe beginnt eine neue Zeile im selben Block.',
   'markdownReference.escape.title': 'Maskierung',
   'markdownReference.escape.description':
     'Im Modus "Als Markdown bearbeiten" bleibt ein Symbol mit vorangestelltem Backslash normaler Text.',

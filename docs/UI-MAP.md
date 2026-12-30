@@ -112,7 +112,7 @@ Composed from category sub-hooks under `src/components/block-tree/use-block-slas
 
 ### Drag-and-drop
 
-`useBlockDnD` owns sensors + state. Depth projection on every drag move (horizontal offset ÷ indent-width, clamped to sibling bounds). Offscreen blocks become zero-height placeholders to preserve scroll position. The focused block never virtualises during a drag.
+`useBlockDnD` owns sensors + state. Depth projection on every drag move (horizontal offset ÷ indent-width, clamped to sibling bounds). Offscreen blocks become placeholders of the height they had or are likely to take, to preserve scroll position. The focused block never virtualises during a drag.
 
 In a view that shows days, `RescheduleDragSourceProvider` lifts the tasks of its lists and `useBlockDnD` the tasks of its notes, off their own day; both show `TaskDragCard` at the pointer, find the day with `useDropDay`, and date the tasks with `moveTasks`.
 

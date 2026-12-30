@@ -4,11 +4,12 @@
  * `BACK_PRIORITY_OVERLAY` / `BACK_PRIORITY_NAVIGATION`; the middle band
  * (`BACK_PRIORITY_ZOOM`) is registered dynamically by `useBlockZoom`
  * while a BlockTree is zoomed, by `BlockTree` and `BatchActionToolbar`
- * while blocks or rows are selected, and by `SettingsView` while a phone
- * shows a Settings section.
+ * while blocks or rows are selected, by `GraphView` while a node is, and by
+ * `SettingsView` while a phone shows a Settings section.
  */
 
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
+import { openWindowCount } from '@/lib/overlay-events'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
@@ -46,8 +47,7 @@ export function isOverlayOpen(): boolean {
  * page.
  */
 export function isPageCovered(): boolean {
-  const covers = document.querySelectorAll('[data-slot$="-overlay"][data-state="open"]').length
-  return covers > (useCommandPaletteStore.getState().open ? 1 : 0)
+  return openWindowCount() > (useCommandPaletteStore.getState().open ? 1 : 0)
 }
 
 /**

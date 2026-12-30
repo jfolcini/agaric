@@ -68,22 +68,41 @@ test('the Create row of the link list lines up with the pages above it @editor',
   expect(await textLeft(create)).toBeCloseTo(await textLeft(rows.first()), 0)
 })
 
-test('a highlight at the start of a block starts where the other blocks do, read and edited @editor', async ({
+/** How far the words of the first highlight stand from the text before it and after it. */
+function gapsAround(mark: Locator): Promise<number[]> {
+  return mark.first().evaluate((el) => {
+    const line = document.createTreeWalker(
+      el.closest('[data-testid="block-static"], .ProseMirror') ?? el,
+      NodeFilter.SHOW_TEXT,
+    )
+    const boxes: DOMRect[] = []
+    while (line.nextNode()) {
+      const range = document.createRange()
+      range.selectNodeContents(line.currentNode)
+      boxes.push(range.getBoundingClientRect())
+    }
+    const [before, words, after] = boxes
+    if (!before || !words || !after) throw new Error('no text beside the highlight')
+    return [el.getBoundingClientRect().left - before.right, after.left - words.right]
+  })
+}
+
+test('a highlight touches the words on both sides, and its tint covers neither, read and edited @editor', async ({
   page,
 }) => {
   await openPage(page, 'Getting Started')
   const editor = await focusBlock(page)
   await page.keyboard.press('Control+a')
-  await page.keyboard.type('==lit== words')
-  const blocks = page.getByTestId('sortable-block')
-  const other = await textLeft(blocks.nth(1).getByTestId('block-static'))
-  await expect(editor.locator('mark')).toHaveText('lit')
-  expect(await textLeft(editor.locator('mark'))).toBeCloseTo(other, 0)
-
+  await page.keyboard.type('un==think==able')
+  await expect(editor.locator('mark')).toHaveText('think')
+  const edited = await gapsAround(editor.locator('mark'))
   await page.keyboard.press('Escape')
-  const mark = blocks.first().getByTestId('block-static').locator('mark')
-  await expect(mark).toHaveText('lit')
-  expect(await textLeft(mark)).toBeCloseTo(other, 0)
+  const mark = page.getByTestId('block-static').first().locator('mark')
+  await expect(mark).toHaveText('think')
+  for (const [before, after] of [edited, await gapsAround(mark)]) {
+    expect(before).toBeCloseTo(0, 0)
+    expect(after).toBeCloseTo(0, 0)
+  }
 })
 
 test("an outlined button among quiet words keeps the text's colour @pages", async ({ page }) => {

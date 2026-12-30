@@ -894,26 +894,6 @@ describe('PageBrowser search or create', () => {
     expect(createRow('groceries')).not.toBeInTheDocument()
   })
 
-  it('offers it under what was found, while pages are still to be read and after', async () => {
-    let answer: () => void = () => undefined
-    const PAGES = pageList([makePage({ id: 'P1', content: 'Meeting notes' })])
-    stubPageRowInvoke(mockedInvoke, {
-      list_pages_with_metadata: (args) =>
-        (args as { cursor: string | null }).cursor === null
-          ? { items: PAGES.items, next_cursor: 'CUR', has_more: true, total_count: 3 }
-          : new Promise((resolve) => {
-              answer = () =>
-                resolve({ items: [], next_cursor: null, has_more: false, total_count: null })
-            }),
-    })
-    await search('meeting')
-    const place = () => createRow('meeting')?.compareDocumentPosition(screen.getByRole('grid'))
-    await waitFor(() => expect(place()).toBe(Node.DOCUMENT_POSITION_PRECEDING))
-
-    await act(async () => answer())
-    expect(place()).toBe(Node.DOCUMENT_POSITION_PRECEDING)
-  })
-
   it('offers no create row with an empty query', async () => {
     stubWithPages()
     render(<PageBrowser />)

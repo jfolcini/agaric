@@ -153,6 +153,7 @@ export function ChipPopup(props: ChipPopupProps): React.ReactElement {
           sheetTitle={sheetTitle}
         >
           <PopoverContent
+            aria-label={label}
             data-editor-portal=""
             onPointerDownOutside={() => blurFieldIn(bodyRef.current)}
           >

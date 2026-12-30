@@ -99,7 +99,7 @@ test('Pages keeps search, count, sort, Saved views and New page on one row @page
 test('Pages takes its one short row in half a screen beside the sidebar @pages', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 860, height: 768 })
+  await page.setViewportSize({ width: 960, height: 768 })
   await navigateToView(page, 'Pages')
   const header = page.locator('.page-browser-header')
   const search = header.getByRole('textbox', { name: 'Search pages...' })

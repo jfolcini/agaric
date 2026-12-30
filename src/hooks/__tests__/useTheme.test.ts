@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs'
 
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useLook } from '@/hooks/useLook'
@@ -25,6 +25,7 @@ import {
 } from '@/hooks/useTheme'
 import type { AndroidThemeBridge } from '@/lib/platform/android-theme-bridge'
 import { LOOK_NAMES } from '@/lib/preferences'
+import { PRINT_FILL } from '@/lib/print-fill'
 
 // Mock matchMedia
 let mockDarkQuery = false
@@ -197,6 +198,25 @@ describe('useTheme', () => {
     act(() => cycleThemePreference())
     expect(result.current.theme).toBe('dark')
     expect(result.current.isDark).toBe(true)
+  })
+
+  it('comes back to a dark theme that was chosen before choices were kept', () => {
+    localStorage.setItem('theme-preference', 'dracula')
+    const { result } = renderHook(() => useTheme())
+    act(() => result.current.setTheme('light'))
+    act(() => cycleThemePreference())
+    expect(result.current.theme).toBe('dracula')
+  })
+
+  it('holds the transitions off for a new theme, not for a view that opens with the old one', async () => {
+    const root = document.documentElement
+    const { result } = renderHook(() => useTheme())
+    await waitFor(() => expect(root).not.toHaveAttribute('data-theme-changing'))
+    renderHook(() => useTheme())
+    expect(root).not.toHaveAttribute('data-theme-changing')
+    act(() => result.current.setTheme('dracula'))
+    expect(root).toHaveAttribute('data-theme-changing')
+    await waitFor(() => expect(root).not.toHaveAttribute('data-theme-changing'))
   })
 
   // ── VSCode-inspired themes ─────────────────────────────────
@@ -508,6 +528,24 @@ describe('useTheme', () => {
       window.dispatchEvent(new Event('beforeprint'))
       expect([shown(), classList.contains('dark')]).toEqual(['plain', false])
       window.dispatchEvent(new Event('afterprint'))
+      expect([shown(), classList.contains('dark')]).toEqual(['spore', true])
+    })
+
+    it('is Light, in Plain, from *Print…* to the end of the print, also for what mounts meanwhile', () => {
+      localStorage.setItem('agaric:look', 'spore')
+      localStorage.setItem('theme-preference', 'dark')
+      const { result } = renderHook(() => useTheme())
+      const { classList } = document.documentElement
+      expect(result.current.isDark).toBe(true)
+
+      act(() => void window.dispatchEvent(new Event(PRINT_FILL)))
+      const late = renderHook(() => useTheme())
+      expect([result.current.isDark, late.result.current.isDark]).toEqual([false, false])
+      expect([shown(), classList.contains('dark')]).toEqual(['plain', false])
+      expect(result.current.theme).toBe('dark')
+
+      act(() => void window.dispatchEvent(new Event('afterprint')))
+      expect([result.current.isDark, late.result.current.isDark]).toEqual([true, true])
       expect([shown(), classList.contains('dark')]).toEqual(['spore', true])
     })
 

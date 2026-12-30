@@ -235,10 +235,11 @@ describe('computeOverflow', () => {
 interface HarnessProps {
   items: ToolbarItem[]
   widths: Record<string, number>
+  gap?: string
   onResult: (r: { visible: ToolbarItem[]; overflowed: ToolbarItem[] }) => void
 }
 
-function Harness({ items, widths, onResult }: HarnessProps): React.ReactElement {
+function Harness({ items, widths, gap, onResult }: HarnessProps): React.ReactElement {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const sentinelRef = React.useRef<HTMLDivElement>(null)
 
@@ -251,7 +252,11 @@ function Harness({ items, widths, onResult }: HarnessProps): React.ReactElement 
   return React.createElement(
     'div',
     null,
-    React.createElement('div', { ref: containerRef, 'data-testid': 'container' }),
+    React.createElement('div', {
+      ref: containerRef,
+      'data-testid': 'container',
+      style: { columnGap: gap },
+    }),
     React.createElement(
       'div',
       { ref: sentinelRef, 'data-testid': 'sentinel' },
@@ -328,6 +333,30 @@ describe('useToolbarOverflow', () => {
 
     expect(last.visible.map((i) => i.key)).toEqual(['a'])
     expect(last.overflowed.map((i) => i.key)).toEqual(['b', 'c'])
+  })
+
+  it('counts the gap the bar draws between its items', () => {
+    installWidthSpy()
+    const items = ['a', 'b', 'c'].map((key): ToolbarItem => ({
+      kind: 'button',
+      key,
+      group: 0,
+      priority: 50,
+    }))
+    const onResult = vi.fn<HarnessProps['onResult']>()
+    render(
+      React.createElement(Harness, {
+        items,
+        widths: { a: 30, b: 30, c: 30 },
+        gap: '4px',
+        onResult,
+      }),
+    )
+    // Without the gaps the three are 90 wide.
+    act(() => MockResizeObserver.instances[0]?.trigger(97))
+    expect(onResult.mock.lastCall?.[0].overflowed).not.toEqual([])
+    act(() => MockResizeObserver.instances[0]?.trigger(98))
+    expect(onResult.mock.lastCall?.[0].overflowed).toEqual([])
   })
 
   it('re-measures when container resizes', () => {

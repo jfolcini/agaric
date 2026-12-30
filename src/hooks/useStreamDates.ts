@@ -93,13 +93,9 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
     return Math.max(0, Math.floor(ms / 86_400_000))
   }, [today])
 
-  const [oldestOffset, setOldestOffset] = useState(() => {
-    const days = Math.max(STREAM_INITIAL_DAYS, useJournalStore.getState().streamDays)
-    return Math.min(days - 1, maxOffset)
-  })
-  useEffect(() => {
-    useJournalStore.setState({ streamDays: oldestOffset + 1 })
-  }, [oldestOffset])
+  const spaceKey = currentSpaceId ?? ''
+  const daysLoaded = useJournalStore((s) => s.streamDaysBySpace[spaceKey] ?? 0)
+  const oldestOffset = Math.min(Math.max(STREAM_INITIAL_DAYS, daysLoaded) - 1, maxOffset)
 
   const dates = useMemo(() => {
     const out: Date[] = []
@@ -112,8 +108,12 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
   const batchDaysRef = useRef(STREAM_BATCH_DAYS)
   const loadOlder = useCallback(() => {
     const days = hideEmptyDays ? batchDaysRef.current : STREAM_BATCH_DAYS
-    setOldestOffset((prev) => Math.min(prev + days, maxOffset))
-  }, [maxOffset, hideEmptyDays])
+    useJournalStore.setState(({ streamDaysBySpace }) => {
+      const loaded = Math.max(STREAM_INITIAL_DAYS, streamDaysBySpace[spaceKey] ?? 0)
+      const next = Math.min(loaded + days, maxOffset + 1)
+      return { streamDaysBySpace: { ...streamDaysBySpace, [spaceKey]: next } }
+    })
+  }, [maxOffset, hideEmptyDays, spaceKey])
 
   const [pageMap, setPageMap] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)

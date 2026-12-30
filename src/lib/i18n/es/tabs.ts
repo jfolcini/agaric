@@ -35,5 +35,5 @@ export const tabs: Record<string, string> = {
   'tabs.nextTab': 'Pestaña siguiente',
   'tabs.previousTab': 'Pestaña anterior',
   'tabs.reorderInstructions':
-    'Para mover una pestaña, pulsa la barra espaciadora para levantarla, usa las flechas izquierda y derecha para moverla y vuelve a pulsar la barra espaciadora para soltarla. Pulsa Escape para cancelar.',
+    'Para mover una pestaña, pulsa la barra espaciadora para levantarla, usa las flechas izquierda y derecha para moverla y vuelve a pulsar la barra espaciadora para soltarla. Pulsa Esc para cancelar.',
 }

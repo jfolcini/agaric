@@ -181,6 +181,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const {
     results,
     groups,
+    groupedBy,
     aggregates: aggregateResults,
     loading,
     error,
@@ -407,7 +408,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                   query={{ filterExpr, fulltext: controls.fulltext, sort: controls.sort }}
                   results={results}
                   groups={groups}
-                  groupBy={controls.groupBy}
+                  groupBy={groupedBy}
                   updatedAt={resultsUpdatedAt}
                   matches={JSON.stringify([spaceKey, builderExpr, controls.fulltext])}
                   loading={loading}

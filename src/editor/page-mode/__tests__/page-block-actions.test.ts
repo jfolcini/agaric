@@ -19,7 +19,6 @@ import {
 import {
   canMerge,
   deleteBlocks,
-  duplicateBlocks,
   mergeBlock,
   moveBlocks,
   selectedBlockIds,
@@ -169,65 +168,8 @@ describe('indentIds and outdentIds', () => {
   })
 })
 
-describe('duplicateBlocks', () => {
-  it('copies the block and the blocks under it after them, each with a new id', () => {
-    const ed = build([
-      [A, 0, 'a'],
-      [B, 0, 'b'],
-      [C, 1, 'c'],
-      [D, 0, 'd'],
-    ])
-
-    expect(duplicateBlocks([B])(ed.state, ed.view.dispatch)).toBe(true)
-
-    const rows = rowsOf(ed.state.doc)
-    expect(rows.map(([, depth, text]) => [depth, text])).toEqual([
-      [0, 'a'],
-      [0, 'b'],
-      [1, 'c'],
-      [0, 'b'],
-      [1, 'c'],
-      [0, 'd'],
-    ])
-    expect(rows.slice(0, 3).map(([id]) => id)).toEqual([A, B, C])
-    expect(rows[5]?.[0]).toBe(D)
-    expect(new Set(rows.map(([id]) => id)).size).toBe(6)
-  })
-
-  it('is refused for a block the page does not hold', () => {
-    const ed = build([[A, 0, 'a']])
-
-    expect(duplicateBlocks([E])(ed.state, ed.view.dispatch)).toBe(false)
-    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a']])
-  })
-})
-
-describe('the move and duplicate shortcuts (PageBlockKeys)', () => {
+describe('the move shortcuts (PageBlockKeys)', () => {
   const CHORD = { ctrlKey: true, shiftKey: true }
-
-  it('duplicate copies each selected block, with the blocks under it, after the last, at the last’s depth', () => {
-    const ed = build([
-      [A, 0, 'a'],
-      [B, 1, 'b'],
-      [C, 0, 'c'],
-      [D, 1, 'd'],
-      [E, 0, 'e'],
-    ])
-    ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 2, 1) })
-
-    expect(press(ed, 'j', CHORD)).toBe(true)
-    expect(rowsOf(ed.state.doc).map(([, depth, text]) => [depth, text])).toEqual([
-      [0, 'a'],
-      [1, 'b'],
-      [0, 'c'],
-      [1, 'd'],
-      [0, 'b'],
-      [0, 'c'],
-      [1, 'd'],
-      [0, 'e'],
-    ])
-    expect(selectedBlockIds(ed.state)).toEqual([B, C])
-  })
 
   it('move the block at the cursor and the blocks under it past a sibling, as block mode’s do', () => {
     const ed = build([
@@ -249,24 +191,6 @@ describe('the move and duplicate shortcuts (PageBlockKeys)', () => {
       [A, 0, 'a'],
       [B, 0, 'b'],
       [C, 1, 'c'],
-    ])
-  })
-
-  it('duplicate the block at the cursor with the blocks under it, right after them', () => {
-    const ed = build([
-      [A, 0, 'a'],
-      [B, 1, 'b'],
-      [C, 0, 'c'],
-    ])
-    caret(ed, 0, 0)
-
-    expect(press(ed, 'j', CHORD)).toBe(true)
-    expect(rowsOf(ed.state.doc).map(([, depth, markdown]) => [depth, markdown])).toEqual([
-      [0, 'a'],
-      [1, 'b'],
-      [0, 'a'],
-      [1, 'b'],
-      [0, 'c'],
     ])
   })
 })

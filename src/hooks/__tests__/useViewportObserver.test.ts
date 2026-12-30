@@ -1239,6 +1239,8 @@ describe('useViewportObserver', () => {
     act(() => void window.dispatchEvent(new Event('afterprint')))
     expect(result.current.isOffscreen('A', true)).toBe(true)
     unmount()
+    // The wait ends on the third frame in which nothing loads.
+    for (let i = 0; i < 3; i++) await act(async () => frames.runFrame())
     await filled
   })
 

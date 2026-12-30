@@ -60,7 +60,7 @@ const TODAY = new Date(2026, 5, 20) // Sat, Jun 20, 2026
 beforeEach(() => {
   vi.clearAllMocks()
   spaceRef.current = 'space-1'
-  useJournalStore.setState({ streamDays: 0 })
+  useJournalStore.setState({ streamDaysBySpace: {} })
   // `shouldAdvanceTime` lets RTL's `waitFor` real-time polling proceed while
   // `new Date()` inside the hook still resolves to the pinned `TODAY`.
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -142,6 +142,20 @@ describe('useStreamDates', () => {
     first.unmount()
 
     const { result } = renderHook(() => useStreamDates(false))
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
+  })
+
+  it('opens another space with its first days, however many this one has loaded', async () => {
+    const { result, rerender } = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => result.current.loadOlder())
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
+
+    spaceRef.current = 'space-2'
+    rerender()
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
+    spaceRef.current = 'space-1'
+    rerender()
     expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
   })
 
@@ -362,7 +376,7 @@ describe('useStreamDates', () => {
       expect(result.current).toMatchObject({ failed: true, dates: [] })
     })
 
-    it('fetches the whole window on the way back, though the window grew meanwhile', async () => {
+    it('fetches the whole window on the way back, though the other space’s grew meanwhile', async () => {
       listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
       const { result, rerender } = renderHook(() => useStreamDates(false))
       await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
@@ -379,7 +393,7 @@ describe('useStreamDates', () => {
       rerender()
       await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
       expect(listJournalPagesInRange.mock.calls.at(-1)).toEqual([
-        '2026-05-24',
+        '2026-06-07',
         '2026-06-20',
         { kind: 'active', space_id: 'space-1' },
       ])

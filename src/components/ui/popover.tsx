@@ -213,10 +213,11 @@ const PopoverSheetContent = ({
   </SheetContent>
 )
 
-const PopoverContent = ({
-  onKeyDown,
-  ...rest
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) => {
+/** A popover is a dialog to a screen reader, which says "dialog" and nothing else without a name. */
+export type PopoverContentProps = React.ComponentProps<typeof PopoverPrimitive.Content> &
+  ({ 'aria-label': string } | { 'aria-labelledby': string })
+
+const PopoverContent = ({ onKeyDown, ...rest }: PopoverContentProps) => {
   const sheetTitle = use(PopoverSheetContext)
   const props = {
     ...rest,

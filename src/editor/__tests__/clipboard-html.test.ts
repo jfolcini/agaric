@@ -54,6 +54,19 @@ describe('HTML another app copied', () => {
     expect(await pastedInput(fixture(name), '')).toEqual({ kind: 'text', text })
   })
 
+  it.each([
+    ['one line', 'total = a + <span style="color:#6897bb;">1</span>'],
+    ['one line and its end', 'total = a + <span style="color:#6897bb;">1<br></span>'],
+  ])('%s of code from JetBrains is words', async (_, code) => {
+    const html = `<pre style="background-color:#2b2b2b;font-family:'JetBrains Mono',monospace;font-size:9.8pt;">${code}</pre>`
+    expect(await pastedInput(html, '')).toEqual({ kind: 'text', text: 'total = a + 1\n' })
+  })
+
+  it('one line of code from a web page stays code', async () => {
+    const html = '<pre style="font-family: monospace; font-size: 13px;">npm ci</pre>'
+    expect(await pastedInput(html, '')).toEqual({ kind: 'text', text: '```\nnpm ci\n```\n' })
+  })
+
   const word = (level: number, text: string): string =>
     `<p style="mso-list:l0 level${level} lfo1"><span style="mso-list:Ignore">o </span>${text}</p>`
 

@@ -437,8 +437,8 @@ impl Vault {
                 let day = match source {
                     DateField::Due => row.due.clone(),
                     DateField::Scheduled => row.scheduled.clone(),
-                    DateField::Created => Some(utc_day(created_ms(slot))),
-                    DateField::LastEdited => Some(utc_day(self.last_edited_ms(slot))),
+                    DateField::Created => Some(local_day(created_ms(slot))),
+                    DateField::LastEdited => Some(local_day(self.last_edited_ms(slot))),
                 };
                 day.map(|day| {
                     let day: chrono::NaiveDate = day.parse().unwrap();
@@ -508,9 +508,10 @@ fn count(rows: usize) -> f64 {
     f64::from(u32::try_from(rows).unwrap())
 }
 
-fn utc_day(ms: i64) -> String {
+fn local_day(ms: i64) -> String {
     chrono::DateTime::from_timestamp_millis(ms)
         .unwrap()
+        .with_timezone(&chrono::Local)
         .format("%Y-%m-%d")
         .to_string()
 }

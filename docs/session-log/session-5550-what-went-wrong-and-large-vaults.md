@@ -5,7 +5,7 @@ The fourth pull request of #8058: errors that say what to do, and three places t
 ## Built
 
 - **Errors**: a refused pattern in Search loses its internal prefix (N3-20); a stream of days, Tasks, agents and their list show the error card with *Retry* where they stood on a message or on empty days (S6-14); the crash panels no longer print the exception (S7-03); a tag that could not be taken off says "remove", not "delete" (S6-15).
-- **V1-13**: Pages reads 100 rows a call, not 50, and *Create page* stands under what was found, above only where nothing was, so no result moves when the last page is in. With 5,000 pages and 8 ms a call on the mock, the last page of the list stood there 3.48 to 3.60 s after the last key before (10 runs), 1.92 to 1.98 s now (10 runs, same machine, by turns).
+- **V1-13**: Pages reads 100 rows a call, not 50. With 5,000 pages and 8 ms a call on the mock, the last page of the list stood there 3.48 to 3.60 s after the last key before (10 runs), 1.92 to 1.98 s now (10 runs, same machine, by turns). *Create page* went under the results in #8126.
 - **E11-40**: a paste that takes longer than 300 ms says *Pasting…*. The number of blocks is not known before the backend has split the text.
 - **S7-08**: the query builder no longer says that every block matches beside a text that is set, and the Markdown reference teaches `{{query tag:#project}}`. The heads of queries in the older form stay as they are.
 - **J2-28 a**: the days of Week drop the year, unless the week crosses into the next one.

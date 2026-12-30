@@ -17,6 +17,18 @@ interface Placed {
 
 const NONE = new Set<string>()
 const textOf = (d: Placed): string => d.id
+/** Everything is on screen. */
+const ALL: Box = {
+  left: Number.NEGATIVE_INFINITY,
+  right: Number.POSITIVE_INFINITY,
+  top: Number.NEGATIVE_INFINITY,
+  bottom: Number.POSITIVE_INFINITY,
+}
+const labelled = (
+  nodes: readonly Placed[],
+  scale: number,
+  pinned: ReadonlySet<string> = NONE,
+): Set<string> => new Set(visibleLabels(nodes, scale, pinned, textOf, ALL).keys())
 
 function overlapping(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
@@ -30,8 +42,7 @@ describe('visibleLabels — level of detail', () => {
   const nodes = [leaf, mid, hub]
 
   it('labels only the hubs when zoomed out, and more nodes as the view zooms in', () => {
-    const at = (scale: number): string[] =>
-      [...visibleLabels(nodes, scale, NONE, textOf)].toSorted()
+    const at = (scale: number): string[] => [...labelled(nodes, scale)].toSorted()
 
     expect(nodeRadius(36)).toBe(12)
     expect(nodeRadius(4)).toBe(6)
@@ -45,8 +56,8 @@ describe('visibleLabels — level of detail', () => {
   it('a node is labelled from the zoom that makes its disc the threshold radius on screen', () => {
     const k = LABEL_MIN_SCREEN_RADIUS / nodeRadius(leaf.degree)
 
-    expect(visibleLabels([leaf], k, NONE, textOf).has('Leaf')).toBe(true)
-    expect(visibleLabels([leaf], k * 0.99, NONE, textOf).has('Leaf')).toBe(false)
+    expect(labelled([leaf], k).has('Leaf')).toBe(true)
+    expect(labelled([leaf], k * 0.99).has('Leaf')).toBe(false)
   })
 })
 
@@ -65,7 +76,7 @@ describe('visibleLabels — no overlap', () => {
     expect(overlapping(box(row[0] as Placed), box(row[2] as Placed))).toBe(true)
     expect(overlapping(box(row[1] as Placed), box(row[3] as Placed))).toBe(false)
 
-    expect([...visibleLabels(row, 1, NONE, textOf)]).toEqual(['Middle label', 'Far label'])
+    expect([...labelled(row, 1)]).toEqual(['Middle label', 'Far label'])
   })
 
   it('leaves no two visible labels overlapping on a crowded grid, zoomed in or not', () => {
@@ -77,7 +88,7 @@ describe('visibleLabels — no overlap', () => {
     }))
 
     for (const scale of [1, 2]) {
-      const ids = visibleLabels(grid, scale, NONE, textOf)
+      const ids = labelled(grid, scale)
       const shown = grid.filter((d) => ids.has(d.id))
       const boxes = shown.map((d) => labelBox(d, scale, d.id))
       const clashes = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlapping(a, b)))
@@ -96,8 +107,54 @@ describe('visibleLabels — no overlap', () => {
       { id: 'Clear', x: 0, y: 500, degree: 36 },
     ]
 
-    const shown = visibleLabels(stacked, 0.5, new Set(['Pinned one', 'Pinned two']), textOf)
+    const shown = labelled(stacked, 0.5, new Set(['Pinned one', 'Pinned two']))
 
     expect([...shown]).toEqual(['Pinned one', 'Pinned two', 'Clear'])
+  })
+})
+
+describe('visibleLabels — the side a label stands on', () => {
+  const at = (id: string, x: number, y: number): Placed => ({ id, x, y, degree: 0 })
+  const dots = [at('Pointed at', 100, 100), at('Next', 102, 100), at('Third', 98, 101)]
+  const pinned = new Set(dots.map((d) => d.id))
+
+  it('puts names pinned close together on sides where none covers another', () => {
+    const sides = visibleLabels(dots, 1, pinned, textOf, ALL)
+
+    expect([...sides]).toEqual([
+      ['Pointed at', 'right'],
+      ['Next', 'left'],
+      ['Third', 'below'],
+    ])
+    const [a, b, c] = dots.map((d) => labelBox(d, 1, d.id, sides.get(d.id))) as [Box, Box, Box]
+    expect([overlapping(a, b), overlapping(a, c), overlapping(b, c)]).toEqual([false, false, false])
+  })
+
+  it('gives the first name pinned the first choice, wherever its node stands in the list', () => {
+    const third = visibleLabels(dots, 1, new Set(['Third', 'Pointed at']), textOf, ALL)
+
+    expect([...third]).toEqual([
+      ['Third', 'right'],
+      ['Pointed at', 'left'],
+    ])
+  })
+
+  it('keeps names inside the view: left of a node at the right edge, below one at the top', () => {
+    const view: Box = { left: 0, right: 200, top: 0, bottom: 200 }
+    const hub = (id: string, x: number, y: number): Placed => ({ id, x, y, degree: 36 })
+    const edges = [
+      hub('Right edge', 190, 100),
+      hub('Top', 100, 2),
+      hub('Middle', 100, 150),
+      // Its name on the left would stand in view with no node beside it.
+      hub('Out of view', 205, 50),
+    ]
+
+    expect([...visibleLabels(edges, 1, NONE, textOf, view)]).toEqual([
+      ['Right edge', 'left'],
+      ['Top', 'below'],
+      ['Middle', 'right'],
+      ['Out of view', 'right'],
+    ])
   })
 })

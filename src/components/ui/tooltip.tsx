@@ -238,6 +238,7 @@ const TooltipContent = ({
       ref={ref}
       data-slot="tooltip-content"
       sideOffset={sideOffset}
+      collisionPadding={8}
       onEscapeKeyDown={keepEscapeFromBehindPopover}
       className={cn(
         // Inverted in every theme, the text colour as its fill: in dark the popover fill

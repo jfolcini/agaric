@@ -31,7 +31,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.inlineCode.description': 'Muestra el texto como código, tal cual se escribe.',
   'markdownReference.lineBreak.title': 'Salto de línea',
   'markdownReference.lineBreak.description':
-    'Shift+Enter empieza una línea nueva dentro del mismo bloque.',
+    'Mayús+Intro empieza una línea nueva dentro del mismo bloque.',
   'markdownReference.escape.title': 'Carácter de escape',
   'markdownReference.escape.description':
     'En Editar como Markdown, una barra invertida antes de un símbolo lo mantiene como texto normal.',

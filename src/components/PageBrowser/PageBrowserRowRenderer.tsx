@@ -32,6 +32,7 @@ export interface PageBrowserRowRendererProps {
   sectionLabelId: string
   filterText: string
   isFiltering: boolean
+  sortedByCreation: boolean
   aliasMatchId: string | null
   isStarred: (pageId: string) => boolean
   toggleStar: (pageId: string) => void
@@ -186,6 +187,7 @@ function FlatPageRow({
   focusedIndex,
   filterText,
   isFiltering,
+  sortedByCreation,
   aliasMatchId,
   folderCounts,
   isStarred,
@@ -244,6 +246,7 @@ function FlatPageRow({
       starred={isStarred(page.id)}
       showAliasBadge={showAliasBadge}
       lastModifiedAt={lastModifiedAt}
+      sortedByCreation={sortedByCreation}
       inboundLinkCount={inboundLinkCount}
       childBlockCount={childBlockCount}
       duplicateTitle={row.duplicateTitle ?? false}
