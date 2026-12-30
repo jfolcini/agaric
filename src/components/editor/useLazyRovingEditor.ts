@@ -42,11 +42,14 @@ import {
 } from 'react'
 import { useEffect } from 'react'
 
+import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
 import type {
   MountOptions,
   RovingEditorHandle,
   RovingEditorOptions,
 } from '@/editor/use-roving-editor'
+import { focusIsInUse } from '@/hooks/useFocusOnClose'
+import { useBlockStore } from '@/stores/blocks'
 import type { EditorSurfaceComponent } from '@/types/editor-surface'
 
 const LazyRovingEditorHost = lazy(() =>
@@ -57,6 +60,20 @@ interface PendingMount {
   blockId: string
   markdown: string
   opts: MountOptions | undefined
+  /** What had the focus when the mount was asked for. */
+  asker: Element | null
+}
+
+/** The emoji picker, which writes into the waiting block, is not elsewhere. */
+function userWentElsewhere(asker: Element | null): boolean {
+  const active = document.activeElement
+  return active !== asker && focusIsInUse() && !active?.closest(EDITOR_PORTAL_SELECTOR)
+}
+
+/** End the edit of a block whose user went elsewhere before it had an editor, as a blur would. */
+function endEditOf(blockId: string): void {
+  const { focusedBlockId, setFocused } = useBlockStore.getState()
+  if (focusedBlockId === blockId) setFocused(null)
 }
 
 /**
@@ -148,7 +165,7 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
           handle.mount(blockId, markdown, opts)
           return
         }
-        pendingMountRef.current = { blockId, markdown, opts }
+        pendingMountRef.current = { blockId, markdown, opts, asker: document.activeElement }
         requestLoad()
       },
       updateListMarker(style, ordinal) {
@@ -218,7 +235,8 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
       pendingOnUpdateRef.current = null
       const pending = pendingMountRef.current
       if (pending) {
-        handle.mount(pending.blockId, pending.markdown, pending.opts)
+        if (userWentElsewhere(pending.asker)) endEditOf(pending.blockId)
+        else handle.mount(pending.blockId, pending.markdown, pending.opts)
         pendingMountRef.current = null
       }
       // Now, not at the next render: the stub hands its calls on from here.

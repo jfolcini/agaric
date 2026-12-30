@@ -34,6 +34,21 @@ export function isPopupOpen(): boolean {
   return document.querySelector(OPEN_POPUP_SELECTOR) !== null
 }
 
+/**
+ * Open overlays that swallow a back press, and keep the focus from an editor that comes late. Interactive roles only:
+ * `data-state="open"` alone also matches collapsibles and tooltips. A dialog or
+ * menu counts unless it says it is closing, because the hand-rolled ones (the
+ * property popup, the block menu) are mounted only while open and carry no
+ * `data-state`. A listbox must say it is open: the graph and
+ * the search results are listboxes and no overlay.
+ */
+export const OPEN_OVERLAY_SELECTOR = [
+  '[role="dialog"]:not([data-state="closed"])',
+  '[role="alertdialog"]:not([data-state="closed"])',
+  '[role="menu"]:not([data-state="closed"])',
+  '[role="listbox"][data-state="open"]',
+].join(', ')
+
 /** How many dialogs and sheets are open over the page. */
 export function openWindowCount(): number {
   return document.querySelectorAll('[data-slot$="-overlay"][data-state="open"]').length

@@ -18,18 +18,20 @@
  * `openSearchView`, `activePopover`) — no bespoke scaffolding.
  */
 
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   afterFrame,
   expect,
+  ipc,
   navigateToView,
   openAddFilter,
   openPage,
   openPageInNewTab,
   openSearchView,
   pickFilterRow,
+  renderedFrame,
   seedLinksTo,
   test,
   waitForBoot,
@@ -287,4 +289,100 @@ test('a scroll that takes the page menu’s button away closes the menu and stay
   // The focus goes back to the button out of view, without a scroll to it.
   await afterFrame(page)
   expect(await top()).toBeLessThan(before - 32)
+})
+
+// ===========================================================================
+// 6. A menu opened while the editor of the page's first line loads
+// ===========================================================================
+
+test.describe('while the editor of a page without text loads @pages @editor', () => {
+  /** Holds back the app's file `name` until the function returned is called. */
+  async function holdBack(page: Page, name: string): Promise<() => void> {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(new RegExp(`/assets/${name}-.*\\.js$`), async (route) => {
+      await held
+      await route.continue()
+    })
+    return release
+  }
+
+  /** Opens a page without text that six blocks link to. */
+  async function openEmptyPage(page: Page): Promise<void> {
+    await waitForBoot(page)
+    const target = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Late editor',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    await seedLinksTo(page, target, 6)
+    await openPage(page, 'Late editor')
+    await expect(page.locator('li[data-block-id]')).toHaveCount(1)
+  }
+
+  /** The line with the edit whose editor is not there yet. */
+  const waitingLine = (page: Page) => page.locator('.block-active:not(:has(.ProseMirror))')
+
+  async function pickStateRow(menu: Locator): Promise<void> {
+    await menu.getByText('State', { exact: true }).click()
+    await expect(menu.getByRole('button', { name: 'None', exact: true })).toBeVisible()
+  }
+
+  test('the line has the caret once it is there', async ({ page }) => {
+    const release = await holdBack(page, 'RovingEditorHost')
+    await openEmptyPage(page)
+    release()
+    await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toBeFocused()
+  })
+
+  test('a menu opened then stays open', async ({ page }) => {
+    const release = await holdBack(page, 'RovingEditorHost')
+    await openEmptyPage(page)
+    const menu = await openAddFilter(page, page.getByTestId('linked-references'))
+    await expect(menu.locator(':focus')).toHaveCount(1)
+
+    await expect(waitingLine(page)).toHaveCount(1)
+    release()
+    await expect(waitingLine(page)).toHaveCount(0)
+    // An editor that takes the focus asks for it once more a frame later.
+    await renderedFrame(page)
+    await pickStateRow(menu)
+  })
+
+  test('the title keeps what is typed in it, and Enter goes on to the line', async ({ page }) => {
+    const release = await holdBack(page, 'RovingEditorHost')
+    await openEmptyPage(page)
+    const title = page.getByRole('textbox', { name: 'Page title' })
+    await title.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' ren')
+
+    await expect(waitingLine(page)).toHaveCount(1)
+    release()
+    await expect(waitingLine(page)).toHaveCount(0)
+    // An editor that takes the focus asks for it once more a frame later.
+    await renderedFrame(page)
+    await page.keyboard.type('amed')
+    await expect(title).toHaveText('Late editor renamed')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('first line')
+    await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toHaveText('first line')
+  })
+  test('a menu opened while page mode loads stays open', async ({ page }) => {
+    const release = await holdBack(page, 'PageModeEditor')
+    await openEmptyPage(page)
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    const menu = await openAddFilter(page, page.getByTestId('linked-references'))
+    await expect(menu.locator(':focus')).toHaveCount(1)
+
+    release()
+    await expect(page.getByTestId('page-mode-editor')).toBeVisible()
+    await renderedFrame(page)
+    await pickStateRow(menu)
+  })
 })
