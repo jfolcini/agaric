@@ -10,13 +10,14 @@
  *  - Reset single shortcut
  *  - Reset all with confirmation dialog
  *  - Conflict warning displayed
- *  - Empty binding rejected
+ *  - An empty binding is no key
+ *  - A shortcut is set by pressing it
  *  - The system-wide quick-capture row leads the tab and persists its chord
  *  - axe a11y audit
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -163,7 +164,7 @@ describe('KeyboardTab', () => {
     await user.click(editButtons[0] as HTMLElement)
 
     // Input field should be visible
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     expect(input).toBeInTheDocument()
   })
 
@@ -174,7 +175,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + P')
 
@@ -191,7 +192,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + P')
 
@@ -202,7 +203,7 @@ describe('KeyboardTab', () => {
     expect(mockSetCustomShortcut).not.toHaveBeenCalled()
 
     // Input should be gone
-    expect(screen.queryByPlaceholderText('Type new key binding...')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Press the new keys')).not.toBeInTheDocument()
   })
 
   it('says so where an action has no key, and offers to set one', () => {
@@ -337,6 +338,17 @@ describe('KeyboardTab', () => {
     await user.type(search, 'ctrl+shift')
     expect(shown()).toEqual(['indentBlock'])
 
+    for (const spelling of ['ctrl +', 'ctrl shift', 'cmd shift', '⌘⇧', '⌘']) {
+      await user.clear(search)
+      await user.type(search, spelling)
+      expect(shown(), spelling).toEqual(['indentBlock'])
+    }
+
+    // The badge of a changed one.
+    await user.clear(search)
+    await user.type(search, 'customized')
+    expect(shown()).toEqual(['indentBlock'])
+
     await user.clear(search)
     await user.type(search, t('keyboard.category.editing'))
     expect(shown()).toEqual(['saveBlock', 'indentBlock'])
@@ -366,22 +378,44 @@ describe('KeyboardTab', () => {
     expect(screen.queryByText(t('keyboard.indentBlock'))).not.toBeInTheDocument()
   })
 
-  it('empty binding rejected (save disabled)', async () => {
+  it('an emptied binding is saved as no key', async () => {
     const user = userEvent.setup()
     render(<KeyboardTab />)
 
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
-
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
 
-    // The save button should be disabled
-    const saveButton = screen.getByRole('button', { name: t('keyboard.settings.saveButton') })
-    expect(saveButton).toBeDisabled()
+    expect(input).not.toHaveAttribute('aria-invalid')
+    expect(input).not.toHaveAttribute('aria-describedby')
+    await user.click(screen.getByRole('button', { name: t('keyboard.settings.saveButton') }))
+    expect(mockSetCustomShortcut).toHaveBeenCalledExactlyOnceWith('prevBlock', '')
+  })
 
-    // Empty binding message should be visible
-    expect(screen.getByText('Key binding cannot be empty')).toBeInTheDocument()
+  it('takes a shortcut by pressing it, and the app does not act on the press', async () => {
+    const user = userEvent.setup()
+    const reached = vi.fn()
+    window.addEventListener('keydown', reached)
+    onTestFinished(() => window.removeEventListener('keydown', reached))
+    render(<KeyboardTab />)
+    const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
+    await user.click(editButtons[0] as HTMLElement)
+    const input = screen.getByPlaceholderText('Press the new keys')
+
+    expect(
+      fireEvent.keyDown(input, { key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true }),
+    ).toBe(false)
+    expect(input).toHaveValue('Ctrl + Shift + K')
+    expect(reached).not.toHaveBeenCalled()
+
+    // Another press replaces it; copying does not.
+    fireEvent.keyDown(input, { key: 'F7', code: 'F7' })
+    expect(fireEvent.keyDown(input, { key: 'c', code: 'KeyC', ctrlKey: true })).toBe(true)
+    expect(input).toHaveValue('F7')
+
+    await user.keyboard('{Enter}')
+    expect(mockSetCustomShortcut).toHaveBeenCalledExactlyOnceWith('prevBlock', 'F7')
   })
 
   it('an action without a key opens with no error, and still says what is wrong with one typed', async () => {
@@ -398,8 +432,6 @@ describe('KeyboardTab', () => {
     const input = screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))
     expect(input).toHaveValue('')
     expect(input).not.toHaveAttribute('aria-invalid')
-    expect(screen.queryByText(t('keyboard.settings.emptyBinding'))).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('keyboard.settings.saveButton') })).toBeDisabled()
 
     await user.type(input, 'Ctrl')
     expect(input).toHaveAttribute('aria-invalid', 'true')
@@ -412,7 +444,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + Shift')
 
@@ -440,7 +472,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + E')
 
@@ -448,7 +480,6 @@ describe('KeyboardTab', () => {
     expect(
       screen.queryByText('Binding must include at least one non-modifier key'),
     ).not.toBeInTheDocument()
-    expect(screen.queryByText('Key binding cannot be empty')).not.toBeInTheDocument()
 
     // Save enabled and aria attributes cleared.
     const saveButton = screen.getByRole('button', { name: t('keyboard.settings.saveButton') })
@@ -468,7 +499,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + Shift + Esc')
 
@@ -496,7 +527,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Cmd + Return{Enter}')
 
@@ -545,31 +576,6 @@ describe('KeyboardTab', () => {
     expect(row.children[2]).toContainElement(reset)
   })
 
-  it('empty-binding error is wired to the input via aria-describedby + aria-invalid', async () => {
-    const user = userEvent.setup()
-    render(<KeyboardTab />)
-
-    const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
-    await user.click(editButtons[0] as HTMLElement)
-
-    const input = screen.getByPlaceholderText('Type new key binding...')
-    await user.clear(input)
-
-    // While the binding is empty, the input must point at the error <p>
-    expect(input.getAttribute('aria-describedby')).toBe('kbd-empty-binding-error')
-    expect(input.getAttribute('aria-invalid')).toBe('true')
-
-    // The error <p> must own that id.
-    const errorP = screen.getByText('Key binding cannot be empty')
-    expect(errorP.getAttribute('id')).toBe('kbd-empty-binding-error')
-
-    // Once the user types something, the error and the wiring must clear.
-    await user.type(input, 'Ctrl + P')
-    expect(input.getAttribute('aria-describedby')).toBeNull()
-    expect(input.getAttribute('aria-invalid')).toBeNull()
-    expect(screen.queryByText('Key binding cannot be empty')).not.toBeInTheDocument()
-  })
-
   it('is edited, searched and saved in the key names of the app’s language', async () => {
     onTestFinished(() => act(() => setLocale('en')))
     await setLocale('de')
@@ -614,16 +620,22 @@ describe('KeyboardTab', () => {
     render(<KeyboardTab />)
 
     // Hint is supplementary context — only shown while editing.
-    expect(screen.queryByText('Format: Ctrl + Shift + E')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Press the keys, or type them as in Ctrl + Shift + E. Leave empty for no key.',
+      ),
+    ).not.toBeInTheDocument()
 
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
     // Placeholder remains intact (the hint does not replace it).
-    expect(screen.getByPlaceholderText('Type new key binding...')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Press the new keys')).toBeInTheDocument()
 
     // Hint is rendered with muted styling so it does not compete with the input.
-    const hint = screen.getByText('Format: Ctrl + Shift + E')
+    const hint = screen.getByText(
+      'Press the keys, or type them as in Ctrl + Shift + E. Leave empty for no key.',
+    )
     expect(hint).toBeInTheDocument()
     expect(hint).toHaveClass('text-muted-foreground')
   })
@@ -667,12 +679,12 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + P{Enter}')
 
     expect(mockSetCustomShortcut).toHaveBeenCalledWith('prevBlock', 'Ctrl + P')
-    expect(screen.queryByPlaceholderText('Type new key binding...')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Press the new keys')).not.toBeInTheDocument()
   })
 
   it('Enter rejects a modifier-only binding without leaving the edit error state', async () => {
@@ -682,7 +694,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + Shift{Enter}')
 
@@ -702,7 +714,7 @@ describe('KeyboardTab', () => {
     const editButtons = screen.getAllByRole('button', { name: /Edit shortcut for/i })
     await user.click(editButtons[0] as HTMLElement)
 
-    const input = screen.getByPlaceholderText('Type new key binding...')
+    const input = screen.getByPlaceholderText('Press the new keys')
     await user.clear(input)
     await user.type(input, 'Ctrl + E / Shift{Enter}')
 

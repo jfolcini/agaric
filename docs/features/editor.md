@@ -493,7 +493,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
 - **Undo keeps to this visit.**
   On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
-  The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  The message names what was undone, as in *Undid delete: “Second idea”* or *Undid date change: “Call Ana”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
   A message that offered *Undo* for a change goes as soon as the change is undone.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.

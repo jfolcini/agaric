@@ -496,6 +496,28 @@ describe('DonePanel', () => {
     })
   })
 
+  it('loads more, and opens no task, on Enter on the button (#8049)', async () => {
+    const user = userEvent.setup()
+    const onNavigateToPage = vi.fn()
+    mockedQueryByProperty.mockResolvedValue({
+      items: [makeBlock({ id: 'B1', page_id: 'P1', content: 'first block' })],
+      next_cursor: 'cursor_page2',
+      has_more: true,
+      total_count: null,
+    })
+    render(<DonePanel date="2025-06-15" onNavigateToPage={onNavigateToPage} />)
+
+    ;(await screen.findByRole('button', { name: /load more completed items/i })).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(mockedQueryByProperty).toHaveBeenCalledWith(
+        expect.objectContaining({ cursor: 'cursor_page2' }),
+        expect.anything(),
+      )
+    })
+    expect(onNavigateToPage).not.toHaveBeenCalled()
+  })
+
   it('keeps the load-more button busy while the next page loads', async () => {
     const user = userEvent.setup()
     mockedQueryByProperty.mockResolvedValueOnce({

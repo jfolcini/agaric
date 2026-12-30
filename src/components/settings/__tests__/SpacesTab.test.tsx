@@ -5,7 +5,7 @@
  * what `list_spaces` returns afterwards, not on the call that made it.
  *
  * Coverage: render, create, rename, recolour, delete (disabled while not
- * empty, on the last space; resets *Open on launch*), IPC rejections, the
+ * empty, on the last space; resets *Space at startup*), IPC rejections, the
  * per-visit emptiness probe, and axe in the default, create-form and
  * delete-confirm states.
  */

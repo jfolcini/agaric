@@ -134,7 +134,10 @@ interface PageUndoState {
 
 /** What one undo or redo did: its newest (a redo: oldest) result, and the whole step. */
 export interface HistoryStep extends UndoResult {
-  /** The op type of the change made by hand: a redo's result names the undo's instead. */
+  /**
+   * The op type of the change made by hand: a redo's result names the undo's instead. For a
+   * task's state, dates and priority, `set_state`, `set_date` and `set_priority`.
+   */
   changeType: string
   /** The blocks the step changed, which can be on, or be, other pages. */
   blockIds: string[]
@@ -142,10 +145,30 @@ export interface HistoryStep extends UndoResult {
   changeCount: number
 }
 
+/** What a write of a property is called where that says more: a tick writes its time too. */
+const PROPERTY_CHANGES: Readonly<Record<string, string>> = {
+  todo_state: 'set_state',
+  completed_at: 'set_state',
+  created_at: 'set_state',
+  due_date: 'set_date',
+  scheduled_date: 'set_date',
+  priority: 'set_priority',
+}
+
 function historyStep(results: UndoResult[], changeType: string): HistoryStep {
-  const changes = new Set(results.map((r) => `${r.reversed_op_type}:${r.block_id}`))
+  const [first] = results as [UndoResult]
+  const propertyChange = (r: UndoResult) => PROPERTY_CHANGES[r.property_key ?? '']
+  // A reopened task's completion time goes with its state, and is a delete.
+  const changes = new Set(
+    results.map((r) => `${propertyChange(r) ? 'set_property' : r.reversed_op_type}:${r.block_id}`),
+  )
   const blockIds = [...new Set(results.flatMap((r) => r.block_id ?? []))]
-  return { ...(results[0] as UndoResult), changeType, blockIds, changeCount: changes.size }
+  return {
+    ...first,
+    changeType: propertyChange(first) ?? changeType,
+    blockIds,
+    changeCount: changes.size,
+  }
 }
 
 /** The change behind a redone op: a redo brings a created block back with a `restore_block`. */

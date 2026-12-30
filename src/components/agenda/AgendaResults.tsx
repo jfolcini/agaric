@@ -34,7 +34,11 @@ import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { NO_DATE } from '@/hooks/useDropDay'
-import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import {
+  pressesFocusedControl,
+  useKeepListFocus,
+  useListKeyboardNavigation,
+} from '@/hooks/useListKeyboardNavigation'
 import { useListScroller } from '@/hooks/useListScroller'
 import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useToday } from '@/hooks/useToday'
@@ -497,6 +501,7 @@ export function AgendaResults({
           if (e.defaultPrevented && e.target instanceof HTMLElement) {
             rememberOpenedRow('agenda', rowKeys[Number(e.target.dataset['rowIndex'])])
           }
+          if (pressesFocusedControl(e.nativeEvent, listRef.current)) return
           // On the list itself, as the view opens: no row is marked yet, so Enter has none to open
           // and an arrow goes to the first.
           if (e.target === e.currentTarget) {

@@ -86,6 +86,21 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
     expect(after).not.toContain(minBefore)
   })
 
+  test('Home shows the first task and the heading over it (#8049)', async ({ page }) => {
+    await openAgendaWithItems(page)
+    const heading = page.getByTestId('agenda-group-header').first()
+    const name = (await heading.textContent()) ?? ''
+    const rows = page.getByTestId('agenda-results-item')
+    await rows.first().focus()
+    await page.keyboard.press('End')
+    await expect(page.getByRole('heading', { name })).not.toBeInViewport()
+
+    await page.keyboard.press('Home')
+
+    await expect(page.locator('[data-row-index="0"]')).toBeFocused()
+    await expect(page.getByRole('heading', { name })).toBeInViewport({ ratio: 1 })
+  })
+
   test('comes back where it was scrolled to, not at its top', async ({ page }) => {
     await openAgendaWithItems(page)
     const rows = page.getByTestId('agenda-results-item')
