@@ -27,6 +27,7 @@ import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import type { DocNode } from '@/editor/types'
 import { type ContentExtensionOptions, contentExtensions } from '@/editor/use-roving-editor'
 import { t } from '@/lib/i18n'
+import { notify } from '@/lib/notify'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 
 const noItems = () => Promise.resolve([])
@@ -195,6 +196,13 @@ describe('the footnote reference node (#6033)', () => {
     expect(b).toHaveTextContent(`1 ${t('editor.footnoteMissing')}`)
     b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     expect(onNavigate).toHaveBeenCalledOnce()
+  })
+
+  it('a click on a number no block defines says so', () => {
+    const notified = vi.spyOn(notify, 'info')
+    const [ref] = refs(blockEditor('a [^x] claim')) as [HTMLElement]
+    ref.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(notified).toHaveBeenCalledExactlyOnceWith(t('editor.footnoteMissing'))
   })
 
   it('a click on the number that opens a definition goes back, in block mode too', () => {

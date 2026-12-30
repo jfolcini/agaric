@@ -90,7 +90,7 @@ export interface UseUnlinkedReferencesResult {
   /**
    * The POST-filter block count the backend already returns
    * next to `total_count` (`filtered_count`: the post-filter, post-grouping
-   * sum in `eval_unlinked_references`), so the "Showing N of M backlinks"
+   * sum in `eval_unlinked_references`), so the "Showing N of M links"
    * line can show two different numbers. Derived from the LAST page, for the same
    * reason `totalCount` is.
    */

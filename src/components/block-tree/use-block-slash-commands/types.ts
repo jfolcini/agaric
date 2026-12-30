@@ -80,6 +80,10 @@ export interface SlashCommandContext {
   clearListStyle?: () => void
   /** Puts a divider below the block's words, in place of the block store: page mode's, in its document. */
   insertDivider?: () => void
+  /** Puts a footnote at the caret and its note at the page's end, as `insertDivider` puts a divider. */
+  insertFootnote?: () => void
+  /** The block block mode is zoomed into, whose blocks are all it shows. */
+  zoomedBlockId?: string | null
 }
 
 export type SlashHandler = (ctx: SlashCommandContext, item: PickerItem) => Promise<void> | void

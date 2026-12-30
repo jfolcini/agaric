@@ -1069,6 +1069,28 @@ describe('BlockContextMenu', () => {
   })
 
   it.each([
+    ['a page link', '[[TARGET_01|the harbour]]', true],
+    ['a block reference', '((TARGET_01))', false],
+  ])('on %s, "Copy page link" is there only for a page', async (_chip, content, offered) => {
+    const store = createPageBlockStore('PAGE_1')
+    store.setState({ blocks: [makeBlock({ id: 'BLOCK_01', content: `See ${content}` })] })
+    renderMenu({ pageLinkId: 'TARGET_01' }, (children) => (
+      <PageBlockContext.Provider value={store}>{children}</PageBlockContext.Provider>
+    ))
+
+    const pageLink = screen.queryByRole('menuitem', { name: t('palette.actionCopyPageLink') })
+    expect(pageLink !== null).toBe(offered)
+    expect(
+      screen.getByRole('menuitem', {
+        name: t(offered ? 'palette.actionCopyBlockLink' : 'pageBrowser.rowMenu.copyLink'),
+      }),
+    ).toBeInTheDocument()
+    if (pageLink === null) return
+    fireEvent.click(pageLink)
+    await waitFor(() => expect(mockedWriteText.mock.calls).toEqual([['[[TARGET_01]]']]))
+  })
+
+  it.each([
     ['opened off a chip', { pageLinkId: undefined, onOpenLinkInNewTab: vi.fn() }],
     ['no tab can open (mobile)', { pageLinkId: 'TARGET_01', onOpenLinkInNewTab: undefined }],
   ])('has no "Open in new tab" when %s', (_case, overrides) => {
@@ -2647,6 +2669,37 @@ describe('BlockContextMenu — clipboard rows', () => {
     expect(mockedWriteText.mock.calls[0]?.[0].trimEnd()).toBe(text)
     expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
     expect(toast.success).toHaveBeenCalledWith(t('diagramViewer.copied'))
+  })
+
+  it('Share… gives the selection’s text to another app, where Android has the list of them', async () => {
+    const shareText = vi.fn()
+    window.AgaricShareBridge = {
+      takePendingText: () => null,
+      takePendingAction: () => null,
+      setShortcutLabels: () => {},
+      showKeyboard: () => {},
+      shareText,
+    }
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 14')
+    __resetPlatformCacheForTests()
+    onTestFinished(() => {
+      delete window.AgaricShareBridge
+      agent.mockRestore()
+      __resetPlatformCacheForTests()
+    })
+    const requests = stubSource('- **parent**\n  - child one\n')
+    renderWithBlocks({ selectedBlockIds: ['CHILD_1', 'BLOCK_01'] })
+
+    await press('pageHeader.share')
+
+    await waitFor(() => expect(shareText).toHaveBeenCalledWith('', '- parent\n  - child one'))
+    expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
+  })
+
+  it('has no Share… off Android', () => {
+    renderWithBlocks()
+    expect(screen.getByText(t('contextMenu.copyAs'))).toBeInTheDocument()
+    expect(screen.queryByText(t('pageHeader.share'))).not.toBeInTheDocument()
   })
 
   it('toasts, writing nothing, when the backend render rejects', async () => {

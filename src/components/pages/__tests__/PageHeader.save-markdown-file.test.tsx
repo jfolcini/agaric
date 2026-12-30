@@ -2,14 +2,14 @@
  * The page kebab's *Save as Markdown file*: it saves the Markdown
  * *Copy as Markdown* copies as `<title>.md` through `saveBlob`: the
  * webview's download, or on macOS and Android a file the backend writes to
- * Downloads. And its *Print…*, absent on Android.
+ * Downloads. Its *Print…*, absent on Android, and its *Share…*, only there.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
@@ -39,6 +39,7 @@ const ANDROID_UA =
 let pageStore: StoreApi<PageBlockState>
 let exportPageMarkdown: () => string
 let saveToDownloads: (args: unknown) => string
+let blocksSource: (args: unknown) => string
 
 // The anchor `saveBlob` clicks, read at click time: what the webview saves.
 let saved: { blob: Blob | undefined; download: string }[]
@@ -76,6 +77,7 @@ beforeEach(() => {
         { id: PAGE_ID, title: TITLE, block_type: 'page', deleted: false },
       ],
       export_page_markdown: () => exportPageMarkdown(),
+      get_blocks_source: (args) => blocksSource(args),
       save_to_downloads: (args) => saveToDownloads(args),
       read_attachment_meta: () => ({
         id: ATTACHMENT_ID,
@@ -448,5 +450,52 @@ describe('PageHeader Print… (#6558)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('PageHeader kebab — Share…', () => {
+  it('gives the page’s text under its title to another app, or says why not', async () => {
+    const user = userEvent.setup()
+    const shareText = vi.fn()
+    window.AgaricShareBridge = {
+      takePendingText: () => null,
+      takePendingAction: () => null,
+      setShortcutLabels: () => {},
+      showKeyboard: () => {},
+      shareText,
+    }
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ANDROID_UA)
+    __resetPlatformCacheForTests()
+    onTestFinished(() => {
+      delete window.AgaricShareBridge
+      __resetPlatformCacheForTests()
+    })
+    let source = '**one**\n\n- two\n'
+    const asked: unknown[] = []
+    blocksSource = (args) => {
+      asked.push(args)
+      return source
+    }
+    const share = async () => {
+      await openMenu(user)
+      await user.click(screen.getByRole('menuitem', { name: t('pageHeader.share') }))
+    }
+    renderHeader()
+    const row = (id: string, parent_id: string, depth: number) => ({
+      ...makeBlockRow({ id, parent_id, page_id: PAGE_ID }),
+      depth,
+    })
+    act(() => {
+      pageStore.setState({ blocks: [row('B1', PAGE_ID, 0), row('B2', 'B1', 1)] as never })
+    })
+
+    await share()
+    await waitFor(() => expect(shareText).toHaveBeenCalledWith(TITLE, `${TITLE}\n\none\n\n- two`))
+    expect(asked).toEqual([{ blockIds: ['B1'], withChildren: true }])
+
+    source = `${'x'.repeat(200_000)}\n`
+    await share()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('pageHeader.shareTooLong')))
+    expect(shareText).toHaveBeenCalledTimes(1)
   })
 })

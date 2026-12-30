@@ -60,6 +60,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { writeText } from '@/lib/clipboard'
+import { displayPageTitle } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
@@ -310,7 +311,9 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
         </div>
       ) : data.status === 'page' ? (
         <>
-          <p className="truncate text-sm font-medium bidi-plaintext">{data.title}</p>
+          <p className="line-clamp-2 text-sm font-medium bidi-plaintext">
+            {displayPageTitle(data.title)}
+          </p>
           {data.blocks.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t(data.hasMore ? 'refPeek.pageNoPreview' : 'refPeek.pageEmpty')}
@@ -334,8 +337,11 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
               className="truncate text-xs text-muted-foreground"
             >
               {spaceName === null
-                ? data.pageTitle
-                : t('refPeek.breadcrumb', { space: spaceName, page: data.pageTitle })}
+                ? displayPageTitle(data.pageTitle)
+                : t('refPeek.breadcrumb', {
+                    space: spaceName,
+                    page: displayPageTitle(data.pageTitle),
+                  })}
             </nav>
           )}
           {data.content.trim().length === 0 ? (

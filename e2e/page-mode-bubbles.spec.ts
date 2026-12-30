@@ -141,6 +141,11 @@ test.describe('page mode bubble menus @editor @pages', () => {
 
     await link.click()
     await fromTop()
+    // The page's first line leaves the bubble no room over it: it goes under it, off the toolbar.
+    const toolbar = await page.getByRole('toolbar', { name: 'Formatting' }).boundingBox()
+    await expect
+      .poll(async () => (await bubble(page, 'page-link-bubble').boundingBox())?.y)
+      .toBeGreaterThanOrEqual((toolbar?.y ?? Infinity) + (toolbar?.height ?? 0))
     await bubble(page, 'page-link-bubble').getByRole('button', { name: 'Open link' }).click()
     await expect(heading).toBeInViewport()
 

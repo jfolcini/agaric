@@ -760,6 +760,7 @@ export function BlockTree({
   } = useBlockSlashCommands({
     focusedBlockId,
     rootParentId,
+    zoomedBlockId,
     pageStore,
     rovingEditor,
     datePickerCursorPos,
@@ -1628,6 +1629,7 @@ export function BlockTree({
     handleShowProperties,
     handleOpenQueryBuilder: openQueryBuilder,
     handleOpenEmojiPicker: openEmojiPicker,
+    listStyleOf,
     rovingEditor,
     datePickerCursorPos,
     setDatePickerMode,
@@ -1714,7 +1716,7 @@ export function BlockTree({
     onShowProperties: handleShowProperties,
     onShowHistory: handleShowHistory,
   })
-  useBlockPaste(pageStore, handleCopy, pasteOver)
+  useBlockPaste(pageStore, zoomedBlockId ?? rootParentId, handleCopy, pasteOver)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(

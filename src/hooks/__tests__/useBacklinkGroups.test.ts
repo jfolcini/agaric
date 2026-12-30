@@ -346,7 +346,7 @@ describe('useBacklinkGroups', () => {
 
   // The hook read `total_count` only and dropped the backend's
   // `filtered_count`, so `LinkedReferences` had nothing to pass but
-  // `filteredCount={totalCount}` and the "Showing N of M backlinks" line could
+  // `filteredCount={totalCount}` and the "Showing N of M links" line could
   // never show two different numbers. Both counts are first-page-only: the
   // backend zeroes them on every subsequent page.
   it('#3316 item 1: surfaces filtered_count separately, from the FIRST page', async () => {

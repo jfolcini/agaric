@@ -3,6 +3,7 @@
 ## Tabs
 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
+A page opened in the background while no page is open has the bar to itself: the page you open next gets a tab in front of it.
 Each tab persists per space — switching spaces restores that space's tabs.
 While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
 A click on a tab opens it, and a middle click closes it.
@@ -14,10 +15,10 @@ The mouse wheel over the strip scrolls it sideways.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 
-A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen, in a tab beside the one it came from, after those opened from it before: a `[[link]]` or `((ref))` in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a query's result in a list, a table or a board, a reference, an agenda or task row, a page link in a list, a page's tag under its title, a graph node.
+A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen, in a tab beside the one it came from, after those opened from it before: a `[[link]]`, `((ref))` or tag in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a query's result in a list, a table or a board, a reference, an agenda or task row, a page link in a list, a page's tag under its title, a graph node.
 Right-click (long-press on touch) offers *Open in new tab* for the same; on a block's link it is the first row of the block menu.
 Where the app has no menu of its own, a right-click opens the system's only in a text field, on selected text and on a picture or a recording, never beside them, where it offered to reload the app.
-A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a search result, a query's result, a bookmark, a recent page, a page's tag under its title, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
+A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]`, `((ref))` or tag in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a row of *Incoming links*, an embed's *Open source*, a search result, a query's result, a bookmark, a recent page, a page's tag under its title, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
 A `((ref))` or a block result opens its page on that block once its tab is brought forward.
 Dragged into the editor, a bookmark or a recent page links its page there, and a line in the text, or a ring round a block that is not being edited, shows where (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.
@@ -47,9 +48,10 @@ A phone layout does not offer it, and narrowing the window to one turns it off.
 
 ## Side pane
 
-A `Shift+click` on a page link or block reference, in a block, in page mode or in a canvas card, on a page's name where a list shows it, on a bookmark or on a recent page, opens its page in a **side pane** beside the current view, which stays editable.
+A `Shift+click` on a page link, block reference or tag, in a block, in page mode or in a canvas card, on a page's name where a list shows it, on a bookmark or on a recent page, opens its page in a **side pane** beside the current view, which stays editable.
 The block menu of a page link offers the same as *Open in side pane*, right after *Open in new tab*, so the keyboard reaches it too.
 The pane holds one page: opening another replaces it.
+A tag shows what it is on; the notes on a tag are on its own page only.
 Its text cannot be edited, but a task's checkbox there works, since it changes no text: ticking it completes the task, and the view moves with it.
 Its title is a button: a click opens the page in the view and closes the pane, and `Ctrl+click` or a middle click opens it in a tab behind.
 Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.

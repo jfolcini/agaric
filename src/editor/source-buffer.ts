@@ -25,6 +25,7 @@ import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/p
 
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { markdownSource } from '@/editor/inline-turndown'
 import { copiedDocumentText, isBufferCopy, SOURCE_LINE_ATTR } from '@/editor/pasted-input'
 import {
   fenceAfter,
@@ -199,11 +200,14 @@ function textLines(schema: Schema, text: string): Slice {
   return new Slice(Fragment.from(lines), 1, 1)
 }
 
-/** The text a paste or a drop holds: a copy of ours as the Document text it was made from. */
-const textIn = (data: DataTransfer | null): string =>
-  copiedDocumentText(data?.getData('text/html') ?? '', data?.getData('text/plain') ?? '') ??
-  data?.getData('text/plain') ??
-  ''
+/**
+ * The text a paste or a drop holds: a copy of ours as the Document text it was made from, a web
+ * page's as Markdown.
+ */
+function textIn(data: DataTransfer | null): string {
+  const [html, plain] = [data?.getData('text/html') ?? '', data?.getData('text/plain') ?? '']
+  return copiedDocumentText(html, plain) ?? markdownSource(html) ?? plain
+}
 
 /** What a paste or a drop brings in: a buffer's lines, or anything else as its text (D-a). */
 function incoming(

@@ -8,6 +8,7 @@
 
 import type { TFunction } from 'i18next'
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { BlockAttachments } from '@/components/editor/BlockAttachments'
@@ -16,10 +17,10 @@ import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { useFileDrop } from '@/components/editor/useFileDrop'
 import { getActiveEditor } from '@/editor/active-editor'
-import type { TextPoint, TextSpan } from '@/editor/click-caret'
+import { type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
 import { parse } from '@/editor/markdown-serializer'
-import { pastedFiles } from '@/editor/pasted-input'
+import { carriesText, droppedText, pasteData, pastedFiles } from '@/editor/pasted-input'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { offerUndo } from '@/hooks/undo-message'
 import { useDebouncedContentCommit } from '@/hooks/useDebouncedContentCommit'
@@ -62,6 +63,21 @@ const LINKABLE_BLOCKS: ReadonlySet<string> = new Set([
 function takesPageLink(content: string): boolean {
   const last = parse(content).content?.at(-1)
   return last === undefined || LINKABLE_BLOCKS.has(last.type)
+}
+
+/**
+ * The words dragged from the line being edited, as a copy of them has them, and taken from it unless
+ * a key held down copies; null for a drag from elsewhere.
+ */
+function draggedWords({ ctrlKey, altKey }: React.DragEvent): DataTransfer | null {
+  const view = getActiveEditor()?.view
+  if (view == null || view.dragging === null || view.state.selection.empty) return null
+  const clipboardData = new DataTransfer()
+  const type = ctrlKey || altKey ? 'copy' : 'cut'
+  view.dom.dispatchEvent(
+    new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true }),
+  )
+  return clipboardData
 }
 
 /**
@@ -518,20 +534,39 @@ function EditableBlockInner({
   const [isPageOver, setIsPageOver] = useState(false)
   const handleStaticDragOver = useCallback(
     (e: React.DragEvent) => {
-      if (carriesPage(e.dataTransfer) && takesPageLink(content)) {
-        e.preventDefault()
-        setIsPageOver(true)
-      }
+      const taken = carriesPage(e.dataTransfer)
+        ? takesPageLink(content)
+        : carriesText(e.dataTransfer) && rovingEditorRef.current.editor !== null
+      if (taken) e.preventDefault()
+      if (taken && carriesPage(e.dataTransfer)) setIsPageOver(true)
     },
     [content],
   )
   const handleStaticDragLeave = useCallback((e: React.DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPageOver(false)
   }, [])
+  // Text or an address dropped on the block at rest opens it there and is pasted.
+  const dropText = useCallback(
+    (e: React.DragEvent<HTMLElement>) => {
+      const { editor } = rovingEditorRef.current
+      const dropped = droppedText(e.dataTransfer)
+      if (dropped === null || editor === null) return
+      e.preventDefault()
+      const caret = textPointAtClick(e.currentTarget, content, e.clientX, e.clientY)
+      const data = draggedWords(e) ?? dropped
+      flushSync(() => handleFocus(blockId, caret ?? undefined))
+      // A divider or a formula opens selected, and a paste would replace it.
+      if (!editor.state.selection.empty) editor.commands.createParagraphNear()
+      editor.view.focus()
+      pasteData(editor.view.dom, data)
+    },
+    [blockId, content, handleFocus],
+  )
   const handleStaticDrop = useCallback(
-    async (e: React.DragEvent) => {
+    async (e: React.DragEvent<HTMLElement>) => {
       setIsPageOver(false)
       const pageId = droppedPageId(e.dataTransfer)
+      if (pageId === null) dropText(e)
       if (pageId === null || !takesPageLink(content)) return
       e.preventDefault()
       const separator = content === '' || /\s$/.test(content) ? '' : ' '
@@ -540,7 +575,7 @@ function EditableBlockInner({
         logger.warn('EditableBlock', 'linking a dropped page failed', { blockId, pageId })
       }
     },
-    [blockId, content],
+    [blockId, content, dropText],
   )
 
   const attachHere = useCallback(

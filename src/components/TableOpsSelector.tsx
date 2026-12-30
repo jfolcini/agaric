@@ -5,7 +5,7 @@
  * cell) shows every operation; the table's own row and column handles
  * (`TableHandles`) show the row's or the column's. Each acts
  * on the cell the caret is in: TipTap's table commands insert and delete, and
- * `table-edit.ts` moves and sorts. A move with nowhere to go is disabled, and
+ * `table-edit.ts` moves, sorts and aligns. A move with nowhere to go is disabled, and
  * the header row neither moves nor is sorted.
  *
  * Like the other toolbar selectors it uses `onPointerDown` + `preventDefault`
@@ -15,6 +15,9 @@
 
 import type { Editor } from '@tiptap/react'
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowDownToLine,
   ArrowDownWideNarrow,
@@ -37,6 +40,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import {
+  alignTableColumn,
   moveTableColumnTo,
   moveTableRowTo,
   sortTableByColumn,
@@ -74,6 +78,8 @@ const TABLE_OPS: ReadonlyArray<TableOp> = [
     icon: ArrowUpToLine,
     scope: 'row',
     run: (e) => e.chain().focus().addRowBefore().run(),
+    // A Markdown table's first row is its header.
+    enabled: (at) => at.row > 0,
   },
   {
     id: 'insert-row-below',
@@ -145,6 +151,27 @@ const TABLE_OPS: ReadonlyArray<TableOp> = [
     icon: ArrowDownWideNarrow,
     scope: 'column',
     run: (e) => sortTableByColumn(e, 'desc'),
+  },
+  {
+    id: 'align-left',
+    labelKey: 'toolbar.tableAlignLeft',
+    icon: AlignLeft,
+    scope: 'column',
+    run: (e) => alignTableColumn(e, 'left'),
+  },
+  {
+    id: 'align-center',
+    labelKey: 'toolbar.tableAlignCenter',
+    icon: AlignCenter,
+    scope: 'column',
+    run: (e) => alignTableColumn(e, 'center'),
+  },
+  {
+    id: 'align-right',
+    labelKey: 'toolbar.tableAlignRight',
+    icon: AlignRight,
+    scope: 'column',
+    run: (e) => alignTableColumn(e, 'right'),
   },
   {
     id: 'delete-row',

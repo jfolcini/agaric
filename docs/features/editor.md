@@ -56,7 +56,7 @@ Type, paste, or use the toolbar:
 | Callout | `/callout` |
 | Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `1)` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` or `[]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
-| Footnote | `[^label]` |
+| Footnote | `/footnote`, or `[^label]` where you want the number and a block starting `[^label]:` and a space for the note |
 | Table | `/table` |
 
 Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `1)`, `-`, `>`, `[ ]`, `[]`, `[/]`, `[x]`, `[-]`).
@@ -84,14 +84,19 @@ With the cursor inside a word and nothing selected, a mark's key or button forma
   There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; so does `Ctrl+Z`, there or in any other list or table, as long as it is your newest change.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition, whose own number leads back to the block that refers to it first; a reference nothing defines is muted and underlined with dots.
+  Clicking that one says that no block defines it.
+  `/footnote` puts the next free number at the cursor and takes you to its note, a new block at the end of the page, or of the block you are zoomed into.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
 - **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts); on touch it puts in three rows and three columns at once.
   A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box and fades out on the side where it goes on.
   On a phone one of three columns or more keeps them wide enough to read a sentence in, and scrolls.
   `↑` in its first row and `↓` in its last leave it, from any column.
+  In page mode `Shift+↓` and `Shift+↑` from the text beside it select it whole.
   A cell holds one line of text only, so `Enter` and `Shift+Enter` go to the cell below, and in the last row to a new one.
   Cells copied from a spreadsheet or a web page and pasted in a cell fill the table from there, adding the rows and columns they need.
-  With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
+  Cells copied reach a plain text field with a tab between two and a line for each row.
+  With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, align the column left, center or right, and delete; dragging a handle moves the row or column (`Escape` drops nothing), and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
+  *Insert row above* is off in the header row, which stays the first.
   *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations; a phone has no handles, only that menu.
   The header row stays first; a sort compares numbers and ISO dates by value when the whole column holds them, and one `Ctrl+Z` takes back a sort or a move.
 
@@ -117,8 +122,8 @@ Nothing shows during a range selection, so the selected text holds still, or whi
   A URL you type becomes a link too, without the punctuation after it, once the caret leaves it.
   Correct a link that reads as its own address and it opens the corrected one.
 - **Edit or remove a link**: with the caret in it, `Ctrl+K` opens the link popover, which also has *Remove*; on touch, tapping into the link shows the bubble with its link button.
-- **Open a link**: `Ctrl+click` (a plain click places the caret), or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
-- **Hover preview** (desktop): hovering or focusing a link shows the site's title and icon, fetched once and kept on this device.
+- **Open a link**: click it; in the block you are writing in, and in page mode, `Ctrl+click`, since a click there places the caret. Or the block menu's *Open link*, beside *Copy URL*, when you right-click a link or hold it on touch.
+- **Hover preview** (desktop): resting the pointer on a link, or focusing it, shows the site's title and icon, fetched once and kept on this device.
   Turning off *Fetch link previews on hover* in Settings → Editor stops that fetch, which tells the site you have the link; cached previews still show.
 - **A link to a heading on the page** (`[label](#heading-slug)`) scrolls to that heading instead of leaving the app.
 
@@ -153,8 +158,9 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Block menu | Click the grip beside a block, right-click the block, or press the menu key / `Shift+F10` on a selected one; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
-| Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
+| Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere. On a page link the menu has *Copy page link*, which copies the `[[link]]`, and this row is *Copy block link* |
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
+| Share a block's text (Android) | *Share…* in the block menu: Android's list of apps opens with the block and what is under it, or the selected blocks, as plain text |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. The caret goes on in the block after them, or the one before. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Turn a line into a page | *Turn into* › *Page* in the block menu, on one block, in page mode too. The page takes the line as its title and the blocks under it as its text, a folded heading's section too, and a link to the page stands in the line's place. A link, a picture or bold in the line goes to the page as its first block, since a title holds plain words; an attached picture's file stays with the line. A line without words of its own, such as an equation or only a link, makes no page. The toast offers *Open page* and *Undo*, which brings all of it back and leaves the page empty |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
@@ -200,6 +206,7 @@ Either drag scrolls on near the top or bottom of the view.
 On touch, *Select* in the block menu starts a selection.
 
 A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.
+Footnotes are raised numbers there, counted from 1 in what you copied, and a note starts with its own.
 Pasted into Agaric it also keeps task states, priorities, dates, list styles, properties, references and attachments.
 
 ## Drag and drop
@@ -219,7 +226,7 @@ The title and attachments are not in it.
 It opens at the block you were at, the one with the caret or else the one at the top of the view, and closing it goes back to the block; *Save* and *Cancel* stay at the bottom of the view, and on touch in the toolbar.
 
 - **Each line keeps its block**: moving a block's lines (cut and paste, or drag) moves the block, deleting them deletes it, and joining two blocks keeps the first.
-  A copy pasted, and lines pasted from elsewhere, are new blocks.
+  A copy pasted, and lines pasted from elsewhere, are new blocks; a web page's text comes in as Markdown.
   Lines copied out of the buffer paste into a page as the same text from a file does, as blocks, and into other apps as plain text.
 - **Keys** work as in the block editor, on the blocks the lines hold: `Enter` starts a sibling block, `Shift+Enter` breaks the line, `Tab` / `Shift+Tab` indent and outdent a block with its children, and every block keeps its id; one `Ctrl+Z` undoes each.
   The full list is in [keyboard.md](keyboard.md#edit-as-markdown).
@@ -276,7 +283,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   In a quote or callout, Enter on an empty last line starts a block after it, and so does a third Enter at the end of a code block.
   Backspace at the start of a quote or a code block makes it plain text first; the next one joins it.
   With only the caret in a block, `Ctrl+C` and `Ctrl+X` take the block as in block mode, and `Ctrl+A` selects the whole page at once.
-  Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes plain lines.
+  Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes the lines as they are, in the block the cursor is in.
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
@@ -489,6 +496,7 @@ Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it right after the opening backticks; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
 A line longer than the column wraps, `Enter` keeps the indent of the line, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
+*Copy code* is at its top right in blocks, while the pointer is over the code and always on touch; page mode has it in the bar under the code the cursor is in.
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
@@ -496,6 +504,7 @@ Where its source has a mistake, a message names the line, with what the diagram 
 
 An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
 A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
+One with a mistake shows in red what could not be read, and a display equation says what is wrong under it.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.
 Both open in a full-screen viewer that zooms into what the pointer (`Ctrl` and the mouse wheel) or two fingers are on, with *Copy source*, and diagrams also with *Download SVG*.
@@ -528,13 +537,18 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
-  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), with the bullet signs of other apps (`•`, `◦`, `▪`, `‣`) as bulleted too; HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Lines with no blank line between them are one block, with its line breaks; so is text indented as code is, with its indentation.
+  Lines pasted into an empty task or list block are one task or list block each.
+  Pictures inside a copied page or document are attached where the pasted text ends.
   Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
   A line break at the end of a copied line is left out.
+- **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.
+  Words dragged from the line you are writing in move there; hold `Ctrl` (`Option` on a Mac) to copy them.
 - **A middle click on Linux** pastes the text selected last, in any program, where you click, in the line you are writing in or any other.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
-  With blocks selected they go below the selection.
+  With blocks selected they go below the selection, and with nothing selected and no line open, at the end of the page.
   The cursor is then at the end of what was pasted, or the pasted blocks are the selection, so pasting again goes on after them.
   One `Ctrl+Z`, or the toast's *Undo*, takes a paste back and leaves the cursor in the line it was made in, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
 - **Cut and paste moves blocks**: blocks cut and pasted, on the page, on another page or in another space, are the same blocks, with their links, history, properties, dates and attachments.

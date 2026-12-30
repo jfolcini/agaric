@@ -237,7 +237,7 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
     expect(pastedGs1Idx).toBeGreaterThan(anchorIdx)
   })
 
-  test('recovers gracefully when the anchor block is deleted between copy and paste', async ({
+  test('goes to the end of the page when the anchor block is deleted between copy and paste', async ({
     page,
   }) => {
     const ids = await blockIds(page)
@@ -269,29 +269,23 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
     await expect(rowsWithText(page, GS3_TEXT)).toHaveCount(0)
 
-    // Paste with the anchor gone: the chord must NOT crash on the stale id. The
-    // global console-error watcher (helpers.afterEach) asserts nothing threw, and
-    // the count assertions below assert nothing was duplicated off the dead
-    // anchor.
+    const before = await blockIds(page)
+
+    // The reopened page has nothing selected, so the paste goes below its last block, not to the
+    // stale anchor.
     await blurEditors(page)
     await page.keyboard.press('Control+v')
-    // With its anchor deleted and the selection pruned on reopen, the paste is a
-    // graceful NO-OP: it issues no IPC and mutates nothing (verified: zero
-    // `paste_blocks` calls, GS_1 stays at one row). There is therefore no
-    // positive "settled" observable to poll on — GS_1's single row is the
-    // untouched ORIGINAL, so a `GS1_TEXT >= 1` poll would be trivially true at
-    // t=0 and assert nothing. What this test guards is the NEGATIVE invariant: a
-    // rogue async paste must NOT duplicate content off the dead anchor.
-    //
-    // `toHaveCount` auto-retries for the full timeout and FAILS (not passes) if
-    // the count ever drifts off the expected value, so it both spans the settle
-    // window AND would catch a duplicating regression — unlike a `<=` poll, which
-    // would stop on the first tick. The recovered paste lands NO extra rows, so
-    // GS_1 stays at exactly its single original occurrence (bounded ≤2, observed
-    // 1); a buggy duplicate would push it to 2+ and fail this assertion.
-    await expect(rowsWithText(page, GS1_TEXT)).toHaveCount(1)
-    // GS_3's text never reappears from a rogue paste anchored on the dead block.
-    await expect(rowsWithText(page, GS3_TEXT)).toHaveCount(0)
+    await expect.poll(async () => (await blockIds(page)).length).toBe(before.length + 2)
+
+    await reopenPage(page, PAGE)
+    await expect.poll(async () => (await blockIds(page)).length).toBe(before.length + 2)
+    const after = await blockIds(page)
+    expect(after.slice(0, before.length)).toEqual(before)
+    const rows = page.locator('[data-testid="sortable-block"]')
+    await expect(rows.nth(-2)).toContainText(GS1_TEXT)
+    await expect(rows.nth(-1)).toContainText(GS3_TEXT)
+    await expect(rowsWithText(page, GS1_TEXT)).toHaveCount(2)
+    await expect(rowsWithText(page, GS3_TEXT)).toHaveCount(1)
   })
 })
 

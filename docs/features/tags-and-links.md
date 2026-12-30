@@ -17,7 +17,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   As in Obsidian, a tag starts the text or follows whitespace and its name needs a non-digit, so `#42`, `a#b`, `(#tag)` and a `#` in code, a URL or a link stay text.
   `#` and a space at the start of a block still make a heading.
 - **Tag chip**: a tag is one chip wherever it shows (a block's text, the page header, the Tags list), tinted in the tag's colour where it has one.
-  Click it to open the tag's page.
+  Click it to open the tag's page; `Ctrl+click`, a middle click and `Shift+click` open it in a tab behind or the side pane, as on a [page link](#block--page-links).
 - **Tagging a page**: in the page menu's *Add tag*, `Enter` takes the tag of the name you typed, else the first match, and creates the tag when nothing matches; on the name of a tag the page has it adds nothing.
 - **Tagging several blocks**: *Tag* in the bar of selected blocks puts a tag on all of them without changing their text.
   Search and the tag's page find them; the toast's *Undo* takes the tag off again.
@@ -138,7 +138,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
   `[[#` lists the headings of the page you are on.
   It works the same in blocks, in page mode, in a canvas card and in *Edit as Markdown*.
-- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with the block menu's *Copy link*, on its own, inside a sentence, or after a `((` or `[[` you already typed.
+- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with the block menu's *Copy link* (*Copy block link* beside a page link), on its own, inside a sentence, or after a `((` or `[[` you already typed.
   A whole `((id))` typed by hand becomes the reference too.
 - **Typed anchors**: `[[Page#Heading]]` or `[[Page#^id]]` (typed, or picked after typing `[[Page#Heading`) makes a block reference to the first block of that page whose first line is that heading (case and spacing aside), or to the block of that id.
   `[[#Heading]]` names a block of the current page.
@@ -148,7 +148,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   It shows no children and no live content; to show a block's content on another page, use an **embed** (below).
 - **Peek a block reference**: hover a `((…))` chip for a moment, or focus it and press **Alt + ↓**, and a popover shows the target's full content, a *space › page* breadcrumb, its reference count, and **Open** / **Copy reference**; it stays while the pointer is in it.
   The pointer can move into it, and **Escape** closes it and returns focus to the chip.
-  A target in the Trash or in another space says so instead.
+  A target in the Trash says so instead, and one deleted for good or in another space says that; a chip to a deleted block is struck through, in the text you write too.
   On a phone, a long press on the chip opens the same content as a bottom sheet, and a tap still follows the chip; other touch devices keep the chip's tooltip.
 - **Reference count**: a block that a `((ref))` or a block embed points at shows how many blocks on other pages do, beside its chips (in page mode, on the block you are in or pointing at; on touch, always).
   Activating it zooms into the block, where its incoming links are listed.
@@ -172,7 +172,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
   **A page embed** renders that page's top-level blocks under its title.
 - **The whole block becomes the embed.**
   Like `{{query …}}`, the token has to be the block's entire content; a mention of the syntax mid-sentence stays text.
-- **Header strip**: reads *Embedded from {page}*, with an **Edit this embed in place** toggle, a collapse chevron and an **Open source** control.
+- **Header strip**: reads *Embedded from {page}*, with an **Edit this embed in place** toggle, a collapse chevron and an **Open source** control, which opens in a tab behind or the side pane as a [page link](#block--page-links) does.
   The container is one tab stop (**Enter** opens the source, **Space** collapses); the edit toggle is the only control inside it with its own tab stop.
 - **Editing in place**: the toggle unlocks this one embed.
   The strip reads *Editing {page}*, and the caret lands on the first row.
@@ -190,7 +190,8 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 - **Rows draw what the block's own row draws**: a task's checkbox, a list marker, and the priority, date and property chips.
   The checkbox works without unlocking: it ticks the task on the page that owns it.
 - **Live**: editing the source updates every embed of it, including on a page open in another tab.
-- **Backlinks**: an embed counts as an incoming link (a block embed under *Block refs*, a page embed under *Page links*), with nothing marking it as an embed.
+- **Backlinks**: an embed counts as an incoming link (a block embed under *Block refs*, a page embed under *Page links*).
+  Its row there shows a small icon and the target's name, not the `{{embed …}}` it is written as.
 - **Degraded targets**: the container never silently disappears.
   A target in the Trash shows *Source deleted* and *Restore from Trash*, which opens the Trash; a purged target, or one in another space, shows a broken chip that does not navigate.
   Moving the target changes nothing.
@@ -220,6 +221,7 @@ The page's last line, below them, is a muted *words · blocks · created* line.
 - **#book · Author**: what holds this page under a property, newest first, a section per property, headed by the tags that list it.
   A person's page lists the books with that person as `author`, each row opening where it is; one is written by setting the property, there or in the tag's table, never here.
 - **Incoming links**: every block that links to this page.
+  `Ctrl+click` or a middle click on a row opens its page in a tab behind, `Shift+click` in the side pane.
   Zoom into a block and the section lists what links to *that block* instead.
   A row shows two lines of its block.
   In it, the chip naming the target is outlined, so a block that links several things shows which link earned its place.

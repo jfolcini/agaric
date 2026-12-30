@@ -32,6 +32,7 @@ import { HostRowAriaContext } from '@/components/editor/embed/host-row-aria'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { displayPageTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { pageLinkIdAt } from '@/lib/link-chip'
 import { PREFERENCES, effectiveKey } from '@/lib/preferences'
 import {
   getPageStore,
@@ -619,6 +620,9 @@ describe('container interaction', () => {
     expect(
       within(screen.getByTestId('embed-tree')).queryAllByRole('listitem', { hidden: true }).length,
     ).toBeGreaterThan(0)
+
+    // A middle or a Ctrl+click on it opens the same target in a tab behind.
+    expect(pageLinkIdAt(screen.getByRole('button', { name: 'Open source' }))).toBe('B1')
 
     const user = userEvent.setup()
     container.focus()
