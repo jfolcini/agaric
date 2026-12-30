@@ -439,14 +439,43 @@ describe('useJournalAutoCreate', () => {
     expect(opts.handleAddBlock).toHaveBeenCalledTimes(2)
 
     // Its page deleted, the day can be created again; another day's deletion changes nothing.
-    act(() => result.current('2025-06-15'))
+    act(() => result.current.forgetAutoCreatedPage('2025-06-15'))
     pressEnter()
     await waitFor(() => expect(probeCalls()).toHaveLength(2))
     await act(async () => {})
     expect(opts.handleAddBlock).toHaveBeenCalledTimes(2)
-    act(() => result.current(todayStr))
+    act(() => result.current.forgetAutoCreatedPage(todayStr))
     pressEnter()
     await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(3))
+  })
+
+  it('leaves the caret of a day it makes to the day, and that of a day it finds to Today', async () => {
+    useJournalStore.setState({ caretInBlankToday: true })
+    journalPageProbe = makePage({ id: 'P_TODAY', content: todayStr })
+    const opts = makeOptions()
+    const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+    await waitFor(() => expect(probeCalls()).toHaveLength(1))
+    await act(async () => {})
+    expect(useJournalStore.getState().caretInBlankToday).toBe(true)
+    rerender({ ...opts, currentDate: new Date(), pageMapFetchedThisMount: true })
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(1))
+    expect(useJournalStore.getState().caretInBlankToday).toBe(false)
+  })
+
+  it('a click adds to a day with a page, and makes a day again that was deleted elsewhere', async () => {
+    const opts = makeOptions({ currentDate: pastDate })
+    const { result, rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+    const click = () =>
+      act(async () => {
+        await result.current.addBlock(pastDateStr)
+      })
+    await click()
+    rerender({ ...opts, pageMap: new Map([[pastDateStr, 'P_PAST']]) })
+    await click()
+    rerender(opts)
+    await click()
+    expect(opts.handleAddBlock).toHaveBeenCalledTimes(3)
+    expect(probeCalls()).toHaveLength(0)
   })
 
   it('n creates the day after its create failed', async () => {
@@ -607,6 +636,32 @@ describe('useJournalAutoCreate', () => {
       await caretComes()
       expect(editor.getText()).toBe('hi!')
       expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+
+    it('is all there after a click that started the day, and after a second one', async () => {
+      const opts = makeOptions({ currentDate: pastDate })
+      const { result } = renderHook(() => useJournalAutoCreate(opts))
+      const click = () => act(() => void result.current.addBlock(pastDateStr))
+      click()
+      type('h', 'i')
+      click()
+      type('!')
+      await caretComes()
+      expect(editor.getText()).toBe('hi!')
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes nowhere on a day that turns out to have a page', async () => {
+      const opts = makeOptions({ loading: true })
+      renderHook(() => useJournalAutoCreate(opts))
+      journalPageProbe = makePage({ id: 'P_TODAY', content: todayStr })
+      type('W')
+      await act(async () => {})
+      await caretComes()
+      expect(editor.getText()).toBe('')
+      expect(probeCalls()).toHaveLength(1)
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+      expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
     })
 
     it('starts nothing while the days cannot be read, and leaves the key', () => {

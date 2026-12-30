@@ -17,6 +17,7 @@ import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { IconButton } from '@/components/ui/icon-button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionHeading } from '@/components/ui/section-heading'
+import { typeAheadOf } from '@/editor/type-ahead'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
@@ -175,7 +176,7 @@ function DayColumn({
           ariaLabel={t('agenda.day.addBlock')}
           tooltip={t('agenda.day.addBlock')}
           onClick={() =>
-            void onAddBlock(dateStr).then((added) => {
+            void typeAheadOf(() => onAddBlock(dateStr)).then((added) => {
               if (added) openDay()
             })
           }

@@ -6,7 +6,7 @@ import Text from '@tiptap/extension-text'
 import { Editor } from '@tiptap/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
+import { startTypeAhead, type TypeAhead, typeAheadOf } from '@/editor/type-ahead'
 
 let field: HTMLInputElement
 let editor: Editor
@@ -137,5 +137,21 @@ describe('startTypeAhead', () => {
     expect(press('a')).toEqual(['a'])
     await focusEditor()
     expect(editor.getText()).toBe('')
+  })
+})
+
+describe('typeAheadOf', () => {
+  it('keeps what is typed while a line is added for that line, and stops when none is', async () => {
+    typeAhead.drop()
+    const adding = typeAheadOf(async () => true)
+    press('P')
+    expect(await adding).toBe(true)
+    press('a')
+    await focusEditor()
+    expect(editor.getText()).toBe('Pa')
+
+    field.focus()
+    expect(await typeAheadOf(async () => false)).toBe(false)
+    expect(press('x')).toEqual(['x'])
   })
 })

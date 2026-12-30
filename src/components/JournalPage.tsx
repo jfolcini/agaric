@@ -203,7 +203,7 @@ export function JournalPage({
 
   // Auto-create the displayed day's page on mount / date change in daily mode
   // + keyboard shortcuts (Enter, or the first letter) to create a page when none exists
-  const forgetAutoCreatedPage = useJournalAutoCreate({
+  const { forgetAutoCreatedPage, addBlock } = useJournalAutoCreate({
     // Nor is a day started whose page could not be read.
     loading: !ready,
     failed,
@@ -312,7 +312,7 @@ export function JournalPage({
               <DailyView
                 entry={dailyEntry}
                 onNavigateToPage={onNavigateToPage}
-                onAddBlock={handleAddBlock}
+                onAddBlock={addBlock}
                 onPageDeleted={forgetDeletedPage}
                 templatePreview={template.dailyPreview}
               />

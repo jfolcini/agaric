@@ -32,6 +32,7 @@ import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Separator } from '@/components/ui/separator'
+import { typeAheadOf } from '@/editor/type-ahead'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useOpenDayOnClick } from '@/hooks/useOpenDayOnClick'
@@ -264,7 +265,9 @@ function DaySectionInner({
   const [firstBlockRequested, setFirstBlockRequested] = useState(false)
   const handleAddFirstBlock = () => {
     setFirstBlockRequested(true)
-    void onAddBlock(entry.dateStr)
+    const add = () => onAddBlock(entry.dateStr)
+    // In Day the journal's keys do the same (`useJournalAutoCreate`).
+    void (mode === 'daily' ? add() : typeAheadOf(add))
   }
   // A multi-day list shows an empty day as one row, the date plus "+", as
   // calendar and agenda lists do; a placeholder card per day made an empty week

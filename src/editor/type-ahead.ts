@@ -9,6 +9,8 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
+  /** It still keeps what is typed. */
+  listens: () => boolean
   /** No page opens. */
   drop: () => void
 }
@@ -42,6 +44,7 @@ function typeInto(view: EditorView, text: string): void {
  */
 export function startTypeAhead(typed = '', onLeft?: (text: string) => void): TypeAhead {
   let text = typed
+  let listening = true
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
   // The view itself, which takes the focus as it opens, is no tab stop.
@@ -84,6 +87,7 @@ export function startTypeAhead(typed = '', onLeft?: (text: string) => void): Typ
   }
   function end(): void {
     text = ''
+    listening = false
     clearTimeout(giveUp)
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('pointerdown', drop, true)
@@ -93,10 +97,20 @@ export function startTypeAhead(typed = '', onLeft?: (text: string) => void): Typ
   window.addEventListener('keydown', onKeyDown, true)
   if (!onLeft) window.addEventListener('pointerdown', drop, true)
   return {
+    listens: () => listening,
     handOver: () => {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)
     },
     drop,
   }
+}
+
+/** For a press that adds a line: what is typed before the line has the caret goes into it. */
+export async function typeAheadOf(add: () => Promise<boolean>): Promise<boolean> {
+  const typeAhead = startTypeAhead()
+  typeAhead.handOver()
+  const added = await add()
+  if (!added) typeAhead.drop()
+  return added
 }

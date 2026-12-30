@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 
 import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
@@ -8,6 +8,7 @@ import { createBlock } from '@/lib/ipc-helpers'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { isOverlayOpen } from '@/stores/back-handlers'
+import { useJournalStore } from '@/stores/journal'
 import { getPageStore } from '@/stores/page-blocks'
 
 interface UseJournalAutoCreateOptions {
@@ -42,6 +43,13 @@ interface UseJournalAutoCreateOptions {
   handleAddBlock: (dateStr: string) => Promise<boolean>
 }
 
+interface JournalAutoCreate {
+  /** Forgets that `dateStr`'s page was made, once it has been deleted. */
+  forgetAutoCreatedPage: (dateStr: string) => void
+  /** `handleAddBlock` for a press in Day: one that starts an empty day keeps what is typed next. */
+  addBlock: (dateStr: string) => Promise<boolean>
+}
+
 /** The letter `e` types, unless it is Space, which scrolls or presses, or `?`, which opens the shortcuts. */
 function typedLetter(e: KeyboardEvent): string | null {
   if (e.isComposing || e.metaKey || e.key.length !== 1 || e.key === ' ') return null
@@ -65,6 +73,75 @@ async function writeLines(dateStr: string, spaceId: string, text: string): Promi
 /** The journal stays mounted across a space switch, and each space has its own page for a day. */
 const claimKey = (spaceId: string | null, dateStr: string): string => `${spaceId}|${dateStr}`
 
+/** The day a journal last made, or is making, and whether that worked. */
+interface Making {
+  claim: string
+  created: Promise<boolean>
+}
+
+/** What every start of a day in one journal shares. */
+interface Starts extends Pick<UseJournalAutoCreateOptions, 'spaceId' | 'handleAddBlock'> {
+  makingRef: RefObject<Making | null>
+  typeAheadRef: RefObject<TypeAhead | null>
+}
+
+interface DayStart {
+  dateStr: string
+  space: string
+  /** The day's page, where it has one. */
+  findPage: () => Promise<unknown>
+  /** The letter that starts it. */
+  typed?: string
+}
+
+function createPage({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: string) {
+  const claim = claimKey(spaceId, dateStr)
+  // Rapid double presses fire two probes before either resolves; both see
+  // "no page" and would each create one. The first resolution claims the
+  // date; the second shares it.
+  if (makingRef.current?.claim === claim) return makingRef.current.created
+  // A day just made has the caret where its template puts it, not in its blank last line.
+  useJournalStore.setState({ caretInBlankToday: false })
+  const day: Making = { claim, created: handleAddBlock(dateStr) }
+  makingRef.current = day
+  void day.created.then((done) => {
+    if (!done && makingRef.current === day) makingRef.current = null
+  })
+  return day.created
+}
+
+/**
+ * Creates the day unless `findPage` has it. What is typed from now on, after `typed`, is its first
+ * line: the caret gets there only once the day is made and shown.
+ */
+async function begin(starts: Starts, { dateStr, space, findPage, typed }: DayStart): Promise<void> {
+  const { typeAheadRef } = starts
+  const made = findPage().then((page) => (page == null ? createPage(starts, dateStr) : false))
+  // The user left, or no line took the caret: the text is the day's last line all the same.
+  const keep = (text: string) => {
+    made
+      .then((done) => (done ? writeLines(dateStr, space, text) : undefined))
+      .catch((err: unknown) => {
+        logger.warn('useJournalAutoCreate', 'keeping typed text failed', { dateStr }, err)
+      })
+  }
+  let typeAhead: TypeAhead | null = null
+  // A start that still listens has the letters before this press, and gets those after it. Text
+  // typed into a field, as in the search opened over the journal, is the field's.
+  if (!typeAheadRef.current?.listens() && !isEditableTarget(document.activeElement)) {
+    typeAhead = startTypeAhead(typed, keep)
+    typeAhead.handOver()
+    typeAheadRef.current = typeAhead
+  }
+  try {
+    if (await made) return
+  } catch (err: unknown) {
+    // The day stays without a page: another press, or "Add your first block", tries again.
+    logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
+  }
+  typeAhead?.drop()
+}
+
 export function useJournalAutoCreate({
   loading,
   failed,
@@ -76,63 +153,11 @@ export function useJournalAutoCreate({
   pageMapFetchedThisMount,
   hasJournalTemplate,
   handleAddBlock,
-}: UseJournalAutoCreateOptions): (dateStr: string) => void {
-  /** The space and date this hook last created, or is creating, and whether that worked. */
-  const autoCreatedRef = useRef<{ claim: string; created: Promise<boolean> } | null>(null)
-  const createPage = useEffectEvent((dateStr: string): Promise<boolean> => {
-    const claim = claimKey(spaceId, dateStr)
-    // Rapid double presses fire two probes before either resolves; both see
-    // "no page" and would each create one. The first resolution claims the
-    // date; the second shares it.
-    if (autoCreatedRef.current?.claim === claim) return autoCreatedRef.current.created
-    const created = handleAddBlock(dateStr)
-    autoCreatedRef.current = { claim, created }
-    void created.then((done) => {
-      if (!done && autoCreatedRef.current?.created === created) autoCreatedRef.current = null
-    })
-    return created
-  })
-
+}: UseJournalAutoCreateOptions): JournalAutoCreate {
+  const makingRef = useRef<Making | null>(null)
   const typeAheadRef = useRef<TypeAhead | null>(null)
-  /**
-   * Creates the day `dateStr` unless `findPage` has it. What is typed from now on, after `typed`,
-   * is its first line: the caret gets there only once the day is made and shown.
-   */
-  const startDay = useEffectEvent(
-    async (
-      dateStr: string,
-      space: string,
-      findPage: () => Promise<unknown>,
-      typed?: string,
-    ): Promise<void> => {
-      // Only Enter starts a day again while the last start still listens, and it has no text then.
-      typeAheadRef.current?.drop()
-      const made = findPage().then(async (page) => page == null && (await createPage(dateStr)))
-      // The user left, or no line took the caret: the text is the day's last line all the same.
-      const keep = (text: string) => {
-        made
-          .catch(() => {})
-          .then(() => writeLines(dateStr, space, text))
-          .catch((err: unknown) => {
-            logger.warn('useJournalAutoCreate', 'keeping typed text failed', { dateStr }, err)
-          })
-      }
-      // Text typed into a field, as in the search opened over the journal, is the field's.
-      const typeAhead = isEditableTarget(document.activeElement)
-        ? null
-        : startTypeAhead(typed, keep)
-      typeAhead?.handOver()
-      typeAheadRef.current = typeAhead
-      try {
-        if (await made) return
-      } catch (err: unknown) {
-        // The day stays without a page: another press, or "Add your first block", tries again.
-        logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
-      }
-      typeAhead?.drop()
-      if (typeAheadRef.current === typeAhead) typeAheadRef.current = null
-    },
-  )
+  const start = { makingRef, typeAheadRef, spaceId, handleAddBlock }
+  const startDay = useEffectEvent((day: DayStart) => begin(start, day))
 
   // Auto-create *today*'s page on mount when the journal opens in daily mode.
   // Follow-up: the prior behaviour fired on every date change, which
@@ -158,17 +183,16 @@ export function useJournalAutoCreate({
     const dateStr = formatDate(currentDate)
     if (dateStr !== formatDate(new Date())) return
     if (hasCreatedPage(dateStr)) return
-    // A letter typed while the days were still read has started it.
-    if (typeAheadRef.current !== null) return
     // A map this mount fetched is the probe's answer; skip the round trip.
     const fresh = freshPageMap()
     if (fresh?.has(dateStr)) return
     let cancelled = false
-    void startDay(dateStr, spaceId, async () => {
+    const findPage = async () => {
       if (fresh != null) return null
       const page = await probe(dateStr, spaceId)
       return page ?? (cancelled || hasCreatedPage(dateStr) || null)
-    })
+    }
+    void startDay({ dateStr, space: spaceId, findPage })
     return () => {
       cancelled = true
     }
@@ -193,28 +217,33 @@ export function useJournalAutoCreate({
       } else if (hasMappedPage(dateStr)) return
       e.preventDefault()
       // Asked per press: the page map can be older than the day.
-      void startDay(dateStr, spaceId, () => probe(dateStr, spaceId), letter ?? '')
+      const findPage = () => probe(dateStr, spaceId)
+      void startDay({ dateStr, space: spaceId, findPage, typed: letter ?? '' })
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [mode, failed, currentDate, spaceId, createdPages])
 
   // Another day opened before the caret came: what is typed now is not for this one.
-  useEffect(
-    () => () => {
-      typeAheadRef.current?.drop()
-      typeAheadRef.current = null
-    },
-    [mode, currentDate, spaceId],
-  )
+  useEffect(() => () => typeAheadRef.current?.drop(), [mode, currentDate, spaceId])
 
   // Once a claimed date's page is deleted, the claim would leave the create
   // shortcut dead on that empty day for the rest of the session.
-  return useCallback(
+  const forgetAutoCreatedPage = useCallback(
     (dateStr: string) => {
-      if (autoCreatedRef.current?.claim === claimKey(spaceId, dateStr))
-        autoCreatedRef.current = null
+      if (makingRef.current?.claim === claimKey(spaceId, dateStr)) makingRef.current = null
     },
     [spaceId],
   )
+
+  const addBlock = (dateStr: string): Promise<boolean> => {
+    if (spaceId === null || pageMap.has(dateStr) || createdPages.has(dateStr))
+      return handleAddBlock(dateStr)
+    // Deleted elsewhere since it was made: this press makes it again.
+    forgetAutoCreatedPage(dateStr)
+    return begin(start, { dateStr, space: spaceId, findPage: () => Promise.resolve(null) }).then(
+      () => true,
+    )
+  }
+  return { forgetAutoCreatedPage, addBlock }
 }

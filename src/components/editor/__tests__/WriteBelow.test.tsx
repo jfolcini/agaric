@@ -75,6 +75,13 @@ describe('WriteBelow', () => {
     expect(onWrite).toHaveBeenCalledTimes(2)
   })
 
+  it('starts the next on a second click soon after the first, with a line typed in between', () => {
+    const { onWrite } = renderPage()
+    press(screen.getByTestId('page'), 200)
+    press(screen.getByTestId('page'), 200, { detail: 2 })
+    expect(onWrite).toHaveBeenCalledTimes(2)
+  })
+
   it.each([
     ['above the row', () => press(screen.getByTestId('page'), 99)],
     ['on what stands below the notes', () => press(screen.getByText('below the notes'), 200)],
@@ -82,7 +89,7 @@ describe('WriteBelow', () => {
     ['outside the view', () => press(document.body, 200)],
     ['that swept over text', () => press(screen.getByTestId('page'), 200, { moved: 9 })],
     [
-      'that is the second of a double click',
+      'that is the second of a double click whose first opened the page',
       () => press(screen.getByTestId('page'), 200, { detail: 2 }),
     ],
     ['of another button', () => press(screen.getByTestId('page'), 200, { button: 2 })],

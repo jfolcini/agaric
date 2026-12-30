@@ -52,6 +52,7 @@ export function WriteBelow({
 
   useEffect(() => {
     let press: PointerEvent | null = null
+    let clicked = false
     const onPointerDown = (e: PointerEvent): void => {
       const row = rowRef.current
       // A press that closes an open menu, list or popover does only that.
@@ -68,7 +69,8 @@ export function WriteBelow({
       const from = press
       press = null
       // The second click of a double one was meant for what the first one opened this page from.
-      if (e.detail > 1) return
+      clicked ||= e.detail < 2
+      if (!clicked) return
       if (from === null || rowRef.current === null || !onEmptyBelow(e, rowRef.current)) return
       if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > SWEEP) return
       if (!onEmptyLastLine()) write()
