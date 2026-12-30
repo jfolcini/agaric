@@ -769,7 +769,7 @@ test.describe('With a finger @journal @mobile', () => {
     await task.scrollIntoViewIfNeeded()
 
     const at = await centerOf(task, 'the task')
-    const menu = page.getByRole('dialog', { name: 'Block actions' })
+    const menu = page.getByRole('dialog', { name: 'Oil the hinges' })
     await withTouch(page, async (touch) => {
       await touch.start(at.x, at.y)
       await expect(card(page)).toBeVisible()
