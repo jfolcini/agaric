@@ -108,6 +108,9 @@ vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
 const mockedOpenAttachmentLink = vi.mocked(openAttachmentLink)
 
+/** What has the focus: a key a user presses goes there. */
+const focused = (): Element => document.activeElement ?? document.body
+
 beforeEach(() => {
   vi.clearAllMocks()
   mockedWriteText.mockResolvedValue(undefined)
@@ -458,7 +461,7 @@ describe('BlockContextMenu', () => {
     // First item should be focused initially
     expect(items[0]).toHaveFocus()
 
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(items[1]).toHaveFocus()
   })
 
@@ -467,7 +470,7 @@ describe('BlockContextMenu', () => {
 
     const items = screen.getAllByRole('menuitem')
     // First item focused, ArrowUp wraps to last
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
+    fireEvent.keyDown(focused(), { key: 'ArrowUp' })
     expect(items.at(-1)).toHaveFocus()
   })
 
@@ -487,7 +490,7 @@ describe('BlockContextMenu', () => {
   it('End moves focus to last item', () => {
     renderMenu()
 
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'End' })
+    fireEvent.keyDown(focused(), { key: 'End' })
     const items = screen.getAllByRole('menuitem')
     expect(items.at(-1)).toHaveFocus()
   })
@@ -1039,8 +1042,8 @@ describe('BlockContextMenu', () => {
     expect(items[0]).toHaveFocus()
 
     // Past Copy link and Copy as, to the Tasks group's TODO cycle.
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(items[2]).toHaveFocus()
 
     await user.keyboard('{Enter}')
@@ -2742,13 +2745,13 @@ describe('BlockContextMenu opening focus', () => {
   it('ArrowDown then enters at the first row and ArrowUp at the last', () => {
     fireEvent.pointerDown(document.body)
     const { unmount } = renderMenu()
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(screen.getAllByRole('menuitem')[0]).toHaveFocus()
     unmount()
 
     fireEvent.pointerDown(document.body)
     renderMenu()
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
+    fireEvent.keyDown(focused(), { key: 'ArrowUp' })
     expect(screen.getAllByRole('menuitem').at(-1)).toHaveFocus()
   })
 

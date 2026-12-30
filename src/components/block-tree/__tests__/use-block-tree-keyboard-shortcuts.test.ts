@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import type { UseBlockTreeKeyboardShortcutsOptions } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
 import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
 import { t } from '@/lib/i18n'
@@ -137,6 +138,58 @@ beforeEach(() => {
 })
 
 describe('useBlockTreeKeyboardShortcuts', () => {
+  describe('a window over the page', () => {
+    const CTRL = { ctrlKey: true }
+    const SHIFT = { shiftKey: true }
+
+    it.each<
+      [
+        string,
+        KeyboardEventInit,
+        string | null,
+        string[],
+        keyof UseBlockTreeKeyboardShortcutsOptions,
+      ]
+    >([
+      ['Ctrl+A', { key: 'a', ...CTRL }, null, [], 'rawSelectAll'],
+      ['Shift+↓', { key: 'ArrowDown', ...SHIFT }, null, ['BLOCK_1'], 'extendSelection'],
+      ['Ctrl+Enter', { key: 'Enter', ...CTRL }, 'BLOCK_1', [], 'handleToggleTodo'],
+    ])(
+      'keeps %s from the blocks under it',
+      (_name, key, focusedBlockId, selectedBlockIds, action) => {
+        useBlockStore.setState({ focusedBlockId })
+        const options = makeOptions({ focusedBlockId, selectedBlockIds })
+        renderHook(() => useBlockTreeKeyboardShortcuts(options))
+        const { close } = openWindowOverPage()
+        expect(fireEvent.keyDown(document, key)).toBe(true)
+        expect(options[action]).not.toHaveBeenCalled()
+
+        close()
+        fireEvent.keyDown(document, key)
+        expect(options[action]).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('keeps the block cursor and Ctrl+C from them too', () => {
+      const row = document.createElement('li')
+      row.dataset['blockId'] = 'BLOCK_1'
+      document.body.append(row)
+      onTestFinished(() => row.remove())
+      renderHook(() => useBlockTreeKeyboardShortcuts(makeOptions({ focusedBlockId: null })))
+      const { close } = openWindowOverPage()
+      fireEvent.keyDown(document, { key: 'ArrowDown', ctrlKey: true })
+      expect(useBlockStore.getState().selectionFocusId).toBeNull()
+
+      useBlockStore.setState({ selectedBlockIds: ['BLOCK_1'] })
+      expect(fireEvent.keyDown(document, { key: 'c', ctrlKey: true })).toBe(true)
+      useBlockStore.setState({ selectedBlockIds: [] })
+
+      close()
+      fireEvent.keyDown(document, { key: 'ArrowDown', ctrlKey: true })
+      expect(useBlockStore.getState().selectionFocusId).toBe('BLOCK_1')
+    })
+  })
+
   describe('Collapse toggle (Mod+.)', () => {
     it('calls toggleCollapse when Ctrl+. is pressed and block has children', () => {
       const opts = makeOptions()

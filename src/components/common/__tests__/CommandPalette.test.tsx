@@ -658,12 +658,11 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
     recentRow.setAttribute('aria-selected', 'true')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
-    const menu = await screen.findByTestId('palette-action-menu')
     // First action is auto-focused on mount.
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByTestId('palette-action-open'))
     })
-    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByTestId('palette-action-open'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(screen.getByTestId('palette-action-open-new-tab'))
   })
 })

@@ -72,7 +72,7 @@ import { Separator } from '@/components/ui/separator'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
@@ -101,9 +101,6 @@ export type { BlockContextMenuProps } from '@/components/editor/block-context-me
 let keyboardUsedLast = false
 document.addEventListener('keydown', () => (keyboardUsedLast = true), true)
 document.addEventListener('pointerdown', () => (keyboardUsedLast = false), true)
-
-/** The keys that move focus from the menu itself onto its rows. */
-const ENTRY_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 
 /** Translate fn shape used by the pure builders below. */
 type TFn = ReturnType<typeof useTranslation>['t']
@@ -1220,22 +1217,10 @@ export function BlockContextMenu({
   const visibleItems = groups.flat().filter((item) => item.action !== undefined)
 
   // ── Keyboard navigation ──────────────────────────────────────────
-  // `resetKey`: opening a disclosure adds rows below its toggle, so the cursor
-  // keeps its index instead of jumping back to the first row.
+  // The one tab stop is the row that last had the focus.
+  const [focusedIndex, setFocusedIndex] = useState(0)
   const keyboardHints = useKeyboardHints()
-  const {
-    focusedIndex,
-    setFocusedIndex,
-    handleKeyDown: navHandleKeyDown,
-  } = useListKeyboardNavigation({
-    itemCount: visibleItems.length,
-    wrap: true,
-    homeEnd: true,
-    resetKey: blockId,
-  })
   const [openedByKeyboard] = useState(() => keyboardUsedLast)
-  // Until a key moves onto the rows, a pointer-opened menu keeps focus itself.
-  const rowsEntered = useRef(openedByKeyboard)
 
   // ── Focus the menu on mount, and again if the item set changed under focus ──
   // Items are conditional (zoom-in only when `hasChildren`, history only when
@@ -1248,12 +1233,7 @@ export function BlockContextMenu({
     else menuRef.current?.focus()
   }, [visibleItems.length, openedByKeyboard])
 
-  // ── Focus item on focusedIndex change ────────────────────────────
-  useEffect(() => {
-    if (rowsEntered.current) itemRefs.current[focusedIndex]?.focus()
-  }, [focusedIndex])
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     // WAI-ARIA menu pattern: Tab (and Shift+Tab) in an open menu dismisses
     // it rather than moving focus through its roving-tabindex items. Route
     // through the shared close-with-focus so focus returns to the trigger.
@@ -1262,25 +1242,12 @@ export function BlockContextMenu({
       handleCloseWithFocus()
       return
     }
-    if (!rowsEntered.current && ENTRY_KEYS.has(e.key)) {
-      rowsEntered.current = true
-      e.preventDefault()
-      const index = e.key === 'ArrowUp' || e.key === 'End' ? visibleItems.length - 1 : 0
-      setFocusedIndex(index)
-      itemRefs.current[index]?.focus()
-      return
-    }
-    if (navHandleKeyDown(e)) {
-      e.preventDefault()
-    }
+    moveMenuFocus(e)
   }
 
-  // The cursor follows focus, so a key after a click on a row moves on from that row.
   const handleFocus = (e: React.FocusEvent) => {
     const row = itemRefs.current.indexOf(e.target as HTMLButtonElement)
-    if (row === -1) return
-    rowsEntered.current = true
-    setFocusedIndex(row)
+    if (row !== -1) setFocusedIndex(row)
   }
 
   // The per-render roving-focus counter; the extracted
