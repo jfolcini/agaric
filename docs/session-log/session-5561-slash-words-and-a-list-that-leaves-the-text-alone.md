@@ -1,4 +1,4 @@
-# Session 5550 — More words find a slash command, and its list leaves the text alone
+# Session 5561 — More words find a slash command, and its list leaves the text alone
 
 Fourth of five PRs for #8044, the first half of its heading "Slash menu and pickers".
 
