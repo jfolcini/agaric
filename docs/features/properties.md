@@ -99,7 +99,7 @@ Five properties drive recurrence on a task:
 | `repeat-seq` | With a `repeat-count`, how many repeats have happened so far. Set by the app. |
 | `repeat-origin` | Links each occurrence to the first task of its chain. Set by the app. |
 
-Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
+Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, right after it, and the completed one stays in the Completed panel and History.
 A monthly or yearly repeat that began on the 29th, 30th or 31st falls on the last day of a shorter month and goes back to its own day after it: 31 January, 28 February, 31 March. With `.+`, which counts from the day you finish, it doesn't, nor once the first task of the chain is deleted for good.
 The next occurrence carries the task's priority, tags and properties, but not the values the app sets itself, such as `completed_at`.
 

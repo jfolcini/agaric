@@ -829,7 +829,7 @@ function liveSubtree(id: string): Record<string, unknown>[] {
 }
 
 /** The live children of `parentId`, in order. */
-const liveChildren = (parentId: string | null): Record<string, unknown>[] =>
+export const liveChildren = (parentId: string | null): Record<string, unknown>[] =>
   [...blocks.values()]
     .filter((b) => (b['parent_id'] ?? null) === parentId && b['deleted_at'] == null)
     .toSorted(comparePositionThenId)

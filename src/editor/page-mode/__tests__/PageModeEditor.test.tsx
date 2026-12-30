@@ -3563,13 +3563,13 @@ describe('PageModeEditor properties (#5743)', () => {
       )
     })
 
-    // The completion appends the next occurrence under the page (`build_recurrence_sibling_in_tx`).
+    // The completion makes the next occurrence right after the task (`build_recurrence_sibling_in_tx`).
     await waitFor(() => {
       expect(editor.state.doc.childCount).toBe(3)
     })
-    const next = blockIdOf(editor.state.doc.child(2))
+    const next = blockIdOf(editor.state.doc.child(1))
     expect([...ids, pageId]).not.toContain(next)
-    expect(docTexts(editor)).toEqual(['water plants', 'plain', 'water plants'])
+    expect(docTexts(editor)).toEqual(['water plants', 'water plants', 'plain'])
     await waitFor(() => {
       expect(
         container

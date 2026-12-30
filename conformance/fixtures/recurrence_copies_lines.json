@@ -154,7 +154,7 @@
         "id": "B11",
         "page_id": "B1",
         "parent_id": "B2",
-        "position": 5,
+        "position": 6,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -193,7 +193,7 @@
         "id": "B14",
         "page_id": "B1",
         "parent_id": "B2",
-        "position": 6,
+        "position": 5,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "DONE"
@@ -304,26 +304,13 @@
       },
       {
         "block_type": "content",
-        "content": "# Later",
+        "content": "bins",
         "deleted_at": null,
-        "due_date": null,
+        "due_date": "2025-06-23",
         "id": "B23",
         "page_id": "B1",
         "parent_id": "B18",
         "position": 3,
-        "priority": null,
-        "scheduled_date": null,
-        "todo_state": null
-      },
-      {
-        "block_type": "content",
-        "content": "bins",
-        "deleted_at": null,
-        "due_date": "2025-06-23",
-        "id": "B24",
-        "page_id": "B1",
-        "parent_id": "B18",
-        "position": 4,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -333,9 +320,9 @@
         "content": "bins",
         "deleted_at": null,
         "due_date": "2025-06-22",
-        "id": "B25",
+        "id": "B24",
         "page_id": "B1",
-        "parent_id": "B24",
+        "parent_id": "B23",
         "position": 1,
         "priority": null,
         "scheduled_date": null,
@@ -346,9 +333,9 @@
         "content": "to the kerb",
         "deleted_at": null,
         "due_date": null,
-        "id": "B26",
+        "id": "B25",
         "page_id": "B1",
-        "parent_id": "B25",
+        "parent_id": "B24",
         "position": 1,
         "priority": null,
         "scheduled_date": null,
@@ -359,10 +346,23 @@
         "content": "to the kerb",
         "deleted_at": null,
         "due_date": null,
+        "id": "B26",
+        "page_id": "B1",
+        "parent_id": "B23",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "# Later",
+        "deleted_at": null,
+        "due_date": null,
         "id": "B27",
         "page_id": "B1",
-        "parent_id": "B24",
-        "position": 2,
+        "parent_id": "B18",
+        "position": 4,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -536,6 +536,38 @@
           "op_type": "create_block"
         },
         {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
           "key": "listStyle",
           "op_type": "set_property"
         },
@@ -546,38 +578,6 @@
         {
           "key": "since",
           "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "op_type": "set_due_date"
-        },
-        {
-          "key": "repeat",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "op_type": "set_due_date"
-        },
-        {
-          "key": "repeat",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "create_block"
         },
         {
           "op_type": "add_tag"
@@ -667,21 +667,9 @@
       },
       {
         "block_id": "B23",
-        "key": "effort",
-        "value": 3.0,
-        "value_type": "Num"
-      },
-      {
-        "block_id": "B23",
-        "key": "listStyle",
-        "value": "bullet",
+        "key": "repeat",
+        "value": "daily",
         "value_type": "Text"
-      },
-      {
-        "block_id": "B23",
-        "key": "since",
-        "value": "2025-01-02",
-        "value_type": "Date"
       },
       {
         "block_id": "B24",
@@ -690,10 +678,22 @@
         "value_type": "Text"
       },
       {
-        "block_id": "B25",
-        "key": "repeat",
-        "value": "daily",
+        "block_id": "B27",
+        "key": "effort",
+        "value": 3.0,
+        "value_type": "Num"
+      },
+      {
+        "block_id": "B27",
+        "key": "listStyle",
+        "value": "bullet",
         "value_type": "Text"
+      },
+      {
+        "block_id": "B27",
+        "key": "since",
+        "value": "2025-01-02",
+        "value_type": "Date"
       }
     ]
   },
@@ -763,7 +763,7 @@
         "B19#parent_id=B18#page_id=B1#position=1#deleted_at=null",
         "B20#parent_id=B18#page_id=B1#position=2#deleted_at=null",
         "B23#parent_id=B18#page_id=B1#position=3#deleted_at=null",
-        "B24#parent_id=B18#page_id=B1#position=4#deleted_at=null"
+        "B27#parent_id=B18#page_id=B1#position=4#deleted_at=null"
       ],
       "total_count": null
     },
@@ -777,8 +777,8 @@
         "B3#parent_id=B2#page_id=B1#position=2#deleted_at=null",
         "B7#parent_id=B2#page_id=B7#position=3#deleted_at=null",
         "B9#parent_id=B2#page_id=B1#position=4#deleted_at=null",
-        "B11#parent_id=B2#page_id=B1#position=5#deleted_at=null",
-        "B14#parent_id=B2#page_id=B1#position=6#deleted_at=null"
+        "B14#parent_id=B2#page_id=B1#position=5#deleted_at=null",
+        "B11#parent_id=B2#page_id=B1#position=6#deleted_at=null"
       ],
       "total_count": null
     }
@@ -951,7 +951,7 @@
         "state": "DONE"
       },
       "command": "set_todo_state",
-      "comment": "C5, due 2025-06-22, with S6, S3, S4, S5, S11, C1, C3 and C4 copied under it: C1 stays because it holds C3, whose copy is due 2025-06-22, a week after S9.",
+      "comment": "C5, due 2025-06-22, with S6, S3, S4, S5, C1, C3, C4 and S11 copied under it: C1 stays because it holds C3, whose copy is due 2025-06-22, a week after S9.",
       "name": "the_task_is_done",
       "via": "command"
     }

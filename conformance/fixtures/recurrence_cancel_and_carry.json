@@ -58,7 +58,7 @@
         "id": "B3",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 2,
+        "position": 3,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -71,7 +71,7 @@
         "id": "B4",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 3,
+        "position": 5,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -84,7 +84,7 @@
         "id": "B5",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 4,
+        "position": 7,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -97,7 +97,7 @@
         "id": "B6",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 5,
+        "position": 10,
         "priority": "1",
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -162,7 +162,7 @@
         "id": "B11",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 6,
+        "position": 12,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -175,7 +175,7 @@
         "id": "B12",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 7,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -188,7 +188,7 @@
         "id": "B13",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 13,
+        "position": 4,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -201,7 +201,7 @@
         "id": "B14",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 12,
+        "position": 6,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -227,7 +227,7 @@
         "id": "B16",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 9,
+        "position": 11,
         "priority": "1",
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -253,7 +253,7 @@
         "id": "B18",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 11,
+        "position": 13,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -266,7 +266,7 @@
         "id": "B19",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 10,
+        "position": 9,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -837,14 +837,14 @@
       "name": "one_occurrence_each",
       "rows": [
         "B2#parent_id=B1#page_id=B1#position=1#deleted_at=null",
-        "B3#parent_id=B1#page_id=B1#position=2#deleted_at=null",
-        "B4#parent_id=B1#page_id=B1#position=3#deleted_at=null",
-        "B5#parent_id=B1#page_id=B1#position=4#deleted_at=null",
-        "B6#parent_id=B1#page_id=B1#position=5#deleted_at=null",
-        "B11#parent_id=B1#page_id=B1#position=6#deleted_at=null",
-        "B12#parent_id=B1#page_id=B1#position=7#deleted_at=null",
+        "B12#parent_id=B1#page_id=B1#position=2#deleted_at=null",
+        "B3#parent_id=B1#page_id=B1#position=3#deleted_at=null",
+        "B4#parent_id=B1#page_id=B1#position=5#deleted_at=null",
+        "B5#parent_id=B1#page_id=B1#position=7#deleted_at=null",
         "B15#parent_id=B1#page_id=B1#position=8#deleted_at=null",
-        "B19#parent_id=B1#page_id=B1#position=10#deleted_at=null"
+        "B19#parent_id=B1#page_id=B1#position=9#deleted_at=null",
+        "B6#parent_id=B1#page_id=B1#position=10#deleted_at=null",
+        "B11#parent_id=B1#page_id=B1#position=12#deleted_at=null"
       ],
       "total_count": null
     },
@@ -853,7 +853,7 @@
       "error": null,
       "has_more": false,
       "name": "the_occurrence_holds_the_property",
-      "rows": ["B6#parent_id=B1#page_id=B1#position=5#deleted_at=null"],
+      "rows": ["B6#parent_id=B1#page_id=B1#position=10#deleted_at=null"],
       "total_count": null
     }
   ],
@@ -1125,7 +1125,7 @@
         }
       },
       "command": "list_blocks",
-      "comment": "C1, C4 and C7 after S2..S11: C2, C3, C5 and C6 are in the Trash.",
+      "comment": "C1, C4 and C7, each after the task it was made from: C2, C3, C5 and C6 are in the Trash.",
       "name": "one_occurrence_each"
     },
     {

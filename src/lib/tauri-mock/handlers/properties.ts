@@ -38,6 +38,7 @@ import {
   blocksHandlers,
   duplicateRow,
   duplicateSubtree,
+  liveChildren,
   paginateKeyset,
 } from '@/lib/tauri-mock/handlers/blocks'
 import { isTemplateBlock } from '@/lib/tauri-mock/handlers/search'
@@ -650,20 +651,21 @@ function copyLines(original: Record<string, unknown>, nextId: string): void {
 const REPEAT_BOUNDS: ReadonlySet<string> = new Set(['repeat-until', 'repeat-count'])
 
 /**
- * `create_recurrence_sibling`: the next occurrence appended under the
- * original's parent, then its properties in the backend's order
- * (`seed_sibling_todo_and_repeat`, `copy_shifted_dates`, `copy_repeat_bounds`,
- * then what it carries over), then the lines under it.
+ * `create_recurrence_sibling`: the next occurrence right after the original,
+ * then its properties in the backend's order (`seed_sibling_todo_and_repeat`,
+ * `copy_shifted_dates`, `copy_repeat_bounds`, then what it carries over), then
+ * the lines under it.
  * The state is the column alone: a `set_property_in_tx` write stamps nothing.
  * `repeat-seq` advances only beside a `repeat-count` (`copy_repeat_counter`).
  */
 function createOccurrence(next: Occurrence): void {
   const { original } = next
+  const parentId = (original['parent_id'] ?? null) as string | null
   const { id } = blocksHandlers.create_block({
     blockType: original['block_type'],
     content: original['content'] ?? '',
-    parentId: original['parent_id'] ?? null,
-    index: null,
+    parentId,
+    index: liveChildren(parentId).indexOf(original) + 1,
     scope: {
       kind: 'active',
       space_id: (original['space_id'] as string | null) ?? ownerSpaceOf(original),
