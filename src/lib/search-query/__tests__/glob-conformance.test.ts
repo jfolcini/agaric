@@ -85,6 +85,7 @@ describe('PathGlob cross-impl conformance', () => {
       // for an include filter.
       const anyMatch = vectors.rows.some((r) => pageGlobFilterMatches(bad.pattern, r.title, false))
       expect(anyMatch).toBe(false)
+      // The frontend chip refuses what the backend refuses.
       expect(() => prepareGlobs([bad.pattern])).toThrow()
     })
   }

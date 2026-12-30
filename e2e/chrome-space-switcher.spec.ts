@@ -23,7 +23,7 @@ test('with one space, Create another space… opens Settings › Spaces @spaces'
   const panel = page.getByTestId('settings-panel-spaces')
   const work = panel.locator('[data-slot="space-manage-row"]').nth(1)
   await expect(work.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
-  await work.getByRole('button', { name: 'Delete space', exact: true }).click()
+  await work.getByRole('button', { name: 'Delete space Work', exact: true }).click()
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Delete space', exact: true })

@@ -380,12 +380,13 @@ export async function untagBlock(
   block: Pick<BlockRow, 'id' | 'page_id'>,
   tagId: string,
   name: string,
+  done: UiCopy = t('blockContext.untagged', { tag: name }),
 ): Promise<boolean> {
   return movingWrite(
     block,
     async () => ({ refs: unwrap(await commands.removeTag(block.id, tagId)).op_refs }),
     {
-      done: () => t('blockContext.untagged', { tag: name }),
+      done: () => done,
       failed: t('blockContext.untagFailed'),
     },
   )

@@ -51,10 +51,16 @@ export const tags: Record<string, string> = {
   // it is typed in a note, like "#book"), error.
   'taggedItems.title': 'Title',
   // Translators: Switch above a tag's table: it then also lists what carries a tag nested under it
-  // ("book/novel" on the page of "book").
+  // ("book/novel" on the page of "book"). "Nothing matches" is the table's one row when its column
+  // filters leave none.
   'taggedItems.includeNested': 'Include nested tags',
   'taggedItems.alsoTagged': 'Also tagged {{n}}',
   'taggedItems.new': 'New',
+  'taggedItems.noneMatch': 'Nothing matches these filters',
+  // Translators: Menu of a page's row in a tag's table, then the toast of it. {{name}} = tag name,
+  // keep the # before it; {{title}} = the page.
+  'taggedItems.removeTag': 'Remove #{{name}}',
+  'taggedItems.tagRemoved': '#{{name}} is no longer on {{title}}',
   'taggedItems.newPage': 'New page with #{{name}}',
   'taggedItems.pageTagged': '{{title}} was there already and now has #{{name}}',
   'taggedItems.pageHadTag': '{{title}} already has #{{name}}',

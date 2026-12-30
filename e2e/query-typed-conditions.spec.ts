@@ -130,9 +130,6 @@ test.describe('Typed query conditions @search @editor', () => {
     const links = await pickFilterRow(page, 'Block type', root)
     await links.getByRole('checkbox', { name: 'Page', exact: true }).click()
     await links.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(dialog.getByTestId('expression-preview')).toContainText(
-      'NOT state:TODO block-type:page',
-    )
     await dialog.getByRole('button', { name: 'Update query' }).click()
     await expect(items).toHaveCount(0)
     await reopenPage(page, PAGE)

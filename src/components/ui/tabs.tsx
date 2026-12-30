@@ -47,7 +47,7 @@ const tabsTriggerVariants = cva(
         underline:
           '-mb-px justify-center border-b-2 border-transparent px-1 py-2 hover:text-foreground aria-selected:border-tab-indicator aria-selected:font-medium aria-selected:text-foreground forced-colors:not-aria-selected:mb-px forced-colors:not-aria-selected:border-b-0',
         vertical:
-          'w-full justify-start rounded-md px-3 py-1.5 text-left not-aria-selected:hover:bg-accent/50 not-aria-selected:hover:text-accent-foreground aria-selected:bg-accent aria-selected:font-medium aria-selected:text-accent-foreground',
+          'w-full justify-start rounded-md px-3 py-1.5 text-left whitespace-normal not-aria-selected:hover:bg-accent/50 not-aria-selected:hover:text-accent-foreground aria-selected:bg-accent aria-selected:font-medium aria-selected:text-accent-foreground',
       },
     },
     defaultVariants: { variant: 'underline' },

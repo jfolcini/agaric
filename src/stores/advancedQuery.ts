@@ -220,6 +220,8 @@ interface AdvancedQueryState {
   clearFilters: (spaceKey: string) => void
   /** Append a leaf primitive as a child of the group at `path`. */
   addLeaf: (spaceKey: string, path: BuilderPath, primitive: FilterPrimitive) => void
+  /** Put `primitive` in the place of the leaf at `path`, whose NOT stays. */
+  setLeaf: (spaceKey: string, path: BuilderPath, primitive: FilterPrimitive) => void
   /** Append a fresh empty `And` sub-group as a child of the group at `path`. */
   addGroup: (spaceKey: string, path: BuilderPath) => void
   /** Remove the node at `path`. No-op for the root (`[]`) — use `clearBuilder`. */
@@ -230,6 +232,8 @@ interface AdvancedQueryState {
   toggleNegate: (spaceKey: string, path: BuilderPath) => void
   /** Reset the builder to a single empty root `And` group ("match everything"); what comes next is a new query, of no view. */
   clearBuilder: (spaceKey: string) => void
+  /** Start over: no condition, and every control as on a first visit. */
+  startQuery: (spaceKey: string) => void
   /** Set the full-text term for the space (empty string clears it). */
   setFulltext: (spaceKey: string, fulltext: string) => void
   /** Replace the ordered sort keys for the space. */
@@ -404,6 +408,14 @@ export function setGroupOpInTree(
   return updateGroupAt(root, path, (group) => (group.op === op ? group : { ...group, op }))
 }
 
+export function setLeafInTree(
+  root: BuilderGroupNode,
+  path: BuilderPath,
+  primitive: FilterPrimitive,
+): BuilderGroupNode {
+  return updateNodeAt(root, path, (node) => (node.kind === 'leaf' ? { ...node, primitive } : node))
+}
+
 export function toggleNegateInTree(root: BuilderGroupNode, path: BuilderPath): BuilderGroupNode {
   return updateNodeAt(root, path, (node) => ({ ...node, negated: !node.negated }))
 }
@@ -500,6 +512,12 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
       if (next === root) return state
       return { buildersBySpace: { ...state.buildersBySpace, [spaceKey]: next } }
     }),
+  setLeaf: (spaceKey, path, primitive) =>
+    set((state) => {
+      const root = state.buildersBySpace[spaceKey] ?? EMPTY_BUILDER
+      const next = setLeafInTree(root, path, primitive)
+      return { buildersBySpace: { ...state.buildersBySpace, [spaceKey]: next } }
+    }),
   toggleNegate: (spaceKey, path) =>
     set((state) => {
       const root = state.buildersBySpace[spaceKey] ?? EMPTY_BUILDER
@@ -523,6 +541,13 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
           [spaceKey]: EMPTY_BUILDER as BuilderGroupNode,
         },
       }
+    }),
+  startQuery: (spaceKey) =>
+    set((state) => {
+      const { [spaceKey]: _builder, ...buildersBySpace } = state.buildersBySpace
+      const { [spaceKey]: _controls, ...controlsBySpace } = state.controlsBySpace
+      const { [spaceKey]: _view, ...viewBySpace } = state.viewBySpace
+      return { buildersBySpace, controlsBySpace, viewBySpace }
     }),
   setFulltext: (spaceKey, fulltext) =>
     set((state) => {

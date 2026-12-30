@@ -36,10 +36,9 @@ export const properties: Record<string, string> = {
   // A query block in the search syntax (`query-text.ts`): each token it
   // cannot run, joined into the block's error state.
   // Translators: One problem in a query block written in search syntax; problems are joined
-  // with "; ". {{token}} = the filter as typed (e.g. "tag:#work"), {{column}} = its character
-  // position, {{message}} = the reason, e.g. query.text.unknownTag (inserted, so no capital);
-  // {{name}} = the tag name typed.
-  'query.text.problem': '{{token}} (column {{column}}): {{message}}',
+  // with "; ". {{token}} = the filter as typed (e.g. "tag:#work"), {{message}} = the reason, e.g.
+  // query.text.unknownTag (inserted, so no capital); {{name}} = the tag name typed.
+  'query.text.problem': '{{token}}: {{message}}',
   'query.text.unknownTag': "no tag named '{{name}}' in this space",
   'query.text.noThisPage': 'there is no page for this-page to name here',
   'query.text.unknownPage': "no page titled '{{name}}' in this space",
@@ -156,7 +155,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.view.boardHint': 'Group by State or by a choice property to see a board.',
 
   // Translators: Advanced Query board view (Kanban columns of cards). "No value" / "Other values"
-  // are column titles for blocks with no value / a value outside the options. {{column}} = a
+  // are column titles for blocks with no value / a value outside the options; "No value" also heads
+  // that group in a grouped list. {{column}} = a
   // column title; moved / moveFailed are toasts after moving a card. dragInstructions is read
   // by screen readers; its "Move to…" must match the card button text (board.moveTo).
   'advancedQuery.board.noValue': 'No value',
@@ -196,6 +196,10 @@ export const properties: Record<string, string> = {
   'advancedQuery.aggregate.target.property': 'Property',
   'advancedQuery.aggregate.propertyKeyLabel': 'Property to summarize',
 
+  // Translators: Advanced Query, a summary by name: {{op}} = one of the op.* words above, {{name}} =
+  // what it is worked out over, a property's name or a target.* word ("Sum of Cost").
+  'advancedQuery.aggregate.named': '{{op}} of {{name}}',
+
   // Translators: Advanced Query summary chip suffix, after a chip like "Average: 2.5". Keep the
   // math notation "n="; {{n}} = how many numeric values were counted.
   // The contributing NUMERIC count beside a sum/avg/min/max
@@ -210,11 +214,10 @@ export const properties: Record<string, string> = {
   'advancedQuery.aggregate.contributingCount': '(n={{n}})',
 
   // Translators: Advanced Query results. summaryLabel / group.summaryLabel are screen-reader names
-  // of the summary chips and the grouped list; "(none)" heads the group of blocks with no value;
+  // of the summary chips and the grouped list;
   // countLabel sits beside each group heading, {{count}} = blocks in that group.
   'advancedQuery.aggregate.summaryLabel': 'Summary results',
   'advancedQuery.group.summaryLabel': 'Group results',
-  'advancedQuery.group.noneKey': '(none)',
   'advancedQuery.group.countLabel_one': '{{count}} block',
   'advancedQuery.group.countLabel_other': '{{count}} blocks',
 
@@ -260,7 +263,9 @@ export const properties: Record<string, string> = {
   // Translators: Builder buttons. "Remove {{kind}}" is the remove button of a nested group and
   // the screen-reader label of a condition's remove icon. The empty texts show with no
   // conditions: emptyGroup in a group inside the query, the other two in the query itself.
+  // "Clear conditions" takes every condition away and leaves the sort, groups and so on.
   'advancedQuery.builder.addFilter': 'Add filter',
+  'advancedQuery.builder.clear': 'Clear conditions',
   'advancedQuery.builder.addGroup': 'Add group',
   'advancedQuery.builder.removeNode': 'Remove {{kind}}',
   'advancedQuery.builder.emptyGroup': 'No conditions yet: this group changes nothing',
@@ -268,9 +273,10 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.emptyGroupOr': 'No conditions yet: no block matches',
 
   // Translators: Advanced Query view, its "Saved views" menu (named queries saved in this space;
-  // the menu's other texts are pageBrowser.savedViews.*): toasts when saving, renaming or applying
-  // a view fails, and the Rename row with its dialog. {{name}} = the view name; nameIsDate: a name
-  // may not look like a date.
+  // the menu's other texts are pageBrowser.savedViews.*): "New query" empties the form; toasts
+  // when saving, renaming or applying a view fails, and the Rename row with its dialog. {{name}} =
+  // the view name; nameIsDate: a name may not look like a date.
+  'advancedQuery.savedViews.new': 'New query',
   'advancedQuery.savedViews.saveError': 'Could not save the view',
   'advancedQuery.savedViews.nameTaken':
     'A page or view named "{{name}}" already exists in this space',
@@ -320,7 +326,6 @@ export const properties: Record<string, string> = {
   'queryBuilder.propertyKey': 'Property key',
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Value',
-  'queryBuilder.propertyValuePlaceholder': 'e.g. 1, 2025-04-01',
   'queryBuilder.backlinkTarget': 'Target page',
 
   // Translators: Build Query dialog: checkbox to show the results as a table, and the heading of
@@ -331,9 +336,9 @@ export const properties: Record<string, string> = {
   // Translators: Build Query dialog preview: the query read out in plain words. {{expr}} = tag
   // names typed, {{key}} / {{value}} = property key / value, {{target}} = a page ID, {{op}} = one
   // of the readable.op.* phrases below (inserted mid-sentence, lowercase).
-  'queryBuilder.readable.tag': 'Pages tagged with {{expr}}',
-  'queryBuilder.readable.propertyKeyOnly': 'Pages with property "{{key}}" set to anything',
-  'queryBuilder.readable.propertyKeyValue': 'Pages where property "{{key}}" {{op}} "{{value}}"',
+  'queryBuilder.readable.tag': 'Blocks tagged with {{expr}}',
+  'queryBuilder.readable.propertyKeyOnly': 'Blocks with property "{{key}}" set to anything',
+  'queryBuilder.readable.propertyKeyValue': 'Blocks where property "{{key}}" {{op}} "{{value}}"',
   'queryBuilder.readable.backlinks': 'Blocks that link to {{target}}',
   'queryBuilder.readable.table': 'Display as a table.',
   'queryBuilder.readable.op.eq': 'is',

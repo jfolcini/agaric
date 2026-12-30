@@ -171,7 +171,7 @@ describe('classify / parse', () => {
     if (bare?.kind === 'invalid') expect(bare.error).toContain('#')
   })
 
-  it('flags malformed glob as invalid, with the reason alone', () => {
+  it('flags malformed glob as invalid with the reason', () => {
     const ast = parse('path:[unclosed')
     expect(ast.filters).toHaveLength(1)
     const tok = ast.filters[0]
@@ -471,14 +471,15 @@ describe('classify / parse', () => {
     // guards. These two have in-range month AND day, so the ONLY thing that
     // rejects them is the `Date.UTC` calendar roundtrip (Feb has no 30th;
     // April has no 31st). Pins that branch, which was otherwise uncovered.
-    const errorOf = (query: string) => {
-      const tok = parse(query).filters[0]
-      return tok?.kind === 'invalid' ? tok.error : undefined
+    for (const [query, error] of [
+      ['due:2026-02-30', t('searchQuery.unknownDate', { value: '2026-02-30' })],
+      [
+        'scheduled:>=2026-04-31',
+        t('searchQuery.dateExpectedAfterOperator', { op: '>=', rest: '2026-04-31' }),
+      ],
+    ] as const) {
+      expect(parse(query).filters).toMatchObject([{ kind: 'invalid', error }])
     }
-    expect(errorOf('due:2026-02-30')).toBe(t('searchQuery.unknownDate', { value: '2026-02-30' }))
-    expect(errorOf('scheduled:>=2026-04-31')).toBe(
-      t('searchQuery.dateExpectedAfterOperator', { op: '>=', rest: '2026-04-31' }),
-    )
   })
 
   it.each([

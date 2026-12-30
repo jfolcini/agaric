@@ -86,7 +86,7 @@ describe('SpaceDeleteButton', () => {
         onRefresh={() => {}}
       />,
     )
-    const btn = screen.getByRole('button', { name: t('space.deleteSpaceLabel') })
+    const btn = screen.getByRole('button', { name: 'Delete space Personal' })
     expect(btn).not.toBeDisabled()
   })
 
@@ -100,7 +100,7 @@ describe('SpaceDeleteButton', () => {
         onRefresh={() => {}}
       />,
     )
-    expect(screen.getByRole('button', { name: t('space.deleteSpaceLabel') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete space Personal' })).toBeDisabled()
   })
 
   it('button is disabled when isLastSpace=true (regardless of emptiness)', () => {
@@ -113,7 +113,7 @@ describe('SpaceDeleteButton', () => {
         onRefresh={() => {}}
       />,
     )
-    expect(screen.getByRole('button', { name: t('space.deleteSpaceLabel') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete space Personal' })).toBeDisabled()
   })
 
   it('button is disabled when emptiness=null (probe in flight or failed)', () => {
@@ -126,7 +126,7 @@ describe('SpaceDeleteButton', () => {
         onRefresh={() => {}}
       />,
     )
-    expect(screen.getByRole('button', { name: t('space.deleteSpaceLabel') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete space Personal' })).toBeDisabled()
   })
 
   it.each([
@@ -221,7 +221,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
     expect(
       await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' })),
     ).toBeInTheDocument()
@@ -257,7 +257,7 @@ describe('SpaceDeleteButton', () => {
         />,
       )
 
-      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+      await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
 
       expect(await screen.findByRole('alertdialog')).toHaveTextContent(
         t('space.deleteConfirmTrashDescription', { count: trashed }),
@@ -277,7 +277,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
 
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent(t('space.deleteConfirmDescription'))
@@ -307,7 +307,7 @@ describe('SpaceDeleteButton', () => {
         />,
       )
 
-      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+      await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
 
       expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(text)
     },
@@ -332,7 +332,7 @@ describe('SpaceDeleteButton', () => {
         />,
       )
 
-      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+      await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
 
       await waitFor(() => {
         expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.deleteFailed'))
@@ -365,7 +365,7 @@ describe('SpaceDeleteButton', () => {
     const { rerender } = render(button('SPACE_2'))
     rerender(button('SPACE_1'))
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       t('space.deleteConfirmTrashDescription', { count: 3 }),
@@ -385,7 +385,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
     await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => {
@@ -416,7 +416,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -445,7 +445,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
 
     await user.click(screen.getByRole('button', { name: t('dialog.cancel') }))
@@ -474,7 +474,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
     await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
 
@@ -514,7 +514,7 @@ describe('SpaceDeleteButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(screen.getByRole('button', { name: 'Delete space Personal' }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
 
     const confirm = screen.getByRole('button', { name: t('space.deleteSpaceLabel') })

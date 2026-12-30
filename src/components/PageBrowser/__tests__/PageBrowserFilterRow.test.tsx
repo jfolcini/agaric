@@ -69,6 +69,11 @@ describe('pageFilterSummary', () => {
     ['HasNoInboundLinks', { type: 'HasNoInboundLinks' }, 'No incoming links'],
     ['Tag', { type: 'Tag', tag: 'urgent' }, 'tag: urgent'],
     ['Priority', { type: 'Priority', values: ['A'], is_null: false, exclude: false }, 'priority A'],
+    [
+      'Priority exclude=true, or none',
+      { type: 'Priority', values: ['A'], is_null: true, exclude: true },
+      'priority not: A, none',
+    ],
     ['Space', { type: 'Space', space_id: 's-1' }, 'this space'],
     // PathGlob — both exclude values (the path-exclude toggle ships, so the
     // Pages popover emits exclude=true too).
@@ -100,12 +105,12 @@ describe('pageFilterSummary', () => {
     [
       'HasProperty Exists',
       { type: 'HasProperty', key: 'status', predicate: { type: 'Exists' } },
-      'has: status',
+      'has: Status',
     ],
     [
       'HasProperty NotExists',
       { type: 'HasProperty', key: 'status', predicate: { type: 'NotExists' } },
-      'no: status',
+      'no: Status',
     ],
     [
       'HasProperty Eq (Text)',
@@ -114,7 +119,7 @@ describe('pageFilterSummary', () => {
         key: 'status',
         predicate: { type: 'Eq', value: { type: 'Text', value: 'done' } },
       },
-      'status = done',
+      'Status = done',
     ],
     [
       'HasProperty Eq (Ref)',
@@ -123,7 +128,7 @@ describe('pageFilterSummary', () => {
         key: 'space',
         predicate: { type: 'Eq', value: { type: 'Ref', value: 'SPACE_1' } },
       },
-      'space = SPACE_1',
+      'Space = SPACE_1',
     ],
     [
       'HasProperty Ne (Text)',
@@ -132,7 +137,7 @@ describe('pageFilterSummary', () => {
         key: 'status',
         predicate: { type: 'Ne', value: { type: 'Text', value: 'done' } },
       },
-      'status ≠ done',
+      'Status ≠ done',
     ],
     // #4553 Phase 1 (review) — the six operators the advanced surface made
     // emittable. These all used to fall into the renderer's `default` arm and
@@ -147,7 +152,7 @@ describe('pageFilterSummary', () => {
         key: 'estimate',
         predicate: { type: 'Lt', value: { type: 'Num', value: 3 } },
       },
-      'estimate < 3',
+      'Estimate < 3',
     ],
     [
       'HasProperty Lte (Num)',
@@ -156,7 +161,7 @@ describe('pageFilterSummary', () => {
         key: 'estimate',
         predicate: { type: 'Lte', value: { type: 'Num', value: 3 } },
       },
-      'estimate ≤ 3',
+      'Estimate ≤ 3',
     ],
     [
       'HasProperty Gt (Num)',
@@ -165,7 +170,7 @@ describe('pageFilterSummary', () => {
         key: 'estimate',
         predicate: { type: 'Gt', value: { type: 'Num', value: 3 } },
       },
-      'estimate > 3',
+      'Estimate > 3',
     ],
     [
       'HasProperty Gte (Num)',
@@ -174,7 +179,7 @@ describe('pageFilterSummary', () => {
         key: 'estimate',
         predicate: { type: 'Gte', value: { type: 'Num', value: 3 } },
       },
-      'estimate ≥ 3',
+      'Estimate ≥ 3',
     ],
     [
       'HasProperty Lte (Date)',
@@ -183,7 +188,7 @@ describe('pageFilterSummary', () => {
         key: 'deadline',
         predicate: { type: 'Lte', value: { type: 'Date', value: '2026-03-01' } },
       },
-      'deadline ≤ 2026-03-01',
+      'Deadline ≤ 2026-03-01',
     ],
     [
       'HasProperty Contains (Text)',
@@ -192,7 +197,7 @@ describe('pageFilterSummary', () => {
         key: 'status',
         predicate: { type: 'Contains', value: { type: 'Text', value: 'ship' } },
       },
-      'status contains ship',
+      'Status contains ship',
     ],
     [
       'HasProperty StartsWith (Text)',
@@ -201,7 +206,7 @@ describe('pageFilterSummary', () => {
         key: 'status',
         predicate: { type: 'StartsWith', value: { type: 'Text', value: 'ship' } },
       },
-      'status starts with ship',
+      'Status starts with ship',
     ],
     // LastEdited — Range, every Rolling bucket, OlderThan.
     [
@@ -240,7 +245,7 @@ describe('pageFilterSummary', () => {
           to: { type: 'Date', value: '2026-01-31' },
         },
       },
-      'start = 2026-01-01..2026-01-31',
+      'Start = 2026-01-01..2026-01-31',
     ],
     // Advanced facet summaries.
     [
@@ -319,10 +324,10 @@ describe('pageFilterSummary', () => {
       predicate: { type: 'Eq', value: { type: 'Ref', value: 'PAGE_A' } },
     }
     const refResolver = (id: string): string => (id === 'PAGE_A' ? 'Roadmap' : id)
-    expect(pageFilterSummary(filter, t, undefined, refResolver)).toBe('owner = Roadmap')
+    expect(pageFilterSummary(filter, t, undefined, refResolver)).toBe('Owner = Roadmap')
     // The resolver is the REF one, not the tag one: passing only a tagResolver
     // must not reach the property operand.
-    expect(pageFilterSummary(filter, t, () => 'WRONG')).toBe('owner = PAGE_A')
+    expect(pageFilterSummary(filter, t, () => 'WRONG')).toBe('Owner = PAGE_A')
   })
 
   // A Text operand that happens to look like an id is NOT a Ref and must not be
@@ -333,7 +338,7 @@ describe('pageFilterSummary', () => {
       key: 'owner',
       predicate: { type: 'Eq', value: { type: 'Text', value: 'PAGE_A' } },
     }
-    expect(pageFilterSummary(filter, t, undefined, () => 'Roadmap')).toBe('owner = PAGE_A')
+    expect(pageFilterSummary(filter, t, undefined, () => 'Roadmap')).toBe('Owner = PAGE_A')
   })
 })
 
@@ -374,8 +379,8 @@ describe('HasProperty chip renderer — exhaustive over ALL_PROPERTY_OPS', () =>
       ).toBeUndefined()
       // And it must actually SAY something: an unmapped operator that fell
       // through to an empty/undefined glyph would still be "distinct".
-      expect(label).toContain('status')
-      expect(label.trim()).not.toBe('status')
+      expect(label).toContain('Status')
+      expect(label.trim()).not.toBe('Status')
       expect(label).not.toContain('undefined')
       seen.set(label, op)
     }

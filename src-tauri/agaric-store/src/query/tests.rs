@@ -1004,6 +1004,33 @@ async fn fulltext_only_returns_matching_set_in_space() {
     );
 }
 
+/// The text of a query block names the word it looks for, so without the guard
+/// each block with a query for "alpha" would be among its own results.
+#[tokio::test]
+async fn a_query_block_is_no_full_text_result() {
+    let (pool, _d) = test_pool().await;
+    seed_ft(&pool).await;
+    for (id, content) in [
+        (F1, "{{query alpha}}"),
+        (F2, "the alpha of {{query}} blocks"),
+    ] {
+        sqlx::query("UPDATE blocks SET content = ? WHERE id = ?")
+            .bind(content)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    rebuild_fts_index(&pool).await.unwrap();
+    let resp = compile_and_run(&pool, ft_req("alpha")).await.unwrap();
+    assert_eq!(ids(&resp), set(&[F2, F3]));
+    assert_eq!(resp.total_count, Some(2));
+    // Listed by what it is, not by its words, it is a block as any other.
+    let mut listed = ft_req("alpha");
+    listed.fulltext = None;
+    assert!(ids(&compile_and_run(&pool, listed).await.unwrap()).contains(F1));
+}
+
 #[tokio::test]
 async fn fulltext_plus_structural_filter_intersects() {
     let (pool, _d) = test_pool().await;
@@ -1485,12 +1512,9 @@ async fn group_by_state_counts_with_none_bucket() {
     assert_eq!(resp.total_count, Some(3));
     assert!(!resp.has_more);
 
-    // Buckets are ordered by descending count.
-    let order: Vec<i64> = resp.groups.iter().map(|g| g.count).collect();
-    assert!(
-        order.windows(2).all(|w| w[0] >= w[1]),
-        "groups must be count-descending, got {order:?}"
-    );
+    // Buckets are ordered by descending count, the one without a value last.
+    let order: Vec<&str> = resp.groups.iter().map(|g| g.key.as_str()).collect();
+    assert_eq!(order, ["TODO", "DONE", "none"]);
 }
 
 #[tokio::test]
@@ -2732,6 +2756,30 @@ async fn groups_sort_by_a_summary_with_no_value_last_either_way() {
             desc,
         });
         assert_eq!(paged_group_keys(&pool, request.clone()).await, keys);
+    }
+}
+
+/// The group without a value is no group of its own rank: it holds the most
+/// blocks here, and still comes last, on whichever page that is.
+#[tokio::test]
+async fn the_group_without_a_value_is_last_though_it_is_the_largest() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let mut request = group_req(default_filter(), GroupKey::State);
+    let resp = compile_and_run(&pool, request.clone()).await.unwrap();
+    let largest = resp.groups.iter().max_by_key(|group| group.count).unwrap();
+    assert_eq!(
+        largest.key, "none",
+        "the fixture needs the group to win by count"
+    );
+    for desc in [None, Some(true), Some(false)] {
+        request.group_by.as_mut().unwrap().sort = desc.map(|desc| GroupSort {
+            aggregate: None,
+            desc,
+        });
+        let keys = paged_group_keys(&pool, request.clone()).await;
+        assert_eq!(keys.len(), resp.groups.len(), "{desc:?}: {keys:?}");
+        assert_eq!(keys.last().unwrap(), "none", "{desc:?}: {keys:?}");
     }
 }
 

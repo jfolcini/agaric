@@ -327,17 +327,17 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     await setAreaOnTemplatePage(page)
 
     // exists → only the template page.
-    await addPropertyFilter(page, 'area', 'exists')
+    await addPropertyFilter(page, 'Area', 'exists')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
     await page.getByRole('button', { name: /^Remove filter has:/ }).click()
 
     // is value (area = work) → still only the template page.
-    await addPropertyFilter(page, 'area', 'is', 'work')
+    await addPropertyFilter(page, 'Area', 'is', 'work')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
     await page.getByRole('button', { name: /^Remove filter/ }).click()
 
     // is-not (area ≠ work) → the other five pages (absent counts as ≠).
-    await addPropertyFilter(page, 'area', 'is not', 'work')
+    await addPropertyFilter(page, 'Area', 'is not', 'work')
     await expect.poll(() => visibleTitles(page)).not.toContain('Meeting Notes Template')
     const titles = await visibleTitles(page)
     expect(titles).toContain('Projects')
@@ -354,7 +354,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     await expect.poll(() => visibleTitles(page)).toContain('Meeting Notes Template')
 
     // doesn't-exist → the five pages without the key.
-    await addPropertyFilter(page, 'area', "doesn't exist")
+    await addPropertyFilter(page, 'Area', "doesn't exist")
     await expect.poll(() => visibleTitles(page)).not.toContain('Meeting Notes Template')
     await expect(countChip(page)).toHaveText('5 matching pages')
   })
@@ -416,7 +416,7 @@ test.describe('compound filters (AND-compose / widen / soft-cap) @pages', () => 
     await setAreaOnTemplatePage(page)
     await addBooleanFacet(page, 'No links in or out') // 4 orphan pages
     await addPathFilter(page, 'Meet', true) // drop the two meeting pages → 2
-    await addPropertyFilter(page, 'area', "doesn't exist") // template page already gone
+    await addPropertyFilter(page, 'Area', "doesn't exist") // template page already gone
     // Orphan ∧ not-Meet → Projects + the daily page; both lack `area`.
     // `toContain('Projects')` would hold before any chip is applied (Projects
     // is a seed page, an orphan, AND in the final set) and pins nothing;
@@ -862,7 +862,7 @@ test.describe('CRUD + grooming @pages', () => {
     // "only appears if it matches" rule we instead create under the OPPOSITE
     // filter: filter to "has area", which the new page won't have.
     await page.getByRole('button', { name: 'Remove filter No links in or out' }).click()
-    await addPropertyFilter(page, 'area', 'exists')
+    await addPropertyFilter(page, 'Area', 'exists')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
 
     await createPageFromPagesView(page, 'No Template Page')

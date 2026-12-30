@@ -95,6 +95,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
+    // Tab indents, and F6 goes to the next part of the window.
+    id: 'focusToolbar',
+    keys: 'Alt + F10',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.focusToolbar',
+    condition: 'keyboard.condition.inEditor',
+  },
+  {
     id: 'deleteBlock',
     keys: 'Backspace',
     category: 'keyboard.category.editing',

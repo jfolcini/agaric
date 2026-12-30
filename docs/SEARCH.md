@@ -34,6 +34,7 @@ The palette has no filter chips and no toggles.
   A row of Settings is one of the three when no more than two others match, and opens Settings at that row: `backup` finds *Settings › Daily snapshot*.
   A page or tag named exactly as you typed comes before them, so `Enter` opens the page, or lists what has the tag.
   Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
+- **Saved views**: a saved view of [Advanced query](features/query.md) is found by its name, below the commands, and `Enter` opens it.
 - **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`, `25.12.`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches. Among those alike, the pages you opened recently come first.
   The letters that match are marked in the title.

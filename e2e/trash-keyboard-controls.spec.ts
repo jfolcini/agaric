@@ -40,7 +40,7 @@ test.describe('Space presses the focused control in the Trash view @pages', () =
 
   test('Space on a row’s Restore restores that item and selects no row', async ({ page }) => {
     const row = page.getByTestId('trash-item').filter({ hasText: 'Trashed two' })
-    await row.getByRole('button', { name: 'Restore', exact: true }).focus()
+    await row.getByRole('button', { name: 'Restore Trashed two', exact: true }).focus()
     await page.keyboard.press('Space')
     await expect(page.getByTestId('trash-item')).toHaveCount(1)
     await expect(page.getByTestId('trash-item').filter({ hasText: 'Trashed two' })).toHaveCount(0)

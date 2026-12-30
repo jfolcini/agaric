@@ -37,9 +37,10 @@ async function pickTag(user: User, name: string): Promise<void> {
   await user.click(await screen.findByRole('option', { name }))
 }
 
-async function pickKey(user: User, key: string): Promise<void> {
-  await screen.findByRole('option', { name: key })
-  await user.selectOptions(screen.getByLabelText(/property key/i), key)
+/** Pick a property by the name the app shows for it. */
+async function pickKey(user: User, name: string): Promise<void> {
+  await screen.findByRole('option', { name })
+  await user.selectOptions(screen.getByLabelText(/property key/i), name)
 }
 
 describe('QueryBuilderModal', () => {
@@ -47,6 +48,12 @@ describe('QueryBuilderModal', () => {
     open: true,
     onOpenChange: vi.fn(),
     onSave: vi.fn(),
+  }
+
+  /** The text *Insert query* or *Update query* writes now. */
+  async function savedText(user: User): Promise<string | undefined> {
+    await user.click(screen.getByRole('button', { name: /(insert|update) query/i }))
+    return defaultProps.onSave.mock.lastCall?.[0]
   }
 
   beforeEach(() => {
@@ -233,8 +240,7 @@ describe('QueryBuilderModal', () => {
 
     await pickTag(user, 'work')
 
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('#[TAG_work]')
+    expect(await savedText(user)).toBe('#[TAG_work]')
   })
 
   // By name, `expr:art` would list what is tagged `article` too.
@@ -244,7 +250,7 @@ describe('QueryBuilderModal', () => {
     render(<QueryBuilderModal {...defaultProps} onSave={onSave} />)
 
     await pickTag(user, 'deep work')
-    expect(screen.getByTestId('readable-preview')).toHaveTextContent('Pages tagged with deep work')
+    expect(screen.getByTestId('readable-preview')).toHaveTextContent('Blocks tagged with deep work')
     await user.click(screen.getByRole('button', { name: /insert query/i }))
 
     expect(onSave.mock.calls).toEqual([['#[TAG_deep work]']])
@@ -256,17 +262,33 @@ describe('QueryBuilderModal', () => {
 
     await user.click(screen.getByRole('radio', { name: /^Property$/i }))
 
-    await pickKey(user, 'priority')
-    await user.type(screen.getByLabelText(/^value$/i), '1')
+    await pickKey(user, 'Status')
+    await user.type(screen.getByLabelText(/^value$/i), 'open')
 
     // Default operator is eq, which is omitted
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('type:property key:priority value:1')
+    expect(await savedText(user)).toBe('type:property key:status value:open')
 
     // Change operator to neq via the native <select> (mocked from Radix Select)
     await user.selectOptions(screen.getByRole('combobox', { name: /operator/i }), 'neq')
 
-    expect(preview).toHaveTextContent('type:property key:priority value:1 operator:neq')
+    expect(await savedText(user)).toBe('type:property key:status value:open operator:neq')
+  })
+
+  // The older text ends a value at its first space, and compares text as text.
+  it('keeps a value of several words, and compares a number as one', async () => {
+    const user = userEvent.setup()
+    render(<QueryBuilderModal {...defaultProps} />)
+
+    await user.click(screen.getByRole('radio', { name: /^Property$/i }))
+    await pickKey(user, 'Status')
+    await user.type(screen.getByLabelText(/^value$/i), 'in progress')
+    expect(await savedText(user)).toBe('prop:status="in progress"')
+
+    await pickKey(user, 'Effort')
+    expect(screen.getByLabelText(/^value$/i)).toHaveDisplayValue('')
+    await user.type(screen.getByLabelText(/^value$/i), '5')
+    await user.selectOptions(screen.getByRole('combobox', { name: /operator/i }), 'gte')
+    expect(await savedText(user)).toBe('prop:effort>=5')
   })
 
   it("generates backlinks expression from the picked page's id", async () => {
@@ -276,9 +298,8 @@ describe('QueryBuilderModal', () => {
     await user.click(screen.getByRole('radio', { name: /^Incoming links$/i }))
     await user.click(await screen.findByRole('button', { name: 'Roadmap' }))
 
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent(`type:backlinks target:${ROADMAP_ID}`)
     expect(await axe(container)).toHaveNoViolations()
+    expect(await savedText(user)).toBe(`type:backlinks target:${ROADMAP_ID}`)
   })
 
   it('appends table:true when checkbox checked', async () => {
@@ -288,8 +309,7 @@ describe('QueryBuilderModal', () => {
     await pickTag(user, 'work')
     await user.click(screen.getByLabelText(/show results as table/i))
 
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('#[TAG_work] table:true')
+    expect(await savedText(user)).toBe('#[TAG_work] table:true')
   })
 
   // The "show as table" toggle is the shared Radix Checkbox primitive,
@@ -311,16 +331,15 @@ describe('QueryBuilderModal', () => {
       const checkbox = screen.getByRole('checkbox', { name: /show results as table/i })
       expect(checkbox).toHaveAttribute('aria-checked', 'false')
 
-      // Drive a tag query so the preview reflects the flag.
       await pickTag(user, 'work')
 
       await user.click(checkbox)
       expect(checkbox).toHaveAttribute('aria-checked', 'true')
-      expect(screen.getByTestId('expression-preview')).toHaveTextContent('table:true')
+      expect(await savedText(user)).toBe('#[TAG_work] table:true')
 
       await user.click(checkbox)
       expect(checkbox).toHaveAttribute('aria-checked', 'false')
-      expect(screen.getByTestId('expression-preview')).not.toHaveTextContent('table:true')
+      expect(await savedText(user)).toBe('#[TAG_work]')
     })
 
     it('has no a11y violations with the toggle checked', async () => {
@@ -363,12 +382,10 @@ describe('QueryBuilderModal', () => {
       'aria-checked',
       'true',
     )
-
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('type:tag expr:work')
+    expect(await savedText(userEvent.setup())).toBe('type:tag expr:work')
   })
 
-  it('parses initialExpression to populate form (property with operator)', () => {
+  it('parses initialExpression to populate form (property with operator)', async () => {
     render(
       <QueryBuilderModal
         {...defaultProps}
@@ -382,27 +399,12 @@ describe('QueryBuilderModal', () => {
     )
     expect(screen.getByLabelText(/property key/i)).toHaveValue('priority')
     expect(screen.getByLabelText(/^value$/i)).toHaveValue('1')
-
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('type:property key:priority value:1 operator:neq')
+    expect(await savedText(userEvent.setup())).toBe(
+      'type:property key:priority value:1 operator:neq',
+    )
   })
 
-  it('shows expression preview with generated syntax', async () => {
-    const user = userEvent.setup()
-    render(<QueryBuilderModal {...defaultProps} />)
-
-    // Preview should not be visible when expression is empty
-    expect(screen.queryByTestId('expression-preview')).not.toBeInTheDocument()
-
-    await pickTag(user, 'project')
-
-    // Preview should appear once a tag is picked
-    const preview = screen.getByTestId('expression-preview')
-    expect(preview).toBeInTheDocument()
-    expect(preview).toHaveTextContent('#[TAG_project]')
-  })
-
-  it('parses initialExpression to populate form (backlinks, shown by title)', () => {
+  it('parses initialExpression to populate form (backlinks, shown by title)', async () => {
     render(
       <QueryBuilderModal
         {...defaultProps}
@@ -416,9 +418,7 @@ describe('QueryBuilderModal', () => {
     )
     expect(screen.getByTestId('page-ref-selected')).toHaveTextContent('Selected: Roadmap')
     expect(screen.getByTestId('readable-preview')).toHaveTextContent('Blocks that link to Roadmap')
-    expect(screen.getByTestId('expression-preview')).toHaveTextContent(
-      `type:backlinks target:${ROADMAP_ID}`,
-    )
+    expect(await savedText(userEvent.setup())).toBe(`type:backlinks target:${ROADMAP_ID}`)
   })
 
   it('names a journal page in the date format of the user, in the picker and in the sentence', () => {
@@ -491,7 +491,7 @@ describe('QueryBuilderModal', () => {
     await pickTag(user, 'project')
 
     const readable = screen.getByTestId('readable-preview')
-    expect(readable).toHaveTextContent('Pages tagged with project')
+    expect(readable).toHaveTextContent('Blocks tagged with project')
   })
 
   it('renders plain-English readable preview for property query with operator', async () => {
@@ -499,12 +499,12 @@ describe('QueryBuilderModal', () => {
     render(<QueryBuilderModal {...defaultProps} />)
 
     await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-    await pickKey(user, 'priority')
-    await user.type(screen.getByLabelText(/^value$/i), 'high')
+    await pickKey(user, 'Effort')
+    await user.type(screen.getByLabelText(/^value$/i), '5')
     await user.selectOptions(screen.getByRole('combobox', { name: /operator/i }), 'lte')
 
     const readable = screen.getByTestId('readable-preview')
-    expect(readable).toHaveTextContent('Pages where property "priority" is at most "high"')
+    expect(readable).toHaveTextContent('Blocks where property "Effort" is at most "5"')
   })
 
   it('renders plain-English readable preview for backlinks query', async () => {
@@ -569,7 +569,7 @@ describe('QueryBuilderModal', () => {
     render(<QueryBuilderModal {...defaultProps} />)
 
     await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-    await screen.findByRole('option', { name: 'effort' })
+    await screen.findByRole('option', { name: 'Effort' })
 
     const keys = screen.getByLabelText(/property key/i) as HTMLSelectElement
     expect([...keys.options].map((o) => o.value).filter((v) => v !== '')).toEqual([
@@ -654,7 +654,7 @@ describe('QueryBuilderModal', () => {
       primitive: { type: 'Priority' as const, values: ['1'], is_null: false, exclude: false },
     }
 
-    it('saves an And of search tokens as text, and previews it', async () => {
+    it('saves an And of search tokens as text', async () => {
       const user = userEvent.setup()
       const onSave = vi.fn()
       const payload = encodeInlineQueryPayload({
@@ -665,7 +665,6 @@ describe('QueryBuilderModal', () => {
       render(<QueryBuilderModal {...defaultProps} onSave={onSave} initialExpression={payload} />)
 
       const text = `state:TODO #[${TAG}] table:true columns:owner`
-      expect(screen.getByTestId('expression-preview')).toHaveTextContent(text)
       await user.click(screen.getByRole('button', { name: /update query/i }))
       expect(onSave).toHaveBeenCalledWith(text)
     })
@@ -681,7 +680,6 @@ describe('QueryBuilderModal', () => {
       render(<QueryBuilderModal {...defaultProps} onSave={onSave} initialExpression={payload} />)
 
       const text = `state:TODO (#[${TAG}] OR priority:1)`
-      expect(screen.getByTestId('expression-preview')).toHaveTextContent(text)
       await user.click(screen.getByRole('button', { name: /update query/i }))
       expect(onSave).toHaveBeenCalledWith(text)
     })
@@ -706,7 +704,6 @@ describe('QueryBuilderModal', () => {
       render(<QueryBuilderModal {...defaultProps} onSave={onSave} initialExpression={payload} />)
 
       expect(screen.getByText(/can't be written as text/i)).toBeInTheDocument()
-      expect(screen.queryByTestId('expression-preview')).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: /update query/i }))
       const saved = onSave.mock.calls[0]?.[0] as string
       expect(decodeInlineQueryPayload(saved)?.filter).toEqual(filter)
@@ -794,18 +791,30 @@ describe('QueryBuilderModal', () => {
     })
 
     it.each([
-      'state:TODO due:today',
-      'state:TODO due:tomorrow',
-      'prop:finished=today',
-      'links-to:this-page',
-      'prop:client=this-page',
-    ])('does not open %s, which it cannot hold, and cannot overwrite it', async (text) => {
+      ['state:TODO due:today', 'state: TODO', 'due: today'],
+      ['links-to:this-page', 'links to This page'],
+      ['prop:client=this-page', 'Client = This page'],
+    ])('opens %s in the form, and saves the same words', async (text, ...conditions) => {
+      const user = userEvent.setup()
       render(<QueryBuilderModal {...defaultProps} initialExpression={text} />)
 
-      expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
-      expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /update query/i })).toBeDisabled()
+      await screen.findByTestId('advanced-filter-count')
+      for (const condition of conditions) {
+        expect(await screen.findByRole('group', { name: condition })).toBeInTheDocument()
+      }
+      expect(await savedText(user)).toBe(text)
     })
+
+    it.each(['prop:finished=today', 'state:TODO due:tomorrow'])(
+      'does not open %s, which it cannot hold, and cannot overwrite it',
+      async (text) => {
+        render(<QueryBuilderModal {...defaultProps} initialExpression={text} />)
+
+        expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
+        expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /update query/i })).toBeDisabled()
+      },
+    )
   })
 
   describe('the column list a table query names (#6544)', () => {

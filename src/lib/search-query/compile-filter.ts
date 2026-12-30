@@ -97,9 +97,15 @@ export function pageNameOf(token: FilterToken): string | null {
   return token.value === THIS_PAGE ? '' : pageRef(token.value)
 }
 
-/** `resolve_date_filter` + `meta_date_to_primitive` (Rust): a date token as search runs it on `today`. */
-function datePredicate(value: DateFilterValue, today: Date): DatePredicate | null {
-  if (value.kind === 'named') return resolveNamedDate(value.name, today)
+/**
+ * `resolve_date_filter` + `meta_date_to_primitive` (Rust): a date token as search runs it on `today`,
+ * or, with no day, a word such as `this-week` left as itself (`withRelativeRead`).
+ */
+function datePredicate(value: DateFilterValue, today: Date | null): DatePredicate | null {
+  if (value.kind === 'named') {
+    if (value.name === 'none') return { type: 'IsNull' }
+    return today ? resolveNamedDate(value.name, today) : { type: 'On', date: value.name }
+  }
   if (value.kind === 'range') return { type: 'Between', from: value.from, to: value.to }
   const { date } = value
   switch (value.op) {
@@ -174,14 +180,14 @@ const PROP_OPS = {
 /** The predicate of `token` read as a `prop:`, or `null` when nothing can match it: a page no title holds, an empty range. */
 function propertyPredicate(
   token: PropToken,
-  today: Date,
+  today: Date | null,
   pages: PageIds,
 ): PropertyPredicate | null {
   const { op, quoted } = token
   if (op === '~=' || op === '^=') {
     return { type: PROP_OPS[op], value: { type: 'Text', value: token.value } }
   }
-  const value = (!quoted && readToday(token.value)?.(iso(today))) || token.value
+  const value = (!quoted && today && readToday(token.value)?.(iso(today))) || token.value
   const text: PropertyValue = { type: 'Text', value }
   if (op !== undefined) return { type: PROP_OPS[op], value: readOrdered(value) ?? text }
   if (quoted) return { type: 'Eq', value: text }
@@ -200,7 +206,7 @@ function propertyPredicate(
 
 type PropToken = Extract<FilterToken, { kind: 'prop' | 'notProp' }>
 
-function propertyCondition(token: PropToken, today: Date, pages: PageIds): FilterExpr {
+function propertyCondition(token: PropToken, today: Date | null, pages: PageIds): FilterExpr {
   const predicate = propertyPredicate(token, today, pages)
   const leaf = (p: PropertyPredicate): FilterExpr =>
     leafOf({ type: 'HasProperty', key: token.key.trim(), predicate: p })
@@ -222,7 +228,7 @@ export function conditions(
   filters: FilterToken[],
   tagIds: string[],
   type: 'Tag' | 'TagUnder',
-  today: Date,
+  today: Date | null,
   pages: PageIds = NO_PAGES,
   matchers: Matchers = NO_MATCHERS,
 ): FilterExpr[] {
@@ -279,7 +285,7 @@ export type TagCondition = (
 function runConditions(
   tokens: FilterToken[],
   tagCondition: TagCondition,
-  today: Date,
+  today: Date | null,
   pages: PageIds,
   matchers: Matchers,
 ): FilterExpr[] {
@@ -300,7 +306,7 @@ function compileNode(
   ast: SearchQueryAST,
   node: FilterNode,
   tagCondition: TagCondition,
-  today: Date,
+  today: Date | null,
   pages: PageIds,
   matchers: Matchers,
 ): FilterExpr | null {
@@ -337,7 +343,7 @@ function compileNode(
 export function compileFilterTree(
   ast: SearchQueryAST & { expr: FilterNode },
   tagCondition: TagCondition,
-  today: Date = new Date(),
+  today: Date | null = new Date(),
   pages: PageIds = NO_PAGES,
   matchers: Matchers = NO_MATCHERS,
 ): FilterExpr {

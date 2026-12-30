@@ -132,6 +132,28 @@ describe('KeyboardTab', () => {
     expect(kbdElements.length).toBeGreaterThan(0)
   })
 
+  it('gives the focus back to the row once a shortcut is saved, left or reset', async () => {
+    const custom = { ...MOCK_SHORTCUTS[3], isCustom: true } as (typeof MOCK_SHORTCUTS)[number]
+    mockGetCurrentShortcuts.mockReturnValue([...MOCK_SHORTCUTS.slice(0, 3), custom])
+    const user = userEvent.setup()
+    render(<KeyboardTab />)
+    const action = t(custom.description)
+    const edit = () =>
+      screen.getByRole('button', { name: t('keyboard.settings.editShortcutFor', { action }) })
+    for (const key of ['{Enter}', '{Escape}']) {
+      edit().focus()
+      await user.keyboard('{Enter}')
+      expect(screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))).toHaveFocus()
+      await user.keyboard(key)
+      expect(edit()).toHaveFocus()
+    }
+    screen
+      .getByRole('button', { name: t('keyboard.settings.resetShortcutFor', { action }) })
+      .focus()
+    await user.keyboard('{Enter}')
+    expect(edit()).toHaveFocus()
+  })
+
   it('edit button opens input', async () => {
     const user = userEvent.setup()
     render(<KeyboardTab />)

@@ -11,6 +11,8 @@ import { groupKeys } from '@/hooks/useAdvancedQuery'
 import type { FilterPrimitive, GroupKey, SortKey } from '@/lib/bindings'
 import type { ColumnFilter } from '@/lib/column-filter'
 import { displayPageTitle } from '@/lib/date-utils'
+import { formatPropertyName } from '@/lib/property-utils'
+import { THIS_PAGE } from '@/lib/search-query/property-value'
 import type { AdvancedQueryControls, BuilderGroupNode, BuilderNode } from '@/stores/advancedQuery'
 
 /**
@@ -30,7 +32,7 @@ export function builderLeafLabel(
       const title = resolveTitle(id)
       return title.startsWith('[[') ? id : title
     },
-    (id) => displayPageTitle(resolveTitle(id)),
+    (id) => (id === THIS_PAGE ? t('filters.thisPage') : displayPageTitle(resolveTitle(id))),
   )
 }
 
@@ -97,9 +99,9 @@ function sortText(key: SortKey, t: TFunction): string {
   return `${sortName(key.source, t)} ${key.desc ? '↓' : '↑'}`
 }
 
-/** A picked property's key, or the word for one before it is picked. */
+/** A picked property's name, or the word for one before it is picked. */
 function propertyText(key: string, t: TFunction): string {
-  return key === '' ? t('advancedQuery.group.property') : key
+  return key === '' ? t('advancedQuery.group.property') : formatPropertyName(key, t)
 }
 
 function groupText(key: GroupKey, t: TFunction): string {

@@ -18,7 +18,6 @@
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 
 export interface GlobValidationError {
-  /** What is wrong with the pattern, for the chip. */
   message: string
 }
 
@@ -201,8 +200,9 @@ const UTF8 = new TextEncoder()
  * commas; each non-empty trimmed sub-entry is length-checked, validated
  * (`validateGlob`), brace-expanded, substring-wrapped, then ASCII-lowercased.
  *
- * Throws an {@link Error} on a malformed pattern (the backend rejects the same inputs
- * with an `InvalidGlob`-coded `AppError::Validation`). An
+ * Throws an {@link Error} saying what is wrong with a malformed pattern (the
+ * backend rejects the same inputs with an `InvalidGlob`-coded
+ * `AppError::Validation`). An
  * all-whitespace input yields `[]` (the caller treats that as "no
  * constraint").
  */

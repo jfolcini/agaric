@@ -72,7 +72,7 @@ test('sorts by a number property over every row, and a saved view keeps the sort
   await expect(page.getByTestId('advanced-query-total')).toHaveText('55 matching blocks')
   await page.getByRole('button', { name: 'Add sort' }).click()
   await chooseSelectOption(page, 'Sort field', 'Property')
-  await chooseSelectOption(page, 'Property to sort by', 'rating')
+  await chooseSelectOption(page, 'Property to sort by', 'Rating')
   await expectTopRows(page, ['minus', 'nine', 'ten'])
   await chooseSelectOption(page, 'Sort direction', 'Descending')
   // No value stays last: the rated rows lead both ways.
@@ -88,5 +88,5 @@ test('sorts by a number property over every row, and a saved view keeps the sort
   const views = await openSavedViews(page)
   await views.getByRole('button', { name: 'Apply view Best rated' }).click()
   await expectTopRows(page, ['ten', 'nine', 'minus'])
-  await expect(page.getByText('sorted by rating ↓')).toBeVisible()
+  await expect(page.getByText('sorted by Rating ↓')).toBeVisible()
 })

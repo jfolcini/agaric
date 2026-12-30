@@ -9,7 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { RelativeTime } from '@/components/common/RelativeTime'
+import { announce } from '@/lib/announcer'
 import { formatTimestamp } from '@/lib/format'
+
+vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
 const NOW = Date.parse('2026-11-18T12:00:00Z')
 const THREE_HOURS_AGO = '2026-11-18T09:00:00Z'
@@ -49,6 +52,17 @@ describe('RelativeTime', () => {
 
     await user.click(screen.getByRole('button'))
     expect(screen.getByRole('button')).toHaveTextContent('3h ago')
+  })
+
+  it('is no live region, which would read out each minute, and announces a swap', async () => {
+    const user = userEvent.setup()
+    render(<RelativeTime value={THREE_HOURS_AGO} />)
+    expect(screen.getByRole('button')).not.toHaveAttribute('aria-live')
+
+    await user.click(screen.getByRole('button'))
+    expect(vi.mocked(announce)).toHaveBeenLastCalledWith(formatTimestamp(THREE_HOURS_AGO, 'full'))
+    await user.click(screen.getByRole('button'))
+    expect(vi.mocked(announce)).toHaveBeenLastCalledWith('3h ago')
   })
 
   it('swaps with Enter and Space', async () => {

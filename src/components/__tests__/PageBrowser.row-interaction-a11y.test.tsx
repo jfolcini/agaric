@@ -123,7 +123,7 @@ describe('PageBrowser', () => {
     await screen.findByText('Focus Page')
 
     const pageRow = screen.getByText('Focus Page').closest('.group') as HTMLElement
-    const pageBtn = within(pageRow).getByRole('button', { name: /Focus Page/i })
+    const pageBtn = within(pageRow).getByRole('button', { name: /^Focus Page/ })
     expect(pageBtn.className).toContain('focus-ring-visible')
     // The button fills the row, padding included: past its edge the inner
     // ScrollArea's `overflow-hidden` would clip the ring's legs.
@@ -154,7 +154,7 @@ describe('PageBrowser', () => {
 
     // The inner button carries its own focus-visible ring for Tab focus.
     const innerBtn = focusedRow
-      ? within(focusedRow).getByRole('button', { name: /Inset Page/i })
+      ? within(focusedRow).getByRole('button', { name: /^Inset Page/ })
       : null
     expect(innerBtn).not.toBeNull()
     expect(innerBtn?.className).toContain('focus-ring-visible')

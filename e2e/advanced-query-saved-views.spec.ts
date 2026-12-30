@@ -101,7 +101,7 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
 
   // Clear the builder so only the view can bring the leaf back.
-  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear conditions', exact: true }).click()
   await expect(tagLeaf(page)).toHaveCount(0)
   await expect(savedViews(page)).toHaveAccessibleName('Saved views')
 
@@ -184,8 +184,7 @@ test('an opened view takes the changes made to its query, and a refused name sta
   // The changed query is still the view's after leaving.
   await reopenAdvancedQuery(page)
   const menu = await openSavedViews(page)
-  await expect(menu.getByRole('button').first()).toHaveText(`Save changes to ${VIEW}`)
-  await menu.getByRole('button').first().click()
+  await menu.getByRole('button', { name: `Save changes to ${VIEW}`, exact: true }).click()
   await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
 
   await text.fill('release')
@@ -229,7 +228,7 @@ test('a result edited so that it no longer matches leaves a saved view, and stay
   await pop.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(resultRows(page)).toHaveCount(2)
   await saveQueryView(page, VIEW)
-  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear conditions', exact: true }).click()
 
   const applyView = async (): Promise<void> => {
     await navigateToView(page, 'Journal')
@@ -505,6 +504,8 @@ test('a press on the next cell opens it, though the last one is being saved @sea
   const rows = page.getByTestId('advanced-query-table').locator('[data-query-result]')
   const cell = (n: number) => rows.nth(n).getByRole('button', { name: /^Edit Rating/ })
   const editor = (n: number) => rows.nth(n).getByRole('textbox')
+  // Clear of the notice each save slides in at the lower right, which takes a release it is under.
+  await page.getByTestId('advanced-query-table').evaluate((el) => el.scrollIntoView())
   await cell(0).click()
   for (const n of [0, 1, 2, 3, 4]) {
     await editor(n).fill('3')

@@ -263,7 +263,7 @@ test.describe('Tag deletion @pages', () => {
     await navigateToView(page, 'Trash')
     const trashed = page.getByTestId('trash-item').filter({ hasText: 'design' })
     await expect(trashed).toHaveCount(1)
-    await trashed.getByRole('button', { name: 'Restore', exact: true }).click()
+    await trashed.getByRole('button', { name: 'Restore design', exact: true }).click()
     await expect(trashed).toHaveCount(0)
 
     await openPage(page, 'Two notes')

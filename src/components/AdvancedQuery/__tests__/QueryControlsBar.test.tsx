@@ -188,7 +188,7 @@ describe('QueryControlsBar — sort by a property (#7856)', () => {
     expect(screen.queryByLabelText('Property to sort by')).not.toBeInTheDocument()
 
     await user.selectOptions(source, 'Property')
-    await screen.findByRole('option', { name: 'estimate' })
+    await screen.findByRole('option', { name: 'Estimate' })
     await user.selectOptions(screen.getByLabelText('Property to sort by'), 'estimate')
     // The direction stays what it was.
     expect(onChange).toHaveBeenLastCalledWith([
@@ -250,7 +250,7 @@ describe('QueryControlsBar — aggregate target Property (#4553 Phase 1)', () =>
     ])
 
     const keySelect = within(row).getByLabelText(t('advancedQuery.aggregate.propertyKeyLabel'))
-    await within(row).findByRole('option', { name: 'estimate' })
+    await within(row).findByRole('option', { name: 'Estimate' })
     await user.selectOptions(keySelect, 'estimate')
     expect(onChange).toHaveBeenLastCalledWith([
       { op: 'sum', target: { type: 'Property', key: 'estimate' } },
@@ -328,7 +328,7 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
     expect(onChange).toHaveBeenLastCalledWith({ key: { type: 'Property', key: '' } })
 
     const keySelect = screen.getByLabelText('Property key to group by')
-    await screen.findByRole('option', { name: 'status' })
+    await screen.findByRole('option', { name: 'Status' })
     await user.selectOptions(keySelect, 'status')
     expect(onChange).toHaveBeenLastCalledWith({ key: { type: 'Property', key: 'status' } })
     expect(keySelect).toHaveValue('status')
@@ -510,7 +510,7 @@ describe('QueryControlsBar — groups inside groups, and their order (#7858)', (
 
     await user.selectOptions(screen.getByLabelText('Then by'), 'State')
     expect(onChange).toHaveBeenLastCalledWith({ ...byPage, inner: { type: 'State' } })
-    await user.selectOptions(screen.getByLabelText('Sort groups by'), 'Sum (estimate)')
+    await user.selectOptions(screen.getByLabelText('Sort groups by'), 'Sum of Estimate')
     await user.selectOptions(screen.getByLabelText('Order of the groups'), 'Ascending')
     await user.selectOptions(screen.getByLabelText('Group by'), 'Tag')
     expect(onChange).toHaveBeenLastCalledWith({

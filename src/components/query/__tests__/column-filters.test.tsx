@@ -18,6 +18,7 @@ import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/in
 import { ColumnFilterForm } from '@/components/query/ColumnFilterForm'
 import { QueryResult } from '@/components/query/QueryResult'
 import type { FilterExpr } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -48,8 +49,15 @@ const choose = async (user: UserEvent, list: string, option: string) => {
 
 describe('the form', () => {
   const onAdd = vi.fn()
-  const show = async (column: string) => {
-    const view = render(<ColumnFilterForm column={column} label="Column" onAdd={onAdd} />)
+  const show = async (column: string, initial?: ColumnFilter) => {
+    const view = render(
+      <ColumnFilterForm
+        column={column}
+        label="Column"
+        onAdd={onAdd}
+        {...(initial && { initial })}
+      />,
+    )
     await screen.findByRole('combobox', { name: 'What to ask' })
     return view
   }
@@ -89,6 +97,30 @@ describe('the form', () => {
     await user.type(screen.getByRole('textbox', { name: 'To' }), '9')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(onAdd).toHaveBeenCalledWith({ column: 'rating', op: 'between', values: ['9', '10'] })
+  })
+
+  it('opens on the value to type, and on the question where there is none', async () => {
+    await define('rating', 'number')
+    const { unmount } = await show('rating')
+    expect(screen.getByRole('textbox', { name: 'Value' })).toHaveFocus()
+    unmount()
+    await show('due_date')
+    expect(screen.getByRole('combobox', { name: 'What to ask' })).toHaveFocus()
+  })
+
+  it('drops from a filter what its property can no longer ask or hold', async () => {
+    await define('shelf', 'select', ['read'])
+    const { unmount } = await show('shelf', {
+      column: 'shelf',
+      op: 'any',
+      values: ['gone', 'read'],
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onAdd).toHaveBeenCalledWith({ column: 'shelf', op: 'any', values: ['read'] })
+    unmount()
+    await show('note', { column: 'note', op: 'gte', values: ['3'] })
+    expect(screen.getByRole('combobox', { name: 'What to ask' })).toHaveDisplayValue('contains')
+    expect(screen.getByRole('textbox', { name: 'Value' })).toHaveValue('')
   })
 
   it('takes a word for a day', async () => {
@@ -203,6 +235,22 @@ describe('a query block', () => {
     expect(
       await screen.findByRole('group', { name: 'Filter: Priority is any of P1' }),
     ).toBeInTheDocument()
+  })
+
+  it('changes the filter of a chip in the form that made it', async () => {
+    const user = userEvent.setup()
+    render(<Block initial="prop:kind=book table:true filters:rating:gte:4" />)
+    await user.click(await screen.findByRole('button', { name: 'Rating ≥ 4' }))
+    expect(await screen.findByRole('combobox', { name: 'What to ask' })).toHaveValue('gte')
+    const value = screen.getByRole('textbox', { name: 'Value' })
+    expect(value).toHaveValue('4')
+    await user.clear(value)
+    await user.type(value, '3')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(saved).toBe('prop:kind=book table:true filters:rating:gte:3')
+    await waitFor(() => expect(rows()).toBe(2))
+    expect(screen.getByRole('button', { name: 'Rating ≥ 3' })).toHaveFocus()
   })
 
   it('opens on its rows again after its filter was asked', async () => {

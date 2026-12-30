@@ -24,6 +24,7 @@ mod fixture;
 mod generate;
 mod model;
 
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::future::Future;
 
@@ -290,7 +291,7 @@ fn groups_and_summaries_are_the_references(part: Part) {
             }
             let spec = request.group_by.clone().unwrap();
             assert_order(&groups, spec.sort.as_ref())?;
-            groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.key.cmp(&b.key)));
+            groups.sort_by_key(|g| (g.key == "none", Reverse(g.count), g.key.clone()));
             prop_assert_eq!(labels(&groups), expected_labels(&expected), "{:?}", request);
             for (group, (_, slots)) in groups.iter().zip(&expected) {
                 assert_summaries(&group.aggregates, &summary(slots), &summaries)?;
@@ -352,7 +353,8 @@ fn assert_members(vault: &Vault, group: &QueryGroup, slots: &[usize]) -> Result<
     Ok(())
 }
 
-/// `groups` stand in the order `sort` asks for, by the numbers they show.
+/// `groups` stand in the order `sort` asks for, by the numbers they show, the
+/// group without a value last.
 fn assert_order(groups: &[QueryGroup], sort: Option<&GroupSort>) -> Result<(), TestCaseError> {
     let number = |g: &QueryGroup| -> Option<f64> {
         match sort.and_then(|sort| sort.aggregate) {
@@ -371,7 +373,9 @@ fn assert_order(groups: &[QueryGroup], sort: Option<&GroupSort>) -> Result<(), T
             (Some(x), Some(y)) => x.total_cmp(&y),
             (x, y) => x.is_none().cmp(&y.is_none()),
         };
-        let order = by_number
+        let order = (a.key == "none")
+            .cmp(&(b.key == "none"))
+            .then(by_number)
             .then_with(|| b.count.cmp(&a.count))
             .then_with(|| a.key.cmp(&b.key));
         prop_assert!(order.is_lt(), "{:?} before {:?}", a, b);

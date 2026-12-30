@@ -276,6 +276,7 @@ export function RowMenu({
   moveTo,
   clearDates,
   onPickDate,
+  more,
   children,
 }: {
   pageId: string
@@ -290,6 +291,8 @@ export function RowMenu({
   /** Takes every date away; none on a task without one. */
   clearDates: (() => Promise<void>) | undefined
   onPickDate: () => void
+  /** What the list the row is in offers for it, after what a task's row has. */
+  more?: readonly TargetMenuItem[] | undefined
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -340,8 +343,8 @@ export function RowMenu({
       pageId={pageId}
       title={pageTitle}
       blockId={blockId}
-      items={items}
-      menuSubject={shownText(task?.content ?? '')}
+      items={more ? [...items, ...more] : items}
+      menuSubject={task ? shownText(task.content ?? '') : pageTitle}
     >
       {children}
     </NewTabTarget>

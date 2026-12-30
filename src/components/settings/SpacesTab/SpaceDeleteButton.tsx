@@ -104,6 +104,7 @@ export function SpaceDeleteButton({
       ? null
       : t('space.deleteSpaceTooltipDisabled')
 
+  const deleteLabel = `${t('space.deleteSpaceLabel')} ${spaceName}`
   const deleteEnabled = deleteDisabledReason === null
   // A non-empty space says why under its row (`SpaceDeleteBlockedHint`).
   const reasonShownBelow = !isLastSpace && emptiness === false
@@ -126,20 +127,14 @@ export function SpaceDeleteButton({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t('space.deleteSpaceLabel')}
+          aria-label={deleteLabel}
           onClick={() => void handleDeleteClick()}
         >
           <Trash2 />
         </Button>
       ) : (
         <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('space.deleteSpaceLabel')}
-            disabled
-          >
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={deleteLabel} disabled>
             <Trash2 />
           </Button>
           {!reasonShownBelow && (
