@@ -18,12 +18,33 @@ fn is_wayland(display: Option<OsString>) -> bool {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::is_wayland;
+    use super::{get_on_wayland, is_wayland};
 
     #[test]
     fn a_named_wayland_display_is_a_wayland_session() {
         assert!(is_wayland(Some("wayland-0".into())));
         assert!(!is_wayland(Some("".into())));
         assert!(!is_wayland(None));
+    }
+
+    /// In a process of its own, whose environment no other test reads.
+    #[test]
+    fn the_command_reads_the_display_the_session_names() {
+        const CHILD: &str = "AGARIC_TEST_WAYLAND_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            std::process::exit(if get_on_wayland().unwrap() { 7 } else { 8 });
+        }
+        for (display, status) in [("wayland-0", 7), ("", 8)] {
+            let child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "commands::desktop::tests::the_command_reads_the_display_the_session_names",
+                ])
+                .env(CHILD, "1")
+                .env("WAYLAND_DISPLAY", display)
+                .status()
+                .unwrap();
+            assert_eq!(child.code(), Some(status), "{display:?}: {child}");
+        }
     }
 }
