@@ -137,7 +137,7 @@ function tryNatural(input: string, today: Date): string | null {
     return formatDate(d)
   }
 
-  if (lower === 'next week') return formatDate(nextWeekStart())
+  if (lower === 'next week') return formatDate(nextWeekStart(today))
 
   if (lower === 'end of month') {
     const d = new Date(today.getFullYear(), today.getMonth() + 1, 0)
@@ -160,7 +160,7 @@ function tryNatural(input: string, today: Date): string | null {
     const ahead = (from: Date): number => (weekday - from.getDay() + 7) % 7
     if (which === 'this') return formatDate(addDays(today, ahead(today)))
     if (which === 'last') return formatDate(addDays(today, ahead(today) - 7))
-    const nextWeek = nextWeekStart()
+    const nextWeek = nextWeekStart(today)
     return formatDate(addDays(nextWeek, ahead(nextWeek)))
   }
 

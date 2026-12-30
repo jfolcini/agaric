@@ -117,6 +117,8 @@ export const agenda: Record<string, string> = {
   'datePicker.linkTitle': 'Link zu einem Tag',
   'datePicker.selectionTitle_one': 'Fälligkeitsdatum für {{count}} Block',
   'datePicker.selectionTitle_other': 'Fälligkeitsdatum für {{count}} Blöcke',
+  'datePicker.selectionScheduledTitle_one': 'Geplantes Datum für {{count}} Block',
+  'datePicker.selectionScheduledTitle_other': 'Geplantes Datum für {{count}} Blöcke',
   'agenda.day.empty': 'Nichts geschrieben am {{date}}.',
   'agenda.day.addBlock': 'Block hinzufügen',
 }

@@ -96,8 +96,9 @@ export function BlockDatePicker({
   anchor?: HTMLElement | null
 }): React.ReactElement {
   const { t } = useTranslation()
-  const title =
-    count === undefined ? t(TITLE_KEYS[mode]) : t('datePicker.selectionTitle', { count })
+  const selectionKey =
+    mode === 'schedule' ? 'datePicker.selectionScheduledTitle' : 'datePicker.selectionTitle'
+  const title = count === undefined ? t(TITLE_KEYS[mode]) : t(selectionKey, { count })
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description } = parts
 

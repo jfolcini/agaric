@@ -117,6 +117,9 @@ export const agenda: Record<string, string> = {
   'datePicker.selectionTitle_one': 'Fecha de vencimiento de {{count}} bloque',
   'datePicker.selectionTitle_many': 'Fecha de vencimiento de {{count}} bloques',
   'datePicker.selectionTitle_other': 'Fecha de vencimiento de {{count}} bloques',
+  'datePicker.selectionScheduledTitle_one': 'Fecha programada para {{count}} bloque',
+  'datePicker.selectionScheduledTitle_many': 'Fecha programada para {{count}} bloques',
+  'datePicker.selectionScheduledTitle_other': 'Fecha programada para {{count}} bloques',
   'agenda.day.empty': 'Nada escrito el {{date}}.',
   'agenda.day.addBlock': 'Añadir bloque',
 }
