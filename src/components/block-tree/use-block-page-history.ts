@@ -92,7 +92,9 @@ export function useBlockPageHistory({
       // The row above the block that went took back the text an Enter had split off it: the caret
       // is where the two meet, the end of the old text.
       const joined = target.id !== blockId && text.startsWith(old)
-      const caret = joined ? endOfChange('', old) : endOfChange(old, text)
+      const end = joined ? endOfChange('', old) : endOfChange(old, text)
+      // `before`: not past a chip that the joined text starts with.
+      const caret = joined && end ? { ...end, bias: 'before' as const } : end
       const kept = target.id === blockId ? held : null
       handle.mount(target.id, text, { cursorPlacement: caret ?? kept ?? 'end' })
     },
