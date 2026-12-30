@@ -630,6 +630,59 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     })
   }
 
+  for (const [way, leave] of [
+    ['Home', (page: Page) => page.getByRole('button', { name: 'Exit zoom' }).first().click()],
+    ['another page', (page: Page) => openPage(page, 'Getting Started')],
+  ] as const) {
+    test(`a look inside a new empty line, left by ${way}, leaves no line behind`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'one'],
+        [0, 'two'],
+      ])
+      await edit(page, 'Blocks', ids, 0, 'end')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Alt+.')
+      await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+      await expectStored(page, pageId, ['one', '', '>', 'two'])
+      await leave(page)
+      await expectStored(page, pageId, ['one', 'two'])
+    })
+  }
+
+  test('keys pressed right after a Backspace all act', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, ''],
+      [0, ''],
+      [0, 'two'],
+      [0, 'three'],
+    ])
+    const press = (...keys: string[]) => Promise.all(keys.map((key) => page.keyboard.press(key)))
+    // Two empty lines go, then the line joins, then parts again.
+    await edit(page, 'Blocks', ids, 3, 0)
+    await press('Backspace', 'Backspace')
+    await expectStored(page, pageId, ['one', 'two', 'three'])
+    await press('Backspace', 'Enter')
+    await expectStored(page, pageId, ['one', 'two', 'three'])
+    await page.keyboard.type('+')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['one', '+two', 'three'])
+  })
+
+  test('Backspace joins a line at the end of several paragraphs', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'first\n\nlast'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 1, 0)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('|')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['first\n\nlast|two'])
+  })
+
   test('zooming in and out keeps the caret in the text', async ({ page }) => {
     const { pageId, ids } = await open(page, 'Blocks', [
       [0, 'Packing'],

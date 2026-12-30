@@ -21,8 +21,10 @@
  *
  * The seed is there to type in: once the zoom ends, by any way out, one left
  * empty is deleted, with no undo step, as its create had none
- * (`deleteBlockIfLeakedEmpty`). A caret still in it leaves it to the cleanup that
- * runs when the caret leaves an empty block.
+ * (`deleteBlockIfLeakedEmpty`), and then the zoom root if that is empty too: the
+ * caret left it for the seed while it was the root, which the cleanup spares. A
+ * caret still in either leaves it to the cleanup that runs when the caret leaves an
+ * empty block.
  *
  * A per-root in-flight guard prevents duplicate creates while still allowing
  * the effect to re-arm when a previously-seeded root becomes a leaf again.
@@ -168,25 +170,28 @@ export function useBlockZoomEmptySeed({
           blocks.splice(rootIdx + 1, 0, newBlock)
           return { blocks }
         })
-        const dropIfEmpty = () =>
-          void deleteBlockIfLeakedEmpty({
-            blockId: result.id,
-            zoomedBlockId: currentContextRef.current?.zoomedBlockId ?? null,
-            spaceId,
-            remove: pageStore.getState().remove,
-            readBlocks: () => pageStore.getState().blocks,
-            isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
-            isStillBlurred: () => useBlockStore.getState().focusedBlockId !== result.id,
-          })
+        const dropIfEmpty = async () => {
+          for (const blockId of [result.id, zoomedBlockId]) {
+            await deleteBlockIfLeakedEmpty({
+              blockId,
+              zoomedBlockId: currentContextRef.current?.zoomedBlockId ?? null,
+              spaceId,
+              remove: pageStore.getState().remove,
+              readBlocks: () => pageStore.getState().blocks,
+              isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
+              isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,
+            })
+          }
+        }
         const currentContext = currentContextRef.current
         if (
           currentContext?.zoomedBlockId === zoomedBlockId &&
           currentContext.pageStore === pageStore
         ) {
-          seedsRef.current.set(zoomedBlockId, dropIfEmpty)
+          seedsRef.current.set(zoomedBlockId, () => void dropIfEmpty())
           if (!pressedElsewhereRef.current) useBlockStore.setState({ focusedBlockId: result.id })
         } else {
-          dropIfEmpty()
+          void dropIfEmpty()
         }
       })
       .catch((err: unknown) => {

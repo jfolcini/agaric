@@ -265,7 +265,7 @@ describe('useBlockZoomEmptySeed', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('CHILD')
   })
 
-  it('drops the seed once the zoom ends, and only then', async () => {
+  it('drops the seed once the zoom ends, and only then, and the line zoomed into after it', async () => {
     pageStore.setState({
       blocks: [
         makeBlock({ id: 'OTHER', position: 0, parent_id: null, depth: 0 }),
@@ -284,9 +284,13 @@ describe('useBlockZoomEmptySeed', () => {
     expect(drop).not.toHaveBeenCalled()
 
     rerender(makeParams({ zoomedBlockId: null }))
-    expect(drop).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ blockId: 'CHILD', zoomedBlockId: null, spaceId: 'SPACE_1' }),
-    )
+    await waitFor(() => expect(drop).toHaveBeenCalledTimes(2))
+    for (const [nth, blockId] of ['CHILD', 'LEAF'].entries()) {
+      expect(drop).toHaveBeenNthCalledWith(
+        nth + 1,
+        expect.objectContaining({ blockId, zoomedBlockId: null, spaceId: 'SPACE_1' }),
+      )
+    }
     // The caret still in it leaves it be.
     expect(drop.mock.calls[0]?.[0].isStillBlurred()).toBe(false)
   })
@@ -305,7 +309,7 @@ describe('useBlockZoomEmptySeed', () => {
 
     await act(async () => pending.get('LEAF')?.resolve(created('CHILD', 'LEAF')))
 
-    expect(drop).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ blockId: 'CHILD' }))
+    expect(drop.mock.calls.map(([{ blockId }]) => blockId)).toEqual(['CHILD', 'LEAF'])
   })
 
   it('is a no-op when the zoom root already has children', async () => {

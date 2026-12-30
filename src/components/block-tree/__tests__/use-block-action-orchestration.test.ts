@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { makeBlock } from '@/__tests__/fixtures'
 import { trackShownListStyles } from '@/__tests__/helpers/shown-list-styles'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
-import { parse } from '@/editor/markdown-serializer'
+import { parse, serialize } from '@/editor/markdown-serializer'
+import { setSelectionProbe } from '@/editor/pm-selection-probe'
 import { announce } from '@/lib/announcer'
 import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
@@ -31,9 +32,6 @@ vi.mock('@/editor/markdown-serializer', () => ({
     content: [{ type: 'paragraph', content: [{ type: 'text', text: s }] }],
   })),
   serialize: vi.fn(() => 'content'),
-}))
-vi.mock('@/editor/types', () => ({
-  pmEndOfFirstBlock: vi.fn(() => 1),
 }))
 // The restructure handlers' post-flush remount baseline is gated on the
 // SHARED `shouldSplitOnBlur` predicate. The file-level `parse` mock above always
@@ -82,6 +80,7 @@ const mockedSetListStyle = vi.mocked(setListStyle)
 const mockedClearListStyle = vi.mocked(clearListStyle)
 
 type OrchestrationParams = Parameters<typeof useBlockActionOrchestration>[0]
+type Orchestration = ReturnType<typeof useBlockActionOrchestration>
 type PageStoreState = ReturnType<typeof pageStore.getState>
 
 /**
@@ -648,73 +647,61 @@ describe('useBlockActionOrchestration handleIndent', () => {
  * writing line 1 to the store the way the real reducer does.
  */
 describe('useBlockActionOrchestration remount baseline after a split flush (#4957)', () => {
-  const CAPTURE = 'line1\nline2\nline3'
+  const CAPTURE = 'line1 typed\n\nline2\n\nline3'
 
-  function makeSplitParams(overrides?: { capture?: string; splits?: boolean }) {
-    const capture = overrides?.capture ?? CAPTURE
-    const splits = overrides?.splits ?? true
+  // `planSplit` reads and writes real Markdown.
+  beforeEach(async () => {
+    const real = await vi.importActual<typeof import('@/editor/markdown-serializer')>(
+      '@/editor/markdown-serializer',
+    )
+    const [fakeParse, fakeSerialize] = [
+      vi.mocked(parse).getMockImplementation(),
+      vi.mocked(serialize).getMockImplementation(),
+    ]
+    vi.mocked(parse).mockImplementation(real.parse)
+    vi.mocked(serialize).mockImplementation(real.serialize)
+    onTestFinished(() => {
+      if (fakeParse) vi.mocked(parse).mockImplementation(fakeParse)
+      if (fakeSerialize) vi.mocked(serialize).mockImplementation(fakeSerialize)
+    })
+  })
+
+  function makeSplitParams({ capture = CAPTURE, splits = true } = {}) {
     mockShouldSplitOnBlur.mockImplementation((md: string) => splits && md === capture)
-    pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: capture })] })
-    const params = makeDefaultParams({
+    // The split makes the blocks after it first: the store holds the old text meanwhile.
+    pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'line1' })] })
+    return makeDefaultParams({
       rovingEditor: {
         ...makeDefaultParams().rovingEditor,
         activeBlockId: 'B',
         getMarkdown: vi.fn(() => capture as string | null),
       },
-      // Stands in for the split branch's synchronous first-line write.
-      handleFlush: vi.fn(() => {
-        pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'line1' })] })
-        return capture as string | null
-      }),
+      handleFlush: vi.fn(() => capture as string | null),
     })
-    return params
   }
 
-  it('handleIndent remounts the store line 1, not the pre-split capture', async () => {
+  it.each([
+    ['handleIndent', (keys: Orchestration) => keys.handleIndent()],
+    ['handleIndentById', (keys: Orchestration) => keys.handleIndentById('B')],
+    ['handleMoveUp', (keys: Orchestration) => keys.handleMoveUp()],
+  ])('%s remounts the first part as typed', async (_name, press) => {
     const params = makeSplitParams()
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
-    await act(async () => {
-      result.current.handleIndent()
-    })
+    await act(async () => press(result.current))
 
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1', NOTHING_HELD)
-  })
-
-  it('handleIndentById remounts the store line 1, not the pre-split capture', async () => {
-    const params = makeSplitParams()
-    const { result } = renderHook(() => useBlockActionOrchestration(params))
-
-    await act(async () => {
-      await result.current.handleIndentById('B')
-    })
-
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1', NOTHING_HELD)
-  })
-
-  it('handleMoveUp remounts the store line 1, not the pre-split capture', async () => {
-    const params = makeSplitParams()
-    const { result } = renderHook(() => useBlockActionOrchestration(params))
-
-    await act(async () => {
-      result.current.handleMoveUp()
-    })
-
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1', NOTHING_HELD)
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'line1 typed', NOTHING_HELD)
   })
 
   it('remounts the capture verbatim when the flush did not split', async () => {
-    const params = makeSplitParams({ capture: 'just one line', splits: false })
+    const params = makeSplitParams({ capture: 'one\n\ntwo', splits: false })
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       result.current.handleIndent()
     })
 
-    // The store now holds 'line1' (the stand-in flush always writes it), so a
-    // helper that ignored `shouldSplitOnBlur` and always read the store would
-    // fail here.
-    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'just one line', NOTHING_HELD)
+    expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'one\n\ntwo', NOTHING_HELD)
   })
 
   it('remounts the capture when the block is not in this page store (#4550 embed)', async () => {
@@ -1660,10 +1647,13 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
   // The caret goes to the join before the merge lands, so keys typed
   // while it is in flight go there instead of into an unmounted editor.
   it('puts the caret at the join on the merge target before the merge answers', async () => {
+    const atEndTo = vi.fn(() => 6)
+    setSelectionProbe({ atStartFrom: () => 1, atEndTo })
+    onTestFinished(() => setSelectionProbe(null))
     const setTextSelection = vi.fn()
     const focus = vi.fn()
     const liveEditor = {
-      state: { doc: { content: { size: 20 } } },
+      schema: { nodeFromJSON: (doc: unknown) => ({ of: doc }) },
       commands: { setTextSelection },
       view: { focus },
     } as unknown as NonNullable<
@@ -1687,8 +1677,9 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     })
     expect(params.rovingEditor.mount).toHaveBeenCalledWith('A', 'AlphaBeta')
     expect(params.setFocused).toHaveBeenCalledWith('A')
-    // `pmEndOfFirstBlock` is mocked to 1: the end of 'Alpha's paragraph.
-    expect(setTextSelection).toHaveBeenCalledWith(1)
+    // The end of all the line above held, not of its first paragraph.
+    expect(atEndTo).toHaveBeenCalledExactlyOnceWith({ of: parse('Alpha') })
+    expect(setTextSelection).toHaveBeenCalledExactlyOnceWith(6)
     expect(focus).toHaveBeenCalledTimes(1)
     expect(params.mergeInto).toHaveBeenCalledWith('B', 'A', 'AlphaBeta', { baseText: 'Alpha' })
 
@@ -1765,111 +1756,52 @@ describe('merge honors mergeInto() resolving false (store contract)', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Re-entrancy: handleMergeWithPrev unmounts the roving editor (emptying the
-// doc) and then awaits IPC. An autorepeat/double Backspace in that window
-// routes through the Backspace-on-empty rule into handleDeleteBlock, racing
-// remove() against the in-flight merge (cascade-deleting the source subtree).
-// The merge needs its own in-progress guard, honored by delete/enter too.
-// ---------------------------------------------------------------------------
-describe('merge in-progress guard (autorepeat Backspace)', () => {
-  it('handleDeleteBlock is a no-op while a merge is in flight; nothing else deletes', async () => {
+// The menu's merge keeps the editor unmounted until it lands, so it reads as empty.
+describe('keys pressed while the menu merges a block', () => {
+  function merging() {
     const params = makeDefaultParams()
     params.rovingEditor.unmount = vi.fn(() => 'Beta')
     const deferred = deferredMerge()
     params.mergeInto = deferred.mergeInto
     const { result } = renderHook(() => useBlockActionOrchestration(params))
-
-    let mergePromise!: Promise<void>
+    let merge!: Promise<void>
     act(() => {
-      mergePromise = result.current.handleMergeWithPrev()
+      merge = result.current.handleMergeById('C')
     })
-    // Autorepeat Backspace lands while the merge's IPC is pending: the
-    // unmounted (now-empty) editor routes it to the Backspace-on-empty rule.
-    act(() => {
-      result.current.handleDeleteBlock({ cursorPlacement: 'end' })
-    })
-    expect(params.remove).not.toHaveBeenCalled()
+    const land = () =>
+      act(async () => {
+        deferred.resolve(true)
+        await merge
+      })
+    return { params, result, land }
+  }
 
-    await act(async () => {
-      deferred.resolve(true)
-      await mergePromise
-    })
+  it('Enter waits for the merge, then acts once', async () => {
+    const { params, result, land } = merging()
 
-    // Only the merge ran — once, for the merged-away block.
-    expect(params.remove).not.toHaveBeenCalled()
-    expect(params.mergeInto).toHaveBeenCalledTimes(1)
-    expect(params.mergeInto).toHaveBeenCalledWith('B', 'A', 'AlphaBeta', { baseText: 'Alpha' })
-  })
-
-  it('a second handleMergeWithPrev while one is in flight is dropped', async () => {
-    const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta')
-    const deferred = deferredMerge()
-    params.mergeInto = deferred.mergeInto
-    const { result } = renderHook(() => useBlockActionOrchestration(params))
-
-    let first!: Promise<void>
-    let second!: Promise<void>
-    act(() => {
-      first = result.current.handleMergeWithPrev()
-      second = result.current.handleMergeWithPrev()
-    })
-    // The merge runs synchronously up to its first await, so a non-guarded
-    // second call would have already invoked mergeInto again here.
-    expect(params.mergeInto).toHaveBeenCalledTimes(1)
-
-    await act(async () => {
-      deferred.resolve(true)
-      await Promise.all([first, second])
-    })
-    expect(params.mergeInto).toHaveBeenCalledTimes(1)
-  })
-
-  it('handleEnterSave is a no-op while a merge is in flight', async () => {
-    const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta')
-    const deferred = deferredMerge()
-    params.mergeInto = deferred.mergeInto
-    const { result } = renderHook(() => useBlockActionOrchestration(params))
-
-    let mergePromise!: Promise<void>
-    act(() => {
-      mergePromise = result.current.handleMergeWithPrev()
-    })
-    await act(async () => {
-      await result.current.handleEnterSave()
-    })
+    await act(async () => result.current.handleEnterSave())
     expect(params.createBelow).not.toHaveBeenCalled()
 
-    await act(async () => {
-      deferred.resolve(true)
-      await mergePromise
-    })
-    expect(params.mergeInto).toHaveBeenCalledTimes(1)
-    expect(params.createBelow).not.toHaveBeenCalled()
-    expect(params.splitOff).not.toHaveBeenCalled()
+    await land()
+    expect(params.createBelow).toHaveBeenCalledTimes(1)
   })
 
-  it('handleMergeById is guarded against an in-flight merge too', async () => {
-    const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta')
-    const deferred = deferredMerge()
-    params.mergeInto = deferred.mergeInto
-    const { result } = renderHook(() => useBlockActionOrchestration(params))
+  it('Backspace on the emptied editor deletes nothing, then or later', async () => {
+    const { params, result, land } = merging()
 
-    let first!: Promise<void>
-    let second!: Promise<void>
-    act(() => {
-      first = result.current.handleMergeWithPrev()
-      second = result.current.handleMergeById('C')
-    })
+    act(() => result.current.handleDeleteBlock({ cursorPlacement: 'end' }))
+    await land()
+
+    expect(params.remove).not.toHaveBeenCalled()
+  })
+
+  it('a second merge from the menu is ignored', async () => {
+    const { params, result, land } = merging()
+
+    await act(async () => result.current.handleMergeById('B'))
+    await land()
+
     expect(params.mergeInto).toHaveBeenCalledTimes(1)
-
-    await act(async () => {
-      deferred.resolve(true)
-      await Promise.all([first, second])
-    })
   })
 })
 
