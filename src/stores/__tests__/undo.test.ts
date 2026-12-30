@@ -2236,7 +2236,7 @@ describe('useUndoStore', () => {
     })
   })
 
-  describe('takeBack (a message’s Undo)', () => {
+  describe('undoRefs (a message’s Undo)', () => {
     // A ref stays undone, so each test has a device of its own.
     let device = 0
     beforeEach(() => {
@@ -2258,9 +2258,9 @@ describe('useUndoStore', () => {
 
     it('undoes one op by its ref, and several in one call, newest first', async () => {
       answer()
-      await useUndoStore.getState().takeBack(refs(5))
+      await useUndoStore.getState().undoRefs(refs(5))
       expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(refs(5)[0])
-      await useUndoStore.getState().takeBack(refs(6, 7))
+      await useUndoStore.getState().undoRefs(refs(6, 7))
       expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith(refs(7, 6))
       expect(isUndone(refs(5, 6, 7))).toBe(true)
       expect(isUndone(refs(5, 8))).toBe(false)
@@ -2272,7 +2272,7 @@ describe('useUndoStore', () => {
       answer()
       const all = refs(...Array.from({ length: MAX_REVERT_OPS + 1 }, (_, i) => i + 1))
 
-      await useUndoStore.getState().takeBack(all)
+      await useUndoStore.getState().undoRefs(all)
 
       const newestFirst = all.toReversed()
       expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith(newestFirst.slice(0, MAX_REVERT_OPS))
@@ -2281,14 +2281,14 @@ describe('useUndoStore', () => {
 
     it('takes what it undid off every page’s stack, so the next Ctrl+Z goes on below it (#7599)', async () => {
       answer()
-      const { onNewAction, undo, takeBack } = useUndoStore.getState()
+      const { onNewAction, undo, undoRefs } = useUndoStore.getState()
       onNewAction('page1', refs(3), undefined, { merge: false })
       // Its refs share an entry with an edit of the same moment, which stays.
       onNewAction('page1', refs(6, 9, 7), undefined, { merge: false })
       onNewAction('page2', refs(6, 7), undefined, { merge: false })
       onNewAction('page1', refs(6), undefined, { merge: false })
 
-      await takeBack(refs(6, 7))
+      await undoRefs(refs(6, 7))
 
       expect(stackOf('page1')).toEqual([refs(9), refs(3)])
       expect(stackOf('page2')).toEqual([])
@@ -2300,27 +2300,27 @@ describe('useUndoStore', () => {
 
     it('leaves an entry without refs where it is', async () => {
       answer()
-      const { onNewAction, takeBack } = useUndoStore.getState()
+      const { onNewAction, undoRefs } = useUndoStore.getState()
       onNewAction('page1')
       onNewAction('page1', refs(6, 7), undefined, { merge: false })
 
-      await takeBack(refs(6, 7))
+      await undoRefs(refs(6, 7))
 
       expect(stackOf('page1')).toEqual([null])
     })
 
     it('takes only what Ctrl+Z has not taken back already', async () => {
       answer()
-      const { onNewAction, undo, takeBack } = useUndoStore.getState()
+      const { onNewAction, undo, undoRefs } = useUndoStore.getState()
       onNewAction('page1', refs(6), undefined, { merge: false })
       onNewAction('page1', refs(7), undefined, { merge: false })
       await undo('page1')
       mockedUndoOp.mockClear()
 
-      await takeBack(refs(6, 7))
+      await undoRefs(refs(6, 7))
 
       expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(refs(6)[0])
-      await takeBack(refs(6, 7))
+      await undoRefs(refs(6, 7))
       expect(mockedUndoOp).toHaveBeenCalledTimes(1)
     })
 
@@ -2329,7 +2329,7 @@ describe('useUndoStore', () => {
       mockedUndoOp.mockResolvedValueOnce({ status: 'error', error })
       useUndoStore.getState().onNewAction('page1', refs(6))
 
-      await useUndoStore.getState().takeBack(refs(6))
+      await useUndoStore.getState().undoRefs(refs(6))
 
       expect(isUndone(refs(6))).toBe(true)
       expect(stackOf('page1')).toEqual([])
@@ -2342,7 +2342,7 @@ describe('useUndoStore', () => {
         .mockResolvedValueOnce(ok([makeUndoResult({ seq: 1 })]))
         .mockRejectedValueOnce(new Error('refused'))
 
-      await expect(useUndoStore.getState().takeBack(all)).rejects.toThrow('refused')
+      await expect(useUndoStore.getState().undoRefs(all)).rejects.toThrow('refused')
 
       expect(stackOf('page1')).toEqual([all.slice(0, 2)])
     })

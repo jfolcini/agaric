@@ -551,16 +551,18 @@ describe('reopenClosedTab', () => {
     expect(labels()).toEqual(['A', 'B', 'C'])
   })
 
-  it('replaces the empty tab closing the last tab leaves, under a fresh id', () => {
+  it('replaces the empty tab closing the last tab leaves, and is the tab it was', () => {
     seed([tab('0', 'A')])
     useTabsStore.getState().closeTab(0)
-    expect(useTabsStore.getState().tabs).toEqual([{ id: '0', pageStack: [], label: '' }])
+    const [empty] = useTabsStore.getState().tabs
+    expect(empty).toEqual({ id: expect.any(String), pageStack: [], label: '' })
+    expect(empty?.id).not.toBe('0')
 
     useTabsStore.getState().reopenClosedTab()
 
     const { tabs } = useTabsStore.getState()
     expect(labels()).toEqual(['A'])
-    expect(tabs[0]?.id).not.toBe('0')
+    expect(tabs[0]?.id).toBe('0')
   })
 
   it('keeps no empty tab, and does nothing with none closed', () => {

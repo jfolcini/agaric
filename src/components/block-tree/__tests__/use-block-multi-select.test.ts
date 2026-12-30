@@ -40,13 +40,13 @@ const originalOnNewAction = useUndoStore.getState().onNewAction
 // name-cache fan-out `performPageUndo` runs AFTER it settles). Restored here
 // alongside `onNewAction` so a stub can never leak into a later file.
 const originalUndo = useUndoStore.getState().undo
-const originalTakeBack = useUndoStore.getState().takeBack
+const originalUndoRefs = useUndoStore.getState().undoRefs
 afterEach(() => {
   useUndoStore.setState({
     ...useUndoStore.getState(),
     onNewAction: originalOnNewAction,
     undo: originalUndo,
-    takeBack: originalTakeBack,
+    undoRefs: originalUndoRefs,
     pages: new Map(),
   })
 })
@@ -931,8 +931,8 @@ describe('useBlockMultiSelect past the backend id cap', () => {
         }
       },
     })
-    const takeBack = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ takeBack })
+    const undoRefs = vi.fn().mockResolvedValue(undefined)
+    useUndoStore.setState({ undoRefs })
     const params = makeDefaultParams({ selectedBlockIds: ids })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
@@ -955,7 +955,7 @@ describe('useBlockMultiSelect past the backend id cap', () => {
       action: { onClick: () => void }
     }
     opts.action.onClick()
-    expect(takeBack).toHaveBeenCalledExactlyOnceWith([
+    expect(undoRefs).toHaveBeenCalledExactlyOnceWith([
       ...refsFor(sent[0] ?? [], 1),
       ...refsFor(sent[1] ?? [], 2),
     ])

@@ -25,6 +25,8 @@
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { createContext, useContext, useEffect, useRef } from 'react'
 
+import { useIsTouch } from '@/hooks/useIsTouch'
+
 interface FocusRegistry {
   /** Register `ref` as the primary focus target. Replaces any existing. */
   register: (ref: RefObject<HTMLElement | null>) => void
@@ -103,6 +105,17 @@ export function useRegisterPrimaryFocus(ref: RefObject<HTMLElement | null>): voi
       registry.unregister(ref)
     }
   }, [registry, ref])
+}
+
+/** Registered on touch so the view falls back to its container, not the field. */
+const NO_PRIMARY_FOCUS: RefObject<HTMLElement | null> = { current: null }
+
+/**
+ * `useRegisterPrimaryFocus` for a view's search field: with a mouse or trackpad only, so entering
+ * the view on touch does not raise the keyboard over the list.
+ */
+export function useRegisterSearchFocus(ref: RefObject<HTMLInputElement | null>): void {
+  useRegisterPrimaryFocus(useIsTouch() ? NO_PRIMARY_FOCUS : ref)
 }
 
 /** Escape hatch for App.tsx to call `focus()` imperatively on view change. */

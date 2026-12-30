@@ -6,10 +6,12 @@ import {
   addDays,
   addMonths,
   addWeeks,
+  type Day,
   differenceInCalendarDays,
   eachDayOfInterval,
   endOfWeek,
   format,
+  getDay,
   isValid,
   parseISO,
   startOfWeek,
@@ -202,15 +204,16 @@ export function formatWeekRange(d: Date): string {
 }
 
 /**
- * The name of the week that starts on `monday` (YYYY-MM-DD), seen from `today`:
- * "This week", "Next week", else its days, "Jan 4 – 10", with the year when
- * one of them is not in this one.
+ * The name of the week that starts on `first` (YYYY-MM-DD), a Monday or a
+ * Sunday, seen from `today`: "This week", "Next week", else its days,
+ * "Jan 4 – 10", with the year when one of them is not in this one.
  */
-export function formatWeekOf(monday: string, today: string): string {
-  const start = parseISO(monday)
+export function formatWeekOf(first: string, today: string): string {
+  const start = parseISO(first)
   const end = addDays(start, 6)
   const now = parseISO(today)
-  const weeks = differenceInCalendarDays(start, startOfWeek(now, { weekStartsOn: 1 })) / 7
+  const weeks =
+    differenceInCalendarDays(start, startOfWeek(now, { weekStartsOn: getDay(start) as Day })) / 7
   if (weeks === 0 || weeks === 1) {
     const words = new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' })
     return capitalized(words.format(weeks, 'week'))
@@ -218,6 +221,13 @@ export function formatWeekOf(monday: string, today: string): string {
   // A range over New Year has both years without being asked.
   const year = start.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }
   return dateFormatter({ month: 'short', day: 'numeric', ...year }).formatRange(start, end)
+}
+
+/** A YYYY-MM month in full: "December 2026", "Dezembro de 2026". */
+export function formatMonthOf(month: string): string {
+  return capitalized(
+    dateFormatter({ month: 'long', year: 'numeric' }).format(parseISO(`${month}-01`)),
+  )
 }
 
 /**

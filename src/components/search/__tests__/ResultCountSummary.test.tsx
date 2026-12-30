@@ -23,6 +23,8 @@ describe('ResultCountSummary', () => {
     [9, 3, '9 matches in 3 pages'],
     [50, 1, '50 matches in 1 page'],
     [1, 2, '1 match in 2 pages'],
+    [1, 0, '1 match'],
+    [2, 0, '2 matches'],
   ])('renders %i match(es) over %i page(s) as "%s"', (matchCount, pageCount, text) => {
     render(<ResultCountSummary matchCount={matchCount} pageCount={pageCount} />)
     expect(screen.getByTestId('search-result-count-summary').textContent).toBe(text)

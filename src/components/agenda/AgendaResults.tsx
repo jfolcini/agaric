@@ -98,6 +98,16 @@ export interface AgendaResultsProps {
   projected?: AgendaProjectedEntries | undefined
 }
 
+const GROUP_I18N: ReadonlyMap<SpecialLabel, string> = new Map([
+  ['Overdue', 'agenda.overdue'],
+  ['Today', 'agenda.today'],
+  ['Tomorrow', 'agenda.tomorrow'],
+  ['No date', 'agenda.noDate'],
+  ['No page', 'agenda.noPage'],
+  ['No priority', 'agenda.noPriority'],
+  ['No state', 'agenda.noState'],
+])
+
 /**
  * Which i18n key (if any) a group header should be translated with: a special
  * group's, by its id. Any other label is a date or the user's own words, and a
@@ -230,20 +240,6 @@ export function AgendaResults({
     row.focus({ preventScroll: true })
     return true
   })
-
-  const GROUP_I18N: Map<SpecialLabel, string> = useMemo(
-    () =>
-      new Map([
-        ['Overdue', 'agenda.overdue'],
-        ['Today', 'agenda.today'],
-        ['Tomorrow', 'agenda.tomorrow'],
-        ['No date', 'agenda.noDate'],
-        ['No page', 'agenda.noPage'],
-        ['No priority', 'agenda.noPriority'],
-        ['No state', 'agenda.noState'],
-      ]),
-    [],
-  )
 
   // Shared grouped-list scaffolding: `useVirtualizedGroupedRows`
   // builds the flat row list consumed by the virtualizer. When grouped,

@@ -288,6 +288,13 @@ describe('a query table cell against the mock backend', () => {
     mockedInvoke.mockClear()
   }
 
+  it('shows a list of dates as it shows a date', async () => {
+    await holdList('read-on', 'date', ['2099-01-15', '2099-02-01'])
+    render(<QueryResult expression={`${QUERY} columns:read-on`} />)
+
+    expect(await editCell('Read On', 'Jan 15, 2099, Feb 1, 2099')).toBeInTheDocument()
+  })
+
   it('shows a list’s items and adds one with the list editor', async () => {
     await holdList('authors', 'text', ['Ann', 'Bob'])
     const user = userEvent.setup()
@@ -386,7 +393,7 @@ describe('a query table cell against the mock backend', () => {
 
   describe('a date with a time', () => {
     const stored = localPartsToDatetime('2099-01-15', '09:30')
-    const before = '2099-01-15 09:30'
+    const before = 'Jan 15, 2099 09:30'
 
     async function openLent(user: ReturnType<typeof userEvent.setup>) {
       await invoke('create_property_def', {
@@ -431,7 +438,7 @@ describe('a query table cell against the mock backend', () => {
       await user.type(await screen.findByRole('textbox'), '2099-01-20{Enter}')
       await waitFor(() => expect(date).toHaveFocus())
       await user.tab()
-      const day = before.replace('01-15', '01-20')
+      const day = before.replace('15', '20')
       expect(await editCell('Lent', day)).toBeInTheDocument()
       const time = within(popover).getByLabelText(/time/i)
       expect(time).toHaveFocus()
@@ -450,7 +457,7 @@ describe('a query table cell against the mock backend', () => {
       await typeDate(user, date, '2099-01-20')
       await waitFor(() => expect(date).toHaveFocus())
       await user.tab()
-      const day = before.replace('01-15', '01-20')
+      const day = before.replace('15', '20')
       expect(await editCell('Lent', day)).toBeInTheDocument()
       await user.keyboard('{Enter}')
 
