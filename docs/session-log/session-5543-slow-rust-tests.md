@@ -85,6 +85,8 @@ The maintainer asked for every slow test to be fixed. Slow meant over 2 s alone 
 | `flush_all_drafts_inner_caps_at_1000` | 2.1 | 0.1 | lower cap |
 | `emits_and_sends_stay_in_the_callers_trace` | 2.1 | 1.0 | one test each |
 
+**The seconds depend on the machine.** The cloud machine behind this table was replaced by one about 1.4 times slower before the branch was finished. There, 20 of these tests take 2.0 to 2.7 s alone, among them `three_devices_lose_nothing_in_everyday_use`, `b4_two_peer_snapshot_exchange_converges_sql`, the undo in the trash of 7851 and two of the conformance parts. Four of them, run in turn from the builds before and after the merge of `main`, took the same time in both. The 13 tests that came in with #8126 take 0.3 s at most.
+
 **Shown red.** Each changed test was run with a fault planted in the code it is for. Some of them:
 
 | Test | Fault |
@@ -105,4 +107,4 @@ The maintainer asked for every slow test to be fixed. Slow meant over 2 s alone 
 
 A fault that many cases show reddens every part of a divided property. A rarer one reddens some: 2 of 4 for `any_history_…_7901`, `part_0` of 2 for `b3_boot_replay_is_idempotent`. Of the 40 conformance parts, two faults together redden 36; the other four hold no fixture they reach.
 
-The tests whose waits changed passed 60 of 60 with the processor busy. The full suite, the MCP smoke tests, the doc-tests and `just clippy` pass.
+The tests whose waits changed passed 60 of 60 with the processor busy. The full suite, the doc-tests and `just clippy` pass; the MCP smoke tests passed before the last review fixes.
