@@ -39,7 +39,7 @@
  *   join drops only the joined block's, Tab keeps the order and Shift+Tab the
  *   ids, a copy or a paste from outside only adds new ones, a cut and paste
  *   keeps every id, and an undo gives no block holding text an id not seen
- *   before;
+ *   before, but for the second of one a peer had brought back;
  * - no peer's change is undone: an edit of a block untouched since its last
  *   save shows at once and is never written back over until the block is
  *   edited here; a block a peer created stays; a block a peer deleted stays
@@ -51,8 +51,9 @@
  *
  * The backend is `src/lib/tauri-mock`, the conformance-pinned stand-in for the
  * real one, driven through its own command handlers. It accepts a create of an
- * id it already holds, which the real `create_block` refuses; the API below
- * refuses it as the backend does.
+ * id it already holds, which the real `create_block` refuses, and a restore of
+ * another delete than the one named, which `restore_block` refuses; the API below
+ * refuses both as the backend does.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -207,11 +208,15 @@ function mockPage(rows: readonly Row[]): MockPage {
           }).op_refs
         }),
       restore: (id, deletedAt) =>
-        answer(
-          () =>
-            command<WithRefs<unknown>>('restore_block', { blockId: id, deletedAtRef: deletedAt })
-              .op_refs,
-        ),
+        answer(() => {
+          const actual = mockBlocks.get(id)?.['deleted_at'] ?? null
+          if (actual !== null && actual !== deletedAt)
+            throw new Error(`restore_block: block ${id} was deleted by another delete`)
+          return command<WithRefs<unknown>>('restore_block', {
+            blockId: id,
+            deletedAtRef: deletedAt,
+          }).op_refs
+        }),
       move: (id, parentId, index) =>
         answer(
           () =>
@@ -421,6 +426,224 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // Backspace under a line of spaces takes the line away, as it does an empty one.
+  [
+    [[B1, 0, ' alpha']],
+    [
+      { action: { kind: 'enter', block: 0, at: 1 }, peer: null, failures: null },
+      { action: { kind: 'backspace', block: 1 }, peer: null, failures: null },
+    ],
+  ],
+  // A peer's text kept a cut block's id at one undo; the next brings the block's own text back.
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'alpha'],
+    ],
+    [
+      { action: { kind: 'enter', block: 1, at: 0 }, peer: null, failures: null },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: { kind: 'edit', block: 0, text: 'peer alpha' },
+        failures: null,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+      {
+        action: { kind: 'pasteOutside', block: 0, at: 0, html: false },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+    ],
+  ],
+  // A restore brings a block a peer deleted back above it, and the save deletes it as its own.
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'alpha'],
+    ],
+    [
+      {
+        action: { kind: 'cutPaste', from: 1, count: 1, to: 0 },
+        peer: { kind: 'move', block: 0, parent: 1, at: 0 },
+        failures: null,
+      },
+      { action: { kind: 'undo' }, peer: { kind: 'delete', block: 0 }, failures: null },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+      {
+        action: { kind: 'type', block: 0, at: 0, text: 'a' },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+    ],
+  ],
+  // A peer deletes a block a save here then deletes too: undoing that one leaves the peer's.
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'alpha'],
+    ],
+    [
+      { action: { kind: 'cutPaste', from: 0, count: 2, to: 0 }, peer: null, failures: null },
+      { action: { kind: 'undo' }, peer: { kind: 'delete', block: 0 }, failures: null, late: true },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
+  // A peer moves a block cut here and so brings it back; the undo of the cut brings a second.
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'pasteOutside', block: 0, at: 0, html: false },
+        peer: null,
+        failures: null,
+        late: true,
+      },
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: { kind: 'move', block: 0, parent: 671088633, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 2, to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'move', block: 208083957, parent: 0, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
+  // A peer's text comes in between a paste and its undo: it stays in its block.
+  [
+    [[B1, 0, 'peer ']],
+    [
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: { kind: 'edit', block: 0, text: 'peer alpha' },
+        failures: null,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
+  // A block deleted by a peer is kept as new; a copy that reads as its cut does not bring it back.
+  [
+    [[B1, 0, 'alpha']],
+    [
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'delete', block: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'backspace', block: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+    ],
+  ],
+  // Enter in ` #Work` leaves a block of one space, which the next one moves out of its parent.
+  [
+    [
+      [B1, 0, ''],
+      [B2, 1, ''],
+    ],
+    [
+      {
+        action: { kind: 'tag', block: 1, name: 'Work', to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'enter', block: 1, at: 1 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      { action: { kind: 'enter', block: 1, at: 0 }, peer: null, failures: null },
+    ],
+  ],
+  // A marker before a new tag, typed after a paste: the undo of the paste still takes its text back.
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'tag', block: 0, name: 'newtag', to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: { kind: 'create', parent: 1, at: 0, text: 'peer ' },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'taskMarker', block: 0, marker: ['[ ] ', 'TODO'], to: 0 },
+        peer: null,
+        failures: null,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true, late: true },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true, late: true },
+    ],
+  ],
   // Cut and pasted, undone, and a block typed that reads the same: its copy is not that cut.
   [
     [[B1, 0, '']],
@@ -930,22 +1153,50 @@ function pressKeys(
   else press(ed, 'Tab', { shiftKey: action.kind === 'shiftTab' })
 }
 
-/** Where `action` may have put ids: `before` the step, `after` it, `seen` in every earlier state. */
+/** The text each block had when a step here took it away, till the undo of that step has brought it. */
+type Gone = Map<string, string>
+
+/** Keep `gone` over a step from `before`, which held `textBefore`, to `after`. */
+function followGone(gone: Gone, before: string[], after: string[], textBefore: string[]): void {
+  for (const [i, id] of before.entries()) {
+    if (!after.includes(id)) gone.set(id, textBefore[i] as string)
+  }
+  for (const id of after) if (!before.includes(id)) gone.delete(id)
+}
+
+/** Whether a block new with `text` is the second of one in `gone` that a peer brought back: once each. */
+function isSecond(
+  gone: Gone,
+  before: string[],
+  after: string[],
+  text: string | undefined,
+): boolean {
+  const id = before.find((one) => gone.get(one) === text && after.includes(one))
+  return id !== undefined && gone.delete(id)
+}
+
+/**
+ * Where `action` may have put ids: `before` the step, `after` it, `seen` in every earlier state,
+ * `gone` the blocks a step here took away, which a peer may have brought back.
+ */
 function expectIdsKept(
   action: Action,
   acted: Acted | null,
   before: string[],
   after: string[],
   seen: ReadonlySet<string>,
-  emptyBefore: boolean[],
-  emptyAfter: ReadonlyMap<string, boolean>,
+  gone: Gone,
+  textBefore: string[],
+  textAfter: ReadonlyMap<string, string>,
 ): void {
   expect(new Set(after).size).toBe(after.length)
   const fresh = after.filter((id) => !seen.has(id))
   if (action.kind === 'undo') {
     // A peer's text patched in outside history can move a split point, and
-    // with it an empty half's id; a block holding text never gets a new one.
-    expect(fresh.filter((id) => emptyAfter.get(id) !== true)).toEqual([])
+    // with it an empty half's id; a block holding text never gets a new one, but for one
+    // the undo brings back beside itself: a peer had brought it back already.
+    const texts = fresh.filter((id) => textAfter.get(id) !== '')
+    expect(texts.filter((id) => !isSecond(gone, before, after, textAfter.get(id)))).toEqual([])
     return
   }
   const { index, offset, target } = acted as Acted
@@ -957,16 +1208,16 @@ function expectIdsKept(
     const added = offset === 0 ? index : index + 1
     expect(after).toEqual([...before.slice(0, added), fresh[0], ...before.slice(added)])
   } else if (action.kind === 'backspace' && after.length === before.length - 1) {
-    // The joined block's id goes, unless the block before it was empty: its
-    // only token, its end, is what the join removes, so the joined id stays.
-    const dropped = emptyBefore[index - 1] === true ? index - 1 : index
+    // The joined block's id goes, unless the line before it was empty, or of
+    // spaces only: then that line goes, and the block stays whole.
+    const dropped = textBefore[index - 1]?.trim() === '' ? index - 1 : index
     expect(after).toEqual(before.filter((_, i) => i !== dropped))
   } else if (action.kind === 'paste' || action.kind === 'pasteOutside') {
     expect(after.filter((id) => seen.has(id))).toEqual(before)
   } else if (
     action.kind === 'shiftTab' ||
-    // Enter on an empty block under another moves it out too.
-    (action.kind === 'enter' && emptyBefore[index] === true)
+    // Enter on a block under another, empty or of spaces only, moves it out too.
+    (action.kind === 'enter' && textBefore[index]?.trim() === '')
   ) {
     // Out to just after the parent's blocks, as block mode: the same ids, reordered.
     expect(after.toSorted()).toEqual(before.toSorted())
@@ -976,9 +1227,7 @@ function expectIdsKept(
     // and an empty block, holding no token to follow, may go.
     const kept = new Set(after)
     const lost = before.filter((id) => !kept.has(id))
-    expect(lost.filter((id) => id !== target && emptyBefore[before.indexOf(id)] !== true)).toEqual(
-      [],
-    )
+    expect(lost.filter((id) => id !== target && textBefore[before.indexOf(id)] !== '')).toEqual([])
   } else {
     expect(after).toEqual(before)
   }
@@ -1010,7 +1259,7 @@ function parents(rows: readonly TreeRow[], pageId: string): Map<string, string> 
 type PeerMark =
   | { kind: 'text'; id: string; markdown: string; content: Fragment }
   | { kind: 'created'; id: string }
-  | { kind: 'deleted'; id: string }
+  | { kind: 'deleted'; id: string; deletedAt: unknown }
   | { kind: 'moved'; id: string; parent: string }
 
 /** Make `change` as a peer; resolves what it left, if anything is the peer's to keep. */
@@ -1053,7 +1302,7 @@ function peerChange(
         mark = { kind: 'text', id, markdown: change.text, content: parse(change.text) as never }
     } else if (change.kind === 'delete') {
       page.peer('delete_block', { blockId: id })
-      mark = { kind: 'deleted', id }
+      mark = { kind: 'deleted', id, deletedAt: mockBlocks.get(id)?.['deleted_at'] }
     } else {
       const inSubtree = new Set([id])
       for (const row of rows) if (inSubtree.has(row.parent_id ?? '')) inSubtree.add(row.id)
@@ -1138,6 +1387,8 @@ function expectPeersKept(ed: Editor, page: MockPage, marks: Map<string, PeerMark
   for (const [key, mark] of marks) {
     if (mark.kind === 'deleted') {
       expect(live.has(mark.id)).toBe(false)
+      // A restore under it brought it back, and the same save deleted it: a delete made here.
+      if (mockBlocks.get(mark.id)?.['deleted_at'] !== mark.deletedAt) marks.delete(key)
       continue
     }
     const node = nodeById(ed.state.doc, mark.id)
@@ -1471,6 +1722,8 @@ describe('page mode against the mock backend', () => {
           editor = ed
           const save = createSaveState(page.pageId, page.rows(), ed.state.doc)
           const seen = new Set(idsOf(ed.state.doc))
+          // The ids of the blocks a step here took away and none since brought back.
+          const gone: Gone = new Map()
           // Whether an earlier step's save left writes held back, for a clean save to write.
           let held = false
           const nextPeerId = idMinter('01PEER')
@@ -1488,15 +1741,15 @@ describe('page mode against the mock backend', () => {
             // The last step is clean, so every run ends with the held writes written.
             const refusing = refuse && stepIndex < steps.length - 1
             const before = idsOf(ed.state.doc)
-            const emptyBefore: boolean[] = []
-            ed.state.doc.forEach((node) => emptyBefore.push(markdownOf(node) === ''))
+            const textBefore = ed.state.doc.children.map(markdownOf)
             const acted = apply(ed, action, lists)
             const after = idsOf(ed.state.doc)
-            const emptyAfter = new Map<string, boolean>()
+            const textAfter = new Map<string, string>()
             ed.state.doc.forEach((node) =>
-              emptyAfter.set(blockIdOf(node) as string, markdownOf(node) === ''),
+              textAfter.set(blockIdOf(node) as string, markdownOf(node)),
             )
-            expectIdsKept(action, acted, before, after, seen, emptyBefore, emptyAfter)
+            expectIdsKept(action, acted, before, after, seen, gone, textBefore, textAfter)
+            followGone(gone, before, after, textBefore)
             for (const id of after) seen.add(id)
             // A `#name` typing went on after became a tag as typed (`at-tag-picker.ts`): let it land.
             // Its promises settle before the next macrotask; a timer would sleep the worker as well.

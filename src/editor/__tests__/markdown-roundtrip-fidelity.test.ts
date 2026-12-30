@@ -1127,3 +1127,30 @@ describe('#6530: an ordered list keeps the number it starts at', () => {
     expect(serialize(editorList(1))).toBe('1. a\n2. b')
   })
 })
+
+describe('a mail’s `>>` is a quote in the quote it follows', () => {
+  const once = (md: string) => serialize(parse(md))
+
+  it.each([
+    ['> a\n>> b\n>>> c\n> d', '> a\n> > b\n> > > c\n> d'],
+    ['> a\n>>b', '> a\n> >b'],
+    ['>\n>> b', '> \n> > b'],
+  ])('%j is written back as %j', (md, written) => {
+    expect(once(md)).toBe(written)
+    expect(once(written)).toBe(written)
+  })
+
+  it.each(['>> not after a quote', '>>> print(1)', '> a\n\\>> text after it', 'a\n>> b'])(
+    '%j stays as it is',
+    (md) => {
+      expect(once(md)).toBe(md)
+    },
+  )
+
+  it('text that starts so after a quote stays out of it, in a list item too', () => {
+    const quoteThenText = doc(blockquote(paragraph(text('a'))), paragraph(text('>> b')))
+    expect(serialize(quoteThenText)).toBe('> a\n\\>> b')
+    expect(parse('> a\n\\>> b')).toEqual(quoteThenText)
+    expect(once('- i\n  > a\n  \\>> b')).toBe('- i\n  > a\n  \\>> b')
+  })
+})

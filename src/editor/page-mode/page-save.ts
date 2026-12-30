@@ -55,6 +55,15 @@ export interface SavedBlock {
   /** The node last written or read; `null` until a restored block is next compared. */
   node: PMNode | null
   markdown: string
+  /** The texts a commit of what was typed in it wrote since, one change after the other. */
+  committed?: string[]
+}
+
+/** Note that a commit rewrote block `id`, saved in `state`, as `texts`: one change after the other. */
+export function noteCommitted(state: PageSaveState, id: string, texts: readonly string[]): void {
+  const saved = state.saved.get(id)
+  if (saved !== undefined) saved.committed = [...(saved.committed ?? []), ...texts]
+  state.writes += 1
 }
 
 export interface PageTree {

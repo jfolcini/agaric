@@ -5,7 +5,7 @@
  * ordinary colons (`http://`, `3:30`, `key:value`) is handled by TWO gates, not
  * by the items callback:
  *   1. `allowedPrefixes` — space / NBSP / newline / start-of-block.
- *   2. `allow` — `:` + ≥2 of [word|+|-] (the `EMOJI_QUERY_RE`), AND a LIVE read
+ *   2. `allow` — `:` + a letter and more, or `+1` / `-1` (the `EMOJI_QUERY_RE`), AND a LIVE read
  *      of `isEmojiPickerEnabled()` so the Settings toggle takes effect with no
  *      remount.
  *
@@ -85,10 +85,12 @@ describe('EmojiPicker — suggestion configuration', () => {
 
 describe('EmojiPicker — EMOJI_QUERY_RE gate (allow)', () => {
   // `:` followed by ≥2 word/+/- chars opens; everything else stays dormant.
-  const OPENS = [':joy', ':smile', ':+1', ':wave', ':e_mail', ':a1', ':100']
+  const OPENS = [':joy', ':smile', ':+1', ':wave', ':e_mail', ':a1', ':-1']
   const DORMANT = [
     ':', // bare colon
     ':x', // only 1 trailing char
+    ':30', // a time
+    ':-D', // a smiley
     ': ', // trailing colon + space
     '::', // the property trigger (second char is ':', not a word char)
     'key:value', // mid-word colon (textBetween would still be the whole token)
@@ -100,6 +102,18 @@ describe('EmojiPicker — EMOJI_QUERY_RE gate (allow)', () => {
     const allow = opts['allow'] as (ctx: { state: unknown; range: unknown }) => boolean
     expect(allow({ state: stateReturning(text), range: { from: 0, to: text.length } })).toBe(true)
   })
+
+  it.each([':x', ':1'])(
+    'loads the names on %j, for `:x:` and `:100:`, which open no list',
+    async (text) => {
+      const opts = await loadWithCapturedOptions()
+      const data = await import('@/editor/emoji-data')
+      expect(data.peekEmojiDataset()).toBeNull()
+      const allow = opts['allow'] as (ctx: { state: unknown; range: unknown }) => boolean
+      allow({ state: stateReturning(text), range: { from: 0, to: text.length } })
+      await vi.waitFor(() => expect(data.peekEmojiDataset()).not.toBeNull())
+    },
+  )
 
   it.each(DORMANT)('stays dormant for %j', async (text) => {
     const opts = await loadWithCapturedOptions()

@@ -20,8 +20,7 @@
  *     code block / callout, the matching picker starts expanded so re-picking the
  *     variant stays one interaction too.
  *
- * The pickers are rendered OUTSIDE the `role="menu"` list: their input/buttons are
- * not valid menu children (aria-required-children). Clicks use
+ * Clicks use
  * `onPointerDown + preventDefault` so focus stays in the editor and the focus-keyed
  * block command bus still targets the focused block (mirrors the existing toolbar
  * popover triggers).
@@ -36,11 +35,13 @@ import { useTranslation } from 'react-i18next'
 
 import { CalloutTypeSelector } from '@/components/editor-toolbar/CalloutTypeSelector'
 import { CodeLanguageSelector } from '@/components/editor-toolbar/CodeLanguageSelector'
+import { turnIntoHint } from '@/components/editor/block-context-menu/hints'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
+import { Kbd } from '@/components/ui/kbd'
 import { MenuRowChevron } from '@/components/ui/menu-row'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
-import { Separator } from '@/components/ui/separator'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import type { ListStyle } from '@/lib/list-style'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
@@ -72,6 +73,7 @@ export function TurnIntoMenu({
   onClose,
 }: TurnIntoMenuProps): React.ReactElement {
   const { t } = useTranslation()
+  const keyboardHints = useKeyboardHints()
   // The numbered/bullet-list active state now reads the `listStyle`
   // block property (the source of truth for the NEW writer paths) rather than
   // `editor.isActive('orderedList'/'bulletList')`, which only ever detects
@@ -159,103 +161,109 @@ export function TurnIntoMenu({
   const disclosureFor = (blockType: string): DisclosureType | null =>
     blockType === 'code' ? 'code' : blockType === 'callout' ? 'callout' : null
 
+  const rows = TURN_INTO_OPTIONS.map((opt) => {
+    const active = isActive(opt.blockType)
+    const disclosure = disclosureFor(opt.blockType)
+    const label = <span className="flex-1">{t(turnIntoTypeKey(opt.blockType))}</span>
+    const shortcut = keyboardHints ? turnIntoHint(opt.blockType) : ''
+    const hint = shortcut !== '' && <Kbd keys={shortcut} tone="muted" aria-hidden="true" />
+
+    if (disclosure) {
+      const isOpen = expanded === disclosure
+      const panelId = `turn-into-subpicker-${disclosure}`
+      return (
+        <PopoverMenuItem
+          key={opt.id}
+          role="menuitem"
+          // The panel this opens is a labelled `role="dialog"` (option
+          // rows, plus a filter input for code), NOT a `role="menu"` — so it
+          // advertises `aria-haspopup="dialog"`, matching the real panel
+          // semantics instead of claiming a menu it does not render.
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? panelId : undefined}
+          className={active ? 'font-medium' : undefined}
+          {...toolbarPressHandlers(() =>
+            setExpanded((cur) => (cur === disclosure ? null : disclosure)),
+          )}
+        >
+          <opt.icon />
+          {label}
+          {hint}
+          {active && <Check aria-hidden="true" />}
+          <MenuRowChevron expanded={isOpen} />
+        </PopoverMenuItem>
+      )
+    }
+
+    return (
+      <PopoverMenuItem
+        key={opt.id}
+        role="menuitemradio"
+        aria-checked={active ? 'true' : 'false'}
+        checked={active}
+        {...toolbarPressHandlers(() => {
+          dispatchBlockCommand('TURN_INTO_BLOCK', { type: opt.blockType })
+          onClose()
+        })}
+      >
+        <opt.icon />
+        {label}
+        {hint}
+      </PopoverMenuItem>
+    )
+  })
+  rows.push(
+    <PopoverMenuItem
+      key="divider"
+      role="menuitem"
+      aria-label={t('toolbar.divider')}
+      {...toolbarPressHandlers(() => {
+        dispatchBlockCommand('INSERT_DIVIDER')
+        onClose()
+      })}
+    >
+      <Minus />
+      <span>{t('toolbar.divider')}</span>
+    </PopoverMenuItem>,
+  )
+  // The open picker stands right under its row, so the rows after it are a menu of their own:
+  // a picker's input and buttons are not valid menu children (aria-required-children).
+  const openRow = TURN_INTO_OPTIONS.findIndex((opt) => opt.blockType === expanded)
+  const menu = (children: React.ReactNode[]) => (
+    <div role="menu" aria-label={t('toolbar.turnInto')} className="flex flex-col gap-0.5">
+      {children}
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-0.5 min-w-44">
-      <div role="menu" aria-label={t('toolbar.turnInto')} className="flex flex-col gap-0.5">
-        {TURN_INTO_OPTIONS.map((opt) => {
-          const active = isActive(opt.blockType)
-          const disclosure = disclosureFor(opt.blockType)
-
-          if (disclosure) {
-            const isOpen = expanded === disclosure
-            const panelId = `turn-into-subpicker-${disclosure}`
-            return (
-              <PopoverMenuItem
-                key={opt.id}
-                role="menuitem"
-                // The panel this opens is a labelled `role="dialog"` (option
-                // rows, plus a filter input for code), NOT a `role="menu"` — so it
-                // advertises `aria-haspopup="dialog"`, matching the real panel
-                // semantics instead of claiming a menu it does not render.
-                aria-haspopup="dialog"
-                aria-expanded={isOpen}
-                aria-controls={isOpen ? panelId : undefined}
-                className={active ? 'font-medium' : undefined}
-                {...toolbarPressHandlers(() =>
-                  setExpanded((cur) => (cur === disclosure ? null : disclosure)),
-                )}
-              >
-                <opt.icon />
-                <span className="flex-1">{t(turnIntoTypeKey(opt.blockType))}</span>
-                {active && <Check aria-hidden="true" />}
-                <MenuRowChevron expanded={isOpen} />
-              </PopoverMenuItem>
-            )
-          }
-
-          return (
-            <PopoverMenuItem
-              key={opt.id}
-              role="menuitemradio"
-              aria-checked={active ? 'true' : 'false'}
-              checked={active}
-              {...toolbarPressHandlers(() => {
-                dispatchBlockCommand('TURN_INTO_BLOCK', { type: opt.blockType })
-                onClose()
-              })}
-            >
-              <opt.icon />
-              <span>{t(turnIntoTypeKey(opt.blockType))}</span>
-            </PopoverMenuItem>
-          )
-        })}
-        <PopoverMenuItem
-          role="menuitem"
-          aria-label={t('toolbar.divider')}
-          {...toolbarPressHandlers(() => {
-            dispatchBlockCommand('INSERT_DIVIDER')
-            onClose()
-          })}
-        >
-          <Minus />
-          <span>{t('toolbar.divider')}</span>
-        </PopoverMenuItem>
-      </div>
-
-      {/* Inline variant pickers — expanded in place for a single-interaction pick
-          (#3001). Rendered OUTSIDE the `role="menu"` above: their input/buttons are
-          not valid menu children (aria-required-children). Each is a labelled
-          `role="dialog"` so the disclosure's `aria-haspopup="dialog"` is honest and
-          the panel carries an accessible name (aria-dialog-name). */}
-      {expanded === 'code' && (
+      {menu(openRow === -1 ? rows : rows.slice(0, openRow + 1))}
+      {/* Each picker is a labelled `role="dialog"`, as its row's `aria-haspopup` says, with an
+          accessible name (aria-dialog-name). */}
+      {expanded !== null && (
         <div
-          id="turn-into-subpicker-code"
+          id={`turn-into-subpicker-${expanded}`}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <dialog> is display:none until opened, and its UA styles (absolute position, border, padding) would pull this in-flow panel out of the popover's layout
           role="dialog"
-          aria-label={t('toolbar.codeBlockLanguage')}
+          aria-label={t(expanded === 'code' ? 'toolbar.codeBlockLanguage' : 'toolbar.callout')}
+          className="pl-6"
         >
-          <Separator className="my-1" />
-          <CodeLanguageSelector
-            editor={editor}
-            blockId={blockId}
-            onTurnIntoCode={onTurnIntoCode}
-            isCodeBlock={state.codeBlock}
-            currentLanguage={state.codeLanguage}
-            onClose={onClose}
-          />
+          {expanded === 'code' ? (
+            <CodeLanguageSelector
+              editor={editor}
+              blockId={blockId}
+              onTurnIntoCode={onTurnIntoCode}
+              isCodeBlock={state.codeBlock}
+              currentLanguage={state.codeLanguage}
+              onClose={onClose}
+            />
+          ) : (
+            <CalloutTypeSelector onClose={onClose} />
+          )}
         </div>
       )}
-      {expanded === 'callout' && (
-        <div
-          id="turn-into-subpicker-callout"
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- in-flow panel, as the code picker above
-          role="dialog"
-          aria-label={t('toolbar.callout')}
-        >
-          <Separator className="my-1" />
-          <CalloutTypeSelector onClose={onClose} />
-        </div>
-      )}
+      {openRow !== -1 && menu(rows.slice(openRow + 1))}
     </div>
   )
 }

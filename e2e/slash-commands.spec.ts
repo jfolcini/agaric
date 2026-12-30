@@ -1,6 +1,8 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
+  ipc,
   openPage,
   saveBlock,
   test,
@@ -78,6 +80,37 @@ test.describe('Slash menu basics @editor', () => {
     await page.keyboard.type(' /date night', { delay: 30 })
     await expect(page.getByTestId('suggestion-popup')).toHaveCount(0)
     await expect(editor.locator('h2')).toContainText('/date night')
+  })
+
+  test('Turn into from the keyboard is narrowed by typing, and leaves nothing of it behind', async ({
+    page,
+  }) => {
+    const editor = await focusBlock(page)
+    await page.keyboard.press('ControlOrMeta+Shift+L')
+    const list = page.getByTestId('suggestion-list')
+    await expect(list.getByRole('option')).toHaveCount(9)
+    await page.keyboard.type('quo', { delay: 30 })
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect(editor.locator('blockquote')).toBeVisible()
+    await saveBlock(page, 'Escape')
+    await expect
+      .poll(() => ipc<{ content: string }>(page, 'get_block', { blockId: SEED_IDS.BLOCK_GS_1 }))
+      .toMatchObject({ content: '> Welcome to Agaric! This is your personal knowledge base.' })
+  })
+
+  test('the menu closes once its line is scrolled away, and Enter then runs nothing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 420 })
+    const editor = await focusBlock(page)
+    const list = await typeSlashCommand(page, 'todo')
+    await page.mouse.move(450, 300)
+    await page.mouse.wheel(0, 40)
+    await expect(list).toBeVisible()
+    await page.mouse.wheel(0, 2000)
+    await expect(list).toHaveCount(0)
+    await expect(editor).toContainText('/todo')
   })
 
   test('Escape closes slash menu', async ({ page }) => {

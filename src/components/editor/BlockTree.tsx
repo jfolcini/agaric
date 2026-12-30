@@ -110,6 +110,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { BlockTagsContext, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { propertyChoices } from '@/hooks/useSpacePropertyDefs'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
@@ -663,6 +664,7 @@ export function BlockTree({
     nextBlock: dispatch.thunks.nextBlock,
     searchPropertyKeys: (query: string) =>
       searchPropertyKeys(query, useSpaceStore.getState().currentSpaceId),
+    propertyChoices: (key: string) => propertyChoices(key, useSpaceStore.getState().currentSpaceId),
     onPropertySelect: dispatch.thunks.propertySelect,
     placeholder: editorPlaceholder,
     footnotes: () => pageFootnotes(pageStore.getState().blocks),
@@ -728,6 +730,7 @@ export function BlockTree({
     setDatePickerMode,
     openDatePickerFor,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     clearPickerDate,
   } = useBlockDatePicker({
@@ -2015,6 +2018,7 @@ export function BlockTree({
                 <BlockDatePicker
                   mode={datePickerMode}
                   value={datePickerValue}
+                  word={datePickerWord}
                   onSelect={(day) => {
                     if (day) void handleDatePick(day)
                   }}
