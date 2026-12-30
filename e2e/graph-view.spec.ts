@@ -320,7 +320,7 @@ test.describe('Graph view @graph @pages', () => {
           last = now
           return still
         },
-        { intervals: [100], timeout: 30_000 },
+        { timeout: 30_000 },
       )
       .toBe(true)
     return last[0] ?? ''

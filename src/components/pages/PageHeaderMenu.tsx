@@ -28,6 +28,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SpaceDot } from '@/components/common/SpaceDot'
 import { shortcutHint } from '@/components/editor/block-context-menu/hints'
 import { EditModeItem } from '@/components/pages/EditModeItem'
 import type { EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
@@ -45,14 +46,12 @@ import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import type { SpaceRow } from '@/lib/bindings'
 import type { EditMode } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 
 /** A space shown in the "Move to space" sub-menu. */
-export interface MoveTargetSpace {
-  id: string
-  name: string
-}
+export type MoveTargetSpace = Pick<SpaceRow, 'id' | 'name' | 'accent_color'>
 
 const SHORTCUT_HINT_CLASS = 'ml-auto shrink-0'
 
@@ -265,6 +264,7 @@ function MoveRows({
           onClick={() => onPick(space)}
           {...itemProps(moveId(space))}
         >
+          <SpaceDot space={space} />
           <TruncatedText>{space.name}</TruncatedText>
         </button>
       ))}

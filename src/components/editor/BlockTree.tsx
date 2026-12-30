@@ -1154,7 +1154,7 @@ export function BlockTree({
   const dropIfBlank = useCallback(
     async (blockId: string, spaceId: string | null) => {
       await heldBlockLetGo(blockId)
-      await deleteBlockIfLeakedEmpty({
+      const dropped = deleteBlockIfLeakedEmpty({
         blockId,
         zoomedBlockId,
         spaceId,
@@ -1166,8 +1166,11 @@ export function BlockTree({
         // delete the block out from under a caret that is already back in it.
         isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,
       })
+      // The page left and opened again meanwhile reads again after it.
+      if (rootParentId !== null) trackPageFlush(rootParentId, dropped)
+      await dropped
     },
-    [removeLeftEmpty, pageStore, zoomedBlockId],
+    [removeLeftEmpty, pageStore, rootParentId, zoomedBlockId],
   )
 
   // A view change taken while a block is edited (Back, Focus search) unmounts

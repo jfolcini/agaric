@@ -279,6 +279,31 @@ describe('PropertyRowEditor editing', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it('text typed while an earlier save of the row is out stays when that is answered', () => {
+    const onSave = vi.fn()
+    const row = (stored: string) => (
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makeProp('note', { value_text: stored })}
+        def={makeDef('note', 'text')}
+        onSave={onSave}
+      />
+    )
+    const { rerender } = render(row('old'))
+    const input = screen.getByRole('textbox')
+    fireEvent.change(input, { target: { value: 'first' } })
+    fireEvent.blur(input)
+    fireEvent.change(input, { target: { value: 'first and second' } })
+    rerender(row('first'))
+    expect(input).toHaveValue('first and second')
+    fireEvent.blur(input)
+    expect(onSave.mock.calls).toEqual([['first'], ['first and second']])
+
+    // Sent as typed, stored as the backend wrote it.
+    rerender(row('First and second'))
+    expect(input).toHaveValue('First and second')
+  })
+
   it('does not call onSave on blur when value is unchanged', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()

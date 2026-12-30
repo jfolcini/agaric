@@ -47,6 +47,7 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
+import { SpaceDot } from '@/components/common/SpaceDot'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { DateField } from '@/components/properties/DateField'
@@ -616,7 +617,11 @@ export function PageBrowserBatchToolbar({
                 </SelectItem>
               ) : (
                 moveTargets.map((space) => (
-                  <SelectItem key={space.id} value={space.id}>
+                  <SelectItem
+                    key={space.id}
+                    value={space.id}
+                    startContent={<SpaceDot space={space} />}
+                  >
                     {space.name}
                   </SelectItem>
                 ))

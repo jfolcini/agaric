@@ -1643,6 +1643,13 @@ describe('App', () => {
       await waitFor(() => expect(position()).toBe('top-left'))
     })
 
+    it('is the top of a phone while the drawer is open', async () => {
+      onPhone()
+      render(<App />)
+      await userEvent.click(await screen.findByTestId('mobile-sidebar-trigger'))
+      await waitFor(() => expect(position()).toBe('top-left'))
+    })
+
     it('is the foot of a desktop, whatever is picked', async () => {
       render(<App />)
       await screen.findByRole('combobox', { name: /Switch space/ })
