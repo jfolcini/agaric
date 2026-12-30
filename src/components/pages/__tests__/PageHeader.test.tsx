@@ -1590,6 +1590,15 @@ describe('PageHeader editing mode on a phone (#5691)', () => {
     return screen.findByRole('menu', { name: t('pageHeader.pageActions') })
   }
 
+  it('offers no template in the menu of a tag’s page', async () => {
+    const user = userEvent.setup()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" isTagPage />)
+    const menu = await openPageActions(user)
+    expect(
+      within(menu).queryByRole('menuitem', { name: t('pageHeader.saveAsTemplate') }),
+    ).toBeNull()
+  })
+
   it('puts the bookmark and the menu in the top bar, once each, and the title in the page', () => {
     renderPageHeader(
       <ViewHeaderOutletProvider>
@@ -2245,6 +2254,8 @@ describe('PageHeader kebab menu (#639)', () => {
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
     expect(await screen.findByText(/Stop using as template/i)).toBeInTheDocument()
+    // With no tag and no property to show, the row under the title is there for this.
+    expect(screen.getByText(t('templates.pageIndicator'))).toBeInTheDocument()
   })
 
   it('shows "Set as journal template" when page is not a journal template', async () => {

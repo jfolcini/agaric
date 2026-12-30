@@ -8,24 +8,27 @@
 
 import { LayoutTemplate, ListMinus, Plus, Search } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
+import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { SearchInput } from '@/components/ui/search-input'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { hasModifier } from '@/hooks/useListKeyboardNavigation'
+import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { useRetainedText } from '@/hooks/useRetainedText'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
@@ -38,6 +41,7 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
 import { type ListedTemplate, loadListedTemplates } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { withoutStep } from '@/stores/undo'
@@ -49,7 +53,7 @@ import { withoutStep } from '@/stores/undo'
  * comments: the first `SHOWN_VARIABLES` verbatim and a count of the rest. `token` is the literal syntax; `descKey` names the i18n
  * description shown in the ⓘ popover. Keep in sync with the `LEGACY_RESOLVERS`
  * Token → resolver map in `expandTemplateVariables`, plus the
- * `<% recording %>` placeholder, which `insertTemplateBlocks` reads.
+ * `{{cursor}}` and `<% recording %>` marks, which `insertTemplateBlocks` reads.
  */
 const TEMPLATE_VARIABLES: ReadonlyArray<{ token: string; descKey: string }> = [
   { token: '<% today %>', descKey: 'templates.variableToday' },
@@ -61,9 +65,30 @@ const TEMPLATE_VARIABLES: ReadonlyArray<{ token: string; descKey: string }> = [
   { token: '<% weekday %>', descKey: 'templates.variableWeekday' },
   { token: '<% month %>', descKey: 'templates.variableMonth' },
   { token: '<% isoweek %>', descKey: 'templates.variableIsoweek' },
+  { token: '{{cursor}}', descKey: 'templates.variableCursor' },
   { token: '<% recording %>', descKey: 'templates.variableRecording' },
 ]
 const SHOWN_VARIABLES = 2
+
+/** The arrow keys, Home and End go from a template to the next one; the search field is above the first. */
+function moveBetweenTemplates(e: React.KeyboardEvent<HTMLElement>): void {
+  // An arrow among an IME's candidates is the IME's.
+  if (e.nativeEvent.isComposing || hasModifier(e)) return
+  const target = e.target as HTMLElement
+  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-template]')]
+  const at = rows.indexOf(target)
+  const types = target.tagName === 'INPUT'
+  if (at === -1 && !types) return
+  const next = {
+    ArrowDown: rows[at + 1],
+    ArrowUp: types ? undefined : (rows[at - 1] ?? e.currentTarget.querySelector('input')),
+    Home: types ? undefined : rows[0],
+    End: types ? undefined : rows.at(-1),
+  }[e.key]
+  if (!next) return
+  e.preventDefault()
+  next.focus()
+}
 
 export function TemplatesView(): React.ReactElement {
   const { t } = useTranslation()
@@ -77,6 +102,10 @@ export function TemplatesView(): React.ReactElement {
   const [pendingRemoval, setPendingRemoval] = useState<ListedTemplate | null>(null)
   const [newTemplateName, setNewTemplateName] = useState('')
   const [isCreating, setIsCreating] = useState(false)
+  /** The name that was refused, as the space has a page of it. */
+  const [takenName, setTakenName] = useState<string | null>(null)
+  const errorId = useId()
+  const openPage = useOpenPageOnClick()
 
   const loadTemplates = useCallback(async () => {
     setLoading(true)
@@ -126,7 +155,7 @@ export function TemplatesView(): React.ReactElement {
       // flow's `ensurePage`.
       const taken = unwrap(await commands.resolvePageTitle(name, requireActiveScope(activeSpaceId)))
       if (taken.page_id !== null) {
-        notify.error(t('templates.titleTaken', { name }))
+        setTakenName(name)
         setIsCreating(false)
         return
       }
@@ -139,6 +168,7 @@ export function TemplatesView(): React.ReactElement {
       // `setProperty` below fails, the page still exists as an ordinary page
       // and a warm picker cache should still know about it.
       notifyPageAdded(newId, name, activeSpaceId)
+      useResolveStore.getState().set(newId, name, false)
       unwrap(
         await commands.setProperty(newId, 'template', {
           value_text: 'true',
@@ -148,11 +178,7 @@ export function TemplatesView(): React.ReactElement {
           value_bool: null,
         }),
       )
-      setTemplates((prev) => [
-        { id: newId, content: name, preview: null, isTemplate: true, isJournalTemplate: false },
-        ...prev,
-      ])
-      setNewTemplateName('')
+      useTabsStore.getState().navigateToPage(newId, name)
     } catch (err) {
       reportIpcError('TemplatesView', 'templates.createFailed', err, t, { name })
     }
@@ -174,10 +200,6 @@ export function TemplatesView(): React.ReactElement {
     [t],
   )
 
-  const handleNavigate = useCallback((id: string, content: string) => {
-    useTabsStore.getState().navigateToPage(id, content)
-  }, [])
-
   // Unicode-aware fold.
   const filtered = templates.filter((tpl) => matchesSearchFolded(tpl.content, search))
 
@@ -193,29 +215,37 @@ export function TemplatesView(): React.ReactElement {
           // `handleCreateTemplate` reports its own failure; never rejects.
           void handleCreateTemplate()
         }}
-        className="flex items-center gap-2"
       >
-        <Label htmlFor="new-template-name" className="sr-only">
-          {t('templates.newTemplateInputLabel')}
-        </Label>
-        <Input
-          id="new-template-name"
-          value={newTemplateName}
-          onChange={(e) => setNewTemplateName(e.target.value)}
-          placeholder={t('templates.newTemplatePlaceholder')}
-          className="min-w-0 flex-1"
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          loading={isCreating}
-          // A list still loading was read without the new template, and would replace it.
-          disabled={loading || !newTemplateName.trim()}
-          aria-label={t('templates.create')}
-        >
-          <Plus />
-          {t('templates.create')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="new-template-name" className="sr-only">
+            {t('templates.newTemplateInputLabel')}
+          </Label>
+          <Input
+            id="new-template-name"
+            value={newTemplateName}
+            onChange={(e) => {
+              setNewTemplateName(e.target.value)
+              setTakenName(null)
+            }}
+            placeholder={t('templates.newTemplatePlaceholder')}
+            aria-invalid={takenName !== null}
+            aria-describedby={takenName === null ? undefined : errorId}
+            className="min-w-0 flex-1"
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            loading={isCreating}
+            disabled={!newTemplateName.trim()}
+            aria-label={t('templates.create')}
+          >
+            <Plus />
+            {t('templates.create')}
+          </Button>
+        </div>
+        {takenName !== null && (
+          <FieldError id={errorId}>{t('templates.titleTaken', { name: takenName })}</FieldError>
+        )}
       </form>
 
       <ListViewState
@@ -227,7 +257,8 @@ export function TemplatesView(): React.ReactElement {
         empty={<EmptyState icon={LayoutTemplate} message={t('templates.empty')} />}
       >
         {() => (
-          <>
+          // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only hears the arrow keys of the field and the buttons in it
+          <div className="space-y-4" onKeyDown={moveBetweenTemplates}>
             {/* Search input — only show when there are templates */}
             <SearchInput
               searchIcon
@@ -241,65 +272,68 @@ export function TemplatesView(): React.ReactElement {
             {filtered.length > 0 && (
               <ul className={listCardVariants()}>
                 {filtered.map((tpl) => (
-                  <ListItem key={tpl.id} className="active:bg-accent/70 cursor-pointer">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          className="flex min-w-0 flex-1 flex-col rounded-sm text-left focus-ring-visible"
-                          aria-label={t('templates.navigateLabel', { name: tpl.content })}
-                          onClick={() => handleNavigate(tpl.id, tpl.content)}
-                        >
-                          <span className="text-sm font-medium truncate">{tpl.content}</span>
-                          {tpl.preview && (
-                            <span className="font-note text-xs text-muted-foreground truncate">
-                              {renderRichContent(tpl.preview, { inline: true, ...richCallbacks })}
-                            </span>
-                          )}
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>{t('templates.navigateLabel', { name: tpl.content })}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                    {/* #215 — scope badge. Every template carries a scope
+                  <NewTabTarget key={tpl.id} pageId={tpl.id} title={tpl.content}>
+                    <ListItem className="relative">
+                      <button
+                        type="button"
+                        data-template=""
+                        // Its `::after` is the row, all of which opens the template but the two buttons after it.
+                        className="flex min-w-0 flex-1 cursor-pointer flex-col rounded-sm text-left focus-ring-visible after:absolute after:inset-0"
+                        aria-label={t('templates.navigateLabel', { name: tpl.content })}
+                        onClick={(e) => openPage(e, tpl.id, tpl.content)}
+                      >
+                        <span className="text-sm font-medium truncate">{tpl.content}</span>
+                        {tpl.preview && (
+                          <span className="font-note text-xs text-muted-foreground truncate">
+                            {renderRichContent(tpl.preview, { inline: true, ...richCallbacks })}
+                          </span>
+                        )}
+                      </button>
+                      {/* #215 — scope badge. Every template carries a scope
                         indicator so a journal template is distinguishable from
                         a regular page template at a glance. Journal templates
                         keep the `secondary` tone; page templates are a quiet
                         muted label, as a bordered badge read as a button (#7040).
                         The ⓘ beside it says what the scope does (#6895). */}
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <Badge
-                        tone={tpl.isJournalTemplate ? 'secondary' : 'ghost'}
-                        className={cn('text-xs', !tpl.isJournalTemplate && 'text-muted-foreground')}
-                      >
-                        {tpl.isJournalTemplate
-                          ? t('templates.journalIndicator')
-                          : t('templates.pageIndicator')}
-                      </Badge>
-                      <InfoPopover
-                        variant="icon"
-                        ariaLabel={t('templates.scopeInfoLabel', { name: tpl.content })}
-                        content={
-                          tpl.isJournalTemplate
-                            ? t('templates.journalTooltip')
-                            : t('templates.pageTooltip')
-                        }
-                      />
-                    </span>
-                    {/* It removes the template status, not the page: a "remove
+                      <span className="inline-flex shrink-0 items-center gap-1">
+                        <Badge
+                          tone={tpl.isJournalTemplate ? 'secondary' : 'ghost'}
+                          // On a narrow phone a page template's name needs the room; the ⓘ still says it.
+                          className={cn(
+                            'text-xs',
+                            !tpl.isJournalTemplate && 'text-muted-foreground max-sm:hidden',
+                          )}
+                        >
+                          {tpl.isJournalTemplate
+                            ? t('templates.journalIndicator')
+                            : t('templates.pageIndicator')}
+                        </Badge>
+                        <span className="relative inline-flex">
+                          <InfoPopover
+                            variant="icon"
+                            ariaLabel={t('templates.scopeInfoLabel', { name: tpl.content })}
+                            content={
+                              tpl.isJournalTemplate
+                                ? t('templates.journalTooltip')
+                                : t('templates.pageTooltip')
+                            }
+                          />
+                        </span>
+                      </span>
+                      {/* It removes the template status, not the page: a "remove
                         from list" glyph, named in its tooltip (#7040). */}
-                    <IconButton
-                      variant="ghost"
-                      size="icon-xs"
-                      ariaLabel={t('templates.removeTemplateLabel', { name: tpl.content })}
-                      tooltip={t('templates.removeTemplateLabel', { name: tpl.content })}
-                      className="shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => setPendingRemoval(tpl)}
-                    >
-                      <ListMinus />
-                    </IconButton>
-                  </ListItem>
+                      <IconButton
+                        variant="ghost"
+                        size="icon-xs"
+                        ariaLabel={t('templates.removeTemplateLabel', { name: tpl.content })}
+                        tooltip={t('templates.removeTemplateLabel', { name: tpl.content })}
+                        className="relative shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => setPendingRemoval(tpl)}
+                      >
+                        <ListMinus />
+                      </IconButton>
+                    </ListItem>
+                  </NewTabTarget>
                 ))}
               </ul>
             )}
@@ -314,7 +348,7 @@ export function TemplatesView(): React.ReactElement {
                 compact
               />
             )}
-          </>
+          </div>
         )}
       </ListViewState>
 
