@@ -158,6 +158,7 @@ import {
 } from '@/editor/page-mode/remote-patch'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
+import { startTypeAhead } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
@@ -1318,6 +1319,7 @@ function PageModeDocument({
         // First what another device wrote: this paste's undo is not to take it back.
         readAgain()
         let ran = false
+        const typeAhead = startTypeAhead({ pasting: true })
         void afterSave(paste.blockId, async () => {
           ran = true
           const landed = await landOnBlockPath(editor.view, paste, pageStore.getState().pasteBlocks)
@@ -1331,6 +1333,8 @@ function PageModeDocument({
           onBlockPath.delete(paste)
           // The block was gone, or its save failed: the text goes in here, not lost.
           if (!ran) pasteAsText(editor.view, paste)
+          if (editor.isDestroyed) typeAhead.drop()
+          else typeAhead.giveTo(editor.view)
         })
       },
     }

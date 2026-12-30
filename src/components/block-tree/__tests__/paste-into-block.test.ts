@@ -11,7 +11,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import HardBreak from '@tiptap/extension-hard-break'
@@ -19,7 +19,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { createElement } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { pasteIntoBlock, type PasteIntoBlockTarget } from '@/components/block-tree/paste-into-block'
@@ -345,6 +345,84 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(ANCHOR)
     expect(handle.activeBlockId).toBe(NEXT)
     expect(textBeforeCaret(handle)).toBe('')
+  })
+
+  /** Presses `key` once `cmd` has answered; a press nobody claimed is typed in the editor, as a browser does. */
+  function pressAfter(cmd: string, key: string, handle: RovingEditorHandle): void {
+    mockedInvoke.mockImplementation(async (called: string, args?: InvokeArgs) => {
+      if (called === cmd && fireEvent.keyDown(document.body, { key })) {
+        handle.editor?.commands.insertContent(key)
+      }
+      return dispatch(called, args)
+    })
+  }
+
+  it.each(['paste_blocks', 'load_page_subtree'])(
+    'puts what is typed during %s after what was pasted',
+    async (cmd) => {
+      const { target: live, handle } = liveTarget()
+      pressAfter(cmd, '!', handle)
+
+      await pasteIntoBlock(live, PASTE)
+
+      expect(textBeforeCaret(handle)).toBe('Second!')
+      expect(fireEvent.keyDown(document.body, { key: '?' })).toBe(true)
+    },
+  )
+
+  it('puts an Enter pressed first after what was pasted, and takes nothing for a Backspace', async () => {
+    const { target: live, handle } = liveTarget()
+    const heard: string[] = []
+    const { view } = handle.editor as Editor
+    document.body.append(view.dom)
+    onTestFinished(() => view.dom.remove())
+    view.dom.addEventListener('keydown', (e) => heard.push(e.key))
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'paste_blocks')
+        for (const key of ['Backspace', 'Enter']) fireEvent.keyDown(view.dom, { key })
+      return dispatch(cmd, args)
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(heard).toEqual(['Enter'])
+    expect(textBeforeCaret(handle)).not.toContain('Hello')
+  })
+
+  it('keeps the keyboard when showing the last pasted block takes it from the editor', async () => {
+    const { target: live, handle } = liveTarget()
+    const { view } = handle.editor as Editor
+    document.body.append(view.dom)
+    const unsubscribe = useBlockStore.subscribe(() => view.dom.blur())
+
+    await pasteIntoBlock(live, PASTE)
+    unsubscribe()
+
+    expect(document.activeElement).toBe(view.dom)
+    view.dom.remove()
+  })
+
+  it('leaves what is typed during a refused paste in the block', async () => {
+    const { target: live, handle } = liveTarget()
+    handle.mount(ANCHOR, 'Hello', { cursorPlacement: 'end' })
+    mockedInvoke.mockImplementation(async () => {
+      fireEvent.keyDown(document.body, { key: '!' })
+      return Promise.reject({ kind: 'validation', message: 'nothing to paste' })
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe('Hello!')
+  })
+
+  it('leaves what is typed in the block the user went on to during the paste there', async () => {
+    const { target: live, handle } = liveTarget()
+    handle.mount(NEXT, 'elsewhere', { cursorPlacement: 'end' })
+    pressAfter('paste_blocks', '!', handle)
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe('elsewhere!')
   })
 
   it('leaves the block and the editor alone when the paste is refused', async () => {

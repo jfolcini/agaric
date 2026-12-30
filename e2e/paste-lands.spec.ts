@@ -4,9 +4,11 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
+  answerHeld,
   blurEditors,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   openPage,
   outlastUndoGroup,
@@ -234,6 +236,42 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         await page.keyboard.press('Backspace')
         await outlastUndoGroup()
       }
+    })
+  }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    test(`what is typed right after a paste goes after it, in ${mode} mode`, async ({ page }) => {
+      const title = `Typed on in ${mode}`
+      const { pageId, ids } = await seedPage(page, title, [[0, 'line']])
+      if (mode === 'page') {
+        await openInPageMode(page, title, 1)
+        await caret(page, 0, 'end')
+      } else {
+        await openPage(page, title)
+        await focusBlockById(page, ids[0] as string)
+      }
+      await copyElsewhere(page, ' of text', '<p> of <b>text</b></p>')
+      await page.keyboard.press('Control+v')
+      await page.keyboard.type(', one')
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([[0, expect.stringMatching(/^line ?of \*\*text(\*\*, one|, one\*\*)$/)]])
+
+      // A page's name is looked up in the backend, by page mode too.
+      await copyElsewhere(page, '- [[Food]]\n  - Bread')
+      await holdAnswer(page, 'paste_blocks')
+      await page.keyboard.press('Control+v')
+      await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      await page.keyboard.type(' and')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('more')
+      await answerHeld(page)
+      await expect
+        .poll(async () => (await stored(page, pageId)).slice(2))
+        .toEqual([
+          [1, 'Bread and'],
+          [1, 'more'],
+        ])
     })
   }
 

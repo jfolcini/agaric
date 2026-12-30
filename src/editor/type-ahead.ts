@@ -9,7 +9,9 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
-  /** No page opens. */
+  /** The paste is in: `view` gets the text at its caret. */
+  giveTo: (view: EditorView) => void
+  /** No page opens, or the paste is over. */
   drop: () => void
 }
 
@@ -36,11 +38,11 @@ function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made. An on-screen
- * keyboard, which goes away with the field it types in, names no key: its letters are read off the
- * end of that field.
+ * Keeps what is typed from now on, for the editor of a page that is still being made, or for the place
+ * where a paste ends that has yet to land. An on-screen keyboard names no key: its letters are read
+ * off the end of the field it types in, which goes away, and stay in an editor.
  */
-export function startTypeAhead(): TypeAhead {
+export function startTypeAhead({ pasting = false } = {}): TypeAhead {
   let text = ''
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
@@ -59,9 +61,12 @@ export function startTypeAhead(): TypeAhead {
       return
     }
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    // A paste is the user's own text already: an Enter goes after it, and a Backspace must not
+    // reach the block it is on its way to.
+    const some = pasting || text !== ''
     if (e.key.length === 1) text += e.key
-    else if (e.key === 'Enter' && text !== '') text += '\n'
-    else if (e.key === 'Backspace' && text !== '') text = text.slice(0, -1)
+    else if (e.key === 'Enter' && some) text += '\n'
+    else if (e.key === 'Backspace' && some) text = text.slice(0, -1)
     else return
     named = { text, field: inField() }
     e.preventDefault()
@@ -78,10 +83,13 @@ export function startTypeAhead(): TypeAhead {
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      const typed = text
-      drop()
-      typeInto(editor.view, typed)
+      giveTo(editor.view)
     })
+  }
+  function giveTo(view: EditorView): void {
+    const typed = text
+    drop()
+    typeInto(view, typed)
   }
   function drop(): void {
     text = ''
@@ -100,6 +108,7 @@ export function startTypeAhead(): TypeAhead {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)
     },
+    giveTo,
     drop,
   }
 }
