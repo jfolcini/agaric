@@ -179,9 +179,9 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
-    expect(screen.getByText('priority')).toBeInTheDocument()
+    expect(screen.getByText('Priority')).toBeInTheDocument()
   })
 
   it('shows "No properties set" when block has no properties', async () => {
@@ -202,7 +202,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
     const deleteBtn = screen.getByRole('button', { name: /^Delete property/ })
@@ -245,10 +245,10 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
-    const bodyDiv = screen.getByText('status').closest('.space-y-3')
+    const bodyDiv = screen.getByText('Status').closest('.space-y-3')
     expect(bodyDiv).not.toBeNull()
     expect(bodyDiv).not.toHaveClass('px-4')
     expect(bodyDiv?.closest('[data-slot="sheet-body"]')).not.toBeNull()
@@ -261,7 +261,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
     // SheetBody is a ScrollArea and renders with data-slot="sheet-body"
@@ -269,7 +269,7 @@ describe('BlockPropertyDrawer', () => {
     expect(scrollArea).toBeInTheDocument()
 
     // The content div should be inside the scroll area
-    const statusEl = screen.getByText('status')
+    const statusEl = screen.getByText('Status')
     const bodyDiv = statusEl.closest('.space-y-3')
     expect(bodyDiv).not.toBeNull()
     expect(scrollArea?.contains(bodyDiv)).toBe(true)
@@ -284,7 +284,7 @@ describe('BlockPropertyDrawer', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
     await waitFor(
@@ -496,7 +496,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('my_custom')).toBeInTheDocument()
+      expect(screen.getByText('My Custom')).toBeInTheDocument()
     })
 
     expect(screen.getByRole('button', { name: /^Delete property/ })).toBeInTheDocument()
@@ -612,7 +612,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('my_custom')).toBeInTheDocument()
+      expect(screen.getByText('My Custom')).toBeInTheDocument()
     })
 
     expect(screen.queryByRole('button', { name: 'Repeat syntax help' })).not.toBeInTheDocument()
@@ -663,19 +663,18 @@ describe('BlockPropertyDrawer', () => {
     expect(svg).toBeInTheDocument()
   })
 
-  it('renders custom properties with font-mono and raw key', async () => {
+  it('renders custom properties by their name, in font-mono', async () => {
     const props = [makeProp('my_custom', { value_text: 'hello' })]
     setupMock(props, [makeDef('my_custom')])
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('my_custom')).toBeInTheDocument()
+      expect(screen.getByText('My Custom')).toBeInTheDocument()
     })
 
-    // Custom properties keep font-mono and raw key as title
     const badge = screen
-      .getByText('my_custom')
+      .getByText('My Custom')
       .closest('[data-slot="property-label"]') as HTMLElement
     expect(badge).toHaveClass('font-mono')
 
@@ -778,12 +777,12 @@ describe('BlockPropertyDrawer', () => {
       <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />
     )
     const { rerender } = renderWithProvider(drawer('BLOCK_1'))
-    expect(await screen.findByText('my_custom')).toBeInTheDocument()
+    expect(await screen.findByText('My Custom')).toBeInTheDocument()
 
     rerender(drawer('BLOCK_2'))
 
     expect(await screen.findByText(t('property.noProperties'))).toBeInTheDocument()
-    expect(screen.queryByText('my_custom')).not.toBeInTheDocument()
+    expect(screen.queryByText('My Custom')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -823,7 +822,7 @@ describe('BlockPropertyDrawer', () => {
 
     // (a) The successful side still renders.
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
     // (b) reportIpcError was called for the listPropertyDefs failure with the
@@ -855,7 +854,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('status')).toBeInTheDocument()
+      expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
     const input = screen.getByLabelText('status value')
@@ -878,7 +877,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('my_custom')).toBeInTheDocument()
+      expect(screen.getByText('My Custom')).toBeInTheDocument()
     })
 
     const deleteBtn = screen.getByRole('button', { name: /^Delete property/ })
@@ -899,7 +898,7 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('my_custom')).toBeInTheDocument()
+      expect(screen.getByText('My Custom')).toBeInTheDocument()
     })
 
     const deleteBtn = screen.getByRole('button', { name: /^Delete property/ })
@@ -910,7 +909,7 @@ describe('BlockPropertyDrawer', () => {
     })
 
     // Property should still be visible since delete failed
-    expect(screen.getByText('my_custom')).toBeInTheDocument()
+    expect(screen.getByText('My Custom')).toBeInTheDocument()
   })
 
   it('shows error toast when clearing a builtin due date fails', async () => {

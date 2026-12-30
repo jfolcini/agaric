@@ -404,12 +404,13 @@ export function useRovingRowFocus<T extends HTMLElement>(
   return rowRef
 }
 
-const MENU_ROW = '[data-slot="popover-menu-item"]:not(:disabled)'
+const MENU_ROW =
+  ':is([data-slot="popover-menu-item"], [role^="menuitem"]):not(:disabled, [aria-disabled="true"])'
 const TYPES_TEXT =
   'input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]'
 
 /**
- * The arrow keys, Home and End of a menu made of `PopoverMenuItem` rows: the focus moves
+ * The arrow keys, Home and End of a menu made of `PopoverMenuItem` or `menuitem` rows: the focus moves
  * among the rows that can be pressed, and wraps. For the `onKeyDown` of the box the rows are
  * in. It leaves a text field its keys, and a key the menu has already answered.
  */

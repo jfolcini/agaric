@@ -90,15 +90,24 @@ function entryBase64(entry: VaultEntry): Promise<string> {
   return Promise.reject(new TypeError(`${entry.name} has no reader`))
 }
 
+/** The encoding a note's byte order mark names, as Windows' *Unicode* texts open with, or null. */
+function utf16Label(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le'
+  return bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : null
+}
+
 /**
- * The text of a picked note, with a warning when its bytes are not UTF-8: an
- * older Windows text file is read as Windows-1252, and a UTF-8 one with broken
- * bytes, which any other letter outside ASCII tells, keeps its `\uFFFD`.
+ * The text of a picked note, with a warning when its bytes are neither UTF-8
+ * nor, by their byte order mark, UTF-16: an older Windows text file is read as
+ * Windows-1252, and a UTF-8 one with broken bytes, which any other letter
+ * outside ASCII tells, keeps its `\uFFFD`.
  */
 async function readNote(entry: VaultEntry): Promise<{ text: string; warnings: string[] }> {
   const text = await entry.text()
   if (!text.includes('\uFFFD')) return { text, warnings: [] }
   const bytes = base64ToBytes(await entryBase64(entry))
+  const utf16 = utf16Label(bytes)
+  if (utf16 !== null) return { text: new TextDecoder(utf16).decode(bytes), warnings: [] }
   const name = vaultRelativePath(entry.webkitRelativePath) || entry.name
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -876,6 +885,9 @@ export function mdFilesToUnits(
         dateKeys = page.dateKeys
         for (const line of page.timesDropped) {
           warnings.push(t('data.importTimeDropped', { name: paths[index] as string, line }))
+        }
+        for (const line of page.keptAsText) {
+          warnings.push(t('data.importNameKeptAsText', { name: paths[index] as string, line }))
         }
       }
       const path = retitle(paths[index] as string, org?.title ?? null)

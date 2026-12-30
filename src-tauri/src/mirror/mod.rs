@@ -71,28 +71,6 @@ const MISSING_TICKS: u8 = 2;
 /// ([`MirrorState::due_retries`]).
 const RETRY_CAP_TICKS: u64 = 30;
 
-/// Why the mirror writes and reads nothing after a restore from a daily
-/// snapshot ([`store::RESTORED_KEY`]).
-const RESTORED_PAUSE: &str = "a daily snapshot was restored, and files in the folder may be newer \
-     than the notes; sync with your paired devices, then choose the folder again to resume. \
-     Reading changes back was turned off";
-
-/// [`RESTORED_PAUSE`] of an adopted folder.
-const RESTORED_PAUSE_ADOPTED: &str = "a daily snapshot was restored, and files in the folder may \
-     be newer than the notes; sync with your paired devices, then turn the mirror off, which \
-     leaves every file as it is, and open the folder of notes again, which imports it into a new \
-     space";
-
-/// Why the mirror writes nothing while [`Mirror::behind`].
-const BEHIND: &str = "the vault is older than the folder, as after a restore from a backup or a \
-                      new start; choose the folder again to write this vault's pages there, which \
-                      removes no file and writes over none, or choose another folder";
-
-/// [`BEHIND`] of an adopted folder.
-const BEHIND_ADOPTED: &str = "the vault is older than the folder, as after a restore from a backup \
-     or a new start; turn the mirror off, which leaves every file as it is, and open the folder of \
-     notes again, which imports it into a new space";
-
 /// The event a tick emits when the space folders that hold reading back
 /// change ([`MirrorState::hold_mass_change`]): the folders, an adopted one by
 /// its space's name, none once the hold ends, so the app can say so while its
@@ -104,13 +82,29 @@ pub const EVENT_MIRROR_HELD: &str = "mirror:held";
 /// so while its settings are closed.
 pub const EVENT_MIRROR_PAUSED: &str = "mirror:paused";
 
-/// Why the mirror is paused, as far as the app's notice tells it apart;
-/// [`MirrorStatus::paused`] has the whole reason.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+/// Why the mirror writes and reads nothing while its folder is set; the app
+/// has the words for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Pause {
+    /// The folder is missing, as an unmounted drive's.
     FolderMissing,
-    Other,
+    /// The folder's marker names another device.
+    OtherDevice,
+    MarkerMissing,
+    MarkerUnreadable {
+        error: String,
+    },
+    /// The folder holds nothing but its marker (`Mirror::emptied`).
+    Emptied,
+    /// A daily snapshot was restored ([`store::RESTORED_KEY`]).
+    Restored,
+    /// The vault is older than the folder (`Mirror::behind`).
+    Behind,
+    /// The task could not start.
+    NotStarted {
+        error: String,
+    },
 }
 
 /// A page's file, by its path below the mirror's folder, `/`-separated.
@@ -136,9 +130,7 @@ pub struct MirrorStatus {
     /// The folder pages are written to; `None` when the mirror is off.
     pub folder: Option<String>,
     /// Why nothing is written while the folder is set, if nothing is.
-    pub paused: Option<String>,
-    /// Whether the folder is set and missing, as [`Pause::FolderMissing`] says.
-    pub folder_missing: bool,
+    pub paused: Option<Pause>,
     /// Files changed outside Agaric, which it leaves alone: their pages are
     /// not written until the file is what Agaric last wrote again.
     pub diverged: Vec<MirrorFile>,
@@ -193,14 +185,14 @@ struct Shared {
 struct Inner {
     synced: HashSet<String>,
     full_pass: bool,
-    paused: Option<String>,
+    paused: Option<Pause>,
     /// Whether a tick found the vault older than the folder
     /// ([`Mirror::behind`]), which, as [`Head::older`], only choosing a
     /// folder ends.
     behind: bool,
     /// Why the task could not start, until it does: no [`MirrorState::restart`]
     /// clears it.
-    start_error: Option<String>,
+    start_error: Option<Pause>,
     diverged: BTreeMap<String, String>,
     failed: BTreeMap<String, (String, String)>,
     /// The ticks [`MirrorState::due_retries`] counted, which pace `backoff`.
@@ -422,9 +414,6 @@ impl MirrorState {
         let paused = inner.start_error.as_ref().or(inner.paused.as_ref());
         MirrorStatus {
             supported: cfg!(desktop),
-            folder_missing: folder
-                .as_ref()
-                .is_some_and(|path| !Path::new(path).is_dir()),
             folder,
             paused: paused.filter(|_| on).cloned(),
             diverged: inner
@@ -504,7 +493,7 @@ impl MirrorState {
         (std::mem::take(&mut inner.synced), full)
     }
 
-    fn set_paused(&self, reason: Option<String>) {
+    fn set_paused(&self, reason: Option<Pause>) {
         self.lock().paused = reason;
     }
 
@@ -518,7 +507,7 @@ impl MirrorState {
         inner.failed_copies = failed;
     }
 
-    fn set_start_error(&self, reason: Option<String>) {
+    fn set_start_error(&self, reason: Option<Pause>) {
         self.lock().start_error = reason;
     }
 
@@ -614,23 +603,17 @@ pub fn on_sync_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: &SyncE
 /// Why the mirror writes nothing to `root`, if it does not: the folder is
 /// missing (an unmounted drive), or its marker is missing or names another
 /// device.
-fn pause_reason(root: &Path, device_id: &str) -> Option<String> {
+fn pause_reason(root: &Path, device_id: &str) -> Option<Pause> {
     if !root.is_dir() {
-        return Some(format!("the folder {} is missing", root.display()));
+        return Some(Pause::FolderMissing);
     }
     match store::marker_device(root) {
         Ok(Some(owner)) if owner == device_id => None,
-        Ok(Some(_)) => Some(format!(
-            "the folder's {} marker names another device: two devices cannot mirror to one \
-             folder, so choose an empty folder for this device",
-            store::MARKER_NAME
-        )),
-        Ok(None) => Some(format!(
-            "the folder has no {} marker, so it may no longer be this device's mirror: put the \
-             file back if it was deleted by mistake, or choose an empty folder",
-            store::MARKER_NAME
-        )),
-        Err(e) => Some(format!("the folder's marker cannot be read: {e}")),
+        Ok(Some(_)) => Some(Pause::OtherDevice),
+        Ok(None) => Some(Pause::MarkerMissing),
+        Err(e) => Some(Pause::MarkerUnreadable {
+            error: e.to_string(),
+        }),
     }
 }
 
@@ -701,7 +684,9 @@ pub fn spawn(
                         mirror.insert(opened.with_ingest(ingest.clone()))
                     }
                     Err(e) => {
-                        let why = format!("the mirror could not start: {e}");
+                        let why = Pause::NotStarted {
+                            error: e.to_string(),
+                        };
                         if state.lock().start_error.as_ref() != Some(&why) {
                             tracing::error!(error = %e, "the Markdown mirror could not start");
                         }
@@ -756,8 +741,6 @@ pub struct Mirror {
     seen: Seen,
     /// The held space folders [`Ingest::notify_held`] was last told.
     told_held: Vec<String>,
-    /// The folder mirrored, as of this tick.
-    root: PathBuf,
     /// The pause [`Ingest::notify_paused`] was last told.
     told_paused: Option<Pause>,
     #[cfg(test)]
@@ -928,7 +911,6 @@ impl Mirror {
             unmirrored: HashSet::new(),
             adoption: None,
             told_held: Vec::new(),
-            root: PathBuf::new(),
             told_paused: None,
             #[cfg(test)]
             races: Races::default(),
@@ -947,18 +929,8 @@ impl Mirror {
     /// it holds nothing else while pages were written to it, as a drive
     /// unmounted under a marker kept elsewhere or a folder emptied by hand.
     /// Writing would put every file back; reading would trash every page.
-    fn emptied(&self, root: &Path) -> Option<String> {
-        if self.pages.is_empty() {
-            return None;
-        }
-        is_emptied(root).then(|| {
-            let resume = if self.adoption.is_some() {
-                "put its files back, or turn the mirror off"
-            } else {
-                "choose it again to write every page there"
-            };
-            format!("the folder {} is empty; {resume}", root.display())
-        })
+    fn emptied(&self, root: &Path) -> Option<Pause> {
+        (!self.pages.is_empty() && is_emptied(root)).then_some(Pause::Emptied)
     }
 
     /// Whether the vault is older than the folder: restored from a backup, a
@@ -1193,17 +1165,11 @@ impl Mirror {
     /// Send why the mirror is paused ([`Ingest::notify_paused`]) when it is
     /// not what was last sent.
     fn tell_paused(&mut self) {
-        let paused = self.state.lock().paused.is_some().then(|| {
-            if self.root.is_dir() {
-                Pause::Other
-            } else {
-                Pause::FolderMissing
-            }
-        });
+        let paused = self.state.lock().paused.clone();
         if paused != self.told_paused
             && let Some(ingest) = &self.ingest
         {
-            (ingest.notify_paused)(paused);
+            (ingest.notify_paused)(paused.clone());
             self.told_paused = paused;
         }
     }
@@ -1230,14 +1196,8 @@ impl Mirror {
             self.full_due = true;
             return Ok(());
         };
-        self.root = PathBuf::from(&folder);
         if settings.restored {
-            let why = if self.adoption.is_some() {
-                RESTORED_PAUSE_ADOPTED
-            } else {
-                RESTORED_PAUSE
-            };
-            self.state.set_paused(Some(why.to_owned()));
+            self.state.set_paused(Some(Pause::Restored));
             self.full_due = true;
             return Ok(());
         }
@@ -1245,12 +1205,7 @@ impl Mirror {
         let root = PathBuf::from(folder);
         let mut paused = pause_reason(&root, &self.device_id).or_else(|| self.emptied(&root));
         if paused.is_none() && self.behind().await? {
-            let why = if self.adoption.is_some() {
-                BEHIND_ADOPTED
-            } else {
-                BEHIND
-            };
-            paused = Some(why.to_owned());
+            paused = Some(Pause::Behind);
             self.state.found_behind();
         }
         let resumed = paused.is_none();
@@ -2028,7 +1983,8 @@ impl Mirror {
 
     /// Whether the page was adopted with its file, or with none, and
     /// neither has changed since: the page's buffer is `buffer`, as it was
-    /// then, and its file is still what was adopted, or still missing. Nothing
+    /// then, and its file is still what was adopted, or still missing or left
+    /// alone. Nothing
     /// is written for such a page, so adopting a folder rewrites no file and
     /// adds none.
     fn adopted_unchanged(
@@ -2049,7 +2005,10 @@ impl Mirror {
                 store::read_optional(&root.join(path))?.as_deref() == Some(adopted.text.as_bytes())
             }
             Some(_) => false,
-            None => !root.join(path).exists(),
+            // A file left alone is not UTF-8 ([`adopt`]): the page has none of its own.
+            None => store::read_optional(&root.join(path))?.is_none_or(|bytes| {
+                (self.adoption.as_ref()).is_some_and(|a| a.leaves_alone(path, &bytes))
+            }),
         })
     }
 
@@ -2271,7 +2230,7 @@ enum Wrote {
     Missing,
     Diverged,
     /// The folder lost its marker; nothing was written.
-    Paused(String),
+    Paused(Pause),
     /// The file's edit was refused, and why; nothing was written.
     Refused(String),
 }

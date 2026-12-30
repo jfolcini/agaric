@@ -45,7 +45,7 @@ export const common: Record<string, string> = {
   'dnd.droppedOutside': '{{block}} se ha soltado.',
   'dnd.cancelled': 'Se ha cancelado el arrastre de {{block}}.',
   'dnd.screenReaderInstructions':
-    'Para levantar un bloque, pulsa la barra espaciadora o Enter. Mientras lo arrastras, usa las flechas para moverlo arriba, abajo o cambiar su nivel de sangría. Vuelve a pulsar la barra espaciadora o Enter para soltar el bloque en su nueva posición, o pulsa Escape para cancelar.',
+    'Para levantar un bloque, pulsa la barra espaciadora o Intro. Mientras lo arrastras, usa las flechas para moverlo arriba, abajo o cambiar su nivel de sangría. Vuelve a pulsar la barra espaciadora o Intro para soltar el bloque en su nueva posición, o pulsa Esc para cancelar.',
 
   'filters.addFilter': 'Añadir filtro',
   'filters.add': 'Añadir',

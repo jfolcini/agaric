@@ -451,6 +451,15 @@ test.describe('printing a page @pages @editor', () => {
     }
   }
 
+  test('Print… draws a diagram of a dark page in light colours', async ({ page }) => {
+    await openLongPage(page, '```mermaid\ngraph TD; Spore-->Mycelium\n```')
+    await page.getByText('Block number 1', { exact: true }).waitFor()
+    const boxes = (await printFromMenu(page)).fills
+    expect(boxes).toContain(await lightColour(page, '--muted'))
+    // The end of the print puts the page's own colours back.
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  })
+
   test('the page in the side pane and the menu *Print…* sits in stay off the paper', async ({
     page,
   }) => {

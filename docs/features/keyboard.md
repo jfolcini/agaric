@@ -19,6 +19,8 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
+Keys have the names printed on a keyboard of the app's language, here and in every hint: `Shift` is `Umschalt` in German.
+Both fields take those names and the English ones.
 The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
 Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.

@@ -28,9 +28,9 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   return { ...actual, commands: { ...actual.commands, getMirrorStatus: () => getMirrorStatus() } }
 })
 
-/** The mirror's status, paused for `why`. */
-function status(why: string | null, folderMissing = false) {
-  return { status: 'ok', data: { paused: why, folder_missing: folderMissing } }
+/** The mirror's status, paused or holding `files`. */
+function status(why: Pause | null, files: string[] = []) {
+  return { status: 'ok', data: { paused: why, held: files } }
 }
 
 beforeEach(() => {
@@ -42,10 +42,9 @@ import {
   MIRROR_INGESTED_EVENT,
   MIRROR_PAUSED_EVENT,
   type MirrorIngested,
-  type MirrorPause,
   useMirrorIngestEvents,
 } from '@/hooks/useMirrorIngestEvents'
-import type { PageSourceReport } from '@/lib/bindings'
+import type { PageSourceReport, Pause } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -87,7 +86,7 @@ async function held(folders: string[]) {
 }
 
 /** Why the mirror is paused as a tick tells it; null once it writes again. */
-async function paused(pause: MirrorPause | null) {
+async function paused(pause: Pause | null) {
   await waitFor(() => expect(eventListeners.has(MIRROR_PAUSED_EVENT)).toBe(true))
   eventListeners.get(MIRROR_PAUSED_EVENT)?.({ payload: pause })
 }
@@ -300,8 +299,8 @@ describe('useMirrorIngestEvents', () => {
   // A pause is said while Settings is closed, in one notice that stays.
   it('says a pause in one notice that stays and opens Settings › Data', async () => {
     renderHook(() => useMirrorIngestEvents())
-    await paused('folder_missing')
-    await paused('other')
+    await paused({ kind: 'folder_missing' })
+    await paused({ kind: 'emptied' })
 
     const notice = {
       id: 'mirror-paused',
@@ -322,11 +321,11 @@ describe('useMirrorIngestEvents', () => {
   })
 
   // A pause at the start of the app is told once, perhaps before anything listens.
-  it.each([
-    [true, 'The Markdown mirror is paused: its folder is missing'],
-    [false, 'The Markdown mirror is paused'],
-  ])('says a pause told before it listened (folder missing: %s)', async (missing, notice) => {
-    getMirrorStatus.mockResolvedValue(status('why', missing))
+  it.each<[Pause, string]>([
+    [{ kind: 'folder_missing' }, 'The Markdown mirror is paused: its folder is missing'],
+    [{ kind: 'emptied' }, 'The Markdown mirror is paused'],
+  ])('says a pause told before it listened (%o)', async (pause, notice) => {
+    getMirrorStatus.mockResolvedValue(status(pause))
     renderHook(() => useMirrorIngestEvents())
 
     await waitFor(() =>
@@ -342,7 +341,30 @@ describe('useMirrorIngestEvents', () => {
     getMirrorStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     renderHook(() => useMirrorIngestEvents())
     await paused(null)
-    await act(async () => answer(status('why', true)))
+    await act(async () => answer(status({ kind: 'folder_missing' })))
+
+    expect(notify.warning).not.toHaveBeenCalled()
+  })
+
+  // A hold at the start of the app is told once too.
+  it('says a hold told before it listened', async () => {
+    getMirrorStatus.mockResolvedValue(status(null, ['Work']))
+    renderHook(() => useMirrorIngestEvents())
+
+    await waitFor(() =>
+      expect(notify.warning).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Work'),
+        expect.objectContaining({ id: 'mirror-held' }),
+      ),
+    )
+  })
+
+  it('takes a hold that ended since over the status it asked for', async () => {
+    let answer: (status: unknown) => void = () => {}
+    getMirrorStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderHook(() => useMirrorIngestEvents())
+    await held([])
+    await act(async () => answer(status(null, ['Work'])))
 
     expect(notify.warning).not.toHaveBeenCalled()
   })
@@ -352,13 +374,13 @@ describe('useMirrorIngestEvents', () => {
     getMirrorStatus.mockRejectedValue(new Error('gone'))
     renderHook(() => useMirrorIngestEvents())
 
-    await waitFor(() => expect(warn).toHaveBeenCalledOnce())
+    await waitFor(() => expect(warn).toHaveBeenCalledTimes(2))
     expect(notify.warning).not.toHaveBeenCalled()
   })
 
   it('closes the notice once the mirror writes again', async () => {
     renderHook(() => useMirrorIngestEvents())
-    await paused('folder_missing')
+    await paused({ kind: 'folder_missing' })
     await paused(null)
 
     expect(notify.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-paused')
