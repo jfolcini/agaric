@@ -30,4 +30,9 @@ The wide spec runs and a last look by the reviewer found five more:
 - A right click gives the focus to the view, and the block menu could give it back there before the ticked row took it.
 - A query put into an empty line opened as text, and what was typed next broke it. A block that became a query stays closed.
 
+Repeating the changed specs twenty times with every processor busy found two more:
+
+- *Edit as Markdown* took the caret when its text came, also from the title clicked meanwhile. It leaves a field its caret now.
+- Enter in the title of a page just emptied made a line while the blank one was still on its way. It writes in that one.
+
 Every new test was run red on the build before its fix, but three: Escape in find and the empty line that goes with the page hold what already worked, and the palette on an empty line was a race the old build lost only sometimes. Suites: the related unit tests, and the e2e specs of dialogs, menus, pages, journal, phone and page mode on the mock and on the bridge.
