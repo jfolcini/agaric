@@ -1,4 +1,4 @@
-# Session 5548 — A table of data you can tidy where it stands
+# Session 5556 — A table of data you can tidy where it stands
 
 The first half of *Tables of data, queries, boards* in #8050: the entries about the table itself. The arrow keys in a table (V2-09, N5-21) stay open, as a change of their own.
 
