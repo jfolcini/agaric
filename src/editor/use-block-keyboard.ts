@@ -72,6 +72,10 @@ function isShownPopupsKey(event: KeyboardEvent, dom: HTMLElement): boolean {
   )
 }
 
+/** Whether a command has the slash menu open: `Enter` is its own, with nothing to pick too. */
+const isCommandsMenuOpen = (editor: Editor): boolean =>
+  editor.storage?.slashCommand?.isPickerOpen(editor) ?? false
+
 function isOpenPickersPick(event: KeyboardEvent, dom: HTMLElement): boolean {
   return (
     (event.key === 'Enter' || isTabKey(event)) &&
@@ -826,6 +830,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
 
       if (isShownPopupsKey(event, editor.view.dom)) return
       if (isOpenPickersPick(event, editor.view.dom)) return
+      if (event.key === 'Enter' && isCommandsMenuOpen(editor)) return
 
       // Tab now indents/dedents blocks. Two reasons to let Tab pass
       // through to the browser/ProseMirror untouched:
@@ -941,6 +946,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       const atStart = isAtDocStart(editor.state)
 
       if (it === 'insertParagraph') {
+        if (isCommandsMenuOpen(editor)) return
         // Inside a list item, defer to ProseMirror's splitListItem so a
         // pasted multi-item list can gain items (mirrors the keydown Enter
         // guard). Scoped to Enter only; Backspace in a list is unchanged.

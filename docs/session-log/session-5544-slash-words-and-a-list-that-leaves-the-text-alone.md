@@ -7,6 +7,7 @@ Fourth of five PRs for #8044, the first half of its heading "Slash menu and pick
 Decisions and traps:
 
 - `openSlashPicker` writes two spaces after `/turn` and puts the caret between them. The first is part of the query, so the letters typed go on a word of their own; the second keeps the block's text out of it.
+- That list stays open on letters that find nothing, and `Enter` closes it: closed, it would leave the next letters in the block. Its opening waits for no import, or a letter typed at once would go there too.
 - A list closes on a scroll only once its line has been in view: the scroll that brings a line in runs after the list has opened.
 - `/toggle` finds nothing. The menu has no command that folds, so there is nothing to name.
 

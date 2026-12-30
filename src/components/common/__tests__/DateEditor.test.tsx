@@ -116,6 +116,16 @@ describe('DateEditor', () => {
     expect(field()).toHaveValue('today')
   })
 
+  it('does not select what was typed when the focus comes back to it', async () => {
+    const user = userEvent.setup()
+    render(<DateEditor value={null} word="tomorrow" onPick={onPick} />)
+    await user.keyboard('next')
+    act(() => field().blur())
+    act(() => field().focus())
+    await user.keyboard(' friday')
+    expect(field()).toHaveValue('next friday')
+  })
+
   it('shows the typed day in the calendar, across a new year, and its own again once cleared', async () => {
     const user = userEvent.setup()
     const { container } = render(<DateEditor value="2026-12-24" onPick={onPick} />)

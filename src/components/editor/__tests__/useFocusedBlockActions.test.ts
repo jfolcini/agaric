@@ -86,8 +86,9 @@ describe('handleTurnIntoFocused', () => {
     const { ed, turnInto } = setup()
     act(() => turnInto())
 
-    await waitFor(() => expect(popup.props?.query).toBe('turn'))
-    expect(slashCommandPluginKey.getState(ed.state)).toMatchObject({ active: true, query: 'turn' })
+    // At once: a letter typed next is the list's, not the block's.
+    expect(slashCommandPluginKey.getState(ed.state)).toMatchObject({ active: true, query: 'turn ' })
+    await waitFor(() => expect(popup.props?.query).toBe('turn '))
   })
 
   it('runs the picked command with the block text exactly as before', async () => {

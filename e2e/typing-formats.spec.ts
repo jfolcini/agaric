@@ -372,6 +372,20 @@ for (const mode of MODES) {
       await expect.poll(() => kinds(page, pageId)).toEqual([task('call'), ordered('write')])
     })
 
+    // Page mode reads the sign when the block is left, so there an undo before that finds no task.
+    if (mode === 'Blocks') {
+      test('Ctrl+Z after [] gives the sign back and no task', async ({ page }) => {
+        const pageId = await editEmpty(page, mode)
+        await page.keyboard.type('[] ', PACE)
+        await expect.poll(() => kinds(page, pageId)).toEqual([task('')])
+        await page.keyboard.press('Control+z')
+        await expect(page.locator(editorOf(mode)).first()).toContainText('[]')
+        await page.keyboard.type('is empty', PACE)
+        await page.keyboard.press('Escape')
+        await expect.poll(() => kinds(page, pageId)).toEqual([plain('\\[\\] is empty')])
+      })
+    }
+
     test('- [ ] is a task and Enter goes on with a task', async ({ page }) => {
       const pageId = await editEmpty(page, mode)
       await page.keyboard.type('- [ ] call', PACE)

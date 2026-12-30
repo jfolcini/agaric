@@ -89,7 +89,8 @@ export function DateEditor({
         type="text"
         placeholder={t('dateChip.placeholder')}
         value={text}
-        onFocus={(e) => e.target.select()}
+        // The word it opened on: a first key writes another day.
+        onFocus={(e) => text === word && e.target.select()}
         onChange={(e) => {
           const day = e.target.value === '' ? value : readDateField(e.target.value)
           setMonth(parseISODate(day ?? '') ?? month)
