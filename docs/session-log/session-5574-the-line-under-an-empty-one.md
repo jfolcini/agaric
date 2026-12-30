@@ -1,4 +1,4 @@
-# Session 5559 — An empty line and the line under it keep what each carries
+# Session 5574 — An empty line and the line under it keep what each carries
 
 `Backspace` at the start of a line under an empty one took the empty line away, and `Delete` on an empty line removed it, without a look at what the two carried. The rule is now one for both keys, the block menu's *Merge into previous*, and both modes:
 
